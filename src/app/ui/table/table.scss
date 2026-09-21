@@ -1,0 +1,179 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-table-shell__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.ams-table-shell__spacer {
+  margin-inline-start: auto;
+}
+
+.ams-table-shell__selbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5);
+  background: var(--accent-bg);
+  border-bottom: 1px solid var(--accent-bd);
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 500;
+
+  &-actions {
+    margin-inline-start: auto;
+    display: flex;
+    gap: var(--s2);
+  }
+}
+
+.ams-popwrap {
+  position: relative;
+}
+
+.ams-pop {
+  position: absolute;
+  z-index: 50;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-pop);
+  padding: var(--s2);
+  min-width: 200px;
+  // R3, six-more #4: clamp near the screen edge rather than overflow.
+  max-width: min(280px, calc(100vw - var(--s5) * 2));
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s2) var(--s3);
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--hover);
+    }
+  }
+}
+
+.ams-tablewrap {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 760px;
+}
+
+th,
+td {
+  text-align: start;
+  padding: 0 var(--s5);
+  height: 46px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  height: 40px;
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  white-space: nowrap;
+}
+
+td.num,
+th.num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.ams-table-tick {
+  width: 48px;
+  padding-inline-end: 0;
+}
+
+.ams-table-row {
+  cursor: pointer;
+  transition: background 0.1s;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+// R3 — the card-list fallback below bp-narrow.
+.ams-table-cards {
+  display: flex;
+  flex-direction: column;
+}
+
+.ams-table-card {
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &__check {
+    flex: none;
+    // R3, six-more #1: 44px hit area below 900px, visual size unchanged via padding.
+    width: 44px;
+    height: 44px;
+    margin: -14px;
+  }
+
+  &__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  &__field {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s3);
+    font-size: 13px;
+  }
+
+  &__label {
+    color: var(--text-2);
+    flex: none;
+  }
+
+  &__value {
+    text-align: end;
+    color: var(--text);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

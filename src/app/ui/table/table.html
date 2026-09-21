@@ -1,0 +1,107 @@
+<div class="ams-table-shell">
+  <div class="ams-table-shell__toolbar">
+    <ng-content select="[amsTableToolbar]" />
+    <span class="ams-table-shell__spacer"></span>
+    <div class="ams-popwrap">
+      <ams-button variant="ghost" size="sm" [icon]="true" (click)="popoverOpen.set(!popoverOpen())" aria-label="تخصيص الأعمدة">
+        <ams-icon name="sliders" [size]="16" />
+      </ams-button>
+      @if (popoverOpen()) {
+        <div class="ams-pop">
+          @for (col of columns(); track col.key) {
+            <label class="ams-pop__item">
+              <input type="checkbox" [checked]="isColumnVisible(col.key)" (change)="toggleColumn(col.key)" />
+              {{ col.label }}
+            </label>
+          }
+        </div>
+      }
+    </div>
+  </div>
+
+  @if (selectable() && selectedIds().size > 0) {
+    <div class="ams-table-shell__selbar">
+      <span>{{ selectedIds().size }} محدد</span>
+      <div class="ams-table-shell__selbar-actions">
+        <ng-content select="[amsTableBulkActions]" />
+      </div>
+    </div>
+  }
+
+  @if (rows().length === 0) {
+    <ng-content select="[amsTableEmpty]" />
+  } @else if (isNarrow()) {
+    <!-- R3: below 900px, a stacked card list instead of a table. -->
+    <div class="ams-table-cards">
+      @for (row of rows(); track rowId()(row)) {
+        <div
+          class="ams-table-card"
+          role="button"
+          tabindex="0"
+          (click)="rowClicked.emit(row)"
+          (keydown.enter)="rowClicked.emit(row)"
+        >
+          @if (selectable()) {
+            <input
+              type="checkbox"
+              class="ams-table-card__check"
+              [checked]="isSelected(rowId()(row))"
+              (click)="toggleRow(rowId()(row), $event)"
+            />
+          }
+          <div class="ams-table-card__body">
+            @for (col of effectiveColumns(); track col.key) {
+              <div class="ams-table-card__field">
+                <span class="ams-table-card__label">{{ col.label }}</span>
+                <span class="ams-table-card__value">
+                  @if (templateFor(col.key); as tpl) {
+                    <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row, row: row }" />
+                  } @else {
+                    {{ cellText()(row, col.key) }}
+                  }
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="ams-tablewrap">
+      <table>
+        <thead>
+          <tr>
+            @if (selectable()) {
+              <th class="ams-table-tick">
+                <input type="checkbox" [checked]="allSelected()" (change)="toggleAll()" />
+              </th>
+            }
+            @for (col of effectiveColumns(); track col.key) {
+              <th [class.num]="col.numeric">{{ col.label }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track rowId()(row)) {
+            <tr class="ams-table-row" (click)="rowClicked.emit(row)">
+              @if (selectable()) {
+                <td class="ams-table-tick">
+                  <input type="checkbox" [checked]="isSelected(rowId()(row))" (click)="toggleRow(rowId()(row), $event)" />
+                </td>
+              }
+              @for (col of effectiveColumns(); track col.key) {
+                <td [class.num]="col.numeric">
+                  @if (templateFor(col.key); as tpl) {
+                    <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row, row: row }" />
+                  } @else {
+                    {{ cellText()(row, col.key) }}
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

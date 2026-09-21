@@ -1,0 +1,166 @@
+import {
+  AfterContentInit,
+  Component,
+  ContentChildren,
+  DestroyRef,
+  Directive,
+  Input,
+  QueryList,
+  TemplateRef,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { AmsButton } from '@ui/button/button';
+import { AmsIcon } from '@ui/icon/icon';
+
+export interface TableColumn {
+  readonly key: string;
+  readonly label: string;
+  readonly numeric?: boolean;
+  /** Initial visibility; the column-customization popover can still toggle it. */
+  readonly visible?: boolean;
+}
+
+/**
+ * `<ng-template [amsCellTemplate]="'status'" let-row>...</ng-template>` — a custom cell renderer
+ * for one column (pills, nested components), keyed by column `key`. Columns without a matching
+ * template fall back to the table's `cellText()` function. This is what lets column visibility
+ * stay centralized in `ams-table` (it decides which `<td>`s to render at all) while still
+ * allowing per-column custom rendering — a single whole-row template couldn't do both at once.
+ */
+@Directive({ selector: 'ng-template[amsCellTemplate]' })
+export class AmsCellTemplateDirective<T> {
+  @Input('amsCellTemplate') columnKey = '';
+  readonly templateRef = inject(TemplateRef<{ $implicit: T; row: T }>);
+
+  // The `ctx` param is only used in the `is` type predicate below, which Angular's template
+  // type-checker reads statically. There is no way to satisfy the unused-vars rule here and keep
+  // the predicate's subject matching one of the function's declared parameters, which TS requires.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  static ngTemplateContextGuard<T>(_dir: AmsCellTemplateDirective<T>, ctx: unknown): ctx is { $implicit: T; row: T } {
+    return true;
+  }
+}
+
+/**
+ * Ported from the prototype's table/.toolbar/.selbar/.pop rules — 46px rows, sticky 40px header,
+ * hover `--hover`, right-aligned numerics (`.num`), bulk-select, column customization.
+ *
+ * R3's responsive fallback lives here, once, so no feature screen has to think about it: below
+ * `bp-narrow` (900px, tracked via `matchMedia`) this renders a stacked card list instead of a
+ * table, reusing the same column labels/values as the desktop view (custom cell templates render
+ * in the card too — the identity/status information isn't lost on mobile, just laid out
+ * differently: label above value instead of a table cell).
+ */
+@Component({
+  selector: 'ams-table',
+  imports: [NgTemplateOutlet, AmsButton, AmsIcon],
+  templateUrl: './table.html',
+  styleUrl: './table.scss',
+  host: { style: 'display: block' },
+})
+export class AmsTable<T> implements AfterContentInit {
+  readonly columns = input.required<readonly TableColumn[]>();
+  readonly rows = input.required<readonly T[]>();
+  readonly rowId = input.required<(row: T) => string>();
+  readonly cellText = input.required<(row: T, key: string) => string>();
+  readonly selectable = input(false);
+  readonly selectedIds = model<ReadonlySet<string>>(new Set());
+  readonly rowClicked = output<T>();
+
+  @ContentChildren(AmsCellTemplateDirective)
+  private cellTemplateList!: QueryList<AmsCellTemplateDirective<T>>;
+
+  protected readonly cellTemplates = new Map<string, TemplateRef<{ $implicit: T; row: T }>>();
+
+  ngAfterContentInit(): void {
+    const sync = () => {
+      this.cellTemplates.clear();
+      for (const t of this.cellTemplateList) {
+        this.cellTemplates.set(t.columnKey, t.templateRef);
+      }
+    };
+    sync();
+    this.cellTemplateList.changes.subscribe(sync);
+  }
+
+  protected templateFor(key: string): TemplateRef<{ $implicit: T; row: T }> | undefined {
+    return this.cellTemplates.get(key);
+  }
+
+  protected readonly visibleKeys = signal<Set<string> | null>(null);
+  protected readonly popoverOpen = signal(false);
+
+  protected readonly effectiveColumns = computed(() => {
+    const visible = this.visibleKeys();
+    const all = this.columns();
+    if (!visible) {
+      return all.filter((c) => c.visible !== false);
+    }
+    return all.filter((c) => visible.has(c.key));
+  });
+
+  private readonly mediaQuery = window.matchMedia('(max-width: 900px)');
+  protected readonly isNarrow = signal(this.mediaQuery.matches);
+
+  constructor() {
+    const listener = (event: MediaQueryListEvent) => this.isNarrow.set(event.matches);
+    this.mediaQuery.addEventListener('change', listener);
+    inject(DestroyRef).onDestroy(() => this.mediaQuery.removeEventListener('change', listener));
+  }
+
+  protected toggleColumn(key: string): void {
+    const current =
+      this.visibleKeys() ?? new Set(this.columns().filter((c) => c.visible !== false).map((c) => c.key));
+    const next = new Set(current);
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+    this.visibleKeys.set(next);
+  }
+
+  protected isColumnVisible(key: string): boolean {
+    const visible = this.visibleKeys();
+    if (!visible) {
+      return this.columns().find((c) => c.key === key)?.visible !== false;
+    }
+    return visible.has(key);
+  }
+
+  protected readonly allSelected = computed(() => {
+    const rows = this.rows();
+    if (rows.length === 0) return false;
+    const selected = this.selectedIds();
+    return rows.every((row) => selected.has(this.rowId()(row)));
+  });
+
+  protected toggleAll(): void {
+    if (this.allSelected()) {
+      this.selectedIds.set(new Set());
+    } else {
+      this.selectedIds.set(new Set(this.rows().map((row) => this.rowId()(row))));
+    }
+  }
+
+  protected toggleRow(id: string, event: Event): void {
+    event.stopPropagation();
+    const next = new Set(this.selectedIds());
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    this.selectedIds.set(next);
+  }
+
+  protected isSelected(id: string): boolean {
+    return this.selectedIds().has(id);
+  }
+}

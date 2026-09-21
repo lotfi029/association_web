@@ -312,3 +312,35 @@ card-list; `ams-drawer` has no real consumer yet (G6's employee drawer); G7 (lea
 placeholder shell; the 503-retry and `must_change_password`/`stamp_mismatch` 401 branches were
 reasoned through in G3 but not yet forced live in a browser; the full G8 responsive table (10a-10i)
 was not run in full - only three of its widths (1440, ~805/900, 375) were spot-checked here.
+
+---
+
+## G2/G6 follow-up — `ams-table` built, wired into the employee list, verified live
+
+**What was done:** the last major `ui/` gap from G2 - bulk-select, column customization, and R3's
+responsive card-list - built as `ams-table`, then `EmployeesListPage` swapped from its plain HTML
+table onto it. Column customization uses a `Set<string>` of visible keys the popover toggles live.
+Per-column custom rendering (the status/access pills) goes through an `amsCellTemplate` structural
+directive keyed by column, rather than a single whole-row template - considered and rejected a
+whole-row `<ng-template>` first, since it cannot respect column visibility (a caller's fixed
+`<tr><td>...</td></tr>` block has no way to skip a `<td>` the popover just hid without re-deriving
+the visible-column list itself, which is exactly the duplication centralizing this in `ams-table`
+was meant to avoid). The R3 breakpoint is read once via `matchMedia('(max-width: 900px)')` with a
+change listener cleaned up through `DestroyRef`, not a per-render check.
+
+**Verification - run by hand, results as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `ng build --configuration production` | Clean on the first attempt |
+| 2 | `ng lint` | **Failed**: two real accessibility errors on the mobile card's `<div (click)>` (same class of issue G2 already hit once with the drawer/toast scrims - a `role="button" tabindex="0"` plus `(keydown.enter)` fixed it), and `@typescript-eslint/no-unused-vars` on the `ctx` parameter of a `ngTemplateContextGuard` static method - TypeScript's own rules require a type predicate's subject (`ctx is X`) to be one of the function's declared parameter names, so the parameter can't be prefixed `_ctx` without breaking the predicate; resolved with a scoped `eslint-disable-next-line` and a comment explaining why, once the disable comment was moved to sit directly above the flagged line (an earlier attempt put it several comment-lines above, which silently disabled the wrong line and produced an "unused directive" warning instead) |
+| 3 | `ng lint` again | Clean |
+| 4 | Live in the browser (dev server, real API, injected session): column-customization popover opened, unchecked "الرقم الوظيفي" | Column disappeared from the live table immediately, no reload |
+| 5 | Clicked a row's selection checkbox | Selection bar appeared: `1 محدد` (1 selected), correctly did **not** also trigger row navigation (`stopPropagation` on the checkbox click) |
+| 6 | Resized to mobile (375x812) | Table became the stacked card list exactly per R3: each employee a card, label/value pairs for the currently-visible columns only (the hidden "الرقم الوظيفي" column stayed hidden in the cards too - same `effectiveColumns()` signal drives both layouts), status/access pills still rendered correctly through the same cell templates, 44px checkbox hit areas readable and tappable-sized. Column popover also opened correctly at this width |
+
+**Finding:** the whole-row-template design considered and rejected above is worth recording,
+because it is the kind of choice that looks equally reasonable on paper and only reveals its flaw
+against the actual R3 requirement (column visibility working identically on both layouts) - decided
+by writing out the two approaches against that requirement before building either, not by trial and
+error in code.

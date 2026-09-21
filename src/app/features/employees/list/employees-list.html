@@ -8,42 +8,28 @@
     <div class="employees-loading">جارٍ التحميل…</div>
   } @else if (employees.error()) {
     <div class="employees-error">تعذّر تحميل قائمة الموظفين.</div>
-  } @else if (items().length === 0) {
-    <ams-empty message="لا يوجد موظفون." />
   } @else {
-    <div class="employees-tablewrap">
-      <table class="employees-table">
-        <thead>
-          <tr>
-            <th>الاسم</th>
-            <th>الرقم الوظيفي</th>
-            <th>القسم</th>
-            <th>المسمى الوظيفي</th>
-            <th>الحالة</th>
-            <th>صلاحية الدخول</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (employee of items(); track employee.id) {
-            <tr>
-              <td>{{ employee.fullNameAr }}</td>
-              <td class="num">{{ employee.employeeNumber }}</td>
-              <td>{{ employee.departmentNameAr }}</td>
-              <td>{{ employee.jobTitleNameAr }}</td>
-              <td>
-                <ams-pill [variant]="statusVariant(employee.employmentStatus)">
-                  {{ statusLabel(employee.employmentStatus) }}
-                </ams-pill>
-              </td>
-              <td>
-                <ams-pill [variant]="employee.hasSystemAccess ? 'success' : 'archived'">
-                  {{ employee.hasSystemAccess ? 'مفعّلة' : 'بلا صلاحية' }}
-                </ams-pill>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+    <ams-table
+      [columns]="columns"
+      [rows]="items()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [selectable]="true"
+      [(selectedIds)]="selectedIds"
+    >
+      <ng-template amsCellTemplate="employmentStatus" let-row>
+        <ams-pill [variant]="statusVariant(row.employmentStatus)">
+          {{ statusLabel(row.employmentStatus) }}
+        </ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="hasSystemAccess" let-row>
+        <ams-pill [variant]="row.hasSystemAccess ? 'success' : 'archived'">
+          {{ row.hasSystemAccess ? 'مفعّلة' : 'بلا صلاحية' }}
+        </ams-pill>
+      </ng-template>
+      <div amsTableEmpty>
+        <ams-empty message="لا يوجد موظفون." />
+      </div>
+    </ams-table>
   }
 </ams-card>

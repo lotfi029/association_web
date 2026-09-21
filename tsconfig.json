@@ -23,6 +23,9 @@
       ],
       "@features/*": [
         "./src/app/features/*"
+      ],
+      "@layout/*": [
+        "./src/app/layout/*"
       ]
     },
     "resolveJsonModule": true

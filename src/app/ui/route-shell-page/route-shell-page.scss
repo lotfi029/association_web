@@ -1,0 +1,19 @@
+@use '../../../styles/breakpoints' as bp;
+
+.pagehead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s4);
+  flex-wrap: wrap;
+
+  h1 {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+
+    @include bp.bp-phone {
+      font-size: 22px;
+    }
+  }
+}

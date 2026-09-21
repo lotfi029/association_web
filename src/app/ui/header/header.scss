@@ -1,0 +1,38 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 0 var(--s6);
+
+  &__crumbs {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    font-size: 13px;
+    color: var(--text-3);
+
+    b {
+      color: var(--text);
+      font-weight: 500;
+    }
+  }
+
+  &__right {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  @include bp.bp-narrow {
+    padding: 0 var(--s4);
+  }
+}

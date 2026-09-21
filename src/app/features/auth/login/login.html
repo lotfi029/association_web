@@ -1,0 +1,28 @@
+<div class="login-shell">
+  <form class="login-card" (submit)="$event.preventDefault(); onSubmit()">
+    <div class="login-card__brand">
+      <div class="login-card__mark">ج</div>
+      <div>
+        <b>{{ t('app.name') }}</b>
+        <span>{{ t('app.system') }}</span>
+      </div>
+    </div>
+
+    <h1>{{ t('auth.loginTitle') }}</h1>
+
+    <ams-field
+      [formField]="loginForm.userNameOrEmail"
+      [label]="t('auth.usernameOrEmail')"
+      kind="text"
+    />
+    <ams-field [formField]="loginForm.password" [label]="t('auth.password')" kind="password" />
+
+    @if (errorMessage(); as msg) {
+      <p class="login-card__error">{{ msg }}</p>
+    }
+
+    <ams-button type="submit" variant="primary" [disabled]="submitting()">
+      {{ submitting() ? t('auth.loggingIn') : t('auth.loginButton') }}
+    </ams-button>
+  </form>
+</div>

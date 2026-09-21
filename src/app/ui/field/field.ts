@@ -1,4 +1,4 @@
-import { Component, input, model } from '@angular/core';
+import { Component, input, model, signal } from '@angular/core';
 import type { ValidationError } from '@angular/forms/signals';
 
 export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'time' | 'textarea';
@@ -30,6 +30,7 @@ export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'tim
           [disabled]="disabled()"
           [value]="value() ?? ''"
           (input)="onInput($event)"
+          (blur)="touched.set(true)"
         ></textarea>
       } @else {
         <input
@@ -40,6 +41,7 @@ export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'tim
           [disabled]="disabled()"
           [value]="value() ?? ''"
           (input)="onInput($event)"
+          (blur)="touched.set(true)"
         />
       }
 
@@ -65,8 +67,16 @@ export class AmsField<TValue extends string | number | null = string> {
   readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
   readonly disabled = input(false);
 
+  /** The `Field` directive auto-binds `errors` the instant a required-but-empty field is
+   * created — before the user has touched it. Signal Forms has no `touched` input on the
+   * `FormValueControl` contract to receive that state automatically, so this is tracked locally
+   * from `(blur)` and gates display: a pristine field shouldn't greet the user with "required"
+   * before they've had a chance to type anything. */
+  protected readonly touched = signal(false);
+
   protected get errorText(): () => string | null {
     return () => {
+      if (!this.touched()) return null;
       const list = this.errors();
       if (list.length === 0) return null;
       // The Field directive already resolves server + client validators onto this list; the

@@ -1,0 +1,36 @@
+<aside class="ams-sidebar" [class.ams-sidebar--collapsed]="collapsed()">
+  <div class="ams-sidebar__brand">
+    <div class="ams-sidebar__mark">ج</div>
+    <div class="ams-sidebar__name">
+      <b>جمعية الأمل</b>
+      <span>نظام إدارة الجمعية</span>
+    </div>
+  </div>
+
+  <nav class="ams-sidebar__navwrap">
+    @for (section of sections(); track section.caption) {
+      <div class="ams-sidebar__navsec">
+        <div class="ams-sidebar__cap">{{ section.caption }}</div>
+        @for (item of section.items; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="ams-sidebar__link--active" [title]="item.label">
+            <ams-icon [name]="item.icon" />
+            <span class="ams-sidebar__label">{{ item.label }}</span>
+            @if (item.badge) {
+              <span class="ams-sidebar__badge">{{ item.badge }}</span>
+            }
+          </a>
+        }
+      </div>
+    }
+  </nav>
+
+  @if (userName()) {
+    <div class="ams-sidebar__foot">
+      <div class="ams-sidebar__avatar">{{ userName().slice(0, 2) }}</div>
+      <div class="ams-sidebar__foot-t">
+        <b>{{ userName() }}</b>
+        <span>{{ userRole() }}</span>
+      </div>
+    </div>
+  }
+</aside>

@@ -1,0 +1,226 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-sidebar {
+  background: var(--surface);
+  border-inline-start: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden auto;
+  width: var(--sidebar, 256px);
+
+  &--collapsed {
+    width: 68px;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s4);
+    height: 64px;
+    flex: none;
+  }
+
+  &__mark {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-btn);
+    background: var(--accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 14px;
+    flex: none;
+  }
+
+  &__name {
+    min-width: 0;
+    overflow: hidden;
+
+    b {
+      display: block;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    span {
+      font-size: 12px;
+      color: var(--text-3);
+      white-space: nowrap;
+    }
+  }
+
+  &--collapsed &__name {
+    display: none;
+  }
+
+  &__navwrap {
+    padding: 0 var(--s3) var(--s4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s5);
+    flex: 1;
+  }
+
+  &__navsec {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+  }
+
+  &__cap {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-3);
+    letter-spacing: 0.06em;
+    padding: 0 var(--s2) var(--s1);
+    text-transform: uppercase;
+  }
+
+  &--collapsed &__cap {
+    opacity: 0;
+    height: 8px;
+    overflow: hidden;
+  }
+
+  &__navsec a {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    border: 0;
+    background: transparent;
+    padding: 0 var(--s2);
+    height: 38px;
+    border-radius: var(--r-btn);
+    color: var(--text-2);
+    font-size: 14px;
+    font-weight: 500;
+    width: 100%;
+    text-decoration: none;
+    transition:
+      background 0.12s,
+      color 0.12s;
+
+    &:hover {
+      background: var(--hover);
+      color: var(--text);
+    }
+  }
+
+  &__link--active {
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  &__label {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  &--collapsed &__label {
+    display: none;
+  }
+
+  &__badge {
+    margin-inline-start: auto;
+    background: var(--accent);
+    color: #fff;
+    border-radius: var(--r-pill);
+    font-size: 11px;
+    font-weight: 600;
+    min-width: 20px;
+    height: 20px;
+    display: grid;
+    place-items: center;
+    padding: 0 6px;
+  }
+
+  &--collapsed &__badge {
+    display: none;
+  }
+
+  &__foot {
+    border-top: 1px solid var(--border);
+    padding: var(--s3) var(--s4);
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    flex: none;
+  }
+
+  &__avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-pill);
+    background: var(--accent-bg);
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 600;
+    flex: none;
+  }
+
+  &__foot-t {
+    min-width: 0;
+    overflow: hidden;
+
+    b {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    span {
+      font-size: 12px;
+      color: var(--text-3);
+      white-space: nowrap;
+    }
+  }
+
+  &--collapsed &__foot-t {
+    display: none;
+  }
+
+  // R3 — below 900px the sidebar leaves the grid entirely: static, full width, horizontal
+  // scroll strip, captions hidden, labels visible even "collapsed" (there's no room to collapse
+  // to on a phone), foot hidden.
+  @include bp.bp-narrow {
+    position: static;
+    height: auto;
+    border-inline-start: 0;
+    border-bottom: 1px solid var(--border);
+    width: 100%;
+
+    &__foot {
+      display: none;
+    }
+    &__navwrap {
+      flex-direction: row;
+      overflow-x: auto;
+      gap: var(--s2);
+      padding-bottom: var(--s3);
+    }
+    &__navsec {
+      flex-direction: row;
+    }
+    &__cap {
+      display: none;
+    }
+    &__navsec a {
+      width: auto;
+      padding: 0 var(--s3);
+      min-height: 44px;
+    }
+    &__label {
+      display: block;
+    }
+  }
+}

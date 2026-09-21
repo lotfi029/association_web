@@ -1,0 +1,52 @@
+@use '../../../styles/breakpoints' as bp;
+
+.app-shell {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  min-height: 100%;
+
+  &__main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+
+  &__content {
+    padding: var(--s6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s5);
+    max-width: 1360px;
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  &__signout {
+    height: 32px;
+    padding: 0 var(--s3);
+    border: 1px solid var(--border-2);
+    background: var(--surface);
+    border-radius: var(--r-btn);
+    font-size: 13px;
+    color: var(--text-2);
+
+    &:hover {
+      background: var(--hover);
+    }
+  }
+
+  @include bp.bp-narrow {
+    grid-template-columns: 1fr;
+
+    &__content {
+      padding-inline: var(--s4);
+    }
+  }
+
+  @include bp.bp-phone {
+    &__content {
+      padding-block: var(--s5);
+    }
+  }
+}

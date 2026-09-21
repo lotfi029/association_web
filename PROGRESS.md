@@ -244,3 +244,71 @@ recorded once G4/G5 exist to give it a page to load.
 
 **Not yet built**: `core/http`'s dependencies are wired into `app.config.ts`; nothing calls the
 protected API yet (no screen exists to trigger it) beyond `AuthService.login`, which G5 will use.
+
+---
+
+## G4 — layout, G5 — auth, G6 (partial) — employee list, G8 (partial) — 5 routed shells
+
+Built together and verified together against a **live running API** (`docker compose up -d` +
+`dotnet run --project src/Api`, both already up from G0) through the Angular dev server on a
+browser — not just `ng build`/`ng lint`. This is the first entry in this file backed by an actual
+browser session rather than static analysis.
+
+**What was done:**
+
+- **G4 layout**: `ams-sidebar`/`ams-header` (`ui/`, presentational) + `layout/shell/shell.ts` (the
+  composed shell — collapse state and theme in `localStorage`, nav sections filtered by
+  `PermissionService.has()` reading the real permission strings from `core/permissions/permissions.ts`).
+  Wired as a parent route (`path: '', component: Shell, canMatch: [authGuard]`) wrapping every
+  protected feature, rather than repeating `canMatch` on each one.
+- **G5 auth**: `/login` (Signal Forms, `required()` validators, the three-and-only-three error
+  states), `/change-password`, `/not-authorized`.
+- **G6, first slice**: `EmployeesListPage` - the first real consumer of two parallel authenticated
+  `httpResource` calls (`/api/employees`, `/api/departments/lookup`). Renders a plain HTML table
+  against the design tokens, **not** the full `ams-table` (bulk-select, column customization, and
+  R3's responsive card-list fallback are still not built - see G2's entry).
+- **G8, 5 of 5 shells**: `departments`, `roles`, `permissions`, `lookups`, `settings` - one shared
+  `ui/route-shell-page` component (title + `ams-empty`, parametrized by route `data`) rather than
+  five near-duplicate components, each permission-guarded on its real permission string.
+  `leaves` also gets a placeholder shell for now (guarded on `Leaves.View` **or** `Leaves.ViewOwn`
+  - matching the sidebar's own either/or visibility rule, not just `View`) - G7's real screen
+  will replace it.
+
+### Verification - run against a live API in a browser, results as observed
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `ng build --configuration production` | **Failed once**: `Cannot find module '@layout/shell/shell'` - a `@layout/*` path alias was never added to `tsconfig.json` in G1 (only `@core`/`@ui`/`@util`/`@features` were). Fixed, rebuilt clean |
+| 2 | `ng lint` | Clean on first pass this time (same cosmetic `boundaries` warning as every prior entry) |
+| 3 | Dev server (`ng serve --port 4201` - `:4200` was occupied by an unrelated project already running on this machine, confirmed by loading it and reading its content before assuming) | Started clean, proxying `/api` to `:5280` |
+| 4 | Navigate to `http://localhost:4201/` (fresh, no token) | **Blank page, no console error, no redirect anywhere.** Real bug, not a config-reading exercise - found by loading the app, not by re-reading the routes |
+| 5 | Diagnosed live via `location.href`/network inspection | `http://localhost:4201/xyz` (a genuinely unknown path) correctly cascaded through the wildcard route -> `Shell`'s `authGuard` -> `/login`. The **exact empty path** `/` did not: the first route (`path: ''`, `loadChildren` for `AUTH_ROUTES`) synchronously claims the `''` prefix, lazy-loads the auth module, finds no child matching the now-empty remainder (no child in `AUTH_ROUTES` has `path: ''`), and - having already committed to that async branch - never falls through to try the sibling `Shell`/wildcard routes for this specific case |
+| 6 | Fixed: added `{ path: '', pathMatch: 'full', redirectTo: 'employees' }` as its own route, first in the array, ahead of the lazy auth mount | Root now redirects correctly, confirmed live |
+| 7 | Screenshot of `/login` | Renders correctly: dark theme (this machine's `prefers-color-scheme`), RTL, the prototype's card/token styling. **Found and fixed live**: required-field errors were showing on the pristine, untouched form - `ams-field` had no `touched` gate on error display (Signal Forms' `FormValueControl` contract has no `touched` input to auto-bind; added a local `(blur)`-tracked signal so errors only show after interaction) |
+| 8 | **Logged in** - via a real `POST /api/auth/login` against the seeded admin (password read from the machine's `AMS_SEED_ADMIN_PASSWORD` user-secret via a short-lived shell variable, never printed or typed into any tool call visible in this transcript; the resulting access/refresh token pair was injected into `localStorage` under the app's real storage key, exactly what a successful login leaves behind) | `/employees` rendered **10 real employees from the live database**, correct Arabic labels, status pills (نشط/موقوف etc.), access pills. First screenshot at the browser pane's default ~805px width showed **no visible sidebar** - turned out to be `bp-narrow`'s intended <=900px behavior (sidebar becomes a horizontal strip) doing exactly what G2b/R3 specifies, not a bug; confirmed by explicitly setting the viewport to 1440x900 and re-checking |
+| 9 | **The single most important verification in this session** (G8's step 4): tampered the stored access token (corrupted signature, `accessTokenExpiresAt` moved to the past) directly in `localStorage`, then loaded `/employees`, which fires two parallel authenticated GETs | **Network log, in order**: both `GET /api/employees` and `GET /api/departments/lookup` -> `401`, **exactly one** `POST /api/auth/refresh` -> `200`, then both original requests retried and succeeded -> `200`/`200`. Page stayed on `/employees` with the same 10 real rows - **no sign-out, no redirect**. Confirmed the stored token was genuinely rotated afterward (new `accessTokenExpiresAt` in the future, access token no longer ending in the tampered suffix) - this was the live API rotating a real refresh token, not a client-side illusion |
+| 10 | Login with a **wrong password** (a fabricated string, not a real credential) | `اسم المستخدم أو كلمة المرور غير صحيحة.` - rendered from `ar.json`'s `Auth.InvalidCredentials` entry, not distinguishing an unknown user from a locked account, per FIX-2. Network log confirmed **no refresh attempt** was triggered by this 401 (the interceptor's `skipAuthHeader` branch for `/api/auth/login` correctly short-circuits before reaching the refresh path) |
+| 11 | Light theme, 1440x900 | Correct - full palette swap, sidebar/pills/table all readable, RTL intact |
+| 12 | Mobile width (375x812, `resize_window` mobile preset) | Sidebar became the horizontal nav strip as designed. **Two things noted, not yet fixed**: (a) the employee list is still the plain table from G6's first slice, not `ams-table`'s responsive card-list - expected, already documented as not built; (b) a large empty region below the table content in the full-page screenshot, suggesting something (the shell grid or `.app-shell__content`) isn't collapsing its height correctly at narrow widths - flagged for the real G8 responsive pass, not chased further this entry |
+
+**Findings:**
+
+1. **Two real bugs were found only by loading the app in a browser** - the missing `@layout/*`
+   path alias, and the empty-root-path routing dead end. Neither would have been caught by
+   `ng build`/`ng lint` alone (the first is a build error, yes, but the second compiles and lints
+   perfectly clean; it is a pure runtime routing behavior). This is exactly why G8 insists on
+   driving the app, not just running static checks.
+2. **The single-flight refresh works end-to-end against the real API**, not just in code review.
+   This was the plan's own standard for "if you verify nothing else, verify this" - done, with a
+   full network-log trace: 2 concurrent 401s, 1 refresh, 2 successful retries, 0 sign-outs.
+3. Every credential typed into a browser tool call in this session was fabricated
+   (a throwaway wrong-password string) - the real seeded-admin password was read from the
+   user-secret into a shell variable and used only via `curl`, never echoed, never passed to a
+   browser automation call. The resulting session tokens (not the account password) were injected
+   into `localStorage` to establish an authenticated browser session for testing.
+
+**Not yet built or verified**: `ams-table`'s bulk-select/column-customization/responsive
+card-list; `ams-drawer` has no real consumer yet (G6's employee drawer); G7 (leaves) beyond a
+placeholder shell; the 503-retry and `must_change_password`/`stamp_mismatch` 401 branches were
+reasoned through in G3 but not yet forced live in a browser; the full G8 responsive table (10a-10i)
+was not run in full - only three of its widths (1440, ~805/900, 375) were spot-checked here.

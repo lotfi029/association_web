@@ -1,0 +1,80 @@
+import { Component, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { FormField, form, required, submit } from '@angular/forms/signals';
+import { AuthService } from '@core/auth/auth.service';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { I18nService } from '@core/i18n/i18n.service';
+import { AmsButton } from '@ui/button/button';
+import { AmsField } from '@ui/field/field';
+
+interface LoginModel {
+  userNameOrEmail: string;
+  password: string;
+}
+
+/**
+ * The backend accepts a username or email in the same field (`Login.cs`'s
+ * `LoginCommand.UserNameOrEmail`). Exactly three failures are distinguished, and only three
+ * (G5): `Auth.InvalidCredentials` covers both an unknown user and a locked account on purpose
+ * (FIX-2 closed a user-enumeration/timing leak by merging them) — this screen must not try to be
+ * more specific than that. `mustChangePassword: true` on a successful login routes straight to
+ * `/change-password`.
+ */
+@Component({
+  selector: 'app-login-page',
+  imports: [FormField, AmsButton, AmsField],
+  templateUrl: './login.html',
+  styleUrl: './login.scss',
+})
+export class LoginPage {
+  private readonly authService = inject(AuthService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly i18n = inject(I18nService);
+  private readonly router = inject(Router);
+
+  protected readonly t = (key: string) => this.i18n.t(key);
+
+  private readonly model = signal<LoginModel>({ userNameOrEmail: '', password: '' });
+  protected readonly loginForm = form(this.model, (path) => {
+    required(path.userNameOrEmail, { message: 'هذا الحقل مطلوب.' });
+    required(path.password, { message: 'هذا الحقل مطلوب.' });
+  });
+
+  protected readonly submitting = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
+
+  protected async onSubmit(): Promise<void> {
+    this.errorMessage.set(null);
+    await submit(this.loginForm, async () => {
+      this.submitting.set(true);
+      const { userNameOrEmail, password } = this.model();
+      try {
+        const tokens = await firstValueFrom(this.authService.login(userNameOrEmail, password));
+        if (tokens?.mustChangePassword) {
+          await this.router.navigateByUrl('/change-password');
+        } else {
+          await this.router.navigateByUrl('/employees');
+        }
+        return;
+      } catch (error: unknown) {
+        if (error instanceof HttpErrorResponse) {
+          if (error.status === 429) {
+            this.errorMessage.set(this.i18n.t('common.tooManyRequests'));
+          } else {
+            // Auth.InvalidCredentials / Auth.AccessRevoked / Auth.EmployeeInactive — all three,
+            // and only these three, per G5. The message is whichever of them the server sent;
+            // this screen doesn't try to say more (see the class doc above).
+            this.errorMessage.set(this.errorDisplay.messageFor(error));
+          }
+        } else {
+          this.errorMessage.set(this.i18n.t('common.unexpectedError'));
+        }
+        return;
+      } finally {
+        this.submitting.set(false);
+      }
+    });
+  }
+}

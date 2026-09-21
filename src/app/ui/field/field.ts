@@ -1,7 +1,14 @@
 import { Component, input, model, signal } from '@angular/core';
 import type { ValidationError } from '@angular/forms/signals';
 
-export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'time' | 'textarea';
+export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'time' | 'textarea' | 'select';
+
+export interface FieldOption {
+  /** `''` is the one reserved sentinel — selecting it emits `null` to the model, not the empty
+   * string, so a nullable picker (a "بدون مدير" / "بدون قسم" option) has a real value to send. */
+  readonly value: string;
+  readonly label: string;
+}
 
 /**
  * Label-above-input, per the prototype's .fgroup. Implements Signal Forms' `FormValueControl<T>`
@@ -32,6 +39,27 @@ export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'tim
           (input)="onInput($event)"
           (blur)="touched.set(true)"
         ></textarea>
+      } @else if (kind() === 'select') {
+        <!--
+          [selected] on each option, not just [value] on the select — confirmed live (H2): a
+          plain [value] binding on a select is set as part of the select element's own creation
+          instructions, which Ivy runs before its @for-generated option children exist yet; the
+          browser finds no matching option at that point and silently falls back to the first
+          one, and nothing re-applies .value afterward since the bound expression itself never
+          changes. Marking the correct option [selected] directly does not depend on that order.
+        -->
+        <select
+          class="ams-field"
+          [id]="inputId"
+          [disabled]="disabled()"
+          [value]="value() ?? ''"
+          (change)="onSelectChange($event)"
+          (blur)="touched.set(true)"
+        >
+          @for (opt of options(); track opt.value) {
+            <option [value]="opt.value" [selected]="opt.value === (value() ?? '')">{{ opt.label }}</option>
+          }
+        </select>
       } @else {
         <input
           class="ams-field"
@@ -61,6 +89,8 @@ export class AmsField<TValue extends string | number | null = string> {
   readonly hint = input<string>('');
   readonly kind = input<FieldKind>('text');
   readonly placeholder = input<string>('');
+  /** `kind="select"` only. */
+  readonly options = input<readonly FieldOption[]>([]);
 
   // FormValueControl<TValue> contract — Signal Forms' [formField] binds directly to these.
   readonly value = model<TValue>('' as TValue);
@@ -95,5 +125,12 @@ export class AmsField<TValue extends string | number | null = string> {
     } else {
       this.value.set(target.value as TValue);
     }
+  }
+
+  /** `''` (the reserved sentinel — see `FieldOption.value`'s own doc) becomes `null`, not the
+   * empty string, so a "بدون مدير"-style option round-trips to a real `null` in the write body. */
+  protected onSelectChange(event: Event): void {
+    const target = event.target as HTMLSelectElement;
+    this.value.set((target.value === '' ? null : target.value) as TValue);
   }
 }

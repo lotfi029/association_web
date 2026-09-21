@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { FormField, form, required, submit } from '@angular/forms/signals';
 import { AuthService } from '@core/auth/auth.service';
+import { readSignOutNotice } from '@core/auth/sign-out-notice';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { AmsButton } from '@ui/button/button';
@@ -44,6 +45,13 @@ export class LoginPage {
 
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+
+  /** A one-shot notice left by a deliberate sign-out elsewhere (H2's department-manager stamp
+   * trap is the one case that exists so far) — read once via `localStorage`, not a toast (no
+   * `<ams-toast/>` is mounted on this route at all — AUTH_ROUTES sit outside `Shell`) or router
+   * state (lost on a hard `navigateByUrl`). Cleared immediately so a later, unrelated sign-out
+   * or a page refresh doesn't keep re-showing it. */
+  protected readonly notice = signal<string | null>(readSignOutNotice());
 
   protected async onSubmit(): Promise<void> {
     this.errorMessage.set(null);

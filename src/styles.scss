@@ -97,3 +97,51 @@ svg {
     padding-top: var(--s1);
   }
 }
+
+// Ported from the prototype (hr-module-prototype.html:279-284,231,196) — global, like .pagehead
+// above, because H2-H6 alone put these on five different feature pages; centralizing them here
+// once is what keeps each of those pages' own stylesheet under the 4kB component-style budget,
+// rather than five near-identical copies each paying for their own bp-tablet/bp-phone rules.
+
+// A two-column layout (list + detail, table + editor) that stacks below bp-tablet — matches the
+// prototype's own collapse point for `.split`/`.half` exactly.
+.split {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: var(--s4);
+  align-items: start;
+}
+
+.half {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s4);
+  align-items: start;
+}
+
+@include bp.bp-tablet {
+  .split,
+  .half {
+    grid-template-columns: 1fr;
+  }
+}
+
+// A labelled-field grid (create/edit forms), single column below bp-phone.
+.formgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5);
+}
+
+@include bp.bp-phone {
+  .formgrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+// End-aligned action buttons inside a table row or list row.
+.cell-actions {
+  display: flex;
+  gap: var(--s2);
+  justify-content: flex-end;
+}

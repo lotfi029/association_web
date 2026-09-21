@@ -85,6 +85,37 @@
     "Employee.ContractTooLarge": "حجم ملف العقد يتجاوز الحد المسموح به.",
     "Employee.ContentMismatch": "محتوى الملف لا يطابق امتداده. تأكد من أن الملف بصيغته الصحيحة.",
     "Employee.EmptyFile": "الملف المرفوع فارغ.",
-    "Employee.FileNotFound": "لا يوجد ملف بهذا المعرّف لهذا الموظف."
+    "Employee.FileNotFound": "لا يوجد ملف بهذا المعرّف لهذا الموظف.",
+
+    "_comment_h2_h6": "H2-H6 additions. None of these has a server-side resx entry (ErrorMessages.resx holds only the 20 Leave.*/Employee.* codes above) — every one below fell through to English `detail` before this session. Department.CodeTaken is the fourth {placeholder} template (the code the user typed, which the client already has to hand — never parsed from the English detail). Department.HasMembers is defined server-side (DepartmentErrors.cs) but returned by no handler in this API (no delete-department endpoint exists) — translated anyway, for free, in case a future endpoint returns it; recorded as unreachable in PROGRESS.md, not claimed as covered. Deliberately omitted: Role.UpdateFailed/CreateFailed/AssignFailed/RemoveFailed/DeleteFailed — these carry raw English ASP.NET Identity descriptions baked into `detail`, not a stable, translatable shape; they fall through to `detail` + console.warn like any other gap. Role.UnknownPermission is likewise left a plain (non-templated) message — the invalid permission name is baked into the server's English detail text, not exposed as a separate field this client could interpolate without parsing detail, which the project rule forbids.",
+
+    "Department.NotFound": "لم يتم العثور على القسم.",
+    "Department.HasMembers": "هذا القسم ما زال يضم موظفين؛ انقلهم إلى قسم آخر قبل حذفه.",
+    "Department.CodeTaken": "رمز القسم «{code}» مستخدم بالفعل.",
+
+    "JobTitle.NotFound": "لم يتم العثور على المسمى الوظيفي.",
+    "ContractType.NotFound": "لم يتم العثور على نوع التعاقد.",
+
+    "Role.NotFound": "لم يتم العثور على الدور.",
+    "Role.SystemRoleCannotBeRenamed": "لا يمكن إعادة تسمية دور نظامي.",
+    "Role.SystemRoleCannotBeDeleted": "لا يمكن حذف دور نظامي.",
+    "Role.HasMembers": "هذا الدور ما زال له أعضاء؛ أعد إسنادهم إلى دور آخر قبل حذفه.",
+    "Role.LastAssignPermissionsHolder": "لا يمكن ذلك — سيترك النظام بلا موظف واحد يملك صلاحية إسناد الصلاحيات.",
+    "Role.AdminMustKeepAssignPermissions": "لا يمكن أن يفقد دور المدير العام صلاحية إسناد الصلاحيات.",
+    "Role.CannotModifyOwnRoles": "لا يمكنك تعديل أدوارك الخاصة.",
+    "Role.CannotElevateOwnRole": "لا يمكنك إضافة صلاحية إلى دور تنتمي إليه دون امتلاك صلاحية إسناد الصلاحيات.",
+    "Role.CannotGrantBeyondOwnPermissions": "لا يمكنك منح دور صلاحية لا تملكها أنت شخصيًا.",
+    "Role.UnknownPermission": "إحدى الصلاحيات المحددة غير مسجلة في النظام.",
+    "Role.DuplicateName": "يوجد دور بهذا الاسم بالفعل.",
+    "Role.AlreadyMember": "هذا الموظف يحمل هذا الدور بالفعل.",
+    "Role.NotMember": "هذا الموظف لا يحمل هذا الدور.",
+
+    "Permission.Unknown": "هذه الصلاحية غير مسجلة في النظام.",
+    "Permission.CannotModifyOwnOverrides": "لا يمكنك تعديل تجاوزات صلاحياتك الخاصة.",
+    "Permission.CannotGrantPermissionYouLack": "لا يمكنك منح صلاحية لا تملكها أنت شخصيًا، إلا إذا كنت تملك صلاحية إسناد الصلاحيات.",
+    "Permission.ExpiryMustBeInFuture": "يجب أن يكون تاريخ الانتهاء في المستقبل.",
+    "Permission.LastAssignPermissionsHolder": "لا يمكن ذلك — سيترك النظام بلا موظف واحد يملك صلاحية إسناد الصلاحيات، أو سيصبح امتلاكها مؤقتًا فقط.",
+    "Permission.ReasonRequired": "سبب هذا التغيير مطلوب.",
+    "Permission.NoOverride": "لا يوجد تجاوز مسجَّل لهذا الموظف على هذه الصلاحية لإعادة تعيينه."
   }
 }

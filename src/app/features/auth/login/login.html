@@ -10,6 +10,10 @@
 
     <h1>{{ t('auth.loginTitle') }}</h1>
 
+    @if (notice(); as msg) {
+      <p class="login-card__notice">{{ msg }}</p>
+    }
+
     <ams-field
       [formField]="loginForm.userNameOrEmail"
       [label]="t('auth.usernameOrEmail')"

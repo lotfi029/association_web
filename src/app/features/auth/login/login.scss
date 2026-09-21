@@ -59,4 +59,17 @@
     border-radius: var(--r-input);
     padding: var(--s3);
   }
+
+  // A deliberate, explained sign-out (e.g. the department-manager stamp trap, H2) — neutral, not
+  // an error, so it doesn't read as something having gone wrong.
+  &__notice {
+    margin: 0;
+    font-size: 13px;
+    color: var(--info);
+    background: var(--info-bg);
+    border: 1px solid var(--info-bd);
+    border-radius: var(--r-input);
+    padding: var(--s3);
+    line-height: 1.6;
+  }
 }

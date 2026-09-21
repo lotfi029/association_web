@@ -538,3 +538,271 @@ where the self-guard is server-only this session, recorded honestly in that entr
 This closes the last functional gap G7's entry had flagged as "not built": the entitlement override
 now exists, is permission- and self-guarded, and both halves (the guard hiding it, and the write
 actually landing) were watched happen against the real API, not assumed from the code.
+
+---
+
+## Session A (H1-H4) - W1-W4 closed, Departments/Lookups/Roles built, 62/70 routes
+
+**Scope:** the final planned session for this module splits at H4/H5 (named explicitly in the plan
+before starting, given the size of what remained - H5's tri-state matrix alone was judged a
+session's worth). This half: four review fixes carried from the last review, then the three
+screens sharing one CRUD pattern (departments, lookups, roles). Session B (H5-H7) covers the
+permission matrix, password policy, and the three previously-blocked verifications.
+
+### Corrections the source settled against the brief before any code was written
+
+Five read live from the API source, not inferred, before H1 began:
+
+1. **C1 - the batch permission-write vocabulary is not what the brief said.** The brief's own text
+   called it `OverrideState.ToString()` -> `"Inherited"|"Granted"|"Denied"`.
+   `ApplyOverrideBatchValidator.cs:26` is `s is "Granted" or "Denied" or "Reset"` - READ and WRITE
+   use different vocabularies. This matters for H5 (Session B), not H1-H4, but is recorded here
+   since it was verified in this half's research pass.
+2. **C2 - password-policy validation-error keys are nested, not flat**, despite the flat request
+   body: `RuleFor(c => c.Settings.MinLength)` means field errors come back `Settings.MinLength`,
+   matching the leave policy's own shape. Also for Session B.
+3. **C3 - `Department.HasMembers` is dead code.** Declared in `DepartmentErrors.cs`, returned by
+   no handler - there is no delete-department endpoint in this API at all. Translated anyway (free)
+   but recorded as unreachable, not claimed as covered.
+4. **C4 -> R1 (see W1 below)** - the leave-summary-by-id route exists but doesn't close the gap the
+   brief thought it would.
+5. **C5 - a system role's rename guard is narrower than "fixed".** `UpdateRoleHandler` guards only
+   the `Rename` branch; `role.UpdateDetails(nameAr, description)` runs unconditionally after. Only
+   `name` is locked on a system role - `nameAr`/`description` are freely editable.
+
+### H1 - W1-W4
+
+**W1 (leave request form's parameterised error templates).** The previous shape reused one param
+bag across all three templates: `used`/`remaining` were literal em-dashes always, and the
+non-null `??` chain meant the monthly-cap message silently rendered the per-request cap. Fixed by
+adding `LeaveApiService.summaryFor(employeeId)` (`GET /api/leaves/summary/{employeeId}`, real
+`EmployeeLeaveSummaryDetail`), selecting params **by error code**, and typing each branch
+`Record<string, string|number>` so a mismatched shape is a compile error, not a runtime one.
+
+**R1 - a correction that changes the finding's own conclusion, caught before committing.** The
+initial read said "two of three templates fall back for a self-service Employee." Re-checked: `max`
+comes from `GET /api/leaves/policy` (`Settings.View`), which the seeded Employee role *also* lacks
+- exactly like the summary route (`HR.Leaves.View`). **All three templates render as dashes for a
+plain Employee, unchanged by this fix.** `PROGRESS.md:435`'s one confirmed working template was run
+as Admin, which is why this never surfaced before. Cannot be closed client-side: `GET
+/api/leaves/requests/mine` carries no balance fields at all. Recorded as fixed for Admin/HR only,
+and raised as a **second owner decision** alongside decision 1 - a self-scoped policy/balance read
+would close it; this session does not add one.
+
+**Verified live, as Admin:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | Hourly permission, default 09:00-17:00 (8h) vs. the real 4h cap | `Leave.MaxHoursPerRequestExceeded`: **"طلبت 8 ساعات، والحد الأقصى للإذن الواحد 4 ساعات."** - matches PROGRESS:435's prior proof, still correct |
+| 2 | Annual vacation, 2026-10-01 -> 2026-10-30 (30 days) vs. the real 21-day remaining balance | `Leave.AnnualBalanceExceeded`: **"طلبت 30 يومًا والمتبقي من رصيدك 21 يومًا فقط..."** - `remaining: 21` is a genuine `summaryFor()` fetch, not a placeholder; the "تقديم كإجازة بدون أجر بدلًا من ذلك" affordance appeared correctly |
+| 3 | `MaxHoursPerMonthExceeded` | **Not triggered.** `Leave.SelfApprovalNotAllowed` blocks the admin from approving their own hourly requests to accumulate real approved monthly usage against their own cap, and the UI has no for-employee picker yet to exercise it via a second account. The `{used}` placeholder reads the exact same `summary` object `{remaining}` was just proven to populate correctly from - the interpolation mechanism is verified by an adjacent, successful code path; the trigger itself is not. What would settle it: a second employee account submitting hourly requests, approved by an account other than themselves, until monthly usage exceeds the 12h cap |
+| 4 | Four real test hourly leave requests created during verification | All cancelled afterward, confirmed `ملغى` - no test data left behind |
+
+**W2 (empty region below short content, PROGRESS:292b).** Root cause: `.app-shell`'s own
+`min-height:100%` forced the whole grid viewport-tall, but below `bp-narrow` the sidebar becomes
+its own row *above* the content, not a column beside it - so the forced height was viewport
+**plus** the sidebar strip. Moved the requirement to `.app-shell__main` (`100dvh`, independent of
+an ancestor's own height), reset to `auto` within `bp-narrow`.
+
+*A genuine tooling limitation, named once here and applying to every width-specific claim below and
+in later verification*: this session's Browser pane floors `window.innerWidth` around ~806-960px
+regardless of a smaller request (confirmed: mobile preset, and explicit requests for 700/400/375,
+all reported 806). `document.documentElement.clientWidth`, `matchMedia`, and element box widths
+*do* correctly reflect the requested narrow width - only the one JS property is stale - so CSS
+media-query behavior was verified genuinely narrow via reliable signals, but a legible narrow-width
+**screenshot** could not be produced this session (tried: `resize_window` at every size below the
+floor, a same-origin iframe harness, a cross-origin proxy harness - the paint itself compresses to
+a tiny physical region regardless of the DOM's own correct metrics). Verified instead via
+`document.body.scrollHeight` (self-consistent regardless of the width anomaly): with the list
+filtered to 0 rows, `scrollHeight` equalled the emulated viewport height **exactly** (812px
+requested, 812px scrollHeight) - no leftover gap; with all 11 rows, height grows to fit content
+naturally.
+
+**Found live while verifying W2, fixed as part of the same work**: the sidebar's own narrow-mode
+horizontal nav strip (`.ams-sidebar__navwrap`) has `overflow-x:auto` but no `min-width:0` - a flex
+item's default `min-width:auto` (its own min-content size) never let the intended internal scroll
+engage, confirmed live (`width === scrollWidth`, no scrolling occurring). Added `min-width:0` - a
+standard, harmless, defensively-correct fix regardless of how much of the surrounding width
+confusion was genuine vs. an artifact of the same floor described above.
+
+**W3 (card checkbox).** Confirmed live *before* changing anything, per the plan's own instruction
+not to trust the prior session's "looks fine" read: `getComputedStyle` showed a **native**
+`<input type="checkbox">` at exactly 44x44 with `appearance:auto` - Chromium was rendering a
+genuinely inflated native control, not a comfortable tap-area around a normal-sized box. Replaced
+with the prototype's own control (`hr-module-prototype.html:199-204`): a 16px styled span inside an
+unchanged-size 44px container that now supplies the tap area via centering. Dropped `role="button"`
+from the card (kept `tabindex="0"` and the click/Enter handlers) so the nested `role="checkbox"` is
+legal - the prototype's own clickable `<tr>` makes the identical trade. Added the missing
+`keydown.space` (with `preventDefault`, since a non-native control doesn't get that for free) and
+`aria-label`. Verified live: `role="checkbox"`/`aria-checked` present, no native `<input>` left,
+click toggles state and the "1 محدد" bar without triggering row navigation. R3's sticky-first-column
+was never needed because the card switch (below) applies to every `ams-table`, so no table keeps
+horizontal scroll below the switch threshold - recorded rather than left looking like an oversight.
+
+**W4 (901-1180px band).** `table.ts`'s card-switch threshold was `900px` (`bp-narrow`), matching
+the sidebar's own collapse point but leaving 901-1180px (sidebar still the full 256px desktop
+column, content track narrower than the table's own `min-width:760px`) forced into horizontal
+scroll - a band the plan's own width list never sampled. Raised the threshold to `1180`
+(`bp-tablet`, an existing breakpoint, not a new number) so card mode - which has no `min-width`
+floor - covers the whole band. Verified live: at 960px the roles table already renders as 4 cards
+(0 `<table>` elements); at 1200px it renders normally with `tablewrap.scrollWidth === clientWidth`
+(no forced scroll); at 1440px, full desktop layout confirmed for departments/lookups/roles alike.
+
+`ng build --configuration production` and `ng lint` clean on this group's first standalone attempt.
+
+---
+
+### H2 - Departments (7 routes)
+
+`DepartmentApiService` (list/managerCandidates/create/update/assignManager/setActive) and a flat
+`.rows.tree` list matching the prototype's own `vDepts()` (Department has no parent/tree in the
+API - the "tree" is decorative depth). Dropped the prototype's member-count pill deliberately:
+`DepartmentSummary` carries no count and deriving one would mean an N+1 GET per department; shown
+`Code` + the active pill instead.
+
+**R3 landed here**: added a `select` kind to `ams-field`. Caught a real, systemic bug in it
+immediately - a plain `[value]` binding on a `<select>` is applied before its `@for`-generated
+`<option>` children exist in the same render pass, so the browser finds no match and silently
+defaults to the first option, and nothing re-applies it afterward since the bound expression never
+changes. Confirmed live via the manager picker showing "بدون مدير" selected on an already-managed
+department. Fixed at the root (`ams-field`, not the call site) with `[selected]` on each option.
+
+**Verified live, all real writes:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | Create | 201, new department appeared immediately |
+| 2 | `Department.CodeTaken` | Real collision: **"رمز القسم «TST» مستخدم بالفعل."** - the typed code, in Arabic |
+| 3 | Manager assignment (non-self) | Set and confirmed in the row; this is where the select-binding bug above was caught |
+| 4 | Manager clear (`managerId: null`) | Confirmed separately - "بدون مدير" round-trips correctly as a real `null`, not an empty state |
+| 5 | Active toggle + `includeInactive` filter | Toggled off - dropped from the default view; filter toggled - reappeared inactive; real query-param round trip |
+| 6 | **The stamp trap, run for real per the owner's decision** - assigned the signed-in Admin as manager of a currently-unmanaged department | Warning shown before submit. After the 204, `AssignDepartmentManagerHandler`'s `UpdateSecurityStampAsync` fired exactly as FR-SCP-001 describes - this session's own deliberate sign-out (not a race with the interceptor) cleared tokens and redirected to `/login` with an explanatory notice: **"تم تعيينك مديرًا لقسم..."**. Signed back in, cleared the manager back to null - **also** self-affecting (outgoing manager = self) - watched the identical sign-out fire a second time, confirming the guard covers both directions, not just one. Signed in a third time; department back to "بدون مدير" |
+
+The notice mechanism (`core/auth/sign-out-notice.ts`) is `localStorage`-based, not a toast (`/login`
+sits outside `Shell`, so no `<ams-toast/>` is ever mounted there) and not router state (lost on a
+hard `navigateByUrl`).
+
+Ported `.split`/`.half`/`.formgrid`/`.cell-actions` into `styles.scss` globally (prototype-verbatim
+breakpoints) - H3/H4 both needed at least one, and centralizing once is what keeps each new
+feature's own stylesheet under the 4kB component-style budget.
+
+**Test residue**: "قسم اختبار الجلسة" (code `TST`) is left in place, now inactive - there is no
+delete-department endpoint (C3), same "no hard deletes" shape as every prior test row this
+project's sessions have left (`EMP_0009` etc.).
+
+---
+
+### H3 - Lookups (8 routes)
+
+`LookupApiService` and one `LookupPanel` component parameterised by `resource`/`title`, mounted
+twice on `LookupsPage` in `.half` - not two near-copies, matching the plan's own call and the
+prototype's own `vLookups()` shape (a local `tbl()` helper called twice). `id: number` throughout -
+the one place in this API using `int`, not `Guid`. `UpdateLookupBody` always carries `isActive`
+alongside `nameAr`/`nameEn` since there's no separate activate/deactivate route; the toggle button
+reuses the row's own already-loaded names rather than requiring the edit form open first.
+
+**Verified live:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | Both panels, same component | Real data: 5 job titles, 4 contract types |
+| 2 | Create | 201, new contract type appeared, count 4 -> 5 |
+| 3 | Active toggle | 204; row flipped to "غير مفعّل" **and the name stayed intact** (not blanked) - proves the toggle's full `PUT` correctly resends `nameAr`/`nameEn` rather than only `isActive`. Toggled back to active - no delete endpoint exists here either, so this is the lookup's own permanent test row |
+| 4 | `{id:int}` route shape | Exercised for real - the toggle `PUT` round-tripped a genuine int id |
+
+Pointed G6's create-employee dropdown-403 message at the new `/lookups` screen with a real
+`routerLink` - the link 403s for an HR user exactly like the dropdowns themselves did (same
+`Settings.View` gap), which is correct and consistent, not a dead end dressed up as a fix.
+
+---
+
+### H4 - Roles (10 routes)
+
+`RoleApiService` and `RolesListPage` + `RoleDrawer`, matching `employees-list` + `employee-drawer`
+exactly - the unambiguous house pattern (no inline-detail-panel precedent exists anywhere in this
+app). `ams-table` is the right vehicle here (unlike H5's coming per-employee matrix): flat rows, 4
+columns, the card-switch genuinely helps.
+
+**Built `ui/permission-matrix/`** - the shared, purely presentational catalog renderer this
+session's boolean role editor and Session B's tri-state per-employee matrix both need. Grouped
+module -> entity -> row; no `HttpClient`/`PermissionService` inside it. Boolean mode ships used this
+session; tri-state mode (segmented وراثة/سماح/منع, RTL-correct by source order alone, no `dir`
+override) is built but sits unused until Session B.
+
+`RoleDrawer`'s permissions tab models the desired state as a complete `Set<string>` - matching
+`SetRolePermissionsCommand`'s full-replace contract - with `added`/`removed` derived from it only
+for the `Role.CannotElevateOwnRole` guard (fires only when the change **adds**, never on a pure
+removal). Falls back to a catalog built at runtime from `core/permissions/permissions.ts`'s own 38
+strings when `/api/permissions/catalog` 403s (it needs `HR.Employees.AssignPermissions`, a
+different gate than everything else in this drawer) - labels degrade to the raw permission string
+rather than the tab going empty; not exercised this session since Admin holds both gates.
+
+**C5 built and verified**: only `name` disables on a system role; `nameAr`/`description` stay
+editable, and the disabled input still sends its own unchanged value.
+
+Employee drawer, access tab: assigned-roles list + add-role picker, `HR.Employees.AssignRoles`. The
+add-picker is additionally gated on `Identity.Roles.View` (a genuinely different permission) -
+degrades to a named message rather than 403-ing the whole tab when absent (decision 1's family, not
+exercised as Admin holds both). Self-guard matches the leaves balances table's own shape exactly.
+
+**Verified live, every write real:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | Roles list | 4 real seeded roles (Admin/Employee/HR/Manager), all `IsSystemRole` |
+| 2 | HR role's permissions tab | **27 of 38 checked** - exactly `registry.All.Where(Module=="HR")` (4 Departments + 15 Employees + 8 Leaves), matching `RoleClaimSeeder`'s own definition precisely against live data |
+| 3 | Full-replace save | Toggled `Settings.View` on and `Leaves.ViewOwn` off, saved, **hard-reloaded** (fresh GET) - both changes persisted server-side. Reverted both, hard-reloaded again - confirmed back to exactly 27/38 |
+| 4 | System role edit | HR's `name` input disabled (value `"HR"`), `nameAr`/`description` editable; saved successfully with the disabled field's own value still in the body |
+| 5 | Members tab | HR: 0 real members. Employee: 3 real employees, real numbers/status/access pills |
+| 6 | Create -> delete | 201, new role opened straight to its own correctly-empty (0/38) permissions tab per FR-ROL-002. Deleted it (204) - unlike departments/lookups, a real delete endpoint exists here, so **no permanent test residue** |
+| 7 | Employee drawer: assign/remove role | Assigned "مدير إدارة" to `سيك امب1` (non-self) - real 204, list updated live, picker correctly excluded the already-assigned role. Removed again to revert |
+| 8 | Employee drawer: self-guard | On the signed-in admin's own row: role list showed "مدير النظام" with **no** remove button; the entire assign-picker hidden |
+
+**Responsive**, across the screens this half added: 1440px confirmed correct for departments,
+lookups (`.half` side-by-side), and roles (`ams-table`); 960px confirmed roles switches to cards
+(W4's fix, directly exercised); 1200px confirmed the table renders normally with no forced scroll.
+Widths below the ~806-960px floor described under W2 were not independently re-verified per
+screen - the floor is a property of this session's tooling, not of these screens, and W2's own
+entry already establishes the CSS behaves correctly at genuinely narrow widths via reliable signals.
+
+### Files touched this half
+
+New: `features/departments/*`, `features/lookups/*`, `features/roles/*`, `ui/permission-matrix/*`,
+`core/auth/sign-out-notice.ts`. Modified: `ui/field/field.ts` (+`select` kind, +the binding-order
+fix), `ui/table/table.{ts,scss,html}` (W3/W4), `ui/sidebar/sidebar.scss` (W2), `layout/shell/shell.scss`
+(W2), `styles.scss` (+`.split`/`.half`/`.formgrid`/`.cell-actions`), `features/leaves/*` (W1),
+`features/auth/login/*` (the sign-out notice), `features/employees/drawer/employee-drawer.*` and
+`features/employees/services/employee-api.service.ts` (H4's roles tab), `features/employees/create/employee-create-form.*`
+(H3's dropdown-403 link). `ng build`/`ng lint` clean at the end of every group.
+
+### Route count
+
+37 (prior sessions) + 7 (H2) + 8 (H3) + 10 (H4) = **62 of 70**. Remaining planned: H5 (permission
+matrix, 9 routes) + H6 (password policy, 2 routes) = 11, which would put the running total at 73 -
+three over the plan's own "70 total" figure. This arithmetic mismatch is flagged honestly rather
+than silently reconciled: Session B should count the actual route list in `PermissionEndpoints.cs`/
+`PolicyEndpoints.cs` against what's genuinely still unbuilt, rather than trust either running total.
+
+### Known-open, carried into Session B
+
+- **Decision 1's seeded-permission gap**, now in three places: the employee-create dropdowns
+  (G6), the employee drawer's add-role picker (`Identity.Roles.View`, H4), and the roles drawer's
+  own catalog fetch (`HR.Employees.AssignPermissions`, H4) - none of the last two exercised as
+  the gap this session, since Admin holds every gate.
+- **R1, new this session**: a self-service Employee cannot read the leave policy or their own
+  monthly/annual balance, so all three parameterised leave error messages render as dashes for
+  them specifically. A second owner decision, alongside decision 1.
+- The 15-minute permission-staleness window (`permissions.ts`'s own documented open question) is
+  now directly demonstrable via H4's role-permission save - not tested this session (would require
+  a second, lower-privilege login watching its own token go stale, which is Session B/H7's own
+  planned verification).
+- **The `/permissions` route stub still guards on `IdentityPermissions.Roles.AssignPermissions`**,
+  which none of the 9 underlying endpoints actually check (all nine check
+  `HR.Employees.AssignPermissions`) - Session B's first fix before building the screen itself.
+- This session's Browser pane cannot produce a legible screenshot below roughly the 806-960px
+  floor described under W2 - CSS behavior was verified genuinely narrow via
+  `document.documentElement.clientWidth`/`matchMedia`/`scrollHeight`, but a true 375/390/430px
+  **screenshot** could not be produced despite four different approaches tried (`resize_window` at
+  every size below the floor, a same-origin iframe harness via the dev-server's own SPA fallback,
+  a cross-origin proxy harness). Named as a tooling limit for whoever runs H7's full width sweep
+  next, not silently worked around.

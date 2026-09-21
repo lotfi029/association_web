@@ -68,12 +68,14 @@ export class Shell {
     }
     if (peopleItems.length) sections.push({ caption: 'الأفراد', items: peopleItems });
 
+    const accessItems = [];
     if (has(IdentityPermissions.Roles.View)) {
-      sections.push({
-        caption: 'الصلاحيات',
-        items: [{ path: '/roles', label: 'الأدوار والصلاحيات', icon: 'shield' as const }],
-      });
+      accessItems.push({ path: '/roles', label: 'الأدوار والصلاحيات', icon: 'shield' as const });
     }
+    if (has(HrPermissions.Employees.AssignPermissions)) {
+      accessItems.push({ path: '/permissions', label: 'مصفوفة الصلاحيات', icon: 'key' as const });
+    }
+    if (accessItems.length) sections.push({ caption: 'الصلاحيات', items: accessItems });
 
     const setupItems = [];
     if (has(SettingsPermissions.View)) {

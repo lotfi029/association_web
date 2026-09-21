@@ -27,8 +27,15 @@ export interface PermissionMatrixRow {
   readonly state: PermissionMatrixState;
   /** A dot at the row's inline-start marking an unsaved change. */
   readonly dirty?: boolean;
-  /** Disables the control (own row / lacks the permission being granted). */
+  /** Disables the whole control (own row — nothing can be changed at all). */
   readonly locked?: boolean;
+  /** Tri-mode only: disables just the "سماح" segment, leaving "وراثة"/"منع" enabled. Grant and
+   * deny are gated differently server-side (`GrantOverrideHandler`/`ApplyOverrideBatchHandler`
+   * refuse granting a permission the actor doesn't hold themselves, unless they hold
+   * `Identity.Roles.AssignPermissions` — `DenyOverrideHandler` has no such check, denying beyond
+   * your own permissions is not an escalation) — a whole-row lock would incorrectly also block a
+   * deny the server would accept. */
+  readonly grantLocked?: boolean;
   readonly lockedReason?: string;
   /** Meta line under the label — granting roles, implication, lapsed note. */
   readonly note?: string;
@@ -123,7 +130,9 @@ export class AmsPermissionMatrix {
   }
 
   protected setState(permission: string, state: PermissionMatrixState): void {
-    if (this.readOnly() || this.rowFor(permission).locked) return;
+    const row = this.rowFor(permission);
+    if (this.readOnly() || row.locked) return;
+    if (state === 'granted' && row.grantLocked) return;
     this.stateChanged.emit({ permission, state });
   }
 

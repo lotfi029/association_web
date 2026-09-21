@@ -14,11 +14,16 @@ type ErrorParams = Record<string, string | number>;
 export class I18nService {
   private readonly dict: Record<string, unknown> = ar;
 
-  t(path: string): string {
+  t(path: string, params?: ErrorParams): string {
     const value = path
       .split('.')
       .reduce<unknown>((obj, key) => (obj as Record<string, unknown> | undefined)?.[key], this.dict);
-    return typeof value === 'string' ? value : path;
+    if (typeof value !== 'string') return path;
+    if (!params) return value;
+    return Object.entries(params).reduce(
+      (msg, [key, val]) => msg.replaceAll(`{${key}}`, String(val)),
+      value,
+    );
   }
 
   /** Returns the Arabic message for an API error `title` (code), or null if this map has no

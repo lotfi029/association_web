@@ -32,6 +32,16 @@
     "notAuthorized": "لا تملك صلاحية الوصول إلى هذه الصفحة.",
     "sessionExpired": "انتهت صلاحية الجلسة. الرجاء تسجيل الدخول مرة أخرى."
   },
+  "permissions": {
+    "explain": {
+      "_comment": "ExplainPermissionQuery returns one of these five as a bare resource key (ExplanationKey), not text — the handler's own doc comment says the layer that computes it cannot reach a localizer. PermissionExplanation_RoleGranted takes {roles}, a comma-joined list of granting role names from the same response.",
+      "PermissionExplanation_ExplicitlyGranted": "تم منح هذه الصلاحية صراحةً لهذا الموظف.",
+      "PermissionExplanation_ExplicitlyDenied": "تم منع هذه الصلاحية صراحةً عن هذا الموظف.",
+      "PermissionExplanation_Lapsed": "كان لهذا الموظف تجاوز على هذه الصلاحية، لكنه انتهى ولم يعد ساري المفعول — الصلاحية الآن تُحسب من مصدرها الأصلي.",
+      "PermissionExplanation_RoleGranted": "يملك هذا الموظف هذه الصلاحية من خلال الأدوار التالية: {roles}.",
+      "PermissionExplanation_NotGranted": "لا يملك هذا الموظف هذه الصلاحية، لا من خلال أدواره ولا من خلال تجاوز صريح."
+    }
+  },
   "errors": {
     "_comment": "Codes with an Arabic entry in the API's own ErrorMessages.resx are marked below and copied verbatim from it — everything else is translated here because the server has no Arabic string for it (see PROGRESS.md, decision 2 / Blocker 3). Three Leave.* codes (MaxHoursPerRequestExceeded, MaxHoursPerMonthExceeded, AnnualBalanceExceeded) are templates filled from client-side context (R2) — the only three of the whole set that take placeholders. Parameterized codes the server itself declines to translate for the same reason (Employee.IllegalStatusTransition, Employee.PasswordSetFailed, Auth.PasswordRejected, Auth.PasswordTooShort and its four sibling policy codes) are deliberately absent here too — they fall back to `detail` (English) with a console.warn, or in the password-policy case are meant to be rendered from GET /api/policy/password instead, not from this map.",
 

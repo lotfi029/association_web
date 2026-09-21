@@ -1,0 +1,174 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+.field-hint {
+  margin: var(--s2) 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.loading-note {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.inline-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.self-note {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  background: var(--subsurface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.stale-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-input);
+  font-size: 13px;
+  color: var(--accent);
+
+  &__dismiss {
+    margin-inline-start: auto;
+    background: none;
+    border: none;
+    color: inherit;
+    font-size: 12px;
+    text-decoration: underline;
+    cursor: pointer;
+    flex: none;
+  }
+}
+
+// Ported from the prototype's .rows/.row idiom (leaves-page.scss already sets the precedent).
+.expiring-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s3) var(--s5);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  &__name {
+    font-weight: 500;
+    flex: none;
+  }
+
+  &__perm {
+    color: var(--text-2);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__state {
+    flex: none;
+    color: var(--text-2);
+  }
+
+  &__date {
+    margin-inline-start: auto;
+    flex: none;
+    color: var(--text-3);
+    font-size: 12px;
+  }
+}
+
+.row-extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+
+  &__explain {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+
+  &__quick {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    padding-top: var(--s2);
+    border-top: 1px solid var(--border);
+  }
+
+  &__quick-label {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  &__quick-fields {
+    display: flex;
+    gap: var(--s3);
+
+    > * {
+      flex: 1;
+    }
+  }
+
+  &__quick-actions {
+    display: flex;
+    gap: var(--s2);
+  }
+}
+
+// A sticky footer only while a batch is pending, matching the plan's own description — fixed to
+// the viewport bottom so it stays reachable regardless of scroll position in a 38-row matrix.
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-pop);
+
+  ams-field {
+    flex: 1;
+  }
+
+  &__count {
+    flex: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  &__actions {
+    flex: none;
+    display: flex;
+    gap: var(--s2);
+  }
+}

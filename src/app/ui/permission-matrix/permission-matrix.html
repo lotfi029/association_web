@@ -63,7 +63,7 @@
                     class="ams-pm__seg-btn ams-pm__seg-btn--granted"
                     [class.ams-pm__seg-btn--on]="rowFor(entry.permission).state === 'granted'"
                     [attr.aria-checked]="rowFor(entry.permission).state === 'granted'"
-                    [disabled]="readOnly() || rowFor(entry.permission).locked"
+                    [disabled]="readOnly() || rowFor(entry.permission).locked || rowFor(entry.permission).grantLocked"
                     (click)="setState(entry.permission, 'granted')"
                   >
                     سماح

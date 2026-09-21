@@ -1,0 +1,123 @@
+<div class="page">
+  <div class="pagehead">
+    <h1>مصفوفة الصلاحيات</h1>
+  </div>
+
+  @if (expiringCardItems(); as items) {
+    @if (items.length > 0) {
+      <ams-card heading="صلاحيات ستنتهي قريبًا" [flush]="true">
+        <ul class="expiring-list">
+          @for (item of items; track item.employeeId + item.permission) {
+            <li>
+              <span class="expiring-list__name">{{ item.employeeName }}</span>
+              <span class="expiring-list__perm">{{ item.permissionLabel }}</span>
+              <span class="expiring-list__state">{{ item.isGranted ? 'ممنوحة' : 'ممنوعة' }}</span>
+              <span class="expiring-list__date">حتى {{ formatExpiresAt(item.expiresAt) }}</span>
+            </li>
+          }
+        </ul>
+      </ams-card>
+    }
+  }
+
+  <ams-card>
+    <ams-field
+      label="الموظف"
+      kind="select"
+      [options]="employeeOptions()"
+      [value]="selectedEmployeeId() ?? ''"
+      [disabled]="pickerDisabled()"
+      (valueChange)="selectEmployee($any($event))"
+    />
+    @if (pickerDisabled()) {
+      <p class="field-hint">احفظ التغييرات المعلّقة أو تراجع عنها قبل اختيار موظف آخر.</p>
+    }
+  </ams-card>
+
+  @if (!selectedEmployeeId()) {
+    <ams-empty message="اختر موظفًا من القائمة أعلاه لعرض مصفوفة صلاحياته." />
+  } @else if (mapResource.isLoading()) {
+    <p class="loading-note">جارٍ التحميل…</p>
+  } @else if (mapErrorMessage(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  } @else {
+    @if (isSelf()) {
+      <p class="self-note">لا يمكنك تعديل تجاوزات صلاحياتك الخاصة — هذه المصفوفة معروضة للقراءة فقط.</p>
+    }
+    @if (staleNoteVisible()) {
+      <p class="stale-note">
+        قد تستغرق التغييرات حتى 15 دقيقة لتنعكس على جلسة دخول هذا الموظف الحالية، إن كانت مفتوحة.
+        <button type="button" class="stale-note__dismiss" (click)="staleNoteVisible.set(false)">إغلاق</button>
+      </p>
+    }
+
+    <ams-field label="بحث" placeholder="ابحث بالاسم أو مفتاح الصلاحية…" [value]="filterText()" (valueChange)="filterText.set($any($event) ?? '')" />
+
+    <ams-card [flush]="true">
+      <ams-permission-matrix
+        [catalog]="catalog()"
+        [rows]="rows()"
+        mode="tri"
+        [readOnly]="isSelf() || saving()"
+        [filterText]="filterText()"
+        [explainable]="true"
+        [expandedPermission]="expandedPermission()"
+        (stateChanged)="onStateChanged($event)"
+        (explainRequested)="onExplainRequested($event)"
+      >
+        <div amsMatrixRowExtra class="row-extra">
+          @if (explanationText(); as text) {
+            <p class="row-extra__explain">{{ text }}</p>
+          } @else if (explanationResource.isLoading()) {
+            <p class="row-extra__explain">جارٍ التحميل…</p>
+          }
+
+          @if (expandedPermission(); as permission) {
+            @if (pendingStates().has(permission)) {
+              <div class="row-extra__pending-expiry">
+                <ams-field
+                  label="تاريخ انتهاء هذا التغيير المعلّق (اختياري، يُحفظ مع الدفعة)"
+                  kind="date"
+                  [value]="pendingExpiry().get(permission) ?? ''"
+                  (valueChange)="setPendingExpiry(permission, $any($event))"
+                />
+              </div>
+            }
+          }
+
+          @if (canUseQuickActions() && expandedPermission(); as permission) {
+            <div class="row-extra__quick">
+              <span class="row-extra__quick-label">إجراء سريع لهذه الصلاحية فقط (خارج التغييرات المعلّقة):</span>
+              <div class="row-extra__quick-fields">
+                <ams-field label="السبب" [value]="quickReason()" (valueChange)="quickReason.set($any($event) ?? '')" />
+                <ams-field label="تاريخ الانتهاء (اختياري)" kind="date" [value]="quickExpiry()" (valueChange)="quickExpiry.set($any($event) ?? '')" />
+              </div>
+              <div class="row-extra__quick-actions">
+                <ams-button variant="primary" size="sm" [disabled]="quickBusy()" (click)="quickApply(permission, 'grant')">منح الآن</ams-button>
+                <ams-button variant="danger" size="sm" [disabled]="quickBusy()" (click)="quickApply(permission, 'deny')">منع الآن</ams-button>
+                <ams-button variant="ghost" size="sm" [disabled]="quickBusy()" (click)="quickApply(permission, 'reset')">إعادة إلى الوراثة</ams-button>
+              </div>
+              @if (quickError(); as msg) {
+                <p class="inline-error">{{ msg }}</p>
+              }
+            </div>
+          }
+        </div>
+      </ams-permission-matrix>
+    </ams-card>
+
+    @if (pendingStates().size > 0) {
+      <div class="save-bar">
+        <span class="save-bar__count">{{ pendingStates().size }} تغيير معلّق</span>
+        <ams-field label="سبب التغيير" [value]="reason()" (valueChange)="reason.set($any($event) ?? '')" />
+        @if (saveError(); as msg) {
+          <p class="inline-error">{{ msg }}</p>
+        }
+        <div class="save-bar__actions">
+          <ams-button variant="primary" [disabled]="saving()" (click)="saveBatch()">حفظ ({{ pendingStates().size }})</ams-button>
+          <ams-button variant="ghost" [disabled]="saving()" (click)="discardPending()">تراجع</ams-button>
+        </div>
+      </div>
+    }
+  }
+</div>

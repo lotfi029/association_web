@@ -57,3 +57,56 @@ function parseDateParts(value: string): [number, number, number] {
   const [year, month, day] = value.split('-').map(Number);
   return [year, month - 1, day];
 }
+
+/** Converts a Cairo-local wall-clock instant into a UTC ISO string, without hardcoding Cairo's
+ * offset (it has changed historically, and `Intl` already knows the current rule) — the same
+ * double-format trick `todayCairo()` uses, run in reverse: guess the instant as if the wall clock
+ * were UTC, see what that guess actually renders as in Cairo, then correct by the difference. */
+function cairoWallClockToUtcIso(dateOnly: string, hour: number, minute: number, second: number): string {
+  const [year, month, day] = parseDateParts(dateOnly);
+  const guessUtcMs = Date.UTC(year, month, day, hour, minute, second);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: CAIRO_TZ,
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(guessUtcMs));
+  const get = (type: string): number => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const renderedHour = get('hour') % 24; // Intl can render midnight as "24" with hour12: false.
+  const asIfUtcMs = Date.UTC(get('year'), get('month') - 1, get('day'), renderedHour, get('minute'), get('second'));
+  const offsetMs = asIfUtcMs - guessUtcMs;
+  return new Date(guessUtcMs - offsetMs).toISOString();
+}
+
+/** The last instant of `dateOnly` (a `YYYY-MM-DD` the user picked, e.g. for a permission
+ * override's expiry) in Cairo local time, as a `DateTimeOffset`-compatible UTC ISO string.
+ * `expiresAt` is a real instant, not a `DateOnly` — sending a bare `2026-09-21` risks the API
+ * parsing it as UTC midnight, which is already in the past in Cairo (UTC+2/+3) and fails
+ * `Permission.ExpiryMustBeInFuture` on a date the user believes is still upcoming. */
+export function cairoEndOfDayInstant(dateOnly: string): string {
+  return cairoWallClockToUtcIso(dateOnly, 23, 59, 59);
+}
+
+/** Formats a `DateTimeOffset` ISO instant for display in Cairo local time as `DD/MM/YYYY HH:mm`.
+ * `formatDateOnly`'s string-surgery approach does not apply here — this value carries a real
+ * instant, not a calendar date with no timezone of its own, and doing hyphen surgery on it would
+ * render `2026-09-21T21:59:59.000Z` as garbage (`21T21:59:59.000Z/09/2026`). */
+export function formatInstantCairo(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: CAIRO_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const get = (type: string): string => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`;
+}

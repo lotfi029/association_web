@@ -457,3 +457,30 @@ in the UI changes it yet) — with only 12-13 seeded rows this was never exercis
 the `pageSize` cap (200) and zero-based paging are asserted from the contract, not watched under
 load. Both themes/responsive widths were not re-checked against this specific page this entry —
 that is still owed as part of the full G8 pass.
+
+---
+
+## G6 follow-up + G8 partial verification — employee search/filters/pagination; guard + 503 checks
+
+**What was done:** `EmployeesListPage` gained the filters G6 always specified but the first slice
+didn't build — `searchText`, `departmentId`, `status`, `hasSystemAccess` (`GetEmployeesQuery`'s own
+param names, verbatim), plus a page/pageSize footer. Any filter change resets to page 0.
+
+**Verification — run by hand, results as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `ng build` / `ng lint` | Clean, first attempt |
+| 2 | Live: typed `سيك` into search | 10 → 4 rows, matching real names |
+| 3 | Live: selected "الموارد البشرية" in the department filter (a real department GUID from the fetched lookup, not a hardcoded id) | 0 rows, correctly rendered the empty state — a genuine round trip (no HR-department employees exist in this seed), not a client-side filter glitch |
+| 4 | **G8 step 6 (503 simulation)**: attempted `docker stop ams-modular-postgres` to trigger the security-stamp lookup's DB exception (`TokenSessionRevalidation.cs`'s 503 path) | **Blocked by this environment's own safety classifier** ("Interfere With Workloads") before it ran. **Not verified — say so plainly.** The command that would settle it: stop the `ams-modular-postgres` container, load a protected screen, confirm the interceptor's `retry({count:3, delay})` fires against repeated 503s and no sign-out occurs, then restart the container and confirm normal service resumes |
+| 5 | **G8 step 9 (guard blocks a typed URL for a non-privileged user)**: crafted an **unsigned, client-side-only** JWT payload (not a real login — no real lower-privilege credentials were available in this session) carrying exactly the seeded Employee role's three permissions (`Leaves.ViewOwn`/`Request`/`Cancel`), injected it into `localStorage`, navigated directly to `/lookups` (`Settings.View` required) | **Redirected to `/not-authorized`**, rendering "لا تملك صلاحية الوصول إلى هذه الصفحة." — confirmed `permissionGuard(SettingsPermissions.View)` correctly rejects a token lacking that claim, purely client-side (no network round trip needed for this decision) |
+| 6 | **G8 step 9's other half (sidebar hides the section)**: attempted to reach a Shell-wrapped page with this same restricted token to inspect the rendered sidebar | **Could not be isolated and is not claimed as observed.** Every route this permission set can pass its own guard for (`/leaves`, via `Leaves.ViewOwn`) also fires an `httpResource` call on load; against an *unsigned* token the API correctly 401s it, the single-flight refresh then correctly fails too (the paired fake refresh token is equally invalid), and the interceptor's own correct sign-out-on-failed-refresh behavior clears the session and redirects to `/login` before the Shell/sidebar can be inspected. This is the interceptor behaving *correctly* — G3's own logic getting in the way of testing G4's sidebar in isolation, not a bug. The sidebar's filtering itself (`navSections()` in `layout/shell/shell.ts`) uses the identical `PermissionService.has()` calls the guard demonstrably works with in step 5, so this is a reasoned inference, not a guess — but it was not independently watched render, and that distinction is worth keeping. A real lower-privilege login (seeded test accounts exist in this database — `سيك امب1` etc. — but their passwords are not known to this session) would settle it directly |
+| 7 | Restored the real admin session (fresh `curl` login, same never-displayed-password pattern as every other login in this session) and confirmed `/employees` loads normally again | Confirmed — 10 rows, filters reset to their defaults (component-local state, not persisted) |
+
+**Finding:** step 6 is worth keeping as a documented boundary of what this session's tooling could
+verify safely, rather than smoothing it over. Two independent safety mechanisms — this
+environment's classifier refusing to stop a shared service, and the app's own interceptor
+correctly refusing to let an invalid session linger — both did their job, and both happened to
+block the *same* verification step from completing. Neither should be worked around; both are
+recorded as exactly what happened.

@@ -5,9 +5,12 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { EmployeeDrawer } from '../drawer/employee-drawer';
+import { AmsField } from '@ui/field/field';
 import {
   DepartmentSummary,
   EMPLOYEES_DEFAULT_PAGE_SIZE,
+  EMPLOYEES_MAX_PAGE_SIZE,
+  EMPLOYMENT_STATUSES,
   EMPLOYMENT_STATUS_LABELS_AR,
   EmployeeListItem,
   EmployeeListPage,
@@ -34,16 +37,47 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-employees-list-page',
-  imports: [AmsCard, AmsEmpty, AmsPill, AmsTable, AmsCellTemplateDirective, EmployeeDrawer],
+  imports: [AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, EmployeeDrawer],
   templateUrl: './employees-list.html',
+  styleUrl: './employees-list.scss',
 })
 export class EmployeesListPage {
   protected readonly columns = COLUMNS;
+  protected readonly employmentStatuses = EMPLOYMENT_STATUSES;
+  protected readonly statusLabelsMap = EMPLOYMENT_STATUS_LABELS_AR;
+  protected readonly maxPageSize = EMPLOYEES_MAX_PAGE_SIZE;
 
   protected readonly page = signal(0);
   protected readonly pageSize = signal(EMPLOYEES_DEFAULT_PAGE_SIZE);
   protected readonly selectedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly openEmployeeId = signal<string | null>(null);
+
+  // GetEmployeesQuery filters — searchText/departmentId/status/hasSystemAccess, mirrored
+  // verbatim from the query's param names (GetEmployees.cs). Any filter change resets to page 0.
+  protected readonly searchText = signal('');
+  protected readonly departmentFilter = signal('');
+  protected readonly statusFilter = signal<EmploymentStatus | ''>('');
+  protected readonly accessFilter = signal<'' | 'true' | 'false'>('');
+
+  protected onSearchChange(value: string): void {
+    this.searchText.set(value);
+    this.page.set(0);
+  }
+
+  protected onDepartmentChange(value: string): void {
+    this.departmentFilter.set(value);
+    this.page.set(0);
+  }
+
+  protected onStatusChange(value: string): void {
+    this.statusFilter.set(value as EmploymentStatus | '');
+    this.page.set(0);
+  }
+
+  protected onAccessChange(value: string): void {
+    this.accessFilter.set(value as '' | 'true' | 'false');
+    this.page.set(0);
+  }
 
   protected openDrawer(row: EmployeeListItem): void {
     this.openEmployeeId.set(row.id);
@@ -59,7 +93,14 @@ export class EmployeesListPage {
 
   protected readonly employees = httpResource<EmployeeListPage>(() => ({
     url: '/api/employees',
-    params: { page: this.page(), pageSize: this.pageSize() },
+    params: {
+      page: this.page(),
+      pageSize: this.pageSize(),
+      ...(this.searchText() ? { searchText: this.searchText() } : {}),
+      ...(this.departmentFilter() ? { departmentId: this.departmentFilter() } : {}),
+      ...(this.statusFilter() ? { status: this.statusFilter() } : {}),
+      ...(this.accessFilter() ? { hasSystemAccess: this.accessFilter() } : {}),
+    },
   }));
 
   protected readonly departments = httpResource<readonly DepartmentSummary[]>(() => ({
@@ -68,6 +109,15 @@ export class EmployeesListPage {
 
   protected readonly items = computed(() => this.employees.value()?.items ?? []);
   protected readonly totalCount = computed(() => this.employees.value()?.totalCount ?? 0);
+  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize())));
+
+  protected nextPage(): void {
+    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
+  }
+
+  protected prevPage(): void {
+    if (this.page() > 0) this.page.update((p) => p - 1);
+  }
 
   protected readonly rowId = (row: EmployeeListItem) => row.id;
   protected readonly cellText = (row: EmployeeListItem, key: string): string => {

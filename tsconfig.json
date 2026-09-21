@@ -11,19 +11,18 @@
     "importHelpers": true,
     "target": "ES2022",
     "module": "preserve",
-    "baseUrl": ".",
     "paths": {
       "@core/*": [
-        "src/app/core/*"
+        "./src/app/core/*"
       ],
       "@ui/*": [
-        "src/app/ui/*"
+        "./src/app/ui/*"
       ],
       "@util/*": [
-        "src/app/util/*"
+        "./src/app/util/*"
       ],
       "@features/*": [
-        "src/app/features/*"
+        "./src/app/features/*"
       ]
     }
   },

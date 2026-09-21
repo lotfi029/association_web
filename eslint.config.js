@@ -50,18 +50,23 @@ module.exports = defineConfig([
     files: ['src/app/**/*.ts'],
     plugins: { boundaries },
     settings: {
+      'import/resolver': {
+        typescript: {
+          project: 'tsconfig.json',
+        },
+      },
       'boundaries/elements': [
-        { type: 'core', pattern: 'src/app/core/**', mode: 'folder' },
-        { type: 'ui', pattern: 'src/app/ui/**', mode: 'folder' },
-        { type: 'util', pattern: 'src/app/util/**', mode: 'folder' },
-        { type: 'layout', pattern: 'src/app/layout/**', mode: 'folder' },
+        { type: 'core', pattern: 'src/app/core/**' },
+        { type: 'ui', pattern: 'src/app/ui/**' },
+        { type: 'util', pattern: 'src/app/util/**' },
+        { type: 'layout', pattern: 'src/app/layout/**' },
         // One 'feature' type covering every feature folder, with the folder name captured so
         // same-feature imports (a feature importing its own files) can be told apart from
         // cross-feature ones (disallowed) below.
-        { type: 'feature', pattern: 'src/app/features/*/**', mode: 'folder', capture: ['featureName'] },
+        { type: 'feature', pattern: 'src/app/features/*/**', capture: ['featureName'] },
         // Root wiring files (app.ts, app.config.ts, app.routes.ts) — allowed to reach every
         // layer, including features, since app.routes.ts lazy-loads them via loadChildren.
-        { type: 'app-root', pattern: 'src/app/*.ts', mode: 'file' },
+        { type: 'app-root', pattern: 'src/app/*.ts', partialMatch: false },
       ],
     },
     rules: {

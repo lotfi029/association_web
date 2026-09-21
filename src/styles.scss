@@ -105,16 +105,20 @@ svg {
 
 // A two-column layout (list + detail, table + editor) that stacks below bp-tablet — matches the
 // prototype's own collapse point for `.split`/`.half` exactly.
+// minmax(0, ...) on both, not a bare fraction — a grid track's minimum size defaults to its
+// content's min-content width, which for a wide child (a table, an unbreakable value) can inflate
+// the whole track and overflow the page instead of letting that child's own overflow-x:auto take
+// over. Found live: /lookups' table pushed .half's whole page 157px wide at 390px before this.
 .split {
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   gap: var(--s4);
   align-items: start;
 }
 
 .half {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--s4);
   align-items: start;
 }
@@ -122,7 +126,7 @@ svg {
 @include bp.bp-tablet {
   .split,
   .half {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

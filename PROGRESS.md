@@ -805,4 +805,210 @@ than silently reconciled: Session B should count the actual route list in `Permi
   **screenshot** could not be produced despite four different approaches tried (`resize_window` at
   every size below the floor, a same-origin iframe harness via the dev-server's own SPA fallback,
   a cross-origin proxy harness). Named as a tooling limit for whoever runs H7's full width sweep
-  next, not silently worked around.
+  next, not silently worked around. **Update, Session B**: this floor did not reproduce - `resize_window`
+  reached 390px directly and produced legible screenshots throughout H7's width sweep. Either the
+  browser-pane tooling changed between sessions or the floor was specific to the exact sequence of
+  prior `resize_window` calls; recorded as resolved rather than re-explained, since it settled
+  itself rather than through any workaround this session applied.
+
+---
+
+## Session B (H4.5-H7): permission matrix, password policy, the three open verifications
+
+Continues directly from Session A. Ground rules unchanged (prove don't assume; never write
+"confirmed" for something reasoned about; source wins over the brief; revert every dev-database
+write where an endpoint exists to revert it, record where none does; no tests).
+
+### Review corrections (S1-S4) closed before/during this session
+
+An independent review of Session A's committed code, run before Session B started, surfaced four
+findings. All four are now closed:
+
+- **S1 (route count)**: Session A's 62/70 double-counted three routes already inside the prior
+  37 (`GET /api/departments/lookup`, `GET /api/job-titles`, `GET /api/contract-types`) and separately
+  counted two H3 routes the lookup panel's inline-edit design never calls
+  (`GET /api/job-titles/{id}`, `GET /api/contract-types/{id}` - the row already holds the full
+  record, so a by-id refetch buys nothing). Reconciled to **58/70** after Session A, confirmed by
+  re-deriving the arithmetic rather than trusting either running total. See "Route count" below for
+  the final number.
+- **S2/S3 (H4.5, committed separately, `6e5c81e`)**: the popover/header/desktop-row checkboxes now
+  share the card's styled `role="checkbox"` control (`.ams-checkbox`/`.ams-checkbox-box` in
+  `table.scss`, previously card-only); the card-switch threshold moved from 1180px to **1080px**
+  (`table.ts`'s `CARD_BREAKPOINT_PX`), derived from the table's own `min-width: 760px` plus the
+  256px sidebar and ~64px padding, rather than reusing `bp-tablet`'s unrelated 1180px number.
+  Verified live: all four checkbox sites render and toggle identically; table mode holds at 1100px
+  (`clientWidth` 1085 > 1080), cards at 1040px.
+- **S4**: folded into H7's test-employee lifecycle - see below.
+
+### H5 - Permission matrix (9 routes)
+
+Fixed the `/permissions` route guard from `IdentityPermissions.Roles.AssignPermissions` (gates
+nothing) to `HrPermissions.Employees.AssignPermissions`, matching all 9 `PermissionEndpoints.cs`
+routes exactly (verified by reading the endpoint file, not assumed).
+
+Built `features/permissions` (models/service/page) consuming `ui/permission-matrix` in `'tri'`
+mode. C1 encoded as two disjoint types (`PermissionOverrideState` vs `PermissionWriteState`) with
+`toWriteState()` the one conversion point - `Inherited` -> `"Reset"` is a compile-time concern here,
+not a 400 discovered live.
+
+**Checked against source, not the brief, and it disagreed in one place worth restating**: the
+grant-lack bypass (`CannotGrantPermissionYouLack`) is `Identity.Roles.AssignPermissions` in
+`GrantOverrideHandler`/`ApplyOverrideBatchHandler` - not `HR.Employees.AssignPermissions`, which
+only gates access to this screen. Denying is never gated by it at all (`DenyOverrideHandler` has no
+such check - the source's own reasoning: denying beyond your own permissions is not an escalation).
+Extended `ui/permission-matrix` with a `grantLocked` row flag that disables only the "سماح" segment,
+rather than reusing the whole-row `locked` flag H4 already had, which would have incorrectly also
+blocked a legitimate deny the server would accept.
+
+G5's unconditional self-guard (`CannotModifyOwnOverrides`) locks the entire matrix read-only when
+the selected employee is the signed-in user - verified live (all three segments `disabled` on the
+Admin-self row). Implication badges (`مطلوبة ضمنًا`/`ستُمنع ضمنًا`) are computed client-side from the
+catalog's `impliedBy` chain, purely informational; only rows the user actually clicked are ever
+sent, matching the plan's own note that the server recomputes the real fixed point.
+
+**Two bugs found live, not by reading the code:**
+- A lapsed override rendered its segment in the stale Granted/Denied position instead of Inherited.
+  `overrideState` still reports what the override used to be even after `isLapsed` is true; the
+  matrix must render (and diff pending changes against) the *effective* state, not the raw one.
+  Fixed via `effectiveServerState()`, used for both display and the dirty-diff comparison.
+- The batch flow's per-row expiry (`pendingExpiry`) had no UI control at all - the quick-action
+  panel had its own expiry field, but the sticky-footer batch save could never send one. Added the
+  missing date field to the row's expansion panel.
+
+**Verified live against the running API, every write reverted:**
+- All four map states: inherited, explicit grant, explicit deny, and **lapsed** - the last via a
+  real override granted with a ~65-70 second future expiry (confirmed first against
+  `UserPermissionOverride.Validate`'s predicate, `expiresAt is { } exp && exp <= now` - no minimum
+  window - before relying on it), waited out for real, re-fetched, and only then trusted.
+- All five `ExplanationKey` values, including the `{roles}` interpolation
+  (`PermissionExplanation_RoleGranted` rendered "...من خلال الأدوار التالية: Employee.").
+- A batch save sending `"Reset"` (not `"Inherited"`) for two separate permissions, each returning
+  204 - the exact case C1 exists to prevent getting wrong.
+- Grant/deny/reset quick actions, and a batch save carrying a real `expiresAt` (round-tripped
+  through `cairoEndOfDayInstant`, read back and displayed via `formatInstantCairo` as "23:59").
+- The expiring-overrides card, joined client-side against the picker (names) and catalog (labels).
+- Every override created during verification was reset/deleted afterward; a final map fetch showed
+  zero non-`Inherited` rows for the test employee.
+
+**Not verified this pass (deferred, reasoned about only)**: R2's picker-to-404 relabeling (needs a
+real department-scoped manager holding `HR.Employees.AssignPermissions` but out of scope for some
+employee - Admin is never out of scope, so this session's logins could not exercise it), and the
+`grantLocked` visual for an actor who lacks `Identity.Roles.AssignPermissions` entirely (same
+reason - Admin holds it).
+
+Also mounted `ams-permission-matrix` on `/design-system` in both modes (tri and boolean), added a
+`kind="select"` demo field there too, gave `I18nService.t()` an optional `params` argument (reusing
+`error()`'s own `replaceAll` loop) for the `{roles}` interpolation, added
+`cairoEndOfDayInstant`/`formatInstantCairo` to `core/date/date.ts`, and added the `/permissions`
+sidebar entry.
+
+### H6 - Password policy (2 routes)
+
+`GET`/`PUT /api/policy/password`, gated `Identity.PasswordPolicy.View`/`.Update`. Repointed the
+`/settings` route guard and sidebar entry from `SettingsPermissions.View` to
+`IdentityPermissions.PasswordPolicy.View` - the only content this route hosts - leaving `/lookups`
+on `Settings.View`, a different, unrelated H3 screen that happens to share the generic
+"إعدادات"-shaped naming.
+
+**C2 checked against source, not the brief**: the brief called the leave-policy and password-policy
+bodies "differently nested"; they are in fact **the same** shape. The `PUT` body is flat
+(`PasswordPolicySettings` bound directly), but `UpdatePasswordPolicyValidator` validates
+`c.Settings.MinLength` etc, so a range failure's field-error key is
+`Settings.MinLength`/`Settings.HistoryCount`/`Settings.MaxAgeDays`. Confirmed with a direct
+out-of-range `PUT` (`historyCount: 25`): the 400 body's `errors` key is exactly
+`"Settings.HistoryCount"`.
+
+Checked, not built: `change-password.ts`'s own doc comment describes a still-missing
+"`GET /api/policy/password`-driven client-side renderer" for its own policy hint. `Identity.PasswordPolicy.View`
+is an Identity-tier permission no self-service employee holds, so that fetch would 403 for exactly
+the users the hint is meant to help - left as-is, recorded rather than built and silently broken for
+its intended audience.
+
+Verified live: real seeded values loaded (`minLength: 8, historyCount: 5, maxAgeDays: 90`, upper/
+lower/digit required, symbol not); a real write (`maxAgeDays` -> 91) read back after reload, then
+reverted to 90.
+
+### H7 - the three previously-blocked verifications
+
+**503 retry.** A local Node stub (scratchpad-only, never committed) plus a temporary
+`/api/permissions/expiring` entry in `proxy.conf.json`, reverted immediately after (confirmed clean
+via `git diff`). The stub's own request log gives real timestamps: 4 total attempts at
+21:46:14.493 / 15.031 / 16.060 / 17.586 - intervals of ~538ms/1029ms/1526ms, matching
+`retry({count:3, delay: timer(500*retryCount)})` in `auth.interceptor.ts` almost exactly. No
+sign-out; the unrelated `/api/permissions/catalog` call succeeded normally throughout, on the same
+page, in the same session.
+
+**Sidebar permission filtering, with a real login.** Reused `تجربة جلسة اختبار` (`EMP_0009`),
+Session A's already-permanent test employee, rather than creating a second one. Added the email
+`GrantEmployeeAccess` requires, granted access with a generated password (read once, used, not
+persisted), and discovered live that the **Manager role alone gives no department scope** - scope
+comes from actually being assigned a department's manager (`AssignDepartmentManagerHandler`), a
+fact `ApproveLeaveHandler`'s `ApplyScope` call depends on. Made the test employee the real manager
+of "الإدارة العامة" (previously unmanaged, per H2's own stamp-trap test department) to give them
+that scope, used it to close S4 (below), then removed the Manager role, assigned Employee-only, and
+signed in for real: the sidebar rendered **only** "الإجازات والأذونات" - closing the exact gap the
+prior session's unsigned-token attempt could not reach (it 401'd and bounced to `/login` before the
+Shell ever rendered). Department manager reverted to "بدون مدير"; access revoked at the end.
+
+**S4, closed via the same login.** The Session A review's finding was narrower than Session A's own
+"couldn't trigger" claim: the real blocker was that no second approver existed, not only
+`Leave.SelfApprovalNotAllowed`. With the test employee now a real, scoped Manager: approved the
+existing pending 2h "admin self request" plus three new requests (4h+4h+2h) for Admin, reaching
+exactly 12/12 hours approved this month (order-independent, since the running approved sum never
+exceeds the eventual total of 12). Submitted one more request as Admin - the form rendered
+**"استهلكت 12 ساعة هذا الشهر، وهذا الطلب (1 ساعات) يتجاوز الحد الشهري 12 ساعة."** with real numbers,
+closing the one `Leave.MaxHoursPerMonthExceeded` template Session A left unverified. All four leave
+requests were then cancelled via `CancelLeaveHandler`'s "someone else's request" branch (the test
+employee, as scoped manager, cancelling an **Approved** request that has not yet started - a
+different, wider rule than the requester's own `CancelOwnPendingOnly`): no delete endpoint exists
+for leave requests, cancelled is the closest revert, and Admin's monthly balance reads `0/12` again
+afterward.
+
+**Responsive sweep.** Swept `/permissions` (with an employee selected), `/settings`, `/roles` (drawer
+open, permissions tab), `/departments`, `/lookups`, `/employees`, `/leaves` at
+1440/1280/1100/960/900/768/430/390, checking `document.documentElement.scrollWidth` against
+`clientWidth` at every step rather than only eyeballing screenshots. **Found and fixed a real bug**:
+`.half`/`.split` (`styles.scss`) used a bare `1fr` grid track - in both the two-column definition
+*and* its `bp-tablet` single-column override - so a wide child (the `/lookups` table) inflated the
+whole grid track and overflowed the **page** by 157px at 390px width, instead of scrolling inside
+its own `.tablewrap`. Fixed both to `minmax(0, 1fr)`, matching the pattern `.formgrid` already used
+correctly one rule below. Verified zero overflow across the full width matrix afterward, on
+`/lookups` (the one screen currently using `.half`). Screenshots at 390 and 1440 confirm the
+permission matrix's `bp-narrow` stacking and the settings form's single-column collapse render
+correctly; the previously-reported sub-960px screenshot floor did not reproduce this session (see
+the Session A entry's note above).
+
+### Route count
+
+Session A ended at 58/70 (S1's reconciliation, corrected from the reported 62). H5 adds 8 new calls
+(9 endpoints - 1, `GET /api/permissions/catalog`, already pulled forward into H4's role editor).
+H6 adds 2. **58 + 8 + 2 = 68 of 70.**
+
+The remaining 2: `GET /api/job-titles/{id:int}` and `GET /api/contract-types/{id:int}` are
+**intentionally never called** - H3's lookup panel is an inline-edit list where the row already
+holds the complete record, so a by-id refetch on open would buy nothing. Documented here rather
+than inventing a call to reach a round number, per S1's own resolution.
+
+### Known-open at the close of this module
+
+- **Decision 1's seeded-permission gap** (three places, unchanged since Session A) and **R1** (a
+  self-service Employee's leave-policy messages render as dashes) both stand as owner decisions,
+  not something either session's frontend work can close alone.
+- **R2's picker/scope mismatch** - reasoned correct from source (`GetEmployeePermissionPickerHandler`
+  is deliberately org-wide; `map`/`explain`/`grant`/`deny`/`batch` are all scope-checked), and the
+  client-side relabeling to "هذا الموظف خارج نطاق صلاحياتك" is implemented and code-reviewed, but
+  never independently observed live - every login used this session held org-wide scope.
+- **The `grantLocked` visual for a non-`AssignPermissions` actor** - same reason; not exercised live.
+- **The 15-minute permission-staleness window** is now user-visible on two screens (`/roles`,
+  `/permissions`) but still not directly demonstrated end-to-end (would need a second, low-privilege
+  login watching its own token go stale across a permission change - a multi-minute wait this
+  session did not spend on, given R2/grantLocked already cover the same "needs a second real
+  non-Admin login" gap more cheaply).
+- `تجربة جلسة اختبار` (`EMP_0009`) is reused, permanent test-employee infrastructure: it now has real
+  login credentials in this shared dev database, access is currently **revoked**, and its row cannot
+  be deleted (BR-007). A future session needing a second real non-Admin login (to close the three
+  items above) should reuse it again rather than creating a third test employee.
+
+**70/70 is not the right target for this module** - 68/70, with the 2 lookup by-id GETs
+documented as intentionally unreachable, is. Every route with a real UI-triggerable purpose is
+now wired behind its real permission.

@@ -1,7 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, formatTimeOnly } from '@core/date/date';
+import { currentYearCairo, formatDateOnly, formatTimeOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { HrPermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -196,6 +196,45 @@ export class LeavesPage {
       this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {
       this.actionBusyId.set(null);
+    }
+  }
+
+  // ---- entitlement override (HR.Leaves.SetEntitlement, hidden on one's own row) ----
+  protected readonly editingEntitlementFor = signal<string | null>(null);
+  protected readonly entitlementDays = signal(0);
+  protected readonly entitlementReason = signal('');
+  protected readonly entitlementError = signal<string | null>(null);
+  protected readonly savingEntitlement = signal(false);
+
+  protected isOwnRow(employeeId: string): boolean {
+    return this.permissions.employeeId() === employeeId;
+  }
+
+  protected startEditEntitlement(row: LeaveSummaryRow): void {
+    this.editingEntitlementFor.set(row.employeeId);
+    this.entitlementDays.set(row.annualEntitlement);
+    this.entitlementReason.set('');
+    this.entitlementError.set(null);
+  }
+
+  protected async saveEntitlement(employeeId: string): Promise<void> {
+    if (!this.entitlementReason()) {
+      this.entitlementError.set('سبب التعديل مطلوب.');
+      return;
+    }
+    this.savingEntitlement.set(true);
+    this.entitlementError.set(null);
+    try {
+      await firstValueFrom(
+        this.api.setEntitlement(employeeId, currentYearCairo(), this.entitlementDays(), this.entitlementReason()),
+      );
+      this.editingEntitlementFor.set(null);
+      this.summary.reload();
+      this.toast.show('تم تحديث رصيد الإجازة.', 'success');
+    } catch (error: unknown) {
+      this.entitlementError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingEntitlement.set(false);
     }
   }
 

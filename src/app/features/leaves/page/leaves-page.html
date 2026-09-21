@@ -115,7 +115,30 @@
               @if (row.pendingCount > 0) {
                 <ams-pill variant="warning">{{ row.pendingCount }} معلّق</ams-pill>
               }
+              @if (canSetEntitlement() && !isOwnRow(row.employeeId)) {
+                <ams-button variant="ghost" size="sm" (click)="startEditEntitlement(row)">تعديل الرصيد</ams-button>
+              }
             </div>
+            @if (editingEntitlementFor() === row.employeeId) {
+              <div class="entitlement-box">
+                <ams-field
+                  label="الرصيد السنوي الجديد"
+                  kind="number"
+                  [value]="entitlementDays()"
+                  (valueChange)="entitlementDays.set($any($event))"
+                />
+                <ams-field label="سبب التعديل" [value]="entitlementReason()" (valueChange)="entitlementReason.set($event)" />
+                @if (entitlementError(); as msg) {
+                  <p class="inline-error">{{ msg }}</p>
+                }
+                <div class="entitlement-box__actions">
+                  <ams-button variant="primary" size="sm" [disabled]="savingEntitlement()" (click)="saveEntitlement(row.employeeId)">
+                    حفظ
+                  </ams-button>
+                  <ams-button variant="ghost" size="sm" (click)="editingEntitlementFor.set(null)">إلغاء</ams-button>
+                </div>
+              </div>
+            }
           </div>
         }
       </div>

@@ -512,3 +512,29 @@ there is no delete endpoint for employees (no hard deletes, BR-007) and none was
 session's scope to build. Left in place deliberately rather than attempted to be hidden; the
 database already carries several other sessions' clearly-named test rows (`اختبار تحديث` etc.), and
 this one's name makes its origin equally unambiguous.
+
+---
+
+## G7 — entitlement override, verified live including the self-guard
+
+**What was done:** `LeaveApiService.setEntitlement()` — `PUT /api/employees/{id}/leave-entitlement`,
+a deliberate small duplication of the one HTTP call `EmployeeApiService` in `features/employees/`
+already had from G6, rather than a cross-feature import (`features/leaves` may not import
+`features/employees`, G1's boundary — the same trade already made for the Leave-related DTOs).
+Wired into the balances table row on `LeavesPage`: `HR.Leaves.SetEntitlement` gates the control,
+and `permissions.employeeId() === row.employeeId` hides it on the signed-in user's own row — the
+plan's own explicit requirement for this specific control (unlike G6's revoke-access/change-status,
+where the self-guard is server-only this session, recorded honestly in that entry).
+
+**Verification — run against the live API, results as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `ng build` / `ng lint` | Clean, first attempt |
+| 2 | Live, as Admin: opened `/leaves`, counted the "تعديل الرصيد" buttons in the balances table | **10 of 11 rows** — every row except `مدير النظام` (the signed-in admin's own row, last in the list), confirming the self-guard hides the control purely from the decoded token's own `sub` claim, no round trip needed |
+| 3 | Opened the control on `اختبار تحديث` (entitlement 21), set it to 25, gave a reason, saved | `PUT` succeeded; the row updated live from `0 / 21` to `0 / 25` — a real write, not an optimistic client-side guess |
+| 4 | Reverted the same row back to 21 with a second real `PUT` (reason: "إرجاع القيمة الأصلية بعد اختبار الجلسة") | Confirmed back to `0 / 21` — the shared dev database left unchanged by this round of testing, same discipline as every other write this session made |
+
+This closes the last functional gap G7's entry had flagged as "not built": the entitlement override
+now exists, is permission- and self-guarded, and both halves (the guard hiding it, and the write
+actually landing) were watched happen against the real API, not assumed from the code.

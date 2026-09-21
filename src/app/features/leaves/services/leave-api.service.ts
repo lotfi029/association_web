@@ -62,4 +62,15 @@ export class LeaveApiService {
   updatePolicy(settings: LeavePolicySettings) {
     return this.http.put<void>('/api/leaves/policy', settings);
   }
+
+  /** `PUT /api/employees/{id}/leave-entitlement` — lives here, not on the employee endpoints
+   * `EmployeeApiService` in `features/employees/`, deliberately: the control this backs sits on
+   * the leaves balances row (`LeavesPage`), and `features/leaves` may not import
+   * `features/employees` (G1's boundary). One small, justified duplication of a single HTTP call
+   * rather than a cross-feature import — the same trade this session already made for the
+   * Leave-related DTOs living in both features' own `models/`. `SetLeaveEntitlementCommand`
+   * (`LeaveContracts.cs:83`), reason mandatory, refuses self (`Leave.CannotSetOwnEntitlement`). */
+  setEntitlement(employeeId: string, year: number, days: number, reason: string) {
+    return this.http.put<void>(`/api/employees/${employeeId}/leave-entitlement`, { year, days, reason });
+  }
 }

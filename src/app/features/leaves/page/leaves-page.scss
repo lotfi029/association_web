@@ -88,15 +88,23 @@
   }
 }
 
-.reject-box {
+.reject-box,
+.entitlement-box {
   display: flex;
   align-items: flex-end;
   gap: var(--s2);
   width: 100%;
   padding-top: var(--s2);
+  flex-wrap: wrap;
 
   ams-field {
     flex: 1;
+    min-width: 160px;
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--s2);
   }
 }
 

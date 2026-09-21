@@ -1,7 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { HrPermissions } from '@core/permissions/permissions';
+import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { formatDateOnly, formatTimeOnly } from '@core/date/date';
@@ -9,7 +9,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField } from '@ui/field/field';
+import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsMeter } from '@ui/meter/meter';
 import { AmsPill } from '@ui/pill/pill';
 import { EmployeeApiService } from '../services/employee-api.service';
@@ -17,6 +17,7 @@ import type {
   EmployeeDetail,
   EmployeeFileItem,
   EmployeeLeaveSummaryDetail,
+  EmployeeRoleAssignment,
 } from '../models/employee.model';
 import {
   CONTRACT_ALLOWED_EXTENSIONS_DEFAULT,
@@ -47,6 +48,7 @@ export class EmployeeDrawer {
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly HrPermissions = HrPermissions;
+  protected readonly IdentityPermissions = IdentityPermissions;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly formatTimeOnly = formatTimeOnly;
 
@@ -71,6 +73,52 @@ export class EmployeeDrawer {
     const id = this.employeeId();
     return this.activeTabId() === 'leaves' && id ? `/api/leaves/summary/${id}` : undefined;
   });
+
+  // ---- H4: roles held by this employee — access tab, HR.Employees.AssignRoles ----
+  protected readonly isSelf = computed(() => this.permissions.employeeId() === this.employeeId());
+  protected readonly canAssignRoles = computed(() => this.permissions.has(HrPermissions.Employees.AssignRoles));
+
+  protected readonly assignedRoles = httpResource<readonly EmployeeRoleAssignment[]>(() => {
+    const id = this.employeeId();
+    return this.activeTabId() === 'access' && id && this.canAssignRoles() ? `/api/employees/${id}/roles` : undefined;
+  });
+
+  /** Populates the "add role" picker — gated additionally on `Identity.Roles.View`, a genuinely
+   * different permission than `AssignRoles` above. An HR user holding `AssignRoles` but not
+   * `Roles.View` still sees their assigned roles; only this picker degrades away (decision 1's
+   * family — see PROGRESS.md), rather than the whole tab 403-ing. */
+  protected readonly assignableRoles = httpResource<readonly EmployeeRoleAssignment[]>(() =>
+    this.activeTabId() === 'access' && this.canAssignRoles() && this.permissions.has(IdentityPermissions.Roles.View)
+      ? '/api/roles'
+      : undefined,
+  );
+
+  protected readonly selectedRoleToAssign = signal('');
+
+  protected readonly assignableRoleOptions = computed<readonly FieldOption[]>(() => {
+    const assignedIds = new Set((this.assignedRoles.value() ?? []).map((r) => r.id));
+    return [
+      { value: '', label: 'اختر دورًا…' },
+      ...(this.assignableRoles.value() ?? [])
+        .filter((r) => !assignedIds.has(r.id))
+        .map((r) => ({ value: r.id, label: r.nameAr ?? r.name })),
+    ];
+  });
+
+  protected assignRole(): void {
+    const id = this.employeeId();
+    const roleId = this.selectedRoleToAssign();
+    if (!id || !roleId) return;
+    void this.runAccessAction(() => firstValueFrom(this.api.assignRole(id, roleId)), 'تم إسناد الدور.').then(() => {
+      this.selectedRoleToAssign.set('');
+    });
+  }
+
+  protected removeRole(roleId: string): void {
+    const id = this.employeeId();
+    if (!id) return;
+    void this.runAccessAction(() => firstValueFrom(this.api.removeRole(id, roleId)), 'تم إلغاء إسناد الدور.');
+  }
 
   // ---- Info tab: view/edit ----
   protected readonly editingInfo = signal(false);
@@ -186,6 +234,9 @@ export class EmployeeDrawer {
     try {
       await action();
       this.detail.reload();
+      // H4: the roles resource is inert whenever the access tab is closed (its own condition
+      // returns `undefined`), so reloading it unconditionally here is free the rest of the time.
+      this.assignedRoles.reload();
       this.toast.show(successMessage, 'success');
     } catch (error: unknown) {
       this.accessError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');

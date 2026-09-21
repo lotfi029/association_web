@@ -6,7 +6,6 @@ export const ROLES_ROUTES: Routes = [
   {
     path: '',
     canMatch: [permissionGuard(IdentityPermissions.Roles.View)],
-    loadComponent: () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage),
-    data: { title: 'الأدوار والصلاحيات', message: 'إدارة الأدوار والصلاحيات خارج نطاق هذه الجلسة.' },
+    loadComponent: () => import('./list/roles-list').then((m) => m.RolesListPage),
   },
 ];

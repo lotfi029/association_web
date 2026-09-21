@@ -74,6 +74,44 @@
   }
 }
 
+.roles-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+
+  h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+}
+
+.roles-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    padding: var(--s2) var(--s3);
+    background: var(--subsurface);
+    border-radius: var(--r-input);
+    font-size: 13px;
+  }
+}
+
+.roles-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
 .generated-password {
   background: var(--success-bg);
   border: 1px solid var(--success-bd);

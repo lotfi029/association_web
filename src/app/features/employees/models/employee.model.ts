@@ -193,3 +193,16 @@ export interface EmployeeLeaveSummaryDetail {
   readonly pendingCount: number;
   readonly history: readonly LeaveRequestSummary[];
 }
+
+/** `RoleSummary` (`Hr.Contracts/Roles/RoleContracts.cs:5`) — declared locally rather than
+ * imported from `features/roles` (G1's boundary: a feature may not import another feature). One
+ * small, justified duplication of a single shape, the same trade `features/leaves`' own
+ * `EmployeeLeaveSummaryDetail` above already makes. `GET /api/employees/{id}/roles` returns a
+ * bare array of these — the roles this employee currently holds. */
+export interface EmployeeRoleAssignment {
+  readonly id: string;
+  readonly name: string;
+  readonly nameAr: string | null;
+  readonly description: string | null;
+  readonly isSystemRole: boolean;
+}

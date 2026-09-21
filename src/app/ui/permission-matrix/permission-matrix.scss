@@ -1,0 +1,178 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-pm__module {
+  &:not(:first-child) {
+    margin-top: var(--s6);
+  }
+
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    padding: 0 0 var(--s2);
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.ams-pm__entity {
+  &:not(:first-child) {
+    margin-top: var(--s3);
+  }
+}
+
+.ams-pm__entity-cap {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: var(--s3) 0 var(--s1);
+}
+
+.ams-pm__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+
+  &--dirty::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+
+  @include bp.bp-narrow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.ams-pm__info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ams-pm__label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ams-pm__note {
+  font-size: 12px;
+  color: var(--text-2);
+
+  &--locked {
+    color: var(--warning);
+  }
+}
+
+.ams-pm__control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+// Boolean mode — a single styled checkbox, matching the prototype's .check.
+.ams-pm__check {
+  background: none;
+  border: none;
+  padding: var(--s2);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.ams-pm__check-box {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-2);
+  border-radius: 4px;
+  background: var(--surface);
+  display: block;
+  position: relative;
+}
+
+.ams-pm__check--on .ams-pm__check-box {
+  background: var(--accent);
+  border-color: var(--accent);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 3px;
+    top: 3px;
+    width: 8px;
+    height: 5px;
+    border: 1.8px solid #fff;
+    border-top: 0;
+    border-inline-end: 0;
+    transform: rotate(-45deg);
+  }
+}
+
+// Tri-state mode — a three-segment radiogroup. Source order (وراثة / سماح / منع) reads
+// default -> permissive -> restrictive right-to-left in RTL flex, no dir override needed.
+.ams-pm__seg {
+  display: flex;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-btn);
+  overflow: hidden;
+}
+
+.ams-pm__seg-btn {
+  border: none;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12px;
+  padding: var(--s2) var(--s3);
+  cursor: pointer;
+
+  &:not(:last-child) {
+    border-inline-end: 1px solid var(--border-2);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &--on {
+    background: var(--hover);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  &--granted.ams-pm__seg-btn--on {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+
+  &--denied.ams-pm__seg-btn--on {
+    background: var(--danger-bg);
+    color: var(--danger);
+  }
+}
+
+.ams-pm__expand {
+  padding: var(--s3) 0 var(--s4);
+  border-bottom: 1px solid var(--border);
+}

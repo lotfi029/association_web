@@ -4,6 +4,7 @@ import type {
   CreateEmployeeRequest,
   EmployeeDetail,
   EmployeeFileItem,
+  EmployeeRoleAssignment,
   UpdateEmployeeIdentityRequest,
   UpdateEmployeeRequest,
 } from '../models/employee.model';
@@ -96,5 +97,32 @@ export class EmployeeApiService {
    * (G6's rule), `URL.createObjectURL`, click, revoke. */
   downloadFile(employeeId: string, fileId: string) {
     return this.http.get(`/api/employees/${employeeId}/files/${fileId}/download`, { responseType: 'blob' });
+  }
+
+  // ─── H4: roles held by this employee — `HR.Employees.AssignRoles`, read from
+  // `RoleEndpoints.cs`'s `/api/employees/{employeeId}/roles*` group. Lives here, not on
+  // `RoleApiService` in `features/roles/` — this is the employee drawer's own access-tab surface,
+  // and `features/employees` may not import `features/roles` (G1's boundary). ────────────────
+
+  listRoles(employeeId: string) {
+    return this.http.get<readonly EmployeeRoleAssignment[]>(`/api/employees/${employeeId}/roles`);
+  }
+
+  /** `GET /api/roles` — `Identity.Roles.View`, a genuinely different gate than
+   * `HR.Employees.AssignRoles` above. Duplicated from `RoleApiService.list()` rather than
+   * imported (same boundary, same trade) — needed here to populate the add-role picker. An HR
+   * user holding `AssignRoles` but not `Roles.View` sees the assigned-roles list but not this
+   * picker; the drawer degrades that gap away rather than 403-ing the whole tab (decision 1's
+   * family — see PROGRESS.md). */
+  listAllRoles() {
+    return this.http.get<readonly EmployeeRoleAssignment[]>('/api/roles');
+  }
+
+  assignRole(employeeId: string, roleId: string) {
+    return this.http.post<void>(`/api/employees/${employeeId}/roles/${roleId}`, {});
+  }
+
+  removeRole(employeeId: string, roleId: string) {
+    return this.http.delete<void>(`/api/employees/${employeeId}/roles/${roleId}`);
   }
 }

@@ -141,6 +141,56 @@
             <dd>{{ d.mustChangePassword ? 'نعم' : 'لا' }}</dd>
           </dl>
 
+          <hr class="tab-info__divider" />
+
+          <!-- H4: roles held by this employee — HR.Employees.AssignRoles. The assigned-role
+               list stays visible on the signed-in user's own row; only the mutating controls
+               (assign / remove) hide behind !isSelf(), matching the leaves balances table's own
+               self-guard shape (see leaves-page.html) — you can see your own roles, just not
+               change them. -->
+          <div class="roles-section">
+            <h3>الأدوار</h3>
+            @if (assignedRoles.isLoading()) {
+              <p class="roles-note">جارٍ التحميل…</p>
+            } @else if ((assignedRoles.value() ?? []).length === 0) {
+              <p class="roles-note">لا توجد أدوار مسندة.</p>
+            } @else {
+              <ul class="roles-list">
+                @for (role of assignedRoles.value() ?? []; track role.id) {
+                  <li>
+                    <span>{{ role.nameAr ?? role.name }}</span>
+                    @if (canAssignRoles() && !isSelf()) {
+                      <ams-button variant="ghost" size="sm" [disabled]="accessBusy()" (click)="removeRole(role.id)">إزالة</ams-button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (canAssignRoles() && !isSelf()) {
+              @if (permissions.has(IdentityPermissions.Roles.View)) {
+                <div class="access-action">
+                  <ams-field
+                    label="إسناد دور جديد"
+                    kind="select"
+                    [options]="assignableRoleOptions()"
+                    [value]="selectedRoleToAssign()"
+                    (valueChange)="selectedRoleToAssign.set($any($event) ?? '')"
+                  />
+                  <ams-button variant="secondary" size="sm" [disabled]="accessBusy() || !selectedRoleToAssign()" (click)="assignRole()">
+                    إسناد دور
+                  </ams-button>
+                </div>
+              } @else {
+                <p class="roles-note">
+                  تعذّر تحميل قائمة الأدوار المتاحة — يتطلب صلاحية <b>Identity.Roles.View</b>.
+                </p>
+              }
+            }
+          </div>
+
+          <hr class="tab-info__divider" />
+
           @if (accessError(); as msg) {
             <p class="form-error">{{ msg }}</p>
           }

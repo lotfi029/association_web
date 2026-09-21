@@ -1,0 +1,102 @@
+@for (moduleGroup of groups(); track moduleGroup.module) {
+  <section class="ams-pm__module">
+    <h3>{{ moduleGroup.module }}</h3>
+    @for (entityGroup of moduleGroup.entities; track entityGroup.entity) {
+      <div class="ams-pm__entity">
+        <div class="ams-pm__entity-cap">{{ entityGroup.entity }}</div>
+        @for (entry of entityGroup.entries; track entry.permission) {
+          <div class="ams-pm__row" [class.ams-pm__row--dirty]="rowFor(entry.permission).dirty">
+            <div class="ams-pm__info">
+              <div class="ams-pm__label">
+                {{ entry.labelAr }}
+                @if (entry.isDangerous) {
+                  <ams-pill variant="danger">حساسة</ams-pill>
+                }
+                @for (badge of rowFor(entry.permission).badges; track badge.text) {
+                  <ams-pill [variant]="badge.variant">{{ badge.text }}</ams-pill>
+                }
+              </div>
+              @if (rowFor(entry.permission).note; as note) {
+                <span class="ams-pm__note">{{ note }}</span>
+              }
+              @if (rowFor(entry.permission).lockedReason; as reason) {
+                <span class="ams-pm__note ams-pm__note--locked">{{ reason }}</span>
+              }
+            </div>
+
+            <div class="ams-pm__control">
+              @if (explainable()) {
+                <ams-button variant="ghost" size="sm" (click)="explainRequested.emit(entry.permission)">
+                  لماذا؟
+                </ams-button>
+              }
+
+              @if (mode() === 'boolean') {
+                <button
+                  type="button"
+                  role="checkbox"
+                  class="ams-pm__check"
+                  [class.ams-pm__check--on]="rowFor(entry.permission).state === 'granted'"
+                  [attr.aria-checked]="rowFor(entry.permission).state === 'granted'"
+                  [attr.aria-label]="entry.labelAr"
+                  [disabled]="readOnly() || rowFor(entry.permission).locked"
+                  (click)="toggleBoolean(entry.permission)"
+                >
+                  <span class="ams-pm__check-box"></span>
+                </button>
+              } @else {
+                <div class="ams-pm__seg" role="radiogroup" [attr.aria-label]="entry.labelAr">
+                  <button
+                    type="button"
+                    role="radio"
+                    class="ams-pm__seg-btn"
+                    [class.ams-pm__seg-btn--on]="rowFor(entry.permission).state === 'inherited'"
+                    [attr.aria-checked]="rowFor(entry.permission).state === 'inherited'"
+                    [disabled]="readOnly() || rowFor(entry.permission).locked"
+                    (click)="setState(entry.permission, 'inherited')"
+                  >
+                    وراثة
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    class="ams-pm__seg-btn ams-pm__seg-btn--granted"
+                    [class.ams-pm__seg-btn--on]="rowFor(entry.permission).state === 'granted'"
+                    [attr.aria-checked]="rowFor(entry.permission).state === 'granted'"
+                    [disabled]="readOnly() || rowFor(entry.permission).locked"
+                    (click)="setState(entry.permission, 'granted')"
+                  >
+                    سماح
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    class="ams-pm__seg-btn ams-pm__seg-btn--denied"
+                    [class.ams-pm__seg-btn--on]="rowFor(entry.permission).state === 'denied'"
+                    [attr.aria-checked]="rowFor(entry.permission).state === 'denied'"
+                    [disabled]="readOnly() || rowFor(entry.permission).locked"
+                    (click)="setState(entry.permission, 'denied')"
+                  >
+                    منع
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+
+          @if (expandedPermission() === entry.permission) {
+            <!--
+              A single ng-content can only materialise once — placed here, inside whichever row
+              matches expandedPermission(), which is exactly right since only one row expands at
+              a time. Attempting one slot per row would silently render the projected content in
+              only the last (or first) instantiation.
+            -->
+            <div class="ams-pm__expand">
+              <ng-content select="[amsMatrixRowExtra]" />
+            </div>
+          }
+        }
+      </div>
+    }
+  </section>
+}

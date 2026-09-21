@@ -1,0 +1,37 @@
+.ams-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s5) var(--s5) var(--s4);
+
+    h2 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+  }
+
+  &__sub {
+    font-size: 13px;
+    color: var(--text-2);
+  }
+
+  &__actions {
+    margin-inline-start: auto;
+    display: flex;
+    gap: var(--s2);
+  }
+
+  &__body {
+    padding: 0 var(--s5) var(--s5);
+
+    &--flush {
+      padding: 0;
+    }
+  }
+}

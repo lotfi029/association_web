@@ -1,0 +1,89 @@
+import { Component, input, model } from '@angular/core';
+import type { ValidationError } from '@angular/forms/signals';
+
+export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'time' | 'textarea';
+
+/**
+ * Label-above-input, per the prototype's .fgroup. Implements Signal Forms' `FormValueControl<T>`
+ * contract (a `value` model signal, plus `errors`/`disabled`) so it binds directly with
+ * `[formField]` — see G2's note that this has to be built in from the start, not retrofitted.
+ *
+ * `kind="date"`/`"time"` keep the model as a plain string (`YYYY-MM-DD` / `HH:mm:ss`) — per G3's
+ * date rule, DateOnly/TimeOnly never round-trip through a JS `Date`.
+ */
+@Component({
+  selector: 'ams-field',
+  template: `
+    <div class="ams-fgroup">
+      @if (label()) {
+        <label [for]="inputId">{{ label() }}</label>
+      }
+      @if (hint()) {
+        <span class="ams-fgroup__hint">{{ hint() }}</span>
+      }
+
+      @if (kind() === 'textarea') {
+        <textarea
+          class="ams-field"
+          [id]="inputId"
+          [placeholder]="placeholder()"
+          [disabled]="disabled()"
+          [value]="value() ?? ''"
+          (input)="onInput($event)"
+        ></textarea>
+      } @else {
+        <input
+          class="ams-field"
+          [id]="inputId"
+          [type]="kind()"
+          [placeholder]="placeholder()"
+          [disabled]="disabled()"
+          [value]="value() ?? ''"
+          (input)="onInput($event)"
+        />
+      }
+
+      @if (errorText(); as msg) {
+        <span class="ams-fgroup__error">{{ msg }}</span>
+      }
+    </div>
+  `,
+  styleUrl: './field.scss',
+  host: { style: 'display: block' },
+})
+export class AmsField<TValue extends string | number | null = string> {
+  private static nextId = 0;
+  protected readonly inputId = `ams-field-${AmsField.nextId++}`;
+
+  readonly label = input<string>('');
+  readonly hint = input<string>('');
+  readonly kind = input<FieldKind>('text');
+  readonly placeholder = input<string>('');
+
+  // FormValueControl<TValue> contract — Signal Forms' [formField] binds directly to these.
+  readonly value = model<TValue>('' as TValue);
+  readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
+  readonly disabled = input(false);
+
+  protected get errorText(): () => string | null {
+    return () => {
+      const list = this.errors();
+      if (list.length === 0) return null;
+      // The Field directive already resolves server + client validators onto this list; the
+      // Arabic text itself comes from ar.json via the message shown at the call site (G3) — this
+      // component only renders whatever string it is handed.
+      const first = list[0] as unknown as { message?: string };
+      return typeof first?.message === 'string' ? first.message : null;
+    };
+  }
+
+  protected onInput(event: Event): void {
+    const target = event.target as HTMLInputElement | HTMLTextAreaElement;
+    if (this.kind() === 'number') {
+      const numeric = target.value === '' ? null : Number(target.value);
+      this.value.set((numeric as TValue) ?? ('' as TValue));
+    } else {
+      this.value.set(target.value as TValue);
+    }
+  }
+}

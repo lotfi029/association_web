@@ -114,3 +114,54 @@ build on a real violation.
 
 **Not yet built:** `ui/`, `util/`, `layout/` are still empty (real files land in G2/G4). No auth
 guards on the routes yet (G3/G4). Feature route files are empty `Routes: []` placeholders.
+
+---
+
+## G2 — design system (partial — components built so far)
+
+**Scope so far:** tokens, base resets, responsive breakpoint mixins, and 9 of the 14 planned
+`ui/` components: `ams-icon`, `ams-button`, `ams-field`, `ams-pill`, `ams-card`, `ams-metric`,
+`ams-empty`, `ams-meter`, `ams-toast`. **Not yet built**: `ams-table`, `ams-sidebar`,
+`ams-header`, `ams-drawer` is built but not yet used in a real screen. `ams-sidebar`/`ams-header`
+are deferred to G4 (layout needs them directly); `ams-table` is deferred to G6 (the employee list
+is its first real consumer, and the responsive card-list fallback from G2b/R3 is easiest to get
+right against a real dataset rather than mocked). This entry will be updated when those land.
+
+**What was done:**
+- `src/styles/_tokens.scss` — the full palette/spacing/radii block ported verbatim from
+  `design/hr-module-prototype.html`'s `:root` (light, `prefers-color-scheme: dark`, and the
+  manual `[data-theme="dark"]` override — all three, not just one).
+- `src/styles/_breakpoints.scss` — `bp-tablet` (1180), `bp-narrow` (900), `bp-phone` (560)
+  mixins, so every component uses the same three numbers instead of re-guessing them (G2b/R3).
+- `src/styles.scss` — base resets (body font stack, `.num` tabular-nums, focus ring,
+  `prefers-reduced-motion`), plus `overflow-x: clip` on `body` per R3's "only the intended
+  scroll container scrolls horizontally" rule.
+- `ams-field` implements Signal Forms' `FormValueControl<TValue>` contract from the start (a
+  `value` `model()`, `errors`/`disabled` inputs) — built to the contract before any real form
+  uses it, per the plan's own warning that retrofitting this later means rewriting every form.
+- `ams-drawer`: 560px (prototype line ~254, not the 520px an earlier draft had), plus every
+  G2b/R3 fix applied at build time rather than as a follow-up — flex-column layout replacing the
+  prototype's `.tabs{top:69px}` magic number, `100dvh`, full-screen at ≤560px.
+- `ToastBus` lives in `util/`, not `core/`, on purpose: `ui`'s boundary rule only allows it to
+  import `util`, and both the `ams-toast` component (`ui`) and the future error interceptor
+  (`core`) need to reach the same message queue. A domain-free primitive in `util` is what lets
+  both sides import it without violating G1's boundary.
+
+**Verification — run by hand, results as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `ng build --configuration production` | Clean, once — no failures needed fixing beyond what's below |
+| 2 | `ng lint` | **Failed first pass**: `AmsIcon` had a leftover unused `ChangeDetectionStrategy` import from an earlier draft — fixed |
+| 3 | `ng lint` again, after adding `ams-meter`/`ams-toast`/`ams-drawer` | **Failed**: 7 real accessibility errors, not stylistic ones — `@angular-eslint/no-output-native` (an output literally named `close`, which shadows the native DOM `close` event) and `click-events-have-key-events`/`interactive-supports-focus` on `<div (click)>` scrim/backdrop elements in both `ams-drawer` and `ams-toast` |
+| 4 | Fixed properly, not suppressed | Renamed the output to `closed`. Reworked the drawer's scrim from a `<div (click)>` to a `<div role="button" tabindex="0">` with `(click)` (gated on `event.target === event.currentTarget`, so a bubbled click from inside the panel doesn't close it) plus `(keydown.enter)`/`(keydown.escape)` — considered and rejected wrapping the scrim in a real `<button>` first, since it would then illegally contain the tab strip's and close icon's own `<button>` elements (HTML forbids nested interactive content). `ams-toast` messages became `<button>` elements (dismiss = click), which are natively keyboard-operable, instead of `<div (click)>` |
+| 5 | `ng lint` re-run | Clean (same one cosmetic `boundaries` warning as G1) |
+| 6 | `ng build --configuration production` re-run | Clean |
+| 7 | `/design-system` route | Compiles to its own lazy chunk (`design-system-page`, `design-system-routes`); renders every component built so far with a light/dark toggle. **Not yet manually opened in a browser this session** — say so rather than claim "confirmed"; the real verification pass is G8's |
+
+**Findings:**
+
+1. Two of the seven lint failures in step 3 were not stylistic — `no-output-native` on `close`
+   would have made `<ams-drawer (close)="...">` collide with the native `close` event that
+   `<dialog>`/`<details>` elements already fire, a real (if narrow) footgun. Worth having hit it
+   here rather than after several screens were already wired to the old name.

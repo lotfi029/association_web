@@ -1,0 +1,33 @@
+.ams-toast-stack {
+  position: fixed;
+  inset-block-end: var(--s5);
+  inset-inline-start: 50%;
+  transform: translateX(50%); // RTL: inset-inline-start puts the start (right) edge at 50%; +50% pulls it back to center, matching the prototype verbatim
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  align-items: center;
+}
+
+.ams-toast {
+  background: var(--text);
+  color: var(--bg);
+  padding: var(--s3) var(--s5);
+  border-radius: var(--r-btn);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: var(--shadow-modal);
+  border: 0;
+  text-align: start;
+  cursor: pointer;
+
+  &--danger {
+    background: var(--danger);
+    color: #fff;
+  }
+  &--success {
+    background: var(--success);
+    color: #fff;
+  }
+}

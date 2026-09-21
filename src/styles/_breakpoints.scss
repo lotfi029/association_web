@@ -1,0 +1,25 @@
+// The prototype's three breakpoints (hr-module-prototype.html:282-305), ported as mixins so
+// every component uses the same numbers instead of each re-guessing them. See G2b (R3) — the
+// owner signed off on these three; do not add or change a breakpoint without checking there
+// first. Values in the mixins below are the ones the prototype's own @media blocks use.
+
+// ≤1180px — metrics 4-up -> 2-up; .split/.half stack.
+@mixin bp-tablet {
+  @media (max-width: 1180px) {
+    @content;
+  }
+}
+
+// ≤900px — sidebar leaves the grid; the point at which chrome, not just content, reflows.
+@mixin bp-narrow {
+  @media (max-width: 900px) {
+    @content;
+  }
+}
+
+// ≤560px — metrics 1-up; single-column forms; page title 26 -> 22px.
+@mixin bp-phone {
+  @media (max-width: 560px) {
+    @content;
+  }
+}

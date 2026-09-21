@@ -1,0 +1,132 @@
+// Design tokens, ported verbatim from design/hr-module-prototype.html (:root block).
+// Do not "improve" these values without checking the prototype first — they have already been
+// through three rounds of correction with the owner (see WEB-ANGULAR-PROMPT.md's G2).
+
+:root {
+  // Spec palette, verbatim
+  --bg: #ffffff;
+  --subsurface: #f8f9fa;
+  --surface: #ffffff;
+  --border: #e5e7eb;
+  --hover: #f9fafb;
+  --border-2: #d1d5db;
+  --text: #111827;
+  --text-2: #6b7280;
+  --text-3: #9ca3af;
+  --accent: #2563eb;
+  --accent-h: #1d4ed8;
+  --accent-bg: #eff6ff;
+  --accent-bd: #bfdbfe;
+  --success: #16a34a;
+  --success-bg: #f0fdf4;
+  --success-bd: #bbf7d0;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
+  --warning-bd: #fde68a;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --danger-bd: #fecaca;
+  --info: #0891b2;
+  --info-bg: #ecfeff;
+  --info-bd: #a5f3fc;
+  --archived: #6b7280;
+  --archived-bg: #f3f4f6;
+  --archived-bd: #e5e7eb;
+
+  // Shadows only for floating elements — the drawer and the column popover. Everything else
+  // (cards, sidebar, table) gets a border instead. This rule is what the whole look rests on.
+  --shadow-pop: 0 4px 6px -1px rgba(17, 24, 39, 0.08), 0 2px 4px -2px rgba(17, 24, 39, 0.06);
+  --shadow-modal: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08);
+
+  // 8px scale: 4 / 8 / 12 / 16 / 24 / 32 / 40 / 48
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 40px;
+  --s8: 48px;
+
+  --r-input: 8px;
+  --r-btn: 8px;
+  --r-card: 12px;
+  --r-modal: 16px;
+  --r-pill: 999px;
+
+  --sidebar: 256px;
+
+  color-scheme: light;
+}
+
+// Follows prefers-color-scheme unless overridden by [data-theme="light"|"dark"] (G4's manual
+// theme switch, state kept in localStorage).
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0f1115;
+    --subsurface: #1d2026;
+    --surface: #16181d;
+    --border: #2a2e35;
+    --hover: #1d2026;
+    --border-2: #3a4049;
+    --text: #f3f4f6;
+    --text-2: #9ca3af;
+    --text-3: #6b7280;
+    --accent: #60a5fa;
+    --accent-h: #93c5fd;
+    --accent-bg: #17233a;
+    --accent-bd: #27406b;
+    --success: #4ade80;
+    --success-bg: #12281c;
+    --success-bd: #1e4632;
+    --warning: #fbbf24;
+    --warning-bg: #2a1f0b;
+    --warning-bd: #4a3714;
+    --danger: #f87171;
+    --danger-bg: #2b1315;
+    --danger-bd: #4c2225;
+    --info: #22d3ee;
+    --info-bg: #0b2429;
+    --info-bd: #154049;
+    --archived: #9ca3af;
+    --archived-bg: #1d2026;
+    --archived-bd: #2a2e35;
+    --shadow-pop: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+    --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0f1115;
+  --subsurface: #1d2026;
+  --surface: #16181d;
+  --border: #2a2e35;
+  --hover: #1d2026;
+  --border-2: #3a4049;
+  --text: #f3f4f6;
+  --text-2: #9ca3af;
+  --text-3: #6b7280;
+  --accent: #60a5fa;
+  --accent-h: #93c5fd;
+  --accent-bg: #17233a;
+  --accent-bd: #27406b;
+  --success: #4ade80;
+  --success-bg: #12281c;
+  --success-bd: #1e4632;
+  --warning: #fbbf24;
+  --warning-bg: #2a1f0b;
+  --warning-bd: #4a3714;
+  --danger: #f87171;
+  --danger-bg: #2b1315;
+  --danger-bd: #4c2225;
+  --info: #22d3ee;
+  --info-bg: #0b2429;
+  --info-bd: #154049;
+  --archived: #9ca3af;
+  --archived-bg: #1d2026;
+  --archived-bd: #2a2e35;
+  --shadow-pop: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+  --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}

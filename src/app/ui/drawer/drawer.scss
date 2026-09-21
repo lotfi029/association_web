@@ -1,0 +1,94 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.4);
+  z-index: 60;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.ams-drawer {
+  width: min(560px, 100vw);
+  background: var(--surface);
+  height: 100dvh;
+  box-shadow: var(--shadow-modal);
+  border-start-end-radius: var(--r-modal);
+  border-end-end-radius: var(--r-modal);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  // R3 fix: flex column instead of the prototype's sticky-with-magic-number tab strip. The
+  // header and tabs never scroll; only the body does.
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  @include bp.bp-phone {
+    width: 100vw;
+    border-radius: 0;
+  }
+
+  &__head {
+    flex: none;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: var(--s4) var(--s5);
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+
+    h2 {
+      font-size: 18px;
+      font-weight: 600;
+      flex: 1;
+    }
+  }
+
+  &__close {
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-btn);
+
+    &:hover {
+      background: var(--hover);
+    }
+  }
+
+  &__tabs {
+    flex: none;
+    display: flex;
+    gap: var(--s5);
+    padding: 0 var(--s5);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    overflow-x: auto;
+
+    button {
+      border: 0;
+      background: transparent;
+      padding: var(--s3) 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-2);
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      margin-bottom: -1px;
+
+      &[aria-selected='true'] {
+        color: var(--accent);
+        border-bottom-color: var(--accent);
+      }
+    }
+  }
+
+  &__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--s5);
+  }
+}

@@ -5,6 +5,10 @@ import { Routes } from '@angular/router';
 // until then so the route table itself can be verified working first.
 export const routes: Routes = [
   {
+    path: 'design-system',
+    loadChildren: () => import('@features/design-system/design-system.routes').then((m) => m.DESIGN_SYSTEM_ROUTES),
+  },
+  {
     path: 'login',
     loadChildren: () => import('@features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },

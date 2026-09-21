@@ -1,0 +1,44 @@
+.ams-meter {
+  display: grid;
+  gap: 6px;
+  min-width: 150px;
+
+  &__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 13px;
+    gap: var(--s3);
+
+    b {
+      font-weight: 600;
+    }
+
+    span {
+      color: var(--text-3);
+      font-size: 12px;
+    }
+  }
+
+  &__bar {
+    height: 6px;
+    border-radius: var(--r-pill);
+    background: var(--subsurface);
+    overflow: hidden;
+
+    i {
+      display: block;
+      height: 100%;
+      border-radius: var(--r-pill);
+      background: var(--accent);
+      transition: width 0.3s;
+
+      &.ams-meter__fill--warn {
+        background: var(--warning);
+      }
+      &.ams-meter__fill--danger {
+        background: var(--danger);
+      }
+    }
+  }
+}

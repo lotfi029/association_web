@@ -394,3 +394,66 @@ five access actions). Upload/download were not exercised live this entry (no tes
 available in this environment) — the code paths are read directly from the endpoint contracts,
 not guessed, but "the contract matches" is not the same as "watched a file round-trip"; say that
 plainly rather than claim it.
+
+---
+
+## G7 — leaves: one page, request form, approval queue, balances, policy — a real bug caught live
+
+**What was done:** `LeaveApiService` (every route from `LeaveEndpoints.cs`, read verbatim — including
+the "no GET-by-id" fact, so no screen was built expecting one) and `LeaveRequestForm` (the one
+form, `Kind` switches the shape, client-side validation mirrors the server's shape rules exactly)
+feeding into one `LeavesPage`, shaped after the prototype's own `vLeave()` — not a heavily tabbed
+redesign. Content splits by permission, matching the route guard's own either/or: `Leaves.View`
+gets the full manager/HR surface (policy metrics, filterable request table with
+approve/reject/cancel, per-employee balances table, editable policy card); a plain Employee with
+only `Leaves.ViewOwn` gets "طلباتي" (their own list) plus the request button.
+
+- **Request form**: `HourlyPermission` forces `startDate === endDate` and requires both times;
+  `AnnualVacation`/`UnpaidVacation` take a range with times cleared. `Leave.AnnualBalanceExceeded`'s
+  affordance (switch to unpaid) is triggered by checking the error **code**, not the translated
+  message text, so it survives any future `ar.json` wording change. The two hourly-cap templates'
+  `{max}` placeholder is filled from a best-effort `GET /api/leaves/policy` fetch — which a plain
+  Employee usually can't reach (decision 1's HR/`Settings.View` gap applies here too, not just to
+  G6's create-employee dropdowns); documented as a known, honest gap rather than hidden.
+- **Approve/reject/cancel**: reject requires a reason (inline box, not a browser `prompt()`);
+  approve's message explicitly reflects that it can fail even on a previously-valid request (G7's
+  rule — the re-check is unconditional, no override).
+- **Policy card**: view/edit gated separately on `Settings.View`/`Settings.Update`.
+- **Entitlement override** (`PUT /api/employees/{id}/leave-entitlement`) was **not built this
+  entry** — flagged honestly below, not silently skipped.
+
+**Verification — run against the live API in a browser, results as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `ng build` | **Failed twice**, both real: the SCSS `@use` path depth was wrong (`leaves-page.scss` is one directory deeper than the `ui/`-level files the `../../../styles/breakpoints` pattern was copied from — needed a fourth `../`), and `Record<LeaveKind\|LeaveStatus, string>[$any(x)]` in the template threw `TS7053` — `$any()` casts the *index expression* to `any`, but TypeScript still rejects indexing a Record with no catch-all index signature this way, even with an `any` key. Fixed by adding real `kindLabel()`/`statusLabel()` methods (the same pattern already used in G6) instead of indexing the Record from the template |
+| 2 | `ng build` again | Clean |
+| 3 | `ng lint` | Clean on the first pass |
+| 4 | Live: opened `/leaves` as the seeded admin | **All real data**: policy tiles (4h/12h/21d), 12 real leave requests across every kind and status with correct Arabic labels and date/time formatting, a 10-row balances table with real meters and pending counts, the policy card |
+| 5 | Filtered status to `Approved` | Correctly narrowed to 5 rows, each showing only the `إلغاء` action (no اعتماد/رفض on an already-decided request) — confirms `?status=Approved` round-trips correctly (exact PascalCase, per the enum rule) |
+| 6 | Opened the reject box on a pending row, then clicked its own إلغاء (closing the box, not confirming) | Box closed, **no request was mutated** — deliberately did not confirm a real reject against the shared dev database, since there is no "un-reject" path to clean it back up afterward |
+| 7 | **Accidental but genuine proof of R2's parameterised templates**: opened the request form, switched to `HourlyPermission`, left the default `09:00`–`17:00` times (8 hours) and submitted | Server rejected it — and the UI showed, verbatim: **"طلبت 8 ساعات، والحد الأقصى للإذن الواحد 4 ساعات."** Real submitted hours (8, computed client-side), real policy cap (4, from the fetched policy) — `Leave.MaxHoursPerRequestExceeded`'s template filled with genuine values from both sides, not a hand-typed test string |
+| 8 | Corrected the times to `09:00`–`11:00` (2 hours) and resubmitted | Succeeded: new row appeared at the top of the list immediately, form closed, the admin's own pending count in the balances table went from 1 to 2 |
+| 9 | Cancelled that test request | Succeeded — but **the balances table's pending count stayed at 2 instead of dropping back to 1** until a full page reload. Real bug: `cancelRequest()` reloaded `list`/`mine` but not `summary`; `confirmReject()` had the identical omission. Fixed both, rebuilt/relinted clean, reloaded the page live and confirmed the count correctly read `1 معلّق` and the test row showed `ملغى` |
+
+**Findings:**
+
+1. Step 9 is exactly the kind of bug that only a live, stateful, multi-screen interaction surfaces
+   — `ng build`/`ng lint` have no opinion on which `httpResource`s a mutation should invalidate,
+   and a fresh page load would have hidden the staleness entirely by refetching everything. Found
+   because the same browser session that created the test data was still open to watch it settle.
+2. Step 7 was not planned as an error-path test — the default form times happened to exceed the
+   policy cap, and the resulting failure incidentally became the cleanest possible proof that R2's
+   parameterised-template mechanism (decision 2's correction) works with real numbers from both
+   the client's own computation and a live server response, not two hand-matched fixtures.
+
+**Not yet built**: the "create for an employee" variant of the request form (HR/manager creating a
+request on someone else's behalf, `POST /requests/for-employee`) has no employee-picker UI — the
+service method exists and is correct, but nothing in `LeavesPage` calls it yet, so this session's
+manager/HR flow is approve/reject/cancel on self-submitted requests, not creation-on-behalf-of.
+The entitlement override control (`HR.Leaves.SetEntitlement`, hidden on one's own row) is not
+built. Pagination on the request list uses a single fixed page (`page` signal exists but nothing
+in the UI changes it yet) — with only 12-13 seeded rows this was never exercised past page 0, so
+the `pageSize` cap (200) and zero-based paging are asserted from the contract, not watched under
+load. Both themes/responsive widths were not re-checked against this specific page this entry —
+that is still owed as part of the full G8 pass.

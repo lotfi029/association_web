@@ -26,6 +26,9 @@ export class PermissionService {
   readonly permissions = computed<readonly string[]>(() => this.claims()?.permissions ?? []);
   readonly roles = computed<readonly string[]>(() => this.claims()?.roles ?? []);
   readonly displayName = computed(() => this.claims()?.name ?? '');
+  /** The signed-in employee's own id (`sub` claim) — used for self-only checks like
+   * `Leave.RequestOwnOnly` and for hiding a control on "your own row" (e.g. leave entitlement). */
+  readonly employeeId = computed(() => this.claims()?.sub ?? null);
 
   has(permission: Permission | string): boolean {
     return this.permissions().includes(permission);

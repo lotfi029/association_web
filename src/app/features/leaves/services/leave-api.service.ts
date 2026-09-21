@@ -1,0 +1,65 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import type { LeaveListQuery, LeavePolicySettings, RequestLeaveBody } from '../models/leave.model';
+
+/**
+ * Every leaves route this session builds, read verbatim from `LeaveEndpoints.cs`. There is
+ * deliberately no GET-by-id (`LeaveContracts.cs:13-17`) — the `Location` header `POST` returns
+ * points at a route that does not exist; do not add a "view one request" screen expecting it.
+ */
+@Injectable({ providedIn: 'root' })
+export class LeaveApiService {
+  private readonly http = inject(HttpClient);
+
+  /** Self-only — `employeeId !== currentUser` is `Leave.RequestOwnOnly` (403). */
+  requestLeave(body: RequestLeaveBody) {
+    return this.http.post<{ id: string }>('/api/leaves/requests', body);
+  }
+
+  /** The HR/manager variant — scope-checked but allows self too. */
+  createForEmployee(body: RequestLeaveBody) {
+    return this.http.post<{ id: string }>('/api/leaves/requests/for-employee', body);
+  }
+
+  list(query: LeaveListQuery) {
+    let params = new HttpParams().set('page', query.page).set('pageSize', query.pageSize);
+    if (query.employeeId) params = params.set('employeeId', query.employeeId);
+    if (query.kind) params = params.set('kind', query.kind);
+    if (query.status) params = params.set('status', query.status);
+    if (query.from) params = params.set('from', query.from);
+    if (query.to) params = params.set('to', query.to);
+    return this.http.get<import('../models/leave.model').LeaveRequestListPage>('/api/leaves/requests', { params });
+  }
+
+  /** Bare array, no params. */
+  mine() {
+    return this.http.get<readonly import('../models/leave.model').LeaveRequestSummary[]>('/api/leaves/requests/mine');
+  }
+
+  approve(id: string) {
+    return this.http.post<void>(`/api/leaves/requests/${id}/approve`, {});
+  }
+
+  /** Reason is required — `Leave.RejectReasonRequired`. */
+  reject(id: string, reason: string) {
+    return this.http.post<void>(`/api/leaves/requests/${id}/reject`, { reason });
+  }
+
+  /** Reason is optional, but the body object itself is still required — send `{}` when empty. */
+  cancel(id: string, reason: string | null) {
+    return this.http.post<void>(`/api/leaves/requests/${id}/cancel`, { reason });
+  }
+
+  /** Bare array, no params — always "now" server-side. */
+  summary() {
+    return this.http.get<readonly import('../models/leave.model').LeaveSummaryRow[]>('/api/leaves/summary');
+  }
+
+  getPolicy() {
+    return this.http.get<LeavePolicySettings>('/api/leaves/policy');
+  }
+
+  updatePolicy(settings: LeavePolicySettings) {
+    return this.http.put<void>('/api/leaves/policy', settings);
+  }
+}

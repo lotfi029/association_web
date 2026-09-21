@@ -1,0 +1,66 @@
+@if (lookupsFailed()) {
+  <div class="create-form__blocked">
+    <p>
+      تعذّر تحميل قوائم المسميات الوظيفية أو أنواع التعاقد. هذه القوائم تتطلب صلاحية
+      <b>Settings.View</b>، وهي غير متاحة حاليًا لدور الموارد البشرية — يمكن لمدير النظام فقط
+      إنشاء موظف جديد إلى أن يتم حل هذا التعارض في الصلاحيات (راجع PROGRESS.md).
+    </p>
+    <ams-button variant="ghost" (click)="cancelled.emit()">إغلاق</ams-button>
+  </div>
+} @else {
+  <form class="create-form" (submit)="$event.preventDefault(); submit()">
+    <div class="create-form__grid">
+      <ams-field label="الاسم الأول بالعربية" [value]="form().firstNameAr" (valueChange)="updateField('firstNameAr', $event)" />
+      <ams-field label="اسم العائلة بالعربية" [value]="form().lastNameAr" (valueChange)="updateField('lastNameAr', $event)" />
+      <ams-field label="الاسم الأول بالإنجليزية" [value]="form().firstNameEn" (valueChange)="updateField('firstNameEn', $event)" />
+      <ams-field label="اسم العائلة بالإنجليزية" [value]="form().lastNameEn" (valueChange)="updateField('lastNameEn', $event)" />
+      <ams-field label="الرقم القومي" [value]="form().nationalId" (valueChange)="updateField('nationalId', $event)" />
+      <ams-field label="تاريخ التعيين" kind="date" [value]="form().hireDate" (valueChange)="updateField('hireDate', $event)" />
+
+      <div class="ams-fgroup">
+        <label for="create-department">القسم</label>
+        <select id="create-department" class="filter-select" [value]="form().departmentId" (change)="updateField('departmentId', $any($event.target).value)">
+          <option value="">اختر القسم</option>
+          @for (dept of departments.value() ?? []; track dept.id) {
+            <option [value]="dept.id">{{ dept.nameAr }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="ams-fgroup">
+        <label for="create-job-title">المسمى الوظيفي</label>
+        <select id="create-job-title" class="filter-select" [value]="form().jobTitleId" (change)="updateField('jobTitleId', $any($event.target).value)">
+          <option value="">اختر المسمى الوظيفي</option>
+          @for (jt of jobTitles.value() ?? []; track jt.id) {
+            <option [value]="jt.id">{{ jt.nameAr }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="ams-fgroup">
+        <label for="create-contract-type">نوع التعاقد</label>
+        <select id="create-contract-type" class="filter-select" [value]="form().contractTypeId" (change)="updateField('contractTypeId', $any($event.target).value)">
+          <option value="">اختر نوع التعاقد</option>
+          @for (ct of contractTypes.value() ?? []; track ct.id) {
+            <option [value]="ct.id">{{ ct.nameAr }}</option>
+          }
+        </select>
+      </div>
+
+      <ams-field label="البريد الإلكتروني" kind="email" [value]="form().email" (valueChange)="updateField('email', $event)" />
+      <ams-field label="الهاتف" [value]="form().phoneNumber" (valueChange)="updateField('phoneNumber', $event)" />
+      <ams-field label="العنوان" [value]="form().address" (valueChange)="updateField('address', $event)" />
+    </div>
+
+    <ams-field label="ملاحظات" kind="textarea" [value]="form().notes" (valueChange)="updateField('notes', $event)" />
+
+    @if (formError(); as msg) {
+      <p class="create-form__error">{{ msg }}</p>
+    }
+
+    <div class="create-form__actions">
+      <ams-button type="submit" variant="primary" [disabled]="submitting()">إنشاء الموظف</ams-button>
+      <ams-button variant="ghost" type="button" (click)="cancelled.emit()">إلغاء</ams-button>
+    </div>
+  </form>
+}

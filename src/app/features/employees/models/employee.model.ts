@@ -27,6 +27,44 @@ export interface DepartmentSummary {
   readonly isActive: boolean;
 }
 
+/** `JobTitleSummary`/`ContractTypeSummary` (`Hr.Contracts/Lookups/LookupContracts.cs:5,7`) —
+ * `GET /api/job-titles`/`GET /api/contract-types` return bare arrays of these, both gated on
+ * `Settings.View` (decision 1's HR gap — an HR user 403s on both; only Admin has this today). */
+export interface JobTitleSummary {
+  readonly id: number;
+  readonly nameAr: string;
+  readonly nameEn: string | null;
+  readonly isActive: boolean;
+}
+
+export interface ContractTypeSummary {
+  readonly id: number;
+  readonly nameAr: string;
+  readonly nameEn: string | null;
+  readonly isActive: boolean;
+}
+
+/** `CreateEmployeeCommand` (`EmployeeContracts.cs:94-108`) — no `employeeNumber`, the server
+ * generates it (`EMP_0001`-style). Validator bounds (`CreateEmployee.cs:17-29`) mirrored in the
+ * form: names <=150 chars, `nationalId` <=14 (structurally validated server-side too), notes
+ * <=1000, phone <=50, address <=500. */
+export interface CreateEmployeeRequest {
+  readonly firstNameAr: string;
+  readonly lastNameAr: string;
+  readonly firstNameEn: string | null;
+  readonly lastNameEn: string | null;
+  readonly nationalId: string;
+  readonly jobTitleId: number;
+  readonly departmentId: string;
+  readonly contractTypeId: number;
+  readonly hireDate: string;
+  readonly notes: string | null;
+  readonly email: string | null;
+  readonly phoneNumber: string | null;
+  readonly dateOfBirth: string | null;
+  readonly address: string | null;
+}
+
 /** `EmploymentStatus` — exact PascalCase, case-sensitive on the wire (`Enum.TryParse` without
  * `ignoreCase` in `GetEmployees.cs`). */
 export const EMPLOYMENT_STATUSES = ['Active', 'Inactive', 'Suspended', 'Terminated'] as const;

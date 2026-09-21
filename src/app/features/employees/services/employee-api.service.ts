@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
+  CreateEmployeeRequest,
   EmployeeDetail,
   EmployeeFileItem,
   UpdateEmployeeIdentityRequest,
@@ -18,6 +19,12 @@ export class EmployeeApiService {
 
   getDetail(id: string) {
     return this.http.get<EmployeeDetail>(`/api/employees/${id}`);
+  }
+
+  /** 201 `{ id }`, `Location: /api/employees/{id}` (unlike the 200 `{id}` the file-upload
+   * routes return — inconsistent across the API, not a typo here). */
+  create(body: CreateEmployeeRequest) {
+    return this.http.post<{ id: string }>('/api/employees', body);
   }
 
   update(id: string, body: UpdateEmployeeRequest) {

@@ -1,7 +1,20 @@
 <div class="pagehead">
   <h1>الموظفون</h1>
   <p>{{ totalCount() }} موظف — {{ departments.value()?.length ?? 0 }} قسم</p>
+  @if (permissions.has(HrPermissions.Employees.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
+        {{ showCreateForm() ? 'إغلاق' : 'موظف جديد' }}
+      </ams-button>
+    </div>
+  }
 </div>
+
+@if (showCreateForm()) {
+  <ams-card heading="موظف جديد">
+    <app-employee-create-form (created)="onEmployeeCreated()" (cancelled)="showCreateForm.set(false)" />
+  </ams-card>
+}
 
 <ams-card [flush]="true">
   @if (employees.isLoading() || departments.isLoading()) {

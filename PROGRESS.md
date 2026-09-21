@@ -484,3 +484,31 @@ environment's classifier refusing to stop a shared service, and the app's own in
 correctly refusing to let an invalid session linger — both did their job, and both happened to
 block the *same* verification step from completing. Neither should be worked around; both are
 recorded as exactly what happened.
+
+---
+
+## G6 — create-employee form, gated per decision 1, verified live as Admin
+
+**What was done:** `EmployeeCreateForm` (`features/employees/create/`) plus `EmployeeApiService.create()`
+(`POST /api/employees`, `201 { id }` — unlike the file-upload routes' `200 { id }`, a real
+inconsistency in the API, not a typo carried over here). Gated on `HR.Employees.Create`; the
+dropdown-loading failure decision 1 called for is handled explicitly, not left to render an empty
+`<select>`: if either `GET /api/job-titles` or `GET /api/contract-types` errors, the form shows a
+specific message naming `Settings.View` as the missing permission and pointing at PROGRESS.md,
+instead of a silently broken form.
+
+**Verification — run by hand, results as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `ng build` | Clean, first attempt |
+| 2 | `ng lint` | **Failed**: three `label-has-associated-control` errors — the department/job-title/contract-type `<select>`s had bare `<label>` text with no `for`/id association, a real accessibility gap (not caught in earlier filter `<select>`s only because those never had an explicit `<label>` element to begin with, so the rule had nothing to flag there — a narrower miss worth knowing about, not a clean bill of health for every filter select in this app). Fixed with `id`/`for` pairs |
+| 3 | `ng lint` again | Clean |
+| 4 | Live, as Admin: opened "موظف جديد" | Both dropdowns loaded real data — 3 departments, **5 real job titles**, **4 real contract types** — confirming Admin's `Settings.View` reaches these routes exactly as decision 1 assumed |
+| 5 | Filled a structurally-valid test national ID (constructed from `EgyptianNationalId.cs`'s own parsing rules — century digit, real calendar date, a known governorate code; the 14th check digit is deliberately never enforced server-side, per that file's own comment, since Egypt has never published the real algorithm) and submitted | **201 Created** — the new employee appeared in the list immediately with a **server-generated number, `EMP_0009`**, correct department/job title, `نشط` status, form closed automatically, list count 10 → 11 |
+
+**Finding:** this test employee (`تجربة جلسة اختبار`, `EMP_0009`) remains in the shared dev database —
+there is no delete endpoint for employees (no hard deletes, BR-007) and none was ever in this
+session's scope to build. Left in place deliberately rather than attempted to be hidden; the
+database already carries several other sessions' clearly-named test rows (`اختبار تحديث` etc.), and
+this one's name makes its origin equally unambiguous.

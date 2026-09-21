@@ -1,9 +1,13 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { HrPermissions } from '@core/permissions/permissions';
+import { PermissionService } from '@core/permissions/permission.service';
+import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { EmployeeCreateForm } from '../create/employee-create-form';
 import { EmployeeDrawer } from '../drawer/employee-drawer';
 import { AmsField } from '@ui/field/field';
 import {
@@ -37,11 +41,24 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-employees-list-page',
-  imports: [AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, EmployeeDrawer],
+  imports: [
+    AmsButton,
+    AmsCard,
+    AmsEmpty,
+    AmsField,
+    AmsPill,
+    AmsTable,
+    AmsCellTemplateDirective,
+    EmployeeCreateForm,
+    EmployeeDrawer,
+  ],
   templateUrl: './employees-list.html',
   styleUrl: './employees-list.scss',
 })
 export class EmployeesListPage {
+  protected readonly permissions = inject(PermissionService);
+  protected readonly HrPermissions = HrPermissions;
+
   protected readonly columns = COLUMNS;
   protected readonly employmentStatuses = EMPLOYMENT_STATUSES;
   protected readonly statusLabelsMap = EMPLOYMENT_STATUS_LABELS_AR;
@@ -51,6 +68,12 @@ export class EmployeesListPage {
   protected readonly pageSize = signal(EMPLOYEES_DEFAULT_PAGE_SIZE);
   protected readonly selectedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly openEmployeeId = signal<string | null>(null);
+  protected readonly showCreateForm = signal(false);
+
+  protected onEmployeeCreated(): void {
+    this.showCreateForm.set(false);
+    this.employees.reload();
+  }
 
   // GetEmployeesQuery filters — searchText/departmentId/status/hasSystemAccess, mirrored
   // verbatim from the query's param names (GetEmployees.cs). Any filter change resets to page 0.

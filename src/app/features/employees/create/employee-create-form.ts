@@ -1,0 +1,128 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, inject, output, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { todayCairo } from '@core/date/date';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsField } from '@ui/field/field';
+import { DepartmentSummary, JobTitleSummary, ContractTypeSummary, CreateEmployeeRequest } from '../models/employee.model';
+import { EmployeeApiService } from '../services/employee-api.service';
+
+interface CreateFormModel {
+  firstNameAr: string;
+  lastNameAr: string;
+  firstNameEn: string;
+  lastNameEn: string;
+  nationalId: string;
+  jobTitleId: string;
+  departmentId: string;
+  contractTypeId: string;
+  hireDate: string;
+  email: string;
+  phoneNumber: string;
+  address: string;
+  notes: string;
+}
+
+/**
+ * G6's create-employee form, gated on `HR.Employees.Create`. Per decision 1, built as though HR
+ * will eventually get access to the two dropdowns this needs (`GET /api/job-titles`,
+ * `GET /api/contract-types`) — both are gated on `Settings.View` today, which HR does not hold
+ * (only Admin does). Rather than silently showing empty dropdowns, a 403 here renders a legible,
+ * specific message so an HR user understands *why* the form can't be used, not just that it's
+ * broken. Verified end-to-end as Admin only, per the plan's own instruction.
+ */
+@Component({
+  selector: 'app-employee-create-form',
+  imports: [AmsButton, AmsField],
+  templateUrl: './employee-create-form.html',
+  styleUrl: './employee-create-form.scss',
+})
+export class EmployeeCreateForm {
+  private readonly api = inject(EmployeeApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+
+  readonly created = output<void>();
+  readonly cancelled = output<void>();
+
+  protected readonly departments = httpResource<readonly DepartmentSummary[]>(() => '/api/departments/lookup');
+  protected readonly jobTitles = httpResource<readonly JobTitleSummary[]>(() => '/api/job-titles');
+  protected readonly contractTypes = httpResource<readonly ContractTypeSummary[]>(() => '/api/contract-types');
+
+  protected readonly lookupsFailed = computed(
+    () => !!this.jobTitles.error() || !!this.contractTypes.error(),
+  );
+
+  protected readonly form = signal<CreateFormModel>({
+    firstNameAr: '',
+    lastNameAr: '',
+    firstNameEn: '',
+    lastNameEn: '',
+    nationalId: '',
+    jobTitleId: '',
+    departmentId: '',
+    contractTypeId: '',
+    hireDate: todayCairo(),
+    email: '',
+    phoneNumber: '',
+    address: '',
+    notes: '',
+  });
+
+  protected readonly submitting = signal(false);
+  protected readonly formError = signal<string | null>(null);
+
+  protected updateField<K extends keyof CreateFormModel>(key: K, value: CreateFormModel[K]): void {
+    this.form.set({ ...this.form(), [key]: value });
+  }
+
+  private validate(f: CreateFormModel): string | null {
+    if (!f.firstNameAr.trim() || !f.lastNameAr.trim()) return 'الاسم بالعربية مطلوب.';
+    if (!f.nationalId.trim()) return 'الرقم القومي مطلوب.';
+    if (!f.jobTitleId) return 'المسمى الوظيفي مطلوب.';
+    if (!f.departmentId) return 'القسم مطلوب.';
+    if (!f.contractTypeId) return 'نوع التعاقد مطلوب.';
+    if (!f.hireDate) return 'تاريخ التعيين مطلوب.';
+    return null;
+  }
+
+  protected async submit(): Promise<void> {
+    const f = this.form();
+    const clientError = this.validate(f);
+    if (clientError) {
+      this.formError.set(clientError);
+      return;
+    }
+
+    const body: CreateEmployeeRequest = {
+      firstNameAr: f.firstNameAr,
+      lastNameAr: f.lastNameAr,
+      firstNameEn: f.firstNameEn || null,
+      lastNameEn: f.lastNameEn || null,
+      nationalId: f.nationalId,
+      jobTitleId: Number(f.jobTitleId),
+      departmentId: f.departmentId,
+      contractTypeId: Number(f.contractTypeId),
+      hireDate: f.hireDate,
+      notes: f.notes || null,
+      email: f.email || null,
+      phoneNumber: f.phoneNumber || null,
+      dateOfBirth: null,
+      address: f.address || null,
+    };
+
+    this.submitting.set(true);
+    this.formError.set(null);
+    try {
+      await firstValueFrom(this.api.create(body));
+      this.toast.show('تم إنشاء الموظف.', 'success');
+      this.created.emit();
+    } catch (error: unknown) {
+      this.formError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ غير متوقع.');
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+}

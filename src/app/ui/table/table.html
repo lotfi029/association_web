@@ -9,10 +9,22 @@
       @if (popoverOpen()) {
         <div class="ams-pop">
           @for (col of columns(); track col.key) {
-            <label class="ams-pop__item">
-              <input type="checkbox" [checked]="isColumnVisible(col.key)" (change)="toggleColumn(col.key)" />
+            <!-- S2 (Session A review): was a native checkbox; the card variant below already had
+                 the styled control, this popover item didn't — now all four checkbox sites in this
+                 component share one visual (`.ams-checkbox-box`). -->
+            <div
+              class="ams-pop__item"
+              role="checkbox"
+              tabindex="0"
+              [attr.aria-checked]="isColumnVisible(col.key)"
+              [attr.aria-label]="col.label"
+              (click)="toggleColumn(col.key)"
+              (keydown.enter)="toggleColumn(col.key)"
+              (keydown.space)="toggleColumn(col.key); $event.preventDefault()"
+            >
+              <span class="ams-checkbox-box" [class.is-on]="isColumnVisible(col.key)"></span>
               {{ col.label }}
-            </label>
+            </div>
           }
         </div>
       }
@@ -59,7 +71,7 @@
               the touch target via centering instead of via the control's own inflated box.
             -->
             <div
-              class="ams-table-card__check"
+              class="ams-checkbox ams-checkbox--card"
               role="checkbox"
               tabindex="0"
               [attr.aria-checked]="isSelected(rowId()(row))"
@@ -68,7 +80,7 @@
               (keydown.enter)="toggleRow(rowId()(row), $event)"
               (keydown.space)="toggleRow(rowId()(row), $event); $event.preventDefault()"
             >
-              <span class="ams-table-card__check-box" [class.is-on]="isSelected(rowId()(row))"></span>
+              <span class="ams-checkbox-box" [class.is-on]="isSelected(rowId()(row))"></span>
             </div>
           }
           <div class="ams-table-card__body">
@@ -95,7 +107,20 @@
           <tr>
             @if (selectable()) {
               <th class="ams-table-tick">
-                <input type="checkbox" [checked]="allSelected()" (change)="toggleAll()" />
+                <!-- S2: shares `.ams-checkbox`/`.ams-checkbox-box` with the popover, card and row
+                     checkboxes below, instead of a native input with a different appearance. -->
+                <div
+                  class="ams-checkbox"
+                  role="checkbox"
+                  tabindex="0"
+                  [attr.aria-checked]="allSelected()"
+                  aria-label="تحديد الكل"
+                  (click)="toggleAll()"
+                  (keydown.enter)="toggleAll()"
+                  (keydown.space)="toggleAll(); $event.preventDefault()"
+                >
+                  <span class="ams-checkbox-box" [class.is-on]="allSelected()"></span>
+                </div>
               </th>
             }
             @for (col of effectiveColumns(); track col.key) {
@@ -108,7 +133,18 @@
             <tr class="ams-table-row" (click)="rowClicked.emit(row)">
               @if (selectable()) {
                 <td class="ams-table-tick">
-                  <input type="checkbox" [checked]="isSelected(rowId()(row))" (click)="toggleRow(rowId()(row), $event)" />
+                  <div
+                    class="ams-checkbox"
+                    role="checkbox"
+                    tabindex="0"
+                    [attr.aria-checked]="isSelected(rowId()(row))"
+                    aria-label="تحديد"
+                    (click)="toggleRow(rowId()(row), $event)"
+                    (keydown.enter)="toggleRow(rowId()(row), $event)"
+                    (keydown.space)="toggleRow(rowId()(row), $event); $event.preventDefault()"
+                  >
+                    <span class="ams-checkbox-box" [class.is-on]="isSelected(rowId()(row))"></span>
+                  </div>
                 </td>
               }
               @for (col of effectiveColumns(); track col.key) {

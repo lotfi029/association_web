@@ -57,17 +57,21 @@ export class AmsCellTemplateDirective<T> {
  * the identity/status information isn't lost on mobile, just laid out differently: label above
  * value instead of a table cell).
  *
- * W4 fix: the threshold is `bp-tablet` (1180px), not `bp-narrow` (900px) — deliberately *not*
- * matching the sidebar's own collapse point. At 901–1180px the sidebar is still the full 256px
- * desktop column (`--sidebar` token), leaving a content track (~1180-256-padding at the low end)
- * narrower than `table`'s own `min-width: 760px` — a band `ng g`'s eye never samples (the width
- * list jumps 1100 → 900), where the table forced horizontal scroll for no visual reason (the
- * sidebar hadn't earned its keep by collapsing yet). Card mode has no `min-width` floor, so
- * raising its own threshold to `bp-tablet` — an existing breakpoint, not a new number — closes
- * the whole band cleanly rather than only sampling it. Still hardcoded here (not
- * `@include bp.bp-tablet` — this is TypeScript, not SCSS) and still a duplicate of the mixin's
- * own 1180 value; no shared constant exists between the two files yet.
+ * W4 fix, corrected by the Session A review (S3): the threshold is 1080px, not `bp-narrow`
+ * (900px) — deliberately *not* matching the sidebar's own collapse point. At 901px+ the sidebar
+ * is still the full 256px desktop column (`--sidebar` token) plus ~64px of page padding, leaving
+ * a content track narrower than `table`'s own `min-width: 760px` (`table.scss:74`) until roughly
+ * 1080px (256 + 64 + 760). The first attempt reused `bp-tablet` (1180px) since it was an existing
+ * breakpoint rather than a new number, but that over-corrects: at 1180px the content track is
+ * already ~860px, comfortably above 760px, so 1081–1180px was being switched to cards for no
+ * reason. `CARD_BREAKPOINT_PX` below is table-specific — derived from this table's own
+ * `min-width`, not from the prototype's three chrome breakpoints in `_breakpoints.scss` (`bp-tablet`
+ * governs `.split`/`.half` stacking, an unrelated concern) — so it stays local to this file rather
+ * than joining that shared, owner-approved set.
  */
+/** See the class doc comment above (S3) for how this number was derived. */
+const CARD_BREAKPOINT_PX = 1080;
+
 @Component({
   selector: 'ams-table',
   imports: [NgTemplateOutlet, AmsButton, AmsIcon],
@@ -116,7 +120,7 @@ export class AmsTable<T> implements AfterContentInit {
     return all.filter((c) => visible.has(c.key));
   });
 
-  private readonly mediaQuery = window.matchMedia('(max-width: 1180px)');
+  private readonly mediaQuery = window.matchMedia(`(max-width: ${CARD_BREAKPOINT_PX}px)`);
   protected readonly isNarrow = signal(this.mediaQuery.matches);
 
   constructor() {

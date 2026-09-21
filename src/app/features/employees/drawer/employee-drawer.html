@@ -1,0 +1,284 @@
+<ams-drawer
+  [open]="employeeId() !== null"
+  [title]="detail.value()?.firstNameAr ?? ''"
+  [tabs]="tabs"
+  [(activeTabId)]="activeTabId"
+  (closed)="onClose()"
+>
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.error()) {
+    <div class="drawer-error">تعذّر تحميل بيانات الموظف.</div>
+  } @else if (detail.value(); as d) {
+    @switch (activeTabId()) {
+      @case ('info') {
+        <div class="tab-info">
+          @if (!editingInfo()) {
+            <dl class="deflist">
+              <dt>الاسم بالعربية</dt>
+              <dd>{{ d.firstNameAr }} {{ d.lastNameAr }}</dd>
+              <dt>الاسم بالإنجليزية</dt>
+              <dd>{{ d.firstNameEn }} {{ d.lastNameEn }}</dd>
+              <dt>البريد الإلكتروني</dt>
+              <dd>{{ d.email || '—' }}</dd>
+              <dt>الهاتف</dt>
+              <dd>{{ d.phoneNumber || '—' }}</dd>
+              <dt>القسم</dt>
+              <dd>{{ d.departmentNameAr }}</dd>
+              <dt>المسمى الوظيفي</dt>
+              <dd>{{ d.jobTitleNameAr }}</dd>
+              <dt>نوع التعاقد</dt>
+              <dd>{{ d.contractTypeNameAr }}</dd>
+              <dt>تاريخ التعيين</dt>
+              <dd class="num">{{ formatDateOnly(d.hireDate) }}</dd>
+              <dt>العنوان</dt>
+              <dd>{{ d.address || '—' }}</dd>
+              <dt>ملاحظات</dt>
+              <dd>{{ d.notes || '—' }}</dd>
+            </dl>
+            @if (permissions.has(HrPermissions.Employees.Update)) {
+              <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
+            }
+
+            <hr class="tab-info__divider" />
+
+            <dl class="deflist">
+              <dt>الرقم الوظيفي</dt>
+              <dd class="num">{{ d.employeeNumber }}</dd>
+              <dt>الرقم القومي</dt>
+              <dd class="num">{{ d.nationalId }}</dd>
+            </dl>
+            @if (
+              permissions.has(HrPermissions.Employees.Update) &&
+              permissions.has(HrPermissions.Employees.UpdateIdentity)
+            ) {
+              @if (!editingIdentity()) {
+                <ams-button variant="secondary" size="sm" (click)="startEditIdentity()">
+                  تعديل الرقم الوظيفي / القومي
+                </ams-button>
+              } @else {
+                <form class="edit-form" (submit)="$event.preventDefault(); saveIdentity()">
+                  <ams-field
+                    label="الرقم الوظيفي"
+                    [value]="identityForm().employeeNumber"
+                    (valueChange)="identityForm.set({ ...identityForm(), employeeNumber: $event })"
+                  />
+                  <ams-field
+                    label="الرقم القومي"
+                    [value]="identityForm().nationalId"
+                    (valueChange)="identityForm.set({ ...identityForm(), nationalId: $event })"
+                  />
+                  @if (identityError(); as msg) {
+                    <p class="form-error">{{ msg }}</p>
+                  }
+                  <div class="edit-form__actions">
+                    <ams-button type="submit" variant="primary" size="sm" [disabled]="savingIdentity()">حفظ</ams-button>
+                    <ams-button variant="ghost" size="sm" (click)="editingIdentity.set(false)">إلغاء</ams-button>
+                  </div>
+                </form>
+              }
+            }
+          } @else {
+            <form class="edit-form" (submit)="$event.preventDefault(); saveInfo()">
+              <ams-field
+                label="الاسم الأول بالعربية"
+                [value]="infoForm().firstNameAr"
+                (valueChange)="infoForm.set({ ...infoForm(), firstNameAr: $event })"
+              />
+              <ams-field
+                label="اسم العائلة بالعربية"
+                [value]="infoForm().lastNameAr"
+                (valueChange)="infoForm.set({ ...infoForm(), lastNameAr: $event })"
+              />
+              <ams-field
+                label="البريد الإلكتروني"
+                kind="email"
+                [value]="infoForm().email"
+                (valueChange)="infoForm.set({ ...infoForm(), email: $event })"
+              />
+              <ams-field
+                label="الهاتف"
+                [value]="infoForm().phoneNumber"
+                (valueChange)="infoForm.set({ ...infoForm(), phoneNumber: $event })"
+              />
+              <ams-field
+                label="تاريخ التعيين"
+                kind="date"
+                [value]="infoForm().hireDate"
+                (valueChange)="infoForm.set({ ...infoForm(), hireDate: $event })"
+              />
+              <ams-field
+                label="العنوان"
+                [value]="infoForm().address"
+                (valueChange)="infoForm.set({ ...infoForm(), address: $event })"
+              />
+              <ams-field
+                label="ملاحظات"
+                kind="textarea"
+                [value]="infoForm().notes"
+                (valueChange)="infoForm.set({ ...infoForm(), notes: $event })"
+              />
+              @if (infoError(); as msg) {
+                <p class="form-error">{{ msg }}</p>
+              }
+              <div class="edit-form__actions">
+                <ams-button type="submit" variant="primary" size="sm" [disabled]="savingInfo()">حفظ</ams-button>
+                <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)">إلغاء</ams-button>
+              </div>
+            </form>
+          }
+        </div>
+      }
+
+      @case ('access') {
+        <div class="tab-access">
+          <dl class="deflist">
+            <dt>حالة الدخول</dt>
+            <dd>{{ d.hasSystemAccess ? 'مفعّلة' : 'بلا صلاحية' }}</dd>
+            <dt>الحالة الوظيفية</dt>
+            <dd>{{ d.employmentStatus }}</dd>
+            <dt>تغيير كلمة المرور مطلوب</dt>
+            <dd>{{ d.mustChangePassword ? 'نعم' : 'لا' }}</dd>
+          </dl>
+
+          @if (accessError(); as msg) {
+            <p class="form-error">{{ msg }}</p>
+          }
+
+          @if (generatedPassword(); as pw) {
+            <div class="generated-password">
+              <p>كلمة المرور المُولّدة (تُعرض مرة واحدة فقط):</p>
+              <code>{{ pw }}</code>
+            </div>
+          }
+
+          @if (!d.hasSystemAccess) {
+            @if (permissions.has(HrPermissions.Employees.GrantAccess)) {
+              <div class="access-action">
+                <ams-field label="كلمة مرور أولية" kind="password" [value]="grantPassword()" (valueChange)="grantPassword.set($event)" />
+                <ams-button variant="primary" size="sm" [disabled]="accessBusy()" (click)="grantAccess()">منح صلاحية الدخول</ams-button>
+              </div>
+              <ams-button variant="secondary" size="sm" [disabled]="accessBusy()" (click)="grantAccessGenerated()">
+                منح مع توليد كلمة مرور
+              </ams-button>
+            }
+          } @else {
+            @if (permissions.has(HrPermissions.Employees.RevokeAccess)) {
+              <ams-button variant="danger" size="sm" [disabled]="accessBusy()" (click)="revokeAccess()">إلغاء صلاحية الدخول</ams-button>
+            }
+            @if (permissions.has(HrPermissions.Employees.ResetPassword)) {
+              <div class="access-action">
+                <ams-field label="كلمة مرور جديدة" kind="password" [value]="resetPasswordValue()" (valueChange)="resetPasswordValue.set($event)" />
+                <ams-button variant="secondary" size="sm" [disabled]="accessBusy()" (click)="resetPassword()">إعادة تعيين كلمة المرور</ams-button>
+              </div>
+            }
+            @if (permissions.has(HrPermissions.Employees.Unlock)) {
+              <ams-button variant="secondary" size="sm" [disabled]="accessBusy()" (click)="unlock()">إلغاء القفل</ams-button>
+            }
+          }
+        </div>
+      }
+
+      @case ('files') {
+        <div class="tab-files">
+          @if (filesError(); as msg) {
+            <p class="form-error">{{ msg }}</p>
+          }
+          @if (permissions.has(HrPermissions.Employees.UploadProfileImage)) {
+            <label class="upload-label">
+              رفع صورة شخصية (.jpg, .jpeg, .png)
+              <input type="file" accept=".jpg,.jpeg,.png" (change)="onProfileImageSelected($event)" [disabled]="filesBusy()" />
+            </label>
+          }
+          @if (permissions.has(HrPermissions.Employees.UploadContract)) {
+            <label class="upload-label">
+              رفع عقد (.pdf, .jpg, .jpeg, .png)
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="onContractSelected($event)" [disabled]="filesBusy()" />
+            </label>
+          }
+
+          @if (files.isLoading()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else if ((files.value() ?? []).length === 0) {
+            <ams-empty message="لا توجد ملفات." />
+          } @else {
+            <div class="rows">
+              @for (file of files.value() ?? []; track file.id) {
+                <div class="row">
+                  <div>
+                    <b>{{ file.originalName }}</b>
+                    <span class="meta">{{ file.purpose === 'ProfileImage' ? 'صورة شخصية' : 'عقد' }} — {{ fileSizeLabel(file.sizeBytes) }} — الإصدار {{ file.version }}</span>
+                  </div>
+                  <div class="row__end">
+                    <ams-button variant="ghost" size="sm" (click)="downloadFile(file.id, file.originalName)">تنزيل</ams-button>
+                    @if (permissions.has(file.purpose === 'ProfileImage' ? HrPermissions.Employees.RemoveProfileImage : HrPermissions.Employees.RemoveContract)) {
+                      <ams-button variant="danger" size="sm" [disabled]="filesBusy()" (click)="removeFile(file.purpose)">حذف</ams-button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      @case ('leaves') {
+        <div class="tab-leaves">
+          @if (leaveSummary.isLoading()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else if (leaveSummary.error()) {
+            <div class="drawer-error">تعذّر تحميل ملخص الإجازات.</div>
+          } @else if (leaveSummary.value(); as s) {
+            <div class="statgrid">
+              <div class="statgrid__b">
+                <div class="l">الإجازة السنوية</div>
+                <ams-meter [used]="s.annualUsed" [total]="s.annualEntitlement" unit="يوم" />
+              </div>
+              <div class="statgrid__b">
+                <div class="l">أذونات هذا الشهر</div>
+                <ams-meter [used]="s.permissionHoursThisMonth" [total]="s.permissionHoursCap" unit="ساعة" />
+              </div>
+              <div class="statgrid__b">
+                <div class="l">أيام بدون أجر</div>
+                <div class="v num">{{ s.unpaidDays }}</div>
+              </div>
+              <div class="statgrid__b">
+                <div class="l">طلبات معلّقة</div>
+                <div class="v num">{{ s.pendingCount }}</div>
+              </div>
+            </div>
+
+            @if (s.history.length === 0) {
+              <ams-empty message="لا يوجد سجل إجازات." />
+            } @else {
+              <div class="rows">
+                @for (r of s.history; track r.id) {
+                  <div class="row">
+                    <div>
+                      <b>{{ leaveKindLabel(r.kind) }}</b>
+                      <span class="meta">
+                        {{ formatDateOnly(r.startDate) }}
+                        @if (r.kind === 'HourlyPermission') {
+                          {{ formatTimeOnly(r.startTime) }}–{{ formatTimeOnly(r.endTime) }}
+                        } @else {
+                          — {{ formatDateOnly(r.endDate) }}
+                        }
+                      </span>
+                    </div>
+                    <div class="row__end">
+                      <ams-pill
+                        [variant]="r.status === 'Approved' ? 'success' : r.status === 'Rejected' ? 'danger' : r.status === 'Pending' ? 'warning' : 'archived'"
+                      >
+                        {{ leaveStatusLabel(r.status) }}
+                      </ams-pill>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+        </div>
+      }
+    }
+  }
+</ams-drawer>

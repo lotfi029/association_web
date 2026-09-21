@@ -16,6 +16,7 @@
       [cellText]="cellText"
       [selectable]="true"
       [(selectedIds)]="selectedIds"
+      (rowClicked)="openDrawer($event)"
     >
       <ng-template amsCellTemplate="employmentStatus" let-row>
         <ams-pill [variant]="statusVariant(row.employmentStatus)">
@@ -33,3 +34,5 @@
     </ams-table>
   }
 </ams-card>
+
+<app-employee-drawer [employeeId]="openEmployeeId()" (closed)="closeDrawer()" (saved)="onDrawerSaved()" />

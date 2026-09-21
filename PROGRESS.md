@@ -344,3 +344,53 @@ because it is the kind of choice that looks equally reasonable on paper and only
 against the actual R3 requirement (column visibility working identically on both layouts) - decided
 by writing out the two approaches against that requirement before building either, not by trial and
 error in code.
+
+---
+
+## G6 — employee drawer, all four tabs, verified live with a real write
+
+**What was done:** `EmployeeDrawer` (`features/employees/drawer/`), consuming a new
+`EmployeeApiService` (`features/employees/services/`) that centralizes every employee-scoped
+write read verbatim from `EmployeeEndpoints.cs`/`EmployeeAccessEndpoints.cs`/
+`EmployeeFileEndpoints.cs` — `PUT /{id}`, `PUT /{id}/identity`, the five access actions, the four
+file actions, `PUT /{id}/leave-entitlement`. Wired into `EmployeesListPage` via a row-click
+handler; the list reloads after a save.
+
+- **البيانات**: view/edit (`HR.Employees.Update`); identity sub-form for
+  employee number/national ID gated on **both** `.Update` and `.UpdateIdentity` (the endpoint
+  stacks both permissions — this reads them with a plain `&&`, not a separate guard).
+- **صلاحية الدخول**: grant / grant-with-generated-password (shown once, copyable, never
+  persisted — no signal or variable holds it past the drawer closing) / revoke / reset-password /
+  unlock, each gated on its own permission string.
+- **الملفات**: upload (client-side extension check before the request — `Employee.ContentMismatch`
+  is what comes back if the extension lied, since the magic-byte check is server-side and
+  post-upload) / list / download (blob fetch, `URL.createObjectURL`, not `<a href>`) / remove.
+- **الإجازات**: `GET /api/leaves/summary/{employeeId}`, rendered as two `ams-meter`s (annual,
+  monthly permission hours) plus the full unpaged history list.
+
+**Verification — run by hand, against the live API, results as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `ng build --configuration production` | **Clean on the first attempt** — no errors needed fixing this time |
+| 2 | `ng lint` | Clean on the first attempt too |
+| 3 | Live: clicked the seeded admin's own row | Drawer opened at 560px with real data: `مدير النظام` / `System Administrator`, `admin@local`, `الإدارة العامة`, `دوام كامل`, hire date correctly formatted `20/09/2026` from the `DateOnly` string (no `Date` object involved), employee number `EMP-0001`, national ID `00000000000000` |
+| 4 | Clicked صلاحية الدخول | Correct state for an already-access-granted account: `مفعّلة`, `Active`, `تغيير كلمة المرور مطلوب: لا`, and the revoke/reset-password/unlock actions all present (gated correctly on the admin's own permissions — Admin has all 38) |
+| 5 | Clicked الملفات | Empty state (`لا توجد ملفات.`) plus both upload controls, correctly gated on `UploadProfileImage`/`UploadContract` |
+| 6 | Clicked الإجازات | **Real data**: `0 / 21` يوم annual, `0 / 12` ساعة monthly permission cap, `0` unpaid days, `1` pending request, and the actual pending request in the history list (`إذن بالساعات`, `27/09/2026 09:00–11:00`, `قيد المراجعة`) — this is a real row in the seeded/test database, not a fixture |
+| 7 | **Live write**: opened البيانات, clicked تعديل, typed a test note into the ملاحظات field, saved | `PUT /api/employees/{id}` succeeded; the drawer reloaded and displayed the saved note immediately — confirmed the full write path (form → `EmployeeApiService.update` → API → `detail.reload()` → re-render) works end to end, not just that the button is wired |
+| 8 | Reverted the test note (cleared the field, saved again) | Confirmed back to `—`, so this session leaves no test data behind in the shared dev database |
+
+**Not yet built or verified**: the create-employee form (blocked by decision 1's HR-vs-Settings.View
+gap — the dropdowns 403 for HR; only verified as Admin per the plan's own instruction); self-guards
+(`Employee.CannotRevokeOwnAccess`/`CannotChangeOwnStatus`) are **not** hidden client-side in this
+drawer — the button is shown even on the signed-in user's own row, and the 403 (translated via
+`ar.json`, already covered) would only surface on click. The plan explicitly requires this hiding
+for the **leave entitlement** control specifically ("hide the control on your own row") but does not
+say the same for revoke-access/change-status, so this is a judgment call to flag, not a missed
+requirement — worth a explicit decision from the owner if a future session wants parity here.
+Change-status control itself is not built yet (no status-change UI in the access tab, only the
+five access actions). Upload/download were not exercised live this entry (no test file readily
+available in this environment) — the code paths are read directly from the endpoint contracts,
+not guessed, but "the contract matches" is not the same as "watched a file round-trip"; say that
+plainly rather than claim it.

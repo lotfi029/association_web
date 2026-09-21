@@ -4,6 +4,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { EmployeeDrawer } from '../drawer/employee-drawer';
 import {
   DepartmentSummary,
   EMPLOYEES_DEFAULT_PAGE_SIZE,
@@ -33,7 +34,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-employees-list-page',
-  imports: [AmsCard, AmsEmpty, AmsPill, AmsTable, AmsCellTemplateDirective],
+  imports: [AmsCard, AmsEmpty, AmsPill, AmsTable, AmsCellTemplateDirective, EmployeeDrawer],
   templateUrl: './employees-list.html',
 })
 export class EmployeesListPage {
@@ -42,6 +43,19 @@ export class EmployeesListPage {
   protected readonly page = signal(0);
   protected readonly pageSize = signal(EMPLOYEES_DEFAULT_PAGE_SIZE);
   protected readonly selectedIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly openEmployeeId = signal<string | null>(null);
+
+  protected openDrawer(row: EmployeeListItem): void {
+    this.openEmployeeId.set(row.id);
+  }
+
+  protected closeDrawer(): void {
+    this.openEmployeeId.set(null);
+  }
+
+  protected onDrawerSaved(): void {
+    this.employees.reload();
+  }
 
   protected readonly employees = httpResource<EmployeeListPage>(() => ({
     url: '/api/employees',

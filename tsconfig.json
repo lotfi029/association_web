@@ -24,7 +24,8 @@
       "@features/*": [
         "./src/app/features/*"
       ]
-    }
+    },
+    "resolveJsonModule": true
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,

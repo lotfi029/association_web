@@ -165,3 +165,82 @@ right against a real dataset rather than mocked). This entry will be updated whe
    would have made `<ams-drawer (close)="...">` collide with the native `close` event that
    `<dialog>`/`<details>` elements already fire, a real (if narrow) footgun. Worth having hit it
    here rather than after several screens were already wired to the old name.
+
+---
+
+## G3 — core: single-flight refresh, the 401/503/429 matrix, permissions, errors, dates, i18n
+
+**Scope:** everything in `core/` — auth (tokens, login/refresh/revoke, the single-flight
+coordinator), http (the interceptor implementing the whole response matrix), permissions (JWT
+decode, `PermissionService`, `*amsHasPermission`, `authGuard`/`permissionGuard`), errors
+(`ApiProblemDetails`, `ErrorDisplayService` translating from `title` per decision 2/R2), date
+(`todayCairo()` and friends, mirroring the backend's `LeaveCalendar.cs` fix), i18n (`ar.json`,
+`I18nService`).
+
+**What was done:**
+- `TokenStore` — signal-backed, persisted to `localStorage`, `isAccessTokenExpired()` trusts
+  `accessTokenExpiresAt` rather than assuming a flat 15 minutes (`JwtProvider.cs:33-35` can clamp
+  it shorter).
+- `RefreshCoordinator` — the single-flight refresh. Uses `HttpBackend` directly (not `HttpClient`),
+  bypassing every interceptor including the auth interceptor itself, so the refresh call can never
+  recurse into its own 401 handling and never carries a stale `Authorization` header. `shareReplay`
+  over the one real HTTP call means every concurrent caller gets the *same* Observable while a
+  refresh is in flight; `finalize` clears the in-flight reference once it settles (success or
+  failure) so the next genuine expiry starts a fresh round rather than replaying a dead one.
+- `authInterceptor` — attaches `Accept-Language: ar` to every `/api/*` request, `Authorization`
+  to every one except `/api/auth/login` and `/api/auth/refresh`. Response handling, in order:
+  `retry({count:3, delay: ...})` scoped to 503 only (a non-503 error re-throws immediately from
+  the delay selector, so 401/429/etc. never get retried by this stage) — satisfies "retry with
+  backoff, never sign out" without a separate 503 branch. Then `catchError` on what's left:
+  `must_change_password` → `/change-password`, no refresh, no sign-out; `stamp_mismatch` /
+  `user_not_found` / `invalid_subject` → hard sign-out (refresh checks the same stamp, so it can't
+  help); any other 401 → `RefreshCoordinator.refresh()`, retry the original request with the new
+  token, sign out only if the refresh itself fails; 429 and anything else propagates untouched for
+  the caller to render.
+- **R1 applied**: classification reads `problem.detail` (the JSON body), never the
+  `WWW-Authenticate` header — the API never calls `WithExposedHeaders`, confirmed by a repo-wide
+  grep in G0, so that header would be invisible to JS the moment this app is served cross-origin.
+- `core/permissions/permissions.ts` (written in G1) is the source `PermissionService`,
+  `HasPermissionDirective`, and the guards import from — no permission string is retyped anywhere
+  else.
+- `core/permissions/jwt.ts` — decodes without verifying (UI convenience only, the comment lives
+  at the point of use in `PermissionService`), normalizes `permissions`'s three claim shapes
+  (bare string / array / absent) and keeps `roles` as the always-array shape it actually is.
+- `core/errors/error-display.service.ts` — decision 2 + R2 applied: `messageFor()` looks up
+  `ar.json`'s `errors[title]` first, falls back to `detail` **and `console.warn`s the code** when
+  there's no entry (the documented, deliberate gap-visibility mechanism — not a silent swallow).
+- `core/i18n/ar.json` — 20 of its `errors` entries are the API's own `ErrorMessages.resx` strings
+  copied verbatim (byte-for-byte from the resx `<value>` elements, not re-translated), so they
+  can never drift from the server's own Arabic wording. 3 are R2's templates
+  (`Leave.MaxHoursPerRequestExceeded`/`MaxHoursPerMonthExceeded`/`AnnualBalanceExceeded`). The
+  remaining ~32 (all 8 real `Auth.*` codes the client can hit, plus 15 of the 17 untranslated
+  `Employee.*` codes) are hand-translated for this session — matching the register of the
+  existing 20. **Deliberately excluded, by the same rule the resx itself uses**: any code whose
+  message embeds a runtime value the client doesn't already have to hand
+  (`Employee.IllegalStatusTransition`, `Employee.PasswordSetFailed`, `Auth.PasswordRejected`,
+  and the five `Auth.PasswordRequires*`/`PasswordTooShort` policy codes, which G5 renders from
+  `GET /api/policy/password` instead, not from this map) — these fall back to `detail` +
+  `console.warn`, which is the documented, honest behaviour for a gap, not a bug.
+- `core/date/date.ts` — `todayCairo()`/`monthStartCairo()`/`currentYearCairo()` via
+  `Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' })`, mirroring `LeaveCalendar.cs`'s
+  fix. `formatDateOnly`/`formatTimeOnly` do string surgery only — no `Date` object is ever
+  constructed from a `DateOnly`/`TimeOnly` string anywhere in this module.
+
+**Verification — run by hand, results as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | Wrote `ar.json`, validated with `JSON.parse` | Valid |
+| 2 | `ng build --configuration production` | **Failed twice.** First: `TS2322` — the interceptor's `catchError` callback was explicitly typed `Observable<never>`, but one branch legitimately returns `next(retried)` (`Observable<HttpEvent<unknown>>`) on a successful refresh-and-retry. Fixed by dropping the incorrect annotation. Second: `TS2345` in `HasPermissionDirective` — `Array.isArray()` wasn't narrowing `Permission \| string \| readonly (Permission \| string)[]` the way plain `string[]` narrows, in this TS version/config. Fixed with explicit `as` casts inside each branch rather than fighting the inference |
+| 3 | `ng build` again | Clean |
+| 4 | `ng lint` | **Failed**: `@angular-eslint/directive-selector` rejected `amsHasPermission` — that rule only had `app` in its allowed prefixes, `component-selector` already had both from G2. Added `ams` to `directive-selector`'s prefix list too, same two-namespace reasoning as G2 |
+| 5 | `ng lint` again | Clean (same cosmetic `boundaries` warning as every prior entry) |
+
+**Not yet verified live**: the single-flight refresh itself has not yet been exercised against a
+running API in a browser — that is G8's verification step 4, and the plan is explicit that this
+is the one to verify if nothing else gets verified. Saying "the code is structured for it" is not
+the same as having watched exactly one `/api/auth/refresh` in a network tab; that will be run and
+recorded once G4/G5 exist to give it a page to load.
+
+**Not yet built**: `core/http`'s dependencies are wired into `app.config.ts`; nothing calls the
+protected API yet (no screen exists to trigger it) beyond `AuthService.login`, which G5 will use.

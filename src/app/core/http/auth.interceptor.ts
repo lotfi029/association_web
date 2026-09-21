@@ -1,0 +1,106 @@
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { switchMap, throwError, timer } from 'rxjs';
+import { catchError, retry } from 'rxjs/operators';
+import { RefreshCoordinator } from '@core/auth/refresh-coordinator';
+import { TokenStore } from '@core/auth/token-store';
+import type { ApiProblemDetails } from '@core/errors/api-error';
+import { isApiProblemDetails } from '@core/errors/api-error';
+
+const API_PREFIX = '/api/';
+const AUTH_LOGIN = '/api/auth/login';
+const AUTH_REFRESH = '/api/auth/refresh';
+
+/**
+ * Attaches `Authorization`/`Accept-Language`, and implements the 401/503/429 matrix
+ * `Api/Authentication/TokenSessionRevalidation.cs` was written to produce (G3):
+ *
+ * | Response | Meaning | This interceptor |
+ * |---|---|---|
+ * | 401, empty body | genuinely expired/invalid token | single-flight refresh (`RefreshCoordinator`), retry once; sign out if that fails |
+ * | 401, `detail === "must_change_password"` | `:86-89` | route to `/change-password`, no refresh, no sign-out |
+ * | 401, `detail` ∈ stamp_mismatch/user_not_found/invalid_subject | `:48,70,77` | hard sign-out — refresh checks the same stamp, so it cannot help |
+ * | 503 | the security-stamp DB read itself threw | retry with backoff, never sign out |
+ * | 429 | shared 10/min/IP auth bucket | propagate as-is; caller renders its own message |
+ *
+ * R1: classified on `problem.detail`, never on the `WWW-Authenticate` header — the API never
+ * calls `WithExposedHeaders`, so that header is invisible to JS once this app is ever served
+ * cross-origin (see README's deployment notes). `detail` carries the identical string and
+ * survives CORS.
+ */
+export const authInterceptor: HttpInterceptorFn = (req, next) => {
+  const tokenStore = inject(TokenStore);
+  const refreshCoordinator = inject(RefreshCoordinator);
+  const router = inject(Router);
+
+  if (!req.url.startsWith(API_PREFIX)) {
+    return next(req);
+  }
+
+  const skipAuthHeader = req.url === AUTH_LOGIN || req.url === AUTH_REFRESH;
+  const token = tokenStore.accessToken();
+
+  let request = req.clone({ setHeaders: { 'Accept-Language': 'ar' } });
+  if (token && !skipAuthHeader) {
+    request = request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
+  }
+
+  return next(request).pipe(
+    // 503 — retry with backoff, capped, never treated as a sign-out signal. A non-503 error
+    // passed to the delay selector re-throws immediately, so this never touches 401/429/etc.
+    retry({
+      count: 3,
+      delay: (error: unknown, retryCount: number) => {
+        if (error instanceof HttpErrorResponse && error.status === 503) {
+          return timer(500 * retryCount);
+        }
+        return throwError(() => error);
+      },
+    }),
+    catchError((error: unknown) => {
+      if (!(error instanceof HttpErrorResponse)) {
+        return throwError(() => error);
+      }
+
+      if (error.status === 401) {
+        const problem = isApiProblemDetails(error.error) ? (error.error as ApiProblemDetails) : null;
+        const detail = problem?.detail;
+
+        if (detail === 'must_change_password') {
+          router.navigateByUrl('/change-password');
+          return throwError(() => error);
+        }
+
+        if (detail === 'stamp_mismatch' || detail === 'user_not_found' || detail === 'invalid_subject') {
+          tokenStore.clear();
+          router.navigateByUrl('/login');
+          return throwError(() => error);
+        }
+
+        if (skipAuthHeader) {
+          // /login or /refresh itself 401'd — invalid credentials or a dead refresh token.
+          // Nothing to refresh here; the caller (AuthService/RefreshCoordinator) handles it.
+          return throwError(() => error);
+        }
+
+        return refreshCoordinator.refresh().pipe(
+          switchMap((tokens) => {
+            const retried = request.clone({ setHeaders: { Authorization: `Bearer ${tokens.accessToken}` } });
+            return next(retried);
+          }),
+          catchError((refreshError: unknown) => {
+            tokenStore.clear();
+            router.navigateByUrl('/login');
+            return throwError(() => refreshError);
+          }),
+        );
+      }
+
+      // 429 and everything else: propagate untouched. 429 specifically must never be read as a
+      // reason to refresh or sign out — it means the shared 10/min/IP auth bucket is exhausted,
+      // not that the token is bad.
+      return throwError(() => error);
+    }),
+  );
+};

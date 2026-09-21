@@ -20,7 +20,10 @@ module.exports = defineConfig([
         'error',
         {
           type: 'attribute',
-          prefix: 'app',
+          // Same two namespaces as the component-selector rule below: 'app' for app-owned
+          // directives, 'ams' for the ones that ship as part of the ui/ library contract
+          // (e.g. *amsHasPermission, used from core/permissions but styled like a ui primitive).
+          prefix: ['app', 'ams'],
           style: 'camelCase',
         },
       ],

@@ -110,3 +110,22 @@ export const LEAVE_POLICY_BOUNDS = {
   maxHoursPerRequest: { min: 1, max: 24 },
   defaultAnnualDays: { min: 0, max: 365 },
 } as const;
+
+/** `EmployeeLeaveSummaryDetail` (`LeaveContracts.cs:68-72`) — `GET /api/leaves/summary/{employeeId}`,
+ * gated `HR.Leaves.View`. Same totals as one `LeaveSummaryRow` plus the full request history; used
+ * by W1's request-form fix to fill the `{used}`/`{remaining}` placeholders with real numbers.
+ * Declared locally rather than imported from `features/employees` (which has its own copy for the
+ * drawer's الإجازات tab) — `features/leaves` may not import `features/employees` (G1's boundary),
+ * the same trade `setEntitlement` above already documents. */
+export interface EmployeeLeaveSummaryDetail {
+  readonly employeeId: string;
+  readonly employeeName: string;
+  readonly annualUsed: number;
+  readonly annualEntitlement: number;
+  readonly annualRemaining: number;
+  readonly unpaidDays: number;
+  readonly permissionHoursThisMonth: number;
+  readonly permissionHoursCap: number;
+  readonly pendingCount: number;
+  readonly history: readonly LeaveRequestSummary[];
+}

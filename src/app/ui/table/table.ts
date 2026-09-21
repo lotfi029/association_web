@@ -52,10 +52,21 @@ export class AmsCellTemplateDirective<T> {
  * hover `--hover`, right-aligned numerics (`.num`), bulk-select, column customization.
  *
  * R3's responsive fallback lives here, once, so no feature screen has to think about it: below
- * `bp-narrow` (900px, tracked via `matchMedia`) this renders a stacked card list instead of a
- * table, reusing the same column labels/values as the desktop view (custom cell templates render
- * in the card too — the identity/status information isn't lost on mobile, just laid out
- * differently: label above value instead of a table cell).
+ * the card-switch threshold this renders a stacked card list instead of a table, reusing the
+ * same column labels/values as the desktop view (custom cell templates render in the card too —
+ * the identity/status information isn't lost on mobile, just laid out differently: label above
+ * value instead of a table cell).
+ *
+ * W4 fix: the threshold is `bp-tablet` (1180px), not `bp-narrow` (900px) — deliberately *not*
+ * matching the sidebar's own collapse point. At 901–1180px the sidebar is still the full 256px
+ * desktop column (`--sidebar` token), leaving a content track (~1180-256-padding at the low end)
+ * narrower than `table`'s own `min-width: 760px` — a band `ng g`'s eye never samples (the width
+ * list jumps 1100 → 900), where the table forced horizontal scroll for no visual reason (the
+ * sidebar hadn't earned its keep by collapsing yet). Card mode has no `min-width` floor, so
+ * raising its own threshold to `bp-tablet` — an existing breakpoint, not a new number — closes
+ * the whole band cleanly rather than only sampling it. Still hardcoded here (not
+ * `@include bp.bp-tablet` — this is TypeScript, not SCSS) and still a duplicate of the mixin's
+ * own 1180 value; no shared constant exists between the two files yet.
  */
 @Component({
   selector: 'ams-table',
@@ -105,7 +116,7 @@ export class AmsTable<T> implements AfterContentInit {
     return all.filter((c) => visible.has(c.key));
   });
 
-  private readonly mediaQuery = window.matchMedia('(max-width: 900px)');
+  private readonly mediaQuery = window.matchMedia('(max-width: 1180px)');
   protected readonly isNarrow = signal(this.mediaQuery.matches);
 
   constructor() {

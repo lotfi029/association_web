@@ -8,7 +8,13 @@ import { HrPermissions } from '@core/permissions/permissions';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
-import { LEAVE_KIND_LABELS_AR, LeaveKind, LeavePolicySettings, RequestLeaveBody } from '../models/leave.model';
+import {
+  EmployeeLeaveSummaryDetail,
+  LEAVE_KIND_LABELS_AR,
+  LeaveKind,
+  LeavePolicySettings,
+  RequestLeaveBody,
+} from '../models/leave.model';
 import { LeaveApiService } from '../services/leave-api.service';
 
 /**
@@ -43,6 +49,13 @@ export class LeaveRequestForm {
   readonly submitted = output<void>();
   readonly cancelled = output<void>();
 
+  /** The employee this submission is actually for — self-service falls back to the signed-in
+   * user's own id, matching `submit()`'s own resolution below. Exposed as a `computed` so the
+   * summary resource (W1) can key on the same value without duplicating the fallback logic. */
+  protected readonly effectiveEmployeeId = computed(
+    () => this.targetEmployeeId() ?? this.permissions.employeeId(),
+  );
+
   protected readonly kind = signal<LeaveKind>('AnnualVacation');
   protected readonly startDate = signal(todayCairo());
   protected readonly endDate = signal(todayCairo());
@@ -55,10 +68,20 @@ export class LeaveRequestForm {
 
   /** Best-effort only — an ordinary Employee submitting their own request usually lacks
    * `Settings.View` (decision 1's HR/Settings.View gap), so this may simply 403 in the
-   * background. Used only to fill R2's `{max}`/`{used}`/`{remaining}` placeholders when
-   * available; the three parameterised error codes still render (from `hours`/`days` the form
-   * always knows about its own submission) when this hasn't loaded. */
+   * background. Used only to fill R2's `{max}` placeholder when available; the three
+   * parameterised error codes still render (from `hours`/`days` the form always knows about its
+   * own submission) when this hasn't loaded. */
   protected readonly policy = httpResource<LeavePolicySettings>(() => '/api/leaves/policy');
+
+  /** W1 — real `{used}`/`{remaining}` numbers for the monthly-cap and annual-balance templates.
+   * Also best-effort: `HR.Leaves.View` is gated the same way `Settings.View` gates `policy` above
+   * (R1) — a plain Employee submitting their own request lacks it, so this 403s in the background
+   * too, and both templates fall back to an em-dash for that user. Recorded as a known, owner-
+   * flagged limit (PROGRESS.md), not fixed by this form. */
+  protected readonly summary = httpResource<EmployeeLeaveSummaryDetail>(() => {
+    const id = this.effectiveEmployeeId();
+    return id ? `/api/leaves/summary/${id}` : undefined;
+  });
 
   protected readonly isHourly = computed(() => this.kind() === 'HourlyPermission');
 
@@ -102,7 +125,7 @@ export class LeaveRequestForm {
   }
 
   protected async submit(): Promise<void> {
-    const employeeId = this.targetEmployeeId() ?? this.permissions.employeeId();
+    const employeeId = this.effectiveEmployeeId();
     if (!employeeId) return;
 
     const clientError = this.validate();
@@ -135,18 +158,30 @@ export class LeaveRequestForm {
       // unpaid instead") is the switch-to-UnpaidVacation button, shown by checking the error
       // *code* (not the translated message text) so it survives ar.json wording changes.
       if (error instanceof HttpErrorResponse) {
+        const code = this.errorDisplay.problemOf(error)?.title ?? null;
         const policy = this.policy.value();
+        const summary = this.summary.value();
         const hours = this.isHourly() ? computeHours(this.startTime(), this.endTime()) : 0;
-        this.formError.set(
-          this.errorDisplay.messageFor(error, {
+
+        // W1 fix: params picked by error *code*, never one shared bag reused across every
+        // template — the previous shape let the monthly cap silently render the per-request cap
+        // (both non-null `??` fallbacks), and `used`/`remaining` were literal em-dashes for every
+        // code, always. Each branch below fills only the placeholders its own template uses.
+        let params: Record<string, string | number> | undefined;
+        if (code === 'Leave.MaxHoursPerRequestExceeded') {
+          params = { hours, max: policy?.maxHoursPerRequest ?? '—' };
+        } else if (code === 'Leave.MaxHoursPerMonthExceeded') {
+          params = {
             hours,
-            days: this.dayCount(),
-            max: policy?.maxHoursPerRequest ?? policy?.maxHoursPerMonth ?? '—',
-            used: '—',
-            remaining: '—',
-          }),
-        );
-        this.formErrorCode.set(this.errorDisplay.problemOf(error)?.title ?? null);
+            max: policy?.maxHoursPerMonth ?? '—',
+            used: summary?.permissionHoursThisMonth ?? '—',
+          };
+        } else if (code === 'Leave.AnnualBalanceExceeded') {
+          params = { days: this.dayCount(), remaining: summary?.annualRemaining ?? '—' };
+        }
+
+        this.formError.set(this.errorDisplay.messageFor(error, params));
+        this.formErrorCode.set(code);
       } else {
         this.formError.set('حدث خطأ غير متوقع.');
       }

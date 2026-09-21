@@ -1,6 +1,11 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { LeaveListQuery, LeavePolicySettings, RequestLeaveBody } from '../models/leave.model';
+import type {
+  EmployeeLeaveSummaryDetail,
+  LeaveListQuery,
+  LeavePolicySettings,
+  RequestLeaveBody,
+} from '../models/leave.model';
 
 /**
  * Every leaves route this session builds, read verbatim from `LeaveEndpoints.cs`. There is
@@ -53,6 +58,15 @@ export class LeaveApiService {
   /** Bare array, no params — always "now" server-side. */
   summary() {
     return this.http.get<readonly import('../models/leave.model').LeaveSummaryRow[]>('/api/leaves/summary');
+  }
+
+  /** `GET /api/leaves/summary/{employeeId}` — `HR.Leaves.View`. Same totals as one
+   * `LeaveSummaryRow` plus this employee's full history (`EmployeeLeaveSummaryDetail`). W1 uses
+   * this, not `summary()`, to fill the `{used}`/`{remaining}` placeholders — R1: a plain Employee
+   * lacks `HR.Leaves.View`, so this 403s for them exactly like `getPolicy()` already does; both
+   * gaps are the same known, owner-flagged limit (decision 1's family), not two separate bugs. */
+  summaryFor(employeeId: string) {
+    return this.http.get<EmployeeLeaveSummaryDetail>(`/api/leaves/summary/${employeeId}`);
   }
 
   getPolicy() {

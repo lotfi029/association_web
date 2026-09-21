@@ -34,20 +34,42 @@
     <!-- R3: below 900px, a stacked card list instead of a table. -->
     <div class="ams-table-cards">
       @for (row of rows(); track rowId()(row)) {
+        <!--
+          W3 fix: no `role="button"` here (unlike the desktop `<tr>`) — a real, interactive
+          `role="checkbox"` sits inside this card, and ARIA forbids nesting interactive widgets
+          inside a "button" role. The prototype makes the identical trade on its own clickable
+          `<tr>` (`hr-module-prototype.html:592`): `tabindex="0"`, no `role`, so its nested
+          `role="checkbox"` span stays legal. Mouse/Enter activation both still work via the
+          handlers below; a screen reader just won't additionally announce "button" for the row.
+        -->
         <div
           class="ams-table-card"
-          role="button"
           tabindex="0"
           (click)="rowClicked.emit(row)"
           (keydown.enter)="rowClicked.emit(row)"
         >
           @if (selectable()) {
-            <input
-              type="checkbox"
+            <!--
+              W3 fix: was a native `<input type="checkbox">` scaled to 44x44 via
+              `width/height/margin` — Chromium scales the NATIVE CONTROL ITSELF at that size
+              (confirmed live: `appearance: auto`, rendered exactly 44x44), not a comfortable
+              hit-area around a normal-sized box. Replaced with the prototype's own control
+              (`hr-module-prototype.html:581,593,199-204`): a small styled `.check` span,
+              `role="checkbox"`, inside this unchanged-size 44px container which now supplies
+              the touch target via centering instead of via the control's own inflated box.
+            -->
+            <div
               class="ams-table-card__check"
-              [checked]="isSelected(rowId()(row))"
+              role="checkbox"
+              tabindex="0"
+              [attr.aria-checked]="isSelected(rowId()(row))"
+              aria-label="تحديد"
               (click)="toggleRow(rowId()(row), $event)"
-            />
+              (keydown.enter)="toggleRow(rowId()(row), $event)"
+              (keydown.space)="toggleRow(rowId()(row), $event); $event.preventDefault()"
+            >
+              <span class="ams-table-card__check-box" [class.is-on]="isSelected(rowId()(row))"></span>
+            </div>
           }
           <div class="ams-table-card__body">
             @for (col of effectiveColumns(); track col.key) {

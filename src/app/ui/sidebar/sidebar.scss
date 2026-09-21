@@ -207,6 +207,14 @@
       overflow-x: auto;
       gap: var(--s2);
       padding-bottom: var(--s3);
+      // Found live while verifying W2 at a real narrow width: a flex item's automatic
+      // min-width is `auto` (its own min-content size), not `0` — so without this,
+      // `overflow-x: auto` above never actually engages. The strip just grows to fit every
+      // nav item at full width instead of scrolling, blowing out the sidebar (and the single
+      // narrow-mode grid column it sits in) well past the viewport, with the tail end of the
+      // nav strip clipped and unreachable (`body`'s `overflow-x: clip`, R3, leaves no scroll
+      // path to it at all). Confirmed live: width === scrollWidth before this fix.
+      min-width: 0;
     }
     &__navsec {
       flex-direction: row;

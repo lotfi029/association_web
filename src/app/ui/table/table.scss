@@ -140,12 +140,48 @@ tbody tr:last-child td {
     background: var(--hover);
   }
 
+  // W3 fix: `role="checkbox"` container — R3, six-more #1's 44px hit area, now via centering a
+  // small visual control instead of scaling a native `<input>` (which Chromium rendered as a
+  // genuinely 44x44 native checkbox, `appearance: auto` — confirmed live, not the intended
+  // "comfortable tap area around a normal-sized box").
   &__check {
     flex: none;
-    // R3, six-more #1: 44px hit area below 900px, visual size unchanged via padding.
     width: 44px;
     height: 44px;
     margin: -14px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  // The visual control itself — ported from the prototype's `.check`
+  // (`hr-module-prototype.html:199-204`), same 16px box/border/accent-fill/checkmark.
+  &__check-box {
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid var(--border-2);
+    border-radius: 4px;
+    background: var(--surface);
+    transition: 0.12s;
+
+    &.is-on {
+      background: var(--accent);
+      border-color: var(--accent);
+      position: relative;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset-inline-start: 3px;
+        top: 3px;
+        width: 8px;
+        height: 5px;
+        border: 1.8px solid #fff;
+        border-top: 0;
+        border-inline-end: 0;
+        transform: rotate(-45deg);
+      }
+    }
   }
 
   &__body {

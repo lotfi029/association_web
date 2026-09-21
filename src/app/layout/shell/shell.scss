@@ -3,10 +3,18 @@
 .app-shell {
   display: grid;
   grid-template-columns: auto 1fr;
-  min-height: 100%;
 
+  // W2 fix: `min-height` used to sit on `.app-shell` itself (a 2-col grid at desktop width, but a
+  // single 1fr column with the sidebar stacked as its own row ABOVE the content below bp-narrow —
+  // see ams-sidebar's own bp-narrow override, `position: static; height: auto`). Forcing the
+  // whole grid to be at least viewport-tall meant, at narrow widths, viewport height PLUS the
+  // sidebar strip's own height — a fixed-size empty region below any content shorter than that,
+  // exactly PROGRESS.md's recorded defect. Moving the requirement onto `__main` alone (below, in
+  // dvh so it doesn't depend on an ancestor having a definite height) keeps desktop's full-height
+  // chrome and drops it entirely below bp-narrow, where a short screen should simply be short.
   &__main {
     min-width: 0;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     background: var(--bg);
@@ -38,6 +46,10 @@
 
   @include bp.bp-narrow {
     grid-template-columns: 1fr;
+
+    &__main {
+      min-height: auto;
+    }
 
     &__content {
       padding-inline: var(--s4);

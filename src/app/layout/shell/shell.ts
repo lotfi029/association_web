@@ -80,6 +80,10 @@ export class Shell {
     const setupItems = [];
     if (has(SettingsPermissions.View)) {
       setupItems.push({ path: '/lookups', label: 'البيانات الأساسية', icon: 'list' as const });
+    }
+    // H6: /settings hosts password policy only (Identity.PasswordPolicy.View), a different gate
+    // than /lookups' Settings.View despite the shared "إعدادات"-shaped naming.
+    if (has(IdentityPermissions.PasswordPolicy.View)) {
       setupItems.push({ path: '/settings', label: 'الإعدادات', icon: 'settings' as const });
     }
     if (setupItems.length) sections.push({ caption: 'الإعداد', items: setupItems });

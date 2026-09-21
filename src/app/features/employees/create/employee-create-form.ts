@@ -1,5 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -32,10 +33,15 @@ interface CreateFormModel {
  * (only Admin does). Rather than silently showing empty dropdowns, a 403 here renders a legible,
  * specific message so an HR user understands *why* the form can't be used, not just that it's
  * broken. Verified end-to-end as Admin only, per the plan's own instruction.
+ *
+ * H3: now that `/lookups` exists, the message below links there — it only resolves for a user
+ * who actually holds `Settings.View` (the route itself is guarded on the same permission an HR
+ * user lacks); for HR the link 403s exactly like the dropdowns just did, which is correct and
+ * consistent, not a dead end pretending to be a fix.
  */
 @Component({
   selector: 'app-employee-create-form',
-  imports: [AmsButton, AmsField],
+  imports: [AmsButton, AmsField, RouterLink],
   templateUrl: './employee-create-form.html',
   styleUrl: './employee-create-form.scss',
 })

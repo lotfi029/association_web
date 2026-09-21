@@ -6,7 +6,6 @@ export const LOOKUPS_ROUTES: Routes = [
   {
     path: '',
     canMatch: [permissionGuard(SettingsPermissions.View)],
-    loadComponent: () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage),
-    data: { title: 'البيانات الأساسية', message: 'إدارة المسميات الوظيفية وأنواع التعاقد خارج نطاق هذه الجلسة.' },
+    loadComponent: () => import('./page/lookups-page').then((m) => m.LookupsPage),
   },
 ];

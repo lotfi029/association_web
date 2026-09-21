@@ -1,0 +1,84 @@
+<ams-card [flush]="true">
+  <div class="head">
+    <div>
+      <h2>{{ title() }}</h2>
+      <span class="sub">{{ rows().length }} عنصر</span>
+    </div>
+    @if (permissions.has(SettingsPermissions.Update)) {
+      <ams-button variant="primary" size="sm" (click)="showCreateForm.set(!showCreateForm())">
+        {{ showCreateForm() ? 'إغلاق' : 'إضافة' }}
+      </ams-button>
+    }
+  </div>
+
+  @if (showCreateForm()) {
+    <div class="inline-form">
+      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
+      @if (createError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+      <div class="form-actions">
+        <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+      </div>
+    </div>
+  }
+
+  @if (items.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا توجد عناصر." />
+  } @else {
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr>
+            <th>الاسم بالعربية</th>
+            <th>بالإنجليزية</th>
+            <th>الحالة</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td class="strong">{{ row.nameAr }}</td>
+              <td class="muted">{{ row.nameEn || '—' }}</td>
+              <td>
+                <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'مفعّل' : 'غير مفعّل' }}</ams-pill>
+              </td>
+              <td>
+                @if (permissions.has(SettingsPermissions.Update)) {
+                  <div class="cell-actions">
+                    <ams-button variant="ghost" size="sm" [disabled]="togglingId() === row.id" (click)="toggleActive(row)">
+                      {{ row.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+                    </ams-button>
+                    <ams-button variant="ghost" size="sm" (click)="openEdit(row)">تعديل</ams-button>
+                  </div>
+                }
+              </td>
+            </tr>
+            @if (editingId() === row.id) {
+              <tr class="edit-row">
+                <td colspan="4">
+                  <div class="inline-form">
+                    <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
+                    <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="editForm().nameEn" (valueChange)="updateEditField('nameEn', $any($event))" />
+                    @if (editError(); as msg) {
+                      <p class="inline-error">{{ msg }}</p>
+                    }
+                    <div class="form-actions">
+                      <ams-button variant="primary" size="sm" [disabled]="saving()" (click)="submitEdit(row)">حفظ</ams-button>
+                      <ams-button variant="ghost" size="sm" (click)="editingId.set(null)">إلغاء</ams-button>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</ams-card>

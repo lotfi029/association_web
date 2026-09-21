@@ -1,0 +1,90 @@
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s5) var(--s5) var(--s4);
+
+  h2 {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  ams-button {
+    margin-inline-start: auto;
+  }
+}
+
+.inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: 0 var(--s5) var(--s4);
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--s2);
+}
+
+.inline-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.loading {
+  padding: var(--s8) var(--s5);
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.tablewrap {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 0;
+}
+
+th,
+td {
+  text-align: start;
+  padding: var(--s2) var(--s5);
+  height: 44px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  height: 36px;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.strong {
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.edit-row td {
+  background: var(--subsurface);
+  padding-block: var(--s4);
+}

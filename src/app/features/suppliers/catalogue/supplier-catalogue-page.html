@@ -1,0 +1,40 @@
+<div class="pagehead">
+  <div>
+    <h1>كتالوج الأصناف حسب الصنف</h1>
+    <p>من يورّد كل صنف، ومن المورد المفضّل (واحد لكل صنف).</p>
+  </div>
+</div>
+
+@if (suppliers.isLoading() || loadingLinks()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (groups().length === 0) {
+  <p class="empty-note">لا توجد أصناف في أي كتالوج بعد.</p>
+} @else {
+  @for (group of groups(); track group.productId) {
+    <ams-card [heading]="group.productName" [flush]="true">
+      <div class="rows">
+        @for (item of group.items; track item.id) {
+          <div class="row">
+            <div>
+              <b>{{ supplierName(item.supplierId) }}</b>
+              <span class="meta">
+                {{ item.supplierSku ? 'كود المورد ' + item.supplierSku + ' · ' : '' }}
+                {{ item.lastKnownUnitValue !== null ? 'آخر قيمة ' + item.lastKnownUnitValue : '' }}
+                {{ item.notes ? ' · ' + item.notes : '' }}
+              </span>
+            </div>
+            <div class="end">
+              @if (item.isPreferred) {
+                <ams-pill variant="warning">★ المفضّل</ams-pill>
+              } @else if (permissions.has(SuppliersPermissions.SupplierProducts.SetPreferred)) {
+                <ams-button variant="ghost" size="sm" [disabled]="settingPreferredId() === item.id" (click)="setPreferred(item)">
+                  تعيين مفضّل
+                </ams-button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </ams-card>
+  }
+}

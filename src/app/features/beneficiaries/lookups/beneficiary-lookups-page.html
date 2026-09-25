@@ -1,0 +1,92 @@
+<div class="pagehead">
+  <div>
+    <h1>البيانات الأساسية للمستفيدين</h1>
+    <p>قوائم مرجعية يديرها صاحب صلاحية الإعدادات.</p>
+  </div>
+</div>
+
+<div class="half">
+  <ams-card heading="الحالات الاجتماعية" [subheading]="socialStatusItems().length + ''">
+    <div class="rows">
+      @for (s of socialStatusItems(); track s.id) {
+        <div class="row">
+          <div><b>{{ s.nameAr }}</b></div>
+          <div class="end">
+            <ams-pill [variant]="s.isActive ? 'success' : 'archived'">{{ s.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+            @if (permissions.has(SettingsPermissions.Update)) {
+              <ams-button variant="ghost" size="sm" [disabled]="togglingSocialStatusId() === s.id" (click)="toggleSocialStatusActive(s)">
+                {{ s.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+              </ams-button>
+            }
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-note">لا توجد حالات اجتماعية.</p>
+      }
+    </div>
+
+    @if (permissions.has(SettingsPermissions.Update)) {
+      @if (!showSocialStatusForm()) {
+        <ams-button variant="secondary" size="sm" (click)="showSocialStatusForm.set(true)">+ إضافة</ams-button>
+      } @else {
+        <div class="inline-form">
+          <ams-field label="الاسم بالعربية" [value]="socialStatusForm().nameAr" (valueChange)="updateSocialStatusField('nameAr', $any($event))" />
+          <ams-field
+            label="الاسم بالإنجليزية (اختياري)"
+            [value]="socialStatusForm().nameEn"
+            (valueChange)="updateSocialStatusField('nameEn', $any($event))"
+          />
+          @if (socialStatusError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="savingSocialStatus()" (click)="submitSocialStatus()">حفظ</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showSocialStatusForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+  </ams-card>
+
+  <ams-card heading="أنواع الحالات" [subheading]="caseTypeItems().length + ''">
+    <div class="rows">
+      @for (c of caseTypeItems(); track c.id) {
+        <div class="row">
+          <div><b>{{ c.nameAr }}</b></div>
+          <div class="end">
+            <ams-pill [variant]="c.isActive ? 'success' : 'archived'">{{ c.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+            @if (permissions.has(SettingsPermissions.Update)) {
+              <ams-button variant="ghost" size="sm" [disabled]="togglingCaseTypeId() === c.id" (click)="toggleCaseTypeActive(c)">
+                {{ c.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+              </ams-button>
+            }
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-note">لا توجد أنواع حالات.</p>
+      }
+    </div>
+
+    @if (permissions.has(SettingsPermissions.Update)) {
+      @if (!showCaseTypeForm()) {
+        <ams-button variant="secondary" size="sm" (click)="showCaseTypeForm.set(true)">+ إضافة</ams-button>
+      } @else {
+        <div class="inline-form">
+          <ams-field label="الاسم بالعربية" [value]="caseTypeForm().nameAr" (valueChange)="updateCaseTypeField('nameAr', $any($event))" />
+          <ams-field
+            label="الاسم بالإنجليزية (اختياري)"
+            [value]="caseTypeForm().nameEn"
+            (valueChange)="updateCaseTypeField('nameEn', $any($event))"
+          />
+          @if (caseTypeError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="savingCaseType()" (click)="submitCaseType()">حفظ</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showCaseTypeForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+  </ams-card>
+</div>

@@ -1829,3 +1829,127 @@ create/update/keeper-assign are org-wide admin actions gated on plain permission
 
 `M1: Inventory master data (products, categories, units, warehouses+keepers, contribution kinds,
 settings) + drawerParam() helper` on top of the M0.1 commit. Not pushed.
+
+## M2 — Suppliers + Beneficiaries (docs/COMPLETION-PLAN.md §5.4)
+
+Suppliers list/drawer + catalogue, Beneficiaries list/drawer + global needs page + lookups. Built
+`src/app/data/suppliers/` (2 API clients + models) and `src/app/data/beneficiaries/` (3 API clients
++ models), contracts read verbatim from `Suppliers.Contracts/*`, `Beneficiaries.Contracts/*` and
+their `Infrastructure/Endpoints/*.cs`.
+
+### A real gap in the API surface, worked around by composition (not a workaround of behaviour)
+
+Neither Suppliers nor Beneficiaries has a flat "list every X" endpoint for two cross-cutting views
+the prototype expects:
+
+- **Supplier catalogue by product** (`/suppliers/catalogue`, prototype `vCatalog`) — only
+  `GET /api/suppliers/{id}/products` (by supplier) and `GET /api/supplier-products/by-product/{id}`
+  (by product) exist, no "every link" route.
+- **Global needs** (`/beneficiaries/needs`, prototype `vNeeds`) — only
+  `GET /api/beneficiaries/{id}/needs` (by beneficiary) and `GET /api/needs/{id}` exist, no flat
+  `GET /api/needs`.
+
+Both pages compose the existing by-X endpoint across every supplier/beneficiary and flatten
+client-side (N+1, but bounded by the much smaller supplier/beneficiary count, not the product/need
+count) — a deliberate composition of what exists, not a fabricated data source, and documented in
+each page's own doc comment. Also **not rendered**: the prototype's "issued in period" progress
+meter on Needs — `NeedSummary` carries no entitlement/issued field at all; that data lives in a
+separate Inventory-module report (`GET /api/inventory/reports/needs-fulfilment`, gated on
+`InventoryPermissions.Reports.View`, a different permission than `Needs.View`) — out of scope for
+this screen, deferred to M8.
+
+### Screens
+
+- **Suppliers** (`features/suppliers/list/`, `drawer/`, `catalogue/`): no `GET /api/suppliers/{id}`
+  exists ("لا توجد قراءة لمورد منفرد" — the prototype says so explicitly) — the drawer takes
+  `supplier` as a required input from the list's own already-loaded row, same as M1's
+  `product`/`warehouse` inputs. Catalogue tab: link a product (new — see below), set preferred,
+  unlink.
+- **Beneficiaries** (`features/beneficiaries/list/`, `drawer/`, `needs/`, `lookups/`): drawer has 3
+  tabs — info, needs (real: create/pause/resume/complete/cancel), and "ما صُرف له"/distributions,
+  which is a placeholder (`GET /api/inventory/distributions/by-beneficiary/{id}` doesn't exist until
+  M3 — shown as such, not guessed at, per the plan's stop rule).
+- **Needs cancel** uses the existing `ams-reason-dialog` (built in M0, first real consumer) via its
+  imperative `request(): Promise<string | null>` API, from both the beneficiary drawer's needs tab
+  and the global needs page.
+- **Beneficiary/case-type lookups** (`features/beneficiaries/lookups/`): structurally identical to
+  M1's Categories/Units two-half-card pattern, but Guid ids (not HR's `int`-id
+  `job-titles`/`contract-types` lookups) and its own component — `features/beneficiaries` cannot
+  import `features/lookups` (the `feature -> feature` boundary), so this is a deliberate, small
+  duplication, same convention as `EmployeeApiService.listAllRoles()` vs `RoleApiService.list()`.
+
+### Three real bugs found by live testing, all fixed
+
+1. **Missed building the "link a new supplier-product" UI at all.** Built unlink/set-preferred
+   first and only noticed there was no way to *create* a link when live-testing the plan's own
+   "link a product and set it preferred" exit proof — added a link form (product select + optional
+   supplier SKU) to the supplier drawer's catalogue tab.
+2. **The same "select shows a value before the model catches up" race as M1's product-create form,
+   recurring in three more places.** `SupplierDrawer.submitLink()`, `ProductsListPage.submitCreate()`
+   (M1, missed at the time), `BeneficiariesListPage.submitCreate()`, and
+   `BeneficiaryDrawer.submitNeed()` all seed a `<select>`-backed field once when a form opens, from
+   whatever `ReferenceStore`/lookup options exist *at that instant* — if the underlying cache was
+   still loading, the field silently stayed `''` while the native `<select>` visually showed its
+   first option anyway. Live-reproduced on the Suppliers catalogue link form: the button did nothing
+   on click, no request ever left the browser. Fixed at the point of submission in all four places:
+   fall back to the live options' current first value (`this.xOptions()[0]?.value`) rather than
+   trusting the stale seed — cheap, and self-correcting regardless of when the cache actually
+   resolved.
+3. **Wrong element reference after a DOM reflow mid-interaction** — not a code bug, a tooling note:
+   clicking a `ref_N` from an earlier `read_page` sometimes lands on stale coordinates once the
+   drawer body has reflowed (e.g. after a list state changed between reads). Re-`find`/`read_page`
+   immediately before a click resolved it every time it came up.
+
+### Live proofs (Admin, real `/login`, per W5)
+
+- **Link a product and set it preferred**: created supplier `مورد KPROOF-M2`, linked it to `منتج
+  KPROOF-M1` (`POST /api/supplier-products -> 201`), set preferred (`PUT .../preferred -> 204`) —
+  confirmed both in the drawer and on `/suppliers/catalogue`'s aggregated view (★ المفضّل shown
+  under the correct product group).
+- **Register a beneficiary**: created `مستفيد KPROOF-M2` (`BEN_0022`) — `POST -> 201`; edited its
+  contact info — `PUT -> 204`; toggled inactive then active — `PUT .../active -> 204` twice.
+- **Pause, resume, then cancel a need with a reason**: created a need for the new beneficiary
+  (`POST /api/needs -> 201`), paused it (`PUT .../pause -> 204`), resumed it
+  (`PUT .../resume -> 204`), cancelled it with reason "KPROOF test cancel reason"
+  (`PUT .../cancel -> 204`) — confirmed the cancelled row also appears correctly on the global
+  `/beneficiaries/needs` page (cross-beneficiary aggregation working).
+- **Beneficiary lookups**: created social status `حالة KPROOF-M2` — `POST -> 201`.
+- **Supplier edit**: edited contact person — `PUT -> 204`.
+
+### Route coverage
+
+| Endpoint | Called | Notes |
+|---|---|---|
+| `GET/POST/PUT /api/suppliers`, `PUT .../active` | ✅ except `.../active` | Create + edit tested; deactivate not independently re-clicked (same `setActive` pattern proven repeatedly in M1) |
+| `GET /api/suppliers/{id}/products` | ✅ | List row catalogue-count + drawer catalogue tab |
+| `GET /api/supplier-products/by-product/{id}`, `POST`, `DELETE`, `PUT .../preferred` | ✅ | Link, set-preferred tested live; unlink code-reviewed (same DELETE pattern as other unlink actions) |
+| `GET/POST/PUT /api/beneficiaries`, `PUT .../active` | ✅ | Create, edit, deactivate, reactivate all live-tested |
+| `GET /api/beneficiaries/{id}/needs`, `GET/POST/PUT /api/needs`, pause/resume/complete/cancel | ✅ except `complete` | Create/pause/resume/cancel live-tested; `complete` not independently re-clicked (identical no-body-PUT pattern to pause/resume) |
+| `GET/POST/PUT /api/social-statuses`, `/api/case-types` | ✅ social-statuses, case-types not re-tested | Same shared component/pattern for both; only social-statuses' create was live-clicked |
+
+### Gate
+
+- `ng lint`: clean.
+- `ng build --configuration production`: clean.
+- 375px sweep: all 5 new routes (`suppliers/list`, `suppliers/catalogue`, `beneficiaries/list`,
+  `beneficiaries/needs`, `beneficiaries/lookups`) measured `scrollWidth === clientWidth`. 1440px
+  screenshotted (`suppliers/list`); 1100px and 768px DOM-measured clean.
+- HR regression: `/employees`, `/leaves`, `/roles` all loaded cleanly (zero console errors) after
+  all of M2's changes.
+
+### KPROOF test data created this session
+
+`مورد KPROOF-M2` (supplier, Vendor), linked+preferred to `منتج KPROOF-M1`. `مستفيد KPROOF-M2`
+(`BEN_0022`, beneficiary), with one need (created, paused, resumed, then cancelled — reason "KPROOF
+test cancel reason"). `حالة KPROOF-M2` (social status). None deleted, per BR-007.
+
+### Blocked
+
+Nothing new. The distributions tab placeholder (beneficiary drawer) and the "issued in period"
+meter (Needs) aren't API gaps to fix — they're M3/M8 scope, already noted above and in each
+screen's own doc comment, not re-listed as a session blocker.
+
+### Commit
+
+`M2: Suppliers (list/drawer/catalogue) + Beneficiaries (list/drawer/needs/lookups)` on top of the M1
+commit. Not pushed.

@@ -1,0 +1,129 @@
+<ams-drawer [open]="supplierId() !== null" [title]="supplier()?.nameAr ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
+  @if (!supplier()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (supplier(); as d) {
+    @switch (activeTabId()) {
+      @case ('info') {
+        <div class="tab-info">
+          @if (!editingInfo()) {
+            <dl class="deflist">
+              <dt>النوع</dt>
+              <dd><ams-pill [variant]="supplierTypeVariant(d.supplierType)">{{ supplierTypeLabel(d.supplierType) }}</ams-pill></dd>
+              <dt>الاسم بالإنجليزية</dt>
+              <dd>{{ d.nameEn || '—' }}</dd>
+              <dt>الهاتف</dt>
+              <dd dir="ltr">{{ d.phone || '—' }}</dd>
+              <dt>البريد</dt>
+              <dd>{{ d.email || '—' }}</dd>
+              <dt>العنوان</dt>
+              <dd>{{ d.address || '—' }}</dd>
+              <dt>مسؤول التواصل</dt>
+              <dd>{{ d.contactPerson || '—' }}</dd>
+              <dt>الرقم الضريبي</dt>
+              <dd>{{ d.taxNumber || '—' }}</dd>
+              <dt>ملاحظات</dt>
+              <dd>{{ d.notes || '—' }}</dd>
+              <dt>الحالة</dt>
+              <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+            </dl>
+            <div class="form-actions">
+              @if (permissions.has(SuppliersPermissions.Suppliers.Update)) {
+                <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
+              }
+              @if (permissions.has(SuppliersPermissions.Suppliers.ChangeStatus)) {
+                <ams-button variant="ghost" size="sm" [disabled]="togglingActive()" (click)="toggleActive()">
+                  {{ d.isActive ? 'إيقاف' : 'تفعيل' }}
+                </ams-button>
+              }
+            </div>
+          } @else {
+            <div class="formgrid">
+              <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
+              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
+              <ams-field
+                label="النوع"
+                kind="select"
+                [options]="supplierTypeOptions"
+                [value]="infoForm().supplierType"
+                (valueChange)="updateInfoField('supplierType', $any($event))"
+              />
+              <ams-field label="الهاتف" [value]="infoForm().phone" (valueChange)="updateInfoField('phone', $any($event))" />
+              <ams-field label="البريد" [value]="infoForm().email" (valueChange)="updateInfoField('email', $any($event))" />
+              <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="updateInfoField('address', $any($event))" />
+              <ams-field label="مسؤول التواصل" [value]="infoForm().contactPerson" (valueChange)="updateInfoField('contactPerson', $any($event))" />
+              <ams-field label="الرقم الضريبي" [value]="infoForm().taxNumber" (valueChange)="updateInfoField('taxNumber', $any($event))" />
+              <ams-field label="ملاحظات" [value]="infoForm().notes" (valueChange)="updateInfoField('notes', $any($event))" />
+            </div>
+            @if (infoError(); as msg) {
+              <p class="inline-error">{{ msg }}</p>
+            }
+            <div class="form-actions">
+              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()">حفظ</ams-button>
+              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)">إلغاء</ams-button>
+            </div>
+          }
+        </div>
+      }
+
+      @case ('cat') {
+        <div class="tab-cat">
+          @if (catalogue.isLoading()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else {
+            <div class="rows">
+              @for (item of catalogue.value() ?? []; track item.id) {
+                <div class="row">
+                  <div>
+                    <b>{{ productName(item.productId) }}</b>
+                    <span class="meta">
+                      {{ item.supplierSku ? 'كود المورد ' + item.supplierSku + ' · ' : '' }}
+                      {{ item.lastKnownUnitValue !== null ? 'آخر قيمة ' + item.lastKnownUnitValue : '' }}
+                    </span>
+                  </div>
+                  <div class="end">
+                    @if (item.isPreferred) {
+                      <ams-pill variant="warning">★ المفضّل</ams-pill>
+                    } @else if (permissions.has(SuppliersPermissions.SupplierProducts.SetPreferred)) {
+                      <ams-button variant="ghost" size="sm" [disabled]="settingPreferredId() === item.id" (click)="setPreferred(item)">
+                        تعيين مفضّل
+                      </ams-button>
+                    }
+                    @if (permissions.has(SuppliersPermissions.SupplierProducts.Unlink)) {
+                      <ams-button variant="ghost" size="sm" [disabled]="unlinkingId() === item.id" (click)="unlink(item)">فك الربط</ams-button>
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <p class="empty-note">لا أصناف في الكتالوج.</p>
+              }
+            </div>
+
+            @if (permissions.has(SuppliersPermissions.SupplierProducts.Link)) {
+              @if (!showLinkForm()) {
+                <ams-button variant="secondary" size="sm" (click)="openLinkForm()">+ ربط صنف</ams-button>
+              } @else {
+                <div class="link-form">
+                  <ams-field
+                    label="الصنف"
+                    kind="select"
+                    [options]="productOptions()"
+                    [value]="linkProductId()"
+                    (valueChange)="linkProductId.set($any($event) ?? '')"
+                  />
+                  <ams-field label="كود المورد (اختياري)" [value]="linkSku()" (valueChange)="linkSku.set($any($event))" />
+                  <div class="form-actions">
+                    <ams-button variant="primary" size="sm" [disabled]="linking()" (click)="submitLink()">ربط</ams-button>
+                    <ams-button variant="ghost" size="sm" (click)="showLinkForm.set(false)">إلغاء</ams-button>
+                  </div>
+                </div>
+              }
+            }
+            @if (catalogueError(); as msg) {
+              <p class="inline-error">{{ msg }}</p>
+            }
+          }
+        </div>
+      }
+    }
+  }
+</ams-drawer>

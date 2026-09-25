@@ -141,15 +141,20 @@ export class ProductsListPage {
 
   protected async submitCreate(): Promise<void> {
     const f = this.createForm();
-    if (!f.nameAr.trim() || !f.categoryId || !f.unitOfMeasureId) {
+    // Falls back to the live options' first value, same reasoning as `SupplierDrawer.submitLink`'s
+    // own doc comment — `categoryId`/`unitOfMeasureId` are only seeded once, when the form opens,
+    // and `ReferenceStore` may still have been loading at that exact moment.
+    const categoryId = f.categoryId || this.categoryOptions()[0]?.value;
+    const unitOfMeasureId = f.unitOfMeasureId || this.unitOptions()[0]?.value;
+    if (!f.nameAr.trim() || !categoryId || !unitOfMeasureId) {
       this.createError.set('الاسم بالعربية والتصنيف والوحدة حقول مطلوبة.');
       return;
     }
     const command: CreateProductCommand = {
       nameAr: f.nameAr.trim(),
       nameEn: f.nameEn.trim() || null,
-      categoryId: f.categoryId,
-      unitOfMeasureId: f.unitOfMeasureId,
+      categoryId,
+      unitOfMeasureId,
       isBatchTracked: f.isBatchTracked,
       shelfLifeDays: f.shelfLifeDays,
       description: f.description.trim() || null,

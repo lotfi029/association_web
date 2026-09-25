@@ -1,0 +1,39 @@
+<div class="pagehead">
+  <div>
+    <h1>الاحتياجات</h1>
+    <p>الاحتياج = صنف + كمية لكل فترة. الصرف المرتبط به لا يتجاوز الاستحقاق إلا بسبب وصلاحية تجاوز.</p>
+    <p class="note">احتياج جديد يُضاف من تبويب «الاحتياجات» في ملف المستفيد نفسه.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  @if (beneficiaries.isLoading() || loadingNeeds()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا احتياجات." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+      <ng-template amsCellTemplate="status" let-row>
+        <div class="cell-actions">
+          @if (permissions.has(BeneficiariesPermissions.Needs.ChangeStatus)) {
+            @if (row.status === 'Active') {
+              <ams-button variant="ghost" size="sm" [disabled]="actionId() === row.id" (click)="pause(row)">إيقاف مؤقت</ams-button>
+              <ams-button variant="ghost" size="sm" [disabled]="actionId() === row.id" (click)="complete(row)">إكمال</ams-button>
+            } @else if (row.status === 'Paused') {
+              <ams-button variant="ghost" size="sm" [disabled]="actionId() === row.id" (click)="resume(row)">استئناف</ams-button>
+            }
+          }
+          @if (permissions.has(BeneficiariesPermissions.Needs.Cancel) && (row.status === 'Active' || row.status === 'Paused')) {
+            <ams-button variant="ghost" size="sm" [disabled]="actionId() === row.id" (click)="askCancel(row)">إلغاء</ams-button>
+          }
+          <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+        </div>
+      </ng-template>
+    </ams-table>
+  }
+  @if (actionError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-card>
+
+<ams-reason-dialog title="إلغاء احتياج" fieldLabel="سبب الإلغاء" confirmLabel="إلغاء الاحتياج" />

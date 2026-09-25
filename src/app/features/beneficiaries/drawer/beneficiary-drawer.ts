@@ -1,0 +1,314 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
+import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
+import type {
+  BeneficiarySummary,
+  CaseTypeSummary,
+  CreateNeedCommand,
+  NeedSummary,
+  SocialStatusSummary,
+  UpdateBeneficiaryRequest,
+} from '@data/beneficiaries/models/beneficiary.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { docStatusPill } from '@ui/status-flow/status-flow';
+
+const TABS: readonly DrawerTab[] = [
+  { id: 'info', label: 'البيانات' },
+  { id: 'needs', label: 'الاحتياجات' },
+  { id: 'dst', label: 'ما صُرف له' },
+];
+
+const FREQUENCY_LABELS: Record<string, string> = {
+  OneTime: 'مرة واحدة',
+  Weekly: 'أسبوعي',
+  Monthly: 'شهري',
+  Quarterly: 'ربع سنوي',
+};
+
+const FREQUENCY_OPTIONS: readonly FieldOption[] = Object.keys(FREQUENCY_LABELS).map((value) => ({
+  value,
+  label: FREQUENCY_LABELS[value],
+}));
+
+interface InfoFormModel {
+  fullNameAr: string;
+  fullNameEn: string;
+  nationalId: string;
+  phone: string;
+  socialStatusId: string;
+  caseTypeId: string;
+  householdSize: number | null;
+  address: string;
+  notes: string;
+}
+
+interface NeedFormModel {
+  productId: string;
+  requiredQuantity: number | null;
+  frequency: string;
+  startDate: string;
+  notes: string;
+}
+
+const EMPTY_NEED_FORM: NeedFormModel = { productId: '', requiredQuantity: null, frequency: 'Monthly', startDate: '', notes: '' };
+
+/** M2 — the beneficiary drawer (prototype `ben` kind), 3 tabs. "ما صُرف له" (distributions) needs
+ * `GET /api/inventory/distributions/by-beneficiary/{id}`, which doesn't exist until M3 — shown as a
+ * placeholder here rather than guessed at, per the plan's own stop rule (skip only the affected
+ * screen/tab, keep going). The needs tab's progress meter (issued vs entitlement) is not rendered —
+ * see `NeedSummary`'s own doc comment for why that data isn't available from this module. */
+@Component({
+  selector: 'app-beneficiary-drawer',
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog],
+  templateUrl: './beneficiary-drawer.html',
+  styleUrl: './beneficiary-drawer.scss',
+})
+export class BeneficiaryDrawer {
+  private readonly api = inject(BeneficiariesApiService);
+  private readonly needsApi = inject(NeedsApiService);
+  private readonly lookupsApi = inject(BeneficiaryLookupsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly BeneficiariesPermissions = BeneficiariesPermissions;
+  protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly frequencyOptions = FREQUENCY_OPTIONS;
+  protected readonly docStatusPill = docStatusPill;
+
+  readonly beneficiaryId = input.required<string | null>();
+  readonly beneficiary = input.required<BeneficiarySummary | null>();
+  readonly closed = output<void>();
+  readonly saved = output<void>();
+
+  protected readonly tabs = TABS;
+  protected readonly activeTabId = signal('info');
+
+  protected readonly socialStatuses = httpResource<readonly SocialStatusSummary[]>(() => '/api/social-statuses?includeInactive=true');
+  protected readonly caseTypes = httpResource<readonly CaseTypeSummary[]>(() => '/api/case-types?includeInactive=true');
+  protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() =>
+    (this.socialStatuses.value() ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
+  );
+  protected readonly caseTypeOptions = computed<readonly FieldOption[]>(() =>
+    (this.caseTypes.value() ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.nameAr })),
+  );
+  protected socialStatusName(id: string): string {
+    return this.socialStatuses.value()?.find((s) => s.id === id)?.nameAr ?? '—';
+  }
+  protected caseTypeName(id: string): string {
+    return this.caseTypes.value()?.find((c) => c.id === id)?.nameAr ?? '—';
+  }
+  protected frequencyLabel(frequency: string): string {
+    return FREQUENCY_LABELS[frequency] ?? frequency;
+  }
+  protected productName(productId: string): string {
+    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+  }
+
+  protected productOptions = computed<readonly FieldOption[]>(() =>
+    [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr })),
+  );
+
+  // ─── info tab ─────────────────────────────────────────────────────────────────────────────
+  protected readonly editingInfo = signal(false);
+  protected readonly infoForm = signal<InfoFormModel>({
+    fullNameAr: '',
+    fullNameEn: '',
+    nationalId: '',
+    phone: '',
+    socialStatusId: '',
+    caseTypeId: '',
+    householdSize: null,
+    address: '',
+    notes: '',
+  });
+  protected readonly savingInfo = signal(false);
+  protected readonly infoError = signal<string | null>(null);
+  protected readonly togglingActive = signal(false);
+
+  protected startEditInfo(): void {
+    const d = this.beneficiary();
+    if (!d) return;
+    this.infoForm.set({
+      fullNameAr: d.fullNameAr,
+      fullNameEn: d.fullNameEn ?? '',
+      nationalId: d.nationalId ?? '',
+      phone: d.phone ?? '',
+      socialStatusId: d.socialStatusId,
+      caseTypeId: d.caseTypeId,
+      householdSize: d.householdSize,
+      address: d.address ?? '',
+      notes: d.notes ?? '',
+    });
+    this.infoError.set(null);
+    this.editingInfo.set(true);
+  }
+
+  protected updateInfoField<K extends keyof InfoFormModel>(key: K, value: InfoFormModel[K]): void {
+    this.infoForm.set({ ...this.infoForm(), [key]: value });
+  }
+
+  protected async saveInfo(): Promise<void> {
+    const id = this.beneficiaryId();
+    if (!id) return;
+    const f = this.infoForm();
+    if (!f.fullNameAr.trim() || !f.socialStatusId || !f.caseTypeId) {
+      this.infoError.set('الاسم بالعربية والحالة الاجتماعية ونوع الحالة حقول مطلوبة.');
+      return;
+    }
+    const request: UpdateBeneficiaryRequest = {
+      fullNameAr: f.fullNameAr.trim(),
+      fullNameEn: f.fullNameEn.trim() || null,
+      nationalId: f.nationalId.trim() || null,
+      phone: f.phone.trim() || null,
+      socialStatusId: f.socialStatusId,
+      caseTypeId: f.caseTypeId,
+      householdSize: f.householdSize,
+      address: f.address.trim() || null,
+      notes: f.notes.trim() || null,
+    };
+    this.savingInfo.set(true);
+    this.infoError.set(null);
+    try {
+      await firstValueFrom(this.api.update(id, request));
+      this.toast.show('تم الحفظ.', 'success');
+      this.editingInfo.set(false);
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.infoError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingInfo.set(false);
+    }
+  }
+
+  protected async toggleActive(): Promise<void> {
+    const id = this.beneficiaryId();
+    const d = this.beneficiary();
+    if (!id || !d) return;
+    this.togglingActive.set(true);
+    try {
+      await firstValueFrom(this.api.setActive(id, !d.isActive));
+      this.toast.show(d.isActive ? 'تم إيقاف المستفيد.' : 'تم تفعيل المستفيد.', 'success');
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.togglingActive.set(false);
+    }
+  }
+
+  // ─── needs tab ────────────────────────────────────────────────────────────────────────────
+  protected readonly needs = httpResource<readonly NeedSummary[]>(() => {
+    const id = this.beneficiaryId();
+    return id && this.activeTabId() === 'needs' ? `/api/beneficiaries/${id}/needs` : undefined;
+  });
+
+  protected readonly showNeedForm = signal(false);
+  protected readonly needForm = signal<NeedFormModel>(EMPTY_NEED_FORM);
+  protected readonly creatingNeed = signal(false);
+  protected readonly needError = signal<string | null>(null);
+
+  protected openNeedForm(): void {
+    this.needForm.set({ ...EMPTY_NEED_FORM, productId: this.productOptions()[0]?.value ?? '', startDate: todayIso() });
+    this.needError.set(null);
+    this.showNeedForm.set(true);
+  }
+
+  protected updateNeedField<K extends keyof NeedFormModel>(key: K, value: NeedFormModel[K]): void {
+    this.needForm.set({ ...this.needForm(), [key]: value });
+  }
+
+  protected async submitNeed(): Promise<void> {
+    const beneficiaryId = this.beneficiaryId();
+    const f = this.needForm();
+    // Falls back to the live options' first value — same reasoning as `SupplierDrawer.submitLink`'s
+    // own doc comment (`productId` is only seeded once, when the form opens, and `ReferenceStore`
+    // may still have been loading at that exact moment).
+    const productId = f.productId || this.productOptions()[0]?.value;
+    if (!beneficiaryId || !productId || !f.requiredQuantity || !f.startDate) {
+      this.needError.set('الصنف والكمية وتاريخ البداية حقول مطلوبة.');
+      return;
+    }
+    const command: CreateNeedCommand = {
+      beneficiaryId,
+      productId,
+      requiredQuantity: f.requiredQuantity,
+      frequency: f.frequency,
+      startDate: f.startDate,
+      notes: f.notes.trim() || null,
+    };
+    this.creatingNeed.set(true);
+    this.needError.set(null);
+    try {
+      await firstValueFrom(this.needsApi.create(command));
+      this.toast.show('تم إنشاء الاحتياج.', 'success');
+      this.showNeedForm.set(false);
+      this.needs.reload();
+    } catch (error: unknown) {
+      this.needError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.creatingNeed.set(false);
+    }
+  }
+
+  protected readonly needActionId = signal<string | null>(null);
+  protected readonly needActionError = signal<string | null>(null);
+  protected readonly cancelDialog = viewChild.required(AmsReasonDialog);
+  private pendingCancelNeedId: string | null = null;
+
+  protected async pauseNeed(need: NeedSummary): Promise<void> {
+    await this.runNeedAction(need.id, () => this.needsApi.pause(need.id));
+  }
+
+  protected async resumeNeed(need: NeedSummary): Promise<void> {
+    await this.runNeedAction(need.id, () => this.needsApi.resume(need.id));
+  }
+
+  protected async completeNeed(need: NeedSummary): Promise<void> {
+    await this.runNeedAction(need.id, () => this.needsApi.complete(need.id));
+  }
+
+  protected askCancelNeed(need: NeedSummary): void {
+    this.pendingCancelNeedId = need.id;
+    this.cancelDialog().request().then((reason) => {
+      if (reason === null || !this.pendingCancelNeedId) return;
+      const id = this.pendingCancelNeedId;
+      this.runNeedAction(id, () => this.needsApi.cancel(id, reason));
+    });
+  }
+
+  private async runNeedAction(id: string, action: () => ReturnType<NeedsApiService['pause']>): Promise<void> {
+    this.needActionId.set(id);
+    this.needActionError.set(null);
+    try {
+      await firstValueFrom(action());
+      this.needs.reload();
+    } catch (error: unknown) {
+      this.needActionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.needActionId.set(null);
+    }
+  }
+
+  protected onClose(): void {
+    this.activeTabId.set('info');
+    this.editingInfo.set(false);
+    this.showNeedForm.set(false);
+    this.closed.emit();
+  }
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}

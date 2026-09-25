@@ -1,0 +1,80 @@
+<div class="pagehead">
+  <div>
+    <h1>المستفيدون</h1>
+    <p>الرقم يُولَّد تلقائيًا (BEN_xxxx). البحث بالاسم أو الرقم أو الرقم القومي.</p>
+  </div>
+  @if (permissions.has(BeneficiariesPermissions.Beneficiaries.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
+        {{ showCreateForm() ? 'إغلاق' : 'تسجيل مستفيد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="تسجيل مستفيد">
+    <div class="formgrid">
+      <ams-field label="الاسم بالعربية" [value]="createForm().fullNameAr" (valueChange)="updateCreateField('fullNameAr', $any($event))" />
+      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().fullNameEn" (valueChange)="updateCreateField('fullNameEn', $any($event))" />
+      <ams-field label="الرقم القومي (اختياري)" [value]="createForm().nationalId" (valueChange)="updateCreateField('nationalId', $any($event))" />
+      <ams-field label="الهاتف (اختياري)" [value]="createForm().phone" (valueChange)="updateCreateField('phone', $any($event))" />
+      <ams-field
+        label="الحالة الاجتماعية"
+        kind="select"
+        [options]="socialStatusOptions()"
+        [value]="createForm().socialStatusId"
+        (valueChange)="updateCreateField('socialStatusId', $any($event) ?? '')"
+      />
+      <ams-field
+        label="نوع الحالة"
+        kind="select"
+        [options]="caseTypeOptions()"
+        [value]="createForm().caseTypeId"
+        (valueChange)="updateCreateField('caseTypeId', $any($event) ?? '')"
+      />
+      <ams-field
+        label="أفراد الأسرة (اختياري)"
+        kind="number"
+        [value]="createForm().householdSize"
+        (valueChange)="updateCreateField('householdSize', $any($event))"
+      />
+      <ams-field label="العنوان (اختياري)" [value]="createForm().address" (valueChange)="updateCreateField('address', $any($event))" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <div class="toolbar">
+    <input
+      class="ams-field searchbox"
+      placeholder="بحث…"
+      [value]="searchText()"
+      (input)="searchText.set($any($event.target).value)"
+    />
+    <label class="checkbox-row">
+      <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+      عرض غير النشطين
+    </label>
+  </div>
+  @if (beneficiaries.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا نتائج." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="isActive" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-beneficiary-drawer [beneficiaryId]="drawer.id()" [beneficiary]="openBeneficiary()" (closed)="drawer.close()" (saved)="onBeneficiarySaved()" />

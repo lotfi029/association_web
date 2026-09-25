@@ -1,0 +1,66 @@
+.ams-lines-editor {
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  overflow: hidden;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th {
+    text-align: start;
+    padding: var(--s2) var(--s3);
+    background: var(--subsurface);
+    color: var(--text-2);
+    font-weight: 500;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: var(--s2) var(--s3);
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  .num {
+    text-align: end;
+  }
+}
+
+.ams-lines-editor__qtycol {
+  width: 120px;
+}
+
+.ams-lines-editor__actioncol {
+  width: 44px;
+}
+
+.ams-lines-editor__qty {
+  width: 100%;
+  height: 32px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-input);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0 var(--s2);
+  font: inherit;
+  text-align: end;
+}
+
+.ams-lines-editor__empty {
+  text-align: center;
+  color: var(--text-3);
+  padding: var(--s5);
+}
+
+.ams-lines-editor__footer {
+  padding: var(--s3);
+  border-top: 1px solid var(--border);
+  background: var(--subsurface);
+}

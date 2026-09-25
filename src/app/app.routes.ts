@@ -1,11 +1,43 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { TokenStore } from '@core/auth/token-store';
 import { authGuard } from '@core/permissions/permission.guard';
+import { PermissionService } from '@core/permissions/permission.service';
+import { NAV_MODULES } from '@layout/nav.config';
 import { Shell } from '@layout/shell/shell';
 
 // auth.routes.ts owns /login, /change-password, /not-authorized directly (mounted at '', not
 // wrapped in a path segment). Everything else sits under one Shell-wrapped parent, guarded once
 // by authGuard rather than repeated per feature; each feature still lazy-loads its own chunk via
 // loadChildren (G1's rule), just nested under the shell instead of standalone.
+
+/**
+ * M0. The root redirect target — "the first module the user can see" (plan §3.3), mirroring the
+ * prototype's own `firstView(m)`: walk `NAV_MODULES` in order, return the first item whose
+ * permission the caller holds. No longer hardcoded to `'employees'` — a Cook or Storekeeper who
+ * holds no HR permission at all now lands on their own first Kitchen/Inventory screen instead of
+ * bouncing through a 403 on `/employees`.
+ *
+ * An unauthenticated visitor holds no permissions at all, so the loop below falls through to
+ * `/not-authorized`'s sibling fallback of `'/employees'` — any real path under the Shell's own
+ * `canMatch: [authGuard]` works equally here, since `authGuard` immediately redirects an
+ * unauthenticated request on to `/login` regardless of which guarded path triggered it.
+ */
+function rootRedirectTarget(): string {
+  const tokenStore = inject(TokenStore);
+  if (!tokenStore.isAuthenticated()) return '/employees';
+
+  const permissionService = inject(PermissionService);
+  for (const module of NAV_MODULES) {
+    for (const section of module.sections) {
+      for (const item of section.items) {
+        if (permissionService.has(item.permission)) return item.path;
+      }
+    }
+  }
+  return '/not-authorized';
+}
+
 export const routes: Routes = [
   // Exact-root redirect, `pathMatch: 'full'`, listed first and separately from the routes below.
   // Without this, the exact empty URL ('/') never resolves: route below (path:'', loadChildren
@@ -19,7 +51,7 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    redirectTo: 'employees',
+    redirectTo: () => rootRedirectTarget(),
   },
   {
     path: '',
@@ -62,10 +94,28 @@ export const routes: Routes = [
         path: 'settings',
         loadChildren: () => import('@features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
       },
+      // M0 — the four new module route trees, placeholder leaves only (see each *.routes.ts for
+      // which future session builds its real screen). Same Shell, same authGuard as HR above.
+      {
+        path: 'inventory',
+        loadChildren: () => import('@features/inventory/inventory.routes').then((m) => m.INVENTORY_ROUTES),
+      },
+      {
+        path: 'suppliers',
+        loadChildren: () => import('@features/suppliers/suppliers.routes').then((m) => m.SUPPLIERS_ROUTES),
+      },
+      {
+        path: 'beneficiaries',
+        loadChildren: () => import('@features/beneficiaries/beneficiaries.routes').then((m) => m.BENEFICIARIES_ROUTES),
+      },
+      {
+        path: 'kitchen',
+        loadChildren: () => import('@features/kitchen/kitchen.routes').then((m) => m.KITCHEN_ROUTES),
+      },
     ],
   },
   {
     path: '**',
-    redirectTo: 'employees',
+    redirectTo: () => rootRedirectTarget(),
   },
 ];

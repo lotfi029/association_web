@@ -1,0 +1,400 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom, of, type Observable } from 'rxjs';
+import { PermissionService } from '@core/permissions/permission.service';
+import {
+  BeneficiariesPermissions,
+  InventoryPermissions,
+  KitchenPermissions,
+  SuppliersPermissions,
+} from '@core/permissions/permissions';
+import type {
+  BeneficiarySummary,
+  CategorySummary,
+  KitchenSummary,
+  MealSummary,
+  ProductSummary,
+  SupplierSummary,
+  UnitOfMeasureSummary,
+  WarehouseSummary,
+} from './models/master-data.model';
+import type { BeneficiaryLookupItem, EmployeeLookupItem, ProductLookupItem, WarehouseLookupItem } from './models/reference.model';
+import { MasterDataApiService } from './services/master-data-api.service';
+import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
+
+/** The cross-module normalized shape every consumer reads, regardless of which HTTP source fed
+ * it (a product looks the same to an `ams-entity-picker` whether it came from
+ * `/api/inventory/products` or `/api/kitchen/lookups/products`). */
+export interface ReferenceProduct {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly unitNameAr: string;
+  readonly allowsFractions: boolean;
+  readonly isActive: boolean;
+}
+
+export interface ReferenceWarehouse {
+  readonly id: string;
+  readonly code: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
+}
+
+export interface ReferenceKitchen {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
+}
+
+export interface ReferenceBeneficiary {
+  readonly id: string;
+  readonly number: string;
+  readonly fullNameAr: string;
+  readonly isActive: boolean;
+}
+
+export interface ReferenceEmployee {
+  readonly id: string;
+  readonly employeeNumber: string;
+  readonly fullNameAr: string;
+  readonly isActive: boolean;
+}
+
+/** A load-once, index-by-id cache for a small master list — the branch of each entity's source
+ * used when the caller holds that entity's own real `*.View` permission. `ensureLoaded()` is
+ * idempotent and safe to call from a template/computed; `invalidate()` is the hook every future
+ * master-data write (M1+) calls so the next read is fresh. */
+class WholeListCache<TRaw, TNormalized> {
+  private readonly _rows = signal<readonly TRaw[] | null>(null);
+  private inFlight: Promise<void> | null = null;
+
+  constructor(
+    private readonly load: () => Observable<readonly TRaw[]>,
+    private readonly idOf: (row: TRaw) => string,
+    private readonly normalize: (row: TRaw) => TNormalized,
+  ) {}
+
+  readonly byId = computed<ReadonlyMap<string, TNormalized>>(() => {
+    const rows = this._rows();
+    if (!rows) return new Map();
+    return new Map(rows.map((row) => [this.idOf(row), this.normalize(row)]));
+  });
+
+  readonly raw = computed(() => this._rows() ?? []);
+
+  ensureLoaded(): void {
+    if (this._rows() !== null || this.inFlight) return;
+    this.inFlight = firstValueFrom(this.load())
+      .then((rows) => this._rows.set(rows))
+      .catch(() => this._rows.set([]))
+      .finally(() => {
+        this.inFlight = null;
+      });
+  }
+
+  invalidate(): void {
+    this._rows.set(null);
+    this.inFlight = null;
+  }
+}
+
+/** A debounced (~50ms), id-batching resolve cache — for entities addressed by id across many
+ * documents (an issue's `IssuedByEmployeeId`, a distribution line's `ProductId`) where fetching
+ * the whole list up front would be wasteful or impossible (no whole-list route the caller is
+ * allowed to call). Multiple `request(ids)` calls issued within the debounce window merge into one
+ * HTTP call, per the M0 brief's own "50 ms batch `resolve*(ids)` loader" requirement. */
+class BatchIdCache<TRaw, TNormalized> {
+  private readonly _resolved = signal<ReadonlyMap<string, TNormalized>>(new Map());
+  private readonly pending = new Set<string>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly fetchByIds: (ids: readonly string[]) => Observable<readonly TRaw[]>,
+    private readonly idOf: (row: TRaw) => string,
+    private readonly normalize: (row: TRaw) => TNormalized,
+    private readonly debounceMs = 50,
+  ) {}
+
+  readonly resolved = this._resolved.asReadonly();
+
+  /** Schedules `ids` for resolution; ids already resolved or already pending are skipped. Safe to
+   * call repeatedly (e.g. once per rendered row) — it only ever grows the pending set until the
+   * debounce timer flushes it. */
+  request(ids: readonly string[]): void {
+    const known = this._resolved();
+    let changed = false;
+    for (const id of ids) {
+      if (!id || known.has(id) || this.pending.has(id)) continue;
+      this.pending.add(id);
+      changed = true;
+    }
+    if (!changed) return;
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), this.debounceMs);
+  }
+
+  private flush(): void {
+    this.timer = null;
+    const ids = [...this.pending];
+    this.pending.clear();
+    if (ids.length === 0) return;
+    firstValueFrom(this.fetchByIds(ids))
+      .then((rows) => {
+        this._resolved.update((current) => {
+          const next = new Map(current);
+          for (const row of rows) next.set(this.idOf(row), this.normalize(row));
+          return next;
+        });
+      })
+      .catch(() => {
+        // Leave the ids unresolved — the caller falls back to showing the raw id. Not fatal.
+      });
+  }
+
+  invalidate(): void {
+    this._resolved.set(new Map());
+    this.pending.clear();
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+}
+
+/**
+ * M0. Signal caches for the reference data every module screen needs to resolve an id into a
+ * display name — products, units, categories, warehouses, kitchens, meals, suppliers,
+ * beneficiaries and employee names — each picking its HTTP source by the current user's own
+ * permissions (`docs/WEB-MODULES-PLAN.md` §3.1): a user with the entity's real `*.View` permission
+ * reads the full master list; a Kitchen-only user (no Inventory/HR permissions at all) falls back
+ * to the narrower B1 lookup endpoints built for exactly that gap (plan §2, gap G1/G2).
+ *
+ * No module screen calls into this yet — HR/Identity is untouched, and Inventory/Suppliers/
+ * Beneficiaries/Kitchen screens don't exist until M1-M8 — so every cache here is mechanism only,
+ * proven by construction (verbatim endpoint sources, real permission strings) rather than by a
+ * live consumer. `invalidateAll()` exists for the same reason: the hook M1's first product-write
+ * screen calls, not exercised by anything in M0 itself.
+ */
+@Injectable({ providedIn: 'root' })
+export class ReferenceStore {
+  private readonly permissions = inject(PermissionService);
+  private readonly masterData = inject(MasterDataApiService);
+  private readonly lookups = inject(ReferenceLookupsApiService);
+
+  // ─── Categories / units — single source (Inventory.*.View); no Kitchen-side lookup exists for
+  // either, so a Kitchen-only caller simply gets an empty cache (nothing in M0 needs them yet). ──
+
+  private readonly categoriesCache = new WholeListCache<CategorySummary, CategorySummary>(
+    () => (this.permissions.has(InventoryPermissions.Categories.View) ? this.masterData.categories() : emptyOf<CategorySummary>()),
+    (row) => row.id,
+    (row) => row,
+  );
+
+  private readonly unitsCache = new WholeListCache<UnitOfMeasureSummary, UnitOfMeasureSummary>(
+    () => (this.permissions.has(InventoryPermissions.Units.View) ? this.masterData.unitsOfMeasure() : emptyOf<UnitOfMeasureSummary>()),
+    (row) => row.id,
+    (row) => row,
+  );
+
+  private readonly warehousesWholeCache = new WholeListCache<WarehouseSummary, ReferenceWarehouse>(
+    () => (this.permissions.has(InventoryPermissions.Warehouses.View) ? this.masterData.warehouses() : emptyOf<WarehouseSummary>()),
+    (row) => row.id,
+    (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive }),
+  );
+
+  private readonly kitchenWarehousesBatch = new BatchIdCache<WarehouseLookupItem, ReferenceWarehouse>(
+    () => this.lookups.kitchenWarehouses(),
+    (row) => row.id,
+    (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive }),
+  );
+
+  private readonly kitchensWholeCache = new WholeListCache<KitchenSummary, ReferenceKitchen>(
+    () => (this.permissions.has(KitchenPermissions.Kitchens.View) ? this.masterData.kitchens() : emptyOf<KitchenSummary>()),
+    (row) => row.id,
+    (row) => ({ id: row.id, nameAr: row.nameAr, isActive: row.isActive }),
+  );
+
+  private readonly mealsCache = new WholeListCache<MealSummary, MealSummary>(
+    () => (this.permissions.has(KitchenPermissions.Meals.View) ? this.masterData.meals() : emptyOf<MealSummary>()),
+    (row) => row.id,
+    (row) => row,
+  );
+
+  private readonly suppliersCache = new WholeListCache<SupplierSummary, SupplierSummary>(
+    () => (this.permissions.has(SuppliersPermissions.Suppliers.View) ? this.masterData.suppliers() : emptyOf<SupplierSummary>()),
+    (row) => row.id,
+    (row) => row,
+  );
+
+  // ─── Products / beneficiaries / employees — two sources apiece, picked by permission. ─────────
+
+  private readonly productsWholeCache = new WholeListCache<ProductSummary, ProductSummary>(
+    () => (this.permissions.has(InventoryPermissions.Products.View) ? this.masterData.products() : emptyOf<ProductSummary>()),
+    (row) => row.id,
+    (row) => row,
+  );
+
+  private readonly kitchenProductsBatch = new BatchIdCache<ProductLookupItem, ReferenceProduct>(
+    (ids) => this.lookups.kitchenProducts({ ids }),
+    (row) => row.id,
+    (row) => ({ id: row.id, nameAr: row.nameAr, unitNameAr: row.unitNameAr, allowsFractions: row.allowsFractions, isActive: row.isActive }),
+  );
+
+  private readonly beneficiariesWholeCache = new WholeListCache<BeneficiarySummary, ReferenceBeneficiary>(
+    () =>
+      this.permissions.has(BeneficiariesPermissions.Beneficiaries.View)
+        ? this.masterData.beneficiaries()
+        : emptyOf<BeneficiarySummary>(),
+    (row) => row.id,
+    (row) => ({ id: row.id, number: row.beneficiaryNumber, fullNameAr: row.fullNameAr, isActive: row.isActive }),
+  );
+
+  private readonly kitchenBeneficiariesBatch = new BatchIdCache<BeneficiaryLookupItem, ReferenceBeneficiary>(
+    (ids) => this.lookups.kitchenBeneficiaries({ ids }),
+    (row) => row.id,
+    (row) => ({ id: row.id, number: row.number, fullNameAr: row.fullNameAr, isActive: row.isActive }),
+  );
+
+  /** Employee-name resolution has no "whole list" branch at all (`GET /api/employees` is paged
+   * and gated on `HR.Employees.View`, which most Inventory/Kitchen roles never hold — B1's whole
+   * reason for existing, per plan gap G2). Both branches here are batch lookups; which one fires
+   * depends on which permission the caller holds. */
+  private readonly inventoryEmployeeNamesBatch = new BatchIdCache<EmployeeLookupItem, ReferenceEmployee>(
+    (ids) => this.lookups.inventoryEmployeeNames(ids),
+    (row) => row.id,
+    normalizeEmployee,
+  );
+
+  private readonly kitchenEmployeeNamesBatch = new BatchIdCache<EmployeeLookupItem, ReferenceEmployee>(
+    (ids) => this.lookups.kitchenEmployeeNames(ids),
+    (row) => row.id,
+    normalizeEmployee,
+  );
+
+  // ─── Public reactive reads ──────────────────────────────────────────────────────────────────
+
+  readonly categories = computed(() => {
+    this.categoriesCache.ensureLoaded();
+    return this.categoriesCache.byId();
+  });
+
+  readonly units = computed(() => {
+    this.unitsCache.ensureLoaded();
+    return this.unitsCache.byId();
+  });
+
+  readonly meals = computed(() => {
+    this.mealsCache.ensureLoaded();
+    return this.mealsCache.byId();
+  });
+
+  readonly suppliers = computed(() => {
+    this.suppliersCache.ensureLoaded();
+    return this.suppliersCache.byId();
+  });
+
+  /** Merges the Inventory whole-list branch (if the caller holds `Inventory.Warehouses.View`)
+   * with whatever the Kitchen batch branch has resolved so far — a caller with neither
+   * permission simply resolves nothing, which is correct (nobody without one of those two
+   * permissions has any business identifying a warehouse by id). */
+  readonly warehouses = computed<ReadonlyMap<string, ReferenceWarehouse>>(() => {
+    if (this.permissions.has(InventoryPermissions.Warehouses.View)) {
+      this.warehousesWholeCache.ensureLoaded();
+      return this.warehousesWholeCache.byId();
+    }
+    return this.kitchenWarehousesBatch.resolved();
+  });
+
+  readonly kitchens = computed(() => {
+    this.kitchensWholeCache.ensureLoaded();
+    return this.kitchensWholeCache.byId();
+  });
+
+  readonly products = computed<ReadonlyMap<string, ReferenceProduct>>(() => {
+    if (this.permissions.has(InventoryPermissions.Products.View)) {
+      this.productsWholeCache.ensureLoaded();
+      this.unitsCache.ensureLoaded();
+      const units = this.unitsCache.byId();
+      const normalized = new Map<string, ReferenceProduct>();
+      for (const row of this.productsWholeCache.raw()) {
+        const unit = units.get(row.unitOfMeasureId);
+        normalized.set(row.id, {
+          id: row.id,
+          nameAr: row.nameAr,
+          unitNameAr: unit?.nameAr ?? '',
+          allowsFractions: unit?.allowsFractions ?? false,
+          isActive: row.isActive,
+        });
+      }
+      return normalized;
+    }
+    return this.kitchenProductsBatch.resolved();
+  });
+
+  readonly beneficiaries = computed<ReadonlyMap<string, ReferenceBeneficiary>>(() => {
+    if (this.permissions.has(BeneficiariesPermissions.Beneficiaries.View)) {
+      this.beneficiariesWholeCache.ensureLoaded();
+      return this.beneficiariesWholeCache.byId();
+    }
+    return this.kitchenBeneficiariesBatch.resolved();
+  });
+
+  /** Employee id -> name, merged across whichever of the two batch lookups this caller can use.
+   * A caller with neither `Inventory.Warehouses.View` nor `Kitchen.Kitchens.View` (e.g. plain HR)
+   * resolves nothing here — HR already has its own employee list and drawer, unaffected by M0. */
+  readonly employeeNames = computed<ReadonlyMap<string, ReferenceEmployee>>(() => {
+    const merged = new Map<string, ReferenceEmployee>();
+    for (const [id, row] of this.inventoryEmployeeNamesBatch.resolved()) merged.set(id, row);
+    for (const [id, row] of this.kitchenEmployeeNamesBatch.resolved()) merged.set(id, row);
+    return merged;
+  });
+
+  // ─── resolve*(ids) batch loaders — schedule a debounced fetch; read the result back off the
+  // matching signal above once it lands. ─────────────────────────────────────────────────────
+
+  resolveProducts(ids: readonly string[]): void {
+    if (!this.permissions.has(InventoryPermissions.Products.View)) this.kitchenProductsBatch.request(ids);
+  }
+
+  resolveBeneficiaries(ids: readonly string[]): void {
+    if (!this.permissions.has(BeneficiariesPermissions.Beneficiaries.View)) this.kitchenBeneficiariesBatch.request(ids);
+  }
+
+  resolveWarehouses(ids: readonly string[]): void {
+    if (!this.permissions.has(InventoryPermissions.Warehouses.View)) this.kitchenWarehousesBatch.request(ids);
+  }
+
+  resolveEmployeeNames(ids: readonly string[]): void {
+    if (this.permissions.has(InventoryPermissions.Warehouses.View)) {
+      this.inventoryEmployeeNamesBatch.request(ids);
+    } else if (this.permissions.has(KitchenPermissions.Kitchens.View)) {
+      this.kitchenEmployeeNamesBatch.request(ids);
+    }
+  }
+
+  /** The hook every future master-data write (M1+) calls after a confirmed create/update/status
+   * change, so the next read reflects it rather than serving a stale cached list. Not called by
+   * anything in M0 — there are no master-data writes yet. */
+  invalidateAll(): void {
+    this.categoriesCache.invalidate();
+    this.unitsCache.invalidate();
+    this.warehousesWholeCache.invalidate();
+    this.kitchenWarehousesBatch.invalidate();
+    this.kitchensWholeCache.invalidate();
+    this.mealsCache.invalidate();
+    this.suppliersCache.invalidate();
+    this.productsWholeCache.invalidate();
+    this.kitchenProductsBatch.invalidate();
+    this.beneficiariesWholeCache.invalidate();
+    this.kitchenBeneficiariesBatch.invalidate();
+    this.inventoryEmployeeNamesBatch.invalidate();
+    this.kitchenEmployeeNamesBatch.invalidate();
+  }
+}
+
+function normalizeEmployee(row: EmployeeLookupItem): ReferenceEmployee {
+  return { id: row.id, employeeNumber: row.employeeNumber, fullNameAr: row.fullNameAr, isActive: row.isActive };
+}
+
+/** A caller with neither branch's permission gets a cache that resolves to nothing, rather than
+ * an HTTP call that would 403. */
+function emptyOf<T>(): Observable<readonly T[]> {
+  return of([] as readonly T[]);
+}

@@ -1,0 +1,71 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import type {
+  BeneficiarySummary,
+  CategorySummary,
+  KitchenSummary,
+  MealSummary,
+  ProductSummary,
+  SupplierSummary,
+  UnitOfMeasureSummary,
+  WarehouseSummary,
+} from '../models/master-data.model';
+
+/**
+ * M0. The already-live "whole list" endpoints `reference-store.ts` reads when the caller holds
+ * the entity's own real `*.View` permission (as opposed to a Kitchen-scoped B1 lookup). Routes and
+ * query parameters read verbatim from each module's own `*Endpoints.cs` `MapGet("/")` handler —
+ * confirmed against `accosiation_api`'s `master` branch (already merged past `kitchen`), not a
+ * guess: `/api/inventory/units-of-measure` in particular is NOT `/api/inventory/units` (the plan
+ * prose's own shorthand) — the real route has the longer segment.
+ */
+@Injectable({ providedIn: 'root' })
+export class MasterDataApiService {
+  private readonly http = inject(HttpClient);
+
+  /** `Inventory.Products.View`. */
+  products(includeInactive = false) {
+    return this.http.get<readonly ProductSummary[]>('/api/inventory/products', { params: { includeInactive } });
+  }
+
+  /** `Inventory.Categories.View`. */
+  categories(includeInactive = false) {
+    return this.http.get<readonly CategorySummary[]>('/api/inventory/categories', { params: { includeInactive } });
+  }
+
+  /** `Inventory.Units.View`. Route is `units-of-measure`, not `units`. */
+  unitsOfMeasure(includeInactive = false) {
+    return this.http.get<readonly UnitOfMeasureSummary[]>('/api/inventory/units-of-measure', {
+      params: { includeInactive },
+    });
+  }
+
+  /** `Inventory.Warehouses.View`. */
+  warehouses(includeInactive = false) {
+    return this.http.get<readonly WarehouseSummary[]>('/api/inventory/warehouses', { params: { includeInactive } });
+  }
+
+  /** `Kitchen.Kitchens.View`. */
+  kitchens(includeInactive = false) {
+    return this.http.get<readonly KitchenSummary[]>('/api/kitchens', { params: { includeInactive } });
+  }
+
+  /** `Kitchen.Meals.View`. */
+  meals(includeInactive = false) {
+    return this.http.get<readonly MealSummary[]>('/api/meals', { params: { includeInactive } });
+  }
+
+  /** `Inventory.Suppliers.View` (permission string kept its `Inventory.` prefix after
+   * split-sup-ben; the route itself moved to `/api/suppliers`). */
+  suppliers(includeInactive = false) {
+    return this.http.get<readonly SupplierSummary[]>('/api/suppliers', { params: { includeInactive } });
+  }
+
+  /** `Inventory.Beneficiaries.View` (same split-sup-ben carry-over as suppliers; route is
+   * `/api/beneficiaries`). */
+  beneficiaries(includeInactive = false, searchText?: string) {
+    const params: Record<string, string | boolean> = { includeInactive };
+    if (searchText) params['searchText'] = searchText;
+    return this.http.get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params });
+  }
+}

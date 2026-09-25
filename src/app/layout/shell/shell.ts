@@ -1,11 +1,14 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, firstValueFrom, map } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
-import { HrPermissions, IdentityPermissions, SettingsPermissions } from '@core/permissions/permissions';
+import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
+import { ScopeStore } from '@data/reference/scope.store';
+import { NAV_MODULES, NavModuleConfig } from '@layout/nav.config';
 import { AmsHeader } from '@ui/header/header';
-import { AmsSidebar, SidebarNavSection } from '@ui/sidebar/sidebar';
+import { AmsSidebar, SidebarModule, SidebarNavItem, SidebarNavSection } from '@ui/sidebar/sidebar';
 import { AmsToast } from '@ui/toast/toast';
 
 const COLLAPSE_KEY = 'ams.sidebar.collapsed';
@@ -13,9 +16,19 @@ const THEME_KEY = 'ams.theme';
 
 /**
  * The composed app shell (G4): sidebar (256px, 68px collapsed, state in `localStorage`), header
- * with breadcrumb + theme switch, `router-outlet` for the active feature. Sidebar sections are
- * filtered by permission here — no `HR.Leaves.View`, no leave section (G4's rule) — the
- * permission strings come from `core/permissions/permissions.ts`, never retyped.
+ * with breadcrumb + theme switch, `router-outlet` for the active feature.
+ *
+ * M0 rewrite: navigation now reads from `layout/nav.config.ts`'s `NAV_MODULES` (the prototype's
+ * own `MODS`, ported word-for-word) instead of a hardcoded HR-only flat list — a module button
+ * shows in the switcher only if at least one of its nav items passes `PermissionService.has()`
+ * (mirroring the prototype's own `modVisible`), and the active module's sections render exactly
+ * like the old hardcoded list used to, just sourced from config. `/`'s own redirect target moved to
+ * `app.routes.ts` (`rootRedirectTarget()`), which walks this same `NAV_MODULES` list.
+ *
+ * The header's two scope `<select>`s (warehouse under `/inventory`, kitchen under `/kitchen`) are
+ * the one place this component is allowed to import `data` (the ESLint carve-out is
+ * `layout -> data/reference` only) — everything else here stays presentational-plus-permission-
+ * filtering, same as before M0.
  */
 @Component({
   selector: 'app-shell',
@@ -25,12 +38,51 @@ const THEME_KEY = 'ams.theme';
       <ams-sidebar
         [collapsed]="collapsed()"
         [sections]="navSections()"
+        [modules]="visibleModules()"
+        [activeModuleId]="activeModuleId()"
         [userName]="permissionService.displayName()"
         [userRole]="primaryRole()"
         (collapseToggled)="toggleCollapse()"
+        (moduleSwitched)="onModuleSwitched($event)"
       />
       <div class="app-shell__main">
-        <ams-header [themeLabel]="theme() === 'dark' ? 'فاتح' : 'داكن'" (collapseToggled)="toggleCollapse()" (themeToggled)="toggleTheme()">
+        <ams-header
+          [moduleLabel]="activeModule().label"
+          [crumb]="activeItemLabel()"
+          [themeLabel]="theme() === 'dark' ? 'فاتح' : 'داكن'"
+          (collapseToggled)="toggleCollapse()"
+          (themeToggled)="toggleTheme()"
+        >
+          @if (showWarehouseScope()) {
+            <label amsHeaderScope class="app-shell__scope" for="app-shell-warehouse-scope">
+              المخزن
+              <select id="app-shell-warehouse-scope" (change)="onWarehouseScopeChange($event)">
+                @if (scopeStore.warehouseScope().hasAll) {
+                  <option value="all" [selected]="scopeStore.selectedWarehouseId() === null">كل المخازن</option>
+                }
+                @for (warehouse of scopeStore.warehouseScope().warehouses; track warehouse.id) {
+                  <option [value]="warehouse.id" [selected]="warehouse.id === scopeStore.selectedWarehouseId()">
+                    {{ warehouse.nameAr }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+          @if (showKitchenScope()) {
+            <label amsHeaderScope class="app-shell__scope" for="app-shell-kitchen-scope">
+              المطبخ
+              <select id="app-shell-kitchen-scope" (change)="onKitchenScopeChange($event)">
+                @if (scopeStore.kitchenScope().hasAll) {
+                  <option value="all" [selected]="scopeStore.selectedKitchenId() === null">كل المطابخ</option>
+                }
+                @for (kitchen of scopeStore.kitchenScope().kitchens; track kitchen.id) {
+                  <option [value]="kitchen.id" [selected]="kitchen.id === scopeStore.selectedKitchenId()">
+                    {{ kitchen.nameAr }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
           <button type="button" class="app-shell__signout" (click)="signOut()">تسجيل الخروج</button>
         </ams-header>
         <main class="app-shell__content">
@@ -44,6 +96,8 @@ const THEME_KEY = 'ams.theme';
 })
 export class Shell {
   protected readonly permissionService = inject(PermissionService);
+  protected readonly scopeStore = inject(ScopeStore);
+  private readonly navBadgeService = inject(NavBadgeService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -52,44 +106,110 @@ export class Shell {
 
   protected readonly primaryRole = computed(() => this.permissionService.roles()[0] ?? '');
 
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  private readonly visibleModuleConfigs = computed<readonly NavModuleConfig[]>(() =>
+    NAV_MODULES.filter((module) =>
+      module.sections.some((section) => section.items.some((item) => this.permissionService.has(item.permission))),
+    ),
+  );
+
+  protected readonly visibleModules = computed<readonly SidebarModule[]>(() =>
+    this.visibleModuleConfigs().map((module) => ({
+      id: module.id,
+      label: module.label,
+      shortLabel: module.shortLabel,
+      icon: module.icon,
+    })),
+  );
+
+  /** Which module owns the current URL, matched by the longest item-path prefix — falls back to
+   * the first visible module for a URL outside every module (`/design-system`). Mirrors the
+   * prototype's own `curMod()`, just derived from the real route instead of client-side state. */
+  protected readonly activeModuleId = computed(() => {
+    const match = this.matchNavItem();
+    return match?.moduleId ?? this.visibleModuleConfigs()[0]?.id ?? NAV_MODULES[0].id;
+  });
+
+  protected readonly activeModule = computed<NavModuleConfig>(
+    () => NAV_MODULES.find((module) => module.id === this.activeModuleId()) ?? NAV_MODULES[0],
+  );
+
+  protected readonly activeItemLabel = computed(() => this.matchNavItem()?.label ?? '');
+
   protected readonly navSections = computed<readonly SidebarNavSection[]>(() => {
-    const has = (p: string) => this.permissionService.has(p);
     const sections: SidebarNavSection[] = [];
-
-    const peopleItems = [];
-    if (has(HrPermissions.Employees.View)) {
-      peopleItems.push({ path: '/employees', label: 'الموظفون', icon: 'users' as const });
+    for (const section of this.activeModule().sections) {
+      const items: SidebarNavItem[] = [];
+      for (const item of section.items) {
+        if (!this.permissionService.has(item.permission)) continue;
+        const badge = item.badgeKey ? this.navBadgeService.count(item.badgeKey) : null;
+        items.push({ path: item.path, label: item.label, icon: item.icon, badge: badge ?? undefined });
+      }
+      if (items.length > 0) sections.push({ caption: section.caption, items });
     }
-    if (has(HrPermissions.Departments.View)) {
-      peopleItems.push({ path: '/departments', label: 'الأقسام', icon: 'building' as const });
-    }
-    if (has(HrPermissions.Leaves.View) || has(HrPermissions.Leaves.ViewOwn)) {
-      peopleItems.push({ path: '/leaves', label: 'الإجازات والأذونات', icon: 'calendar' as const });
-    }
-    if (peopleItems.length) sections.push({ caption: 'الأفراد', items: peopleItems });
-
-    const accessItems = [];
-    if (has(IdentityPermissions.Roles.View)) {
-      accessItems.push({ path: '/roles', label: 'الأدوار والصلاحيات', icon: 'shield' as const });
-    }
-    if (has(HrPermissions.Employees.AssignPermissions)) {
-      accessItems.push({ path: '/permissions', label: 'مصفوفة الصلاحيات', icon: 'key' as const });
-    }
-    if (accessItems.length) sections.push({ caption: 'الصلاحيات', items: accessItems });
-
-    const setupItems = [];
-    if (has(SettingsPermissions.View)) {
-      setupItems.push({ path: '/lookups', label: 'البيانات الأساسية', icon: 'list' as const });
-    }
-    // H6: /settings hosts password policy only (Identity.PasswordPolicy.View), a different gate
-    // than /lookups' Settings.View despite the shared "إعدادات"-shaped naming.
-    if (has(IdentityPermissions.PasswordPolicy.View)) {
-      setupItems.push({ path: '/settings', label: 'الإعدادات', icon: 'settings' as const });
-    }
-    if (setupItems.length) sections.push({ caption: 'الإعداد', items: setupItems });
-
     return sections;
   });
+
+  protected readonly showWarehouseScope = computed(() => this.currentUrl().startsWith('/inventory'));
+  protected readonly showKitchenScope = computed(() => this.currentUrl().startsWith('/kitchen'));
+
+  constructor() {
+    // `ensure*Loaded()` is idempotent (a no-op once loaded, until explicitly invalidated), so
+    // re-running this on every relevant signal change is cheap — it only actually fires the HTTP
+    // call the first time a scoped route becomes active in this session.
+    effect(() => {
+      if (this.showWarehouseScope()) this.scopeStore.ensureWarehouseScopeLoaded();
+      if (this.showKitchenScope()) this.scopeStore.ensureKitchenScopeLoaded();
+    });
+  }
+
+  /** The longest-matching nav item for the current URL, across every module (not just the active
+   * one) — used both to resolve which module is active and to label the breadcrumb. */
+  private matchNavItem(): { readonly moduleId: string; readonly label: string; readonly length: number } | null {
+    const url = this.currentUrl();
+    let best: { moduleId: string; label: string; length: number } | null = null;
+    for (const module of NAV_MODULES) {
+      for (const section of module.sections) {
+        for (const item of section.items) {
+          const matches = url === item.path || url.startsWith(`${item.path}/`) || url.startsWith(`${item.path}?`);
+          if (matches && (!best || item.path.length > best.length)) {
+            best = { moduleId: module.id, label: item.label, length: item.path.length };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  protected onModuleSwitched(moduleId: string): void {
+    const module = NAV_MODULES.find((candidate) => candidate.id === moduleId);
+    if (!module) return;
+    for (const section of module.sections) {
+      for (const item of section.items) {
+        if (this.permissionService.has(item.permission)) {
+          this.router.navigateByUrl(item.path);
+          return;
+        }
+      }
+    }
+  }
+
+  protected onWarehouseScopeChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.scopeStore.selectWarehouse(value === 'all' ? null : value);
+  }
+
+  protected onKitchenScopeChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.scopeStore.selectKitchen(value === 'all' ? null : value);
+  }
 
   protected toggleCollapse(): void {
     this.collapsed.update((value) => !value);

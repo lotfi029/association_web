@@ -1,0 +1,71 @@
+/**
+ * M0. Wire shapes for the 9 read-only reference endpoints added by the API's companion session
+ * ("B1", `accosiation_api` branch `web-support-b1`) — pinned contracts, read from
+ * `docs/WEB-MODULES-PLAN.md` §2 (B1) and confirmed against the endpoint list the M0 brief handed
+ * down. **Not yet re-verified against the branch's actual source** (`web-support-b1` did not
+ * exist in the sibling repo at the time this file was written — see PROGRESS.md's M0 entry for
+ * the exact poll history). Field casing follows this repo's own existing convention (camelCase —
+ * confirmed live against `EmployeeListItem`/`DepartmentSummary` etc. in
+ * `features/employees/models/employee.model.ts`, which the API serializes with a camelCase JSON
+ * policy despite its C# properties being PascalCase), not the PascalCase the brief's own prose
+ * used to describe the C# record shape. Re-confirm every field name here the first time a real
+ * `web-support-b1` response is captured.
+ */
+
+/** `EmployeeLookupItem` — the keeper/staff candidate pickers and the two employee-name
+ * resolution lookups all return this same shape. */
+export interface EmployeeLookupItem {
+  readonly id: string;
+  readonly employeeNumber: string;
+  readonly fullNameAr: string;
+  readonly isActive: boolean;
+}
+
+/** `ProductLookupItem` — `GET /api/kitchen/lookups/products`. */
+export interface ProductLookupItem {
+  readonly id: string;
+  readonly sku: string;
+  readonly nameAr: string;
+  readonly unitNameAr: string;
+  readonly allowsFractions: boolean;
+  readonly isActive: boolean;
+}
+
+/** `WarehouseLookupItem` — `GET /api/kitchen/lookups/warehouses`. */
+export interface WarehouseLookupItem {
+  readonly id: string;
+  readonly code: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
+}
+
+/** `BeneficiaryLookupItem` — `GET /api/kitchen/lookups/beneficiaries`. */
+export interface BeneficiaryLookupItem {
+  readonly id: string;
+  readonly number: string;
+  readonly fullNameAr: string;
+  readonly isActive: boolean;
+}
+
+/** `ScopeItem` — one row of `MyWarehouseScope.warehouses` / `MyKitchenScope.kitchens`. `code` is
+ * `null` for kitchen items (kitchens have no code, unlike warehouses). */
+export interface ScopeItem {
+  readonly id: string;
+  readonly code: string | null;
+  readonly nameAr: string;
+  readonly isActive: boolean;
+}
+
+/** `GET /api/inventory/warehouses/mine` — any authenticated caller. */
+export interface MyWarehouseScope {
+  readonly hasAll: boolean;
+  readonly canOperateAll: boolean;
+  readonly warehouses: readonly ScopeItem[];
+}
+
+/** `GET /api/kitchens/mine` — any authenticated caller. */
+export interface MyKitchenScope {
+  readonly hasAll: boolean;
+  readonly canOperateAll: boolean;
+  readonly kitchens: readonly ScopeItem[];
+}

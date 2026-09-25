@@ -73,6 +73,47 @@
     gap: var(--s1);
   }
 
+  // M0 — the module switcher, a grid of icon+short-label buttons above the active module's own
+  // nav sections (the prototype's own `.mods` row).
+  &__mods {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--s1);
+  }
+
+  &--collapsed &__mods {
+    grid-template-columns: 1fr;
+  }
+
+  &__mod {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: var(--r-btn);
+    padding: var(--s2) var(--s1);
+    color: var(--text-2);
+    font-size: 11px;
+    font-weight: 500;
+
+    &:hover {
+      background: var(--hover);
+      color: var(--text);
+    }
+
+    &--active {
+      background: var(--accent-bg);
+      color: var(--accent);
+      border-color: var(--accent-bd);
+    }
+  }
+
+  &--collapsed &__mod span {
+    display: none;
+  }
+
   &__cap {
     font-size: 11px;
     font-weight: 600;

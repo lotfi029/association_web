@@ -1,0 +1,83 @@
+.ams-file-drop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.ams-file-drop__zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s5);
+  border: 1px dashed var(--border-2);
+  border-radius: var(--r-card);
+  color: var(--text-2);
+  text-align: center;
+  cursor: pointer;
+  background: var(--subsurface);
+
+  &:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+}
+
+.ams-file-drop--drag .ams-file-drop__zone {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.ams-file-drop--disabled .ams-file-drop__zone {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ams-file-drop__hint {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.ams-file-drop__input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ams-file-drop__chosen {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-card);
+  background: var(--subsurface);
+  font-size: 13px;
+
+  span {
+    flex: 1;
+  }
+}
+
+.ams-file-drop__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-3);
+  border-radius: var(--r-btn);
+  padding: var(--s1);
+
+  &:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+
+.ams-file-drop__error {
+  font-size: 12px;
+  color: var(--danger);
+}

@@ -1,11 +1,24 @@
 /**
- * The 38 permission strings the API checks, mirrored symbol-for-symbol from the backend's
- * `HrPermissions` / `IdentityPermissions` / `SettingsPermissions` (Hr.Contracts, read verbatim,
- * not retyped from memory — see PROGRESS.md's G3 entry for the source read).
+ * The 153 permission strings the API checks (38 HR/Identity/Settings + 115 Inventory/Suppliers/
+ * Beneficiaries/Kitchen, added in M0), mirrored symbol-for-symbol from the backend's own
+ * `*Permissions` classes — read verbatim, never retyped from memory:
+ * - `HrPermissions`/`IdentityPermissions`/`SettingsPermissions`: `Hr.Contracts` (G3 entry).
+ * - `InventoryPermissions`: `Inventory.Contracts/InventoryPermissions.cs` (55 constants).
+ * - `SuppliersPermissions`: `Suppliers.Contracts/Suppliers/SuppliersPermissions.cs` (8 constants,
+ *   still declared with the `Inventory.` string prefix — split-sup-ben moved which C# class owns
+ *   the constant, never the shipped string itself).
+ * - `BeneficiariesPermissions`: `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs`
+ *   (9 constants, same `Inventory.`-prefixed carry-over).
+ * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (43 constants).
+ * `Settings.View`/`Settings.Update` are reused as-is by Inventory's and Beneficiaries' own
+ * `BorrowedSettingsPermissions` (contribution kinds, social statuses, case types) — the API's own
+ * "on loan" pattern for a small lookup with no dedicated permission group. They are not
+ * re-declared here a second time: `SettingsPermissions.View`/`.Update` already cover them, so the
+ * mirror stays at exactly 153 rather than 155.
  *
  * Two things worth writing where the next reader finds them:
  *
- * 1. This is UI convenience, not a security boundary. All 70 routes are enforced server-side
+ * 1. This is UI convenience, not a security boundary. Every route is enforced server-side
  *    (`RequirePermission` on every endpoint) — a user who edits this file, or forges a token
  *    claim, gains nothing; the API checks its own copy of these strings independently.
  * 2. Permission changes take up to 15 minutes to reach a live token. Role and permission-override
@@ -80,7 +93,238 @@ export const SettingsPermissions = {
   Update: 'Settings.Update',
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. */
+/**
+ * M0. Mirrored verbatim from `Inventory.Contracts/InventoryPermissions.cs` — 55 constants across
+ * 16 nested groups (`INVENTORY-Functional-Requirements-v1.md` §15's original 65 minus the ones
+ * split-sup-ben moved out to `SuppliersPermissions`/`BeneficiariesPermissions` below, plus
+ * `Warehouses.OperateAll`, a post-review addition with no FR precedent).
+ */
+export const InventoryPermissions = {
+  Products: {
+    View: 'Inventory.Products.View',
+    Create: 'Inventory.Products.Create',
+    Update: 'Inventory.Products.Update',
+    ChangeStatus: 'Inventory.Products.ChangeStatus',
+    SetStockLevel: 'Inventory.Products.SetStockLevel',
+  },
+  Categories: {
+    View: 'Inventory.Categories.View',
+    Create: 'Inventory.Categories.Create',
+    Update: 'Inventory.Categories.Update',
+  },
+  Units: {
+    View: 'Inventory.Units.View',
+    Create: 'Inventory.Units.Create',
+    Update: 'Inventory.Units.Update',
+  },
+  Warehouses: {
+    View: 'Inventory.Warehouses.View',
+    Create: 'Inventory.Warehouses.Create',
+    Update: 'Inventory.Warehouses.Update',
+    ChangeStatus: 'Inventory.Warehouses.ChangeStatus',
+    AssignKeeper: 'Inventory.Warehouses.AssignKeeper',
+    /** INV-FIX-1/H2/D2 — the cross-warehouse WRITE grant, `ImpliedBy` `Stock.ViewAllWarehouses`. */
+    OperateAll: 'Inventory.Warehouses.OperateAll',
+  },
+  Receipts: {
+    View: 'Inventory.Receipts.View',
+    Create: 'Inventory.Receipts.Create',
+    Update: 'Inventory.Receipts.Update',
+    Confirm: 'Inventory.Receipts.Confirm',
+    Cancel: 'Inventory.Receipts.Cancel',
+  },
+  Distributions: {
+    View: 'Inventory.Distributions.View',
+    Create: 'Inventory.Distributions.Create',
+    Update: 'Inventory.Distributions.Update',
+    Confirm: 'Inventory.Distributions.Confirm',
+    Cancel: 'Inventory.Distributions.Cancel',
+    OverrideEntitlement: 'Inventory.Distributions.OverrideEntitlement',
+    AttachProof: 'Inventory.Distributions.AttachProof',
+  },
+  Returns: {
+    View: 'Inventory.Returns.View',
+    Create: 'Inventory.Returns.Create',
+    Confirm: 'Inventory.Returns.Confirm',
+    Cancel: 'Inventory.Returns.Cancel',
+  },
+  Transfers: {
+    View: 'Inventory.Transfers.View',
+    Create: 'Inventory.Transfers.Create',
+    Dispatch: 'Inventory.Transfers.Dispatch',
+    Receive: 'Inventory.Transfers.Receive',
+    Cancel: 'Inventory.Transfers.Cancel',
+  },
+  Adjustments: {
+    View: 'Inventory.Adjustments.View',
+    Create: 'Inventory.Adjustments.Create',
+    Confirm: 'Inventory.Adjustments.Confirm',
+  },
+  Stock: {
+    View: 'Inventory.Stock.View',
+    /** The all-scope read passed to `ApplyWarehouseScope` (N2) — Inventory's analogue of HR's
+     * view-all permission in `ApplyScope`. */
+    ViewAllWarehouses: 'Inventory.Stock.ViewAllWarehouses',
+  },
+  Batches: {
+    View: 'Inventory.Batches.View',
+    OverrideAllocation: 'Inventory.Batches.OverrideAllocation',
+  },
+  Transactions: {
+    View: 'Inventory.Transactions.View',
+  },
+  /** Kitchen K1 (D-KIT-10) — issuing raw materials to a kitchen. Its own document type, not a
+   * warehouse transfer (the destination isn't a warehouse). */
+  KitchenIssues: {
+    View: 'Inventory.KitchenIssues.View',
+    Create: 'Inventory.KitchenIssues.Create',
+    Confirm: 'Inventory.KitchenIssues.Confirm',
+    Cancel: 'Inventory.KitchenIssues.Cancel',
+  },
+  /** K6b (D-KIT-17/18) — receiving raw materials a kitchen returned. */
+  KitchenReturns: {
+    View: 'Inventory.KitchenReturns.View',
+    Receive: 'Inventory.KitchenReturns.Receive',
+  },
+  Reports: {
+    View: 'Inventory.Reports.View',
+    Export: 'Inventory.Reports.Export',
+  },
+  Dashboard: {
+    View: 'Inventory.Dashboard.View',
+  },
+} as const;
+
+/**
+ * M0. Mirrored verbatim from `Suppliers.Contracts/Suppliers/SuppliersPermissions.cs` — 8
+ * constants. split-sup-ben Phase 2 moved these two nested classes out of `InventoryPermissions`
+ * into their own module; the strings themselves are unchanged, still prefixed `Inventory.`.
+ */
+export const SuppliersPermissions = {
+  Suppliers: {
+    View: 'Inventory.Suppliers.View',
+    Create: 'Inventory.Suppliers.Create',
+    Update: 'Inventory.Suppliers.Update',
+    ChangeStatus: 'Inventory.Suppliers.ChangeStatus',
+  },
+  SupplierProducts: {
+    View: 'Inventory.SupplierProducts.View',
+    Link: 'Inventory.SupplierProducts.Link',
+    Unlink: 'Inventory.SupplierProducts.Unlink',
+    SetPreferred: 'Inventory.SupplierProducts.SetPreferred',
+  },
+} as const;
+
+/**
+ * M0. Mirrored verbatim from
+ * `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs` — 9 constants. Same
+ * split-sup-ben carry-over as `SuppliersPermissions`: moved out of `InventoryPermissions` in
+ * Phase 4, strings unchanged, still prefixed `Inventory.`.
+ */
+export const BeneficiariesPermissions = {
+  Beneficiaries: {
+    View: 'Inventory.Beneficiaries.View',
+    Create: 'Inventory.Beneficiaries.Create',
+    Update: 'Inventory.Beneficiaries.Update',
+    ChangeStatus: 'Inventory.Beneficiaries.ChangeStatus',
+  },
+  Needs: {
+    View: 'Inventory.Needs.View',
+    Create: 'Inventory.Needs.Create',
+    Update: 'Inventory.Needs.Update',
+    ChangeStatus: 'Inventory.Needs.ChangeStatus',
+    Cancel: 'Inventory.Needs.Cancel',
+  },
+} as const;
+
+/**
+ * M0. Mirrored verbatim from `Kitchen.Contracts/KitchenPermissions.cs` — 43 constants (plan §4's
+ * 39 plus K0 disagreement 10's 4-permission `MaterialReturns` group, folded in when returns were
+ * pulled into v1). `Kitchens.OperateAll` is `ImpliedBy` `Kitchens.ViewAll`, itself `ImpliedBy`
+ * `Kitchens.View` — the same two-level chain as Inventory's `Warehouses.OperateAll`/
+ * `Stock.ViewAllWarehouses` pair (INV-FIX-1/H2/D2), reused here for the identical reason.
+ */
+export const KitchenPermissions = {
+  Kitchens: {
+    View: 'Kitchen.Kitchens.View',
+    Create: 'Kitchen.Kitchens.Create',
+    Update: 'Kitchen.Kitchens.Update',
+    ChangeStatus: 'Kitchen.Kitchens.ChangeStatus',
+    AssignStaff: 'Kitchen.Kitchens.AssignStaff',
+    /** Read-only, mirroring `InventoryPermissions.Stock.ViewAllWarehouses` — visibility across
+     * every kitchen, never the right to act in one the caller isn't staff of. */
+    ViewAll: 'Kitchen.Kitchens.ViewAll',
+    /** The distinct cross-kitchen WRITE grant, mirroring `InventoryPermissions.Warehouses.OperateAll`. */
+    OperateAll: 'Kitchen.Kitchens.OperateAll',
+  },
+  Meals: {
+    View: 'Kitchen.Meals.View',
+    Create: 'Kitchen.Meals.Create',
+    Update: 'Kitchen.Meals.Update',
+    ChangeStatus: 'Kitchen.Meals.ChangeStatus',
+  },
+  MaterialRequests: {
+    View: 'Kitchen.MaterialRequests.View',
+    Create: 'Kitchen.MaterialRequests.Create',
+    Submit: 'Kitchen.MaterialRequests.Submit',
+    Cancel: 'Kitchen.MaterialRequests.Cancel',
+    /** K0 disagreement 7 — an Inventory-staff action, unscoped by kitchen (Inventory already sees
+     * every open request org-wide through `IKitchenRequestReader`). */
+    Reject: 'Kitchen.MaterialRequests.Reject',
+  },
+  Deliveries: {
+    View: 'Kitchen.Deliveries.View',
+    Receive: 'Kitchen.Deliveries.Receive',
+  },
+  Stock: {
+    View: 'Kitchen.Stock.View',
+  },
+  MaterialWriteOffs: {
+    View: 'Kitchen.MaterialWriteOffs.View',
+    Create: 'Kitchen.MaterialWriteOffs.Create',
+    Confirm: 'Kitchen.MaterialWriteOffs.Confirm',
+  },
+  Plans: {
+    View: 'Kitchen.Plans.View',
+    Create: 'Kitchen.Plans.Create',
+    Update: 'Kitchen.Plans.Update',
+    Approve: 'Kitchen.Plans.Approve',
+  },
+  Production: {
+    View: 'Kitchen.Production.View',
+    Create: 'Kitchen.Production.Create',
+    Produce: 'Kitchen.Production.Produce',
+    Cancel: 'Kitchen.Production.Cancel',
+  },
+  MealDistributions: {
+    View: 'Kitchen.MealDistributions.View',
+    Create: 'Kitchen.MealDistributions.Create',
+    Confirm: 'Kitchen.MealDistributions.Confirm',
+    Cancel: 'Kitchen.MealDistributions.Cancel',
+  },
+  MealWaste: {
+    View: 'Kitchen.MealWaste.View',
+    Create: 'Kitchen.MealWaste.Create',
+  },
+  /** K0 disagreement 10 (D-KIT-17/18's returns-in-v1 amendment) — not in the plan's own §4 table,
+   * added when returns were pulled into v1. */
+  MaterialReturns: {
+    View: 'Kitchen.MaterialReturns.View',
+    Create: 'Kitchen.MaterialReturns.Create',
+    Confirm: 'Kitchen.MaterialReturns.Confirm',
+    Cancel: 'Kitchen.MaterialReturns.Cancel',
+  },
+  Reports: {
+    View: 'Kitchen.Reports.View',
+    Export: 'Kitchen.Reports.Export',
+  },
+  Dashboard: {
+    View: 'Kitchen.Dashboard.View',
+  },
+} as const;
+
+/** Flattened union of every permission string, for the decoded-token type. 153 total: 38
+ * HR/Identity/Settings + 55 Inventory + 8 Suppliers + 9 Beneficiaries + 43 Kitchen. */
 export type Permission =
   | (typeof HrPermissions.Employees)[keyof typeof HrPermissions.Employees]
   | (typeof HrPermissions.Departments)[keyof typeof HrPermissions.Departments]
@@ -88,4 +332,10 @@ export type Permission =
   | (typeof IdentityPermissions.Roles)[keyof typeof IdentityPermissions.Roles]
   | (typeof IdentityPermissions.PasswordPolicy)[keyof typeof IdentityPermissions.PasswordPolicy]
   | (typeof IdentityPermissions.AccessPolicy)[keyof typeof IdentityPermissions.AccessPolicy]
-  | (typeof SettingsPermissions)[keyof typeof SettingsPermissions];
+  | (typeof SettingsPermissions)[keyof typeof SettingsPermissions]
+  | { [K in keyof typeof InventoryPermissions]: (typeof InventoryPermissions)[K][keyof (typeof InventoryPermissions)[K]] }[keyof typeof InventoryPermissions]
+  | { [K in keyof typeof SuppliersPermissions]: (typeof SuppliersPermissions)[K][keyof (typeof SuppliersPermissions)[K]] }[keyof typeof SuppliersPermissions]
+  | {
+      [K in keyof typeof BeneficiariesPermissions]: (typeof BeneficiariesPermissions)[K][keyof (typeof BeneficiariesPermissions)[K]];
+    }[keyof typeof BeneficiariesPermissions]
+  | { [K in keyof typeof KitchenPermissions]: (typeof KitchenPermissions)[K][keyof (typeof KitchenPermissions)[K]] }[keyof typeof KitchenPermissions];

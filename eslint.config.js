@@ -63,6 +63,13 @@ module.exports = defineConfig([
         { type: 'ui', pattern: 'src/app/ui/**' },
         { type: 'util', pattern: 'src/app/util/**' },
         { type: 'layout', pattern: 'src/app/layout/**' },
+        // M0: the new shared-data layer, one 'data' type covering every data/<module> folder,
+        // with the module name captured so 'data/reference' (the one sub-folder every module and
+        // the shell itself may reach) can be told apart from the still-empty
+        // data/inventory|suppliers|beneficiaries|kitchen siblings (reserved for M1-M8, only their
+        // owning feature may ever import them, and even then no cross-feature reach-through is
+        // implied — see the 'data' -> 'data' policy below).
+        { type: 'data', pattern: 'src/app/data/*/**', capture: ['dataModule'] },
         // One 'feature' type covering every feature folder, with the folder name captured so
         // same-feature imports (a feature importing its own files) can be told apart from
         // cross-feature ones (disallowed) below.
@@ -89,10 +96,32 @@ module.exports = defineConfig([
               from: { element: { type: 'layout' } },
               allow: { to: { element: { types: ['layout', 'core', 'ui', 'util'] } } },
             },
-            // feature -> core/ui/util is always fine.
+            // M0: layout -> data, but ONLY into data/reference. The shell owns the module
+            // switcher and the header's warehouse/kitchen scope selectors, so it needs the
+            // `mine` clients and reference-store caches — without this narrow carve-out the shell
+            // could not call them at all (the general layout allow above deliberately excludes
+            // 'data' entirely). It must NOT gain the four still-empty module data folders.
+            {
+              from: { element: { type: 'layout' } },
+              allow: { to: { element: { type: 'data', captured: { dataModule: 'reference' } } } },
+            },
+            // feature -> core/ui/util/data is always fine. 'data' is unrestricted here (unlike
+            // layout's reference-only carve-out above) — a feature is expected to import its own
+            // data/<module> folder, and every feature may also read data/reference.
             {
               from: { element: { type: 'feature' } },
-              allow: { to: { element: { types: ['core', 'ui', 'util'] } } },
+              allow: { to: { element: { types: ['core', 'ui', 'util', 'data'] } } },
+            },
+            // data -> core/util only...
+            {
+              from: { element: { type: 'data' } },
+              allow: { to: { element: { types: ['core', 'util'] } } },
+            },
+            // ...plus data -> data, but ONLY into data/reference (never into a sibling module
+            // folder like data/inventory from inside data/kitchen).
+            {
+              from: { element: { type: 'data' } },
+              allow: { to: { element: { type: 'data', captured: { dataModule: 'reference' } } } },
             },
             // No feature may import another feature — general case.
             { from: { element: { type: 'feature' } }, disallow: { to: { element: { type: 'feature' } } } },
@@ -110,7 +139,7 @@ module.exports = defineConfig([
             // Root wiring may reach every layer.
             {
               from: { element: { type: 'app-root' } },
-              allow: { to: { element: { types: ['core', 'ui', 'util', 'layout', 'feature'] } } },
+              allow: { to: { element: { types: ['core', 'ui', 'util', 'layout', 'feature', 'data'] } } },
             },
           ],
         },

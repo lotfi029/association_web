@@ -1,0 +1,123 @@
+import { Routes } from '@angular/router';
+import { InventoryPermissions, SettingsPermissions } from '@core/permissions/permissions';
+import { permissionGuard } from '@core/permissions/permission.guard';
+
+const shellPage = () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage);
+
+/**
+ * M0. Placeholder leaves only — `docs/WEB-MODULES-PLAN.md` §3.2's Inventory route list, each
+ * `canMatch`-guarded on the view permission `layout/nav.config.ts` uses for the matching sidebar
+ * item, each rendering the shared `ams-route-shell-page` with a label naming the session that
+ * builds its real screen (§4's session table). No screen content — `loadComponent` on every leaf
+ * so nothing here pulls in a real feature module before that session exists.
+ */
+export const INVENTORY_ROUTES: Routes = [
+  {
+    path: 'dashboard',
+    canMatch: [permissionGuard(InventoryPermissions.Dashboard.View)],
+    loadComponent: shellPage,
+    data: { title: 'لوحة المخزون', message: 'قيد التنفيذ في M5.' },
+  },
+  {
+    path: 'receipts',
+    canMatch: [permissionGuard(InventoryPermissions.Receipts.View)],
+    loadComponent: shellPage,
+    data: { title: 'الاستلام', message: 'قيد التنفيذ في M3.' },
+  },
+  {
+    path: 'distributions',
+    canMatch: [permissionGuard(InventoryPermissions.Distributions.View)],
+    loadComponent: shellPage,
+    data: { title: 'الصرف للمستفيدين', message: 'قيد التنفيذ في M3.' },
+  },
+  {
+    path: 'transfers',
+    canMatch: [permissionGuard(InventoryPermissions.Transfers.View)],
+    loadComponent: shellPage,
+    data: { title: 'التحويلات', message: 'قيد التنفيذ في M4.' },
+  },
+  {
+    path: 'adjustments',
+    canMatch: [permissionGuard(InventoryPermissions.Adjustments.View)],
+    loadComponent: shellPage,
+    data: { title: 'التسويات', message: 'قيد التنفيذ في M4.' },
+  },
+  {
+    path: 'returns',
+    canMatch: [permissionGuard(InventoryPermissions.Returns.View)],
+    loadComponent: shellPage,
+    data: { title: 'المرتجعات', message: 'قيد التنفيذ في M4.' },
+  },
+  {
+    path: 'kitchen-requests',
+    canMatch: [permissionGuard(InventoryPermissions.KitchenIssues.View)],
+    loadComponent: shellPage,
+    data: { title: 'طلبات المطابخ', message: 'قيد التنفيذ في M5.' },
+  },
+  {
+    path: 'kitchen-issues',
+    canMatch: [permissionGuard(InventoryPermissions.KitchenIssues.View)],
+    loadComponent: shellPage,
+    data: { title: 'أذون الصرف للمطبخ', message: 'قيد التنفيذ في M5.' },
+  },
+  {
+    path: 'kitchen-returns',
+    canMatch: [permissionGuard(InventoryPermissions.KitchenReturns.View)],
+    loadComponent: shellPage,
+    data: { title: 'مرتجعات المطبخ', message: 'قيد التنفيذ في M5.' },
+  },
+  {
+    path: 'stock',
+    canMatch: [permissionGuard(InventoryPermissions.Stock.View)],
+    loadComponent: shellPage,
+    data: { title: 'الأرصدة', message: 'قيد التنفيذ في M5.' },
+  },
+  {
+    path: 'batches',
+    canMatch: [permissionGuard(InventoryPermissions.Batches.View)],
+    loadComponent: shellPage,
+    data: { title: 'الدفعات', message: 'قيد التنفيذ في M5.' },
+  },
+  {
+    path: 'transactions',
+    canMatch: [permissionGuard(InventoryPermissions.Transactions.View)],
+    loadComponent: shellPage,
+    data: { title: 'سجل الحركات', message: 'قيد التنفيذ في M5.' },
+  },
+  {
+    path: 'reports/:key',
+    canMatch: [permissionGuard(InventoryPermissions.Reports.View)],
+    loadComponent: shellPage,
+    data: { title: 'التقارير', message: 'قيد التنفيذ في M8.' },
+  },
+  {
+    path: 'products',
+    canMatch: [permissionGuard(InventoryPermissions.Products.View)],
+    loadComponent: shellPage,
+    data: { title: 'الأصناف', message: 'قيد التنفيذ في M1.' },
+  },
+  {
+    path: 'categories-units',
+    canMatch: [permissionGuard(InventoryPermissions.Categories.View)],
+    loadComponent: shellPage,
+    data: { title: 'التصنيفات والوحدات', message: 'قيد التنفيذ في M1.' },
+  },
+  {
+    path: 'warehouses',
+    canMatch: [permissionGuard(InventoryPermissions.Warehouses.View)],
+    loadComponent: shellPage,
+    data: { title: 'المخازن', message: 'قيد التنفيذ في M1.' },
+  },
+  {
+    path: 'contribution-kinds',
+    canMatch: [permissionGuard(SettingsPermissions.View)],
+    loadComponent: shellPage,
+    data: { title: 'أنواع المساهمات', message: 'قيد التنفيذ في M1.' },
+  },
+  {
+    path: 'settings',
+    canMatch: [permissionGuard(SettingsPermissions.View)],
+    loadComponent: shellPage,
+    data: { title: 'إعدادات المخزون', message: 'قيد التنفيذ في M1.' },
+  },
+];

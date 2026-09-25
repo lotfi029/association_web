@@ -1,0 +1,49 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-paged-table__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-2);
+
+  @include bp.bp-phone {
+    justify-content: space-between;
+  }
+}
+
+.ams-paged-table__size {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+
+  select {
+    height: 32px;
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-input);
+    background: var(--surface);
+    color: var(--text);
+    padding: 0 var(--s2);
+    font: inherit;
+    font-size: 13px;
+  }
+}
+
+.ams-paged-table__summary {
+  margin-inline-end: auto;
+}
+
+.ams-paged-table__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ams-paged-table__page {
+  min-width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

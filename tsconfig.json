@@ -21,6 +21,9 @@
       "@util/*": [
         "./src/app/util/*"
       ],
+      "@data/*": [
+        "./src/app/data/*"
+      ],
       "@features/*": [
         "./src/app/features/*"
       ],

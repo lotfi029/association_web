@@ -1,0 +1,53 @@
+.ams-status-flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ams-status-flow__step {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--text-3);
+}
+
+.ams-status-flow__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border-2);
+  flex: none;
+}
+
+.ams-status-flow__label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.ams-status-flow__step--done {
+  color: var(--text);
+
+  .ams-status-flow__dot {
+    background: var(--success);
+  }
+}
+
+.ams-status-flow__step--current {
+  color: var(--accent);
+  font-weight: 600;
+
+  .ams-status-flow__dot {
+    background: var(--accent);
+  }
+}
+
+.ams-status-flow__connector {
+  width: 24px;
+  height: 2px;
+  background: var(--border-2);
+  margin: 0 var(--s2);
+
+  &--done {
+    background: var(--success);
+  }
+}

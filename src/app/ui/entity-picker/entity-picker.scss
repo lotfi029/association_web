@@ -1,0 +1,118 @@
+.ams-fgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  &__hint {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+}
+
+.ams-entity-picker {
+  position: relative;
+}
+
+.ams-entity-picker__inputwrap {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 38px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-input);
+  background: var(--surface);
+  padding: 0 var(--s3);
+  color: var(--text-3);
+}
+
+.ams-entity-picker__input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+
+  &::placeholder {
+    color: var(--text-3);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.ams-entity-picker__list {
+  position: absolute;
+  z-index: 20;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: var(--s1) 0;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-input);
+  box-shadow: var(--shadow-pop);
+}
+
+.ams-entity-picker__status {
+  padding: var(--s2) var(--s3);
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.ams-entity-picker__option {
+  padding: var(--s2) var(--s3);
+  font-size: 14px;
+  cursor: pointer;
+
+  &--active {
+    background: var(--hover);
+  }
+
+  &--disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.ams-entity-picker__chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  height: 38px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+  padding: 0 var(--s3);
+  font-size: 14px;
+  color: var(--text);
+}
+
+.ams-entity-picker__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-3);
+  padding: var(--s1);
+  border-radius: var(--r-btn);
+
+  &:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}

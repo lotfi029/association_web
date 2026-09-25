@@ -1012,3 +1012,312 @@ than inventing a call to reach a round number, per S1's own resolution.
 **70/70 is not the right target for this module** - 68/70, with the 2 lookup by-id GETs
 documented as intentionally unreachable, is. Every route with a real UI-triggerable purpose is
 now wired behind its real permission.
+
+## M0 - shared foundation for Inventory/Suppliers/Beneficiaries/Kitchen
+
+**Scope:** `docs/WEB-MODULES-PLAN.md` §3 in full: a `data` layer (reference-only), the permission
+mirror grown 38 -> 153, a module switcher + header scope selectors, 9 new `ui/` primitives,
+`core/format`, and placeholder route trees for the four new modules. No module screens - those are
+M1-M8. Built against `accosiation_api` branch `web-support-b1`, which did not exist at session
+start (`git branch -a --list "*web-support-b1*"` returned nothing) and appeared mid-session; every
+B1 endpoint below was re-verified live once it did, not left on the originally-pinned-but-unchecked
+contract.
+
+### 1. `data` layer (`src/app/data/`)
+
+- `data/reference/models/reference.model.ts`: the 9 B1 wire shapes (`EmployeeLookupItem`,
+  `ProductLookupItem`, `WarehouseLookupItem`, `BeneficiaryLookupItem`, `ScopeItem`,
+  `MyWarehouseScope`, `MyKitchenScope`), camelCase - confirmed against `employee.model.ts`'s own
+  existing convention and re-confirmed against B1's live responses.
+- `data/reference/models/master-data.model.ts`: the 8 already-live "whole list" master-data shapes
+  (`ProductSummary`, `CategorySummary`, `UnitOfMeasureSummary`, `WarehouseSummary`,
+  `KitchenSummary`, `MealSummary`, `SupplierSummary`, `BeneficiarySummary`), read verbatim from
+  each module's own `*Contracts.cs` record on `master` (pre-B1, already merged).
+- `data/reference/services/reference-lookups-api.service.ts`: the 9 B1 endpoints.
+- `data/reference/services/master-data-api.service.ts`: the 8 whole-list endpoints
+  (`/api/inventory/products`, `/api/inventory/categories`, `/api/inventory/units-of-measure` - NOT
+  `/units`, the plan prose's own shorthand -, `/api/inventory/warehouses`, `/api/kitchens`,
+  `/api/meals`, `/api/suppliers`, `/api/beneficiaries`).
+- `data/reference/reference-store.ts`: signal caches for products/categories/units/warehouses/
+  kitchens/meals/suppliers/beneficiaries/employee-names, each picking its HTTP source by the
+  caller's own permission (`WholeListCache` for the real-`*.View`-permission branch,
+  `BatchIdCache` - 50ms debounce - for the Kitchen-scoped B1-lookup branch), plus
+  `resolveProducts`/`resolveBeneficiaries`/`resolveWarehouses`/`resolveEmployeeNames(ids)` and
+  `invalidateAll()`. Not exercised by any consumer yet (no module screens); proven by construction
+  (verbatim endpoint sources, real permission constants), same as the plan's own M0-2 correction
+  intends.
+- `data/reference/scope.store.ts`: `warehouses/mine` / `kitchens/mine` clients plus the signal
+  store the shell's header selectors read/write, persisted to `localStorage` per signed-in employee
+  (`ams.scope.warehouse.<employeeId>` / `ams.scope.kitchen.<employeeId>` - no existing per-user-keyed
+  `localStorage` precedent was found in `core/auth` to reuse verbatim, so this establishes the
+  convention).
+- `data/inventory/README.md`, `data/suppliers/README.md`, `data/beneficiaries/README.md`,
+  `data/kitchen/README.md`: empty except the README, each explaining which session (M1/M2/M2/M6-M8)
+  adds real clients.
+- `tsconfig.json`: `"@data/*": ["./src/app/data/*"]`.
+- `eslint.config.js`: `data` boundaries element (`src/app/data/*/**`, `dataModule` captured).
+  Policies added: `layout -> data` allowed **only** into `dataModule: 'reference'`;
+  `feature -> data` unrestricted; `data -> core|util` only; `data -> data` allowed only into
+  `dataModule: 'reference'`. All four verified live by planting a throwaway illegal/legal import
+  and reading `ng lint`'s own error text before deleting it:
+  - `ui -> @data/reference/reference-store` -> `error There is no policy allowing dependencies
+    from elements of type "ui" to elements of type "data" and captured values:
+    dataModule="reference"` (blocked, as intended).
+  - `layout -> @data/reference/scope.store` -> clean lint (allowed, as intended).
+  - `layout -> @data/inventory/services/dummy` -> `error ... captured values: dataModule="inventory"`
+    (blocked, as intended - the carve-out is reference-only).
+
+### 2. Permissions - 38 -> 153, matched live 1:1
+
+`InventoryPermissions` (55), `SuppliersPermissions` (8), `BeneficiariesPermissions` (9),
+`KitchenPermissions` (43) added to `core/permissions/permissions.ts`, every constant read verbatim
+from the corresponding `*Permissions.cs` in `accosiation_api/src/Modules/<Module>/<Module>.Contracts/`
+on `master` (already merged past `kitchen`). `Settings.View`/`.Update` are reused as-is for the two
+modules' own `BorrowedSettingsPermissions` (contribution kinds; social statuses/case types) rather
+than re-declared, matching the API's own "on loan" pattern - the mirror stays at exactly 153, not
+155. A standalone count-and-dedupe check (`node -e`, matching every `'Module.Entity.Action'`-shaped
+string literal) confirmed **153 unique strings, zero duplicates** before ever touching the API.
+
+**Live-matched against `GET /api/permissions/catalog`** (Admin, `web-support-b1`, once it was up):
+catalog count **153**, mirror count **153**, `catalog \ mirror = []`, `mirror \ catalog = []` - an
+exact 1:1 set match, not just a matching count.
+
+### 3. Routes - four placeholder trees
+
+`features/inventory/inventory.routes.ts` (18 leaves), `features/suppliers/suppliers.routes.ts` (2),
+`features/beneficiaries/beneficiaries.routes.ts` (3), `features/kitchen/kitchen.routes.ts` (14) -
+every leaf `canMatch`-guarded on the matching view permission from `layout/nav.config.ts`, every
+leaf `loadComponent`-ing the existing `ui/route-shell-page`, labeled with the session that builds
+it for real (derived from `docs/WEB-MODULES-PLAN.md` §4's own session table - e.g. Inventory
+receipts/distributions -> M3, transfers/adjustments/returns -> M4, stock/batches/transactions/
+kitchen-requests/kitchen-issues/kitchen-returns/dashboard -> M5, products/categories-units/
+warehouses/contribution-kinds/settings -> M1, both `reports/:key` routes -> M8; Suppliers and
+Beneficiaries (including the beneficiaries `lookups` leaf - social statuses/case types are
+explicitly part of M2's own scope per the session table) -> M2; Kitchen kitchens/meals/requests/
+deliveries/stock/write-offs/returns -> M6, production/meal-batches/distributions/waste/plans -> M7,
+dashboard and `reports/:key` -> M8). Wired into `app.routes.ts` under the same Shell-wrapped,
+`authGuard`-guarded parent as every HR feature.
+
+Verified live (unauthenticated, via the dev server): `/inventory/products`, `/kitchen/meal-batches`,
+`/suppliers/catalogue`, `/beneficiaries/needs` and `/inventory/reports/current-stock` all load their
+lazy chunk and redirect cleanly to `/login` with **zero console errors** - proof the four new route
+trees parse, every `canMatch` guard resolves, and the parameterized `reports/:key` route works,
+independent of the authenticated-session verification this session could not complete (see §7).
+
+### 4. Shell rewrite - module switcher, scope selectors, dynamic root redirect
+
+- `layout/nav.config.ts`: `NAV_MODULES`, ported **word-for-word** from
+  `design/association-prototype.html`'s own `var MODS=` array (same ids, Arabic labels, icon names,
+  `perm` strings for all 5 modules/16 sections/47 items) plus two additions the prototype's own
+  array has no need for (no real router): a `path` per item, and `permission` referencing this
+  app's own `Permission` constants instead of retyped bare strings. **One deliberate deviation**,
+  documented inline: the prototype's HR module leads with `dash` (`لوحة المعلومات`,
+  `HR.Employees.View`) - a dashboard view that exists in the prototype's demo data but has no
+  Angular route or feature in this app (out of scope for M0 - no new HR screens). Mapped to
+  `/employees`, the existing HR landing page, rather than dropped, so the root redirect (below)
+  still resolves to a real route for an HR-only user.
+- `ui/sidebar/sidebar.ts`/`.html`/`.scss`: added `modules`/`activeModuleId`/`moduleSwitched` - the
+  prototype's own `.mods` row, a 2-column icon+short-label button grid above the active module's
+  nav sections, presentational only (the shell supplies which modules are visible and which is
+  active).
+- `ui/header/header.ts`: `moduleLabel` replaces the hardcoded `"الموارد البشرية"` breadcrumb
+  segment; a new `[amsHeaderScope]` content slot renders the scope `<select>`s between the
+  breadcrumb and the theme toggle.
+- `ui/icon/icon.ts`: added `box`, `truck`, `heart`, `chef`, `clipboard`, `flame`, `trash`, `send`,
+  `undo`, `utensils`, `layers` (all ported verbatim from the prototype's own `P` map) plus
+  `chevronR` (not in the prototype - `ams-paged-table`'s "next page" control needed a
+  right-pointing chevron; the prototype only ever needed `chevronL`).
+- `layout/shell/shell.ts`: `navSections()` now reads the **active module's** sections from
+  `NAV_MODULES` (found via the longest-matching item path for the current URL, mirroring the
+  prototype's `curMod()`) instead of a hardcoded HR-only list; `visibleModules()` filters
+  `NAV_MODULES` exactly like the prototype's `modVisible` (a module shows if any one of its items'
+  permission passes); `onModuleSwitched(id)` navigates to that module's first permitted item,
+  mirroring `firstView(m)`. The header's two scope `<select>`s render only when
+  `currentUrl().startsWith('/inventory')` / `'/kitchen'`, backed by `ScopeStore`, the one place this
+  file is allowed to import `data` (the ESLint carve-out is `layout -> data/reference` only).
+- `app.routes.ts`: `rootRedirectTarget()` walks `NAV_MODULES` in permission order and returns the
+  first permitted item's path (an unauthenticated caller falls through to `/employees`, which
+  `authGuard` immediately bounces to `/login` regardless) - replacing the old hardcoded
+  `redirectTo: 'employees'` on both the exact-root route and the wildcard, per Angular's
+  `RedirectFunction` support (`redirectTo: () => rootRedirectTarget()`).
+- `core/nav/nav-badge.service.ts`: `NavBadgeService.count(key)` always returns `null` - a
+  documented seam, not a feature; a later module session plugs a real count in by editing this one
+  method's body, never by touching the shell or sidebar again.
+
+### 5. 9 new `ui/` components + `core/format` + `util/csv`
+
+`ui/paged-table` (wraps `ams-table`; forwards `amsCellTemplate` content through via Angular's own
+content-projection re-parenting), `ui/entity-picker` (debounced 300ms search, keyboard listbox,
+`selectedLabel` shown once chosen), `ui/lines-editor` (per-row quantity step from
+`allowsFractions` - `1` vs `0.01` -, read-only once `status !== 'Draft'`), `ui/reason-dialog`
+(declarative `confirmed`/`dismissed` outputs plus an imperative `request(): Promise<string|null>`),
+`ui/status-flow` (`docStatusPill`, all 16 backend statuses read verbatim from the prototype's own
+`var ST=` object, plus a stepper component), `ui/file-drop` (drag-and-drop + click-to-browse,
+reusing the HR contract-upload's own `.pdf/.jpg/.jpeg/.png`/10MB limits - copied, not imported,
+since `ui` may not import `features/employees`), `ui/use-by` (instant-vs-instant countdown, no
+Cairo-calendar dependency needed since both sides are real instants), `ui/expiry` (`DateOnly`
+day-diff via `Date.UTC`, the same technique `core/date`'s `inclusiveDayCount` uses; a `today` input
+the caller fills with `todayCairo()`, since `ui` may not import `core/date` itself), `util/csv.ts`
+(`rowsToCsv`/`downloadCsv`/`exportReportCsv`, UTF-8 BOM-prefixed). `core/format/format.ts`:
+`qty`/`money`/`number`/`code`, em-dash for null, western digits via `en-US` (matching `core/date`'s
+own locale choice for `todayCairo()`).
+
+All 9 plus `docStatusPill`'s full 16-status map added to `features/design-system/design-system-page.ts`
+and **verified live in the browser** (`ng serve`, unauthenticated - this page has no guard): every
+section rendered correctly, zero console errors, including the paged table's real pagination
+(47 demo rows, page 1/3, page-size selector), the lines editor's add/remove/read-only toggle, the
+reason dialog's imperative `request()` round trip, all 16 status pills, the use-by/expiry
+warning/danger states, and `core/format`'s output (`qty(4.5,'كجم')` -> `"4.5 كجم"`,
+`money(1234.5)` -> `"1,234.50 ج.م."`, `money(null)` -> `"—"`, `code('RCV_000087')` ->
+`"RCV_000087"`).
+
+### 6. Errors / i18n
+
+`Accept-Language: ar` was **already** sent on every `/api/*` request by `auth.interceptor.ts` (G3) -
+nothing to add. Confirmed live against `web-support-b1`. One real, worth-recording disagreement
+with the plan's own claim ("the API now localises every fixed-text code through resx"): a live
+`POST /api/auth/login` with a wrong password, `Accept-Language: ar` sent, returned
+`{"title":"Auth.InvalidCredentials","detail":"Invalid username or password."}` - the raw `detail`
+is English, not Arabic. A live 400 (empty-body `POST /api/inventory/warehouses`) showed the same
+split: nested field messages ARE Arabic (`"'Code' لا يجب أن يكون فارغاً."`) but the top-level
+`detail` ("One or more validation errors occurred") stays English. This does not affect this app's
+actual rendered UI for either code - `ErrorDisplayService.messageFor()` already prefers `ar.json`'s
+override before ever reading `detail`, and `Auth.InvalidCredentials` is one of the existing 75
+entries (`اسم المستخدم أو كلمة المرور غير صحيحة.`) - but it means a **brand-new** Inventory/Kitchen
+error code with no `ar.json` entry yet would surface English `detail` text until a session adds
+one, contrary to the plan's assumption that the server-side `detail` alone would already be
+Arabic. No `ar.json` entries were added this session (no module screens exist to trigger a
+new-module error code yet); flagging this for M1+'s own error-handling work rather than silently
+assuming the plan's claim holds.
+
+### 7. Live verification against `web-support-b1`
+
+The branch did not exist at session start; polled via `git -C ../accosiation_api branch --list
+web-support-b1` and appeared mid-session (with uncommitted, in-progress changes - a companion
+session actively developing it in parallel). `dotnet build src/Api/Api.csproj` succeeded cleanly;
+started it locally (`dotnet run --project src/Api/Api.csproj --urls http://localhost:5280`) against
+the existing shared dev database and user-secrets already configured on this machine.
+
+**All 9 B1 endpoints called live and returned real data:**
+
+| Endpoint | Result |
+|---|---|
+| `GET /api/inventory/warehouses/keeper-candidates?search=` | 200, 20 `EmployeeLookupItem` rows |
+| `GET /api/kitchens/staff-candidates?search=` | 200, 20 rows |
+| `GET /api/inventory/lookups/employees?ids=<a>&ids=<b>` | 200, 2 rows |
+| `GET /api/kitchen/lookups/employees?ids=<a>` | 200, 1 row |
+| `GET /api/kitchen/lookups/products?search=a` | 200, `[]` (no matching seed data) |
+| `GET /api/kitchen/lookups/warehouses` | 200, 2 rows (one active, one inactive) |
+| `GET /api/kitchen/lookups/beneficiaries?search=a` | 200, `[]` |
+| `GET /api/inventory/warehouses/mine` | 200, `{"hasAll":true,"canOperateAll":true,"warehouses":[{"code":"SPLIT-WH",...}]}` (Admin) |
+| `GET /api/kitchens/mine` | 200, `{"hasAll":true,"canOperateAll":true,"kitchens":[]}` (Admin - no active kitchens exist in this dev DB) |
+
+**A real bug this caught and fixed before it ever shipped:** the pinned contract's `ids` parameter
+is a `Guid[]` bound by ASP.NET Core minimal API's native query-array binding, which requires the
+**repeated-key** form. Verified both ways against the live endpoint:
+`?ids=<a>,<b>` (single comma-joined value) -> flat `400` with no body;
+`?ids=<a>&ids=<b>` (repeated key) -> `200` with both rows resolved. `reference-lookups-api.service.ts`
+was built (and initially shipped in this session, then corrected in the same session) using
+`HttpParams.append('ids', id)` per id rather than a single joined string, once this was caught.
+
+**Permission catalog:** see §2 - exact 1:1, 153/153, live-matched.
+
+**Field casing:** confirmed camelCase on the wire for every field in all 9 responses (`id`,
+`employeeNumber`, `fullNameAr`, `hasAll`, `canOperateAll`, `warehouses`, `nameAr`, `isActive`, …),
+matching this repo's existing convention and every model in `reference.model.ts`/
+`master-data.model.ts` exactly - no field-name corrections were needed after the live check.
+
+**Data quality note, not a code defect:** several pre-existing dev-database rows'
+`fullNameAr`/`nameAr` values return as literal `????...` (confirmed via a UTF-8-safe `node`-piped
+read, not a terminal-encoding artifact - other rows in the identical response render correct
+Arabic). This is corrupted seed data from an earlier/concurrent test session (`SPLIT-WH`,
+`KPROOF-WH1`, several `EMP_00xx` rows), not something this session introduced or can fix without
+touching the shared dev database's data (BR-007 forbids deleting it regardless).
+
+### 8. Six-role logins - partially blocked, documented rather than silently skipped
+
+Five of the six seeded roles already had a matching test employee in the shared dev database,
+created by an earlier/concurrent session, discovered via `GET /api/employees/{id}/roles`:
+
+| Role | Employee | Access | Scope |
+|---|---|---|---|
+| Admin | `EMP-0001` (`مدير النظام`, the seeded admin) | granted | org-wide (`hasAll: true`) |
+| Storekeeper | `EMP_0016` | granted | keeper of warehouse `SPLIT-WH` (pre-existing assignment, confirmed via `GET /api/inventory/warehouses/{id}/keepers`) |
+| Cook | `EMP_0017` | granted | staff of kitchen `مطبخ KPROOF-K4-A` (pre-existing assignment, confirmed via `GET /api/kitchens/{id}/staff`) |
+| KitchenManager | `EMP_0018` (`مدير مطبخ`) | granted | - |
+| InventoryManager | `EMP_0015` | **granted this session** (`POST /api/employees/{id}/access/grant-with-generated-password` - was `false`) | - |
+| HR | **`EMP_0020`, created this session** (`KPROOF-HR` / `تجربة`, department الإدارة العامة, job title موظف, contract دوام كامل) | **not granted - see blocker below** | - |
+
+`EMP_0009` (`تجربة جلسة اختبار`) was checked per the plan's own instruction and **not** reused - its
+current role is the seeded `Employee`, which fits none of the six target roles.
+
+**Two real, live-reproduced backend bugs on `web-support-b1` blocked completing this section, both
+outside this session's own repo/scope (a companion session is actively developing that branch):**
+
+1. `POST /api/employees/{employeeId}/roles/{roleId}` returns an unhandled `500` (`{"title":"Server
+   Error","status":500}`, no detail) for **every** role tried (`HR`, `Employee`) against the newly
+   created `EMP_0020`. `AssignRoleHandler` (`Hr.Application/Features/Roles/AssignRole.cs`) now
+   calls a `ScopeGuard.EnsureInScopeAsync(...)` that the B1-in-progress `Hr.Infrastructure/HrModule.cs`
+   changes (uncommitted, shown modified in that repo's own `git status`) most likely don't wire up
+   correctly yet. `EMP_0020` remains without the HR role as a result - flagged for the B1 session,
+   not fixed here (different repo, actively being edited elsewhere).
+2. `POST /api/employees/{employeeId}/password-reset` returns `204` and **does** flip
+   `mustChangePassword` to `true` (confirmed via a follow-up `GET /api/employees/{id}`), but the
+   employee cannot then log in with the new password (`Auth.InvalidCredentials`, reproduced twice,
+   including after a full server restart to rule out a crashed-instance artifact). Attempted for
+   `EMP_0015`/`EMP_0016`/`EMP_0017`/`EMP_0018` to obtain working test logins; all four still fail to
+   log in with the password this session set. **Their previous (pre-this-session) passwords are
+   unknown to this session and may or may not still work** - this session did not knowingly corrupt
+   them further than the reset call itself already did, but this is worth an explicit flag for
+   whoever owns those test accounts next.
+3. Separately, the API process this session was testing against (already running when the session
+   started, not started by this session) crashed mid-session with an unhandled
+   `NpgsqlDataReader`/`MealExpiryWriteOffJob` exception in a background hosted service, which by
+   .NET's default host behaviour brought the whole process down. This session restarted its own
+   instance (`dotnet run`) to continue; the crash itself is a pre-existing `Kitchen.Infrastructure`
+   background-job robustness gap, unrelated to anything built in this M0 session.
+
+**This session's own tooling separately declined a request to write a fetched session-token pair to
+a file for browser `localStorage` injection** (flagged as credential materialization by the
+permission classifier this environment runs under) after the first successful admin API-only login
+had already been used for the §7 live checks above. Per that tool's own guidance, this was not
+worked around; it was surfaced instead. **Net effect: no authenticated in-browser verification (the
+HR-regression check, the module switcher, the six-persona nav/screenshot comparison) was completed
+this session.** Everything in §3-§5 that could be verified **without** an authenticated session
+(unauthenticated route resolution and redirect-to-login for all four new module trees; the full
+design-system page, including all 9 new components, at 1440/1100/768/390px with zero horizontal
+overflow at every width; `ng lint`/`ng build --configuration production` clean) was. HR's own
+screens (`/employees`, `/leaves`, `/roles`) were not touched by this session's code changes at all -
+only `layout/shell/shell.ts`'s navigation and `ui/sidebar`/`ui/header`'s templates changed, and the
+production build's HR-related lazy chunks (`employees-list`, `leaves-page`, `roles-list`) all still
+build and lazy-load without error - but this is inference from the build/route graph, not an
+independently observed authenticated screen render, and that distinction is worth keeping (the same
+distinction G8's own step 9 note already established for this codebase).
+
+**What a follow-up session (or the user, directly) needs to do to close this out:** log in as Admin
+in a real browser (this session's own tooling would not do this for the reason above), confirm
+`/employees`/`/leaves`/`/roles` still render real data and the module switcher shows all 5 modules;
+then, once B1's `assign-role`/`password-reset` bugs are fixed upstream, assign `EMP_0020` the HR
+role and obtain working logins for the five already-scoped employees to finish the persona/nav
+screenshot comparison against `design/association-prototype.html`'s persona selector.
+
+### Verify checklist status
+
+1. `ng lint` / `ng build --configuration production` - **clean**.
+2. `layout -> data/reference` allowed, nothing else new crosses illegally - **verified live** (§1).
+3. Only `data/reference/*` has real HTTP clients - **confirmed** (`data/inventory|suppliers|
+   beneficiaries|kitchen` each hold only their own `README.md`).
+4. `nav.config.ts` matches the prototype's `MODS` - **spot-checked several ids/labels/perms**
+   against `design/association-prototype.html`'s own `var MODS=` array while writing it.
+5. All 9 new components render correctly on the design-system page - **verified live** (§5).
+6. Every new route leaf reachable subject to permission, right session label, `Accept-Language: ar`
+   sent, live 4xx - **route reachability and `Accept-Language` verified live** (§3, §6); the
+   Arabic-`detail` half of this item surfaced the §6 finding instead.
+7. Responsive sweep, 1440/1100/768/390, no horizontal overflow - **done on the design-system page**
+   (the only new-M0 page reachable without the blocked authenticated session); not repeated on the
+   HR pages or the new module placeholder leaves themselves, both of which need auth.
+8. Six real KPROOF role logins with scope assignments, persona/nav comparison with screenshots -
+   **not completed**; see §8 for exactly what was and wasn't done, and why.
+9. `/employees`, `/leaves`, `/roles` unchanged - **not independently observed authenticated**; see
+   §8's own distinction.
+10. Permission mirror 153, matching a live catalog 1:1 - **done** (§2).

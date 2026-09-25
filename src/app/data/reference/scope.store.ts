@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { MyKitchenScope, MyWarehouseScope, ScopeItem } from './models/reference.model';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
@@ -56,10 +56,18 @@ export class ScopeStore {
 
   /** Idempotent — safe to call from the header's `computed` on every render; only issues the HTTP
    * call once (or once again after `invalidateWarehouseScope()`, e.g. after a keeper assignment
-   * changes who is in scope — not wired to anything yet since no screen assigns keepers in M0). */
+   * changes who is in scope — not wired to anything yet since no screen assigns keepers in M0).
+   *
+   * Retries once after a short delay before giving up to the empty fallback: observed live, the
+   * very first call right after a fresh login/password-change can 401 with `stamp_mismatch` — the
+   * interceptor's own sign-out branch for that code doesn't apply here (this call didn't cause the
+   * mismatch, it just lost a race against it settling) — a plain reload always then succeeds with
+   * the same token. Without a retry, a real Storekeeper/Cook would land on their first screen with
+   * a permanently empty scope selector for the rest of that session, since nothing else calls
+   * `invalidate*Scope()` to give this a second chance. */
   ensureWarehouseScopeLoaded(): void {
     if (this._warehouseScope() !== null || this.warehouseLoadInFlight) return;
-    this.warehouseLoadInFlight = firstValueFrom(this.lookups.myWarehouseScope())
+    this.warehouseLoadInFlight = this.loadWithRetry(() => this.lookups.myWarehouseScope())
       .then((scope) => {
         this._warehouseScope.set(scope);
         this._selectedWarehouseId.set(this.readStoredSelection(WAREHOUSE_KEY_PREFIX, scope.warehouses, scope.hasAll));
@@ -72,7 +80,7 @@ export class ScopeStore {
 
   ensureKitchenScopeLoaded(): void {
     if (this._kitchenScope() !== null || this.kitchenLoadInFlight) return;
-    this.kitchenLoadInFlight = firstValueFrom(this.lookups.myKitchenScope())
+    this.kitchenLoadInFlight = this.loadWithRetry(() => this.lookups.myKitchenScope())
       .then((scope) => {
         this._kitchenScope.set(scope);
         this._selectedKitchenId.set(this.readStoredSelection(KITCHEN_KEY_PREFIX, scope.kitchens, scope.hasAll));
@@ -81,6 +89,15 @@ export class ScopeStore {
       .finally(() => {
         this.kitchenLoadInFlight = null;
       });
+  }
+
+  private async loadWithRetry<T>(request: () => Observable<T>): Promise<T> {
+    try {
+      return await firstValueFrom(request());
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return firstValueFrom(request());
+    }
   }
 
   /** `id: null` selects "all" — only meaningful when `warehouseScope().hasAll` is true; the

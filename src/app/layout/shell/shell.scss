@@ -66,7 +66,15 @@
   }
 
   @include bp.bp-narrow {
-    grid-template-columns: 1fr;
+    // `1fr` alone still lets the single track size itself off its items' content (the nav strip's
+    // long, unwrapped Arabic labels, and from M0 the module switcher's own `.mods` grid) rather
+    // than the grid container's own resolved width — confirmed live: at 390/375px the whole
+    // `.app-shell` computed a single ~1074px-wide track and everything inside rendered at that
+    // width, overflowing the page, even with `.app-shell__main`'s own `min-width: 0`. `minmax(0,
+    // 1fr)` gives the track an explicit floor instead of falling back to its content's intrinsic
+    // size, matching the same "reset the auto minimum" fix the nav strip's own `min-width: 0`
+    // already applies one level down.
+    grid-template-columns: minmax(0, 1fr);
 
     &__main {
       min-height: auto;

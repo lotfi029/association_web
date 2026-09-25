@@ -63,7 +63,7 @@ export class LoginPage {
         if (tokens?.mustChangePassword) {
           await this.router.navigateByUrl('/change-password');
         } else {
-          await this.router.navigateByUrl('/employees');
+          await this.router.navigateByUrl('/');
         }
         return;
       } catch (error: unknown) {

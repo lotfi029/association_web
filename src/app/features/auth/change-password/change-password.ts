@@ -52,7 +52,7 @@ export class ChangePasswordPage {
       const { currentPassword, newPassword } = this.model();
       try {
         await firstValueFrom(this.authService.changePassword(currentPassword, newPassword));
-        await this.router.navigateByUrl('/employees');
+        await this.router.navigateByUrl('/');
         return;
       } catch (error: unknown) {
         if (error instanceof HttpErrorResponse) {

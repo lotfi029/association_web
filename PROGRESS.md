@@ -1321,3 +1321,158 @@ screenshot comparison against `design/association-prototype.html`'s persona sele
 9. `/employees`, `/leaves`, `/roles` unchanged - **not independently observed authenticated**; see
    §8's own distinction.
 10. Permission mirror 153, matching a live catalog 1:1 - **done** (§2).
+
+## M0 follow-up: closing §8's blocked six-role verification
+
+A follow-up pass, once `web-support-b1` had landed as a finished, committed branch (`13cbf1a`,
+verified independently: clean `dotnet build -warnaserror`/`dotnet format --verify-no-changes`,
+zero new AMS0002 pragmas, catalog still 153). Re-ran what §8 flagged as blocked and found three real
+client bugs in the process - documented below with what was actually wrong and what was changed.
+
+### The two "blocking backend bugs" from §8 do not reproduce on the finished branch
+
+Both were artifacts of testing against `web-support-b1` mid-edit while a companion session was still
+committing to it, not defects in the finished code:
+
+- **`AssignRoleHandler`'s `500`**: reproduced live, root cause is `System.InvalidOperationException:
+  User security stamp cannot be null` inside `UserManager.AddToRoleAsync` - **not** a `ScopeGuard`
+  wiring issue as §8 guessed. `EMP_0020` had never been granted system access, and this codebase
+  only initialises `SecurityStamp` when `UserManager.CreateAsync`-equivalent access-granting runs,
+  not at plain employee creation. Granting access first (`POST /api/employees/{id}/access/grant-
+  with-generated-password` - itself required adding an email via `PUT /api/employees/{id}` first,
+  `Employee.EmailRequiredForAccess`), *then* assigning the role, succeeded (`204`) on the very same
+  branch with no code change. A real, pre-existing HR-module ordering gap (assigning a role to an
+  employee who has never had access granted), unrelated to B0/B1/M0 - flagged for whoever owns that
+  module next, not fixed here.
+- **Password-reset "can't log in after"**: reset four employees' passwords live
+  (`POST /api/employees/{id}/password-reset`) and logged in with the new password immediately
+  after, for all four - every one succeeded (`200`, real token, correct role claims). Does not
+  reproduce on the finished branch.
+
+### Six real KPROOF role logins, completed
+
+| Role | Employee | Scope assigned this session | Login proof |
+|---|---|---|---|
+| Admin | `EMP-0001` | org-wide (`hasAll:true`) | `admin@local`, pre-existing bootstrap credential |
+| HR | `EMP_0020` | - | granted access + `HR` role assigned this session (see above); logged in, `mustChangePassword` flow completed |
+| Storekeeper | `EMP_0016` | keeper of `SPLIT-WH` (pre-existing) | password reset, `mustChangePassword` flow completed, logged in |
+| Cook | `EMP_0017` | staff of `مطبخ KPROOF-K4-A` (pre-existing) | same |
+| KitchenManager | `EMP_0018` | **staffed to `مطبخ KPROOF-K4-B` this session** (`POST /api/kitchens/{id}/staff`) - had no kitchen assignment at all before, so `kitchens/mine` would have proven nothing | same |
+| InventoryManager | `EMP_0015` | org-wide (`hasAll:true`, `canOperateAll:true` - holds `Inventory.Stock.ViewAllWarehouses`/`Inventory.Warehouses.OperateAll`) | same |
+
+No password is written anywhere in this file or any commit. Logins were driven through the real
+`/login` and `/change-password` screens in a browser against `ng serve` (`:4201`) proxied to the API
+on `web-support-b1` (`:5280`), not by injecting a token.
+
+**Persona/nav comparison against `design/association-prototype.html`'s `MODS`/`PERSONAS`, all six
+roles - matches exactly:**
+
+- **Admin**: all 5 modules in the switcher (HR, Inventory, Suppliers, Beneficiaries, Kitchen); full nav under each.
+- **HR**: only the HR module shows; nav sections limited to "نظرة عامة"/"الأفراد" (this seeded `HR`
+  role does not currently hold `Identity.Roles.View`/`Settings.View`, so "الصلاحيات"/"الإعداد" are
+  correctly absent - a real permission-grant gap in the seeded role, not a client bug: the nav is
+  correctly reflecting what the role actually holds).
+- **Storekeeper**: Inventory, Suppliers, Beneficiaries, Kitchen modules (matches `STOREKEEPER`'s
+  permission array exactly, no HR); Inventory nav omits "التقارير" and the two Settings-gated items
+  (no `Inventory.Reports.View`/`Settings.View`); warehouse scope selector shows only `SPLIT-WH`.
+- **Cook**: Kitchen module only; full Kitchen nav (holds `Kitchen.Kitchens.View`); kitchen scope
+  selector shows only their staffed kitchen.
+- **KitchenManager**: same module/nav shape as Cook (the nav items shown don't happen to require the
+  handful of permissions the prototype's `can()` specifically excludes for this role -
+  `AssignStaff`/`ViewAll`/`OperateAll`/`MaterialRequests.Reject` gate no *visible* nav item); scope
+  selector shows their newly-staffed kitchen.
+- **InventoryManager**: Inventory, Suppliers, Beneficiaries, Kitchen (matches `InvManager`'s `can()`
+  - all `Inventory.*` except `AssignKeeper`, plus the three Kitchen exceptions); full Inventory nav
+  including Reports; warehouse selector shows "كل المخازن" (all) plus the one active warehouse,
+  matching `hasAll:true`.
+
+`/employees`, `/leaves`, `/roles` all independently confirmed working with an authenticated session
+this time (real employee list, 22 rows, matching the API) - closing §8's item 9.
+
+### Three real client bugs found and fixed while completing the above
+
+1. **`ui/sidebar/sidebar.html`**: the module switcher only rendered when `modules().length > 1`,
+   hiding it entirely for a single-module role (HR, and would have hit Cook/KitchenManager too if
+   Kitchen were their only module). The prototype's own `renderNav()` always renders the "الوحدات"
+   row regardless of how many modules pass `modVisible` - confirmed by reading its source directly,
+   not assumed. Changed the condition to `length > 0`. Verified live: HR now shows a one-button
+   switcher ("الموارد البشرية"), matching the prototype.
+2. **`features/auth/login/login.ts` and `.../change-password/change-password.ts`**: both hard-coded
+   their post-success redirect to `/employees`. Harmless for HR/Admin (who hold
+   `HR.Employees.View`), but every other seeded role now landing on `/employees` for the first time
+   hits `permissionGuard` and bounces to `/not-authorized` immediately after logging in or changing
+   a forced password - reproduced live for Storekeeper. Neither file was part of M0's own file list
+   (they predate this session), but the failure is a direct, load-bearing consequence of adding
+   roles that don't have HR access, so it was fixed here rather than left for a later session to
+   trip over again: both now `navigateByUrl('/')`, letting the M0 root-redirect
+   (`rootRedirectTarget()`) send each role to the first item it can actually see. Verified live for
+   Storekeeper (-> `/inventory/receipts`), Cook (-> `/kitchen/dashboard`), KitchenManager (->
+   `/kitchen/dashboard`), InventoryManager (-> `/inventory/dashboard`).
+3. **`data/reference/scope.store.ts`**: `ensure{Warehouse,Kitchen}ScopeLoaded()` cached whatever the
+   first `mine` call returned - including a failure - permanently for the rest of the session, with
+   nothing left to retry it. Live, right after a fresh login or a forced password change, the very
+   first `mine` call can `401` with `detail:"stamp_mismatch"` (the interceptor's own G3-documented
+   sign-out branch for that code did not actually trigger - token stayed valid, user stayed on the
+   page - so this is a narrower race than that branch was written for, not the same failure mode);
+   a plain reload immediately after always then succeeds with the identical token. Without a retry,
+   a real Storekeeper/Cook/KitchenManager/InventoryManager landing on their first screen after login
+   would see a permanently empty scope selector for the rest of that browser session. Added one
+   retry after a 400ms delay before falling back to the empty scope. **Not fully closed**: under
+   very rapid, machine-speed successive logins/password-changes (this session's own test script, far
+   faster than a real user), the same race can occur twice in a row and still exhaust the retry -
+   reproduced once against `emp2fix7@example.com`/InventoryManager, resolved by a manual reload. The
+   deeper cause sits in G3's interceptor/`RefreshCoordinator` (session-era code, not B0/B1/M0's), is
+   unlikely to matter at real human typing speed, and was not chased further here - flagged for
+   whoever next touches the auth interceptor.
+
+### A fourth, more serious bug: the whole shell overflowed at 390/375px on every route
+
+Found while re-running the responsive sweep authenticated (§8's own gap - the original M0 session
+could only check the unauthenticated design-system page). At 375-390px, `/employees`,
+`/suppliers/list` (a placeholder with almost no content), and every other authenticated route
+measured `document.documentElement.scrollWidth` around 1000-1075px against a 375-390px
+`clientWidth` - a page-level horizontal overflow on **every** route, not a table-specific issue
+(confirmed: `ams-table` was already correctly rendering its mobile card-list, not a table, at this
+width - the overflow was upstream of it).
+
+Root cause, confirmed by walking the computed grid track size live: `layout/shell/shell.scss`'s
+`.app-shell` sets `grid-template-columns: auto 1fr` at desktop width and simplifies to a single
+`grid-template-columns: 1fr` under `bp-narrow` (<=900px, the point where the sidebar stacks above
+the content instead of sitting beside it). A bare `1fr` track's automatic minimum size still falls
+back to its content's intrinsic width when nothing overrides it - confirmed live: `.app-shell`'s own
+computed `gridTemplateColumns` was a single ~1074px value at a 375px viewport, and `.app-shell__main`
+(the grid item stretched to fill it) measured the same ~1074px despite already having its own
+`min-width: 0` (present since G-series/W2) - that fix stops the ITEM from growing the track, but
+doesn't stop the TRACK's own automatic-minimum sizing from falling back to content size in the first
+place. This is exactly the class of bug the nav strip's own `min-width: 0` (H4.5) already existed to
+prevent one level down - the container itself needed the same treatment. Changed the media query's
+`grid-template-columns: 1fr` to `grid-template-columns: minmax(0, 1fr)`.
+
+**Verified live after the fix, every breakpoint the plan requires, on both an affected real route and
+a near-empty placeholder route:**
+
+| Width | `/employees` (table/card content) | `/suppliers/list` (placeholder) |
+|---|---|---|
+| 1440px | `scrollWidth`/`clientWidth` 1425/1425 | - |
+| 1100px | 1085/1085 | - |
+| 768px | 753/753 | - |
+| 375-390px | 375/375 | 375/375 |
+
+The design-system page was re-checked at 375px too (still clean, all 9 components and the full
+16-status `docStatusPill` map render correctly, confirmed via `get_page_text`, matching the
+prototype's `ST` map exactly).
+
+**Tooling note, not an app defect:** this session's Browser pane tool renders a custom emulated
+viewport wider than its own physical pane (observed at both 1440x900 and, before a page reload, at
+375x812) with a broken, tiny-scaled screenshot - confirmed via DOM geometry (`getBoundingClientRect`)
+that the actual page layout was correct at those exact moments the screenshot looked broken, and
+confirmed separately (a brand-new tab, before any app-level fix existed) that the *unrelated* real
+overflow bug above produced the identical-looking broken screenshot for a different reason. Working
+screenshots were captured at the "mobile" (375x812) and "tablet" (768x1024) presets after a full
+navigation (not merely a resize) once each; 1440/1100px were verified by DOM measurement only, not a
+literal screenshot, for this reason.
+
+### Commit
+
+One more commit on `master`, on top of `bee3c13`, covering the three sidebar/auth/scope-store fixes,
+the shell grid fix, and this PROGRESS.md entry. Not pushed.

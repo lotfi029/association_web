@@ -1,0 +1,232 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { InventoryPermissions } from '@core/permissions/permissions';
+import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
+import type { UpdateWarehouseRequest, WarehouseKeeperItem, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
+import type { EmployeeLookupItem } from '@data/reference/models/reference.model';
+import { ReferenceLookupsApiService } from '@data/reference/services/reference-lookups-api.service';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsPill } from '@ui/pill/pill';
+
+const TABS: readonly DrawerTab[] = [
+  { id: 'info', label: 'البيانات' },
+  { id: 'keepers', label: 'أمناء المخزن' },
+];
+
+const WAREHOUSE_TYPE_LABELS: Record<WarehouseType, string> = {
+  Main: 'رئيسي',
+  Branch: 'فرع',
+  ColdStorage: 'تبريد',
+  Other: 'أخرى',
+};
+
+const WAREHOUSE_TYPE_OPTIONS: readonly FieldOption[] = (Object.keys(WAREHOUSE_TYPE_LABELS) as WarehouseType[]).map((value) => ({
+  value,
+  label: WAREHOUSE_TYPE_LABELS[value],
+}));
+
+interface InfoFormModel {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  warehouseType: WarehouseType;
+  address: string;
+  notes: string;
+}
+
+/** M1 — the warehouse drawer (prototype `vWhs`'s row detail). "أمناء المخزن" is the keeper
+ * assign/remove pattern the plan's own exit proof calls out: assign, then remove, a keeper (names
+ * shown) and check the staleness notice. */
+@Component({
+  selector: 'app-warehouse-drawer',
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
+  templateUrl: './warehouse-drawer.html',
+  styleUrl: './warehouse-drawer.scss',
+})
+export class WarehouseDrawer {
+  private readonly api = inject(WarehousesApiService);
+  private readonly lookups = inject(ReferenceLookupsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly InventoryPermissions = InventoryPermissions;
+  protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;
+
+  protected warehouseTypeLabel(type: string): string {
+    return WAREHOUSE_TYPE_LABELS[type as WarehouseType] ?? type;
+  }
+
+  readonly warehouseId = input.required<string | null>();
+  /** The row itself, from the list page's own already-loaded data — see `ProductDrawer`'s own
+   * doc comment on its equivalent `product` input for why this isn't a separate fetch. */
+  readonly warehouse = input.required<WarehouseSummary | null>();
+  readonly closed = output<void>();
+  readonly saved = output<void>();
+
+  protected readonly tabs = TABS;
+  protected readonly activeTabId = signal('info');
+
+  protected readonly detail = computed(() => this.warehouse());
+
+  // ─── info tab ─────────────────────────────────────────────────────────────────────────────
+  protected readonly editingInfo = signal(false);
+  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', nameEn: '', warehouseType: 'Main', address: '', notes: '' });
+  protected readonly savingInfo = signal(false);
+  protected readonly infoError = signal<string | null>(null);
+  protected readonly togglingActive = signal(false);
+
+  protected startEditInfo(): void {
+    const d = this.detail();
+    if (!d) return;
+    this.infoForm.set({
+      code: d.code,
+      nameAr: d.nameAr,
+      nameEn: d.nameEn ?? '',
+      warehouseType: d.warehouseType as WarehouseType,
+      address: d.address ?? '',
+      notes: d.notes ?? '',
+    });
+    this.infoError.set(null);
+    this.editingInfo.set(true);
+  }
+
+  protected updateInfoField<K extends keyof InfoFormModel>(key: K, value: InfoFormModel[K]): void {
+    this.infoForm.set({ ...this.infoForm(), [key]: value });
+  }
+
+  protected async saveInfo(): Promise<void> {
+    const id = this.warehouseId();
+    if (!id) return;
+    const f = this.infoForm();
+    if (!f.code.trim() || !f.nameAr.trim()) {
+      this.infoError.set('الكود والاسم بالعربية حقلان مطلوبان.');
+      return;
+    }
+    const request: UpdateWarehouseRequest = {
+      code: f.code.trim(),
+      nameAr: f.nameAr.trim(),
+      nameEn: f.nameEn.trim() || null,
+      warehouseType: f.warehouseType,
+      address: f.address.trim() || null,
+      notes: f.notes.trim() || null,
+    };
+    this.savingInfo.set(true);
+    this.infoError.set(null);
+    try {
+      await firstValueFrom(this.api.update(id, request));
+      this.toast.show('تم الحفظ.', 'success');
+      this.editingInfo.set(false);
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.infoError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingInfo.set(false);
+    }
+  }
+
+  protected async toggleActive(): Promise<void> {
+    const id = this.warehouseId();
+    const d = this.detail();
+    if (!id || !d) return;
+    this.togglingActive.set(true);
+    try {
+      await firstValueFrom(this.api.setActive(id, !d.isActive));
+      this.toast.show(d.isActive ? 'تم إلغاء تفعيل المخزن.' : 'تم تفعيل المخزن.', 'success');
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.togglingActive.set(false);
+    }
+  }
+
+  // ─── keepers tab ──────────────────────────────────────────────────────────────────────────
+  protected readonly keepers = httpResource<readonly WarehouseKeeperItem[]>(() => {
+    const id = this.warehouseId();
+    return id && this.activeTabId() === 'keepers' ? `/api/inventory/warehouses/${id}/keepers` : undefined;
+  });
+
+  protected readonly candidateOptions = signal<readonly EntityPickerOption[]>([]);
+  protected readonly candidateSearching = signal(false);
+  protected readonly pickedCandidateId = signal<string | null>(null);
+  /** The picked candidate's own display label, so `ams-entity-picker`'s `selectedLabel` input can
+   * show it as a "chosen" chip instead of silently leaving the last-typed search text on screen
+   * once a value is actually picked (its own `value`/`selectedLabel` are two separate inputs —
+   * binding only `value` and never `selectedLabel` looked "picked" internally but showed nothing
+   * different visually, confirmed live). */
+  protected readonly pickedCandidateLabel = signal<string | null>(null);
+  protected readonly assigning = signal(false);
+  protected readonly removingEmployeeId = signal<string | null>(null);
+  protected readonly keeperError = signal<string | null>(null);
+
+  protected onCandidateSearch(search: string): void {
+    this.candidateSearching.set(true);
+    firstValueFrom(this.lookups.warehouseKeeperCandidates(search)).then(
+      (rows: readonly EmployeeLookupItem[]) => {
+        this.candidateOptions.set(rows.map((r) => ({ id: r.id, label: `${r.fullNameAr} (${r.employeeNumber})`, disabled: !r.isActive })));
+        this.candidateSearching.set(false);
+      },
+      () => this.candidateSearching.set(false),
+    );
+  }
+
+  protected onCandidatePicked(id: string | null): void {
+    this.pickedCandidateId.set(id);
+    this.pickedCandidateLabel.set(id ? (this.candidateOptions().find((o) => o.id === id)?.label ?? null) : null);
+  }
+
+  protected async assignKeeper(): Promise<void> {
+    const warehouseId = this.warehouseId();
+    const employeeId = this.pickedCandidateId();
+    if (!warehouseId || !employeeId) return;
+    this.assigning.set(true);
+    this.keeperError.set(null);
+    try {
+      await firstValueFrom(this.api.assignKeeper(warehouseId, employeeId));
+      this.toast.show('تم إسناد أمين المخزن.', 'success');
+      this.pickedCandidateId.set(null);
+      this.pickedCandidateLabel.set(null);
+      this.candidateOptions.set([]);
+      this.keepers.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.keeperError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.assigning.set(false);
+    }
+  }
+
+  protected async removeKeeper(employeeId: string): Promise<void> {
+    const warehouseId = this.warehouseId();
+    if (!warehouseId) return;
+    this.removingEmployeeId.set(employeeId);
+    this.keeperError.set(null);
+    try {
+      await firstValueFrom(this.api.removeKeeper(warehouseId, employeeId));
+      this.toast.show('تمت إزالة أمين المخزن.', 'success');
+      this.keepers.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.keeperError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.removingEmployeeId.set(null);
+    }
+  }
+
+  protected onClose(): void {
+    this.activeTabId.set('info');
+    this.editingInfo.set(false);
+    this.pickedCandidateId.set(null);
+    this.pickedCandidateLabel.set(null);
+    this.closed.emit();
+  }
+}

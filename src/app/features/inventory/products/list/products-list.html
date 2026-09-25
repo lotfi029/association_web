@@ -1,0 +1,78 @@
+<div class="pagehead">
+  <div>
+    <h1>الأصناف</h1>
+    <p>الكود يُولَّد تلقائيًا (SKU_xxxxx). الحد الأدنى يُضبط لكل مخزن.</p>
+  </div>
+  @if (permissions.has(InventoryPermissions.Products.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
+        {{ showCreateForm() ? 'إغلاق' : 'صنف جديد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="صنف جديد">
+    <div class="formgrid">
+      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
+      <ams-field
+        label="التصنيف"
+        kind="select"
+        [options]="categoryOptions()"
+        [value]="createForm().categoryId"
+        (valueChange)="updateCreateField('categoryId', $any($event) ?? '')"
+      />
+      <ams-field
+        label="الوحدة"
+        kind="select"
+        [options]="unitOptions()"
+        [value]="createForm().unitOfMeasureId"
+        (valueChange)="updateCreateField('unitOfMeasureId', $any($event) ?? '')"
+      />
+      <ams-field
+        label="مدة الصلاحية (أيام، اختياري)"
+        kind="number"
+        [value]="createForm().shelfLifeDays"
+        (valueChange)="updateCreateField('shelfLifeDays', $any($event))"
+      />
+      <ams-field label="الوصف (اختياري)" [value]="createForm().description" (valueChange)="updateCreateField('description', $any($event))" />
+    </div>
+    <label class="checkbox-row">
+      <input
+        type="checkbox"
+        [checked]="createForm().isBatchTracked"
+        (change)="updateCreateField('isBatchTracked', $any($event.target).checked)"
+      />
+      يُتتبَّع بالدفعة (لا يمكن تغييره بعد الإنشاء)
+    </label>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <label class="checkbox-row toolbar-check">
+    <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+    عرض غير النشط أيضًا
+  </label>
+  @if (products.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد أصناف." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="isActive" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-product-drawer [productId]="drawer.id()" [product]="openProduct()" (closed)="drawer.close()" (saved)="onProductSaved()" />

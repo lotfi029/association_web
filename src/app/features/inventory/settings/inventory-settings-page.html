@@ -1,0 +1,40 @@
+<div class="pagehead">
+  <div>
+    <h1>إعدادات المخزون</h1>
+    <p>المفاتيح السبعة المُعرَّفة في الخادم. التعديل مفتاحًا مفتاحًا.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  @if (settings.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else {
+    <div class="rows">
+      @for (item of items(); track item.key) {
+        <div class="row">
+          <div class="row__key">
+            <code>{{ item.key }}</code>
+            <span class="meta">{{ item.description || '—' }}</span>
+          </div>
+          <div class="row__value">
+            @if (editorKindFor(item.key) === 'number') {
+              <ams-field kind="number" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) + '')" />
+            } @else {
+              <ams-field kind="select" [options]="optionsFor(item.key)" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+            }
+          </div>
+          <div class="row__actions">
+            @if (permissions.has(SettingsPermissions.Update)) {
+              <ams-button variant="secondary" size="sm" [disabled]="!isDirty(item) || savingKey() === item.key" (click)="save(item)">
+                حفظ
+              </ams-button>
+            }
+          </div>
+        </div>
+        @if (rowError().get(item.key); as msg) {
+          <p class="inline-error">{{ msg }}</p>
+        }
+      }
+    </div>
+  }
+</ams-card>

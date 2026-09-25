@@ -1,0 +1,104 @@
+<div class="pagehead">
+  <div>
+    <h1>التصنيفات والوحدات</h1>
+    <p>التصنيفات بمستوى تداخل واحد فقط. الوحدة تحدد السماح بالكسور في كل الكميات.</p>
+  </div>
+</div>
+
+<div class="half">
+  <ams-card heading="التصنيفات" [subheading]="categoryItems().length + ''">
+    <div class="rows">
+      @for (c of categoryItems(); track c.id) {
+        <div class="row">
+          <div>
+            @if (parentLabel(c.parentCategoryId); as parent) {
+              <span class="faint">{{ parent }} / </span>
+            }
+            <b>{{ c.nameAr }}</b>
+          </div>
+          <div class="end">
+            <ams-pill [variant]="c.isActive ? 'success' : 'archived'">{{ c.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+            @if (permissions.has(InventoryPermissions.Categories.Update)) {
+              <ams-button variant="ghost" size="sm" [disabled]="togglingCategoryId() === c.id" (click)="toggleCategoryActive(c)">
+                {{ c.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+              </ams-button>
+            }
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-note">لا توجد تصنيفات.</p>
+      }
+    </div>
+
+    @if (permissions.has(InventoryPermissions.Categories.Create)) {
+      @if (!showCategoryForm()) {
+        <ams-button variant="secondary" size="sm" (click)="showCategoryForm.set(true)">+ إضافة</ams-button>
+      } @else {
+        <div class="inline-form">
+          <ams-field label="الاسم بالعربية" [value]="categoryForm().nameAr" (valueChange)="updateCategoryField('nameAr', $any($event))" />
+          <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="categoryForm().nameEn" (valueChange)="updateCategoryField('nameEn', $any($event))" />
+          <ams-field
+            label="التصنيف الرئيسي (اختياري)"
+            kind="select"
+            [options]="topLevelCategoryOptions()"
+            [value]="categoryForm().parentCategoryId"
+            (valueChange)="updateCategoryField('parentCategoryId', $any($event) ?? '')"
+          />
+          @if (categoryError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="savingCategory()" (click)="submitCategory()">حفظ</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showCategoryForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+  </ams-card>
+
+  <ams-card heading="وحدات القياس" [subheading]="unitItems().length + ''">
+    <div class="rows">
+      @for (u of unitItems(); track u.id) {
+        <div class="row">
+          <div>
+            <b>{{ u.nameAr }} <span class="faint">({{ u.symbol || '—' }})</span></b>
+            <span class="meta">{{ u.allowsFractions ? 'تسمح بالكسور' : 'أعداد صحيحة فقط' }}</span>
+          </div>
+          <div class="end">
+            <ams-pill [variant]="u.isActive ? 'success' : 'archived'">{{ u.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+            @if (permissions.has(InventoryPermissions.Units.Update)) {
+              <ams-button variant="ghost" size="sm" [disabled]="togglingUnitId() === u.id" (click)="toggleUnitActive(u)">
+                {{ u.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+              </ams-button>
+            }
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-note">لا توجد وحدات.</p>
+      }
+    </div>
+
+    @if (permissions.has(InventoryPermissions.Units.Create)) {
+      @if (!showUnitForm()) {
+        <ams-button variant="secondary" size="sm" (click)="showUnitForm.set(true)">+ إضافة</ams-button>
+      } @else {
+        <div class="inline-form">
+          <ams-field label="الاسم بالعربية" [value]="unitForm().nameAr" (valueChange)="updateUnitField('nameAr', $any($event))" />
+          <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="unitForm().nameEn" (valueChange)="updateUnitField('nameEn', $any($event))" />
+          <ams-field label="الرمز (اختياري)" [value]="unitForm().symbol" (valueChange)="updateUnitField('symbol', $any($event))" />
+          <label class="checkbox-row">
+            <input type="checkbox" [checked]="unitForm().allowsFractions" (change)="updateUnitField('allowsFractions', $any($event.target).checked)" />
+            تسمح بالكسور
+          </label>
+          @if (unitError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="savingUnit()" (click)="submitUnit()">حفظ</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showUnitForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+  </ams-card>
+</div>

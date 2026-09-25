@@ -1,0 +1,117 @@
+<ams-drawer [open]="warehouseId() !== null" [title]="detail()?.nameAr ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
+  @if (!detail()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail(); as d) {
+    @switch (activeTabId()) {
+      @case ('info') {
+        <div class="tab-info">
+          @if (!editingInfo()) {
+            <dl class="deflist">
+              <dt>الكود</dt>
+              <dd>{{ d.code }}</dd>
+              <dt>الاسم بالعربية</dt>
+              <dd>{{ d.nameAr }}</dd>
+              <dt>الاسم بالإنجليزية</dt>
+              <dd>{{ d.nameEn || '—' }}</dd>
+              <dt>النوع</dt>
+              <dd>{{ warehouseTypeLabel(d.warehouseType) }}</dd>
+              <dt>العنوان</dt>
+              <dd>{{ d.address || '—' }}</dd>
+              <dt>ملاحظات</dt>
+              <dd>{{ d.notes || '—' }}</dd>
+              <dt>الحالة</dt>
+              <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+            </dl>
+            <div class="form-actions">
+              @if (permissions.has(InventoryPermissions.Warehouses.Update)) {
+                <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
+              }
+              @if (permissions.has(InventoryPermissions.Warehouses.ChangeStatus)) {
+                <ams-button variant="ghost" size="sm" [disabled]="togglingActive()" (click)="toggleActive()">
+                  {{ d.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+                </ams-button>
+              }
+            </div>
+          } @else {
+            <div class="formgrid">
+              <ams-field label="الكود" [value]="infoForm().code" (valueChange)="updateInfoField('code', $any($event))" />
+              <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
+              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
+              <ams-field
+                label="النوع"
+                kind="select"
+                [options]="warehouseTypeOptions"
+                [value]="infoForm().warehouseType"
+                (valueChange)="updateInfoField('warehouseType', $any($event))"
+              />
+              <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="updateInfoField('address', $any($event))" />
+              <ams-field label="ملاحظات" [value]="infoForm().notes" (valueChange)="updateInfoField('notes', $any($event))" />
+            </div>
+            @if (infoError(); as msg) {
+              <p class="inline-error">{{ msg }}</p>
+            }
+            <div class="form-actions">
+              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()">حفظ</ams-button>
+              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)">إلغاء</ams-button>
+            </div>
+          }
+        </div>
+      }
+
+      @case ('keepers') {
+        <div class="tab-keepers">
+          <p class="hint hint--warn">قد يستغرق ظهور التعيين حتى 15 دقيقة (عند تجديد الجلسة).</p>
+          @if (keepers.isLoading()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else {
+            <div class="rows">
+              @for (k of keepers.value() ?? []; track k.employeeId) {
+                <div class="row">
+                  <div>
+                    <b>{{ k.fullNameAr || '—' }}</b>
+                    <span class="meta">{{ k.employeeNumber }} — منذ {{ k.assignedOn }}</span>
+                  </div>
+                  @if (permissions.has(InventoryPermissions.Warehouses.AssignKeeper)) {
+                    <ams-button
+                      class="end"
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="removingEmployeeId() === k.employeeId"
+                      (click)="removeKeeper(k.employeeId)"
+                    >
+                      إزالة
+                    </ams-button>
+                  }
+                </div>
+              } @empty {
+                <p class="empty-note">لا يوجد أمناء لهذا المخزن.</p>
+              }
+            </div>
+          }
+
+          @if (permissions.has(InventoryPermissions.Warehouses.AssignKeeper)) {
+            <div class="add-keeper">
+              <ams-entity-picker
+                label="إضافة أمين مخزن"
+                hint="ابحث بالاسم أو الرقم الوظيفي"
+                [options]="candidateOptions()"
+                [loading]="candidateSearching()"
+                [value]="pickedCandidateId()"
+                [selectedLabel]="pickedCandidateLabel()"
+                (valueChange)="onCandidatePicked($any($event))"
+                (cleared)="onCandidatePicked(null)"
+                (searchChanged)="onCandidateSearch($event)"
+              />
+              <ams-button variant="primary" size="sm" [disabled]="!pickedCandidateId() || assigning()" (click)="assignKeeper()">
+                إسناد
+              </ams-button>
+            </div>
+          }
+          @if (keeperError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+        </div>
+      }
+    }
+  }
+</ams-drawer>

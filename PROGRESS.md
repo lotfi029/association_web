@@ -1689,3 +1689,143 @@ inactive-inclusive caches, chunked batch lookups, dropped HR dash, quieter error
 `docs/WEB-FINISH-PLAN-REVIEW.md`, `docs/WEB-FINISH-CORRECTIONS-PROMPT.md` and
 `design/association-prototype.html` (v3.1), per W9. Not pushed (per the plan's own rule — the whole
 M0.1 → M8 sequence stays local until explicitly told to push).
+
+## M1 — Inventory master data (docs/COMPLETION-PLAN.md §5.3)
+
+Products, Categories, Units, Warehouses (+ keepers), Contribution Kinds, Settings — the six M1
+screens under `/inventory`. Built `src/app/data/inventory/` (six API client files +
+`models/inventory.model.ts`, contracts read verbatim from `Inventory.Contracts/*` and
+`Infrastructure/Endpoints/*Endpoints.cs`) and `src/app/core/router/drawer-param.ts` (W6's shared
+`?open=<id>` helper, built once here and reused by every later module; HR's own drawers stay
+untouched, per plan rule 3).
+
+### Screens
+
+- **Products** (`features/inventory/products/`): list + drawer (info tab, minimum-stock-per-
+  warehouse tab). Prototype `vProducts`'s `#الرصيد` (stock balance) column dropped — no Stock
+  endpoint exists until M5; recorded as a deviation, not a silent omission.
+- **Categories & Units** (`features/inventory/categories-units/`): one page, two half-cards
+  (`.half`, the existing global two-column layout), inline add-forms, per-row activate/deactivate.
+  One level of nesting enforced client-side too (a category with its own parent isn't offered as a
+  parent option), matching the server's own rule.
+- **Warehouses** (`features/inventory/warehouses/`): list + drawer (info tab, keepers tab).
+  Keepers tab: assigned-keeper rows with a remove button, plus `ams-entity-picker` (search via
+  `ReferenceLookupsApiService.warehouseKeeperCandidates`) to assign one; the 15-minute staleness
+  notice (§5.1 rule 10) shown on this tab.
+- **Contribution Kinds** (`features/inventory/contribution-kinds/`): table + create form + inline
+  edit. No separate activate/deactivate route here (unlike the other four) — `isActive` travels on
+  the same `update` body, so the edit form is the only way to change status; `routesToInventory` is
+  create-only (not in `UpdateContributionKindRequest`), shown read-only once created.
+- **Settings** (`features/inventory/settings/`): all 7 keys, typed editors (bool/enum/warehouse-id/
+  number) keyed off `INVENTORY_SETTING_KEYS`, saved key-by-key matching the server's per-key `PUT`.
+
+### Two real bugs found by live testing, both fixed
+
+1. **Drawer staleness from a duplicate fetch.** `ProductDrawer`/`WarehouseDrawer` originally each
+   ran their own `httpResource` re-fetching the whole list independently of the parent list page.
+   Live proof: created a product, the list correctly showed it, but its own just-opened drawer
+   rendered a blank body — the drawer's *separate* resource had fetched once at mount and was never
+   told to reload when the parent's `create()` flow called `.reload()` on the *parent's* resource
+   instance. Fixed by making `product`/`warehouse` required inputs the parent list page passes down
+   from its own already-loaded (and already-reloaded-on-write) data, instead of each drawer
+   maintaining a second, independently-stale copy of the same list.
+2. **NG0600 — synchronous signal write during template render.** `WarehousesListPage`'s keeper-
+   names column originally kicked off its per-row fetch (and wrote a `'…'` loading placeholder)
+   directly inside `cellText()`, which the table calls *while rendering*. Angular signals forbid
+   writing to a signal mid-render; live-reproduced via `read_console_messages` showing
+   `NG0600: Writing to signals is not allowed while Angular renders the template` fired from
+   `keeperNamesFor`, with the column silently rendering blank as a result. Fixed by moving the
+   fetch-kickoff into a constructor `effect()` (a separate reactive job, not part of any template's
+   render pass) that watches `items()` and populates the cache asynchronously; `cellText`/
+   `keeperNamesFor` are now pure reads.
+
+Also fixed, smaller: a brand-new Products create form's category/unit `<select>`s visually
+pre-select their first option before the user does anything (a plain native-`<select>` behavior),
+but the bound form model stays `''` until a real `(change)` fires — so submitting without touching
+either dropdown failed required-field validation on fields that looked already filled in. Fixed by
+seeding `categoryId`/`unitOfMeasureId` from the first available option when the create form opens.
+And a `WarehouseDrawer` cosmetic gap: the keeper-candidate `ams-entity-picker` was bound to `value`
+but never `selectedLabel`, so picking a candidate never visually showed a "chosen" chip (the typed
+search text just stayed on screen) even though the pick had registered internally — fixed by
+tracking the picked candidate's own label alongside its id.
+
+### ESLint boundaries config gap (found, fixed)
+
+`eslint.config.js`'s `data` element type had a `data -> data/reference` policy but no `data ->
+itself` (same-dataModule) policy — every `data/<module>` folder but `reference` was empty before
+M1, so a `data/inventory/*.ts` file importing its own sibling `models/inventory.model.ts` was the
+first time this ever got exercised, and it failed lint (“no policy allowing... dataModule=
+"inventory" to... dataModule="inventory"”). Added the missing self-import policy, mirroring the
+existing `feature -> itself` carve-out exactly (same "narrower allow after the general disallow"
+shape, `{{ from.element.captured.dataModule }}` in place of `featureName`).
+
+### Live proofs (all against the running API, `web-support-b1` @ `13cbf1a`; logged in as Admin
+through the real `/login` screen, per W5)
+
+- **Create + edit a product**: created `KPROOF-M1 منتج` (`SKU_00018`) — `POST -> 201`; edited its
+  description — `PUT -> 204`; both confirmed via the drawer re-showing the saved values.
+- **Set a minimum-stock level**: set `15` for `SPLIT-WH` on the new product —
+  `PUT .../minimum-stock-levels/{warehouseId} -> 204`, confirmed by the immediate re-`GET` showing
+  `minimumQuantity: 15.000`.
+- **A deactivated product still resolves by name**: deactivated `KPROOF-M1 منتج`
+  (`PUT .../active -> 204`), then toggled "عرض غير النشط أيضًا" — the row reappeared with its full
+  name intact and `الحالة: غير نشط`, not a blank/corrupted placeholder. Reactivated afterward.
+- **Assign, then remove, a keeper (names shown) + staleness notice**: created warehouse
+  `KPROOF-M1-WH` / `مخزن KPROOF-M1`, searched keeper candidates (`GET keeper-candidates?search=EMP`
+  -> 20 real employees), assigned `EMP_0016` (`POST -> 204`, name shown in the row), removed them
+  (`DELETE -> 204`). The "قد يستغرق ظهور التعيين حتى 15 دقيقة" notice was visible on the tab
+  throughout.
+- **Change `RequireDistributionProof`**: `PUT /settings/Inventory.RequireDistributionProof` with
+  `"true"` -> `204`; re-fetched settings confirmed the select now shows `true` selected. **Left set
+  to `true`** deliberately — M3's own exit proof needs proof-required-before-confirm behavior, so
+  this is a head start for that session, not an oversight to revert.
+- **Categories/Units/Contribution Kinds create + edit**: created category `تصنيف KPROOF-M1`
+  (`POST -> 201`), unit `وحدة KPROOF-M1` (`POST -> 201`), contribution kind `نوع KPROOF-M1`
+  (`POST -> 201`, then edited to `isActive: false` — `PUT -> 204`).
+- **Warehouse info edit**: edited the new warehouse's address — `PUT -> 204`.
+
+### Route coverage
+
+| Endpoint | Called | Notes |
+|---|---|---|
+| `GET/POST/PUT /api/inventory/products`, `PUT .../active` | ✅ | Create, edit, deactivate, reactivate all live-tested |
+| `GET/PUT .../products/{id}/minimum-stock-levels[/{warehouseId}]` | ✅ | |
+| `GET/POST /api/inventory/categories` | ✅ | |
+| `PUT /api/inventory/categories/{id}`, `PUT .../active` | Not this session | Same `setActive`/`update` pattern already verified on Products/Warehouses/Contribution Kinds; not independently re-clicked here |
+| `GET/POST /api/inventory/units-of-measure` | ✅ | |
+| `PUT /api/inventory/units-of-measure/{id}`, `PUT .../active` | Not this session | Same reason as Categories above |
+| `GET/POST/PUT /api/inventory/warehouses`, `PUT .../active` | ✅ except `.../active` | Create + edit tested; deactivate not required by this session's exit proofs (Products already covers that code path) |
+| `GET/POST /api/inventory/warehouses/{id}/keepers`, `DELETE .../{employeeId}` | ✅ | Assign + remove, names shown |
+| `GET /api/inventory/warehouses/keeper-candidates` | ✅ | Already B1, re-exercised here |
+| `GET/POST/PUT /api/inventory/contribution-kinds` | ✅ | Create + edit (incl. deactivate via `isActive` in the update body) |
+| `GET/PUT /api/inventory/settings[/{key}]` | ✅ | All 7 keys rendered; `RequireDistributionProof` write-tested |
+
+### Gate
+
+- `ng lint`: clean (same pre-existing `[boundaries][warning]` as M0.1, not a new issue).
+- `ng build --configuration production`: clean.
+- 375px sweep: Products, Warehouses, Categories/Units, Contribution Kinds, Settings all measured
+  `scrollWidth === clientWidth` (no page-level overflow). 1440px and 1100px: same, DOM-measured;
+  1440px additionally screenshotted (Products list). 768px: DOM-measured clean
+  (`scrollWidth === clientWidth`) on Warehouses; the module's own horizontal sub-nav strip shows a
+  contained scrollbar at this width (a deliberate scrollable nav strip, not page-level overflow —
+  same pattern already accepted elsewhere in this shell).
+- HR regression: `/employees`, `/leaves`, `/roles` all loaded cleanly (console-checked, zero
+  errors) after all of M1's changes.
+
+### KPROOF test data created this session
+
+`تصنيف KPROOF-M1` (category), `وحدة KPROOF-M1` (unit, symbol `KM1`, allows fractions), `مخزن
+KPROOF-M1` / `KPROOF-M1-WH` (warehouse), `منتج KPROOF-M1` / `SKU_00018` (product, minimum stock 15
+at `SPLIT-WH`), `نوع KPROOF-M1` (contribution kind, deactivated). None deleted, per BR-007.
+
+### Blocked
+
+Nothing new. B1.1-2 (per-item `canOperate`) doesn't apply to M1's writes — warehouse
+create/update/keeper-assign are org-wide admin actions gated on plain permission strings
+(`Inventory.Warehouses.*`), not per-warehouse operate scope.
+
+### Commit
+
+`M1: Inventory master data (products, categories, units, warehouses+keepers, contribution kinds,
+settings) + drawerParam() helper` on top of the M0.1 commit. Not pushed.

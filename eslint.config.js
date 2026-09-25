@@ -123,6 +123,18 @@ module.exports = defineConfig([
               from: { element: { type: 'data' } },
               allow: { to: { element: { type: 'data', captured: { dataModule: 'reference' } } } },
             },
+            // ...and data -> itself (a data/<module> file importing another file in that same
+            // data/<module> folder, e.g. `products-api.service.ts` importing its own
+            // `models/inventory.model.ts`) — the same "last-write-wins, narrower allow after the
+            // general rule" shape as the feature self-import carve-out below. M0 never needed
+            // this (every data/<module> folder but `reference` was still empty), so the gap went
+            // unexercised until M1's first multi-file data/inventory/ module.
+            {
+              from: { element: { type: 'data' } },
+              allow: {
+                to: { element: { type: 'data', captured: { dataModule: '{{ from.element.captured.dataModule }}' } } },
+              },
+            },
             // No feature may import another feature — general case.
             { from: { element: { type: 'feature' } }, disallow: { to: { element: { type: 'feature' } } } },
             // ...except itself. Last-write-wins: this narrower allow, listed after the

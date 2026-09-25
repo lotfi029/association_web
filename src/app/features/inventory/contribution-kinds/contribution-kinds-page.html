@@ -1,0 +1,80 @@
+<div class="pagehead">
+  <div>
+    <h1>أنواع المساهمات</h1>
+    <p>تُختار في إذن الاستلام. «يدخل المخزن» يحدد هل يُنشئ الاستلام رصيدًا — ولا يمكن تغييره بعد الإنشاء.</p>
+  </div>
+  @if (permissions.has(SettingsPermissions.Update)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
+        {{ showCreateForm() ? 'إغلاق' : 'نوع جديد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="نوع جديد">
+    <div class="formgrid">
+      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
+    </div>
+    <label class="checkbox-row">
+      <input
+        type="checkbox"
+        [checked]="createForm().routesToInventory"
+        (change)="updateCreateField('routesToInventory', $any($event.target).checked)"
+      />
+      يدخل المخزن (لا يمكن تغييره لاحقًا)
+    </label>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  @if (kinds.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد أنواع مساهمات." />
+  } @else {
+    <ams-table
+      [columns]="columns"
+      [rows]="items()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      (rowClicked)="permissions.has(SettingsPermissions.Update) ? startEdit($event) : null"
+    >
+      <ng-template amsCellTemplate="isActive" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="routesToInventory" let-row>
+        <ams-pill [variant]="row.routesToInventory ? 'success' : 'archived'">{{ row.routesToInventory ? 'نعم' : 'لا' }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+@if (editingId(); as id) {
+  <ams-card heading="تعديل النوع">
+    <div class="formgrid">
+      <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
+      <ams-field label="الاسم بالإنجليزية" [value]="editForm().nameEn" (valueChange)="updateEditField('nameEn', $any($event))" />
+    </div>
+    <label class="checkbox-row">
+      <input type="checkbox" [checked]="editForm().isActive" (change)="updateEditField('isActive', $any($event.target).checked)" />
+      نشط
+    </label>
+    @if (editError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="savingId() === id" (click)="saveEdit(id)">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="editingId.set(null)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}

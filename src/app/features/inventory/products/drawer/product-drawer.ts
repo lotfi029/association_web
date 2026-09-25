@@ -1,0 +1,216 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { InventoryPermissions } from '@core/permissions/permissions';
+import { ProductsApiService } from '@data/inventory/products-api.service';
+import type { MinimumStockLevelItem, ProductSummary, UpdateProductRequest } from '@data/inventory/models/inventory.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsPill } from '@ui/pill/pill';
+
+const TABS: readonly DrawerTab[] = [
+  { id: 'info', label: 'البيانات' },
+  { id: 'stock', label: 'الحد الأدنى' },
+];
+
+interface InfoFormModel {
+  nameAr: string;
+  nameEn: string;
+  categoryId: string;
+  unitOfMeasureId: string;
+  shelfLifeDays: number | null;
+  description: string;
+}
+
+/** One row per active warehouse, merging in whatever minimum-stock row already exists for it
+ * (a warehouse with no row yet just shows/edits `0`, per the endpoint's own upsert contract). */
+interface StockLevelRow {
+  readonly warehouseId: string;
+  readonly warehouseName: string;
+  readonly minimumQuantity: number;
+}
+
+/** M1 — the product drawer (prototype `vProducts`'s row detail, plus the minimum-stock-per-
+ * warehouse screen the plan's own exit proof calls out explicitly). */
+@Component({
+  selector: 'app-product-drawer',
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill],
+  templateUrl: './product-drawer.html',
+  styleUrl: './product-drawer.scss',
+})
+export class ProductDrawer {
+  private readonly api = inject(ProductsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly InventoryPermissions = InventoryPermissions;
+  protected readonly referenceStore = inject(ReferenceStore);
+
+  readonly productId = input.required<string | null>();
+  /** The row itself, from the list page's own already-loaded data — not re-fetched here. A
+   * separate `httpResource` per open drawer used to go stale the instant a sibling action (create,
+   * save) reloaded only the *list's* resource: this component's own copy never learned about it,
+   * so a just-created product's drawer opened to a blank body until some unrelated reload of this
+   * exact resource happened to also run. Single source of truth avoids that class of bug outright. */
+  readonly product = input.required<ProductSummary | null>();
+  readonly closed = output<void>();
+  readonly saved = output<void>();
+
+  protected readonly tabs = TABS;
+  protected readonly activeTabId = signal('info');
+
+  protected readonly detail = computed(() => this.product());
+
+  protected readonly categoryOptions = computed<readonly FieldOption[]>(() =>
+    [...this.referenceStore.activeCategories().values()].map((c) => ({ value: c.id, label: c.nameAr })),
+  );
+  protected readonly unitOptions = computed<readonly FieldOption[]>(() =>
+    [...this.referenceStore.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr })),
+  );
+
+  // ─── info tab ─────────────────────────────────────────────────────────────────────────────
+  protected readonly editingInfo = signal(false);
+  protected readonly infoForm = signal<InfoFormModel>({
+    nameAr: '',
+    nameEn: '',
+    categoryId: '',
+    unitOfMeasureId: '',
+    shelfLifeDays: null,
+    description: '',
+  });
+  protected readonly savingInfo = signal(false);
+  protected readonly infoError = signal<string | null>(null);
+  protected readonly togglingActive = signal(false);
+
+  protected startEditInfo(): void {
+    const d = this.detail();
+    if (!d) return;
+    this.infoForm.set({
+      nameAr: d.nameAr,
+      nameEn: d.nameEn ?? '',
+      categoryId: d.categoryId,
+      unitOfMeasureId: d.unitOfMeasureId,
+      shelfLifeDays: d.shelfLifeDays,
+      description: d.description ?? '',
+    });
+    this.infoError.set(null);
+    this.editingInfo.set(true);
+  }
+
+  protected updateInfoField<K extends keyof InfoFormModel>(key: K, value: InfoFormModel[K]): void {
+    this.infoForm.set({ ...this.infoForm(), [key]: value });
+  }
+
+  protected async saveInfo(): Promise<void> {
+    const id = this.productId();
+    if (!id) return;
+    const f = this.infoForm();
+    if (!f.nameAr.trim() || !f.categoryId || !f.unitOfMeasureId) {
+      this.infoError.set('الاسم بالعربية والتصنيف والوحدة حقول مطلوبة.');
+      return;
+    }
+    const request: UpdateProductRequest = {
+      nameAr: f.nameAr.trim(),
+      nameEn: f.nameEn.trim() || null,
+      categoryId: f.categoryId,
+      unitOfMeasureId: f.unitOfMeasureId,
+      shelfLifeDays: f.shelfLifeDays,
+      description: f.description.trim() || null,
+    };
+    this.savingInfo.set(true);
+    this.infoError.set(null);
+    try {
+      await firstValueFrom(this.api.update(id, request));
+      this.toast.show('تم الحفظ.', 'success');
+      this.editingInfo.set(false);
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.infoError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingInfo.set(false);
+    }
+  }
+
+  protected async toggleActive(): Promise<void> {
+    const id = this.productId();
+    const d = this.detail();
+    if (!id || !d) return;
+    this.togglingActive.set(true);
+    try {
+      await firstValueFrom(this.api.setActive(id, !d.isActive));
+      this.toast.show(d.isActive ? 'تم إلغاء تفعيل الصنف.' : 'تم تفعيل الصنف.', 'success');
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.togglingActive.set(false);
+    }
+  }
+
+  // ─── minimum stock tab ────────────────────────────────────────────────────────────────────
+  protected readonly minimumLevels = httpResource<readonly MinimumStockLevelItem[]>(() => {
+    const id = this.productId();
+    return id && this.activeTabId() === 'stock' ? `/api/inventory/products/${id}/minimum-stock-levels` : undefined;
+  });
+
+  protected readonly stockRows = computed<readonly StockLevelRow[]>(() => {
+    const levels = this.minimumLevels.value() ?? [];
+    const byWarehouse = new Map(levels.map((l) => [l.warehouseId, l.minimumQuantity]));
+    return [...this.referenceStore.activeWarehouses().values()].map((w) => ({
+      warehouseId: w.id,
+      warehouseName: w.nameAr,
+      minimumQuantity: byWarehouse.get(w.id) ?? 0,
+    }));
+  });
+
+  protected readonly editedQuantities = signal<ReadonlyMap<string, number>>(new Map());
+  protected readonly savingWarehouseId = signal<string | null>(null);
+  protected readonly stockError = signal<string | null>(null);
+
+  protected quantityFor(row: StockLevelRow): number {
+    return this.editedQuantities().get(row.warehouseId) ?? row.minimumQuantity;
+  }
+
+  protected setQuantity(warehouseId: string, value: number): void {
+    const next = new Map(this.editedQuantities());
+    next.set(warehouseId, value);
+    this.editedQuantities.set(next);
+  }
+
+  protected async saveMinimum(row: StockLevelRow): Promise<void> {
+    const id = this.productId();
+    if (!id) return;
+    const quantity = this.quantityFor(row);
+    this.savingWarehouseId.set(row.warehouseId);
+    this.stockError.set(null);
+    try {
+      await firstValueFrom(this.api.setMinimumStockLevel(id, row.warehouseId, quantity));
+      this.toast.show('تم حفظ الحد الأدنى.', 'success');
+      this.minimumLevels.reload();
+    } catch (error: unknown) {
+      this.stockError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingWarehouseId.set(null);
+    }
+  }
+
+  constructor() {
+    // Reset per-row edit state whenever a different product opens, so a stale edited quantity
+    // from the previous product's drawer session never leaks into this one.
+    effect(() => {
+      this.productId();
+      this.editedQuantities.set(new Map());
+    });
+  }
+
+  protected onClose(): void {
+    this.activeTabId.set('info');
+    this.editingInfo.set(false);
+    this.closed.emit();
+  }
+}

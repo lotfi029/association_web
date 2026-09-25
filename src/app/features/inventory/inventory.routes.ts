@@ -93,31 +93,26 @@ export const INVENTORY_ROUTES: Routes = [
   {
     path: 'products',
     canMatch: [permissionGuard(InventoryPermissions.Products.View)],
-    loadComponent: shellPage,
-    data: { title: 'الأصناف', message: 'قيد التنفيذ في M1.' },
+    loadComponent: () => import('./products/list/products-list').then((m) => m.ProductsListPage),
   },
   {
     path: 'categories-units',
     canMatch: [permissionGuard(InventoryPermissions.Categories.View)],
-    loadComponent: shellPage,
-    data: { title: 'التصنيفات والوحدات', message: 'قيد التنفيذ في M1.' },
+    loadComponent: () => import('./categories-units/categories-units-page').then((m) => m.CategoriesUnitsPage),
   },
   {
     path: 'warehouses',
     canMatch: [permissionGuard(InventoryPermissions.Warehouses.View)],
-    loadComponent: shellPage,
-    data: { title: 'المخازن', message: 'قيد التنفيذ في M1.' },
+    loadComponent: () => import('./warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
   },
   {
     path: 'contribution-kinds',
     canMatch: [permissionGuard(SettingsPermissions.View)],
-    loadComponent: shellPage,
-    data: { title: 'أنواع المساهمات', message: 'قيد التنفيذ في M1.' },
+    loadComponent: () => import('./contribution-kinds/contribution-kinds-page').then((m) => m.ContributionKindsPage),
   },
   {
     path: 'settings',
     canMatch: [permissionGuard(SettingsPermissions.View)],
-    loadComponent: shellPage,
-    data: { title: 'إعدادات المخزون', message: 'قيد التنفيذ في M1.' },
+    loadComponent: () => import('./settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
   },
 ];

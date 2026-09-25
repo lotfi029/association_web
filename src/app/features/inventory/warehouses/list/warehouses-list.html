@@ -1,0 +1,59 @@
+<div class="pagehead">
+  <div>
+    <h1>المخازن</h1>
+    <p>أمين المخزن يرى ويعمل على مخازنه المسندة فقط، إلا بصلاحية OperateAll.</p>
+  </div>
+  @if (permissions.has(InventoryPermissions.Warehouses.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
+        {{ showCreateForm() ? 'إغلاق' : 'مخزن جديد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="مخزن جديد">
+    <div class="formgrid">
+      <ams-field label="الكود" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
+      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
+      <ams-field
+        label="النوع"
+        kind="select"
+        [options]="warehouseTypeOptions"
+        [value]="createForm().warehouseType"
+        (valueChange)="updateCreateField('warehouseType', $any($event))"
+      />
+      <ams-field label="العنوان (اختياري)" [value]="createForm().address" (valueChange)="updateCreateField('address', $any($event))" />
+      <ams-field label="ملاحظات (اختياري)" [value]="createForm().notes" (valueChange)="updateCreateField('notes', $any($event))" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <label class="checkbox-row toolbar-check">
+    <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+    عرض غير النشط أيضًا
+  </label>
+  @if (warehouses.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد مخازن." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="isActive" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-warehouse-drawer [warehouseId]="drawer.id()" [warehouse]="openWarehouse()" (closed)="drawer.close()" (saved)="onWarehouseSaved()" />

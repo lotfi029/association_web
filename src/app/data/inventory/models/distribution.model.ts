@@ -1,0 +1,61 @@
+/**
+ * M3. Wire shapes for `/api/inventory/distributions`, read verbatim from
+ * `Inventory.Contracts/Distribution/DistributionContracts.cs` (folder/namespace is singular) and
+ * `Inventory.Infrastructure/Endpoints/DistributionEndpoints.cs`.
+ */
+export type DistributionStatus = 'Draft' | 'Confirmed' | 'Cancelled';
+
+export interface DistributionSummary {
+  readonly id: string;
+  readonly distributionNumber: string;
+  readonly beneficiaryId: string;
+  readonly warehouseId: string;
+  readonly distributionDate: string;
+  readonly status: DistributionStatus;
+  readonly issuedByEmployeeId: string;
+  readonly hasProof: boolean;
+  readonly notes: string | null;
+}
+
+/** `batchId` is always populated — FEFO (or an explicit override) resolves it the moment a line is
+ * added, not left pending until confirm. */
+export interface DistributionItemDetail {
+  readonly id: string;
+  readonly productId: string;
+  readonly batchId: string;
+  readonly quantity: number;
+  readonly needId: string | null;
+}
+
+export interface DistributionDetail extends DistributionSummary {
+  readonly proofFileId: string | null;
+  readonly entitlementOverrideReason: string | null;
+  readonly cancelReason: string | null;
+  readonly items: readonly DistributionItemDetail[];
+}
+
+export interface CreateDistributionCommand {
+  readonly beneficiaryId: string;
+  readonly warehouseId: string;
+  readonly distributionDate: string;
+  readonly notes?: string | null;
+}
+
+export type UpdateDistributionHeaderRequest = CreateDistributionCommand;
+
+/** `overrideBatchId` requires `Inventory.Batches.OverrideAllocation` and bypasses FEFO entirely
+ * for that line — not exposed in this screen's UI (a rare admin-only action); every line here goes
+ * through the default FEFO path (`overrideBatchId` always omitted). */
+export interface AddDistributionItemRequest {
+  readonly productId: string;
+  readonly quantity: number;
+  readonly needId?: string | null;
+  readonly overrideBatchId?: string | null;
+}
+
+/** PUT `/{id}/confirm` — only required when a line's quantity exceeds its linked Need's remaining
+ * entitlement for the period AND the caller holds `Inventory.Distributions.OverrideEntitlement`;
+ * supplying it otherwise has no effect (server's own contract doc comment). */
+export interface ConfirmDistributionRequest {
+  readonly entitlementOverrideReason?: string | null;
+}

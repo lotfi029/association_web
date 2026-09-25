@@ -170,7 +170,35 @@
       }
 
       @case ('dst') {
-        <p class="empty-note">قيد التنفيذ في M3 (يحتاج GET /api/inventory/distributions/by-beneficiary/{{ '{id}' }}).</p>
+        <div class="tab-needs">
+          @if (permissions.has(InventoryPermissions.Distributions.View)) {
+            @if (loadingDistributions()) {
+              <div class="drawer-loading">جارٍ التحميل…</div>
+            } @else {
+              @if (distributionsHistory() === null) {
+                <ams-button variant="secondary" size="sm" (click)="loadDistributions()">تحميل السجل</ams-button>
+              } @else {
+                <div class="rows">
+                  @for (dst of distributionsHistory() ?? []; track dst.id) {
+                    <div class="row">
+                      <div>
+                        <b>{{ dst.distributionNumber }}</b>
+                        <span class="meta">{{ dst.distributionDate }}</span>
+                      </div>
+                      <div class="end">
+                        <ams-pill [variant]="docStatusPill(dst.status).variant">{{ docStatusPill(dst.status).label }}</ams-pill>
+                      </div>
+                    </div>
+                  } @empty {
+                    <p class="empty-note">لم يُصرف له بعد.</p>
+                  }
+                </div>
+              }
+            }
+          } @else {
+            <p class="empty-note">يحتاج Inventory.Distributions.View لعرض هذا السجل.</p>
+          }
+        </div>
       }
     }
   }

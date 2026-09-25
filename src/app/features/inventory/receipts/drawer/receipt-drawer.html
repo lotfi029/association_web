@@ -1,0 +1,178 @@
+<ams-drawer [open]="receiptId() !== null" [title]="detail.value()?.receiptNumber ?? ''" [tabs]="[]" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    <ams-status-flow [steps]="['Draft', 'Confirmed']" [current]="d.status" />
+
+    @if (!editingHeader()) {
+      <dl class="deflist">
+        <dt>المورد / المتبرع</dt>
+        <dd>{{ referenceStore.suppliers().get(d.supplierId)?.nameAr ?? '—' }}</dd>
+        <dt>المخزن</dt>
+        <dd>{{ referenceStore.warehouses().get(d.warehouseId)?.nameAr ?? '—' }}</dd>
+        <dt>نوع المساهمة</dt>
+        <dd>{{ contributionKindName(d.contributionKindId) }}</dd>
+        <dt>تاريخ الاستلام</dt>
+        <dd>{{ d.receiptDate }}</dd>
+        <dt>رقم مرجعي</dt>
+        <dd>{{ d.referenceNumber || '—' }}</dd>
+        <dt>استلمه</dt>
+        <dd>{{ referenceStore.employeeNames().get(d.receivedByEmployeeId)?.fullNameAr ?? '—' }}</dd>
+        <dt>ملاحظات</dt>
+        <dd>{{ d.notes || '—' }}</dd>
+        @if (d.cancelReason) {
+          <dt>سبب الإلغاء</dt>
+          <dd>{{ d.cancelReason }}</dd>
+        }
+      </dl>
+      @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Update)) {
+        <ams-button variant="secondary" size="sm" (click)="startEditHeader()">تعديل البيانات</ams-button>
+      }
+    } @else {
+      <div class="formgrid">
+        <ams-field
+          label="المورد / المتبرع"
+          kind="select"
+          [options]="supplierOptions()"
+          [value]="headerForm().supplierId"
+          (valueChange)="updateHeaderField('supplierId', $any($event) ?? '')"
+        />
+        <ams-field
+          label="المخزن"
+          kind="select"
+          [options]="warehouseOptions()"
+          [value]="headerForm().warehouseId"
+          (valueChange)="updateHeaderField('warehouseId', $any($event) ?? '')"
+        />
+        <ams-field
+          label="نوع المساهمة"
+          kind="select"
+          [options]="contributionKindOptions()"
+          [value]="headerForm().contributionKindId"
+          (valueChange)="updateHeaderField('contributionKindId', $any($event) ?? '')"
+        />
+        <ams-field
+          label="تاريخ الاستلام"
+          kind="date"
+          [value]="headerForm().receiptDate"
+          (valueChange)="updateHeaderField('receiptDate', $any($event))"
+        />
+        <ams-field
+          label="رقم مرجعي"
+          [value]="headerForm().referenceNumber"
+          (valueChange)="updateHeaderField('referenceNumber', $any($event))"
+        />
+        <ams-field label="ملاحظات" [value]="headerForm().notes" (valueChange)="updateHeaderField('notes', $any($event))" />
+      </div>
+      @if (headerError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+      <div class="form-actions">
+        <ams-button variant="primary" size="sm" [disabled]="savingHeader()" (click)="saveHeader()">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="editingHeader.set(false)">إلغاء</ams-button>
+      </div>
+    }
+
+    <h3 class="sechead">البنود</h3>
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الصنف</th>
+          <th class="num">#الكمية</th>
+          <th>رقم الدفعة</th>
+          <th>الانتهاء</th>
+          <th class="num">#قيمة الوحدة</th>
+          @if (d.status === 'Draft') {
+            <th></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of d.items; track item.id) {
+          <tr>
+            <td>{{ productName(item.productId) }}</td>
+            <td class="num">{{ item.quantity }}</td>
+            <td>{{ item.batchNumber || '—' }}</td>
+            <td>{{ item.expiryDate || '—' }}</td>
+            <td class="num">{{ item.unitValue ?? '—' }}</td>
+            @if (d.status === 'Draft') {
+              <td>
+                @if (permissions.has(InventoryPermissions.Receipts.Update)) {
+                  <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === item.id" (click)="removeLine(item)">حذف</ams-button>
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty">لا توجد بنود بعد.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Update)) {
+      @if (!showLineForm()) {
+        <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
+      } @else {
+        <div class="line-form">
+          <div class="formgrid">
+            <ams-field
+              label="الصنف"
+              kind="select"
+              [options]="productOptions()"
+              [value]="lineForm().productId"
+              (valueChange)="updateLineField('productId', $any($event) ?? '')"
+            />
+            <ams-field label="الكمية" kind="number" [value]="lineForm().quantity" (valueChange)="updateLineField('quantity', $any($event))" />
+            <ams-field
+              [label]="isBatchTracked(lineForm().productId) ? 'رقم الدفعة (مطلوب)' : 'رقم الدفعة (اختياري)'"
+              [value]="lineForm().batchNumber"
+              (valueChange)="updateLineField('batchNumber', $any($event))"
+            />
+            <ams-field
+              label="تاريخ الانتهاء (اختياري)"
+              kind="date"
+              [value]="lineForm().expiryDate"
+              (valueChange)="updateLineField('expiryDate', $any($event))"
+            />
+            <ams-field
+              label="قيمة الوحدة (اختياري)"
+              kind="number"
+              [value]="lineForm().unitValue"
+              (valueChange)="updateLineField('unitValue', $any($event))"
+            />
+            <ams-field label="ملاحظات (اختياري)" [value]="lineForm().notes" (valueChange)="updateLineField('notes', $any($event))" />
+          </div>
+          @if (lineError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="addingLine()" (click)="submitLine()">إضافة</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showLineForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+
+    @if (d.status === 'Draft') {
+      <div class="doc-actions">
+        @if (permissions.has(InventoryPermissions.Receipts.Confirm)) {
+          <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmReceipt()">تأكيد الاستلام</ams-button>
+        }
+        @if (permissions.has(InventoryPermissions.Receipts.Cancel)) {
+          <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء الإذن</ams-button>
+        }
+      </div>
+    } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Receipts.Cancel)) {
+      <div class="doc-actions">
+        <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء الإذن (عكس الحركة)</ams-button>
+      </div>
+    }
+    @if (actionError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>
+
+<ams-reason-dialog title="إلغاء إذن الاستلام" fieldLabel="سبب الإلغاء" confirmLabel="إلغاء الإذن" />

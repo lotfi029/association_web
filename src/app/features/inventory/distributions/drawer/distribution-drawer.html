@@ -1,0 +1,181 @@
+<ams-drawer [open]="distributionId() !== null" [title]="detail.value()?.distributionNumber ?? ''" [tabs]="[]" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    <ams-status-flow [steps]="['Draft', 'Confirmed']" [current]="d.status" />
+
+    @if (!editingHeader()) {
+      <dl class="deflist">
+        <dt>المستفيد</dt>
+        <dd>{{ beneficiaryName(d.beneficiaryId) }}</dd>
+        <dt>المخزن</dt>
+        <dd>{{ referenceStore.warehouses().get(d.warehouseId)?.nameAr ?? '—' }}</dd>
+        <dt>التاريخ</dt>
+        <dd>{{ d.distributionDate }}</dd>
+        <dt>أصدره</dt>
+        <dd>{{ referenceStore.employeeNames().get(d.issuedByEmployeeId)?.fullNameAr ?? '—' }}</dd>
+        <dt>إثبات الاستلام</dt>
+        <dd>
+          @if (d.proofFileId) {
+            <ams-pill variant="success">مرفوع</ams-pill>
+          } @else if (proofRequired()) {
+            <ams-pill variant="warning">مطلوب قبل التأكيد</ams-pill>
+          } @else {
+            <span>غير مطلوب</span>
+          }
+        </dd>
+        @if (d.entitlementOverrideReason) {
+          <dt>سبب تجاوز الاستحقاق</dt>
+          <dd>{{ d.entitlementOverrideReason }}</dd>
+        }
+        @if (d.cancelReason) {
+          <dt>سبب الإلغاء</dt>
+          <dd>{{ d.cancelReason }}</dd>
+        }
+      </dl>
+      @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.Update)) {
+        <ams-button variant="secondary" size="sm" (click)="startEditHeader()">تعديل البيانات</ams-button>
+      }
+    } @else {
+      <div class="formgrid">
+        <ams-field
+          label="المستفيد"
+          kind="select"
+          [options]="beneficiaryOptions()"
+          [value]="headerForm().beneficiaryId"
+          (valueChange)="updateHeaderField('beneficiaryId', $any($event) ?? '')"
+        />
+        <ams-field
+          label="المخزن"
+          kind="select"
+          [options]="warehouseOptions()"
+          [value]="headerForm().warehouseId"
+          (valueChange)="updateHeaderField('warehouseId', $any($event) ?? '')"
+        />
+        <ams-field
+          label="التاريخ"
+          kind="date"
+          [value]="headerForm().distributionDate"
+          (valueChange)="updateHeaderField('distributionDate', $any($event))"
+        />
+        <ams-field label="ملاحظات" [value]="headerForm().notes" (valueChange)="updateHeaderField('notes', $any($event))" />
+      </div>
+      @if (headerError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+      <div class="form-actions">
+        <ams-button variant="primary" size="sm" [disabled]="savingHeader()" (click)="saveHeader()">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="editingHeader.set(false)">إلغاء</ams-button>
+      </div>
+    }
+
+    <h3 class="sechead">البنود</h3>
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الصنف</th>
+          <th class="num">#الكمية</th>
+          <th>الاحتياج</th>
+          @if (d.status === 'Draft') {
+            <th></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of d.items; track item.id) {
+          <tr>
+            <td>{{ productName(item.productId) }}</td>
+            <td class="num">{{ item.quantity }}</td>
+            <td>{{ item.needId ? 'مرتبط' : 'بدون' }}</td>
+            @if (d.status === 'Draft') {
+              <td>
+                @if (permissions.has(InventoryPermissions.Distributions.Update)) {
+                  <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === item.id" (click)="removeLine(item)">حذف</ams-button>
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="empty">لا توجد بنود بعد.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.Update)) {
+      @if (!showLineForm()) {
+        <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
+      } @else {
+        <div class="line-form">
+          <div class="formgrid">
+            <ams-field
+              label="الصنف"
+              kind="select"
+              [options]="productOptions()"
+              [value]="lineForm().productId"
+              (valueChange)="updateLineField('productId', $any($event) ?? '')"
+            />
+            <ams-field label="الكمية" kind="number" [value]="lineForm().quantity" (valueChange)="updateLineField('quantity', $any($event))" />
+            <ams-field
+              label="الاحتياج (اختياري)"
+              kind="select"
+              [options]="needOptions(lineForm().productId)"
+              [value]="lineForm().needId"
+              (valueChange)="updateLineField('needId', $any($event) ?? '')"
+            />
+          </div>
+          <p class="hint">الدفعة تُخصَّص تلقائيًا FEFO.</p>
+          @if (lineError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="addingLine()" (click)="submitLine()">إضافة</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showLineForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.AttachProof)) {
+      <div class="proof-section">
+        <span class="proof-section__label">إثبات الاستلام</span>
+        @if (d.proofFileId) {
+          <ams-button variant="ghost" size="sm" [disabled]="uploadingProof()" (click)="removeProof()">حذف الإثبات</ams-button>
+        } @else {
+          <ams-file-drop label="رفع صورة / PDF" (fileSelected)="onProofSelected($event)" />
+        }
+        @if (proofError(); as msg) {
+          <p class="inline-error">{{ msg }}</p>
+        }
+      </div>
+    }
+
+    @if (d.status === 'Draft') {
+      @if (permissions.has(InventoryPermissions.Distributions.OverrideEntitlement)) {
+        <div class="fgroup">
+          <label for="override">سبب تجاوز الاستحقاق (اختياري)</label>
+          <span class="hint">مطلوب فقط إذا تجاوز بند ما المتبقي من استحقاقه.</span>
+          <input id="override" class="ams-field" [value]="overrideReason()" (input)="overrideReason.set($any($event.target).value)" />
+        </div>
+      }
+      <div class="doc-actions">
+        @if (permissions.has(InventoryPermissions.Distributions.Confirm)) {
+          <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmDistribution()">تأكيد الصرف</ams-button>
+        }
+        @if (permissions.has(InventoryPermissions.Distributions.Cancel)) {
+          <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء</ams-button>
+        }
+      </div>
+    } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Distributions.Cancel)) {
+      <div class="doc-actions">
+        <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء الصرف (عكس الحركة)</ams-button>
+      </div>
+    }
+    @if (actionError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>
+
+<ams-reason-dialog title="إلغاء إذن الصرف" fieldLabel="سبب الإلغاء" confirmLabel="إلغاء" />

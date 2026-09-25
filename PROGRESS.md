@@ -1953,3 +1953,117 @@ screen's own doc comment, not re-listed as a session blocker.
 
 `M2: Suppliers (list/drawer/catalogue) + Beneficiaries (list/drawer/needs/lookups)` on top of the M1
 commit. Not pushed.
+
+---
+
+## M3 — Receipts + Distributions
+
+**W3 check (before starting):** `accosiation_api` `origin/master` is `74c4868` (merge of PR #2),
+still pointing at `13cbf1a` — the same commit `web-support-b1` is on. **B1.1 has not landed.** No
+Blocked items from M0.1/M1/M2 close this gate; re-check again at M4.
+
+**What was built:**
+- `data/inventory/models/receipt.model.ts`, `receipts-api.service.ts` — full CRUD +
+  `confirm(id)`/`cancel(id, reason)`, read verbatim from the receipts endpoint contracts.
+- `data/inventory/models/distribution.model.ts`, `distributions-api.service.ts` — full CRUD +
+  `byBeneficiary(id)`, `confirm(id, request)` (carries `overrideReason`), `cancel`,
+  `uploadProof(id, file)` (`FormData`, field name `file`, matching the HR contract-upload shape
+  exactly), `removeProof(id)`.
+- `features/inventory/receipts/list` + `drawer` — create form (supplier/warehouse/contribution-kind,
+  warehouse defaults to the header's selected scope), single-panel drawer (`[tabs]="[]"`) with
+  `ams-status-flow`, header edit, a custom lines table (not `ams-lines-editor` — a batch-tracked
+  line needs batch number + expiry entered *before* the line can be added, which doesn't fit that
+  component's "blank row then fill" model), inline add-line form with a live "batch-tracked" hint
+  fetched from the raw product list (`ReferenceStore.products()`'s normalized shape has no
+  `isBatchTracked`), confirm/cancel via `ams-reason-dialog`.
+- `features/inventory/distributions/list` + `drawer` — create form (beneficiary/warehouse), drawer
+  fetches the beneficiary's needs via `NeedsApiService.byBeneficiary()` and filters them by the
+  selected line's product (`needOptions(productId)`), proof upload/remove via `ams-file-drop`,
+  `overrideReason` field for confirm shown only to `Distributions.OverrideEntitlement` holders.
+- `features/beneficiaries/drawer/beneficiary-drawer.ts` — the `dst` tab (M2 placeholder) now shows
+  real distribution history for that beneficiary, lazy-loaded via a "تحميل السجل" button
+  (`DistributionsApiService.byBeneficiary()`), resetting when the beneficiary changes.
+- `inventory.routes.ts` — `receipts`/`distributions` wired to the real components.
+
+### Live proofs (Admin, real `/login`, per W5)
+
+- **Confirming a receipt with a batch-tracked line creates a batch, end to end.** Created a fresh
+  test product `منتج دفعة KPROOF-M3` (`isBatchTracked: true`) via M1's Products screen. Opened a new
+  receipt against `مخزن KPROOF-M1`; tried adding a line for it with no batch number/expiry — `400`,
+  Arabic message **"رقم الدفعة وتاريخ الصلاحية مطلوبان للمنتج الذي يُتابع بالدفعات."** Added the line
+  with `batchNumber: "KPROOF-BATCH-1"`, `expiryDate: "2026-12-31"` — `201`. Confirmed the receipt —
+  `204`, status → `مؤكد`. **Independently verified** with a fresh direct `GET /api/inventory/batches`
+  (a newly-fetched token, since the session's cached one had expired): a real batch row exists —
+  `batchId 01a0d6ea-…`, `productId` matching the test product, `batchNumber: "KPROOF-BATCH-1"`,
+  `expiryDate: "2026-12-31"`, `supplierId` matching the receipt's supplier.
+- **Confirming a distribution is blocked without proof and succeeds after upload.** Created
+  distribution `DST_000038` for `مستفيد KPROOF-M2` against `مخزن KPROOF-M1` (now holding the 10 units
+  just received), added a line for the batch-tracked product (qty 4, no need). Clicked تأكيد الصرف
+  with no proof attached — `PUT .../confirm` → **`409`**, Arabic message **"إثبات الاستلام مطلوب
+  قبل تأكيد إذن الصرف هذا."** Uploaded a proof file through `ams-file-drop` (a real `<input
+  type="file">`'s `change` event dispatched with a genuine in-memory `File`/`DataTransfer`, since
+  this browser pane has no OS file-picker automation) — `POST .../proof` → `200`, drawer's "إثبات
+  الاستلام" flipped to "مرفوع". Confirmed again — **`204`**, status → `مؤكد`.
+- **Entitlement override: blocked without a reason, succeeds with one.** Created a new, small need
+  for `مستفيد KPROOF-M2` (`منتج دفعة KPROOF-M3`, `requiredQuantity: 1`, monthly) via the
+  Beneficiaries needs tab. Created distribution `DST_000039`, added a line for that product (qty 4,
+  linked to the new need — exceeding its 1-unit entitlement), uploaded proof, clicked تأكيد الصرف
+  with the override-reason field left empty — `400`, Arabic message **"السبب مطلوب لتجاوز ضابط
+  الاستحقاق."** Filled the reason and confirmed again — **`204`**, status → `مؤكد`, the reason
+  persisted and displayed on the confirmed document (`سبب تجاوز الاستحقاق`).
+- All three live proofs above hit real, already-Arabic `detail` strings — **no new B1.1-3 resx list
+  entries this session** (list stays empty, per M0.1/M1/M2).
+
+### Route coverage
+
+| Endpoint | Called | Notes |
+|---|---|---|
+| `GET/POST /api/inventory/receipts`, `GET /{id}` | ✅ | List + drawer both live |
+| `PUT /{id}` (header edit) | Code-reviewed, not re-clicked this session | Same pattern already proven live in M1/M2 header-edit forms |
+| `POST /{id}/items`, `DELETE /items/{id}` | ✅ add, add-with-validation-error | Remove not independently re-clicked (same no-body `DELETE` pattern proven elsewhere) |
+| `PUT /{id}/confirm` | ✅ | Batch-creation proof above |
+| `PUT /{id}/cancel` | Not exercised this session | `ams-reason-dialog` wiring is identical to the already-proven M1/M2 cancel flows; no spare KPROOF receipt was cancelled to avoid disturbing the M5/M6/M7 stock chain (W4) |
+| `GET/POST /api/inventory/distributions`, `GET /{id}`, `GET /by-beneficiary/{id}` | ✅ | List, drawer, and the beneficiary-drawer history tab all live |
+| `POST /{id}/items` | ✅ | Both proof distributions |
+| `POST /{id}/proof`, `DELETE /{id}/proof` | ✅ upload | Remove not re-clicked (same pattern as receipt item removal) |
+| `PUT /{id}/confirm` | ✅ | Proof-required block/succeed and entitlement-override block/succeed, both above |
+| `PUT /{id}/cancel` | Not exercised this session | Same reasoning as receipts' cancel |
+
+### Gate
+
+- `ng lint`: clean (same one pre-existing cosmetic `[boundaries]` warning as every prior entry).
+- `ng build --configuration production`: clean.
+- Responsive sweep: 1440px and 1100px DOM-measured (`scrollWidth === clientWidth`) on
+  `/inventory/distributions` (list + open drawer) and `/inventory/receipts`; 768px and 390px
+  screenshotted for the distribution drawer (confirmed document with override reason, no overflow)
+  and DOM-measured clean for the receipts drawer.
+- HR regression: `/employees` (22 rows), `/leaves`, `/roles` all loaded correctly as Admin — no
+  regressions from this module's changes.
+
+### KPROOF data chain (W4) — updated this session
+
+| Item | Value | Consumed by |
+|---|---|---|
+| Product (batch-tracked) | `منتج دفعة KPROOF-M3` (`isBatchTracked: true`) | Created in M1; first received/confirmed in M3 |
+| Receipt | `مخزن KPROOF-M1` receipt, batch `KPROOF-BATCH-1` (10 units, expiry `2026-12-31`) | Confirmed in M3; feeds the distributions below and is available for M4/M5's transfer/adjustment/stock proofs |
+| Distribution `DST_000038` | `مستفيد KPROOF-M2`, 4 units, proof uploaded, confirmed | Proof-required exit proof |
+| Distribution `DST_000039` | `مستفيد KPROOF-M2`, 4 units linked to a 1-unit need, override reason, confirmed | Entitlement-override exit proof |
+| Beneficiary need | `منتج دفعة KPROOF-M3 · 1` (monthly, active) on `مستفيد KPROOF-M2` | Consumed (exceeded) by `DST_000039` |
+
+Net stock in `مخزن KPROOF-M1` for the batch-tracked product after this session: 10 received − 4 − 4
+= 2 units remaining on batch `KPROOF-BATCH-1`, available for M4 (transfers/adjustments/returns) and
+the M5→M6→M7 chain to draw on further.
+
+### Blocked
+
+- **B1.1-2** (`hasAll && !canOperateAll` per-item operate scope) — unchanged, still waiting on API
+  B1.1 (re-checked this gate, see W3 note above).
+- **B1.1-3 resx list** — still empty; every module 4xx hit in M3 already carried a correct Arabic
+  `detail`.
+- **W7 corrupted-name repair** and the **corrupted Role name** — unchanged, still blocked by the
+  auto-mode classifier's "Modify Shared Resources" denial on the bulk `PUT` script.
+
+### Commit
+
+`M3: Receipts + Distributions (proof/entitlement enforcement, batch creation on confirm)` on top of
+the M2 commit. Not pushed.

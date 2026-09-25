@@ -1,9 +1,9 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
@@ -15,6 +15,8 @@ import type {
   SocialStatusSummary,
   UpdateBeneficiaryRequest,
 } from '@data/beneficiaries/models/beneficiary.model';
+import { DistributionsApiService } from '@data/inventory/distributions-api.service';
+import type { DistributionSummary } from '@data/inventory/models/distribution.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -79,10 +81,12 @@ export class BeneficiaryDrawer {
   private readonly api = inject(BeneficiariesApiService);
   private readonly needsApi = inject(NeedsApiService);
   private readonly lookupsApi = inject(BeneficiaryLookupsApiService);
+  private readonly distributionsApi = inject(DistributionsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly BeneficiariesPermissions = BeneficiariesPermissions;
+  protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly frequencyOptions = FREQUENCY_OPTIONS;
   protected readonly docStatusPill = docStatusPill;
@@ -119,6 +123,13 @@ export class BeneficiaryDrawer {
   protected productOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr })),
   );
+
+  constructor() {
+    effect(() => {
+      this.beneficiaryId();
+      this.distributionsHistory.set(null);
+    });
+  }
 
   // ─── info tab ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
@@ -213,6 +224,23 @@ export class BeneficiaryDrawer {
     const id = this.beneficiaryId();
     return id && this.activeTabId() === 'needs' ? `/api/beneficiaries/${id}/needs` : undefined;
   });
+
+  // ─── distributions tab (M3) ───────────────────────────────────────────────────────────────
+  protected readonly distributionsHistory = signal<readonly DistributionSummary[] | null>(null);
+  protected readonly loadingDistributions = signal(false);
+
+  protected loadDistributions(): void {
+    const id = this.beneficiaryId();
+    if (!id || this.distributionsHistory() !== null) return;
+    this.loadingDistributions.set(true);
+    firstValueFrom(this.distributionsApi.byBeneficiary(id)).then(
+      (rows) => {
+        this.distributionsHistory.set(rows);
+        this.loadingDistributions.set(false);
+      },
+      () => this.loadingDistributions.set(false),
+    );
+  }
 
   protected readonly showNeedForm = signal(false);
   protected readonly needForm = signal<NeedFormModel>(EMPTY_NEED_FORM);

@@ -1,0 +1,22 @@
+.inline-error {
+  margin: 0 var(--s5) var(--s3);
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--s2);
+  padding: 0 var(--s5) var(--s5);
+}
+
+.loading {
+  padding: var(--s8) var(--s5);
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.faint {
+  color: var(--text-3);
+}

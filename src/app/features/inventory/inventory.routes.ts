@@ -21,14 +21,12 @@ export const INVENTORY_ROUTES: Routes = [
   {
     path: 'receipts',
     canMatch: [permissionGuard(InventoryPermissions.Receipts.View)],
-    loadComponent: shellPage,
-    data: { title: 'الاستلام', message: 'قيد التنفيذ في M3.' },
+    loadComponent: () => import('./receipts/list/receipts-list').then((m) => m.ReceiptsListPage),
   },
   {
     path: 'distributions',
     canMatch: [permissionGuard(InventoryPermissions.Distributions.View)],
-    loadComponent: shellPage,
-    data: { title: 'الصرف للمستفيدين', message: 'قيد التنفيذ في M3.' },
+    loadComponent: () => import('./distributions/list/distributions-list').then((m) => m.DistributionsListPage),
   },
   {
     path: 'transfers',

@@ -36,6 +36,43 @@ Enforces the `core`/`ui`/`util`/`layout`/`feature` module boundary via `eslint-p
 `feature`. This mirrors the two Roslyn analyzers (`AMS0001`/`AMS0002`) the API repo uses to enforce
 its own boundaries in `src/Ams.Analyzers`.
 
+## Modules
+
+Six modules, each a lazy-loaded feature area under its own top-level route, every screen gated by
+the matching API permission (`canMatch` on the route, `*amsHasPermission`/`permissions.has(...)` on
+each action button):
+
+| Module | Routes | Scope |
+|---|---|---|
+| **HR / Identity** | `/employees`, `/leaves`, `/roles` | Pre-existing; untouched by this project's own modules — no `drawerParam()`/`data/<module>` retrofit. |
+| **Inventory** | `/inventory/{products,catalogue,units,warehouses,contribution-kinds,settings,receipts,distributions,transfers,adjustments,stock,batches,transactions,kitchen-requests,kitchen-issues,kitchen-returns,dashboard,reports/:key}` | Products/warehouses/master data, receipts→distributions, transfers/adjustments, stock ledger, the Inventory↔Kitchen document bridge (kitchen-requests/issues/returns), a 6-metric dashboard, and 13 reports. |
+| **Suppliers** | `/suppliers`, `/suppliers/:id/catalogue` | Supplier directory + per-supplier product catalogue (link/unlink, preferred). |
+| **Beneficiaries** | `/beneficiaries`, needs, lookups | Beneficiary directory, needs (pause/resume/complete/cancel), social-status/case-type lookups. |
+| **Kitchen** | `/kitchen/{kitchens,meals,requests,deliveries,stock,write-offs,returns,production,meal-batches,distributions,waste,plans,dashboard,reports/:key}` | Kitchen setup + staff, material requests/deliveries/write-offs/returns, production orders, meal batches, meal waste, meal distributions, production plans (3-tab: plan/requirements/outputs), a 5-metric dashboard, and 9 reports. |
+| **Design system** | `/design-system` | Internal component showcase, not part of the association's own workflow. |
+
+**Cross-module document chains** (built and live-verified across M3–M7, not merely wired): Inventory
+receipt → distribution; Inventory kitchen-issue → Kitchen delivery (receive short with a reason) →
+Kitchen stock; Kitchen material-return → Inventory kitchen-return-receipt → Inventory stock; Kitchen
+production plan → generated material-request / production orders → production → meal batch →
+Kitchen meal-distribution (FEFO-consumed) / meal-waste.
+
+**Reports** (`reports/:key` in both Inventory and Kitchen) share one generic, config-driven page per
+module (`features/inventory/reports/report-registry.ts`, `features/kitchen/reports/report-registry.ts`)
+rather than one bespoke component per report — 13 + 9 report definitions, each declaring its own
+filters/columns/fetch call. Every report supports CSV export (`…Reports.Export`-gated), written
+client-side with a UTF-8 BOM so Arabic text opens correctly in Excel (`core/csv/csv.ts`).
+
+## Run steps (fresh checkout)
+
+1. `npm install`
+2. Start the API's Postgres and the API itself — see "Development server" above.
+3. `ng serve` — proxies `/api/*` to `:5280`, so no CORS setup is needed locally.
+4. Log in through `/login` with a seeded employee's own credentials (Admin holds every permission
+   this app checks; a scoped role like Storekeeper/InventoryManager/KitchenManager/Cook sees only
+   its own module's routes and its own kept warehouses/kitchens in the header scope selector).
+5. `ng lint` and `ng build --configuration production` before committing — both must be clean.
+
 ## Deployment notes (do not apply these to the API repo from here — flag them to the API's owner)
 
 1. **`Cors:AllowedOrigins` must list the real web origin.** The API's

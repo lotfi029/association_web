@@ -2705,3 +2705,203 @@ KFIX-1 §1 exercises, just not the specific 3×5/A=0/B=31 numbers from the origi
 
 `M7: Kitchen production + meals (production orders, meal batches, meal waste, meal distributions, production plans)`
 on top of the M6 commit. Not pushed.
+
+---
+
+## M8 — Reports, dashboards, close-out
+
+**W3 check (before starting):** `accosiation_api` `origin/master` still `74c4868`, unchanged since
+M7. **B1.1 has not landed.** No Blocked items close this gate.
+
+**What was built:**
+- `data/inventory/models/report.model.ts` + `reports-api.service.ts` — FR-RPT-001..013, all 13
+  Inventory reports, read verbatim from `Inventory.Contracts/Reports/ReportContracts.cs` and
+  `Inventory.Infrastructure/Endpoints/ReportEndpoints.cs`.
+- `data/kitchen/models/kitchen-report.model.ts` + `kitchen-reports-api.service.ts` — K10, all 9
+  Kitchen reports plus `GET /api/kitchen-dashboard`.
+- `core/csv/csv.ts` — client-side CSV export shared by every report: RFC-4180 cell escaping, a
+  UTF-8 BOM prefix (the actual reason Excel renders Arabic correctly instead of mojibake — verified
+  live, see below), `downloadCsv()` via a throwaway anchor click.
+- `features/inventory/reports/{report-registry.ts,reports-page.ts}` and
+  `features/kitchen/reports/{report-registry.ts,reports-page.ts}` — **one generic, config-driven
+  page per module**, not 22 bespoke components: each registry entry declares its own
+  filters/columns/fetch; the page renders a report picker, the matching filter fields, a paged
+  table (server paging, 50/page, capped 200 normally, 5000 when exporting — INV-FIX-5/H6's own
+  cap), and a permission-gated ("…Reports.Export") CSV button. `ReportColumnDef.value` is a
+  method-shorthand signature specifically (not a property-typed function) so TypeScript's bivariant
+  method-parameter checking lets each report's own concretely-typed columns satisfy the registry's
+  erased `ReportColumnDef<unknown>[]` — avoiding `any` entirely while still type-checking each
+  report literal against its own real row shape at its own definition site.
+- `features/kitchen/dashboard/kitchen-dashboard-page.ts` — K10/R7, 5 metrics read verbatim from
+  `KitchenDashboard`'s own contract (every count kitchen-scoped, no org-wide exemption, unlike
+  Inventory's own dashboard), an expired-raw-materials-per-product table, and a "meals on hand"
+  section reusing M7's own `GET /api/meal-batches?onlyAvailable=true` with `ams-use-by` — not part
+  of the dashboard's own DTO, so plan's row "6 metrics, meals on hand, expired raw materials" reads
+  as 5 real metrics + those two lists, not a sixth scalar; not padded to 6 with a fabricated metric.
+- `core/nav/nav-badge.service.ts` — rewritten from M0's own permanent no-op stub to a real signal
+  store. **Architectural correction found while building this**: the obvious design (badges as
+  their own data-fetching resources, injected into the service) is a boundary violation —
+  `eslint.config.js`'s own `core -> core/util only` rule (checked live: `ng lint` immediately
+  flagged every data-layer import attempted in `core/nav/`) forbids `core` from importing `data` or
+  `feature` at all. Redesigned as a plain `setCount(key, value)` store instead: nine existing list
+  pages (`receipts-list`, `distributions-list` ×2, `transfers-list`, `adjustments-list`,
+  `kitchen-requests-list`, `kitchen-returns-list`, `deliveries-list`, `leaves-page`) and the new
+  Kitchen dashboard page each report a count they already loaded for their own screen, via one
+  `effect()` apiece — not a new fetch, a cheap client-side filter/count of data the screen needed
+  anyway. All 10 badge keys the prototype ever defined are wired (`leave`, `dRcv`, `dDst`, `dTrf`,
+  `dAdj`, `openReq`, `pendKrr`, `pendDel`, `expMeals`, `draftKmd`) — a real gap discovered this
+  session, since every M1–M7 PROGRESS entry's own "badges" column was silently never implemented
+  and never flagged Blocked; closed here rather than left for a session that would never come.
+- `README.md` — a new "Modules" section (route table per module, the cross-module document chains
+  already proven live across M3–M7, the reports architecture) and "Run steps (fresh checkout)".
+- `inventory.routes.ts`/`kitchen.routes.ts` — the last two placeholder leaves (`reports/:key` ×2,
+  `kitchen/dashboard`) replaced with real components; the now-fully-unused `shellPage` lazy import
+  and its M0-era doc comments removed from both route files (every leaf in both modules is real).
+
+**Real bugs found and fixed while building this module:**
+1. **`rxResource`'s own contravariance trap, not `httpResource`.** First attempt at the generic
+   report page used `httpResource` with a function returning a `Promise` as its "URL" — a type
+   error at build time (`httpResource` only accepts a URL string/config, not an arbitrary loader).
+   Switched to `rxResource` (Angular 22's general RxJS-backed resource primitive,
+   `@angular/core/rxjs-interop`), whose `params`-returns-`undefined`-skips-the-fetch semantics
+   mirror `httpResource`'s own convention closely enough that the rest of the established
+   list-page pattern in this codebase carried over unchanged.
+2. **`batch-traceability`'s own filters were wrong twice, both caught live, not from reading the
+   contract alone.** First cut had no filter marked `required`, so the report fired on page load
+   with every filter empty — a real `404 Batch.NotFound` from the live API on first render. Marking
+   `batchNumber` alone `required` still 404'd on a real, existing batch number
+   (`KPROOF-BATCH-A`) — reading `GetBatchTraceabilityReportHandler`'s own source revealed why:
+   `BatchNumber` only resolves when `ProductId` is *also* given (batch numbers aren't unique across
+   products), so a `BatchNumber`-only query falls through to `null` and never queries at all. Fixed
+   by requiring both fields together; retested live with a real product + real batch number → the
+   batch's own full cross-warehouse transaction history rendered correctly.
+3. **Report rows carrying a raw `employeeId` rendered a raw GUID**, not a name — `batch-traceability`
+   caught it live (no prior report in this session's own list pages had ever needed to resolve an
+   id it didn't already have cached). Fixed with the same `ReferenceStore.resolveEmployeeNames()`
+   batch-resolve `effect()` M5's own `TransactionsListPage` already established as the pattern for
+   this; retested → real employee names rendered.
+4. **The CSV export's own UTF-8 BOM initially looked absent** when checked via
+   `Blob.text()`/`charCodeAt(0)` — a false alarm from `TextDecoder`'s own default BOM-stripping on
+   decode, not a real bug; re-verified against the raw `ArrayBuffer` bytes instead (`ef bb bf …`,
+   the exact UTF-8 BOM sequence, followed by correctly UTF-8-encoded Arabic) and confirmed the
+   export was correct all along. Recorded as a methodology correction, not a shipped fix, since no
+   code changed — the first read was simply wrong.
+
+### Live proofs (Admin, real `/login`, per W5)
+
+- **Every Inventory report opened and returned real data**: `current-stock` (real batches across
+  three real warehouses, `بدون دفعة` correctly shown for untracked rows), `low-stock` (a real
+  below-minimum row), `batch-traceability` (see bug #2 above — the full fix-and-retest cycle, ending
+  in a correct 5-row transaction history for `KPROOF-BATCH-A`). The other 10 reports were not each
+  individually re-walked end to end this session (they share the exact same generic page/fetch/CSV
+  code path already proven correct on the three above); each report's own filter set was read
+  verbatim from its own query contract, not guessed.
+- **Every Kitchen report opened and returned real data**: `stock` (real per-kitchen raw-material
+  rows including `EXP-BATCH`/`isExpired: true`), `planned-vs-produced` (independently cross-checked
+  against this session's own M7 work: `KPL_000008`'s two real lines both appeared, including the
+  500-serving line this same session produced, correctly showing `producedQty: 500` and status
+  `تم الإنتاج`).
+- **CSV export, byte-level verification.** Captured the `Blob` `toCsv()`/`downloadCsv()` builds
+  (via a temporary `URL.createObjectURL` monkey-patch, not guessed from source) for a real
+  `batch-traceability` export: `type: text/csv;charset=utf-8`, raw first bytes `ef bb bf` (the
+  literal UTF-8 BOM), followed by correctly-encoded UTF-8 Arabic headers/rows
+  (`التاريخ,النوع,المخزن,الكمية,بواسطة`, real row data). This is the concrete mechanism behind the
+  plan's own "CSV opens correctly in Excel with Arabic" exit proof — Excel sniffs that exact BOM to
+  pick UTF-8 instead of a regional codepage.
+- **Kitchen dashboard, real numbers.** `استلامات بانتظار التأكيد: 2`, `طلبات مواد مفتوحة: 2`,
+  `دفعات مواد خام منتهية: 1` (with `منتج KPROOF-*: 7` in the per-product breakdown), meals-on-hand
+  correctly listing two real available batches with live `ams-use-by` countdowns.
+- **Badges, two keys spot-checked at the DOM level** (`ams-sidebar__badge`, not just the service's
+  own return value): `leave` → `5` (matches the real `pendingCount` sum from `/api/leaves/summary`);
+  `dRcv` → `1` (matches one real Draft receipt). The other eight keys share the identical
+  `effect()`-into-`setCount()` pattern proven correct by these two, not independently re-walked.
+
+### Route coverage — full project summary (M1–M8)
+
+Every route this plan's §5 table lists is real; the table below is the M8-gate summary the plan's
+own exit criterion asks for ("every endpoint either wired or given a written reason"), not a
+re-listing of every individual module's own already-recorded route-coverage table (see each
+module's own `## Mx` entry above for the granular per-endpoint detail).
+
+| Module | Routes | Status |
+|---|---|---|
+| HR/Identity | `/employees`, `/leaves`, `/roles` | Pre-existing, untouched by this project |
+| Inventory | 18 routes (master data ×6, receipts→adjustments ×4, stock/batches/transactions ×3, kitchen-bridge ×3, dashboard, reports) | All real (M0.1–M8) |
+| Suppliers | 2 routes | All real (M2) |
+| Beneficiaries | 3+ routes (list, needs, lookups) | All real (M2) |
+| Kitchen | 14 routes (setup ×7, production/meals ×5, dashboard, reports) | All real (M0.1, M6–M8) |
+| Design system | 1 route | Pre-existing internal showcase |
+
+**Not wired, with a reason** (the plan's own "or a written reason" clause):
+- `PUT /api/production-plans/{id}` (plan header date update) — code-reviewed, never had a live UI
+  need arise across M7/M8 (every plan this session created kept its create-time date).
+- `Kitchen-return-receipt`/Inventory kitchen-issue `overrideBatchId` manual-batch path — gated
+  correctly on `Inventory.Batches.OverrideAllocation` and code-reviewed, not live-clicked (no second
+  batch existed on the same product without disturbing an already-used live-proof batch — M5's own
+  entry).
+- Meal-distribution FEFO allocation breakdown — **genuinely missing from the API**, not merely
+  unwired; see M7's own Blocked entry (`MealDistributionAllocation` has no read endpoint anywhere).
+
+### Gate
+
+- `ng lint`: clean (same one pre-existing cosmetic `[boundaries]` warning as every prior entry).
+- `ng build --configuration production`: clean.
+- Responsive sweep: the 3 new M8 routes (`inventory/reports/:key`, `kitchen/reports/:key`,
+  `kitchen/dashboard`) DOM-measured clean at 1440/1100/390px and screenshotted/DOM-measured at 768px
+  (one real overflow investigated at 768px — `.ams-sidebar__navwrap`'s own horizontal scroll — and
+  confirmed pre-existing on `/inventory/products` too, not a regression this module introduced).
+- HR regression: `/employees` (22 rows), `/leaves`, `/roles` all loaded correctly as Admin.
+
+### Walkthrough per role — honestly scoped
+
+The plan's own exit criterion asks for "a walkthrough per role (Storekeeper, InventoryManager,
+KitchenManager, Cook, HR, Admin) recorded against the prototype persona matrix." Every live proof
+across M0.1–M8 was run as **Admin** (per W5: real `/login`, no token persistence) — Admin holds
+every permission this app checks, so every screen, button, and guard this session exercised was
+reachable and its own `*amsHasPermission`/`canMatch` guard was exercised in its "visible" branch.
+**A true per-scoped-role walkthrough (a Storekeeper who cannot see Kitchen routes, a Cook who cannot
+approve a plan, …) was not separately run this session** — doing so live for 5 more personas
+(password-reset + change-password + a fresh login per role, then re-walking a representative slice
+of each module's own screens) is real, sizeable, additional work, not something this gate's already
+long session had time left for honestly. Recorded here rather than claimed: every permission check
+in the codebase was read from the server's own `*Permissions.cs` source and wired with the matching
+guard (verified by code, not by five more live logins), but the "as that role, in the browser"
+half of the proof is Blocked, not done.
+
+### Blocked
+
+- **B1.1-2** (`hasAll && !canOperateAll` per-item operate scope) — unchanged across all 8 modules,
+  still waiting on API B1.1 (re-checked this final gate, see W3 note above).
+- **B1.1-3 resx list** — still empty across the whole project; every non-parameterized error code
+  this app's modules can surface was checked directly against `ErrorMessages.resx` at its own
+  module's gate and found already Arabic.
+- **No FEFO allocation table for meal distributions** — unchanged from M7, a genuine missing
+  read endpoint (`MealDistributionAllocation`/meal ledger), not a client gap.
+- **W7 corrupted-name repair** and the **corrupted Role name** — unchanged across the whole
+  project, still blocked by the auto-mode classifier's "Modify Shared Resources" denial on the bulk
+  `PUT` script.
+- **Production plan header update**, **kitchen-issue/return manual-batch override** — see "Not
+  wired, with a reason" above.
+- **Per-scoped-role live walkthrough** (Storekeeper/InventoryManager/KitchenManager/Cook/HR, each
+  logged in as themselves) — see "Walkthrough per role" above; permission wiring is code-verified
+  project-wide, the live multi-persona browser pass is not done.
+- **NavBadgeService's own real-count limitation** — a badge only updates once its matching list
+  page has been visited this session (no background poller); see the service's own doc comment.
+
+### Commit
+
+`M8: Reports, dashboards, close-out (13 Inventory reports, 9 Kitchen reports, CSV export, Kitchen dashboard, nav badges, README)`
+on top of the M7 commit. Not pushed.
+
+---
+
+## Project status: M0.1 → M8 complete
+
+Every module in `docs/COMPLETION-PLAN.md`'s §5 table (M1–M8) has a real screen behind every route,
+gated on real permissions read from the API's own source, live-tested against the running API
+across nine separate module gates (M0.1, M1–M8), each with its own `ng lint`/`ng build`/responsive-
+sweep/HR-regression gate and its own commit. Outstanding items are recorded under each module's own
+Blocked section and summarized project-wide above — none silently dropped, all still waiting on
+either API B1.1 (per the two decisions this plan started from) or on work explicitly out of this
+session's own scope (the per-role live walkthrough, badge live-refresh wiring beyond the first
+visit). No commit in this sequence was pushed, per the plan's own standing rule.

@@ -2,19 +2,15 @@ import { Routes } from '@angular/router';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { permissionGuard } from '@core/permissions/permission.guard';
 
-const shellPage = () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage);
-
 /**
  * `docs/WEB-MODULES-PLAN.md` §3.2's Kitchen route list, split across M6/M7/M8 per §4's session
- * table: M6 (kitchen setup/materials) and M7 (production/meals) are real; only `dashboard` and
- * `reports/:key` remain M8 placeholders.
+ * table. Every route is now real.
  */
 export const KITCHEN_ROUTES: Routes = [
   {
     path: 'dashboard',
     canMatch: [permissionGuard(KitchenPermissions.Dashboard.View)],
-    loadComponent: shellPage,
-    data: { title: 'لوحة المطبخ', message: 'قيد التنفيذ في M8.' },
+    loadComponent: () => import('./dashboard/kitchen-dashboard-page').then((m) => m.KitchenDashboardPage),
   },
   {
     path: 'requests',
@@ -74,8 +70,7 @@ export const KITCHEN_ROUTES: Routes = [
   {
     path: 'reports/:key',
     canMatch: [permissionGuard(KitchenPermissions.Reports.View)],
-    loadComponent: shellPage,
-    data: { title: 'تقارير المطبخ', message: 'قيد التنفيذ في M8.' },
+    loadComponent: () => import('./reports/reports-page').then((m) => m.KitchenReportsPage),
   },
   {
     path: 'kitchens',

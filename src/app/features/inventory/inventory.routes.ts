@@ -2,14 +2,8 @@ import { Routes } from '@angular/router';
 import { InventoryPermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { permissionGuard } from '@core/permissions/permission.guard';
 
-const shellPage = () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage);
-
 /**
- * M0. Placeholder leaves only — `docs/WEB-MODULES-PLAN.md` §3.2's Inventory route list, each
- * `canMatch`-guarded on the view permission `layout/nav.config.ts` uses for the matching sidebar
- * item, each rendering the shared `ams-route-shell-page` with a label naming the session that
- * builds its real screen (§4's session table). No screen content — `loadComponent` on every leaf
- * so nothing here pulls in a real feature module before that session exists.
+ * `docs/WEB-MODULES-PLAN.md` §3.2's Inventory route list. Every route is now real.
  */
 export const INVENTORY_ROUTES: Routes = [
   {
@@ -75,8 +69,7 @@ export const INVENTORY_ROUTES: Routes = [
   {
     path: 'reports/:key',
     canMatch: [permissionGuard(InventoryPermissions.Reports.View)],
-    loadComponent: shellPage,
-    data: { title: 'التقارير', message: 'قيد التنفيذ في M8.' },
+    loadComponent: () => import('./reports/reports-page').then((m) => m.InventoryReportsPage),
   },
   {
     path: 'products',

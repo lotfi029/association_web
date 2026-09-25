@@ -1,7 +1,8 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
@@ -61,6 +62,7 @@ export class AdjustmentsListPage {
   private readonly api = inject(AdjustmentsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly navBadge = inject(NavBadgeService);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
@@ -72,6 +74,11 @@ export class AdjustmentsListPage {
 
   protected readonly adjustments = httpResource<readonly AdjustmentSummary[]>(() => '/api/inventory/adjustments');
   protected readonly items = computed(() => this.adjustments.value() ?? []);
+
+  /** Sidebar 'dAdj' badge — see `ReceiptsListPage`'s own identical comment. */
+  constructor() {
+    effect(() => this.navBadge.setCount('dAdj', this.items().filter((r) => r.status === 'Draft').length));
+  }
 
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),

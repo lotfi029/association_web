@@ -1,7 +1,8 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { OpenKitchenRequestPage } from '@data/inventory/models/kitchen-request.model';
+import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -27,6 +28,7 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
 })
 export class KitchenRequestsListPage {
   private readonly router = inject(Router);
+  private readonly navBadge = inject(NavBadgeService);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
@@ -46,6 +48,16 @@ export class KitchenRequestsListPage {
   });
 
   protected readonly items = computed(() => this.requests.value()?.items ?? []);
+
+  /** Sidebar 'openReq' badge — the endpoint's own `OpenKitchenRequestPage` shape already means
+   * every row here is open by definition, so this is a raw count, not a status filter; only
+   * reported while the "كل المطابخ" (unfiltered) view is active, so a single-kitchen filter never
+   * overwrites the sidebar's own global count with a subset. */
+  constructor() {
+    effect(() => {
+      if (this.kitchenId() === '') this.navBadge.setCount('openReq', this.requests.value()?.totalCount ?? 0);
+    });
+  }
 
   protected onKitchenChange(value: string): void {
     this.kitchenId.set(value);

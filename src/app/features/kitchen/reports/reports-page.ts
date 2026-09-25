@@ -1,0 +1,159 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { KitchenPermissions } from '@core/permissions/permissions';
+import { downloadCsv, toCsv } from '@core/csv/csv';
+import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
+import type { KitchenReportPage } from '@data/kitchen/models/kitchen-report.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsTable, TableColumn } from '@ui/table/table';
+import { KITCHEN_REPORTS, KitchenReportCtx, findKitchenReport } from './report-registry';
+
+const MODE_OPTIONS: readonly FieldOption[] = [
+  { value: '', label: 'كل الأنواع' },
+  { value: 'Beneficiaries', label: 'مستفيدون' },
+  { value: 'Bulk', label: 'جماعي' },
+];
+
+/** M8 — `/kitchen/reports/:key` (K10). One generic page drives every one of the 9 Kitchen reports
+ * from `report-registry.ts`'s own config, mirroring `InventoryReportsPage`'s own shape exactly. */
+@Component({
+  selector: 'app-kitchen-reports-page',
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsTable],
+  templateUrl: './reports-page.html',
+  styleUrl: './reports-page.scss',
+})
+export class KitchenReportsPage {
+  private readonly api = inject(KitchenReportsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly KitchenPermissions = KitchenPermissions;
+  protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly reports = KITCHEN_REPORTS;
+
+  private readonly paramMap = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  protected readonly reportKey = computed(() => this.paramMap().get('key') ?? '');
+  protected readonly report = computed(() => findKitchenReport(this.reportKey()));
+
+  protected readonly ctx = computed<KitchenReportCtx>(() => ({ referenceStore: this.referenceStore }));
+
+  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل المطابخ' },
+    ...[...this.referenceStore.kitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
+  ]);
+  protected readonly productOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل الأصناف' },
+    ...[...this.referenceStore.products().values()].map((p) => ({ value: p.id, label: p.nameAr })),
+  ]);
+  protected readonly mealOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل الوجبات' },
+    ...[...this.referenceStore.meals().values()].map((m) => ({ value: m.id, label: m.nameAr })),
+  ]);
+  protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل المستفيدين' },
+    ...[...this.referenceStore.beneficiaries().values()].map((b) => ({ value: b.id, label: b.fullNameAr })),
+  ]);
+  protected readonly modeOptions = MODE_OPTIONS;
+
+  protected optionsFor(kind: string): readonly FieldOption[] {
+    switch (kind) {
+      case 'kitchen':
+        return this.kitchenOptions();
+      case 'product':
+        return this.productOptions();
+      case 'meal':
+        return this.mealOptions();
+      case 'beneficiary':
+        return this.beneficiaryOptions();
+      case 'mealDistributionMode':
+        return this.modeOptions;
+      default:
+        return [];
+    }
+  }
+
+  protected readonly filterValues = signal<Record<string, string>>({});
+  protected readonly page = signal(0);
+  protected readonly pageSize = 50;
+
+  protected navigateTo(key: string): void {
+    this.filterValues.set({});
+    this.page.set(0);
+    void this.router.navigate(['/kitchen/reports', key]);
+  }
+
+  protected updateFilter(param: string, value: string): void {
+    this.filterValues.set({ ...this.filterValues(), [param]: value });
+    this.page.set(0);
+  }
+
+  protected readonly canRun = computed(() => !!this.report());
+
+  private buildRequestParams(def: NonNullable<ReturnType<typeof findKitchenReport>>): Record<string, unknown> {
+    const values = this.filterValues();
+    const params: Record<string, unknown> = { page: this.page(), pageSize: this.pageSize };
+    for (const f of def.filters) {
+      const raw = values[f.param];
+      if (raw) params[f.param] = raw;
+    }
+    return params;
+  }
+
+  protected readonly result = rxResource<KitchenReportPage<unknown>, { def: NonNullable<ReturnType<typeof findKitchenReport>>; params: Record<string, unknown> } | undefined>({
+    params: () => {
+      const def = this.report();
+      if (!def) return undefined;
+      return { def, params: this.buildRequestParams(def) };
+    },
+    stream: ({ params }) => params.def.fetch(this.api, params.params),
+  });
+
+  protected readonly items = computed<readonly unknown[]>(() => this.result.value()?.items ?? []);
+  protected readonly totalCount = computed(() => this.result.value()?.totalCount ?? 0);
+  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
+
+  protected readonly columns = computed<readonly TableColumn[]>(() => (this.report()?.columns ?? []).map((c) => ({ key: c.key, label: c.label })));
+  protected readonly rowId = (row: unknown) => JSON.stringify(row);
+  protected readonly cellText = (row: unknown, key: string): string => {
+    const def = this.report();
+    const col = def?.columns.find((c) => c.key === key);
+    return col ? col.value(row, this.ctx()) : '';
+  };
+
+  protected nextPage(): void {
+    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
+  }
+  protected prevPage(): void {
+    if (this.page() > 0) this.page.update((p) => p - 1);
+  }
+
+  protected readonly exporting = signal(false);
+  protected readonly exportError = signal<string | null>(null);
+
+  protected async exportCsv(): Promise<void> {
+    const def = this.report();
+    if (!def) return;
+    this.exporting.set(true);
+    this.exportError.set(null);
+    try {
+      const params = { ...this.buildRequestParams(def), page: 0, pageSize: 5000, export: true };
+      const data = await firstValueFrom(def.fetch(this.api, params));
+      const csv = toCsv(data.items, def.columns.map((c) => ({ header: c.label, value: (r: unknown) => c.value(r, this.ctx()) })));
+      downloadCsv(`${def.key}.csv`, csv);
+    } catch (error: unknown) {
+      this.exportError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء التصدير.');
+    } finally {
+      this.exporting.set(false);
+    }
+  }
+}

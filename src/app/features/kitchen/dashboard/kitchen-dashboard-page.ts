@@ -1,0 +1,60 @@
+import { httpResource } from '@angular/common/http';
+import { Component, computed, effect, inject } from '@angular/core';
+import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { number } from '@core/format/format';
+import type { KitchenDashboard } from '@data/kitchen/models/kitchen-report.model';
+import type { MealBatchPage } from '@data/kitchen/models/meal-batch.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { AmsCard } from '@ui/card/card';
+import { AmsMetric } from '@ui/metric/metric';
+import { AmsUseBy } from '@ui/use-by/use-by';
+
+/** M8 — `/kitchen/dashboard` (K10/R7). 5 metrics read verbatim from `KitchenDashboard`'s own
+ * contract (`Kitchen.Dashboard.View`, kitchen-scoped) — unlike Inventory's own dashboard, every
+ * count here is kitchen-scoped, with no org-wide exemption. "Meals on hand" is not part of the
+ * dashboard's own DTO — it reuses M7's `GET /api/meal-batches?onlyAvailable=true`, the same source
+ * the meal-batches list already reads, filtered to the scoped kitchen when one is selected. */
+@Component({
+  selector: 'app-kitchen-dashboard-page',
+  imports: [AmsCard, AmsMetric, AmsUseBy],
+  templateUrl: './kitchen-dashboard-page.html',
+  styleUrl: './kitchen-dashboard-page.scss',
+})
+export class KitchenDashboardPage {
+  private readonly navBadge = inject(NavBadgeService);
+  protected readonly scopeStore = inject(ScopeStore);
+  protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly number = number;
+
+  protected readonly dashboard = httpResource<KitchenDashboard>(() => {
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    return kitchenId ? `/api/kitchen-dashboard?kitchenId=${kitchenId}` : '/api/kitchen-dashboard';
+  });
+
+  /** Sidebar 'expMeals' badge — see `ReceiptsListPage`'s own identical comment; only reported when
+   * no kitchen scope is selected, so a single-kitchen view never overwrites the sidebar's own
+   * global count with a scoped subset. */
+  constructor() {
+    effect(() => {
+      const d = this.dashboard.value();
+      if (d && !this.scopeStore.selectedKitchenId()) this.navBadge.setCount('expMeals', d.mealsExpiringSoon);
+    });
+  }
+
+  protected readonly mealsOnHand = httpResource<MealBatchPage>(() => {
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    const params = new URLSearchParams({ onlyAvailable: 'true', page: '0', pageSize: '10' });
+    if (kitchenId) params.set('kitchenId', kitchenId);
+    return `/api/meal-batches?${params.toString()}`;
+  });
+
+  protected readonly mealsOnHandItems = computed(() => this.mealsOnHand.value()?.items ?? []);
+
+  protected mealName(mealId: string): string {
+    return this.referenceStore.meals().get(mealId)?.nameAr ?? mealId;
+  }
+  protected productName(productId: string): string {
+    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+  }
+}

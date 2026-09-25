@@ -1,7 +1,8 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
@@ -53,6 +54,7 @@ export class ReceiptsListPage {
   private readonly contributionKindsApi = inject(ContributionKindsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly navBadge = inject(NavBadgeService);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
@@ -63,6 +65,12 @@ export class ReceiptsListPage {
 
   protected readonly receipts = httpResource<readonly StockReceiptSummary[]>(() => '/api/inventory/receipts');
   protected readonly items = computed(() => this.receipts.value() ?? []);
+
+  /** Sidebar 'dRcv' badge — reports a count already loaded here (`items` is unfiltered), per
+   * `NavBadgeService`'s own doc comment. */
+  constructor() {
+    effect(() => this.navBadge.setCount('dRcv', this.items().filter((r) => r.status === 'Draft').length));
+  }
 
   protected readonly contributionKinds = httpResource<readonly ContributionKindSummary[]>(() => '/api/inventory/contribution-kinds');
   protected readonly activeContributionKindOptions = computed<readonly FieldOption[]>(() =>

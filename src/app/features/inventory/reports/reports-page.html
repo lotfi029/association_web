@@ -1,0 +1,71 @@
+<div class="pagehead">
+  <div>
+    <h1>{{ report()?.label ?? 'التقارير' }}</h1>
+    <p>{{ report()?.description }}</p>
+  </div>
+</div>
+
+<div class="report-picker">
+  @for (r of reports; track r.key) {
+    <button type="button" class="report-picker__item" [class.report-picker__item--active]="r.key === reportKey()" (click)="navigateTo(r.key)">
+      {{ r.label }}
+    </button>
+  }
+</div>
+
+@if (report(); as def) {
+  <ams-card>
+    <div class="filters">
+      @for (f of def.filters; track f.param) {
+        @if (f.kind === 'checkbox') {
+          <label class="toggle">
+            <input type="checkbox" [checked]="filterValues()[f.param] === 'true'" (change)="updateFilter(f.param, filterValues()[f.param] === 'true' ? '' : 'true')" />
+            {{ f.label }}
+          </label>
+        } @else if (f.kind === 'number' || f.kind === 'text') {
+          <ams-field [label]="f.label" [kind]="$any(f.kind)" [value]="filterValues()[f.param] ?? ''" (valueChange)="updateFilter(f.param, $any($event) ?? '')" />
+        } @else if (f.kind === 'date') {
+          <ams-field [label]="f.label" kind="date" [value]="filterValues()[f.param] ?? ''" (valueChange)="updateFilter(f.param, $any($event) ?? '')" />
+        } @else {
+          <ams-field
+            [label]="f.label + (f.required ? ' *' : '')"
+            kind="select"
+            [options]="optionsFor(f.kind)"
+            [value]="filterValues()[f.param] ?? ''"
+            (valueChange)="updateFilter(f.param, $any($event) ?? '')"
+          />
+        }
+      }
+    </div>
+
+    @if (permissions.has(InventoryPermissions.Reports.Export)) {
+      <div class="export-row">
+        <ams-button variant="secondary" size="sm" [disabled]="!canRun() || exporting()" (click)="exportCsv()">تصدير CSV</ams-button>
+        @if (exportError(); as msg) {
+          <span class="inline-error">{{ msg }}</span>
+        }
+      </div>
+    }
+  </ams-card>
+
+  <ams-card [flush]="true">
+    @if (!canRun()) {
+      <ams-empty message="أكمل الحقول المطلوبة (*) لعرض التقرير." />
+    } @else if (result.isLoading()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (items().length === 0) {
+      <ams-empty message="لا توجد بيانات مطابقة." />
+    } @else {
+      <ams-table [columns]="columns()" [rows]="items()" [rowId]="rowId" [cellText]="cellText" />
+      @if (!def.notPaged && totalCount() > pageSize) {
+        <div class="pagination">
+          <span>صفحة {{ page() + 1 }} من {{ pageCount() }} — {{ totalCount() }} صف</span>
+          <div class="pagination__actions">
+            <button type="button" class="page-btn" [disabled]="page() === 0" (click)="prevPage()">السابق</button>
+            <button type="button" class="page-btn" [disabled]="page() + 1 >= pageCount()" (click)="nextPage()">التالي</button>
+          </div>
+        </div>
+      }
+    }
+  </ams-card>
+}

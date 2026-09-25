@@ -1,0 +1,64 @@
+<div class="pagehead">
+  <h1>لوحة المطبخ</h1>
+</div>
+
+@if (dashboard.isLoading()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (dashboard.value(); as d) {
+  <div class="metrics">
+    <ams-card>
+      <ams-metric label="استلامات بانتظار التأكيد" [value]="d.pendingDeliveries" [trend]="d.pendingDeliveries > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="وجبات قاربت على الانتهاء" [value]="d.mealsExpiringSoon" [trend]="d.mealsExpiringSoon > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="وجبات منتهية غير مُتلَفة" [value]="d.expiredMealsNotWrittenOff" [trend]="d.expiredMealsNotWrittenOff > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="طلبات مواد مفتوحة" [value]="d.openRequests" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="دفعات مواد خام منتهية" [value]="d.expiredRawMaterialLots" [trend]="d.expiredRawMaterialLots > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+  </div>
+
+  @if (d.expiredRawMaterials.length > 0) {
+    <ams-card heading="مواد خام منتهية الصلاحية — حسب الصنف">
+      <table class="mini-table">
+        <thead>
+          <tr>
+            <th>الصنف</th>
+            <th class="num">الكمية المنتهية</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of d.expiredRawMaterials; track row.productId) {
+            <tr>
+              <td>{{ productName(row.productId) }}</td>
+              <td class="num">{{ number(row.quantity) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </ams-card>
+  }
+
+  <ams-card heading="الوجبات الجاهزة المتوفرة الآن">
+    @if (mealsOnHandItems().length === 0) {
+      <p class="empty-note">لا توجد وجبات جاهزة متوفرة حاليًا.</p>
+    } @else {
+      <div class="rows">
+        @for (batch of mealsOnHandItems(); track batch.id) {
+          <div class="row">
+            <div>
+              <b>{{ mealName(batch.mealId) }}</b>
+              <span class="meta">المتبقي {{ number(batch.remainingQty) }} / {{ number(batch.producedQty) }}</span>
+            </div>
+            <ams-use-by [useBy]="batch.useByUtc" />
+          </div>
+        }
+      </div>
+    }
+  </ams-card>
+}

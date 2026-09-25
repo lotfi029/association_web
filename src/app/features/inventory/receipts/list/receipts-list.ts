@@ -1,6 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { todayCairo } from '@core/date/date';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -185,5 +186,7 @@ export class ReceiptsListPage {
 }
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  // M9 F16/R-Should: Cairo-local date, not toISOString's UTC one - between local midnight and
+  // ~03:00 the old UTC-based version defaulted to yesterday.
+  return todayCairo();
 }

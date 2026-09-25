@@ -66,7 +66,14 @@
               (cleared)="onProductPicked(null)"
               (searchChanged)="onProductSearch($event)"
             />
-            <ams-field label="الكمية المطلوبة" kind="number" [value]="lineForm().requestedQty" (valueChange)="updateLineField('requestedQty', $any($event))" />
+            <ams-field
+              label="الكمية المطلوبة"
+              kind="number"
+              [step]="quantityAllowsFractions() ? 0.001 : 1"
+              [minValue]="0"
+              [value]="lineForm().requestedQty"
+              (valueChange)="updateLineField('requestedQty', $any($event))"
+            />
           </div>
           @if (lineError(); as msg) {
             <p class="inline-error">{{ msg }}</p>

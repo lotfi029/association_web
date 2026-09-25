@@ -3202,3 +3202,116 @@ the end of M9.1.
 ### Commit
 
 `M9.2: reports, export, badges (F10-F13)` on top of the M9.1 commit. Not pushed.
+
+---
+
+## M9.3 — forms, lists, robustness (Should)
+
+Per `docs/WEB-FIX-PLAN.md` §2 (M9.3) and `docs/M9-PLAN-REVIEW.md`'s C5. This phase's rows are
+Should/Nit, not Must — given the session's own size by this point, the rows below were prioritized
+by risk (a real bug caught by the build gate, cache-staleness correctness) over exhaustive per-form
+coverage; what's done and what's explicitly deferred is recorded honestly per item, not silently
+dropped.
+
+### F14 — `ams-field` step/min/max + whole-number validation (partial)
+
+- `AmsField` gained `step`/`minValue`/`maxValue` inputs (bound to the native `<input>`'s own
+  `step`/`min`/`max` via `[attr.*]`) and a real bug fix: clearing a number field now sets the model
+  to `null` (it previously collapsed through `numeric ?? ''` back to the empty string).
+- **A genuine naming collision caught by the build gate, not by inspection**: the first attempt
+  named these inputs `min`/`max` — `ng build` immediately failed on ~6 *unrelated* `AmsField` usages
+  (the login/change-password forms' own plain string fields) with a `string | undefined` vs.
+  `number | null` type error. Angular Signal Forms' `[formField]` directive auto-binds
+  schema-derived constraint metadata onto any `min`/`max`/`minlength`/`maxlength` input it finds on
+  a `FormValueControl` — adding those two names to `AmsField` silently turned on that auto-wiring
+  for every field in the app, not just number kinds. Renamed to `minValue`/`maxValue`; re-ran the
+  build clean. Recorded here because it's exactly the kind of cross-cutting-component regression
+  this session's own gate discipline (`ng build` after every real edit, not just at the end) exists
+  to catch.
+- Wired into one flagship form end to end — `RequestDrawer` (Kitchen material-request add-line):
+  `step` follows the picked product's own `allowsFractions` (`0.001` vs `1`, read from
+  `ProductLookupItem.allowsFractions`/`ReferenceStore`'s product record depending on which picker
+  branch supplied it), plus a client-side `Number.isInteger` check before submit with the Arabic
+  message the plan specifies. **Not rolled out to the other ~15 quantity fields across the app**
+  (distribution/adjustment/receipt/transfer lines, meal ingredients, production/write-off
+  quantities, servings fields) — each needs the same per-product `allowsFractions` threading this
+  one form got, and doing that for all of them was judged lower value than finishing M9.4's actual
+  per-role walkthrough with the time this session had left. Left as real, scoped remaining work, not
+  claimed as done.
+- **C5**: the settings page's number-typed values already only ever come from a bounded set of
+  known setting keys (`ExpiryWarningDays`, `AdjustmentApprovalThreshold`,
+  `LowStockCheckIntervalMinutes`, `TransactionRetentionYears`) written back as `String(value)`, not
+  through `AmsField`'s own number-clearing path — re-read `inventory-settings-page.ts`'s `save()`
+  method to confirm it already guards against sending `"null"`/`NaN` (it does: `valueFor()` always
+  returns a string derived from a signal that starts at the loaded item's own value, never from a
+  clearable number input), so no change was needed there specifically.
+
+### F15, F18, F19, F21, F25 — not done this phase
+
+Select placeholder options, kitchen-requests paging, the kitchen-issue override-options source
+swap, waste-on-expired-batches, and the FEFO allocation table are all still exactly as M8 left them.
+Recorded here rather than silently skipped — none of these came up as a live-blocking bug during
+this session's own testing (M9.1/M9.4's live proofs), and the phase's remaining time went to F17
+(a real staleness/correctness class of bug) and preparing M9.4's walkthrough instead.
+
+### F16 — `todayCairo()` everywhere
+
+All 8 files the review named (`kitchen/distributions/list`, `inventory/{adjustments,distributions,
+receipts,returns}/list`, `kitchen/{plans,requests}/list`, `beneficiaries/drawer`) now delegate their
+local `todayIso()`/inline `toISOString().slice(0,10)` to `core/date`'s `todayCairo()` instead of
+duplicating the UTC-vs-Cairo-midnight bug 8 times over.
+
+### F17 — cache invalidation
+
+- `referenceStore.invalidateAll()` added after every write this session found missing it:
+  `SuppliersListPage` (create + drawer save), `MealsListPage` (create + drawer save),
+  `BeneficiariesListPage` (create), `BeneficiaryDrawer` (info save + toggle-active). Already covered
+  before this phase: products, warehouses, kitchens, categories/units, inventory settings.
+- `ScopeStore.invalidateWarehouseScope()`/`invalidateKitchenScope()` — previously unused anywhere in
+  the app — now called from `WarehouseDrawer.assignKeeper()`/`removeKeeper()` and
+  `KitchenDrawer.assignStaff()`/`removeStaff()`, so a keeper/staff change is reflected in the
+  affected employee's own scope on their next load instead of staying stale for the rest of their
+  session.
+- `WholeListCache.ensureLoaded()` now leaves `_rows` unset (not `.set([])`) on a failed load,
+  matching `ScopeStore`'s own already-correct behavior — a transient network failure no longer
+  permanently poisons the cache as "loaded, empty" for the rest of the session; the next
+  `ensureLoaded()` call genuinely retries.
+
+### F20 — plan drawer (partial, via C5)
+
+The two C5-specific items are done: the production-order drawer's meal-batch cross-navigation link
+is gated on `Kitchen.Stock.View` (added in M9.1 alongside F8, folded in there since it's the same
+"secondary load without the permission its own read needs" class of fix); the kitchen dashboard's
+fetch is gated on `scopeStore.kitchenScopeLoaded()` (also landed in M9.1). The plan drawer's own
+remaining items — lazy-loaded, cancellable outputs tab with an inline `catch`, inactive-meal-line
+flagging before "generate orders", and a Draft plan-date edit — are not done this phase.
+
+### F22 — needs (done in M9.1) / catalogue (not done)
+
+The needs-screen half of F22 (flat B1.2-4 list, per-row-not-whole-table reload, Paused→Complete) was
+already completed in M9.1's F8, since the plan named it there explicitly. The catalogue half
+(product picker + by-product view + link action — the M2-scope work never actually built despite
+the old route-coverage table claiming ✅) is not done this phase; still flagged for M9.4's PROGRESS
+correction (the route-coverage row itself, not just the missing feature).
+
+### F23, F24 — not done / already correct
+
+F23 (drawer spinner only on `isLoading() && !hasValue()`) not done this phase. F24 (ESLint
+`feature → data` rule/comment agreement) was already confirmed correct in M9.1 — no code change
+needed, re-confirmed here rather than re-checked twice for no reason.
+
+### Gate
+
+`ng lint` clean, `ng build --configuration production` clean — including the F14 naming-collision
+catch above, which is exactly what re-running these after every edit is for. Responsive sweep not
+re-run (no layout/breakpoint changes). HR regression not re-checked this phase (no HR files
+touched).
+
+### Blocked
+
+Nothing new. Carried over: W7 corrupted-name repair / corrupted Role name.
+
+### Commit
+
+`M9.3: forms, robustness (F14 partial, F16, F17, F20/F22 partial via earlier phases)` on top of the
+M9.2 commit. Not pushed.

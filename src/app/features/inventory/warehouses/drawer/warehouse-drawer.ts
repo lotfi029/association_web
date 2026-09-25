@@ -9,6 +9,7 @@ import type { UpdateWarehouseRequest, WarehouseKeeperItem, WarehouseSummary, War
 import type { EmployeeLookupItem } from '@data/reference/models/reference.model';
 import { ReferenceLookupsApiService } from '@data/reference/services/reference-lookups-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
@@ -51,6 +52,7 @@ interface InfoFormModel {
 })
 export class WarehouseDrawer {
   private readonly api = inject(WarehousesApiService);
+  private readonly scopeStore = inject(ScopeStore);
   private readonly lookups = inject(ReferenceLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -201,6 +203,9 @@ export class WarehouseDrawer {
       this.pickedCandidateLabel.set(null);
       this.candidateOptions.set([]);
       this.keepers.reload();
+      // M9 F17: a keeper assignment can change who this employee's own `ScopeStore` scope
+      // includes on their next load — invalidate so a stale scope isn't kept around.
+      this.scopeStore.invalidateWarehouseScope();
       this.saved.emit();
     } catch (error: unknown) {
       this.keeperError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
@@ -218,6 +223,7 @@ export class WarehouseDrawer {
       await firstValueFrom(this.api.removeKeeper(warehouseId, employeeId));
       this.toast.show('تمت إزالة أمين المخزن.', 'success');
       this.keepers.reload();
+      this.scopeStore.invalidateWarehouseScope();
       this.saved.emit();
     } catch (error: unknown) {
       this.keeperError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');

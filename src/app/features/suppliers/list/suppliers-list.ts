@@ -7,6 +7,7 @@ import { SuppliersPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import type { CreateSupplierCommand, SupplierSummary, SupplierType } from '@data/suppliers/models/supplier.model';
+import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -71,6 +72,7 @@ const EMPTY_FORM: CreateFormModel = {
 })
 export class SuppliersListPage {
   private readonly api = inject(SuppliersApiService);
+  private readonly referenceStore = inject(ReferenceStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -173,6 +175,7 @@ export class SuppliersListPage {
       this.createForm.set(EMPTY_FORM);
       this.suppliers.reload();
       this.allSuppliers.reload();
+      this.referenceStore.invalidateAll();
       this.drawer.open(id);
     } catch (error: unknown) {
       this.createError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
@@ -186,5 +189,8 @@ export class SuppliersListPage {
     this.allSuppliers.reload();
     this.catalogueCountCache.set(new Map());
     this.requestedCatalogueIds.clear();
+    // M9 F17: a supplier name/status change must invalidate `ReferenceStore`'s own cache too — it
+    // has no way to know a write happened here otherwise.
+    this.referenceStore.invalidateAll();
   }
 }

@@ -6,6 +6,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchensApiService } from '@data/kitchen/kitchens-api.service';
 import type { KitchenStaffItem, KitchenSummary, UpdateKitchenRequest } from '@data/kitchen/models/kitchen.model';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
@@ -32,6 +33,7 @@ interface InfoFormModel {
 })
 export class KitchenDrawer {
   private readonly api = inject(KitchensApiService);
+  private readonly scopeStore = inject(ScopeStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -155,6 +157,7 @@ export class KitchenDrawer {
       this.pickedCandidateLabel.set(null);
       this.candidateOptions.set([]);
       this.staff.reload();
+      this.scopeStore.invalidateKitchenScope();
       this.saved.emit();
     } catch (error: unknown) {
       this.staffError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
@@ -172,6 +175,7 @@ export class KitchenDrawer {
       await firstValueFrom(this.api.removeStaff(kitchenId, employeeId));
       this.toast.show('تمت إزالة عضو الطاقم.', 'success');
       this.staff.reload();
+      this.scopeStore.invalidateKitchenScope();
       this.saved.emit();
     } catch (error: unknown) {
       this.staffError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');

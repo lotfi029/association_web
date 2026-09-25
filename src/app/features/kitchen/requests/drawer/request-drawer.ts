@@ -79,11 +79,17 @@ export class RequestDrawer {
   protected readonly productOptions = signal<readonly EntityPickerOption[]>([]);
   protected readonly productSearching = signal(false);
   protected readonly productLabel = signal<string | null>(null);
+  /** M9 F14: `allowsFractions` per searched-or-listed product, keyed by id — read at pick time to
+   * set the quantity field's own `step`. Defaults to `true` (fractions allowed, the less
+   * restrictive assumption) for an id this map hasn't seen yet. */
+  private productAllowsFractionsById = new Map<string, boolean>();
+  protected readonly quantityAllowsFractions = signal(true);
 
   protected openLineForm(): void {
     this.lineForm.set({ productId: null, requestedQty: null });
     this.productLabel.set(null);
     this.productOptions.set([]);
+    this.quantityAllowsFractions.set(true);
     this.lineError.set(null);
     this.showLineForm.set(true);
   }
@@ -95,15 +101,15 @@ export class RequestDrawer {
   protected onProductSearch(search: string): void {
     this.productSearching.set(true);
     if (this.hasProductsView()) {
-      const options = [...this.referenceStore.activeProducts().values()]
-        .filter((p) => !search || p.nameAr.includes(search))
-        .map((p) => ({ id: p.id, label: p.nameAr }));
-      this.productOptions.set(options);
+      const matches = [...this.referenceStore.activeProducts().values()].filter((p) => !search || p.nameAr.includes(search));
+      for (const p of matches) this.productAllowsFractionsById.set(p.id, p.allowsFractions);
+      this.productOptions.set(matches.map((p) => ({ id: p.id, label: p.nameAr })));
       this.productSearching.set(false);
       return;
     }
     firstValueFrom(this.lookups.searchProducts(search)).then(
       (rows) => {
+        for (const r of rows) this.productAllowsFractionsById.set(r.id, r.allowsFractions);
         this.productOptions.set(rows.map((r) => ({ id: r.id, label: r.nameAr, disabled: !r.isActive })));
         this.productSearching.set(false);
       },
@@ -115,6 +121,7 @@ export class RequestDrawer {
     const label = id ? (this.productOptions().find((o) => o.id === id)?.label ?? null) : null;
     this.updateLineField('productId', id);
     this.productLabel.set(label);
+    this.quantityAllowsFractions.set(id ? (this.productAllowsFractionsById.get(id) ?? true) : true);
   }
 
   protected async submitLine(): Promise<void> {
@@ -123,6 +130,10 @@ export class RequestDrawer {
     const productId = f.productId;
     if (!requestId || !productId || !f.requestedQty) {
       this.lineError.set('الصنف والكمية المطلوبة حقلان مطلوبان.');
+      return;
+    }
+    if (!this.quantityAllowsFractions() && !Number.isInteger(f.requestedQty)) {
+      this.lineError.set('الكمية يجب أن تكون عددًا صحيحًا.');
       return;
     }
     this.addingLine.set(true);

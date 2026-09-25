@@ -7,6 +7,7 @@ import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { MealsApiService } from '@data/kitchen/meals-api.service';
 import type { CreateMealCommand, MealSummary } from '@data/kitchen/models/meal.model';
+import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -43,6 +44,7 @@ const EMPTY_FORM: CreateFormModel = { nameAr: '', nameEn: '', yieldServings: nul
 })
 export class MealsListPage {
   private readonly api = inject(MealsApiService);
+  private readonly referenceStore = inject(ReferenceStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -106,6 +108,7 @@ export class MealsListPage {
       this.showCreateForm.set(false);
       this.createForm.set(EMPTY_FORM);
       this.meals.reload();
+      this.referenceStore.invalidateAll();
       this.drawer.open(id);
     } catch (error: unknown) {
       this.createError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
@@ -116,5 +119,7 @@ export class MealsListPage {
 
   protected onMealSaved(): void {
     this.meals.reload();
+    // M9 F17: a meal name/status/recipe change must invalidate `ReferenceStore`'s own cache too.
+    this.referenceStore.invalidateAll();
   }
 }

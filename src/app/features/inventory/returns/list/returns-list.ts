@@ -1,6 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
@@ -229,7 +230,7 @@ function emptyForm(): CreateFormModel {
     supplierId: '',
     sourceDistributionId: '',
     warehouseId: '',
-    returnDate: new Date().toISOString().slice(0, 10),
+    returnDate: todayCairo(),
     reason: '',
     notes: '',
   };

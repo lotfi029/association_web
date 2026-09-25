@@ -9,6 +9,7 @@ import { drawerParam } from '@core/router/drawer-param';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import type { BeneficiarySummary, CreateBeneficiaryCommand } from '@data/beneficiaries/models/beneficiary.model';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
+import { ReferenceStore } from '@data/reference/reference-store';
 import type { CaseTypeLookupItem, SocialStatusLookupItem } from '@data/beneficiaries/models/beneficiary.model';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -66,6 +67,7 @@ const EMPTY_FORM: CreateFormModel = {
 })
 export class BeneficiariesListPage {
   private readonly api = inject(BeneficiariesApiService);
+  private readonly referenceStore = inject(ReferenceStore);
   private readonly lookupsApi = inject(BeneficiaryLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -189,6 +191,7 @@ export class BeneficiariesListPage {
       this.createForm.set(EMPTY_FORM);
       this.beneficiaries.reload();
       this.allBeneficiaries.reload();
+      this.referenceStore.invalidateAll();
       this.drawer.open(id);
     } catch (error: unknown) {
       this.createError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');

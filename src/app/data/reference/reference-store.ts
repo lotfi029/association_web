@@ -81,11 +81,18 @@ class WholeListCache<TRaw, TNormalized> {
 
   readonly raw = computed(() => this._rows() ?? []);
 
+  /** M9 F17: a failed load leaves `_rows` at `null` (unloaded), not `[]` — matching `ScopeStore`'s
+   * own already-correct behavior. Caching a failure as a permanent empty list meant a transient
+   * network error poisoned this cache for the rest of the session, with no way to retry short of a
+   * full reload; leaving it unloaded means the next `ensureLoaded()` call (e.g. the next time a
+   * page that needs this list mounts) genuinely retries. */
   ensureLoaded(): void {
     if (this._rows() !== null || this.inFlight) return;
     this.inFlight = firstValueFrom(this.load())
       .then((rows) => this._rows.set(rows))
-      .catch(() => this._rows.set([]))
+      .catch(() => {
+        /* leave _rows unset so the next call retries */
+      })
       .finally(() => {
         this.inFlight = null;
       });

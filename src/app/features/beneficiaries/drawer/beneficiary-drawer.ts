@@ -1,4 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { todayCairo } from '@core/date/date';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
@@ -207,6 +208,9 @@ export class BeneficiaryDrawer {
       await firstValueFrom(this.api.update(id, request));
       this.toast.show('تم الحفظ.', 'success');
       this.editingInfo.set(false);
+      // M9 F17/F22: invalidate `ReferenceStore`'s cache so the beneficiary's own name/status
+      // changes are visible everywhere else that reads it this session.
+      this.referenceStore.invalidateAll();
       this.saved.emit();
     } catch (error: unknown) {
       this.infoError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
@@ -223,6 +227,7 @@ export class BeneficiaryDrawer {
     try {
       await firstValueFrom(this.api.setActive(id, !d.isActive));
       this.toast.show(d.isActive ? 'تم إيقاف المستفيد.' : 'تم تفعيل المستفيد.', 'success');
+      this.referenceStore.invalidateAll();
       this.saved.emit();
     } catch (error: unknown) {
       this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
@@ -260,7 +265,7 @@ export class BeneficiaryDrawer {
   protected readonly needError = signal<string | null>(null);
 
   protected openNeedForm(): void {
-    this.needForm.set({ ...EMPTY_NEED_FORM, productId: this.productOptions()[0]?.value ?? '', startDate: todayIso() });
+    this.needForm.set({ ...EMPTY_NEED_FORM, productId: this.productOptions()[0]?.value ?? '', startDate: todayCairo() });
     this.needError.set(null);
     this.showNeedForm.set(true);
   }
@@ -347,8 +352,4 @@ export class BeneficiaryDrawer {
     this.showNeedForm.set(false);
     this.closed.emit();
   }
-}
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
 }

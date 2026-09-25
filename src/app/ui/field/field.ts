@@ -68,6 +68,9 @@ export interface FieldOption {
           [placeholder]="placeholder()"
           [disabled]="disabled()"
           [value]="value() ?? ''"
+          [attr.step]="step()"
+          [attr.min]="minValue()"
+          [attr.max]="maxValue()"
           (input)="onInput($event)"
           (blur)="touched.set(true)"
         />
@@ -91,6 +94,18 @@ export class AmsField<TValue extends string | number | null = string> {
   readonly placeholder = input<string>('');
   /** `kind="select"` only. */
   readonly options = input<readonly FieldOption[]>([]);
+  /** M9 F14: `kind="number"` only — sets the native `<input>`'s own `step`/`min`/`max` attributes
+   * (spinner granularity + browser-level validation UI), e.g. `step="0.001"` for a
+   * fractional-quantity field or `step="1"` for a whole-number one. `null`/unset omits the
+   * attribute entirely rather than writing a literal `"null"`. Named `minValue`/`maxValue`, not
+   * the bare `min`/`max` a first attempt used — Angular Signal Forms' `[formField]` directive
+   * auto-binds schema-derived constraint metadata onto any `min`/`max`/`minlength`/`maxlength`
+   * input it finds on a `FormValueControl`, which broke type inference on every *other* `AmsField`
+   * usage in the app the moment those two names existed here (confirmed live: `ng build` failed
+   * on unrelated string fields like the login form's password input). */
+  readonly step = input<number | null>(null);
+  readonly minValue = input<number | null>(null);
+  readonly maxValue = input<number | null>(null);
 
   // FormValueControl<TValue> contract — Signal Forms' [formField] binds directly to these.
   readonly value = model<TValue>('' as TValue);
@@ -120,8 +135,12 @@ export class AmsField<TValue extends string | number | null = string> {
   protected onInput(event: Event): void {
     const target = event.target as HTMLInputElement | HTMLTextAreaElement;
     if (this.kind() === 'number') {
+      // M9 F14/C5: clearing the field must produce a real `null`, not `numeric ?? ''` collapsing
+      // it back to the empty string (which then serializes as `"null"`/`NaN` wherever a caller
+      // sends it straight through as a number) — a caller checking for a falsy required field
+      // already treats `null` as "not filled in" the same way.
       const numeric = target.value === '' ? null : Number(target.value);
-      this.value.set((numeric as TValue) ?? ('' as TValue));
+      this.value.set(numeric as TValue);
     } else {
       this.value.set(target.value as TValue);
     }

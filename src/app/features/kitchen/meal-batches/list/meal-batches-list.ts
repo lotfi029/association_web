@@ -1,9 +1,10 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { drawerParam } from '@core/router/drawer-param';
 import { money, number } from '@core/format/format';
 import type { MealBatchPage } from '@data/kitchen/models/meal-batch.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -30,6 +31,7 @@ const COLUMNS: readonly TableColumn[] = [
 })
 export class MealBatchesListPage {
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
   protected readonly number = number;
@@ -40,6 +42,13 @@ export class MealBatchesListPage {
   protected readonly includeUnavailable = signal(false);
   protected readonly page = signal(0);
   protected readonly pageSize = 50;
+
+  constructor() {
+    effect(() => {
+      this.kitchenId.set(this.scopeStore.selectedKitchenId() ?? '');
+      this.page.set(0);
+    });
+  }
 
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المطابخ' },

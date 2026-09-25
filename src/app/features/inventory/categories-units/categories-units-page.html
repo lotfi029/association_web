@@ -56,6 +56,7 @@
     }
   </ams-card>
 
+  @if (hasUnitsView()) {
   <ams-card heading="وحدات القياس" [subheading]="unitItems().length + ''">
     <div class="rows">
       @for (u of unitItems(); track u.id) {
@@ -101,4 +102,5 @@
       }
     }
   </ams-card>
+  }
 </div>

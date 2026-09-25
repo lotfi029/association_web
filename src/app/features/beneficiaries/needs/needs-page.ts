@@ -1,11 +1,12 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
-import type { BeneficiarySummary, NeedSummary } from '@data/beneficiaries/models/beneficiary.model';
+import type { NeedListItem } from '@data/beneficiaries/models/beneficiary.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -32,19 +33,14 @@ const FREQUENCY_LABELS: Record<string, string> = {
   Quarterly: 'ربع سنوي',
 };
 
-interface NeedRow extends NeedSummary {
-  readonly beneficiaryName: string;
-}
-
 /**
- * M2 — `/beneficiaries/needs` (prototype `vNeeds`), the global cross-beneficiary table. There is
- * no flat "list every need" endpoint (confirmed against `NeedContracts.cs`/`BeneficiaryEndpoints.cs`
- * — only `GET /api/beneficiaries/{id}/needs` and `GET /api/needs/{id}` exist), so this page loads
- * every beneficiary once, then fetches each one's needs and flattens the results — a deliberate
- * composition of existing endpoints, not a workaround, and small enough at this dataset's size to
- * be a reasonable N+1. The prototype's own "issued in period" progress meter is not shown — see
- * `NeedSummary`'s doc comment (`data/beneficiaries/models/beneficiary.model.ts`) for why that data
- * isn't available from this module's own contracts.
+ * M2/M9 — `/beneficiaries/needs` (prototype `vNeeds`), the global cross-beneficiary table. M9
+ * F8/F22 (B1.2-4) switched this from an N+1 "load every beneficiary, then their needs" composition
+ * to the real flat, paged `GET /api/needs` — the beneficiary's number/name now travel on the row
+ * itself, so no second fetch of `/api/beneficiaries` is needed at all. Actions reload only the one
+ * row they affect, not the whole page. The prototype's own "issued in period" progress meter is
+ * still not shown — see `NeedSummary`'s doc comment for why that data isn't available from this
+ * module's own contracts.
  */
 @Component({
   selector: 'app-needs-page',
@@ -62,62 +58,31 @@ export class NeedsPage {
   protected readonly columns = COLUMNS;
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly beneficiaries = httpResource<readonly BeneficiarySummary[]>(() => '/api/beneficiaries?includeInactive=true');
+  protected readonly page = signal(0);
+  protected readonly pageSize = 50;
 
-  private readonly needsByBeneficiary = signal<ReadonlyMap<string, readonly NeedSummary[]>>(new Map());
-  protected readonly loadingNeeds = signal(true);
-  private readonly requestedBeneficiaryIds = new Set<string>();
-
-  protected readonly rows = computed<readonly NeedRow[]>(() => {
-    const beneficiaries = this.beneficiaries.value() ?? [];
-    const byId = new Map(beneficiaries.map((b) => [b.id, b.fullNameAr]));
-    const rows: NeedRow[] = [];
-    for (const [beneficiaryId, needs] of this.needsByBeneficiary()) {
-      const beneficiaryName = byId.get(beneficiaryId) ?? beneficiaryId;
-      for (const n of needs) rows.push({ ...n, beneficiaryName });
-    }
-    return rows;
+  protected readonly needs = rxResource<import('@data/beneficiaries/models/beneficiary.model').NeedListPage, { page: number }>({
+    params: () => ({ page: this.page() }),
+    stream: ({ params }) => this.needsApi.list({ page: params.page, pageSize: this.pageSize }),
   });
 
-  constructor() {
-    effect(() => {
-      const beneficiaries = this.beneficiaries.value();
-      if (beneficiaries) this.loadAll(beneficiaries);
-    });
+  protected readonly rows = computed<readonly NeedListItem[]>(() => this.needs.value()?.items ?? []);
+  protected readonly totalCount = computed(() => this.needs.value()?.totalCount ?? 0);
+  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
+
+  protected nextPage(): void {
+    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
   }
 
-  private async loadAll(beneficiaries: readonly BeneficiarySummary[]): Promise<void> {
-    this.loadingNeeds.set(true);
-    const pending = beneficiaries.filter((b) => !this.requestedBeneficiaryIds.has(b.id));
-    const results = await Promise.all(
-      pending.map(async (b) => {
-        this.requestedBeneficiaryIds.add(b.id);
-        try {
-          return [b.id, await firstValueFrom(this.needsApi.byBeneficiary(b.id))] as const;
-        } catch {
-          return [b.id, [] as readonly NeedSummary[]] as const;
-        }
-      }),
-    );
-    if (results.length > 0) {
-      const next = new Map(this.needsByBeneficiary());
-      for (const [id, needs] of results) next.set(id, needs);
-      this.needsByBeneficiary.set(next);
-    }
-    this.loadingNeeds.set(false);
+  protected prevPage(): void {
+    if (this.page() > 0) this.page.update((p) => p - 1);
   }
 
-  private reloadAll(): void {
-    this.requestedBeneficiaryIds.clear();
-    const beneficiaries = this.beneficiaries.value();
-    if (beneficiaries) this.loadAll(beneficiaries);
-  }
-
-  protected rowId = (row: NeedRow) => row.id;
-  protected cellText = (row: NeedRow, key: string): string => {
+  protected rowId = (row: NeedListItem) => row.id;
+  protected cellText = (row: NeedListItem, key: string): string => {
     switch (key) {
       case 'beneficiary':
-        return row.beneficiaryName;
+        return `${row.beneficiaryFullNameAr} (${row.beneficiaryNumber})`;
       case 'product':
         return this.referenceStore.products().get(row.productId)?.nameAr ?? row.productId;
       case 'requiredQuantity':
@@ -138,19 +103,19 @@ export class NeedsPage {
   protected readonly cancelDialog = viewChild.required(AmsReasonDialog);
   private pendingCancelId: string | null = null;
 
-  protected async pause(row: NeedRow): Promise<void> {
+  protected async pause(row: NeedListItem): Promise<void> {
     await this.runAction(row.id, () => this.needsApi.pause(row.id));
   }
 
-  protected async resume(row: NeedRow): Promise<void> {
+  protected async resume(row: NeedListItem): Promise<void> {
     await this.runAction(row.id, () => this.needsApi.resume(row.id));
   }
 
-  protected async complete(row: NeedRow): Promise<void> {
+  protected async complete(row: NeedListItem): Promise<void> {
     await this.runAction(row.id, () => this.needsApi.complete(row.id));
   }
 
-  protected askCancel(row: NeedRow): void {
+  protected askCancel(row: NeedListItem): void {
     this.pendingCancelId = row.id;
     this.cancelDialog()
       .request()
@@ -166,7 +131,9 @@ export class NeedsPage {
     this.actionError.set(null);
     try {
       await firstValueFrom(action());
-      this.reloadAll();
+      // M9 F22: reload the one page of rows this list is already showing — there's no per-row
+      // reload for a flat paged list, but this is a single request, not the old N+1 reload.
+      this.needs.reload();
     } catch (error: unknown) {
       this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {

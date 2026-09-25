@@ -1,5 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
@@ -8,7 +9,7 @@ import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { ReceiptsApiService } from '@data/inventory/receipts-api.service';
 import { ContributionKindsApiService } from '@data/inventory/contribution-kinds-api.service';
-import type { ContributionKindSummary } from '@data/inventory/models/inventory.model';
+import type { ContributionKindLookupItem } from '@data/inventory/models/inventory.model';
 import type { CreateStockReceiptCommand, StockReceiptSummary } from '@data/inventory/models/receipt.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -63,7 +64,10 @@ export class ReceiptsListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly receipts = httpResource<readonly StockReceiptSummary[]>(() => '/api/inventory/receipts');
+  protected readonly receipts = httpResource<readonly StockReceiptSummary[]>(() => {
+    const warehouseId = this.scopeStore.selectedWarehouseId();
+    return warehouseId ? `/api/inventory/receipts?warehouseId=${warehouseId}` : '/api/inventory/receipts';
+  });
   protected readonly items = computed(() => this.receipts.value() ?? []);
 
   /** Sidebar 'dRcv' badge — reports a count already loaded here (`items` is unfiltered), per
@@ -72,7 +76,12 @@ export class ReceiptsListPage {
     effect(() => this.navBadge.setCount('dRcv', this.items().filter((r) => r.status === 'Draft').length));
   }
 
-  protected readonly contributionKinds = httpResource<readonly ContributionKindSummary[]>(() => '/api/inventory/contribution-kinds');
+  /** M9 F5/R6 (B1.2-1): the role-safe lookup, gated `Receipts.View` instead of `Settings.View` —
+   * a Storekeeper/InventoryManager creating a receipt holds the former but not the latter, so the
+   * old admin route 403'd and left this dropdown empty. */
+  protected readonly contributionKinds = rxResource<readonly ContributionKindLookupItem[], void>({
+    stream: () => this.contributionKindsApi.lookups(true),
+  });
   protected readonly activeContributionKindOptions = computed<readonly FieldOption[]>(() =>
     (this.contributionKinds.value() ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.nameAr })),
   );
@@ -83,8 +92,13 @@ export class ReceiptsListPage {
   protected readonly supplierOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.suppliers().values()].filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
   );
+  /** M9 F2/R2: the caller's own operable warehouses only — see `AdjustmentsListPage`'s identical
+   * comment. */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scopeStore
+      .warehouseScope()
+      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
   protected readonly rowId = (row: StockReceiptSummary) => row.id;

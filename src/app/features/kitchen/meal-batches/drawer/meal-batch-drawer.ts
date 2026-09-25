@@ -10,6 +10,7 @@ import { MealWasteApiService } from '@data/kitchen/meal-waste-api.service';
 import type { MealBatchSummary } from '@data/kitchen/models/meal-batch.model';
 import type { CreateMealWasteCommand, MealWasteReason } from '@data/kitchen/models/meal-waste.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -51,6 +52,7 @@ export class MealBatchDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly formatInstantCairo = formatInstantCairo;
   protected readonly money = money;
   protected readonly number = number;

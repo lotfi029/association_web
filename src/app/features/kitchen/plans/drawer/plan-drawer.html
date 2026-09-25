@@ -32,7 +32,7 @@
                   <td class="num">{{ line.plannedServings }}</td>
                   @if (d.status === 'Draft') {
                     <td>
-                      @if (permissions.has(KitchenPermissions.Plans.Update)) {
+                      @if (permissions.has(KitchenPermissions.Plans.Update) && scopeStore.canOperateKitchen(d.kitchenId)) {
                         <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === line.id" (click)="removeLine(line.id)">حذف</ams-button>
                       }
                     </td>
@@ -46,7 +46,7 @@
             </tbody>
           </table>
 
-          @if (d.status === 'Draft' && permissions.has(KitchenPermissions.Plans.Update)) {
+          @if (d.status === 'Draft' && permissions.has(KitchenPermissions.Plans.Update) && scopeStore.canOperateKitchen(d.kitchenId)) {
             @if (!showLineForm()) {
               <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
             } @else {
@@ -78,10 +78,10 @@
           }
 
           <div class="doc-actions">
-            @if (d.status === 'Draft' && permissions.has(KitchenPermissions.Plans.Approve)) {
+            @if (d.status === 'Draft' && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
               <ams-button variant="primary" [disabled]="approving() || d.lines.length === 0" (click)="approvePlan()">اعتماد</ams-button>
             }
-            @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve)) {
+            @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
               <ams-button variant="secondary" [disabled]="closing()" (click)="closePlan()">إغلاق الخطة</ams-button>
             }
           </div>
@@ -123,7 +123,7 @@
             </table>
           }
 
-          @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve)) {
+          @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
             <div class="doc-actions">
               @if (hasLiveRequest()) {
                 <p class="hint hint--warn">يوجد طلب نقص مفتوح بالفعل لهذه الخطة — راجع تبويب "المخرجات".</p>
@@ -189,7 +189,7 @@
               </tbody>
             </table>
 
-            @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve)) {
+            @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
               <div class="doc-actions">
                 <ams-button variant="secondary" size="sm" [disabled]="generatingOrders()" (click)="generateOrders()">إنشاء أوامر الإنتاج</ams-button>
               </div>

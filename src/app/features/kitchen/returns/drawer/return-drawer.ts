@@ -8,6 +8,8 @@ import { MaterialReturnsApiService } from '@data/kitchen/material-returns-api.se
 import type { MaterialReturnDetail, MaterialReturnLineDetail } from '@data/kitchen/models/material-return.model';
 import type { KitchenStockItem } from '@data/kitchen/models/kitchen-stock.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -36,6 +38,7 @@ export class MaterialReturnDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
 
   readonly returnId = input.required<string | null>();
@@ -46,6 +49,13 @@ export class MaterialReturnDrawer {
     const id = this.returnId();
     return id ? `/api/material-returns/${id}` : undefined;
   });
+
+  constructor() {
+    useResolvedNames(
+      computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.productId))]),
+      'product',
+    );
+  }
 
   protected readonly kitchenStock = httpResource<readonly KitchenStockItem[]>(() => {
     const kitchenId = this.detail.value()?.kitchenId;

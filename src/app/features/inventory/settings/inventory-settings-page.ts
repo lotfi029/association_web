@@ -24,9 +24,12 @@ const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.TransactionRetentionYears]: 'number',
 };
 
+/** M9 F5/C5/R8: the server stores/returns bools as `"True"`/`"False"` (`InvariantCulture`), so the
+ * options — and everything compared against `item.value` — use that exact casing; the displayed
+ * labels read "نعم"/"لا" rather than the raw English word. */
 const BOOL_OPTIONS: readonly FieldOption[] = [
-  { value: 'true', label: 'true' },
-  { value: 'false', label: 'false' },
+  { value: 'True', label: 'نعم' },
+  { value: 'False', label: 'لا' },
 ];
 
 const ANCHOR_OPTIONS: readonly FieldOption[] = [
@@ -75,8 +78,15 @@ export class InventorySettingsPage {
   protected readonly savingKey = signal<string | null>(null);
   protected readonly rowError = signal<ReadonlyMap<string, string>>(new Map());
 
+  /** M9 F5/R8: normalizes a bool-kind setting's raw value to the exact `'True'`/`'False'` casing
+   * `BOOL_OPTIONS` uses, comparing case-insensitively — without this, a `<select>` bound to the
+   * server's own literal casing could fail to match either option and show nothing selected. */
   protected valueFor(item: InventorySettingItem): string {
-    return this.pendingValues().get(item.key) ?? item.value;
+    const raw = this.pendingValues().get(item.key) ?? item.value;
+    if (this.editorKindFor(item.key) === 'bool') {
+      return raw.toLowerCase() === 'true' ? 'True' : 'False';
+    }
+    return raw;
   }
 
   protected setValue(key: string, value: string): void {

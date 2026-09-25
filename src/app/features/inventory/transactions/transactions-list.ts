@@ -4,6 +4,7 @@ import { formatInstantCairo } from '@core/date/date';
 import { number } from '@core/format/format';
 import type { StockMovementListPage, StockTransactionType } from '@data/inventory/models/transaction.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -46,6 +47,7 @@ export function transactionTypeLabel(type: string): string {
 })
 export class TransactionsListPage {
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
   protected readonly typeLabel = transactionTypeLabel;
 
@@ -78,6 +80,10 @@ export class TransactionsListPage {
     effect(() => {
       const ids = [...new Set(this.items().map((i) => i.employeeId))];
       if (ids.length > 0) this.referenceStore.resolveEmployeeNames(ids);
+    });
+    effect(() => {
+      this.warehouseId.set(this.scopeStore.selectedWarehouseId() ?? '');
+      this.page.set(0);
     });
   }
 

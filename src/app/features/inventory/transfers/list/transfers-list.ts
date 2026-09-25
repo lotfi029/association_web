@@ -56,7 +56,10 @@ export class TransfersListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly transfers = httpResource<readonly TransferSummary[]>(() => '/api/inventory/transfers');
+  protected readonly transfers = httpResource<readonly TransferSummary[]>(() => {
+    const warehouseId = this.scopeStore.selectedWarehouseId();
+    return warehouseId ? `/api/inventory/transfers?warehouseId=${warehouseId}` : '/api/inventory/transfers';
+  });
   protected readonly items = computed(() => this.transfers.value() ?? []);
 
   /** Sidebar 'dTrf' badge — see `ReceiptsListPage`'s own identical comment. */
@@ -64,7 +67,16 @@ export class TransfersListPage {
     effect(() => this.navBadge.setCount('dTrf', this.items().filter((r) => r.status === 'Draft').length));
   }
 
+  /** M9 F2/R2: the SOURCE must be a warehouse the caller operates (matches `WarehouseScopeGuard`'s
+   * own dispatch-side check) — the DESTINATION stays unscoped, any active warehouse, exactly as
+   * the plan calls out (a transfer's destination is never scope-restricted, only its source). */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
+    this.scopeStore
+      .warehouseScope()
+      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .map((w) => ({ value: w.id, label: w.nameAr })),
+  );
+  protected readonly destinationWarehouseOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
@@ -95,7 +107,7 @@ export class TransfersListPage {
   protected openCreateForm(): void {
     const scopedWarehouseId = this.scopeStore.selectedWarehouseId();
     const source = scopedWarehouseId ?? this.warehouseOptions()[0]?.value ?? '';
-    const other = this.warehouseOptions().find((o) => o.value !== source)?.value ?? '';
+    const other = this.destinationWarehouseOptions().find((o) => o.value !== source)?.value ?? '';
     this.createForm.set({ sourceWarehouseId: source, destinationWarehouseId: other, notes: '' });
     this.createError.set(null);
     this.showCreateForm.set(true);
@@ -112,9 +124,9 @@ export class TransfersListPage {
     // products-list, M3's receipt/distribution drawers) — the initial select value can be seeded
     // before `ReferenceStore.activeWarehouses()` finishes its first load. Here the fallback also
     // has to avoid re-picking the same warehouse as the source.
-    let destinationWarehouseId = f.destinationWarehouseId || this.warehouseOptions().find((o) => o.value !== sourceWarehouseId)?.value;
+    let destinationWarehouseId = f.destinationWarehouseId || this.destinationWarehouseOptions().find((o) => o.value !== sourceWarehouseId)?.value;
     if (destinationWarehouseId === sourceWarehouseId) {
-      destinationWarehouseId = this.warehouseOptions().find((o) => o.value !== sourceWarehouseId)?.value;
+      destinationWarehouseId = this.destinationWarehouseOptions().find((o) => o.value !== sourceWarehouseId)?.value;
     }
     if (!sourceWarehouseId || !destinationWarehouseId) {
       this.createError.set('يجب اختيار مخزن المصدر والوجهة.');

@@ -1,9 +1,10 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { money, number } from '@core/format/format';
 import type { BatchListPage } from '@data/inventory/models/batch.model';
 import type { StockListPage as StockPageResponse } from '@data/inventory/models/stock.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -28,11 +29,22 @@ const COLUMNS: readonly TableColumn[] = [
 })
 export class StockPage {
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
 
   protected readonly warehouseId = signal('');
   protected readonly page = signal(0);
   protected readonly pageSize = 50;
+
+  /** M9 F2/R2: initializes from, and follows, the header's own warehouse selection — a page-local
+   * override (the `<select>` below) is still possible, but resets back to the header scope every
+   * time that scope selection itself changes, matching every other scope-following list page. */
+  constructor() {
+    effect(() => {
+      this.warehouseId.set(this.scopeStore.selectedWarehouseId() ?? '');
+      this.page.set(0);
+    });
+  }
 
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },

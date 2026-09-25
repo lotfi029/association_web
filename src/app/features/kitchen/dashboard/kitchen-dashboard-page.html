@@ -44,21 +44,23 @@
     </ams-card>
   }
 
-  <ams-card heading="الوجبات الجاهزة المتوفرة الآن">
-    @if (mealsOnHandItems().length === 0) {
-      <p class="empty-note">لا توجد وجبات جاهزة متوفرة حاليًا.</p>
-    } @else {
-      <div class="rows">
-        @for (batch of mealsOnHandItems(); track batch.id) {
-          <div class="row">
-            <div>
-              <b>{{ mealName(batch.mealId) }}</b>
-              <span class="meta">المتبقي {{ number(batch.remainingQty) }} / {{ number(batch.producedQty) }}</span>
+  @if (hasStockView()) {
+    <ams-card heading="الوجبات الجاهزة المتوفرة الآن">
+      @if (mealsOnHandItems().length === 0) {
+        <p class="empty-note">لا توجد وجبات جاهزة متوفرة حاليًا.</p>
+      } @else {
+        <div class="rows">
+          @for (batch of mealsOnHandItems(); track batch.id) {
+            <div class="row">
+              <div>
+                <b>{{ mealName(batch.mealId) }}</b>
+                <span class="meta">المتبقي {{ number(batch.remainingQty) }} / {{ number(batch.producedQty) }}</span>
+              </div>
+              <ams-use-by [useBy]="batch.useByUtc" />
             </div>
-            <ams-use-by [useBy]="batch.useByUtc" />
-          </div>
-        }
-      </div>
-    }
-  </ams-card>
+          }
+        </div>
+      }
+    </ams-card>
+  }
 }

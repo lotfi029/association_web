@@ -60,7 +60,7 @@
             </td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(InventoryPermissions.Transfers.Create)) {
+                @if (permissions.has(InventoryPermissions.Transfers.Create) && scopeStore.canOperateWarehouse(d.sourceWarehouseId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === item.id" (click)="removeLine(item)">حذف</ams-button>
                 }
               </td>
@@ -74,7 +74,7 @@
       </tbody>
     </table>
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Transfers.Create)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Transfers.Create) && scopeStore.canOperateWarehouse(d.sourceWarehouseId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
@@ -108,16 +108,18 @@
       </div>
     }
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Transfers.Dispatch)) {
+    @if (d.status === 'Draft') {
       <div class="doc-actions">
-        <ams-button variant="primary" [disabled]="dispatching() || d.items.length === 0" (click)="dispatchTransfer()">إرسال</ams-button>
-        @if (permissions.has(InventoryPermissions.Transfers.Cancel)) {
+        @if (permissions.has(InventoryPermissions.Transfers.Dispatch) && scopeStore.canOperateWarehouse(d.sourceWarehouseId)) {
+          <ams-button variant="primary" [disabled]="dispatching() || d.items.length === 0" (click)="dispatchTransfer()">إرسال</ams-button>
+        }
+        @if (permissions.has(InventoryPermissions.Transfers.Cancel) && scopeStore.canOperateWarehouse(d.sourceWarehouseId)) {
           <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelTransfer()">إلغاء</ams-button>
         }
       </div>
     } @else if (d.status === 'Dispatched') {
       <div class="doc-actions">
-        @if (permissions.has(InventoryPermissions.Transfers.Receive)) {
+        @if (permissions.has(InventoryPermissions.Transfers.Receive) && scopeStore.canOperateWarehouse(d.destinationWarehouseId)) {
           @if (!receivingMode()) {
             <ams-button variant="primary" (click)="startReceive()">تسجيل الاستلام</ams-button>
           } @else {
@@ -125,7 +127,7 @@
             <ams-button variant="ghost" (click)="receivingMode.set(false)">إلغاء</ams-button>
           }
         }
-        @if (permissions.has(InventoryPermissions.Transfers.Cancel) && !receivingMode()) {
+        @if (permissions.has(InventoryPermissions.Transfers.Cancel) && scopeStore.canOperateWarehouse(d.sourceWarehouseId) && !receivingMode()) {
           <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelTransfer()">إلغاء التحويل (عكس الحركة)</ams-button>
         }
       </div>

@@ -3,6 +3,7 @@ import { Component, computed, effect, inject } from '@angular/core';
 import { number } from '@core/format/format';
 import type { MealWasteSummary } from '@data/kitchen/models/meal-waste.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { mealWasteReasonLabel } from '../../meal-batches/drawer/meal-batch-drawer';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -29,9 +30,13 @@ const COLUMNS: readonly TableColumn[] = [
 })
 export class WasteListPage {
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
 
-  protected readonly waste = httpResource<readonly MealWasteSummary[]>(() => '/api/meal-waste');
+  protected readonly waste = httpResource<readonly MealWasteSummary[]>(() => {
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    return kitchenId ? `/api/meal-waste?kitchenId=${kitchenId}` : '/api/meal-waste';
+  });
   protected readonly items = computed(() => this.waste.value() ?? []);
 
   constructor() {

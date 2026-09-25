@@ -3,19 +3,23 @@ import { Component, computed, inject, input, output, signal, viewChild } from '@
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { KitchenPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { MaterialRequestsApiService } from '@data/kitchen/material-requests-api.service';
 import type { MaterialRequestDetail, MaterialRequestLineItem } from '@data/kitchen/models/material-request.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
+import { AmsField } from '@ui/field/field';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 
 interface LineFormModel {
-  productId: string;
+  productId: string | null;
   requestedQty: number | null;
 }
 
@@ -26,17 +30,19 @@ interface LineFormModel {
  * permission, regardless of kitchen). */
 @Component({
   selector: 'app-request-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsReasonDialog, AmsStatusFlow],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsReasonDialog, AmsStatusFlow],
   templateUrl: './request-drawer.html',
   styleUrl: './request-drawer.scss',
 })
 export class RequestDrawer {
   private readonly api = inject(MaterialRequestsApiService);
+  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
 
   readonly requestId = input.required<string | null>();
@@ -48,22 +54,36 @@ export class RequestDrawer {
     return id ? `/api/material-requests/${id}` : undefined;
   });
 
-  protected readonly productOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr })),
-  );
+  constructor() {
+    useResolvedNames(
+      computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.productId))]),
+      'product',
+    );
+  }
+
+  /** M9 F1/R1: a Cook/KitchenManager holds no `Inventory.Products.View`, so `ReferenceStore`'s own
+   * whole-product cache is never filled for them — the product picker searches
+   * `/api/kitchen/lookups/products` instead in that case, and only falls back to the already-loaded
+   * whole list for a caller who does hold that permission (avoiding a redundant search round-trip). */
+  protected readonly hasProductsView = computed(() => this.permissions.has(InventoryPermissions.Products.View));
   protected productName(productId: string): string {
     return this.referenceStore.products().get(productId)?.nameAr ?? productId;
   }
 
   // ─── lines (Draft only) ──────────────────────────────────────────────────────────────────
   protected readonly showLineForm = signal(false);
-  protected readonly lineForm = signal<LineFormModel>({ productId: '', requestedQty: null });
+  protected readonly lineForm = signal<LineFormModel>({ productId: null, requestedQty: null });
   protected readonly addingLine = signal(false);
   protected readonly lineError = signal<string | null>(null);
   protected readonly removingLineId = signal<string | null>(null);
+  protected readonly productOptions = signal<readonly EntityPickerOption[]>([]);
+  protected readonly productSearching = signal(false);
+  protected readonly productLabel = signal<string | null>(null);
 
   protected openLineForm(): void {
-    this.lineForm.set({ productId: this.productOptions()[0]?.value ?? '', requestedQty: null });
+    this.lineForm.set({ productId: null, requestedQty: null });
+    this.productLabel.set(null);
+    this.productOptions.set([]);
     this.lineError.set(null);
     this.showLineForm.set(true);
   }
@@ -72,10 +92,35 @@ export class RequestDrawer {
     this.lineForm.set({ ...this.lineForm(), [key]: value });
   }
 
+  protected onProductSearch(search: string): void {
+    this.productSearching.set(true);
+    if (this.hasProductsView()) {
+      const options = [...this.referenceStore.activeProducts().values()]
+        .filter((p) => !search || p.nameAr.includes(search))
+        .map((p) => ({ id: p.id, label: p.nameAr }));
+      this.productOptions.set(options);
+      this.productSearching.set(false);
+      return;
+    }
+    firstValueFrom(this.lookups.searchProducts(search)).then(
+      (rows) => {
+        this.productOptions.set(rows.map((r) => ({ id: r.id, label: r.nameAr, disabled: !r.isActive })));
+        this.productSearching.set(false);
+      },
+      () => this.productSearching.set(false),
+    );
+  }
+
+  protected onProductPicked(id: string | null): void {
+    const label = id ? (this.productOptions().find((o) => o.id === id)?.label ?? null) : null;
+    this.updateLineField('productId', id);
+    this.productLabel.set(label);
+  }
+
   protected async submitLine(): Promise<void> {
     const requestId = this.requestId();
     const f = this.lineForm();
-    const productId = f.productId || this.productOptions()[0]?.value;
+    const productId = f.productId;
     if (!requestId || !productId || !f.requestedQty) {
       this.lineError.set('الصنف والكمية المطلوبة حقلان مطلوبان.');
       return;

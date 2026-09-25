@@ -1,5 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -8,7 +9,7 @@ import { drawerParam } from '@core/router/drawer-param';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import type { BeneficiarySummary, CreateBeneficiaryCommand } from '@data/beneficiaries/models/beneficiary.model';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
-import type { CaseTypeSummary, SocialStatusSummary } from '@data/beneficiaries/models/beneficiary.model';
+import type { CaseTypeLookupItem, SocialStatusLookupItem } from '@data/beneficiaries/models/beneficiary.model';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -37,6 +38,8 @@ interface CreateFormModel {
   caseTypeId: string;
   householdSize: number | null;
   address: string;
+  dateOfBirth: string;
+  notes: string;
 }
 
 const EMPTY_FORM: CreateFormModel = {
@@ -48,6 +51,8 @@ const EMPTY_FORM: CreateFormModel = {
   caseTypeId: '',
   householdSize: null,
   address: '',
+  dateOfBirth: '',
+  notes: '',
 };
 
 /** M2 — `/beneficiaries/list` (prototype `vBens`). Names for `socialStatusId`/`caseTypeId` come
@@ -84,8 +89,17 @@ export class BeneficiariesListPage {
   protected readonly allBeneficiaries = httpResource<readonly BeneficiarySummary[]>(() => '/api/beneficiaries?includeInactive=true');
   protected readonly openBeneficiary = computed(() => (this.allBeneficiaries.value() ?? []).find((b) => b.id === this.drawer.id()) ?? null);
 
-  protected readonly socialStatuses = httpResource<readonly SocialStatusSummary[]>(() => '/api/social-statuses?includeInactive=true');
-  protected readonly caseTypes = httpResource<readonly CaseTypeSummary[]>(() => '/api/case-types?includeInactive=true');
+  /** M9 F5/R7 (B1.2-2): the role-safe lookups, not the `Settings.View`-gated admin routes — a
+   * Storekeeper/InventoryManager registering a beneficiary holds `Inventory.Beneficiaries.View`
+   * but not `Settings.View`, so the old routes 403'd and left both dropdowns empty. `rxResource`,
+   * not `httpResource`, since the loader is an arbitrary Observable-returning API-service call, not
+   * a plain URL string (`httpResource` can't take a Promise/Observable-returning function). */
+  protected readonly socialStatuses = rxResource<readonly SocialStatusLookupItem[], void>({
+    stream: () => this.lookupsApi.socialStatusLookups(true),
+  });
+  protected readonly caseTypes = rxResource<readonly CaseTypeLookupItem[], void>({
+    stream: () => this.lookupsApi.caseTypeLookups(true),
+  });
 
   protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() =>
     (this.socialStatuses.value() ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
@@ -163,6 +177,8 @@ export class BeneficiariesListPage {
       caseTypeId,
       householdSize: f.householdSize,
       address: f.address.trim() || null,
+      dateOfBirth: f.dateOfBirth || null,
+      notes: f.notes.trim() || null,
     };
     this.creating.set(true);
     this.createError.set(null);

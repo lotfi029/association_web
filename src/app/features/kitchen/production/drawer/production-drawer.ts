@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -10,6 +10,8 @@ import { money, number } from '@core/format/format';
 import { ProductionOrdersApiService } from '@data/kitchen/production-orders-api.service';
 import type { ProductionOrderDetail, ProductionOrderLineDetail } from '@data/kitchen/models/production-order.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -34,6 +36,7 @@ export class ProductionDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly money = money;
@@ -47,6 +50,13 @@ export class ProductionDrawer {
     const id = this.orderId();
     return id ? `/api/production-orders/${id}` : undefined;
   });
+
+  constructor() {
+    useResolvedNames(
+      computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.productId))]),
+      'product',
+    );
+  }
 
   protected productName(productId: string): string {
     return this.referenceStore.products().get(productId)?.nameAr ?? productId;

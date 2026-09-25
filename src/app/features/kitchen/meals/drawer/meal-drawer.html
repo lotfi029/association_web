@@ -77,12 +77,16 @@
       } @else {
         <div class="line-form">
           <div class="formgrid">
-            <ams-field
+            <ams-entity-picker
               label="الصنف"
-              kind="select"
-              [options]="productOptions()"
+              hint="ابحث بالاسم"
+              [options]="ingredientProductOptions()"
+              [loading]="ingredientProductSearching()"
               [value]="ingredientForm().productId"
-              (valueChange)="updateIngredientField('productId', $any($event) ?? '')"
+              [selectedLabel]="ingredientProductLabel()"
+              (valueChange)="onIngredientProductPicked($any($event))"
+              (cleared)="onIngredientProductPicked(null)"
+              (searchChanged)="onIngredientProductSearch($event)"
             />
             <ams-field
               label="الكمية لكل حصة"

@@ -33,7 +33,7 @@
           <dd>{{ d.cancelReason }}</dd>
         }
       </dl>
-      @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.Update)) {
+      @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.Update) && scopeStore.canOperateWarehouse(d.warehouseId)) {
         <ams-button variant="secondary" size="sm" (click)="startEditHeader()">تعديل البيانات</ams-button>
       }
     } @else {
@@ -89,7 +89,7 @@
             <td>{{ item.needId ? 'مرتبط' : 'بدون' }}</td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(InventoryPermissions.Distributions.Update)) {
+                @if (permissions.has(InventoryPermissions.Distributions.Update) && scopeStore.canOperateWarehouse(d.warehouseId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === item.id" (click)="removeLine(item)">حذف</ams-button>
                 }
               </td>
@@ -103,7 +103,7 @@
       </tbody>
     </table>
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.Update)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.Update) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
@@ -137,7 +137,7 @@
       }
     }
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.AttachProof)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Distributions.AttachProof) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="proof-section">
         <span class="proof-section__label">إثبات الاستلام</span>
         @if (d.proofFileId) {
@@ -152,7 +152,7 @@
     }
 
     @if (d.status === 'Draft') {
-      @if (permissions.has(InventoryPermissions.Distributions.OverrideEntitlement)) {
+      @if (permissions.has(InventoryPermissions.Distributions.OverrideEntitlement) && scopeStore.canOperateWarehouse(d.warehouseId)) {
         <div class="fgroup">
           <label for="override">سبب تجاوز الاستحقاق (اختياري)</label>
           <span class="hint">مطلوب فقط إذا تجاوز بند ما المتبقي من استحقاقه.</span>
@@ -160,11 +160,11 @@
         </div>
       }
       <div class="doc-actions">
-        @if (permissions.has(InventoryPermissions.Distributions.Confirm)) {
+        @if (permissions.has(InventoryPermissions.Distributions.Confirm) && scopeStore.canOperateWarehouse(d.warehouseId)) {
           <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmDistribution()">تأكيد الصرف</ams-button>
         }
       </div>
-    } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Distributions.Cancel)) {
+    } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Distributions.Cancel) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
         <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء الصرف (عكس الحركة)</ams-button>
       </div>

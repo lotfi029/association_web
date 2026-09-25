@@ -1,6 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { ContributionKindSummary, CreateContributionKindCommand, UpdateContributionKindRequest } from './models/inventory.model';
+import type {
+  ContributionKindLookupItem,
+  ContributionKindSummary,
+  CreateContributionKindCommand,
+  UpdateContributionKindRequest,
+} from './models/inventory.model';
 
 /**
  * M1. `/api/inventory/contribution-kinds` — read verbatim from
@@ -28,5 +33,12 @@ export class ContributionKindsApiService {
   /** `Settings.Update`. */
   update(id: string, request: UpdateContributionKindRequest) {
     return this.http.put<void>(`/api/inventory/contribution-kinds/${id}`, request);
+  }
+
+  /** M9 F5/R6 (B1.2-1): the role-safe echo, gated `Inventory.Receipts.View` instead of
+   * `Settings.View` — used by the receipt-creation form, never the admin CRUD screen (which keeps
+   * calling `list()` above). */
+  lookups(includeInactive = false) {
+    return this.http.get<readonly ContributionKindLookupItem[]>('/api/inventory/lookups/contribution-kinds', { params: { includeInactive } });
   }
 }

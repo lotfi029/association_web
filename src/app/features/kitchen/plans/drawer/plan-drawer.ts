@@ -14,6 +14,8 @@ import { ProductionPlansApiService } from '@data/kitchen/production-plans-api.se
 import type { ProductionPlanDetail, ProductionPlanRequirementItem } from '@data/kitchen/models/production-plan.model';
 import type { ProductionOrderSummary } from '@data/kitchen/models/production-order.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
@@ -72,6 +74,7 @@ export class PlanDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly number = number;
@@ -211,30 +214,46 @@ export class PlanDrawer {
       const d = this.detail.value();
       if (d) void this.loadOutputs(d);
     });
+    useResolvedNames(
+      computed(() => [...new Set((this.requirements.value() ?? []).map((r) => r.productId))]),
+      'product',
+    );
   }
 
+  /** M9 F8/R13: a Cook holds `MaterialRequests.View` but not `Production.View` (and the reverse
+   * never happens in practice, but the check is symmetric anyway) — each half of "outputs" only
+   * loads if the caller actually holds the permission its own read requires, instead of both
+   * 403ing together (or one silently dragging the other down inside the same `Promise.all`). */
   private async loadOutputs(plan: ProductionPlanDetail): Promise<void> {
     this.outputsLoading.set(true);
     try {
-      const [requestSummaries, orderSummaries] = await Promise.all([
-        firstValueFrom(this.requestsApi.list(plan.kitchenId)),
-        firstValueFrom(this.ordersApi.list(plan.kitchenId)),
-      ]);
+      const canViewRequests = this.permissions.has(KitchenPermissions.MaterialRequests.View);
+      const canViewOrders = this.permissions.has(KitchenPermissions.Production.View);
 
-      const requestDetails = await Promise.all(requestSummaries.map((r) => firstValueFrom(this.requestsApi.get(r.id))));
-      this.outputRequests.set(
-        requestDetails.filter((r) => r.sourcePlanId === plan.id).map((r) => ({ id: r.id, number: r.number, status: r.status })),
-      );
+      if (canViewRequests) {
+        const requestSummaries = await firstValueFrom(this.requestsApi.list(plan.kitchenId));
+        const requestDetails = await Promise.all(requestSummaries.map((r) => firstValueFrom(this.requestsApi.get(r.id))));
+        this.outputRequests.set(
+          requestDetails.filter((r) => r.sourcePlanId === plan.id).map((r) => ({ id: r.id, number: r.number, status: r.status })),
+        );
+      } else {
+        this.outputRequests.set([]);
+      }
 
-      const lineIds = new Set(plan.lines.map((l) => l.id));
-      const orderDetails = await Promise.all(
-        (orderSummaries as readonly ProductionOrderSummary[]).map((o) => firstValueFrom(this.ordersApi.get(o.id))),
-      );
-      this.outputOrders.set(
-        orderDetails
-          .filter((o) => o.planLineId !== null && lineIds.has(o.planLineId))
-          .map((o) => ({ id: o.id, number: o.number, mealId: o.mealId, status: o.status })),
-      );
+      if (canViewOrders) {
+        const orderSummaries = await firstValueFrom(this.ordersApi.list(plan.kitchenId));
+        const lineIds = new Set(plan.lines.map((l) => l.id));
+        const orderDetails = await Promise.all(
+          (orderSummaries as readonly ProductionOrderSummary[]).map((o) => firstValueFrom(this.ordersApi.get(o.id))),
+        );
+        this.outputOrders.set(
+          orderDetails
+            .filter((o) => o.planLineId !== null && lineIds.has(o.planLineId))
+            .map((o) => ({ id: o.id, number: o.number, mealId: o.mealId, status: o.status })),
+        );
+      } else {
+        this.outputOrders.set([]);
+      }
     } finally {
       this.outputsLoading.set(false);
     }

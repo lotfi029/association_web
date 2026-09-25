@@ -4,6 +4,8 @@ import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { drawerParam } from '@core/router/drawer-param';
 import type { KitchenDeliverySummary } from '@data/kitchen/models/kitchen-delivery.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
@@ -31,16 +33,24 @@ const COLUMNS: readonly TableColumn[] = [
 export class DeliveriesListPage {
   private readonly navBadge = inject(NavBadgeService);
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly deliveries = httpResource<readonly KitchenDeliverySummary[]>(() => '/api/kitchen-deliveries');
+  protected readonly deliveries = httpResource<readonly KitchenDeliverySummary[]>(() => {
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    return kitchenId ? `/api/kitchen-deliveries?kitchenId=${kitchenId}` : '/api/kitchen-deliveries';
+  });
   protected readonly items = computed(() => this.deliveries.value() ?? []);
 
   /** Sidebar 'pendDel' badge — see `ReceiptsListPage`'s own identical comment. */
   constructor() {
     effect(() => this.navBadge.setCount('pendDel', this.items().filter((r) => r.status === 'Pending').length));
+    useResolvedNames(
+      computed(() => [...new Set(this.items().map((r) => r.warehouseId))]),
+      'warehouse',
+    );
   }
 
   protected readonly rowId = (row: KitchenDeliverySummary) => row.id;

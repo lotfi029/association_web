@@ -40,6 +40,13 @@
         (valueChange)="updateCreateField('householdSize', $any($event))"
       />
       <ams-field label="العنوان (اختياري)" [value]="createForm().address" (valueChange)="updateCreateField('address', $any($event))" />
+      <ams-field
+        label="تاريخ الميلاد (اختياري)"
+        kind="date"
+        [value]="createForm().dateOfBirth"
+        (valueChange)="updateCreateField('dateOfBirth', $any($event))"
+      />
+      <ams-field label="ملاحظات (اختياري)" kind="textarea" [value]="createForm().notes" (valueChange)="updateCreateField('notes', $any($event))" />
     </div>
     @if (createError(); as msg) {
       <p class="inline-error">{{ msg }}</p>

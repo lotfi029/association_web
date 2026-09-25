@@ -73,7 +73,10 @@ export class ReturnsListPage {
   protected readonly docStatusPill = docStatusPill;
   protected readonly directionLabel = returnDirectionLabel;
 
-  protected readonly returns = httpResource<readonly ReturnSummary[]>(() => '/api/inventory/returns');
+  protected readonly returns = httpResource<readonly ReturnSummary[]>(() => {
+    const warehouseId = this.scopeStore.selectedWarehouseId();
+    return warehouseId ? `/api/inventory/returns?warehouseId=${warehouseId}` : '/api/inventory/returns';
+  });
   protected readonly items = computed(() => this.returns.value() ?? []);
 
   protected readonly directionOptions: readonly FieldOption[] = [
@@ -86,8 +89,13 @@ export class ReturnsListPage {
   protected readonly supplierOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeSuppliers().values()].map((s) => ({ value: s.id, label: s.nameAr })),
   );
+  /** M9 F2/R2: the caller's own operable warehouses only — see `AdjustmentsListPage`'s identical
+   * comment. */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scopeStore
+      .warehouseScope()
+      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
   protected partyName(row: ReturnSummary): string {

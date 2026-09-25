@@ -57,7 +57,13 @@ export class CategoriesUnitsPage {
   protected readonly referenceStore = inject(ReferenceStore);
 
   protected readonly categories = httpResource<readonly CategorySummary[]>(() => '/api/inventory/categories?includeInactive=true');
-  protected readonly units = httpResource<readonly UnitOfMeasureSummary[]>(() => '/api/inventory/units-of-measure?includeInactive=true');
+  /** M9 F8/R13: the route's own `canMatch` only requires `Categories.View`, so a caller without
+   * the separate `Units.View` permission could otherwise reach this page and 403 on the units
+   * card. Gated here (and on the card itself in the template) rather than adding a second route. */
+  protected readonly hasUnitsView = computed(() => this.permissions.has(InventoryPermissions.Units.View));
+  protected readonly units = httpResource<readonly UnitOfMeasureSummary[]>(() =>
+    this.hasUnitsView() ? '/api/inventory/units-of-measure?includeInactive=true' : undefined,
+  );
 
   protected readonly categoryItems = computed(() => this.categories.value() ?? []);
   protected readonly unitItems = computed(() => this.units.value() ?? []);

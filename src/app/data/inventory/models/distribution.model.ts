@@ -32,6 +32,10 @@ export interface DistributionDetail extends DistributionSummary {
   readonly entitlementOverrideReason: string | null;
   readonly cancelReason: string | null;
   readonly items: readonly DistributionItemDetail[];
+  /** M9 F5/R8 (B1.2-3): the live `Inventory.RequireDistributionProof` setting value, read
+   * server-side at fetch time — replaces the client's own `Settings.View`-gated re-read (which
+   * also compared the wrong casing). */
+  readonly requiresProof: boolean;
 }
 
 export interface CreateDistributionCommand {

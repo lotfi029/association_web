@@ -52,7 +52,7 @@
   } @else if (items().length === 0) {
     <ams-empty message="لا يوجد موردون أو متبرعون." />
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-table [columns]="columns()" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="supplierType" let-row>
         <ams-pill [variant]="typeVariant(row)">{{ cellText(row, 'supplierType') }}</ams-pill>
       </ng-template>

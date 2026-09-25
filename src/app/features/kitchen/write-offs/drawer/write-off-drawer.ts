@@ -8,6 +8,8 @@ import { MaterialWriteOffsApiService } from '@data/kitchen/material-write-offs-a
 import type { MaterialWriteOffDetail, MaterialWriteOffLineDetail } from '@data/kitchen/models/material-write-off.model';
 import type { KitchenStockItem } from '@data/kitchen/models/kitchen-stock.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -39,6 +41,7 @@ export class WriteOffDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
   protected readonly reasonLabel = writeOffReasonLabel;
 
@@ -56,6 +59,10 @@ export class WriteOffDrawer {
       const employeeId = this.detail.value()?.confirmedByEmployeeId;
       if (employeeId) this.referenceStore.resolveEmployeeNames([employeeId]);
     });
+    useResolvedNames(
+      computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.productId))]),
+      'product',
+    );
   }
 
   protected readonly kitchenStock = httpResource<readonly KitchenStockItem[]>(() => {

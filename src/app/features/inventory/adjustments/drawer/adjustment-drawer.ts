@@ -10,6 +10,7 @@ import type { AdjustmentDetail, AdjustmentItemDetail } from '@data/inventory/mod
 import type { BatchListPage } from '@data/inventory/models/batch.model';
 import type { ProductSummary } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -41,6 +42,7 @@ export class AdjustmentDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
   protected readonly reasonLabel = adjustmentReasonLabel;
 

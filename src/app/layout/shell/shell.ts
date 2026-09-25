@@ -5,6 +5,7 @@ import { filter, firstValueFrom, map } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
+import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { NAV_MODULES, NavModuleConfig } from '@layout/nav.config';
 import { AmsHeader } from '@ui/header/header';
@@ -119,6 +120,7 @@ const THEME_KEY = 'ams.theme';
 export class Shell {
   protected readonly permissionService = inject(PermissionService);
   protected readonly scopeStore = inject(ScopeStore);
+  private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadgeService = inject(NavBadgeService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -179,7 +181,10 @@ export class Shell {
     return sections;
   });
 
-  protected readonly showWarehouseScope = computed(() => this.currentUrl().startsWith('/inventory'));
+  /** M9 F2/R2: `/inventory/dashboard` calls `GET /api/inventory/dashboard`, which — unlike every
+   * other Inventory endpoint — takes no `warehouseId` at all (it's an org-wide summary, not scoped
+   * per warehouse), so showing a selector that filters nothing there would be actively misleading. */
+  protected readonly showWarehouseScope = computed(() => this.currentUrl().startsWith('/inventory') && !this.currentUrl().startsWith('/inventory/dashboard'));
   protected readonly showKitchenScope = computed(() => this.currentUrl().startsWith('/kitchen'));
 
   constructor() {
@@ -249,8 +254,14 @@ export class Shell {
     }
   }
 
+  /** M9 F3/R4: `AuthService` lives in `core`, which the boundary rule forbids from importing
+   * `ScopeStore`/`ReferenceStore` (`data`) — so the reset happens here, the one `layout` call site
+   * that already reaches both, right after the server-side revoke and before the next employee
+   * could possibly sign in on this same tab. */
   protected async signOut(): Promise<void> {
     await firstValueFrom(this.authService.revoke());
+    this.scopeStore.reset();
+    this.referenceStore.invalidateAll();
     await this.router.navigateByUrl('/login');
   }
 }

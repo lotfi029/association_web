@@ -35,7 +35,7 @@
             <td class="num">{{ line.issuedQty }}</td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(KitchenPermissions.MaterialRequests.Create)) {
+                @if (permissions.has(KitchenPermissions.MaterialRequests.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === line.id" (click)="removeLine(line)">حذف</ams-button>
                 }
               </td>
@@ -49,18 +49,22 @@
       </tbody>
     </table>
 
-    @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MaterialRequests.Create)) {
+    @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MaterialRequests.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
         <div class="line-form">
           <div class="formgrid">
-            <ams-field
+            <ams-entity-picker
               label="الصنف"
-              kind="select"
+              hint="ابحث بالاسم"
               [options]="productOptions()"
+              [loading]="productSearching()"
               [value]="lineForm().productId"
-              (valueChange)="updateLineField('productId', $any($event) ?? '')"
+              [selectedLabel]="productLabel()"
+              (valueChange)="onProductPicked($any($event))"
+              (cleared)="onProductPicked(null)"
+              (searchChanged)="onProductSearch($event)"
             />
             <ams-field label="الكمية المطلوبة" kind="number" [value]="lineForm().requestedQty" (valueChange)="updateLineField('requestedQty', $any($event))" />
           </div>
@@ -76,16 +80,16 @@
     }
 
     <div class="doc-actions">
-      @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MaterialRequests.Submit)) {
+      @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MaterialRequests.Submit) && scopeStore.canOperateKitchen(d.kitchenId)) {
         <ams-button variant="primary" [disabled]="submitting() || d.lines.length === 0" (click)="submitRequest()">إرسال للمخزن</ams-button>
       }
-      @if ((d.status === 'Draft' || d.status === 'Submitted') && permissions.has(KitchenPermissions.MaterialRequests.Cancel)) {
+      @if ((d.status === 'Draft' || d.status === 'Submitted') && permissions.has(KitchenPermissions.MaterialRequests.Cancel) && scopeStore.canOperateKitchen(d.kitchenId)) {
         <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelRequest()">إلغاء</ams-button>
       }
-      @if (d.status === 'PartiallyIssued' && permissions.has(KitchenPermissions.MaterialRequests.Cancel)) {
+      @if (d.status === 'PartiallyIssued' && permissions.has(KitchenPermissions.MaterialRequests.Cancel) && scopeStore.canOperateKitchen(d.kitchenId)) {
         <ams-button variant="secondary" [disabled]="closing()" (click)="closeRequest()">إغلاق (اكتفاء بالمصروف)</ams-button>
       }
-      @if (d.status === 'Submitted' && permissions.has(KitchenPermissions.MaterialRequests.Reject)) {
+      @if (d.status === 'Submitted' && permissions.has(KitchenPermissions.MaterialRequests.Reject) && scopeStore.canOperateKitchen(d.kitchenId)) {
         <ams-button variant="danger" [disabled]="rejecting()" (click)="askReject()">رفض</ams-button>
       }
     </div>

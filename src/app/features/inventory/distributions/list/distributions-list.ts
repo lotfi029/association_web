@@ -56,7 +56,10 @@ export class DistributionsListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly distributions = httpResource<readonly DistributionSummary[]>(() => '/api/inventory/distributions');
+  protected readonly distributions = httpResource<readonly DistributionSummary[]>(() => {
+    const warehouseId = this.scopeStore.selectedWarehouseId();
+    return warehouseId ? `/api/inventory/distributions?warehouseId=${warehouseId}` : '/api/inventory/distributions';
+  });
   protected readonly items = computed(() => this.distributions.value() ?? []);
 
   /** Sidebar 'dDst' badge — see `ReceiptsListPage`'s own identical comment. */
@@ -67,8 +70,13 @@ export class DistributionsListPage {
   protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `${b.fullNameAr} (${b.number})` })),
   );
+  /** M9 F2/R2: the caller's own operable warehouses only — see `AdjustmentsListPage`'s identical
+   * comment. */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scopeStore
+      .warehouseScope()
+      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
   protected readonly rowId = (row: DistributionSummary) => row.id;

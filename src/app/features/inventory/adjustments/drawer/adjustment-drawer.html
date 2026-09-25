@@ -47,7 +47,7 @@
             </td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(InventoryPermissions.Adjustments.Create)) {
+                @if (permissions.has(InventoryPermissions.Adjustments.Create) && scopeStore.canOperateWarehouse(d.warehouseId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === item.id" (click)="removeLine(item)">حذف</ams-button>
                 }
               </td>
@@ -61,7 +61,7 @@
       </tbody>
     </table>
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Adjustments.Create)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Adjustments.Create) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
@@ -102,7 +102,7 @@
       }
     }
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Adjustments.Confirm)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Adjustments.Confirm) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
         <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmAdjustment()">تأكيد التسوية</ams-button>
       </div>

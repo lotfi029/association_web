@@ -48,7 +48,7 @@
   } @else if (items().length === 0) {
     <ams-empty message="لا توجد مخازن." />
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-table [columns]="columns()" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="isActive" let-row>
         <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
       </ng-template>

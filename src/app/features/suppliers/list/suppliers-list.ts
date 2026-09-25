@@ -16,14 +16,14 @@ import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { SupplierDrawer } from '../drawer/supplier-drawer';
 
-const COLUMNS: readonly TableColumn[] = [
+const BASE_COLUMNS: readonly TableColumn[] = [
   { key: 'name', label: 'الاسم' },
   { key: 'supplierType', label: 'النوع' },
   { key: 'phone', label: 'الهاتف' },
   { key: 'contactPerson', label: 'مسؤول التواصل' },
-  { key: 'catalogueCount', label: '#أصناف الكتالوج', numeric: true },
-  { key: 'isActive', label: 'الحالة' },
 ];
+const CATALOGUE_COUNT_COLUMN: TableColumn = { key: 'catalogueCount', label: '#أصناف الكتالوج', numeric: true };
+const STATUS_COLUMN: TableColumn = { key: 'isActive', label: 'الحالة' };
 
 /** Prototype `SUPT` map (`design/association-prototype.html`, search that exact string), ported
  * verbatim: variant + Arabic label per `SupplierType`. */
@@ -75,7 +75,13 @@ export class SuppliersListPage {
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly SuppliersPermissions = SuppliersPermissions;
-  protected readonly columns = COLUMNS;
+  /** M9 F8/R13: the "#أصناف الكتالوج" column (and the per-row fetch below) only for a caller who
+   * holds `SupplierProducts.View` — see `WarehousesListPage`'s identical comment. */
+  protected readonly columns = computed<readonly TableColumn[]>(() =>
+    this.permissions.has(SuppliersPermissions.SupplierProducts.View)
+      ? [...BASE_COLUMNS, CATALOGUE_COUNT_COLUMN, STATUS_COLUMN]
+      : [...BASE_COLUMNS, STATUS_COLUMN],
+  );
   protected readonly drawer = drawerParam();
   protected readonly supplierTypeOptions = SUPPLIER_TYPE_OPTIONS;
 
@@ -122,6 +128,7 @@ export class SuppliersListPage {
 
   constructor() {
     effect(() => {
+      if (!this.permissions.has(SuppliersPermissions.SupplierProducts.View)) return;
       for (const row of this.items()) {
         if (this.requestedCatalogueIds.has(row.id)) continue;
         this.requestedCatalogueIds.add(row.id);

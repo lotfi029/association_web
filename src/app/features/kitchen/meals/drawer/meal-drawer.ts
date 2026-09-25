@@ -3,14 +3,17 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { KitchenPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { MealsApiService } from '@data/kitchen/meals-api.service';
 import type { MealDetail, RecipeIngredientItem, UpdateMealRequest } from '@data/kitchen/models/meal.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
+import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 
 interface InfoFormModel {
@@ -21,7 +24,7 @@ interface InfoFormModel {
 }
 
 interface IngredientFormModel {
-  productId: string;
+  productId: string | null;
   quantityPerYield: number | null;
 }
 
@@ -31,12 +34,13 @@ interface IngredientFormModel {
  * parent list's own `MealSummary` carries no ingredients to provide. */
 @Component({
   selector: 'app-meal-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
   templateUrl: './meal-drawer.html',
   styleUrl: './meal-drawer.scss',
 })
 export class MealDrawer {
   private readonly api = inject(MealsApiService);
+  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -52,9 +56,16 @@ export class MealDrawer {
     return id ? `/api/meals/${id}` : undefined;
   });
 
-  protected readonly productOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr })),
-  );
+  constructor() {
+    useResolvedNames(
+      computed(() => [...new Set((this.detail.value()?.ingredients ?? []).map((i) => i.productId))]),
+      'product',
+    );
+  }
+
+  /** M9 F1/R1: see `RequestDrawer`'s identical comment — a KitchenManager/Cook adding a recipe
+   * ingredient has the same empty-picker gap the request add-line form had. */
+  protected readonly hasProductsView = computed(() => this.permissions.has(InventoryPermissions.Products.View));
   protected productName(productId: string): string {
     return this.referenceStore.products().get(productId)?.nameAr ?? productId;
   }
@@ -121,13 +132,18 @@ export class MealDrawer {
 
   // ─── recipe ingredients ──────────────────────────────────────────────────────────────────
   protected readonly showIngredientForm = signal(false);
-  protected readonly ingredientForm = signal<IngredientFormModel>({ productId: '', quantityPerYield: null });
+  protected readonly ingredientForm = signal<IngredientFormModel>({ productId: null, quantityPerYield: null });
   protected readonly addingIngredient = signal(false);
   protected readonly ingredientError = signal<string | null>(null);
   protected readonly removingIngredientId = signal<string | null>(null);
+  protected readonly ingredientProductOptions = signal<readonly EntityPickerOption[]>([]);
+  protected readonly ingredientProductSearching = signal(false);
+  protected readonly ingredientProductLabel = signal<string | null>(null);
 
   protected openIngredientForm(): void {
-    this.ingredientForm.set({ productId: this.productOptions()[0]?.value ?? '', quantityPerYield: null });
+    this.ingredientForm.set({ productId: null, quantityPerYield: null });
+    this.ingredientProductLabel.set(null);
+    this.ingredientProductOptions.set([]);
     this.ingredientError.set(null);
     this.showIngredientForm.set(true);
   }
@@ -136,10 +152,35 @@ export class MealDrawer {
     this.ingredientForm.set({ ...this.ingredientForm(), [key]: value });
   }
 
+  protected onIngredientProductSearch(search: string): void {
+    this.ingredientProductSearching.set(true);
+    if (this.hasProductsView()) {
+      const options = [...this.referenceStore.activeProducts().values()]
+        .filter((p) => !search || p.nameAr.includes(search))
+        .map((p) => ({ id: p.id, label: p.nameAr }));
+      this.ingredientProductOptions.set(options);
+      this.ingredientProductSearching.set(false);
+      return;
+    }
+    firstValueFrom(this.lookups.searchProducts(search)).then(
+      (rows) => {
+        this.ingredientProductOptions.set(rows.map((r) => ({ id: r.id, label: r.nameAr, disabled: !r.isActive })));
+        this.ingredientProductSearching.set(false);
+      },
+      () => this.ingredientProductSearching.set(false),
+    );
+  }
+
+  protected onIngredientProductPicked(id: string | null): void {
+    const label = id ? (this.ingredientProductOptions().find((o) => o.id === id)?.label ?? null) : null;
+    this.updateIngredientField('productId', id);
+    this.ingredientProductLabel.set(label);
+  }
+
   protected async submitIngredient(): Promise<void> {
     const mealId = this.mealId();
     const f = this.ingredientForm();
-    const productId = f.productId || this.productOptions()[0]?.value;
+    const productId = f.productId;
     if (!mealId || !productId || !f.quantityPerYield) {
       this.ingredientError.set('الصنف والكمية لكل حصة حقلان مطلوبان.');
       return;

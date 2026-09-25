@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -7,6 +7,8 @@ import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenDeliveriesApiService } from '@data/kitchen/kitchen-deliveries-api.service';
 import type { KitchenDeliveryDetail, ReceiveKitchenDeliveryLineInput } from '@data/kitchen/models/kitchen-delivery.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -29,6 +31,7 @@ export class DeliveryDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
 
   readonly deliveryId = input.required<string | null>();
@@ -39,6 +42,13 @@ export class DeliveryDrawer {
     const id = this.deliveryId();
     return id ? `/api/kitchen-deliveries/${id}` : undefined;
   });
+
+  constructor() {
+    useResolvedNames(
+      computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.productId))]),
+      'product',
+    );
+  }
 
   protected productName(productId: string): string {
     return this.referenceStore.products().get(productId)?.nameAr ?? productId;

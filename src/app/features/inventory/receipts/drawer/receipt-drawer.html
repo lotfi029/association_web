@@ -25,7 +25,7 @@
           <dd>{{ d.cancelReason }}</dd>
         }
       </dl>
-      @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Update)) {
+      @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Update) && scopeStore.canOperateWarehouse(d.warehouseId)) {
         <ams-button variant="secondary" size="sm" (click)="startEditHeader()">تعديل البيانات</ams-button>
       }
     } @else {
@@ -97,7 +97,7 @@
             <td class="num">{{ item.unitValue ?? '—' }}</td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(InventoryPermissions.Receipts.Update)) {
+                @if (permissions.has(InventoryPermissions.Receipts.Update) && scopeStore.canOperateWarehouse(d.warehouseId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === item.id" (click)="removeLine(item)">حذف</ams-button>
                 }
               </td>
@@ -111,7 +111,7 @@
       </tbody>
     </table>
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Update)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Update) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
@@ -155,11 +155,11 @@
       }
     }
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Confirm)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Confirm) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
         <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmReceipt()">تأكيد الاستلام</ams-button>
       </div>
-    } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Receipts.Cancel)) {
+    } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Receipts.Cancel) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
         <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء الإذن (عكس الحركة)</ams-button>
       </div>

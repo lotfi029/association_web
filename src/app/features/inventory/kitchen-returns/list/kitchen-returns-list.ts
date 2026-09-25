@@ -4,6 +4,7 @@ import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { drawerParam } from '@core/router/drawer-param';
 import type { KitchenReturnReceiptSummary } from '@data/inventory/models/kitchen-return-receipt.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
@@ -31,11 +32,15 @@ const COLUMNS: readonly TableColumn[] = [
 export class KitchenReturnsListPage {
   private readonly navBadge = inject(NavBadgeService);
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly receipts = httpResource<readonly KitchenReturnReceiptSummary[]>(() => '/api/inventory/kitchen-return-receipts');
+  protected readonly receipts = httpResource<readonly KitchenReturnReceiptSummary[]>(() => {
+    const warehouseId = this.scopeStore.selectedWarehouseId();
+    return warehouseId ? `/api/inventory/kitchen-return-receipts?warehouseId=${warehouseId}` : '/api/inventory/kitchen-return-receipts';
+  });
   protected readonly items = computed(() => this.receipts.value() ?? []);
 
   /** Sidebar 'pendKrr' badge — see `ReceiptsListPage`'s own identical comment. */

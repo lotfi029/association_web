@@ -7,6 +7,7 @@ import { InventoryPermissions } from '@core/permissions/permissions';
 import { KitchenReturnReceiptsApiService } from '@data/inventory/kitchen-return-receipts-api.service';
 import type { KitchenReturnReceiptDetail, ReceiveKitchenReturnReceiptItemInput } from '@data/inventory/models/kitchen-return-receipt.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -27,6 +28,7 @@ export class KitchenReturnReceiptDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
 
   readonly receiptId = input.required<string | null>();

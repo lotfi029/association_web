@@ -61,7 +61,7 @@
       </div>
     }
 
-    @if (d.status === 'Pending' && permissions.has(InventoryPermissions.KitchenReturns.Receive)) {
+    @if (d.status === 'Pending' && permissions.has(InventoryPermissions.KitchenReturns.Receive) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
         @if (!receivingMode()) {
           <ams-button variant="primary" (click)="startReceive()">تسجيل الاستلام</ams-button>

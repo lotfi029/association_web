@@ -65,7 +65,10 @@ export class DistributionsListPage {
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly distributionModeLabel = distributionModeLabel;
 
-  protected readonly distributions = httpResource<readonly MealDistributionSummary[]>(() => '/api/meal-distributions');
+  protected readonly distributions = httpResource<readonly MealDistributionSummary[]>(() => {
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    return kitchenId ? `/api/meal-distributions?kitchenId=${kitchenId}` : '/api/meal-distributions';
+  });
   protected readonly items = computed(() => this.distributions.value() ?? []);
 
   /** Sidebar 'draftKmd' badge — see `ReceiptsListPage`'s own identical comment. */
@@ -73,8 +76,13 @@ export class DistributionsListPage {
     effect(() => this.navBadge.setCount('draftKmd', this.items().filter((r) => r.status === 'Draft').length));
   }
 
+  /** M9 F2/R2: the caller's own operable kitchens only — see `AdjustmentsListPage`'s identical
+   * comment (Inventory side). */
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
+    this.scopeStore
+      .kitchenScope()
+      .kitchens.filter((k) => k.isActive && this.scopeStore.canOperateKitchen(k.id))
+      .map((k) => ({ value: k.id, label: k.nameAr })),
   );
   protected readonly modeOptions: readonly FieldOption[] = [
     { value: 'Beneficiaries', label: 'مستفيدون' },

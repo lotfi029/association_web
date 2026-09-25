@@ -24,7 +24,7 @@
       <dd>{{ money(d.unitCost) }}@if (d.isPartiallyValued) { <span class="hint">(مُقيَّمة جزئيًا)</span> }</dd>
     </dl>
 
-    @if (permissions.has(KitchenPermissions.MealWaste.Create) && canWaste()) {
+    @if (permissions.has(KitchenPermissions.MealWaste.Create) && canWaste() && scopeStore.canOperateKitchen(d.kitchenId)) {
       @if (!showWasteForm()) {
         <ams-button variant="secondary" size="sm" (click)="openWasteForm()">تسجيل هدر</ams-button>
       } @else {

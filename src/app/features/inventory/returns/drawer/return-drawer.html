@@ -43,7 +43,7 @@
             <td class="num">{{ item.quantity }}</td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(InventoryPermissions.Returns.Create)) {
+                @if (permissions.has(InventoryPermissions.Returns.Create) && scopeStore.canOperateWarehouse(d.warehouseId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === item.id" (click)="removeLine(item)">حذف</ams-button>
                 }
               </td>
@@ -57,7 +57,7 @@
       </tbody>
     </table>
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Returns.Create)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Returns.Create) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
@@ -90,11 +90,11 @@
       }
     }
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Returns.Confirm)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Returns.Confirm) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
         <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmReturn()">تأكيد المرتجع</ams-button>
       </div>
-    } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Returns.Cancel)) {
+    } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Returns.Cancel) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
         <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء المرتجع (عكس الحركة)</ams-button>
       </div>

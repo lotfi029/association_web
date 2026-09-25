@@ -16,10 +16,8 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 
-const TABS: readonly DrawerTab[] = [
-  { id: 'info', label: 'البيانات' },
-  { id: 'keepers', label: 'أمناء المخزن' },
-];
+const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
+const KEEPERS_TAB: DrawerTab = { id: 'keepers', label: 'أمناء المخزن' };
 
 const WAREHOUSE_TYPE_LABELS: Record<WarehouseType, string> = {
   Main: 'رئيسي',
@@ -72,7 +70,12 @@ export class WarehouseDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly tabs = TABS;
+  /** M9 F8/R13: the "keepers" tab (and the fetch behind it, below) only for a caller who holds
+   * `AssignKeeper` — the same permission `GET .../keepers` itself requires server-side, so
+   * offering the tab without it just produced a 403 rendered as an empty list. */
+  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
+    this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper) ? [INFO_TAB, KEEPERS_TAB] : [INFO_TAB],
+  );
   protected readonly activeTabId = signal('info');
 
   protected readonly detail = computed(() => this.warehouse());
@@ -152,7 +155,8 @@ export class WarehouseDrawer {
   // ─── keepers tab ──────────────────────────────────────────────────────────────────────────
   protected readonly keepers = httpResource<readonly WarehouseKeeperItem[]>(() => {
     const id = this.warehouseId();
-    return id && this.activeTabId() === 'keepers' ? `/api/inventory/warehouses/${id}/keepers` : undefined;
+    const canView = this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper);
+    return id && canView && this.activeTabId() === 'keepers' ? `/api/inventory/warehouses/${id}/keepers` : undefined;
   });
 
   protected readonly candidateOptions = signal<readonly EntityPickerOption[]>([]);

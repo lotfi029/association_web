@@ -1,13 +1,16 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import { ContributionKindsApiService } from '@data/inventory/contribution-kinds-api.service';
 import { ReceiptsApiService } from '@data/inventory/receipts-api.service';
-import type { ContributionKindSummary, ProductSummary } from '@data/inventory/models/inventory.model';
+import type { ContributionKindLookupItem, ProductSummary } from '@data/inventory/models/inventory.model';
 import type { AddReceiptItemRequest, StockReceiptDetail, StockReceiptItemDetail, UpdateReceiptHeaderRequest } from '@data/inventory/models/receipt.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -45,11 +48,13 @@ interface HeaderFormModel {
 })
 export class ReceiptDrawer {
   private readonly api = inject(ReceiptsApiService);
+  private readonly contributionKindsApi = inject(ContributionKindsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
 
   readonly receiptId = input.required<string | null>();
@@ -68,7 +73,10 @@ export class ReceiptDrawer {
     });
   }
 
-  protected readonly contributionKinds = httpResource<readonly ContributionKindSummary[]>(() => '/api/inventory/contribution-kinds');
+  /** M9 F5/R6 (B1.2-1) — see `ReceiptsListPage`'s identical comment. */
+  protected readonly contributionKinds = rxResource<readonly ContributionKindLookupItem[], void>({
+    stream: () => this.contributionKindsApi.lookups(true),
+  });
   protected contributionKindName(id: string): string {
     return this.contributionKinds.value()?.find((c) => c.id === id)?.nameAr ?? '—';
   }

@@ -27,9 +27,13 @@
         kind="select"
         [options]="kitchenOptions()"
         [value]="createForm().kitchenId"
+        [disabled]="lockedRequestNumber() !== null"
         (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
       />
     </div>
+    @if (lockedRequestNumber(); as number) {
+      <p class="hint">مرتبط بالطلب {{ number }}</p>
+    }
     @if (createError(); as msg) {
       <p class="inline-error">{{ msg }}</p>
     }

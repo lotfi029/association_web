@@ -17,14 +17,14 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { WarehouseDrawer } from '../drawer/warehouse-drawer';
 
-const COLUMNS: readonly TableColumn[] = [
+const BASE_COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
   { key: 'nameAr', label: 'الاسم' },
   { key: 'warehouseType', label: 'النوع' },
   { key: 'address', label: 'العنوان' },
-  { key: 'keepers', label: 'أمناء المخزن' },
-  { key: 'isActive', label: 'الحالة' },
 ];
+const KEEPERS_COLUMN: TableColumn = { key: 'keepers', label: 'أمناء المخزن' };
+const STATUS_COLUMN: TableColumn = { key: 'isActive', label: 'الحالة' };
 
 const WAREHOUSE_TYPE_LABELS: Record<WarehouseType, string> = {
   Main: 'رئيسي',
@@ -66,7 +66,12 @@ export class WarehousesListPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
-  protected readonly columns = COLUMNS;
+  /** M9 F8/R13: the "أمناء المخزن" column (and the per-row fetch it drives, below) only for a
+   * caller who holds `AssignKeeper` — `GET /{id}/keepers` itself requires it server-side, so every
+   * row's fetch 403'd for anyone else and rendered as a permanent "…". */
+  protected readonly columns = computed<readonly TableColumn[]>(() =>
+    this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper) ? [...BASE_COLUMNS, KEEPERS_COLUMN, STATUS_COLUMN] : [...BASE_COLUMNS, STATUS_COLUMN],
+  );
   protected readonly drawer = drawerParam();
   protected readonly warehouseTypeLabels = WAREHOUSE_TYPE_LABELS;
   protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;
@@ -118,6 +123,7 @@ export class WarehousesListPage {
 
   constructor() {
     effect(() => {
+      if (!this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper)) return;
       for (const row of this.items()) {
         if (this.requestedKeeperIds.has(row.id)) continue;
         this.requestedKeeperIds.add(row.id);

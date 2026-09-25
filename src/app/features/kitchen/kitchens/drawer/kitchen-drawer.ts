@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -13,10 +13,8 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 
-const TABS: readonly DrawerTab[] = [
-  { id: 'info', label: 'البيانات' },
-  { id: 'staff', label: 'الطاقم' },
-];
+const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
+const STAFF_TAB: DrawerTab = { id: 'staff', label: 'الطاقم' };
 
 interface InfoFormModel {
   nameAr: string;
@@ -46,7 +44,11 @@ export class KitchenDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly tabs = TABS;
+  /** M9 F8/R13: the "الطاقم" tab (and the fetch behind it, below) only for a caller who holds
+   * `AssignStaff` — see `WarehouseDrawer`'s identical comment (Inventory side). */
+  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
+    this.permissions.has(KitchenPermissions.Kitchens.AssignStaff) ? [INFO_TAB, STAFF_TAB] : [INFO_TAB],
+  );
   protected readonly activeTabId = signal('info');
 
   protected readonly detail = this.kitchen;
@@ -112,7 +114,8 @@ export class KitchenDrawer {
   // ─── staff tab ────────────────────────────────────────────────────────────────────────────
   protected readonly staff = httpResource<readonly KitchenStaffItem[]>(() => {
     const id = this.kitchenId();
-    return id && this.activeTabId() === 'staff' ? `/api/kitchens/${id}/staff` : undefined;
+    const canView = this.permissions.has(KitchenPermissions.Kitchens.AssignStaff);
+    return id && canView && this.activeTabId() === 'staff' ? `/api/kitchens/${id}/staff` : undefined;
   });
 
   protected readonly candidateOptions = signal<readonly EntityPickerOption[]>([]);

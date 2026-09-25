@@ -1,5 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -9,10 +10,10 @@ import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import type {
   BeneficiarySummary,
-  CaseTypeSummary,
+  CaseTypeLookupItem,
   CreateNeedCommand,
   NeedSummary,
-  SocialStatusSummary,
+  SocialStatusLookupItem,
   UpdateBeneficiaryRequest,
 } from '@data/beneficiaries/models/beneficiary.model';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
@@ -53,6 +54,7 @@ interface InfoFormModel {
   caseTypeId: string;
   householdSize: number | null;
   address: string;
+  dateOfBirth: string;
   notes: string;
 }
 
@@ -99,8 +101,13 @@ export class BeneficiaryDrawer {
   protected readonly tabs = TABS;
   protected readonly activeTabId = signal('info');
 
-  protected readonly socialStatuses = httpResource<readonly SocialStatusSummary[]>(() => '/api/social-statuses?includeInactive=true');
-  protected readonly caseTypes = httpResource<readonly CaseTypeSummary[]>(() => '/api/case-types?includeInactive=true');
+  /** M9 F5/R7 (B1.2-2): the role-safe lookups — see `BeneficiariesListPage`'s identical comment. */
+  protected readonly socialStatuses = rxResource<readonly SocialStatusLookupItem[], void>({
+    stream: () => this.lookupsApi.socialStatusLookups(true),
+  });
+  protected readonly caseTypes = rxResource<readonly CaseTypeLookupItem[], void>({
+    stream: () => this.lookupsApi.caseTypeLookups(true),
+  });
   protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() =>
     (this.socialStatuses.value() ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
   );
@@ -142,6 +149,7 @@ export class BeneficiaryDrawer {
     caseTypeId: '',
     householdSize: null,
     address: '',
+    dateOfBirth: '',
     notes: '',
   });
   protected readonly savingInfo = signal(false);
@@ -160,6 +168,7 @@ export class BeneficiaryDrawer {
       caseTypeId: d.caseTypeId,
       householdSize: d.householdSize,
       address: d.address ?? '',
+      dateOfBirth: d.dateOfBirth ?? '',
       notes: d.notes ?? '',
     });
     this.infoError.set(null);
@@ -187,6 +196,9 @@ export class BeneficiaryDrawer {
       caseTypeId: f.caseTypeId,
       householdSize: f.householdSize,
       address: f.address.trim() || null,
+      // M9 F4/R5: the server sets `DateOfBirth = dateOfBirth` unconditionally on every update
+      // (Beneficiary.cs), so omitting this field silently wiped it on every edit.
+      dateOfBirth: f.dateOfBirth || null,
       notes: f.notes.trim() || null,
     };
     this.savingInfo.set(true);

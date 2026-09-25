@@ -41,7 +41,7 @@
             <td class="num">{{ line.qty }}</td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(KitchenPermissions.MealDistributions.Create)) {
+                @if (permissions.has(KitchenPermissions.MealDistributions.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === line.id" (click)="removeLine(line)">حذف</ams-button>
                 }
               </td>
@@ -59,7 +59,7 @@
       <p class="hint">تفاصيل تخصيص الدُفعات (FEFO) غير متاحة من الخادم لهذا التوزيع — البنود أعلاه تعكس الكميات المطلوبة فقط.</p>
     }
 
-    @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MealDistributions.Create)) {
+    @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MealDistributions.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
@@ -94,10 +94,10 @@
 
     @if (d.status === 'Draft') {
       <div class="doc-actions">
-        @if (permissions.has(KitchenPermissions.MealDistributions.Confirm)) {
+        @if (permissions.has(KitchenPermissions.MealDistributions.Confirm) && scopeStore.canOperateKitchen(d.kitchenId)) {
           <ams-button variant="primary" [disabled]="confirming() || d.lines.length === 0" (click)="confirmDistribution()">تأكيد الصرف</ams-button>
         }
-        @if (permissions.has(KitchenPermissions.MealDistributions.Cancel)) {
+        @if (permissions.has(KitchenPermissions.MealDistributions.Cancel) && scopeStore.canOperateKitchen(d.kitchenId)) {
           <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelDistribution()">إلغاء</ams-button>
         }
       </div>

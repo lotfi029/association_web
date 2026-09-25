@@ -1,8 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
+  CaseTypeLookupItem,
   CaseTypeSummary,
   CreateBeneficiaryLookupCommand,
+  SocialStatusLookupItem,
   SocialStatusSummary,
   UpdateBeneficiaryLookupRequest,
 } from './models/beneficiary.model';
@@ -43,5 +45,17 @@ export class BeneficiaryLookupsApiService {
 
   updateCaseType(id: string, request: UpdateBeneficiaryLookupRequest) {
     return this.http.put<void>(`/api/case-types/${id}`, request);
+  }
+
+  /** M9 F5/R7 (B1.2-2): role-safe echoes of the two reads above, gated
+   * `Inventory.Beneficiaries.View` instead of `Settings.View` — used by any beneficiary
+   * registration/edit screen, never by the admin lookup-management screen (which keeps reading the
+   * `Settings.View`-gated routes above so it still sees `isActive` the same way). */
+  socialStatusLookups(includeInactive = false) {
+    return this.http.get<readonly SocialStatusLookupItem[]>('/api/beneficiaries/lookups/social-statuses', { params: { includeInactive } });
+  }
+
+  caseTypeLookups(includeInactive = false) {
+    return this.http.get<readonly CaseTypeLookupItem[]>('/api/beneficiaries/lookups/case-types', { params: { includeInactive } });
   }
 }

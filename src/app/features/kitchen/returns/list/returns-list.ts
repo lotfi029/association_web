@@ -46,11 +46,19 @@ export class MaterialReturnsListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly returns = httpResource<readonly MaterialReturnSummary[]>(() => '/api/material-returns');
+  protected readonly returns = httpResource<readonly MaterialReturnSummary[]>(() => {
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    return kitchenId ? `/api/material-returns?kitchenId=${kitchenId}` : '/api/material-returns';
+  });
   protected readonly items = computed(() => this.returns.value() ?? []);
 
+  /** M9 F2/R2: the caller's own operable kitchens only — see `AdjustmentsListPage`'s identical
+   * comment (Inventory side). */
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
+    this.scopeStore
+      .kitchenScope()
+      .kitchens.filter((k) => k.isActive && this.scopeStore.canOperateKitchen(k.id))
+      .map((k) => ({ value: k.id, label: k.nameAr })),
   );
 
   protected readonly rowId = (row: MaterialReturnSummary) => row.id;

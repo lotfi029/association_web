@@ -1,8 +1,9 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { money } from '@core/format/format';
 import type { BatchListPage } from '@data/inventory/models/batch.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -26,11 +27,19 @@ const COLUMNS: readonly TableColumn[] = [
 })
 export class BatchesListPage {
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
 
   protected readonly warehouseId = signal('');
   protected readonly page = signal(0);
   protected readonly pageSize = 50;
+
+  constructor() {
+    effect(() => {
+      this.warehouseId.set(this.scopeStore.selectedWarehouseId() ?? '');
+      this.page.set(0);
+    });
+  }
 
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },

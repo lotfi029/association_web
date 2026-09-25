@@ -72,7 +72,10 @@ export class AdjustmentsListPage {
   protected readonly docStatusPill = docStatusPill;
   protected readonly reasonLabel = adjustmentReasonLabel;
 
-  protected readonly adjustments = httpResource<readonly AdjustmentSummary[]>(() => '/api/inventory/adjustments');
+  protected readonly adjustments = httpResource<readonly AdjustmentSummary[]>(() => {
+    const warehouseId = this.scopeStore.selectedWarehouseId();
+    return warehouseId ? `/api/inventory/adjustments?warehouseId=${warehouseId}` : '/api/inventory/adjustments';
+  });
   protected readonly items = computed(() => this.adjustments.value() ?? []);
 
   /** Sidebar 'dAdj' badge — see `ReceiptsListPage`'s own identical comment. */
@@ -80,8 +83,14 @@ export class AdjustmentsListPage {
     effect(() => this.navBadge.setCount('dAdj', this.items().filter((r) => r.status === 'Draft').length));
   }
 
+  /** M9 F2/R2: create-form options are the caller's own OPERABLE warehouses, not every warehouse
+   * they can merely view — `scopeStore.warehouseScope().warehouses` is already the caller's own
+   * scoped list (kept items only, unless `hasAll`), filtered down further to `canOperate`. */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scopeStore
+      .warehouseScope()
+      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
   protected readonly reasonOptions: readonly FieldOption[] = ADJUSTMENT_SELECTABLE_REASONS.map((r) => ({ value: r, label: REASON_LABELS[r] }));
 

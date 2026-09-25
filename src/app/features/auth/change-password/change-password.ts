@@ -7,6 +7,8 @@ import { AuthService } from '@core/auth/auth.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
 
@@ -34,6 +36,8 @@ export class ChangePasswordPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
+  private readonly scopeStore = inject(ScopeStore);
+  private readonly referenceStore = inject(ReferenceStore);
 
   protected readonly t = (key: string) => this.i18n.t(key);
 
@@ -59,8 +63,20 @@ export class ChangePasswordPage {
         // was reloaded mid-flow and there's nothing to re-login with, so just sign out cleanly.
         const pendingUserNameOrEmail = this.authService.consumePendingUserNameOrEmail();
         if (pendingUserNameOrEmail) {
-          await firstValueFrom(this.authService.login(pendingUserNameOrEmail, newPassword));
-          await this.router.navigateByUrl('/');
+          try {
+            await firstValueFrom(this.authService.login(pendingUserNameOrEmail, newPassword));
+            this.scopeStore.reset();
+            this.referenceStore.invalidateAll();
+            await this.router.navigateByUrl('/');
+          } catch {
+            // M9 F9/R14: the silent re-login itself failed (e.g. a race with another change), so
+            // the tokens we're holding are dead regardless — never strand the user on this page
+            // with revoked tokens, discard the session and route to `/login` with the same notice
+            // the no-pending-username branch below already uses.
+            this.authService.discardSession();
+            writeSignOutNotice('password-changed');
+            await this.router.navigateByUrl('/login');
+          }
         } else {
           this.authService.discardSession();
           writeSignOutNotice('password-changed');

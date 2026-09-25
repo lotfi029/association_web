@@ -27,7 +27,7 @@
             <td class="num">{{ line.quantity }}</td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(KitchenPermissions.MaterialReturns.Create)) {
+                @if (permissions.has(KitchenPermissions.MaterialReturns.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === line.id" (click)="removeLine(line)">حذف</ams-button>
                 }
               </td>
@@ -41,7 +41,7 @@
       </tbody>
     </table>
 
-    @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MaterialReturns.Create)) {
+    @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MaterialReturns.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
@@ -72,10 +72,10 @@
 
     @if (d.status === 'Draft') {
       <div class="doc-actions">
-        @if (permissions.has(KitchenPermissions.MaterialReturns.Confirm)) {
+        @if (permissions.has(KitchenPermissions.MaterialReturns.Confirm) && scopeStore.canOperateKitchen(d.kitchenId)) {
           <ams-button variant="primary" [disabled]="confirming() || d.lines.length === 0" (click)="confirmReturn()">تأكيد المرتجع</ams-button>
         }
-        @if (permissions.has(KitchenPermissions.MaterialReturns.Cancel)) {
+        @if (permissions.has(KitchenPermissions.MaterialReturns.Cancel) && scopeStore.canOperateKitchen(d.kitchenId)) {
           <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelReturn()">إلغاء</ams-button>
         }
       </div>

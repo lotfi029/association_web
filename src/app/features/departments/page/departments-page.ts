@@ -7,6 +7,8 @@ import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { HrPermissions } from '@core/permissions/permissions';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -46,6 +48,8 @@ const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '', nameEn: '' };
 export class DepartmentsPage {
   private readonly api = inject(DepartmentApiService);
   private readonly authService = inject(AuthService);
+  private readonly scopeStore = inject(ScopeStore);
+  private readonly referenceStore = inject(ReferenceStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastBus);
@@ -196,6 +200,8 @@ export class DepartmentsPage {
         // (no `<ams-toast/>` is mounted on `/login`) or router state (lost on a hard navigation).
         writeSignOutNotice('department-manager-self-assign');
         await firstValueFrom(this.authService.revoke());
+        this.scopeStore.reset();
+        this.referenceStore.invalidateAll();
         await this.router.navigateByUrl('/login');
         return;
       }

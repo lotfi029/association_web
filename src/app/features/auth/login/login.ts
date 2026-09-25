@@ -7,6 +7,8 @@ import { AuthService } from '@core/auth/auth.service';
 import { readSignOutNotice } from '@core/auth/sign-out-notice';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
 
@@ -34,6 +36,8 @@ export class LoginPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
+  private readonly scopeStore = inject(ScopeStore);
+  private readonly referenceStore = inject(ReferenceStore);
 
   protected readonly t = (key: string) => this.i18n.t(key);
 
@@ -60,6 +64,11 @@ export class LoginPage {
       const { userNameOrEmail, password } = this.model();
       try {
         const tokens = await firstValueFrom(this.authService.login(userNameOrEmail, password));
+        // M9 F3/R4: belt-and-suspenders alongside the shell's own sign-out reset — a login
+        // straight into this page with no prior sign-out (first login of a browser session, or a
+        // stale tab reused after another employee's session) must not inherit anything either.
+        this.scopeStore.reset();
+        this.referenceStore.invalidateAll();
         if (tokens?.mustChangePassword) {
           await this.router.navigateByUrl('/change-password');
         } else {

@@ -1,12 +1,13 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { KitchenIssuesApiService } from '@data/inventory/kitchen-issues-api.service';
+import { KitchenRequestsApiService } from '@data/inventory/kitchen-requests-api.service';
 import type { CreateKitchenIssueCommand, KitchenIssueSummary } from '@data/inventory/models/kitchen-issue.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -44,9 +45,11 @@ interface CreateFormModel {
 })
 export class KitchenIssuesListPage {
   private readonly api = inject(KitchenIssuesApiService);
+  private readonly requestsApi = inject(KitchenRequestsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
@@ -55,11 +58,20 @@ export class KitchenIssuesListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly issues = httpResource<readonly KitchenIssueSummary[]>(() => '/api/inventory/kitchen-issues');
+  protected readonly issues = httpResource<readonly KitchenIssueSummary[]>(() => {
+    const warehouseId = this.scopeStore.selectedWarehouseId();
+    return warehouseId ? `/api/inventory/kitchen-issues?warehouseId=${warehouseId}` : '/api/inventory/kitchen-issues';
+  });
   protected readonly items = computed(() => this.issues.value() ?? []);
 
+  /** M9 F2/R2: the ISSUING warehouse must be one the caller operates (see `AdjustmentsListPage`'s
+   * identical comment) — the RECEIVING kitchen stays unscoped, any active kitchen can be issued to,
+   * matching a transfer's destination warehouse. */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scopeStore
+      .warehouseScope()
+      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
@@ -89,20 +101,36 @@ export class KitchenIssuesListPage {
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
   /** Set when this page was reached via "صرف من هذا الطلب" on `/inventory/kitchen-requests` —
-   * carried through to `CreateKitchenIssueCommand.requestId`, not shown as its own field (the
-   * kitchen is implied by the request and locked once one is picked this way). */
+   * carried through to `CreateKitchenIssueCommand.requestId`, and (M9 F7/R10) the kitchen field
+   * is locked to that request's own kitchen instead of falling back to the header scope / first
+   * option, since the server rejects a mismatched kitchen (`RequestKitchenMismatch`). */
   private pendingRequestId: string | null = null;
+  protected readonly lockedRequestNumber = signal<string | null>(null);
 
-  protected openCreateForm(): void {
-    this.pendingRequestId = this.route.snapshot.queryParamMap.get('fromRequestId');
+  protected async openCreateForm(): Promise<void> {
+    const fromRequestId = this.route.snapshot.queryParamMap.get('fromRequestId');
+    this.pendingRequestId = fromRequestId;
+    this.lockedRequestNumber.set(null);
     const scopedWarehouseId = this.scopeStore.selectedWarehouseId();
-    const scopedKitchenId = this.scopeStore.selectedKitchenId();
     this.createForm.set({
       warehouseId: scopedWarehouseId ?? this.warehouseOptions()[0]?.value ?? '',
-      kitchenId: scopedKitchenId ?? this.kitchenOptions()[0]?.value ?? '',
+      kitchenId: this.scopeStore.selectedKitchenId() ?? this.kitchenOptions()[0]?.value ?? '',
     });
     this.createError.set(null);
     this.showCreateForm.set(true);
+    if (!fromRequestId) return;
+    try {
+      const page = await firstValueFrom(this.requestsApi.list({ pageSize: 200 }));
+      const request = page.items.find((r) => r.id === fromRequestId);
+      if (request) {
+        this.createForm.set({ ...this.createForm(), kitchenId: request.kitchenId });
+        this.lockedRequestNumber.set(request.number);
+      }
+    } finally {
+      // M9 F7/R10: clear once read, so a later "صرف جديد" from this same page (without a fresh
+      // navigation) isn't silently linked to a stale request.
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { fromRequestId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
   }
 
   protected updateCreateField<K extends keyof CreateFormModel>(key: K, value: CreateFormModel[K]): void {

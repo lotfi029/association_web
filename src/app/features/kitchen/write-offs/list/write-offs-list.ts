@@ -64,11 +64,19 @@ export class WriteOffsListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
-  protected readonly writeOffs = httpResource<readonly MaterialWriteOffSummary[]>(() => '/api/material-write-offs');
+  protected readonly writeOffs = httpResource<readonly MaterialWriteOffSummary[]>(() => {
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    return kitchenId ? `/api/material-write-offs?kitchenId=${kitchenId}` : '/api/material-write-offs';
+  });
   protected readonly items = computed(() => this.writeOffs.value() ?? []);
 
+  /** M9 F2/R2: the caller's own operable kitchens only — see `AdjustmentsListPage`'s identical
+   * comment (Inventory side). */
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
+    this.scopeStore
+      .kitchenScope()
+      .kitchens.filter((k) => k.isActive && this.scopeStore.canOperateKitchen(k.id))
+      .map((k) => ({ value: k.id, label: k.nameAr })),
   );
   protected readonly reasonOptions: readonly FieldOption[] = (Object.keys(REASON_LABELS) as MaterialWriteOffReason[]).map((r) => ({
     value: r,

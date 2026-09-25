@@ -67,6 +67,12 @@
                 (valueChange)="updateInfoField('householdSize', $any($event))"
               />
               <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="updateInfoField('address', $any($event))" />
+              <ams-field
+                label="تاريخ الميلاد"
+                kind="date"
+                [value]="infoForm().dateOfBirth"
+                (valueChange)="updateInfoField('dateOfBirth', $any($event))"
+              />
               <ams-field label="ملاحظات" [value]="infoForm().notes" (valueChange)="updateInfoField('notes', $any($event))" />
             </div>
             @if (infoError(); as msg) {

@@ -8,6 +8,7 @@ import { KitchenIssuesApiService } from '@data/inventory/kitchen-issues-api.serv
 import type { KitchenIssueDetail, KitchenIssueItemDetail } from '@data/inventory/models/kitchen-issue.model';
 import type { BatchListPage } from '@data/inventory/models/batch.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -41,6 +42,7 @@ export class KitchenIssueDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
 
   readonly issueId = input.required<string | null>();

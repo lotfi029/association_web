@@ -9,6 +9,8 @@ import { MealDistributionsApiService } from '@data/kitchen/meal-distributions-ap
 import type { MealBatchPage } from '@data/kitchen/models/meal-batch.model';
 import type { MealDistributionDetail, MealDistributionLineDetail } from '@data/kitchen/models/meal-distribution.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -45,6 +47,7 @@ export class DistributionDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
   protected readonly distributionModeLabel = distributionModeLabel;
 
@@ -56,6 +59,13 @@ export class DistributionDrawer {
     const id = this.distributionId();
     return id ? `/api/meal-distributions/${id}` : undefined;
   });
+
+  constructor() {
+    useResolvedNames(
+      computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.beneficiaryId).filter((id): id is string => !!id))]),
+      'beneficiary',
+    );
+  }
 
   protected mealName(mealId: string): string {
     return this.referenceStore.meals().get(mealId)?.nameAr ?? mealId;

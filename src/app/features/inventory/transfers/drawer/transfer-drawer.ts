@@ -7,6 +7,7 @@ import { InventoryPermissions } from '@core/permissions/permissions';
 import { TransfersApiService } from '@data/inventory/transfers-api.service';
 import type { ReceiveTransferItem, TransferDetail, TransferItemDetail } from '@data/inventory/models/transfer.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -33,6 +34,7 @@ export class TransferDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
 
   readonly transferId = input.required<string | null>();

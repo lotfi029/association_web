@@ -39,7 +39,7 @@
             <td class="num">{{ item.quantity }}</td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(InventoryPermissions.KitchenIssues.Create)) {
+                @if (permissions.has(InventoryPermissions.KitchenIssues.Create) && scopeStore.canOperateWarehouse(d.warehouseId)) {
                   <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === item.id" (click)="removeLine(item)">حذف</ams-button>
                 }
               </td>
@@ -53,7 +53,7 @@
       </tbody>
     </table>
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.KitchenIssues.Create)) {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.KitchenIssues.Create) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       @if (!showLineForm()) {
         <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
       } @else {
@@ -97,10 +97,10 @@
 
     @if (d.status === 'Draft') {
       <div class="doc-actions">
-        @if (permissions.has(InventoryPermissions.KitchenIssues.Confirm)) {
+        @if (permissions.has(InventoryPermissions.KitchenIssues.Confirm) && scopeStore.canOperateWarehouse(d.warehouseId)) {
           <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmIssue()">تأكيد الصرف</ams-button>
         }
-        @if (permissions.has(InventoryPermissions.KitchenIssues.Cancel)) {
+        @if (permissions.has(InventoryPermissions.KitchenIssues.Cancel) && scopeStore.canOperateWarehouse(d.warehouseId)) {
           <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء</ams-button>
         }
       </div>

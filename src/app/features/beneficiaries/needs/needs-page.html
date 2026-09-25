@@ -7,7 +7,7 @@
 </div>
 
 <ams-card [flush]="true">
-  @if (beneficiaries.isLoading() || loadingNeeds()) {
+  @if (needs.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (rows().length === 0) {
     <ams-empty message="لا احتياجات." />
@@ -21,6 +21,7 @@
               <ams-button variant="ghost" size="sm" [disabled]="actionId() === row.id" (click)="complete(row)">إكمال</ams-button>
             } @else if (row.status === 'Paused') {
               <ams-button variant="ghost" size="sm" [disabled]="actionId() === row.id" (click)="resume(row)">استئناف</ams-button>
+              <ams-button variant="ghost" size="sm" [disabled]="actionId() === row.id" (click)="complete(row)">إكمال</ams-button>
             }
           }
           @if (permissions.has(BeneficiariesPermissions.Needs.Cancel) && (row.status === 'Active' || row.status === 'Paused')) {
@@ -30,6 +31,15 @@
         </div>
       </ng-template>
     </ams-table>
+    @if (totalCount() > pageSize) {
+      <div class="pagination">
+        <span>صفحة {{ page() + 1 }} من {{ pageCount() }} — {{ totalCount() }} صف</span>
+        <div class="pagination__actions">
+          <button type="button" class="page-btn" [disabled]="page() === 0" (click)="prevPage()">السابق</button>
+          <button type="button" class="page-btn" [disabled]="page() + 1 >= pageCount()" (click)="nextPage()">التالي</button>
+        </div>
+      </div>
+    }
   }
   @if (actionError(); as msg) {
     <p class="inline-error">{{ msg }}</p>

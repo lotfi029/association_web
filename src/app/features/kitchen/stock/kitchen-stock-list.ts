@@ -1,8 +1,10 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { number } from '@core/format/format';
 import type { KitchenStockItem } from '@data/kitchen/models/kitchen-stock.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -28,10 +30,23 @@ const COLUMNS: readonly TableColumn[] = [
 })
 export class KitchenStockListPage {
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
   protected readonly number = number;
 
   protected readonly kitchenId = signal('');
+
+  constructor() {
+    effect(() => this.kitchenId.set(this.scopeStore.selectedKitchenId() ?? ''));
+    useResolvedNames(
+      computed(() => [...new Set(this.items().map((i) => i.productId))]),
+      'product',
+    );
+    useResolvedNames(
+      computed(() => [...new Set(this.items().map((i) => i.warehouseId))]),
+      'warehouse',
+    );
+  }
 
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المطابخ' },

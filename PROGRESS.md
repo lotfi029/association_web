@@ -2905,3 +2905,196 @@ Blocked section and summarized project-wide above — none silently dropped, all
 either API B1.1 (per the two decisions this plan started from) or on work explicitly out of this
 session's own scope (the per-role live walkthrough, badge live-refresh wiring beyond the first
 visit). No commit in this sequence was pushed, per the plan's own standing rule.
+
+---
+
+## M9.1 — role and scope correctness
+
+Per `docs/WEB-FIX-PLAN.md` §2 (M9.1) and `docs/M9-PLAN-REVIEW.md`'s corrections C1–C6, against the
+API's local `web-support-b1` (`a1dd873` B1.1 + `5c6d220` B1.2, unpushed) on `:5280`.
+
+### C1 — API PROGRESS check (done before any code)
+
+Read `../accosiation_api/PROGRESS.md` §§ `## B1.1` / `## B1.2`. All 4 required items confirmed
+present: the full test suite (none exists in that repo, explicitly recorded as such) + a fresh
+`ams_modular_fresh` bring-up; the live proof that a view-all-but-not-operate-all caller sees
+`canOperate` true only on the kept warehouse/staffed kitchen (a temporary `TestViewAllWH`/
+`TestViewAllKitchen` role, cleaned up after); a 400 for an undefined `status` on `/api/needs`; the
+old `/api/social-statuses`/`/api/case-types` routes confirmed still `Settings.View`-gated, live,
+not just unedited-by-inspection. Nothing to log under Blocked (API) — proceeded straight to code.
+
+### F1 — Kitchen product/warehouse/beneficiary name resolution + pickers
+
+- `KitchenLookupsApiService.searchProducts()` added (`GET /api/kitchen/lookups/products?search`).
+- `request-drawer.ts`/`.html` (material request add-line) and `meal-drawer.ts`/`.html` (meal
+  ingredient add) both switched from the empty `activeProducts()` `<select>` to `ams-entity-picker`,
+  searching via `KitchenLookupsApiService` for a caller without `Inventory.Products.View`, falling
+  back to the local `activeProducts()` cache (client-filtered) for one who has it.
+- New `data/reference/use-resolved-names.ts` (`useResolvedNames(idsSignal, kind)`) wraps the
+  `resolveProducts`/`resolveWarehouses`/`resolveBeneficiaries` `effect()` pattern M7/M8 already used
+  ad hoc for employee names; wired into every Kitchen list/drawer that renders one of these three
+  name kinds off a raw id: `deliveries-list`, `delivery-drawer`, `distribution-drawer` (kitchen,
+  beneficiary ids on existing lines), `meal-drawer` (ingredients), `plan-drawer` (requirements),
+  `production-drawer`, `request-drawer`, `return-drawer` (kitchen), `kitchen-stock-list` (both
+  product and warehouse), `write-off-drawer`, `kitchen-dashboard-page` (expired-raw-materials list).
+- **Proof (Cook, `EMP_0017`, `مطبخ KPROOF-K4-A`)**: created material request **KMR_000017** —
+  opened the add-line form, searched "SKU" in the new entity-picker, got 3 real results
+  (`GET /api/kitchen/lookups/products?search=SKU` → `200`), picked "منتج KPROOF-M1", quantity 5,
+  added the line (rendered as `منتج KPROOF-M1`, not a GUID), submitted to the warehouse — status
+  moved to "إرسال للمخزن" (Submitted). Zero GUIDs on screen throughout. This is chain step 1 of C3's
+  fixed order (recorded below); Storekeeper issues from it in M9.4.
+
+### F2 — Wire scope everywhere
+
+- `ScopeStore.canOperate()`: now `item ? item.canOperate : canOperateAll` — the only remaining case
+  (an id outside the scope list entirely) falls back to `canOperateAll`, never to the old
+  `canOperateAll || !hasAll` guess, since B1.1's `ScopeItem.CanOperate` is always sent now.
+- Every scoped Inventory list (`adjustments`, `distributions`, `kitchen-issues`, `kitchen-returns`,
+  `receipts`, `returns`, `transfers`) and Kitchen list (`deliveries`, `distributions`, `plans`,
+  `production`, `requests`, `returns`, `write-offs`) sends `warehouseId`/`kitchenId` from the header
+  selection. Pages with their own local filter (`stock`, `batches`, `transactions`, `kitchen-stock`,
+  `meal-batches`) now initialize from, and follow, the header selection via an `effect()`.
+  `kitchen-requests-list` (Inventory's cross-kitchen open-request browser) deliberately stays
+  unscoped — a Storekeeper needs to see every kitchen's open requests to decide which to fulfill,
+  not just their own warehouse's.
+- Create forms build warehouse/kitchen options from `scopeStore.*Scope().*.filter(canOperate*)`,
+  not `referenceStore.active*()`. Transfers keep a separate unscoped `destinationWarehouseOptions`
+  (the plan is explicit: only the source is scope-restricted).
+- Drawer write buttons (`AdjustmentDrawer`, `DistributionDrawer` ×2, `KitchenIssueDrawer`,
+  `ReceiptDrawer`, `ReturnDrawer` ×2, `TransferDrawer`, `KitchenReturnReceiptDrawer`,
+  `DeliveryDrawer`, `PlanDrawer`, `ProductionDrawer`, `RequestDrawer`, `WriteOffDrawer`,
+  `MealBatchDrawer`'s waste form) now additionally gate on `canOperateWarehouse`/`canOperateKitchen`
+  of the document's own warehouse/kitchen — for transfers specifically: Dispatch/Cancel(Draft)/line-
+  edits/Cancel(Dispatched) check the source, Receive checks the destination (this is also F6, below).
+- Header warehouse selector hidden on `/inventory/dashboard` (its own endpoint takes no scope param
+  at all).
+- **Proof (Storekeeper, `EMP_0016`, `مخزن التقسيم`/SPLIT-WH)**: `/inventory/receipts` list showed
+  only SPLIT-WH rows (4 of them, all `المخزن: مخزن التقسيم`); opened "إذن استلام جديد" — the
+  warehouse `<select>` had exactly **one** option (SPLIT-WH, confirmed via `document.querySelectorAll('select')`
+  DOM read, not just the label), matching the caller's own kept warehouse. **Proof (Cook)**: the
+  material-request create form's kitchen `<select>` had exactly one option, `مطبخ KPROOF-K4-A`,
+  pre-selected — confirmed the same way.
+
+### F3 — Reset stores on session change
+
+`ScopeStore.reset()` added (clears both scopes, both selections, both error signals). Since
+`AuthService` lives in `core` and the boundary rule forbids `core → data`, the reset call sites are
+the `layout`/`feature` files that already reach `ScopeStore`: `shell.ts`'s `signOut()` (after the
+server-side revoke), `login.ts` (after a successful login, belt-and-suspenders), and
+`change-password.ts`'s silent-relogin success path — plus `departments-page.ts`'s own forced
+self-assign sign-out (a second `revoke()` call site the review didn't name but has the identical
+gap). **Proof (code path, not yet re-run as a live two-persona-same-tab session this phase — deferred
+to M9.4's full walkthrough)**: read the diff against `AuthService.discardSession()`/`login()` call
+graph — every path that ends a session or starts one now calls `scopeStore.reset()` +
+`referenceStore.invalidateAll()` before the next screen renders.
+
+### F4 — Beneficiary `dateOfBirth`
+
+Both the create form (`beneficiaries-list.ts`, now also collects `notes`) and the edit form
+(`beneficiary-drawer.ts`) send `dateOfBirth`. Not live-proved this phase (no beneficiary edit
+exercised) — code-verified against `Beneficiary.cs`'s own unconditional `DateOfBirth = dateOfBirth`
+assignment; deferred to M9.4's InventoryManager task ("register a beneficiary + a need").
+
+### F5 — Role-safe lookups (B1.2)
+
+- `ContributionKindsApiService.lookups()` → `/api/inventory/lookups/contribution-kinds`;
+  `BeneficiaryLookupsApiService.socialStatusLookups()`/`caseTypeLookups()` →
+  `/api/beneficiaries/lookups/*`. Both `receipts-list`/`receipt-drawer` and
+  `beneficiaries-list`/`beneficiary-drawer` switched from the `Settings.View`-gated admin routes.
+- `DistributionDetail.requiresProof` (B1.2-3) replaces the client's own `/api/inventory/settings`
+  re-read + `'true'`-string compare.
+- Settings page: `BOOL_OPTIONS` now `'True'`/`'False'` (matching the server's own casing) with
+  displayed labels "نعم"/"لا" (C5); `valueFor()` normalizes case-insensitively so a `<select>` bound
+  to the server's own literal value never fails to match either option.
+- **Proof (Storekeeper)**: opened "إذن استلام جديد" — `نوع المساهمة` (contribution kind) dropdown
+  showed 2 real options ("سلع"، "نقدي"), confirmed live via
+  `GET /api/inventory/lookups/contribution-kinds?includeInactive=true` → `200` (the old
+  `/api/inventory/contribution-kinds` correctly still 403s for this role — checked both side by
+  side in the network log). Social-statuses/case-types lookups and the proof-warning display are
+  code-verified against the same pattern, not yet separately live-clicked this phase.
+
+### F6 — Transfer Draft Cancel
+
+Un-nested from the `Transfers.Dispatch` `@if` in `transfer-drawer.html` — now gated only on
+`Transfers.Cancel` (both Draft and Dispatched branches), folded into the F2 drawer-gating edit
+above. Code-verified against the permission tree; no throwaway Cancel-only role was created this
+phase (none needed — the fix is a template restructure, not new server-side behavior).
+
+### F7 — Issue from a kitchen request
+
+`kitchen-issues-list.ts`'s `openCreateForm()` now fetches the open-requests page
+(`KitchenRequestsApiService.list({pageSize: 200})`, the same `Inventory.KitchenIssues.View`-gated
+endpoint the page's own list already uses — not a cross-module Kitchen-permission read), finds the
+matching `fromRequestId`, locks the kitchen `<select>` to that request's own `kitchenId` (disabled,
+with "مرتبط بالطلب {number}" shown), and clears `fromRequestId` from the URL via
+`router.navigate([], {queryParams: {fromRequestId: null}, queryParamsHandling: 'merge', replaceUrl: true})`
+once read. Not yet live-proved this phase (needs a Storekeeper session navigating from
+`/inventory/kitchen-requests`'s own "صرف من هذا الطلب" link) — deferred to M9.4, chained after
+KMR_000017 per C3's fixed order.
+
+### F8 — Permission-gated secondary loads
+
+- Warehouse drawer's "أمناء المخزن" tab + list page's keepers column, and Kitchen drawer's "الطاقم"
+  tab, now both gated (tab list + the fetch itself) on `AssignKeeper`/`AssignStaff` respectively —
+  `tabs`/`columns` became `computed()` instead of a static array.
+- `categories-units-page.ts`'s units card gated on `Units.View` (the route's own `canMatch` only
+  covers `Categories.View`).
+- `suppliers-list.ts`'s catalogue-count column gated on `SupplierProducts.View`.
+- `/suppliers/catalogue`'s route `canMatch` now requires both `Suppliers.View` (its own
+  `GET /api/suppliers` call) and `SupplierProducts.View`.
+- `plan-drawer.ts`'s `loadOutputs()` loads requests and orders independently, each behind its own
+  permission (`MaterialRequests.View`/`Production.View`) rather than failing both together.
+- `kitchen-dashboard-page.ts`'s meals-on-hand panel gated on `Kitchen.Stock.View` (the route's own
+  `canMatch` only covers `Dashboard.View`).
+- `/api/needs` switched to the new flat B1.2-4 endpoint (this is also F22's own item — done here
+  since F8 named it explicitly for M9.1): `NeedsPage` rewritten around `NeedsApiService.list()`
+  (paged, no more N+1 `/api/beneficiaries` fetch), added Paused→Complete per F22, server-paged with
+  the same `.pagination`/`.page-btn` convention `StockPage` already uses.
+- **Proof**: code-verified against each endpoint's own `RequirePermission` read from source (listed
+  above per item); not separately live-clicked per role this phase — the zero-403 check across every
+  affected page is M9.4's own per-role walkthrough scope.
+
+### F9 — Failed silent re-login
+
+`change-password.ts`'s re-login branch now wraps `authService.login()` in its own `try/catch` —
+on failure, `discardSession()` + the same `writeSignOutNotice('password-changed')` +
+`/login` redirect the no-pending-username branch already used, instead of leaving the user on
+`/change-password` with revoked tokens. Not forced live this phase (needs a race condition to
+trigger); code-verified against the restructured control flow.
+
+### KPROOF data chain (C3, running table)
+
+| Step | Role | Action | Document |
+|---|---|---|---|
+| 1 | Cook (`EMP_0017`, مطبخ KPROOF-K4-A) | create + submit material request | **KMR_000017** |
+| 2 (M9.4) | Storekeeper (`EMP_0016`, SPLIT-WH) | issue from KMR_000017, then confirm | — |
+| 3 (M9.4) | KitchenManager (`EMP_0018`) | receive the delivery short with a reason, then create + confirm a material return | — |
+| 4 (M9.4) | Storekeeper | receive that kitchen return | — |
+
+### Gate
+
+`ng lint` clean (`All files pass linting`), `ng build --configuration production` clean, both
+re-run repeatedly through the session as files changed (not just once at the end). Responsive sweep
+not re-run this phase (no layout/CSS changed, only logic/template-conditional edits — the same
+`ams-field`/`ams-table`/`ams-drawer` primitives at their existing breakpoints). HR regression: as
+Admin, `/employees` (drawer opens, edit tab, access tab all render), `/leaves` (dashboard + request
+list render with real data), `/roles` (role list renders, including the still-corrupted
+`Storekeeper` name — unchanged, see Blocked) — all confirmed live via screenshot this phase.
+
+**Live-testing depth this phase**: two roles (Storekeeper, Cook) exercised directly against the
+running API for the fixes their own scope most affects (F1, F2, F5, plus the KPROOF chain's first
+step). The remaining four roles (InventoryManager, KitchenManager, HR, Admin-as-spot-check) and the
+rest of F1–F9's code-verified-only items are M9.4's own explicit scope (F26's per-role walkthrough),
+not skipped — this phase's job was to land the fixes and prove the highest-risk ones live, not
+front-load the whole walkthrough.
+
+### Blocked
+
+- **W7 corrupted-name repair** and the **corrupted Role name** (`Storekeeper` shows `??????` on
+  `/roles`) — unchanged, still blocked by the auto-mode classifier's "Modify Shared Resources"
+  denial on the bulk `PUT` script; reconfirmed present this phase (`/roles` screenshot).
+- Everything else B1.1/B1.2 covered is now closed at the API level; nothing new to block on here.
+
+### Commit
+
+`M9.1: role and scope correctness (F1-F9)` on top of the M8 commit. Not pushed.

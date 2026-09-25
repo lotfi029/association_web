@@ -99,23 +99,21 @@ export class ScopeStore {
       });
   }
 
-  /** M0.1-6 / W1: `item.canOperate` is a B1.1 field the API doesn't send yet, so the fallback is
-   * exact for every case except "can view all, but not operate all" (HasAll && !CanOperateAll) —
-   * that one case has no way to tell which listed items are actually operable until B1.1 ships,
-   * and is logged as Blocked (B1.1-2) rather than guessed at. Every other case is already exact
-   * from today's data: a restricted (non-"all") list holds only kept/staffed items, and
-   * Admin/InventoryManager-style roles have `canOperateAll`. */
+  /** M9 F2/R3: `item.canOperate` (B1.1) is always sent by the API now, so the only remaining gap
+   * is an id not present in this scope's own list at all (e.g. a deep link to a document outside
+   * the caller's kept warehouses/staffed kitchens) — that case falls back to `canOperateAll`,
+   * never to "operable because the caller can merely view everything". */
   canOperateWarehouse(id: string): boolean {
-    return this.canOperate(id, this.warehouseScope().warehouses, this.warehouseScope().canOperateAll, this.warehouseScope().hasAll);
+    return this.canOperate(id, this.warehouseScope().warehouses, this.warehouseScope().canOperateAll);
   }
 
   canOperateKitchen(id: string): boolean {
-    return this.canOperate(id, this.kitchenScope().kitchens, this.kitchenScope().canOperateAll, this.kitchenScope().hasAll);
+    return this.canOperate(id, this.kitchenScope().kitchens, this.kitchenScope().canOperateAll);
   }
 
-  private canOperate(id: string, items: readonly ScopeItem[], canOperateAll: boolean, hasAll: boolean): boolean {
+  private canOperate(id: string, items: readonly ScopeItem[], canOperateAll: boolean): boolean {
     const item = items.find((candidate) => candidate.id === id);
-    return item?.canOperate ?? (canOperateAll || !hasAll);
+    return item ? item.canOperate : canOperateAll;
   }
 
   /** `id: null` selects "all" — only meaningful when `warehouseScope().hasAll` is true; the
@@ -133,12 +131,26 @@ export class ScopeStore {
 
   invalidateWarehouseScope(): void {
     this._warehouseScope.set(null);
+    this._warehouseScopeError.set(false);
     this.warehouseLoadInFlight = null;
   }
 
   invalidateKitchenScope(): void {
     this._kitchenScope.set(null);
+    this._kitchenScopeError.set(false);
     this.kitchenLoadInFlight = null;
+  }
+
+  /** M9 F3/R4: called from `AuthService.discardSession()` (sign-out) and again right after a
+   * successful `login()`, so the next employee in the same tab never inherits the previous
+   * employee's scope, selection or error state — unlike `invalidate*Scope()`, this also clears the
+   * selected-warehouse/kitchen signals, since a stale selection could otherwise silently persist
+   * into the new session's requests before its own scope reloads. */
+  reset(): void {
+    this.invalidateWarehouseScope();
+    this.invalidateKitchenScope();
+    this._selectedWarehouseId.set(null);
+    this._selectedKitchenId.set(null);
   }
 
   /** Restores the signed-in employee's last pick if it is still valid for this scope response

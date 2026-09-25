@@ -45,6 +45,27 @@ export interface NeedSummary {
   readonly notes: string | null;
 }
 
+/** M9 F8/F22 (B1.2-4): `GET /api/needs` — a flat, paged, filterable list joined against
+ * `Beneficiary` in-module, read verbatim from `NeedContracts.cs`'s `NeedListItem`/`NeedListPage`. */
+export interface NeedListItem {
+  readonly id: string;
+  readonly beneficiaryId: string;
+  readonly beneficiaryNumber: string;
+  readonly beneficiaryFullNameAr: string;
+  readonly productId: string;
+  readonly requiredQuantity: number;
+  readonly frequency: string;
+  readonly startDate: string;
+  readonly endDate: string | null;
+  readonly status: string;
+  readonly notes: string | null;
+}
+
+export interface NeedListPage {
+  readonly items: readonly NeedListItem[];
+  readonly totalCount: number;
+}
+
 export interface CreateNeedCommand {
   readonly beneficiaryId: string;
   readonly productId: string;
@@ -74,6 +95,20 @@ export interface CaseTypeSummary {
   readonly id: string;
   readonly nameAr: string;
   readonly nameEn: string | null;
+  readonly isActive: boolean;
+}
+
+/** M9 F5/R7 (B1.2-2): the role-safe `/api/beneficiaries/lookups/*` echoes carry no `nameEn` —
+ * `SocialStatusLookupItem`/`CaseTypeLookupItem` in `BeneficiaryLookupContracts.cs`. */
+export interface SocialStatusLookupItem {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
+}
+
+export interface CaseTypeLookupItem {
+  readonly id: string;
+  readonly nameAr: string;
   readonly isActive: boolean;
 }
 

@@ -112,6 +112,14 @@ export interface ContributionKindSummary {
   readonly isActive: boolean;
 }
 
+/** M9 F5/R6 (B1.2-1): the role-safe `/api/inventory/lookups/contribution-kinds` echo carries no
+ * `nameEn`/`routesToInventory` — `ContributionKindLookupItem` in `ContributionKindLookupContracts.cs`. */
+export interface ContributionKindLookupItem {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
+}
+
 export interface CreateContributionKindCommand {
   readonly nameAr: string;
   readonly nameEn?: string | null;

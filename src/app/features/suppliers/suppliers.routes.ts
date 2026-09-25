@@ -10,8 +10,11 @@ export const SUPPLIERS_ROUTES: Routes = [
     loadComponent: () => import('./list/suppliers-list').then((m) => m.SuppliersListPage),
   },
   {
+    // M9 F8/R13: this page also calls `GET /api/suppliers` (`Suppliers.View`) to build its
+    // supplier picker — a caller with only `SupplierProducts.View` would otherwise reach the page
+    // and 403 on that fetch. Angular ANDs every entry in a `canMatch` array, so both are required.
     path: 'catalogue',
-    canMatch: [permissionGuard(SuppliersPermissions.SupplierProducts.View)],
+    canMatch: [permissionGuard(SuppliersPermissions.Suppliers.View), permissionGuard(SuppliersPermissions.SupplierProducts.View)],
     loadComponent: () => import('./catalogue/supplier-catalogue-page').then((m) => m.SupplierCataloguePage),
   },
 ];

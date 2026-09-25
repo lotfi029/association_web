@@ -60,7 +60,7 @@
             </td>
             @if (d.status === 'Draft') {
               <td>
-                @if (permissions.has(KitchenPermissions.Production.Create)) {
+                @if (permissions.has(KitchenPermissions.Production.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
                   @if (editingLineId() === line.id) {
                     <ams-button variant="primary" size="sm" [disabled]="savingLine()" (click)="saveLineQty()">حفظ</ams-button>
                     <ams-button variant="ghost" size="sm" (click)="editingLineId.set(null)">إلغاء</ams-button>
@@ -84,10 +84,10 @@
 
     @if (d.status === 'Draft') {
       <div class="doc-actions">
-        @if (permissions.has(KitchenPermissions.Production.Produce)) {
+        @if (permissions.has(KitchenPermissions.Production.Produce) && scopeStore.canOperateKitchen(d.kitchenId)) {
           <ams-button variant="primary" [disabled]="producing() || d.lines.length === 0" (click)="produce()">إنتاج</ams-button>
         }
-        @if (permissions.has(KitchenPermissions.Production.Cancel)) {
+        @if (permissions.has(KitchenPermissions.Production.Cancel) && scopeStore.canOperateKitchen(d.kitchenId)) {
           <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelOrder()">إلغاء الأمر</ams-button>
         }
       </div>

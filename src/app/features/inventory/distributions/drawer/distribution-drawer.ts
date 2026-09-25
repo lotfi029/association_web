@@ -14,6 +14,7 @@ import type {
   UpdateDistributionHeaderRequest,
 } from '@data/inventory/models/distribution.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -53,6 +54,7 @@ export class DistributionDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly scopeStore = inject(ScopeStore);
   protected readonly docStatusPill = docStatusPill;
 
   readonly distributionId = input.required<string | null>();
@@ -64,12 +66,10 @@ export class DistributionDrawer {
     return id ? `/api/inventory/distributions/${id}` : undefined;
   });
 
-  /** `RequireDistributionProof` — read live each time, not cached, since another session/tab could
-   * have changed it; matches M1's own settings screen as the source of truth. */
-  protected readonly settings = httpResource<readonly { key: string; value: string }[]>(() => '/api/inventory/settings');
-  protected readonly proofRequired = computed(
-    () => this.settings.value()?.find((s) => s.key === 'Inventory.RequireDistributionProof')?.value === 'true',
-  );
+  /** M9 F5/R8 (B1.2-3): `requiresProof` now travels on the detail itself, read server-side —
+   * replaces the old `/api/inventory/settings` re-read, which 403'd for any role without
+   * `Settings.View` and compared the wrong casing (`'true'` vs. the server's own `'True'`). */
+  protected readonly proofRequired = computed(() => this.detail.value()?.requiresProof ?? false);
 
   protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `${b.fullNameAr} (${b.number})` })),

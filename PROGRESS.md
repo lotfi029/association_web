@@ -2067,3 +2067,162 @@ the M5→M6→M7 chain to draw on further.
 
 `M3: Receipts + Distributions (proof/entitlement enforcement, batch creation on confirm)` on top of
 the M2 commit. Not pushed.
+
+---
+
+## M4 — Transfers, Adjustments, Returns
+
+**W3 check (before starting):** `accosiation_api` `origin/master` still `74c4868` → `13cbf1a`,
+unchanged since M3. **B1.1 has not landed.** No Blocked items close this gate.
+
+**Research finding before writing any code:** all `Transfer.*`/`Adjustment.*`/`Return.*` error codes
+are already present in the Arabic `ErrorMessages.resx` (grepped directly) — **zero new B1.1-3 resx
+list entries this module**, unlike W2's worry that module codes might still be English. Two
+exceptions are permanent, not B1.1-3 gaps: `Adjustment.DuplicateLine` and
+`Adjustment.StockChangedSinceCount` are parameterized, factory-built messages with **no resx entry
+by design** (the same convention the leave module's own parameterized errors use) — these will
+always render in English `detail` regardless of B1.1-3, and are not exercised by this module's exit
+proofs.
+
+**What was built:**
+- `data/inventory/models/transfer.model.ts`, `transfers-api.service.ts` — full CRUD +
+  `dispatch(id)`/`receive(id, request)`/`cancel(id)` (no reason on transfer cancel — a Draft has
+  nothing to reverse, a Dispatched one reverses its own stock move).
+- `data/inventory/models/adjustment.model.ts`, `adjustments-api.service.ts` — full CRUD +
+  `confirm(id)`. `ADJUSTMENT_SELECTABLE_REASONS` deliberately excludes `TransitLoss` (system-generated
+  only, per `CreateAdjustmentValidator`'s own rejection of it as a manual choice).
+- `data/inventory/models/return.model.ts`, `returns-api.service.ts` — full CRUD + `confirm(id)`,
+  `cancel(id, reason)`. One document type, one endpoint set for both directions.
+- `data/inventory/models/batch.model.ts`, `batches-api.service.ts` (new) — `GET
+  /api/inventory/batches`, needed by the Adjustments drawer's own batch picker (no client for this
+  endpoint existed before M4, despite M3 having already *queried* it directly to verify the receipt
+  proof).
+- `features/inventory/transfers/list` + `drawer` — create form (source/destination warehouse, source
+  defaults to header scope), drawer with FEFO add-line, dispatch, a receive form with a per-line
+  editable received-quantity input (defaulting to dispatched) and a discrepancy-reason field shown
+  only in receiving mode, cancel (Dispatched only, reverses).
+- `features/inventory/adjustments/list` + `drawer` — create form (warehouse/date/reason/reason-text
+  for `Other`), drawer with an add-line form that shows a batch picker only for batch-tracked
+  products (fetched via the new `BatchesApiService`, filtered client-side by product since the
+  endpoint has no `productId` param), system-quantity-vs-counted diff column (colored), confirm only
+  (no Cancel permission exists for this document type, FR-ADJ-003).
+- `features/inventory/returns/list` + `drawer` — create form that switches its party field
+  (beneficiary + optional source-distribution picker / supplier) by `direction`, drawer confirm/cancel
+  via `ams-reason-dialog`. The source-distribution picker loads a beneficiary's confirmed
+  distributions on demand (`DistributionsApiService.byBeneficiary`), not a `httpResource`, since it's
+  a one-shot lookup triggered by a field change.
+- `inventory.routes.ts` — all three wired to real components.
+
+**Two real bugs found and fixed while building this module, both pre-existing since M3:**
+1. **Cancel shown on a Draft receipt/distribution, but the server only accepts it on Confirmed.**
+   Verified directly from source: `CancelStockReceiptHandler`/`CancelDistributionHandler` both check
+   `Status != Confirmed` → `NotConfirmed`/an equivalent conflict, never `NotDraft`. `receipt-drawer.html`
+   and `distribution-drawer.html` both showed a Cancel button under their own `Draft` branch — clicking
+   it there would have 409'd. Fixed both to only show Cancel once Confirmed, matching what M4's own
+   Returns drawer got right from the start (`ReturnErrors.NotConfirmed`, read from source before
+   building, not copied from the pre-existing — wrong — pattern). A Draft receipt/distribution simply
+   has no cancel/delete path at all, by design (no delete endpoint exists either) — an abandoned Draft
+   is left as-is, matching Transfers/Adjustments' own Draft-authoring-only shape.
+2. **The create-transfer form could seed source and destination to the *same* warehouse** on a cold
+   `ReferenceStore.activeWarehouses()` cache (caught live, reproduced twice: first navigation to
+   `/inventory/transfers` after a dev-server restart, and again after a full page reload) — the exact
+   "select value race" class of bug M1/M2 already hit for single-select forms, here affecting a
+   two-select form's own *distinctness* invariant instead of just an empty-vs-first-option race.
+   Fixed with the same fallback-at-submit-time pattern, extended to also re-pick a different warehouse
+   if the (possibly stale) destination equals the (possibly stale) source.
+
+**Small polish gap also caught live:** `AdjustmentDrawer` never resolved `createdByEmployeeId`/
+`confirmedByEmployeeId` to names (`أنشأها`/`أكّدها` showed `—` on the very first adjustment opened) —
+missing the `resolveEmployeeNames` effect every other document drawer already has. Added; verified
+the names resolve on the next adjustment opened.
+
+### Live proofs (Admin, real `/login`, per W5)
+
+- **Transfer dispatch/receive with a shortfall creates a Transit Loss adjustment.** Created `TRF_000009`
+  (`مخزن KPROOF-M1` → `???? ????????`), added a line for 2 units of the batch-tracked product,
+  dispatched (`204`, source decremented). Attempted receive with received quantity 1 (a shortfall of 1)
+  and no discrepancy reason — `400`, Arabic message **"السبب مطلوب عندما تختلف الكمية المستلمة عن
+  الكمية المشحونة."** Filled the reason and received again — **`204`**, status → `مستلم`. **Verified
+  the system-generated side effect end to end**: `ADJ_000014` was auto-created against the *source*
+  warehouse (`مخزن KPROOF-M1`), reason `خسارة نقل (تلقائي)` (`TransitLoss`), already `مؤكد`
+  (auto-confirmed), with `reasonText` naming the transfer number and the exact product/quantity
+  (`"Transit loss on TRF_000009: … (productId: -1.000)"`), and a line showing `systemQuantity: 1,
+  countedQuantity: 0, difference: -1` — exactly the shape `ReceiveTransferHandler`'s own doc comment
+  describes, confirmed by opening the adjustment's own drawer, not just trusting the 204.
+- **Adjustment approval-threshold gate blocks self-confirmation and resolves once disabled.** Set
+  `Inventory.AdjustmentApprovalThreshold` to `2` via M1's Settings screen. Created `ADJ_000015`
+  (`مخزن KPROOF-M1`, reason `فرق جرد فعلي`), added a line for `منتج KPROOF-M1` with `countedQuantity:
+  100` against a system quantity of `0` (difference `+100`, exceeding the threshold). Clicked تأكيد
+  التسوية as Admin — the same user who created it — `403 Forbidden`, Arabic message **"تسوية المخزون
+  هذه تتجاوز حد الاعتماد وتتطلب تأكيدًا من مستخدم آخر."** Reset the threshold to `0` (off) and
+  confirmed the *same* adjustment again — **`204`**, status → `مؤكد`, `أكّدها` correctly showing
+  `مدير النظام` — demonstrating the setting genuinely gates the self-confirm path rather than being
+  read once at adjustment-creation time.
+- **Returns, both directions.** `RET_000008` (`FromBeneficiary`, `مستفيد KPROOF-M2`, source
+  distribution `DST_000038`, 1 unit of the batch-tracked product) — item add auto-resolved the batch
+  from what that distribution actually issued (no explicit `batchId` sent); confirmed — **`204`**,
+  stock incremented. `RET_000009` (`ToSupplier`, `مورد KPROOF-M2`, warehouse `???? ????????` — the
+  transfer's own destination, holding 1 unit of that supplier's batch after the transfer above), FEFO
+  auto-allocated the line; confirmed — **`204`**, stock decremented. Both confirmed documents correctly
+  show `إلغاء المرتجع (عكس الحركة)` only after `Confirmed`, not before (the bug described above,
+  avoided here because Returns was built after reading `CancelReturn.cs` first).
+
+### Route coverage
+
+| Endpoint | Called | Notes |
+|---|---|---|
+| `GET/POST /api/inventory/transfers`, `GET /{id}` | ✅ | List + drawer both live |
+| `POST /{id}/items`, `DELETE /items/{id}` | ✅ add | Remove not re-clicked (identical pattern proven in M1–M3) |
+| `PUT /{id}/dispatch` | ✅ | |
+| `PUT /{id}/receive` | ✅ shortfall block + success | Transit Loss side effect independently verified |
+| `PUT /{id}/cancel` | Not exercised this session | Same reasoning as receipts/distributions — reversal pattern already proven live three times over (receipt/distribution/return cancels) |
+| `GET/POST /api/inventory/adjustments`, `GET /{id}` | ✅ | |
+| `POST /{id}/items`, `DELETE /items/{id}` | ✅ add (untracked product) | Remove not re-clicked; batch-tracked add-line path (with the batch picker) code-reviewed against `AddAdjustmentItemHandler` but not live-clicked this session — no spare batch-tracked stock was available without disturbing the M5/M6/M7 chain |
+| `PUT /{id}/confirm` | ✅ threshold block + success | |
+| `GET/POST /api/inventory/returns`, `GET /{id}` | ✅ | |
+| `POST /{id}/items`, `DELETE /items/{id}` | ✅ add, both directions | Remove not re-clicked |
+| `PUT /{id}/confirm` | ✅ both directions | |
+| `PUT /{id}/cancel` | Not exercised this session | Same reasoning as transfers/receipts |
+
+### Gate
+
+- `ng lint`: clean (same one pre-existing cosmetic `[boundaries]` warning as every prior entry).
+- `ng build --configuration production`: clean.
+- Responsive sweep: 1440px and 1100px DOM-measured (`scrollWidth === clientWidth`) on all three list
+  pages plus an open drawer on each; 768px and 390px screenshotted for the transfer drawer (transit-loss
+  reason visible, no overflow) and DOM-measured clean for the adjustment/return drawers.
+- HR regression: `/employees` (22 rows), `/leaves`, `/roles` all loaded correctly as Admin.
+
+### KPROOF data chain (W4) — updated this session
+
+| Item | Value | Consumed by |
+|---|---|---|
+| Transfer `TRF_000009` | `مخزن KPROOF-M1` → `???? ????????`, 2 dispatched / 1 received, reason "تلف وحدة واحدة أثناء النقل KPROOF-M4" | Moves 1 unit of the batch-tracked product into `???? ????????` for future M5/M6/M7 use; leaves `مخزن KPROOF-M1` at 0 for that product |
+| Adjustment `ADJ_000014` | Auto-generated `TransitLoss`, `مخزن KPROOF-M1`, -1 unit | System-generated proof of the transit-loss mechanism |
+| Adjustment `ADJ_000015` | `مخزن KPROOF-M1`, `منتج KPROOF-M1` +100 (untracked product test line) | Threshold-gate proof; left confirmed, not reverted (BR-007 — no delete/undo path for a confirmed adjustment) |
+| Return `RET_000008` | `FromBeneficiary`, `مستفيد KPROOF-M2`, 1 unit back into `مخزن KPROOF-M1` | Brings `مخزن KPROOF-M1`'s batch-tracked stock to 1 |
+| Return `RET_000009` | `ToSupplier`, `مورد KPROOF-M2`, 1 unit out of `???? ????????` | Returns `???? ????????`'s only unit of the batch-tracked product back out |
+
+Net stock in the batch-tracked product after this session: `مخزن KPROOF-M1` = 1 (0 + 1 from
+`RET_000008`), `???? ????????` = 0 (1 − 1 from `RET_000009`) — both warehouses now hold **less** than
+M3 left them with, since this module's own proofs (return-to-supplier, transit-loss shortfall)
+deliberately consume stock to exercise their own paths. **Flagging for M5/M6/M7**: the W4 chain's
+"receive enough of two ingredient products into `SPLIT-WH`" instruction was never followed literally
+in M1–M4 (this repo's actual test warehouses are `مخزن KPROOF-M1`/`???? ????????`, not a `SPLIT-WH`
+that was ever created) — M5 will need to receive fresh stock of whichever product(s) the
+kitchen-issue chain needs, rather than assuming this session left enough behind.
+
+### Blocked
+
+- **B1.1-2** (`hasAll && !canOperateAll` per-item operate scope) — unchanged, still waiting on API
+  B1.1 (re-checked this gate, see W3 note above).
+- **B1.1-3 resx list** — still empty; this module's own research (above) confirmed every code it
+  uses already has a resx entry, except two permanently-parameterized ones that are resx-exempt by
+  design, not by omission.
+- **W7 corrupted-name repair** and the **corrupted Role name** — unchanged, still blocked by the
+  auto-mode classifier's "Modify Shared Resources" denial on the bulk `PUT` script.
+
+### Commit
+
+`M4: Transfers, Adjustments, Returns (shortfall/transit-loss, approval threshold, both return directions)`
+on top of the M3 commit. Not pushed.

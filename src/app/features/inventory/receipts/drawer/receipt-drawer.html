@@ -155,14 +155,9 @@
       }
     }
 
-    @if (d.status === 'Draft') {
+    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Receipts.Confirm)) {
       <div class="doc-actions">
-        @if (permissions.has(InventoryPermissions.Receipts.Confirm)) {
-          <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmReceipt()">تأكيد الاستلام</ams-button>
-        }
-        @if (permissions.has(InventoryPermissions.Receipts.Cancel)) {
-          <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء الإذن</ams-button>
-        }
+        <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmReceipt()">تأكيد الاستلام</ams-button>
       </div>
     } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Receipts.Cancel)) {
       <div class="doc-actions">

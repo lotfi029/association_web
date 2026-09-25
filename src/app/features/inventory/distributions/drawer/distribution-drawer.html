@@ -163,9 +163,6 @@
         @if (permissions.has(InventoryPermissions.Distributions.Confirm)) {
           <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmDistribution()">تأكيد الصرف</ams-button>
         }
-        @if (permissions.has(InventoryPermissions.Distributions.Cancel)) {
-          <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء</ams-button>
-        }
       </div>
     } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Distributions.Cancel)) {
       <div class="doc-actions">

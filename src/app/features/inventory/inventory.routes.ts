@@ -31,20 +31,17 @@ export const INVENTORY_ROUTES: Routes = [
   {
     path: 'transfers',
     canMatch: [permissionGuard(InventoryPermissions.Transfers.View)],
-    loadComponent: shellPage,
-    data: { title: 'التحويلات', message: 'قيد التنفيذ في M4.' },
+    loadComponent: () => import('./transfers/list/transfers-list').then((m) => m.TransfersListPage),
   },
   {
     path: 'adjustments',
     canMatch: [permissionGuard(InventoryPermissions.Adjustments.View)],
-    loadComponent: shellPage,
-    data: { title: 'التسويات', message: 'قيد التنفيذ في M4.' },
+    loadComponent: () => import('./adjustments/list/adjustments-list').then((m) => m.AdjustmentsListPage),
   },
   {
     path: 'returns',
     canMatch: [permissionGuard(InventoryPermissions.Returns.View)],
-    loadComponent: shellPage,
-    data: { title: 'المرتجعات', message: 'قيد التنفيذ في M4.' },
+    loadComponent: () => import('./returns/list/returns-list').then((m) => m.ReturnsListPage),
   },
   {
     path: 'kitchen-requests',

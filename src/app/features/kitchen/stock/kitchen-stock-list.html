@@ -1,0 +1,28 @@
+<div class="pagehead">
+  <div>
+    <h1>مخزون المطبخ</h1>
+    <p>الرصيد الحالي داخل المطبخ لكل صنف/دفعة — K2's own minimal slice، غير مقسّم لصفحات بعد.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  @if (stock.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText">
+      <div amsTableToolbar class="filters">
+        <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="onKitchenChange($any($event) ?? '')" />
+      </div>
+      <ng-template amsCellTemplate="isExpired" let-row>
+        @if (row.isExpired) {
+          <ams-pill variant="danger">منتهي</ams-pill>
+        } @else {
+          <ams-pill variant="success">سليم</ams-pill>
+        }
+      </ng-template>
+      <div amsTableEmpty>
+        <ams-empty message="لا يوجد رصيد مطابق." />
+      </div>
+    </ams-table>
+  }
+</ams-card>

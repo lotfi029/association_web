@@ -1,0 +1,51 @@
+<div class="pagehead">
+  <div>
+    <h1>الوجبات والوصفات</h1>
+    <p>وصفة كل وجبة تُحسب لكل حصة واحدة من عدد الحصص القياسي (Yield).</p>
+  </div>
+  @if (permissions.has(KitchenPermissions.Meals.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
+        {{ showCreateForm() ? 'إغلاق' : 'وجبة جديدة' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="وجبة جديدة">
+    <div class="formgrid">
+      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
+      <ams-field label="عدد الحصص (Yield)" kind="number" [value]="createForm().yieldServings" (valueChange)="updateCreateField('yieldServings', $any($event))" />
+      <ams-field label="صلاحية العرض (ساعة)" kind="number" [value]="createForm().shelfLifeHours" (valueChange)="updateCreateField('shelfLifeHours', $any($event))" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <label class="checkbox-row toolbar-check">
+    <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+    عرض غير النشط أيضًا
+  </label>
+  @if (meals.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد وجبات." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="isActive" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-meal-drawer [mealId]="drawer.id()" (closed)="drawer.close()" (saved)="onMealSaved()" />

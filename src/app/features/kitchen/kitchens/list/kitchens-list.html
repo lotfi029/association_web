@@ -1,0 +1,50 @@
+<div class="pagehead">
+  <div>
+    <h1>المطابخ والطاقم</h1>
+    <p>طاقم المطبخ يرى ويعمل على مطبخه المسند فقط، إلا بصلاحية OperateAll.</p>
+  </div>
+  @if (permissions.has(KitchenPermissions.Kitchens.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
+        {{ showCreateForm() ? 'إغلاق' : 'مطبخ جديد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="مطبخ جديد">
+    <div class="formgrid">
+      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
+      <ams-field label="الموقع (اختياري)" [value]="createForm().location" (valueChange)="updateCreateField('location', $any($event))" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <label class="checkbox-row toolbar-check">
+    <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+    عرض غير النشط أيضًا
+  </label>
+  @if (kitchens.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد مطابخ." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="isActive" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-kitchen-drawer [kitchenId]="drawer.id()" [kitchen]="openKitchen()" (closed)="drawer.close()" (saved)="onKitchenSaved()" />

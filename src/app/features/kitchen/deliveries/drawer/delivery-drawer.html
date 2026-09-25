@@ -1,0 +1,80 @@
+<ams-drawer [open]="deliveryId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    <ams-status-flow [steps]="['Pending', 'Received']" [current]="d.status" />
+
+    <dl class="deflist">
+      <dt>إذن الصرف المصدر</dt>
+      <dd>{{ d.sourceIssueNumber }}</dd>
+      <dt>المخزن</dt>
+      <dd>{{ referenceStore.warehouses().get(d.warehouseId)?.nameAr ?? '—' }}</dd>
+      <dt>المطبخ</dt>
+      <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
+      @if (d.discrepancyReason) {
+        <dt>سبب الفرق</dt>
+        <dd>{{ d.discrepancyReason }}</dd>
+      }
+    </dl>
+
+    <h3 class="sechead">البنود</h3>
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الصنف</th>
+          <th>الدفعة</th>
+          <th class="num">الكمية المرسلة</th>
+          <th class="num">الكمية المستلمة</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of d.lines; track line.id) {
+          <tr>
+            <td>{{ productName(line.productId) }}</td>
+            <td>{{ batchNumber(line.batchNumber) }}</td>
+            <td class="num">{{ line.issuedQty }}</td>
+            <td class="num">
+              @if (receivingMode() && d.status === 'Pending') {
+                <input
+                  type="number"
+                  class="ams-field ams-field--inline"
+                  [value]="receivedQuantities()[line.id] ?? line.issuedQty"
+                  [max]="line.issuedQty"
+                  min="0"
+                  (input)="updateReceivedQuantity(line.id, $any($event.target).valueAsNumber)"
+                />
+              } @else {
+                {{ line.receivedQty ?? '—' }}
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="empty">لا توجد بنود.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (receivingMode() && d.status === 'Pending') {
+      <div class="fgroup">
+        <label for="discrepancy">سبب الفرق (مطلوب فقط إذا قلّت كمية أي سطر عن المُرسلة)</label>
+        <input id="discrepancy" class="ams-field" [value]="discrepancyReason()" (input)="discrepancyReason.set($any($event.target).value)" />
+      </div>
+    }
+
+    @if (d.status === 'Pending' && permissions.has(KitchenPermissions.Deliveries.Receive)) {
+      <div class="doc-actions">
+        @if (!receivingMode()) {
+          <ams-button variant="primary" (click)="startReceive()">تسجيل الاستلام</ams-button>
+        } @else {
+          <ams-button variant="primary" [disabled]="receiving()" (click)="submitReceive()">تأكيد الاستلام</ams-button>
+          <ams-button variant="ghost" (click)="receivingMode.set(false)">إلغاء</ams-button>
+        }
+      </div>
+    }
+    @if (actionError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>

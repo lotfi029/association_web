@@ -1,0 +1,44 @@
+<div class="pagehead">
+  <div>
+    <h1>مرتجعات للمخزن</h1>
+    <p>إعادة مواد من رصيد المطبخ إلى المخزن — التأكيد ينشئ استلامًا لدى المخزون لاستلامه لاحقًا.</p>
+  </div>
+  @if (permissions.has(KitchenPermissions.MaterialReturns.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
+        {{ showCreateForm() ? 'إغلاق' : 'مرتجع جديد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="مرتجع جديد">
+    <div class="formgrid">
+      <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="createKitchenId()" (valueChange)="createKitchenId.set($any($event) ?? '')" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  @if (returns.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد مرتجعات." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-material-return-drawer [returnId]="drawer.id()" (closed)="drawer.close()" (saved)="onReturnSaved()" />

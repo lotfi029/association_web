@@ -1,0 +1,94 @@
+<ams-drawer [open]="kitchenId() !== null" [title]="detail()?.nameAr ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
+  @if (!detail()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail(); as d) {
+    @switch (activeTabId()) {
+      @case ('info') {
+        <div class="tab-info">
+          @if (!editingInfo()) {
+            <dl class="deflist">
+              <dt>الاسم بالعربية</dt>
+              <dd>{{ d.nameAr }}</dd>
+              <dt>الاسم بالإنجليزية</dt>
+              <dd>{{ d.nameEn || '—' }}</dd>
+              <dt>الموقع</dt>
+              <dd>{{ d.location || '—' }}</dd>
+              <dt>الحالة</dt>
+              <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+            </dl>
+            <div class="form-actions">
+              @if (permissions.has(KitchenPermissions.Kitchens.Update)) {
+                <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
+              }
+              @if (permissions.has(KitchenPermissions.Kitchens.ChangeStatus)) {
+                <ams-button variant="ghost" size="sm" [disabled]="togglingActive()" (click)="toggleActive()">
+                  {{ d.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+                </ams-button>
+              }
+            </div>
+          } @else {
+            <div class="formgrid">
+              <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
+              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
+              <ams-field label="الموقع" [value]="infoForm().location" (valueChange)="updateInfoField('location', $any($event))" />
+            </div>
+            @if (infoError(); as msg) {
+              <p class="inline-error">{{ msg }}</p>
+            }
+            <div class="form-actions">
+              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()">حفظ</ams-button>
+              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)">إلغاء</ams-button>
+            </div>
+          }
+        </div>
+      }
+
+      @case ('staff') {
+        <div class="tab-staff">
+          <p class="hint hint--warn">قد يستغرق ظهور التعيين حتى 15 دقيقة (عند تجديد الجلسة).</p>
+          @if (staff.isLoading()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else {
+            <div class="rows">
+              @for (s of staff.value() ?? []; track s.employeeId) {
+                <div class="row">
+                  <div>
+                    <b>{{ s.fullNameAr || '—' }}</b>
+                    <span class="meta">{{ s.employeeNumber }} — منذ {{ s.assignedOn }}</span>
+                  </div>
+                  @if (permissions.has(KitchenPermissions.Kitchens.AssignStaff)) {
+                    <ams-button class="end" variant="ghost" size="sm" [disabled]="removingEmployeeId() === s.employeeId" (click)="removeStaff(s.employeeId)">
+                      إزالة
+                    </ams-button>
+                  }
+                </div>
+              } @empty {
+                <p class="empty-note">لا يوجد طاقم لهذا المطبخ.</p>
+              }
+            </div>
+          }
+
+          @if (permissions.has(KitchenPermissions.Kitchens.AssignStaff)) {
+            <div class="add-staff">
+              <ams-entity-picker
+                label="إضافة عضو طاقم"
+                hint="ابحث بالاسم أو الرقم الوظيفي"
+                [options]="candidateOptions()"
+                [loading]="candidateSearching()"
+                [value]="pickedCandidateId()"
+                [selectedLabel]="pickedCandidateLabel()"
+                (valueChange)="onCandidatePicked($any($event))"
+                (cleared)="onCandidatePicked(null)"
+                (searchChanged)="onCandidateSearch($event)"
+              />
+              <ams-button variant="primary" size="sm" [disabled]="!pickedCandidateId() || assigning()" (click)="assignStaff()">إسناد</ams-button>
+            </div>
+          }
+          @if (staffError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+        </div>
+      }
+    }
+  }
+</ams-drawer>

@@ -1,0 +1,22 @@
+<div class="pagehead">
+  <div>
+    <h1>الاستلام من المخزن</h1>
+    <p>مواد وصلت من المخزن — تظهر هنا تلقائيًا عند تأكيد المخزون لإذن صرف؛ الإجراء الوحيد هنا استلامها.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  @if (deliveries.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد شحنات من المخزن بعد." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-delivery-drawer [deliveryId]="drawer.id()" (closed)="drawer.close()" (saved)="onDeliverySaved()" />

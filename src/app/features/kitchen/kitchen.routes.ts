@@ -21,38 +21,32 @@ export const KITCHEN_ROUTES: Routes = [
   {
     path: 'requests',
     canMatch: [permissionGuard(KitchenPermissions.MaterialRequests.View)],
-    loadComponent: shellPage,
-    data: { title: 'طلبات المواد', message: 'قيد التنفيذ في M6.' },
+    loadComponent: () => import('./requests/list/requests-list').then((m) => m.RequestsListPage),
   },
   {
     path: 'deliveries',
     canMatch: [permissionGuard(KitchenPermissions.Deliveries.View)],
-    loadComponent: shellPage,
-    data: { title: 'الاستلام من المخزن', message: 'قيد التنفيذ في M6.' },
+    loadComponent: () => import('./deliveries/list/deliveries-list').then((m) => m.DeliveriesListPage),
   },
   {
     path: 'stock',
     canMatch: [permissionGuard(KitchenPermissions.Stock.View)],
-    loadComponent: shellPage,
-    data: { title: 'مخزون المطبخ', message: 'قيد التنفيذ في M6.' },
+    loadComponent: () => import('./stock/kitchen-stock-list').then((m) => m.KitchenStockListPage),
   },
   {
     path: 'write-offs',
     canMatch: [permissionGuard(KitchenPermissions.MaterialWriteOffs.View)],
-    loadComponent: shellPage,
-    data: { title: 'إتلاف المواد', message: 'قيد التنفيذ في M6.' },
+    loadComponent: () => import('./write-offs/list/write-offs-list').then((m) => m.WriteOffsListPage),
   },
   {
     path: 'returns',
     canMatch: [permissionGuard(KitchenPermissions.MaterialReturns.View)],
-    loadComponent: shellPage,
-    data: { title: 'مرتجعات للمخزن', message: 'قيد التنفيذ في M6.' },
+    loadComponent: () => import('./returns/list/returns-list').then((m) => m.MaterialReturnsListPage),
   },
   {
     path: 'meals',
     canMatch: [permissionGuard(KitchenPermissions.Meals.View)],
-    loadComponent: shellPage,
-    data: { title: 'الوجبات والوصفات', message: 'قيد التنفيذ في M6.' },
+    loadComponent: () => import('./meals/list/meals-list').then((m) => m.MealsListPage),
   },
   {
     path: 'production',
@@ -93,7 +87,6 @@ export const KITCHEN_ROUTES: Routes = [
   {
     path: 'kitchens',
     canMatch: [permissionGuard(KitchenPermissions.Kitchens.View)],
-    loadComponent: shellPage,
-    data: { title: 'المطابخ والطاقم', message: 'قيد التنفيذ في M6.' },
+    loadComponent: () => import('./kitchens/list/kitchens-list').then((m) => m.KitchensListPage),
   },
 ];

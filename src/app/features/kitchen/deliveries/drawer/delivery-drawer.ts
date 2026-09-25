@@ -1,0 +1,102 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, inject, input, output, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { KitchenPermissions } from '@core/permissions/permissions';
+import { KitchenDeliveriesApiService } from '@data/kitchen/kitchen-deliveries-api.service';
+import type { KitchenDeliveryDetail, ReceiveKitchenDeliveryLineInput } from '@data/kitchen/models/kitchen-delivery.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+
+/** M6 — the kitchen-delivery drawer (prototype `vKdel`, K6). Read + one action (`receive`) — no
+ * create, no confirm/cancel, matching Inventory's own `KitchenReturnReceiptDrawer` shape exactly
+ * (same per-line editable received-quantity + mandatory-shortfall-reason pattern as a Transfer's
+ * own receive). */
+@Component({
+  selector: 'app-delivery-drawer',
+  imports: [AmsButton, AmsDrawer, AmsStatusFlow],
+  templateUrl: './delivery-drawer.html',
+  styleUrl: './delivery-drawer.scss',
+})
+export class DeliveryDrawer {
+  private readonly api = inject(KitchenDeliveriesApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly KitchenPermissions = KitchenPermissions;
+  protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly docStatusPill = docStatusPill;
+
+  readonly deliveryId = input.required<string | null>();
+  readonly closed = output<void>();
+  readonly saved = output<void>();
+
+  protected readonly detail = httpResource<KitchenDeliveryDetail>(() => {
+    const id = this.deliveryId();
+    return id ? `/api/kitchen-deliveries/${id}` : undefined;
+  });
+
+  protected productName(productId: string): string {
+    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+  }
+
+  protected batchNumber(raw: string | null): string {
+    // `ProductBatch.UntrackedBatchNumber` — the server's own literal sentinel, same as
+    // Inventory's Stock/Batches screens (M5).
+    return !raw || raw === '(none)' ? 'بدون دفعة' : raw;
+  }
+
+  // ─── receive ─────────────────────────────────────────────────────────────────────────────
+  protected readonly receivingMode = signal(false);
+  protected readonly receivedQuantities = signal<Record<string, number>>({});
+  protected readonly discrepancyReason = signal('');
+  protected readonly receiving = signal(false);
+  protected readonly actionError = signal<string | null>(null);
+
+  protected startReceive(): void {
+    const lines = this.detail.value()?.lines ?? [];
+    const initial: Record<string, number> = {};
+    for (const line of lines) initial[line.id] = line.issuedQty;
+    this.receivedQuantities.set(initial);
+    this.discrepancyReason.set('');
+    this.actionError.set(null);
+    this.receivingMode.set(true);
+  }
+
+  protected updateReceivedQuantity(lineId: string, value: number): void {
+    this.receivedQuantities.set({ ...this.receivedQuantities(), [lineId]: value });
+  }
+
+  protected async submitReceive(): Promise<void> {
+    const id = this.deliveryId();
+    const detail = this.detail.value();
+    if (!id || !detail) return;
+    const quantities = this.receivedQuantities();
+    const lines: ReceiveKitchenDeliveryLineInput[] = detail.lines.map((line) => ({
+      lineId: line.id,
+      receivedQty: quantities[line.id] ?? line.issuedQty,
+    }));
+    this.receiving.set(true);
+    this.actionError.set(null);
+    try {
+      await firstValueFrom(this.api.receive(id, { lines, discrepancyReason: this.discrepancyReason().trim() || null }));
+      this.toast.show('تم استلام الشحنة من المخزن.', 'success');
+      this.receivingMode.set(false);
+      this.detail.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.receiving.set(false);
+    }
+  }
+
+  protected onClose(): void {
+    this.receivingMode.set(false);
+    this.closed.emit();
+  }
+}

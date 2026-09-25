@@ -1,0 +1,51 @@
+<div class="pagehead">
+  <div>
+    <h1>طلبات المواد</h1>
+    <p>طلب مواد خام من المخزن — يُرسَل ثم يُصرف عليه من شاشة "أذون الصرف للمطبخ" بالمخزون.</p>
+  </div>
+  @if (permissions.has(KitchenPermissions.MaterialRequests.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
+        {{ showCreateForm() ? 'إغلاق' : 'طلب جديد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="طلب جديد">
+    <div class="formgrid">
+      <ams-field
+        label="المطبخ"
+        kind="select"
+        [options]="kitchenOptions()"
+        [value]="createForm().kitchenId"
+        (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
+      />
+      <ams-field label="مطلوب بحلول" kind="date" [value]="createForm().neededBy" (valueChange)="updateCreateField('neededBy', $any($event))" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  @if (requests.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد طلبات." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-request-drawer [requestId]="drawer.id()" (closed)="drawer.close()" (saved)="onRequestSaved()" />

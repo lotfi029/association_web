@@ -1,0 +1,105 @@
+<ams-drawer [open]="mealId() !== null" [title]="detail.value()?.nameAr ?? ''" [tabs]="[]" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    @if (!editingInfo()) {
+      <dl class="deflist">
+        <dt>الكود</dt>
+        <dd>{{ d.code }}</dd>
+        <dt>الاسم بالإنجليزية</dt>
+        <dd>{{ d.nameEn || '—' }}</dd>
+        <dt>عدد الحصص (Yield)</dt>
+        <dd>{{ d.yieldServings }}</dd>
+        <dt>صلاحية العرض</dt>
+        <dd>{{ d.shelfLifeHours }} ساعة</dd>
+        <dt>الحالة</dt>
+        <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+      </dl>
+      <div class="form-actions">
+        @if (permissions.has(KitchenPermissions.Meals.Update)) {
+          <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
+        }
+        @if (permissions.has(KitchenPermissions.Meals.ChangeStatus)) {
+          <ams-button variant="ghost" size="sm" [disabled]="togglingActive()" (click)="toggleActive()">
+            {{ d.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+          </ams-button>
+        }
+      </div>
+    } @else {
+      <div class="formgrid">
+        <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
+        <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
+        <ams-field label="عدد الحصص" kind="number" [value]="infoForm().yieldServings" (valueChange)="updateInfoField('yieldServings', $any($event))" />
+        <ams-field label="صلاحية العرض (ساعة)" kind="number" [value]="infoForm().shelfLifeHours" (valueChange)="updateInfoField('shelfLifeHours', $any($event))" />
+      </div>
+      @if (infoError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+      <div class="form-actions">
+        <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)">إلغاء</ams-button>
+      </div>
+    }
+
+    <h3 class="sechead">مكوّنات الوصفة (لكل حصة واحدة)</h3>
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الصنف</th>
+          <th class="num">الكمية لكل حصة</th>
+          @if (permissions.has(KitchenPermissions.Meals.Update)) {
+            <th></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (ing of d.ingredients; track ing.id) {
+          <tr>
+            <td>{{ productName(ing.productId) }}</td>
+            <td class="num">{{ ing.quantityPerYield }}</td>
+            @if (permissions.has(KitchenPermissions.Meals.Update)) {
+              <td>
+                <ams-button variant="ghost" size="sm" [disabled]="removingIngredientId() === ing.id" (click)="removeIngredient(ing)">حذف</ams-button>
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="3" class="empty">لا توجد مكوّنات بعد.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (permissions.has(KitchenPermissions.Meals.Update)) {
+      @if (!showIngredientForm()) {
+        <ams-button variant="secondary" size="sm" (click)="openIngredientForm()">+ إضافة مكوّن</ams-button>
+      } @else {
+        <div class="line-form">
+          <div class="formgrid">
+            <ams-field
+              label="الصنف"
+              kind="select"
+              [options]="productOptions()"
+              [value]="ingredientForm().productId"
+              (valueChange)="updateIngredientField('productId', $any($event) ?? '')"
+            />
+            <ams-field
+              label="الكمية لكل حصة"
+              kind="number"
+              [value]="ingredientForm().quantityPerYield"
+              (valueChange)="updateIngredientField('quantityPerYield', $any($event))"
+            />
+          </div>
+          @if (ingredientError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="addingIngredient()" (click)="submitIngredient()">إضافة</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showIngredientForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+  }
+</ams-drawer>

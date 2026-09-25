@@ -1,0 +1,87 @@
+<ams-drawer [open]="returnId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    <ams-status-flow [steps]="['Draft', 'Confirmed']" [current]="d.status" />
+
+    <dl class="deflist">
+      <dt>المطبخ</dt>
+      <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
+    </dl>
+
+    <h3 class="sechead">البنود</h3>
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الصنف</th>
+          <th class="num">الكمية</th>
+          @if (d.status === 'Draft') {
+            <th></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of d.lines; track line.id) {
+          <tr>
+            <td>{{ productName(line.productId) }}</td>
+            <td class="num">{{ line.quantity }}</td>
+            @if (d.status === 'Draft') {
+              <td>
+                @if (permissions.has(KitchenPermissions.MaterialReturns.Create)) {
+                  <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === line.id" (click)="removeLine(line)">حذف</ams-button>
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="3" class="empty">لا توجد بنود بعد.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MaterialReturns.Create)) {
+      @if (!showLineForm()) {
+        <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
+      } @else {
+        <div class="line-form">
+          <div class="formgrid">
+            <ams-field
+              label="الصنف والدفعة (من رصيد المطبخ)"
+              kind="select"
+              [options]="stockRowOptions()"
+              [value]="lineForm().stockRowKey"
+              (valueChange)="updateLineField('stockRowKey', $any($event) ?? '')"
+            />
+            <ams-field label="الكمية" kind="number" [value]="lineForm().quantity" (valueChange)="updateLineField('quantity', $any($event))" />
+          </div>
+          @if (stockRowOptions().length === 0) {
+            <p class="hint">لا يوجد رصيد بهذا المطبخ لإرجاعه.</p>
+          }
+          @if (lineError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="addingLine()" (click)="submitLine()">إضافة</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showLineForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+
+    @if (d.status === 'Draft') {
+      <div class="doc-actions">
+        @if (permissions.has(KitchenPermissions.MaterialReturns.Confirm)) {
+          <ams-button variant="primary" [disabled]="confirming() || d.lines.length === 0" (click)="confirmReturn()">تأكيد المرتجع</ams-button>
+        }
+        @if (permissions.has(KitchenPermissions.MaterialReturns.Cancel)) {
+          <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelReturn()">إلغاء</ams-button>
+        }
+      </div>
+    }
+    @if (actionError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>

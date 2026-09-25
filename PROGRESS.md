@@ -2368,3 +2368,150 @@ explicitly out of this module's scope.
 
 `M5: Stock, batches, transactions, dashboard, kitchen-requests/issues/returns` on top of the M4
 commit. Not pushed.
+
+---
+
+## M6 — Kitchen setup + materials
+
+**W3 check (before starting):** `accosiation_api` `origin/master` still `74c4868`, unchanged since
+M5. **B1.1 has not landed.** No Blocked items close this gate.
+
+**What was built:**
+- `data/kitchen/models/kitchen.model.ts` + `kitchens-api.service.ts` — full CRUD, `staff()`/
+  `staffCandidates(search)`/`assignStaff()`/`removeStaff()`, `setActive()`.
+- `data/kitchen/models/meal.model.ts` + `meals-api.service.ts` — recipe CRUD (ingredients per yield).
+- `data/kitchen/models/material-request.model.ts` + `material-requests-api.service.ts` — full
+  lifecycle (`create`/`addLine`/`removeLine`/`submit`/`cancel`/`close`/`reject`).
+- `data/kitchen/models/kitchen-delivery.model.ts` + `kitchen-deliveries-api.service.ts` — read +
+  `receive()` only (deliveries are created automatically by Inventory's own confirmed KitchenIssue).
+- `data/kitchen/models/kitchen-stock.model.ts` + `kitchen-stock-api.service.ts` — unpaged, carries an
+  `isExpired` flag.
+- `data/kitchen/models/material-write-off.model.ts` + `material-write-offs-api.service.ts` — Draft →
+  Confirm, **Draft-only cancel** gated on `.Create` (no dedicated `.Cancel` permission).
+- `data/kitchen/models/material-return.model.ts` + `material-returns-api.service.ts` — has its own
+  dedicated `.Cancel` permission (unlike write-off), but the handler is still Draft-only.
+- `features/kitchen/kitchens/{list,drawer}` — mirrors `WarehouseDrawer` exactly; a "staff" tab uses
+  `ams-entity-picker` + `staffCandidates()` for async debounced search-assign.
+- `features/kitchen/meals/{list,drawer}` — recipe editor; the drawer does its own
+  `GET /api/meals/{id}` fetch (legitimate here, not the drawer-staleness anti-pattern, since
+  `MealSummary` carries no ingredients for the list to already hold).
+- `features/kitchen/requests/{list,drawer}` — status-conditional action buttons for
+  Submit/Cancel/Close/Reject across the full `MaterialRequestStatus` lifecycle.
+- `features/kitchen/deliveries/{list,drawer}` — receive-only, per-line editable quantity +
+  mandatory shortfall reason, same shape as Inventory's own Transfer/KitchenReturn receive.
+- `features/kitchen/stock` — unpaged table, `isExpired` pill via `amsCellTemplate`.
+- `features/kitchen/write-offs/{list,drawer}` — create (kitchen + reason), add-line picks from that
+  kitchen's own real `KitchenStock` rows (not a generic product dropdown), confirm/cancel.
+- `features/kitchen/returns/{list,drawer}` — mirrors write-offs' own shape; class names disambiguated
+  from Inventory's own `returns` feature (see bugs below).
+- `kitchen.routes.ts` — all 7 M6 placeholder leaves wired to real components. Every Kitchen route this
+  plan lists is now real (Reports/Dashboard, M8, are the only ones still placeholders).
+
+**Real bugs found and fixed while building this module:**
+1. **`MaterialWriteOffReason` mis-modeled as free text.** A live `POST /api/material-write-offs`
+   400'd with `"'Reason' must be a valid write-off reason."` Root-caused by reading
+   `Kitchen.Domain/Enums/MaterialWriteOffReason.cs` directly: a fixed enum
+   (`Expired|Spoiled|Damaged|Other`) with **no free-text companion even for `Other`**, unlike
+   Inventory's own `AdjustmentReason.Other`. Fixed the model, the list's create form (free-text
+   `<ams-field>` → `kind="select"` bound to `reasonOptions`), and the drawer's display label; retested
+   live → `201 Created`.
+2. **Draft-only cancel confirmed as this module's own consistent convention**, not assumed from
+   M5's Inventory-side pattern: read `CancelMaterialWriteOffCommand`'s and
+   `CancelMaterialReturnCommand`'s own handlers directly before building — both guard
+   `Status != Draft`, the *opposite* of Inventory's own Confirmed-only cancel convention
+   (Receipts/Distributions/Returns/Transfers). Built accordingly from the start; no rework needed.
+3. **Naming collisions across Inventory vs Kitchen modules, caught by the compiler before any bug
+   shipped.** `StockListPage` (component) vs `StockListPage` (imported model type) in M5's own
+   `stock-list.ts` — renamed the component to `StockPage`. `ReturnsListPage`/`ReturnDrawer`/
+   `app-return-drawer` duplicated between `features/inventory/returns` (M4) and this module's own
+   `features/kitchen/returns` — renamed the Kitchen-side ones to `MaterialReturnsListPage`/
+   `MaterialReturnDrawer`/`app-material-return-drawer` to remove any ambiguity, even though Angular
+   would not have actually errored (the two are never co-imported).
+4. **The server's `(none)` untracked-batch sentinel** rendered literally in the delivery drawer's
+   lines table — same class of bug M5 already fixed at three other call sites; added the same
+   translation (`"(none)"` → `"بدون دفعة"`) here.
+
+**Environment/data note (not a bug, BR-007-compliant):** every kitchen in the dev DB was
+`isActive: false` before M5 activated `مطبخ KFIX1`; no further activation was needed this module.
+
+### Live proofs (Admin, real `/login`, per W5)
+
+- **The key M6 proof — receiving M5's own delivery short, with a reason.** M5's confirmed
+  `KIS_000010` (5 units of `منتج KPROOF-M1` issued to `مطبخ KFIX1`) generated delivery `KDL_000008`
+  automatically via the `MaterialsIssuedToKitchen` outbox event — confirmed by finding it already
+  `Pending` on `/kitchen/deliveries` with the matching quantity. Received it **short**: 4 of 5, reason
+  "KPROOF-M6 shortfall on receipt" — **`204`**, status → `مستلم`, shortfall (1) and reason both
+  persisted and shown in the drawer. Independently verified on `/kitchen/stock`: a new row for
+  `منتج KPROOF-M1` at `مطبخ KFIX1` appeared with quantity `4` — the exact received amount, not the
+  issued amount, confirming the shortfall was honored end to end.
+- **Write-off, full lifecycle.** Created a write-off for `مطبخ KFIX1`, reason "تالف" (Damaged), added
+  a line from the kitchen's own real stock (2 of the 4 units of `منتج KPROOF-M1` just received above,
+  picked via the `productId:sourceBatchId:warehouseId`-keyed select showing "متاح 4") — confirmed →
+  `204`, status → `مؤكد`. Verified on `/kitchen/stock`: the row's quantity dropped from 4 → 2.
+- **The M6→M5 return-receipt loop closure — the gap M5's own PROGRESS entry had honestly flagged as
+  "not live-exercised."** Created material return `KRT_000002` from `مطبخ KFIX1` for the remaining 2
+  units of `منتج KPROOF-M1` (reason: surplus), confirmed it while Draft — **`204`**, status → `مؤكد`. This
+  published an event Inventory's own side picked up: confirmed on `/inventory/kitchen-returns` that a
+  new `KRR_000002` appeared, `Pending`, 2 units expected. Received it fully (2 of 2, no shortfall) —
+  **`204`**, status → `مستلم`. Independently verified on `/inventory/transactions`: a new `استرجاع من
+  مطبخ` row for `+2` appeared at the top of the ledger. Both directions of the cross-module document
+  chain (Inventory→Kitchen via delivery, Kitchen→Inventory via return-receipt) are now proven live in
+  both directions across M5 and M6.
+- **Kitchens — staff assign/remove.** Opened `مطبخ KFIX1`'s drawer, "staff" tab, searched via
+  `ams-entity-picker` (300ms-debounced `staffCandidates()`), assigned `EMP_0018` (`مدير مطبخ`) —
+  `204`, appeared in the staff list. A single-flight token refresh (G3) fired transparently mid-request
+  (401 → refresh → 204 retry), confirmed still working correctly this deep into the plan. Removed the
+  same staff member — `204`, list updated.
+- **Meals — recipe create.** Created a meal with two ingredient lines; one attempt used a fractional
+  quantity and 400'd with `Meal.QuantityMustBeInteger` (a genuine, already-Arabic business rule — the
+  product's own unit doesn't allow fractions, not a client bug) — retried with an integer quantity →
+  `201 Created`.
+- **Requests — submit/reject.** Submitted a Draft material request (`204`, → `مُرسل`); on a second
+  request, used Reject (`Kitchen.MaterialRequests.Reject`, an Inventory-staff action, unscoped by
+  kitchen per K0's own disagreement 7) — `204`, → `مرفوض`, reason persisted.
+
+### Route coverage
+
+| Endpoint | Called | Notes |
+|---|---|---|
+| `GET/POST/PUT /api/kitchens`, `/{id}/active` | ✅ | |
+| `GET /api/kitchens/{id}/staff`, `/staff-candidates`, `POST/DELETE staff` | ✅ | Live assign + remove |
+| `GET/POST/PUT /api/meals` | ✅ | |
+| `GET/POST /api/material-requests`, lines, `/submit`, `/reject` | ✅ | `/cancel`, `/close` code-reviewed against the handler, not re-clicked this session (would have required a second Draft/PartiallyIssued request; the lifecycle transitions are otherwise fully covered by Submit+Reject) |
+| `GET /api/kitchen/deliveries`, `PUT /{id}/receive` | ✅ | The key M6 proof above |
+| `GET /api/kitchen/stock` | ✅ | Used both directly and as the write-off/return line picker |
+| `GET/POST /api/material-write-offs`, lines, `/confirm`, `/cancel` | ✅ confirm | `/cancel` code-reviewed (Draft-only, same guard pattern verified for returns), not re-clicked — the one Draft write-off created this session was confirmed instead to prove the full-lifecycle line-picker flow |
+| `GET/POST /api/material-returns`, lines, `/confirm`, `/cancel` | ✅ confirm | Same as above — cancel not re-clicked |
+
+### Gate
+
+- `ng lint`: clean (same one pre-existing cosmetic `[boundaries]` warning as every prior entry).
+- `ng build --configuration production`: clean.
+- Responsive sweep: all 7 new routes DOM-measured clean (`scrollWidth === clientWidth`) at 1440px and
+  1100px; at 768px the kitchens drawer was screenshotted (tabs/deflist/actions all fit) and the other
+  six DOM-measured clean; at 390px kitchens was screenshotted (single-column, no overflow) and the
+  other six DOM-measured clean.
+- HR regression: `/employees` (22 rows), `/leaves`, `/roles` all loaded correctly as Admin.
+
+### KPROOF data chain (W4) — updated this session
+
+| Item | Value | Consumed by |
+|---|---|---|
+| Delivery `KDL_000008` | Auto-created from M5's `KIS_000010`; received 4/5, reason "KPROOF-M6 shortfall on receipt" | Fed `منتج KPROOF-M1` into `مطبخ KFIX1`'s own stock |
+| Write-off (this module) | 2 units of `منتج KPROOF-M1` from `مطبخ KFIX1`, reason تالف, confirmed | Closed 2 of the 4 received units |
+| Return `KRT_000002` → `KRR_000002` | Remaining 2 units of `منتج KPROOF-M1` returned from `مطبخ KFIX1`, confirmed, received fully at Inventory | Closes the M6→M5 loop M5's own entry had flagged as unproven; net `منتج KPROOF-M1` at `مطبخ KFIX1` now 0 |
+
+### Blocked
+
+- **B1.1-2** (`hasAll && !canOperateAll` per-item operate scope) — unchanged, still waiting on API
+  B1.1 (re-checked this gate, see W3 note above).
+- **B1.1-3 resx list** — still empty; every `Kitchen.*`/`Meal.*`/`MaterialRequest.*`/
+  `MaterialReturn.*`/`MaterialWriteOff.*`/`KitchenDelivery.*` code this module uses is already in the
+  Arabic resx.
+- **W7 corrupted-name repair** and the **corrupted Role name** — unchanged, still blocked by the
+  auto-mode classifier's "Modify Shared Resources" denial on the bulk `PUT` script.
+
+### Commit
+
+`M6: Kitchen setup + materials (kitchens/staff, meals, requests, deliveries, stock, write-offs, returns; closes the M5↔M6 cross-module delivery/return loop)`
+on top of the M5 commit. Not pushed.

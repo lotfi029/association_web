@@ -1,0 +1,54 @@
+.drawer-loading {
+  padding: var(--s6) 0;
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+
+.deflist {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: var(--s3) var(--s4);
+  font-size: 14px;
+  margin: var(--s4) 0;
+
+  dt {
+    color: var(--text-2);
+    font-size: 13px;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 500;
+  }
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.waste-form {
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border);
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.inline-error {
+  margin: var(--s3) 0 0;
+  font-size: 13px;
+  color: var(--danger);
+}

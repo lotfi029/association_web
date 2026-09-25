@@ -1,0 +1,55 @@
+<ams-drawer [open]="batchId() !== null" [title]="referenceStore.meals().get(detail.value()?.mealId ?? '')?.nameAr ?? ''" [tabs]="[]" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    <div class="status-row">
+      <ams-use-by [useBy]="d.useByUtc" />
+      @if (d.isExpired) {
+        <ams-pill variant="danger">منتهية</ams-pill>
+      }
+    </div>
+
+    <dl class="deflist">
+      <dt>المطبخ</dt>
+      <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
+      <dt>أُنتِجت في</dt>
+      <dd>{{ formatInstantCairo(d.producedAtUtc) }}</dd>
+      <dt>صالحة حتى</dt>
+      <dd>{{ formatInstantCairo(d.useByUtc) }}</dd>
+      <dt>الكمية المُنتَجة</dt>
+      <dd>{{ number(d.producedQty) }}</dd>
+      <dt>المتبقي</dt>
+      <dd>{{ number(d.remainingQty) }}</dd>
+      <dt>تكلفة الحصة</dt>
+      <dd>{{ money(d.unitCost) }}@if (d.isPartiallyValued) { <span class="hint">(مُقيَّمة جزئيًا)</span> }</dd>
+    </dl>
+
+    @if (permissions.has(KitchenPermissions.MealWaste.Create) && canWaste()) {
+      @if (!showWasteForm()) {
+        <ams-button variant="secondary" size="sm" (click)="openWasteForm()">تسجيل هدر</ams-button>
+      } @else {
+        <div class="waste-form">
+          <div class="formgrid">
+            <ams-field
+              label="الكمية (حصص كاملة)"
+              kind="number"
+              [value]="wasteForm().quantity"
+              (valueChange)="updateWasteField('quantity', $any($event))"
+            />
+            <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="wasteForm().reason" (valueChange)="updateWasteField('reason', $any($event) ?? 'Leftover')" />
+            <ams-field label="ملاحظات" [value]="wasteForm().notes" (valueChange)="updateWasteField('notes', $any($event))" />
+          </div>
+          @if (wasteError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="submittingWaste()" (click)="submitWaste()">تسجيل</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showWasteForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    } @else if (!canWaste()) {
+      <p class="hint">لا توجد كمية متبقية قابلة للتسجيل كهدر.</p>
+    }
+  }
+</ams-drawer>

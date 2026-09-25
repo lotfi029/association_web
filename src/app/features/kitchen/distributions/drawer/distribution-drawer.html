@@ -1,0 +1,109 @@
+<ams-drawer [open]="distributionId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    <ams-status-flow [steps]="['Draft', 'Confirmed']" [current]="d.status" />
+
+    <dl class="deflist">
+      <dt>المطبخ</dt>
+      <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
+      <dt>التاريخ</dt>
+      <dd>{{ d.date }}</dd>
+      <dt>النوع</dt>
+      <dd>{{ distributionModeLabel(d.mode) }}</dd>
+      @if (d.mode === 'Bulk') {
+        <dt>ملاحظة المستلم</dt>
+        <dd>{{ d.recipientNote || '—' }}</dd>
+      }
+    </dl>
+
+    <h3 class="sechead">البنود</h3>
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الوجبة</th>
+          @if (d.mode === 'Beneficiaries') {
+            <th>المستفيد</th>
+          }
+          <th class="num">الكمية</th>
+          @if (d.status === 'Draft') {
+            <th></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of d.lines; track line.id) {
+          <tr>
+            <td>{{ mealName(line.mealId) }}</td>
+            @if (d.mode === 'Beneficiaries') {
+              <td>{{ beneficiaryName(line.beneficiaryId) }}</td>
+            }
+            <td class="num">{{ line.qty }}</td>
+            @if (d.status === 'Draft') {
+              <td>
+                @if (permissions.has(KitchenPermissions.MealDistributions.Create)) {
+                  <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === line.id" (click)="removeLine(line)">حذف</ams-button>
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td [attr.colspan]="d.mode === 'Beneficiaries' ? 4 : 3" class="empty">لا توجد بنود بعد.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (d.status === 'Confirmed') {
+      <p class="hint">تفاصيل تخصيص الدُفعات (FEFO) غير متاحة من الخادم لهذا التوزيع — البنود أعلاه تعكس الكميات المطلوبة فقط.</p>
+    }
+
+    @if (d.status === 'Draft' && permissions.has(KitchenPermissions.MealDistributions.Create)) {
+      @if (!showLineForm()) {
+        <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
+      } @else {
+        <div class="line-form">
+          <div class="formgrid">
+            <ams-field label="الوجبة" kind="select" [options]="mealOptions()" [value]="lineForm().mealId" (valueChange)="updateLineField('mealId', $any($event) ?? '')" />
+            <ams-field label="الكمية" kind="number" [value]="lineForm().qty" (valueChange)="updateLineField('qty', $any($event))" />
+            @if (d.mode === 'Beneficiaries') {
+              <ams-entity-picker
+                label="المستفيد"
+                hint="ابحث بالاسم أو الرقم"
+                [options]="beneficiaryOptions()"
+                [loading]="beneficiarySearching()"
+                [value]="lineForm().beneficiaryId"
+                [selectedLabel]="beneficiaryLabel()"
+                (valueChange)="onBeneficiaryPicked($any($event))"
+                (cleared)="onBeneficiaryPicked(null)"
+                (searchChanged)="onBeneficiarySearch($event)"
+              />
+            }
+          </div>
+          @if (lineError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="addingLine()" (click)="submitLine()">إضافة</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="showLineForm.set(false)">إلغاء</ams-button>
+          </div>
+        </div>
+      }
+    }
+
+    @if (d.status === 'Draft') {
+      <div class="doc-actions">
+        @if (permissions.has(KitchenPermissions.MealDistributions.Confirm)) {
+          <ams-button variant="primary" [disabled]="confirming() || d.lines.length === 0" (click)="confirmDistribution()">تأكيد الصرف</ams-button>
+        }
+        @if (permissions.has(KitchenPermissions.MealDistributions.Cancel)) {
+          <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelDistribution()">إلغاء</ams-button>
+        }
+      </div>
+    }
+    @if (actionError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>

@@ -1,0 +1,205 @@
+<ams-drawer [open]="planId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    @switch (activeTabId()) {
+      @case ('plan') {
+        <div class="tab-plan">
+          <dl class="deflist">
+            <dt>المطبخ</dt>
+            <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
+            <dt>تاريخ الخطة</dt>
+            <dd>{{ formatDateOnly(d.planDate) }}</dd>
+            <dt>الحالة</dt>
+            <dd>{{ docStatusPill(d.status).label }}</dd>
+          </dl>
+
+          <h3 class="sechead">بنود الخطة</h3>
+          <table class="lines">
+            <thead>
+              <tr>
+                <th>الوجبة</th>
+                <th class="num">الحصص المخططة</th>
+                @if (d.status === 'Draft') {
+                  <th></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of d.lines; track line.id) {
+                <tr>
+                  <td>{{ mealName(line.mealId) }}</td>
+                  <td class="num">{{ line.plannedServings }}</td>
+                  @if (d.status === 'Draft') {
+                    <td>
+                      @if (permissions.has(KitchenPermissions.Plans.Update)) {
+                        <ams-button variant="ghost" size="sm" [disabled]="removingLineId() === line.id" (click)="removeLine(line.id)">حذف</ams-button>
+                      }
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3" class="empty">لا توجد بنود بعد.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          @if (d.status === 'Draft' && permissions.has(KitchenPermissions.Plans.Update)) {
+            @if (!showLineForm()) {
+              <ams-button variant="secondary" size="sm" (click)="openLineForm()">+ إضافة سطر</ams-button>
+            } @else {
+              <div class="line-form">
+                <div class="formgrid">
+                  <ams-field
+                    label="الوجبة"
+                    kind="select"
+                    [options]="mealOptions()"
+                    [value]="lineForm().mealId"
+                    (valueChange)="updateLineField('mealId', $any($event) ?? '')"
+                  />
+                  <ams-field
+                    label="الحصص المخططة"
+                    kind="number"
+                    [value]="lineForm().plannedServings"
+                    (valueChange)="updateLineField('plannedServings', $any($event))"
+                  />
+                </div>
+                @if (lineError(); as msg) {
+                  <p class="inline-error">{{ msg }}</p>
+                }
+                <div class="form-actions">
+                  <ams-button variant="primary" size="sm" [disabled]="addingLine()" (click)="submitLine()">إضافة</ams-button>
+                  <ams-button variant="ghost" size="sm" (click)="showLineForm.set(false)">إلغاء</ams-button>
+                </div>
+              </div>
+            }
+          }
+
+          <div class="doc-actions">
+            @if (d.status === 'Draft' && permissions.has(KitchenPermissions.Plans.Approve)) {
+              <ams-button variant="primary" [disabled]="approving() || d.lines.length === 0" (click)="approvePlan()">اعتماد</ams-button>
+            }
+            @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve)) {
+              <ams-button variant="secondary" [disabled]="closing()" (click)="closePlan()">إغلاق الخطة</ams-button>
+            }
+          </div>
+          @if (actionError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+        </div>
+      }
+
+      @case ('requirements') {
+        <div class="tab-requirements">
+          <p class="hint">الاحتياج محسوب من وصفات بنود الخطة، ويُقارَن برصيد المطبخ الحالي — متاح مهما كانت حالة الخطة.</p>
+          @if (requirements.isLoading()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else {
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>الصنف</th>
+                  <th class="num">المطلوب</th>
+                  <th class="num">المتاح</th>
+                  <th class="num">النقص</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of requirements.value() ?? []; track item.productId) {
+                  <tr [class.short]="item.shortfallQty > 0">
+                    <td>{{ productName(item.productId) }}</td>
+                    <td class="num">{{ number(item.requiredQty) }}</td>
+                    <td class="num">{{ number(item.availableQty) }}</td>
+                    <td class="num">{{ item.shortfallQty > 0 ? number(item.shortfallQty) : '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4" class="empty">لا يوجد احتياج (لا توجد بنود بعد).</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve)) {
+            <div class="doc-actions">
+              @if (hasLiveRequest()) {
+                <p class="hint hint--warn">يوجد طلب نقص مفتوح بالفعل لهذه الخطة — راجع تبويب "المخرجات".</p>
+              } @else {
+                <ams-button variant="primary" size="sm" [disabled]="generatingRequest()" (click)="generateShortageRequest()">إنشاء طلب نقص</ams-button>
+              }
+            </div>
+            @if (generateError(); as msg) {
+              <p class="inline-error">{{ msg }}</p>
+            }
+          }
+        </div>
+      }
+
+      @case ('outputs') {
+        <div class="tab-outputs">
+          @if (outputsLoading()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else {
+            <h3 class="sechead">طلبات النقص المُولَّدة</h3>
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>الرقم</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of outputRequests(); track r.id) {
+                  <tr class="clickable" (click)="openRequest(r.id)">
+                    <td>{{ r.number }}</td>
+                    <td>{{ docStatusPill(r.status).label }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="2" class="empty">لا توجد طلبات نقص لهذه الخطة.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+
+            <h3 class="sechead">أوامر الإنتاج المُولَّدة</h3>
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>الرقم</th>
+                  <th>الوجبة</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (o of outputOrders(); track o.id) {
+                  <tr class="clickable" (click)="openOrder(o.id)">
+                    <td>{{ o.number }}</td>
+                    <td>{{ mealName(o.mealId) }}</td>
+                    <td>{{ docStatusPill(o.status).label }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="3" class="empty">لا توجد أوامر إنتاج لهذه الخطة.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+
+            @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve)) {
+              <div class="doc-actions">
+                <ams-button variant="secondary" size="sm" [disabled]="generatingOrders()" (click)="generateOrders()">إنشاء أوامر الإنتاج</ams-button>
+              </div>
+              @if (generateError(); as msg) {
+                <p class="inline-error">{{ msg }}</p>
+              }
+            }
+          }
+        </div>
+      }
+    }
+  }
+</ams-drawer>

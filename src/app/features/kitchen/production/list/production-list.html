@@ -1,0 +1,58 @@
+<div class="pagehead">
+  <div>
+    <h1>أوامر الإنتاج</h1>
+    <p>إنتاج وجبة من الوصفة — تُخصم المواد الخام من رصيد المطبخ عند "إنتاج"، وتُنشأ دفعة وجبات جاهزة.</p>
+  </div>
+  @if (permissions.has(KitchenPermissions.Production.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
+        {{ showCreateForm() ? 'إغلاق' : 'أمر إنتاج جديد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="أمر إنتاج جديد">
+    <div class="formgrid">
+      <ams-field
+        label="المطبخ"
+        kind="select"
+        [options]="kitchenOptions()"
+        [value]="createForm().kitchenId"
+        (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
+      />
+      <ams-field
+        label="الوجبة"
+        kind="select"
+        [options]="mealOptions()"
+        [value]="createForm().mealId"
+        (valueChange)="updateCreateField('mealId', $any($event) ?? '')"
+      />
+      <ams-field label="عدد الحصص" kind="number" [value]="createForm().servings" (valueChange)="updateCreateField('servings', $any($event))" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  @if (orders.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد أوامر إنتاج." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-production-drawer [orderId]="drawer.id()" (closed)="drawer.close()" (saved)="onOrderSaved()" />

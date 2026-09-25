@@ -1,0 +1,61 @@
+import { httpResource } from '@angular/common/http';
+import { Component, computed, effect, inject } from '@angular/core';
+import { number } from '@core/format/format';
+import type { MealWasteSummary } from '@data/kitchen/models/meal-waste.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { mealWasteReasonLabel } from '../../meal-batches/drawer/meal-batch-drawer';
+import { AmsCard } from '@ui/card/card';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsTable, TableColumn } from '@ui/table/table';
+
+const SYSTEM_ACTOR_LABEL = 'آلي (النظام)';
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'number', label: 'الرقم' },
+  { key: 'kitchen', label: 'المطبخ' },
+  { key: 'quantity', label: 'الكمية' },
+  { key: 'reason', label: 'السبب' },
+  { key: 'employee', label: 'بواسطة' },
+];
+
+/** M7 — `/kitchen/waste` (K8). Read-only; the actual waste form lives in the meal-batch drawer,
+ * scoped to one batch's own remaining quantity. A null `employeeId` is the automatic
+ * `MealExpiryWriteOffJob` (D-KIT-16) — the only system-authored path, shown as "آلي (النظام)". */
+@Component({
+  selector: 'app-waste-list-page',
+  imports: [AmsCard, AmsEmpty, AmsTable],
+  templateUrl: './waste-list.html',
+  styleUrl: './waste-list.scss',
+})
+export class WasteListPage {
+  protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly columns = COLUMNS;
+
+  protected readonly waste = httpResource<readonly MealWasteSummary[]>(() => '/api/meal-waste');
+  protected readonly items = computed(() => this.waste.value() ?? []);
+
+  constructor() {
+    effect(() => {
+      const ids = [...new Set(this.items().map((i) => i.employeeId).filter((id): id is string => id !== null))];
+      if (ids.length > 0) this.referenceStore.resolveEmployeeNames(ids);
+    });
+  }
+
+  protected readonly rowId = (row: MealWasteSummary) => row.id;
+  protected readonly cellText = (row: MealWasteSummary, key: string): string => {
+    switch (key) {
+      case 'number':
+        return row.number;
+      case 'kitchen':
+        return this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—';
+      case 'quantity':
+        return number(row.quantity);
+      case 'reason':
+        return mealWasteReasonLabel(row.reason);
+      case 'employee':
+        return row.employeeId ? (this.referenceStore.employeeNames().get(row.employeeId)?.fullNameAr ?? '—') : SYSTEM_ACTOR_LABEL;
+      default:
+        return '';
+    }
+  };
+}

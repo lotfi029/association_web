@@ -1,0 +1,296 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { KitchenPermissions } from '@core/permissions/permissions';
+import { formatDateOnly } from '@core/date/date';
+import { number } from '@core/format/format';
+import { MaterialRequestsApiService } from '@data/kitchen/material-requests-api.service';
+import type { MaterialRequestStatus } from '@data/kitchen/models/material-request.model';
+import { ProductionOrdersApiService } from '@data/kitchen/production-orders-api.service';
+import { ProductionPlansApiService } from '@data/kitchen/production-plans-api.service';
+import type { ProductionPlanDetail, ProductionPlanRequirementItem } from '@data/kitchen/models/production-plan.model';
+import type { ProductionOrderSummary } from '@data/kitchen/models/production-order.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { docStatusPill } from '@ui/status-flow/status-flow';
+
+const TABS: readonly DrawerTab[] = [
+  { id: 'plan', label: 'الخطة' },
+  { id: 'requirements', label: 'الاحتياج' },
+  { id: 'outputs', label: 'المخرجات' },
+];
+
+/** Requests a live generated request may be in — mirrors `GenerateShortageRequestHandler`'s own
+ * `hasLiveRequest` check (`Draft`/`Submitted`/`PartiallyIssued`). */
+const LIVE_REQUEST_STATUSES: readonly MaterialRequestStatus[] = ['Draft', 'Submitted', 'PartiallyIssued'];
+
+interface LineFormModel {
+  mealId: string;
+  plannedServings: number | null;
+}
+
+interface OutputRequestRow {
+  readonly id: string;
+  readonly number: string;
+  readonly status: MaterialRequestStatus;
+}
+
+interface OutputOrderRow {
+  readonly id: string;
+  readonly number: string;
+  readonly mealId: string;
+  readonly status: string;
+}
+
+/** M7 — the production-plan drawer (K9), 3 tabs. "requirements" is viewable in any status
+ * (D-KIT-21); "outputs" resolves generated requests/orders client-side, since neither
+ * `GetMaterialRequestsQuery` nor `GetProductionOrdersQuery` takes a plan filter — this drawer
+ * fetches every request/order for the plan's own kitchen and keeps only the ones whose
+ * `sourcePlanId`/`planLineId` match this plan, an N+1 the cross-cutting rule accepts rather than
+ * asking for a new endpoint. That same resolved set also backs the "requirements" tab's
+ * live-request note (`GenerateShortageRequestHandler`'s own idempotency check, mirrored
+ * client-side so the button can be replaced by a note before the user clicks it). */
+@Component({
+  selector: 'app-plan-drawer',
+  imports: [AmsButton, AmsDrawer, AmsField],
+  templateUrl: './plan-drawer.html',
+  styleUrl: './plan-drawer.scss',
+})
+export class PlanDrawer {
+  private readonly api = inject(ProductionPlansApiService);
+  private readonly requestsApi = inject(MaterialRequestsApiService);
+  private readonly ordersApi = inject(ProductionOrdersApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly router = inject(Router);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly KitchenPermissions = KitchenPermissions;
+  protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly docStatusPill = docStatusPill;
+  protected readonly formatDateOnly = formatDateOnly;
+  protected readonly number = number;
+
+  readonly planId = input.required<string | null>();
+  readonly closed = output<void>();
+  readonly saved = output<void>();
+
+  protected readonly tabs = TABS;
+  protected readonly activeTabId = signal('plan');
+
+  protected readonly detail = httpResource<ProductionPlanDetail>(() => {
+    const id = this.planId();
+    return id ? `/api/production-plans/${id}` : undefined;
+  });
+
+  protected readonly requirements = httpResource<readonly ProductionPlanRequirementItem[]>(() => {
+    const id = this.planId();
+    return id ? `/api/production-plans/${id}/requirements` : undefined;
+  });
+
+  protected mealName(mealId: string): string {
+    return this.referenceStore.meals().get(mealId)?.nameAr ?? mealId;
+  }
+
+  protected productName(productId: string): string {
+    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+  }
+
+  // ─── plan tab: lines (Draft only) ────────────────────────────────────────────────────────
+  protected readonly showLineForm = signal(false);
+  protected readonly lineForm = signal<LineFormModel>({ mealId: '', plannedServings: null });
+  protected readonly addingLine = signal(false);
+  protected readonly lineError = signal<string | null>(null);
+  protected readonly removingLineId = signal<string | null>(null);
+
+  protected readonly mealOptions = computed<readonly FieldOption[]>(() =>
+    [...this.referenceStore.activeMeals().values()].map((m) => ({ value: m.id, label: m.nameAr })),
+  );
+
+  protected openLineForm(): void {
+    this.lineForm.set({ mealId: this.mealOptions()[0]?.value ?? '', plannedServings: null });
+    this.lineError.set(null);
+    this.showLineForm.set(true);
+  }
+
+  protected updateLineField<K extends keyof LineFormModel>(key: K, value: LineFormModel[K]): void {
+    this.lineForm.set({ ...this.lineForm(), [key]: value });
+  }
+
+  protected async submitLine(): Promise<void> {
+    const planId = this.planId();
+    const f = this.lineForm();
+    // Same cold-cache fallback as `distribution-drawer.ts`'s own `submitLine()` — see its comment.
+    const mealId = f.mealId || this.mealOptions()[0]?.value;
+    if (!planId || !mealId || !f.plannedServings || f.plannedServings <= 0) {
+      this.lineError.set('الوجبة وعدد الحصص المخطط حقلان مطلوبان.');
+      return;
+    }
+    this.addingLine.set(true);
+    this.lineError.set(null);
+    try {
+      await firstValueFrom(this.api.addLine(planId, { mealId, plannedServings: f.plannedServings }));
+      this.toast.show('تمت إضافة السطر.', 'success');
+      this.showLineForm.set(false);
+      this.detail.reload();
+      this.requirements.reload();
+    } catch (error: unknown) {
+      this.lineError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.addingLine.set(false);
+    }
+  }
+
+  protected async removeLine(lineId: string): Promise<void> {
+    this.removingLineId.set(lineId);
+    this.lineError.set(null);
+    try {
+      await firstValueFrom(this.api.removeLine(lineId));
+      this.toast.show('تم حذف السطر.', 'success');
+      this.detail.reload();
+      this.requirements.reload();
+    } catch (error: unknown) {
+      this.lineError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.removingLineId.set(null);
+    }
+  }
+
+  // ─── plan tab: approve / close ────────────────────────────────────────────────────────────
+  protected readonly approving = signal(false);
+  protected readonly closing = signal(false);
+  protected readonly actionError = signal<string | null>(null);
+
+  protected async approvePlan(): Promise<void> {
+    const id = this.planId();
+    if (!id) return;
+    this.approving.set(true);
+    this.actionError.set(null);
+    try {
+      await firstValueFrom(this.api.approve(id));
+      this.toast.show('تم اعتماد الخطة.', 'success');
+      this.detail.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.approving.set(false);
+    }
+  }
+
+  protected async closePlan(): Promise<void> {
+    const id = this.planId();
+    if (!id) return;
+    this.closing.set(true);
+    this.actionError.set(null);
+    try {
+      await firstValueFrom(this.api.close(id));
+      this.toast.show('تم إغلاق الخطة.', 'success');
+      this.detail.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.closing.set(false);
+    }
+  }
+
+  // ─── outputs: generated requests/orders, resolved client-side (see class doc) ───────────────
+  protected readonly outputsLoading = signal(false);
+  protected readonly outputRequests = signal<readonly OutputRequestRow[]>([]);
+  protected readonly outputOrders = signal<readonly OutputOrderRow[]>([]);
+  protected readonly hasLiveRequest = computed(() => this.outputRequests().some((r) => LIVE_REQUEST_STATUSES.includes(r.status)));
+
+  constructor() {
+    effect(() => {
+      const d = this.detail.value();
+      if (d) void this.loadOutputs(d);
+    });
+  }
+
+  private async loadOutputs(plan: ProductionPlanDetail): Promise<void> {
+    this.outputsLoading.set(true);
+    try {
+      const [requestSummaries, orderSummaries] = await Promise.all([
+        firstValueFrom(this.requestsApi.list(plan.kitchenId)),
+        firstValueFrom(this.ordersApi.list(plan.kitchenId)),
+      ]);
+
+      const requestDetails = await Promise.all(requestSummaries.map((r) => firstValueFrom(this.requestsApi.get(r.id))));
+      this.outputRequests.set(
+        requestDetails.filter((r) => r.sourcePlanId === plan.id).map((r) => ({ id: r.id, number: r.number, status: r.status })),
+      );
+
+      const lineIds = new Set(plan.lines.map((l) => l.id));
+      const orderDetails = await Promise.all(
+        (orderSummaries as readonly ProductionOrderSummary[]).map((o) => firstValueFrom(this.ordersApi.get(o.id))),
+      );
+      this.outputOrders.set(
+        orderDetails
+          .filter((o) => o.planLineId !== null && lineIds.has(o.planLineId))
+          .map((o) => ({ id: o.id, number: o.number, mealId: o.mealId, status: o.status })),
+      );
+    } finally {
+      this.outputsLoading.set(false);
+    }
+  }
+
+  protected openRequest(id: string): void {
+    void this.router.navigate(['/kitchen/requests'], { queryParams: { open: id } });
+  }
+
+  protected openOrder(id: string): void {
+    void this.router.navigate(['/kitchen/production'], { queryParams: { open: id } });
+  }
+
+  // ─── outputs: generate shortage request / generate orders (both Approved-only) ──────────────
+  protected readonly generatingRequest = signal(false);
+  protected readonly generatingOrders = signal(false);
+  protected readonly generateError = signal<string | null>(null);
+
+  protected async generateShortageRequest(): Promise<void> {
+    const id = this.planId();
+    if (!id) return;
+    this.generatingRequest.set(true);
+    this.generateError.set(null);
+    try {
+      const { id: requestId } = await firstValueFrom(this.api.generateShortageRequest(id));
+      this.toast.show('تم إنشاء طلب النقص.', 'success');
+      const d = this.detail.value();
+      if (d) void this.loadOutputs(d);
+      this.openRequest(requestId);
+    } catch (error: unknown) {
+      this.generateError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.generatingRequest.set(false);
+    }
+  }
+
+  protected async generateOrders(): Promise<void> {
+    const id = this.planId();
+    if (!id) return;
+    this.generatingOrders.set(true);
+    this.generateError.set(null);
+    try {
+      await firstValueFrom(this.api.generateOrders(id));
+      this.toast.show('تم إنشاء أوامر الإنتاج.', 'success');
+      const d = this.detail.value();
+      if (d) void this.loadOutputs(d);
+    } catch (error: unknown) {
+      this.generateError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.generatingOrders.set(false);
+    }
+  }
+
+  protected onClose(): void {
+    this.activeTabId.set('plan');
+    this.showLineForm.set(false);
+    this.closed.emit();
+  }
+}

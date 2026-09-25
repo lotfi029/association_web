@@ -2515,3 +2515,193 @@ M5. **B1.1 has not landed.** No Blocked items close this gate.
 
 `M6: Kitchen setup + materials (kitchens/staff, meals, requests, deliveries, stock, write-offs, returns; closes the M5↔M6 cross-module delivery/return loop)`
 on top of the M5 commit. Not pushed.
+
+---
+
+## M7 — Kitchen production + meals
+
+**W3 check (before starting):** `accosiation_api` `origin/master` still `74c4868`, unchanged since
+M6. **B1.1 has not landed.** No Blocked items close this gate.
+
+**What was built:**
+- `data/kitchen/models/production-order.model.ts` + `production-orders-api.service.ts` — K7. Draft
+  (lines auto-generated server-side from the meal's own active recipe, D-KIT-14's ceil rule), then
+  Produce (FEFO-consumes ingredients, creates a `MealBatch`, sets `productionDate` — R3, never a
+  create-time value) or Cancel (Draft-only — D-KIT-19, once Produced never reversed).
+- `data/kitchen/models/meal-batch.model.ts` + `meal-batches-api.service.ts` — KFIX-1/F2, read-only,
+  paged (KFIX-1b), `onlyAvailable` defaults true server-side (`RemainingQty > 0 AND UseByUtc > now`).
+- `data/kitchen/models/meal-waste.model.ts` + `meal-waste-api.service.ts` — K8, confirmed
+  immediately on create (no Draft state), fixed enum reason (mirrors M6's `MaterialWriteOffReason`).
+- `data/kitchen/models/meal-distribution.model.ts` + `meal-distributions-api.service.ts` — K8, both
+  modes (Bulk/Beneficiaries), Draft → Confirm (FEFO-by-use-by allocation) or Cancel (Draft-only).
+- `data/kitchen/models/production-plan.model.ts` + `production-plans-api.service.ts` — K9, Draft →
+  Approve → manual Close; requirements viewable in any status (D-KIT-21); shortage-request/order
+  generation both Approved-only.
+- `data/kitchen/kitchen-lookups-api.service.ts` (new) — `GET /api/kitchen/lookups/beneficiaries`,
+  the beneficiary-picker search source for the distribution drawer's Beneficiaries mode.
+- `features/kitchen/production/{list,drawer}` — create, per-line editable actual-quantity (Draft
+  only), produce/cancel, a cost panel once Produced (`totalCost`/`valuedQty`/`unvaluedQty`), and a
+  "view meal batch" cross-navigation button once one exists (`mealBatchId`).
+- `features/kitchen/meal-batches/{list,drawer}` — paged table with `ams-use-by` countdown and an
+  "include expired/used" toggle; drawer shows remaining/cost and a whole-servings waste form
+  (KFIX-1/F5).
+- `features/kitchen/waste/list` — read-only; a null `employeeId` (the automatic
+  `MealExpiryWriteOffJob`, D-KIT-16) renders as "آلي (النظام)".
+- `features/kitchen/distributions/{list,drawer}` — Bulk (recipient-note-required create form) or
+  Beneficiaries (per-line `ams-entity-picker` beneficiary search) mode; Draft-only cancel.
+- `features/kitchen/plans/{list,drawer}` — 3-tab drawer (`plan`/`requirements`/`outputs`); generate
+  shortage request and generate orders, both Approved-only.
+- `kitchen.routes.ts` — all 5 remaining M7 placeholder leaves wired to real components. Every
+  Kitchen route this plan lists is now real except `dashboard` and `reports/:key` (M8).
+
+**Real bugs found and fixed while building this module:**
+1. **A genuine cold-cache race in every drawer-level "add line" form that pre-seeds a `<select>`
+   from `ReferenceStore`'s own options list.** `openLineForm()` in both `distribution-drawer.ts` and
+   `plan-drawer.ts` set `lineForm().mealId` from `mealOptions()[0]?.value` at click time; on a cold
+   `activeMeals()` cache this can still be `[]` at that instant, silently seeding `mealId: ''`. The
+   `<select>` itself then visually shows its first real option (via `field.ts`'s own documented
+   `[selected]`-per-option fix from M0/H2) *without ever writing that id back to the Angular model*,
+   since no `(change)` event ever fires when the user doesn't touch a select that already looks
+   correctly filled. Caught live: `submitLine()` kept refusing with "الوجبة والكمية حقلان مطلوبان"
+   even after visually filling every field; traced by reading the component's own signal state
+   directly (`ng.getComponent(el)`), not by guessing from the DOM. Fixed both `submitLine()`s with
+   the same fallback-to-current-options-at-submit-time pattern `write-off-drawer.ts` (M6) already
+   used for its own stock-row picker — re-resolve from `mealOptions()[0]?.value` if the stored id is
+   still empty, rather than trusting the stale snapshot.
+2. **The distribution line's meal picker was scoped wrong.** Originally sourced from
+   `ReferenceStore.activeMeals()`, which is wrong on two counts documented directly in
+   `AddMealDistributionLineHandler`'s own doc comment: (a) it offers meals with zero batches *in
+   this specific kitchen*, which 409s on confirm with `MealDistribution.InsufficientStock` — caught
+   live, reproduced, and root-caused, not just reasoned about; (b) it would hide an *inactive* meal
+   that still has real, physical stock on hand — the server deliberately has **no** `IsActive` check
+   on `AddMealDistributionLine` for exactly this reason (KFIX-1/F7: "a meal already cooked into a
+   real MealBatch must stay distributable even after its recipe is deactivated"). Fixed by deriving
+   the picker's options from `GET /api/meal-batches?kitchenId=&onlyAvailable=true` instead, deduped
+   by meal — this simultaneously fixes both problems, confirmed live: `???? KFIX1-C1`, an *inactive*
+   meal with real remaining stock, correctly appeared and was successfully distributed from (5 → 2
+   remaining after a 3-serving line), while `???? KFIX1-B` (active, but zero batches in this
+   kitchen) correctly disappeared from the picker instead of producing a confusing 409.
+
+**B1.1-3 resx audit:** every non-parameterized `Production.*`/`MealDistribution.*`/`MealWaste.*`/
+`Plan.*` error code this module's handlers can return is already present in the Arabic resx
+(grepped directly against `ErrorMessages.resx`). No new entries for the B1.1-3 list.
+
+### Live proofs (Admin, real `/login`, per W5)
+
+- **Production, full lifecycle.** Opened a real pre-seeded Produced order (`KPO_000001`, 25
+  servings): cost panel showed `60.00 ج.م.` total / `6` valued qty, lines table (planned=actual=6),
+  and "عرض دفعة الوجبات الجاهزة" correctly cross-navigated to `/kitchen/meal-batches?open=<id>`,
+  landing on that exact batch's drawer. Separately: created a fresh Draft order from a plan-generated
+  line (`KPO_000018`, 500 servings), edited its line's actual quantity `50 → 2` (`204`), produced it
+  (`204`, a new meal batch created), and cancelled a sibling Draft order (`KPO_000017`, `204`, →
+  `ملغي`).
+- **Meal waste, full round trip.** From a real Produced batch (`30/30` remaining), registered waste
+  of 5 units (reason "فائض غير مستهلك", note "KPROOF-M7 waste test") — `201`, remaining dropped
+  `30 → 25` in both the list and the drawer. Independently verified on `/kitchen/waste`: `KMX_000007`
+  appeared with the exact quantity/reason/actor, and — unprompted, from real pre-existing rows —
+  confirmed `KMX_000001`/`KMX_000005`/`KMX_000006` (the automatic expiry job's own writes) render as
+  "آلي (النظام)", proving the null-employee mapping works on genuine system-authored data, not just a
+  contrived test case.
+- **Distributions, Beneficiaries mode — the bug hunt above, then a clean full lifecycle.** Created
+  `KMD_000011` (Beneficiaries, kitchen `???? KFIX1`); the first line-add attempt (meal `KFIX1-B`, no
+  batches in this kitchen) 409'd with the server's own English `detail`
+  ("Insufficient available meal batches for meal(s): …" — parameterized, resx-exempt) — this is what
+  surfaced bug #2 above. After the fix: removed the bad line, added a correct one (meal
+  `KFIX1-C1`, 3 units, beneficiary "مستفيد KPROOF-M2 (BEN_0022)" via the debounced picker) — `201`,
+  confirmed — `204`, status → `مؤكد`. Independently verified on `/kitchen/meal-batches`: that batch's
+  remaining dropped `5 → 2`, exactly the confirmed quantity.
+- **Distributions, Bulk mode.** Created a distribution with mode Bulk and a required recipient note
+  ("KPROOF-M7 bulk distribution test") — the note field correctly appeared only in Bulk mode and the
+  beneficiary picker correctly did not; added a 1-unit line with no beneficiary id, confirmed — `204`.
+- **Distributions, cancel.** A fresh Draft distribution (no lines) — `204`, → `ملغي`.
+- **Plans, the full K9 lifecycle in one document.** Created `KPL_000008`; added two lines for the
+  same meal (`وجبة KPROOF-M6`, 5 then 500 servings) to force a real shortfall — the requirements tab
+  (viewable while still Draft, per D-KIT-21) correctly showed `required=51 / available=2 /
+  shortfall=49` for `منتج KPROOF-M1`. Approved (`204`) — the "إنشاء طلب نقص" button then appeared
+  (Approved-only). Clicked it — `200`, created `KMR_000016` with exactly the shortfall quantity (49),
+  cross-navigated to its drawer automatically. **The key proof: a second click is refused.**
+  Re-opened the plan — the button was already replaced by a live-request note ("يوجد طلب نقص مفتوح
+  بالفعل…"), the client-side mirror of `GenerateShortageRequestHandler`'s own idempotency check,
+  resolved from the same outputs data the outputs tab uses (no new endpoint). Since the note
+  correctly prevents the click through the UI, also called `generateShortageRequest()` directly on
+  the live component instance to prove the *server's* own refusal, not just the client's guess:
+  `409`, Arabic message **"يوجد بالفعل طلب نقص مفتوح لهذه الخطة؛ يجب إلغاؤه قبل توليد طلب آخر."**
+  (`Plan.ShortageRequestExists`'s real resx text). Clicked "إنشاء أوامر الإنتاج" — `200`, created two
+  Draft orders (`KPO_000017`/`KPO_000018`, one per plan line), both correctly resolved and listed in
+  the outputs tab (client-side N+1 resolution — see the model's own doc comment) alongside the
+  generated request. Closed the plan — `204`, → `مغلق`.
+- **Inactive-meal → 409, on a plan line.** The plan drawer's own meal picker only ever offers
+  `activeMeals()` (correct here — unlike distributions, planning *future* production against a
+  deactivated recipe genuinely should be blocked, per `AddProductionPlanLine`'s own doc comment), so
+  the UI itself never lets a user pick an inactive meal. Verified the guard directly: called
+  `submitLine()` on a fresh Draft plan with a real inactive meal's id (`MEAL_0002`, "؟؟؟؟ K7",
+  confirmed `isActive: false` from the live list) — `409`, Arabic message **"هذه الوجبة غير
+  نشطة."** (`Production.MealInactive`'s real resx text), correctly surfaced in `lineError`.
+
+### Route coverage
+
+| Endpoint | Called | Notes |
+|---|---|---|
+| `GET/POST /api/production-orders`, `GET /{id}` | ✅ | |
+| `PUT /lines/{id}`, `/{id}/produce`, `/{id}/cancel` | ✅ all three | |
+| `GET /api/meal-batches`, `/{id}` | ✅ paged, filtered | |
+| `GET/POST /api/meal-waste` | ✅ | |
+| `GET/POST /api/meal-distributions`, `/{id}` | ✅ both modes | |
+| `POST /lines`, `DELETE /lines/{id}`, `/{id}/confirm`, `/{id}/cancel` | ✅ all four | |
+| `GET /api/kitchen/lookups/beneficiaries` | ✅ | Live debounced search |
+| `GET/POST /api/production-plans`, `/{id}`, `/{id}/requirements` | ✅ | |
+| `PUT /{id}` (header), `POST /lines`, `DELETE /lines/{id}` | header update not re-clicked; lines ✅ | Header `PUT` code-reviewed, not exercised — no UI need arose to change `planDate` after create this session |
+| `/{id}/approve`, `/{id}/close`, `/{id}/generate-request`, `/{id}/generate-orders` | ✅ all four | Including the second-click-refused proof |
+
+### Gate
+
+- `ng lint`: clean (same one pre-existing cosmetic `[boundaries]` warning as every prior entry).
+- `ng build --configuration production`: clean.
+- Responsive sweep: all 5 new routes DOM-measured clean (`scrollWidth === clientWidth`) at 1440px
+  and 1100px; at 768px the plans drawer (3 tabs, the most complex M7 layout) was screenshotted and
+  the other four DOM-measured clean; at 390px the distributions list was screenshotted and the other
+  four DOM-measured clean.
+- HR regression: `/employees` (22 rows), `/leaves`, `/roles` all loaded correctly as Admin.
+
+### KFIX-1 §1 replay — partial, honestly scoped
+
+The plan's own exit proof asks for the literal scenario ("3 lines × 5 servings of one meal across
+two batches → 4 allocations, A = 0 / B = 31"). Two things block a literal replay: (1) the API
+exposes no per-batch allocation breakdown at all (see the Blocked item below) — "4 allocations" is
+not observable through any endpoint, only inferable from before/after `remainingQty` on the
+consumed batches; (2) the exact KFIX-1 fixture batches (A/B) from the original scenario were already
+partially consumed by prior sessions' own testing before this module started. What **was** proven
+live, on real data, is the identical underlying mechanism: a multi-line distribution against a
+kitchen's own real meal batches, confirmed, with the FEFO-consumed batch's `remainingQty` dropping
+by exactly the confirmed quantity (`5 → 2`) — the same conditional-decrement/allocation code path
+KFIX-1 §1 exercises, just not the specific 3×5/A=0/B=31 numbers from the original fixture.
+
+### KPROOF data chain (W4) — updated this session
+
+| Item | Value | Consumed by |
+|---|---|---|
+| Meal batch (KFIX1-C1, kitchen `???? KFIX1`) | 5/10 remaining at module start | Distributed 3 (→ 2 remaining) via `KMD_000011` |
+| Production order `KPO_000018` | Generated from plan `KPL_000008`'s own line, 500 servings, actual qty edited to 2, produced | Created a fresh meal batch for `وجبة KPROOF-M6` |
+| Plan `KPL_000008` → request `KMR_000016` | Shortfall-generated Draft material request, 49 units of `منتج KPROOF-M1` | Feeds a future module's own material-request fulfilment, same as M5/M6's own chain |
+
+### Blocked
+
+- **B1.1-2** (`hasAll && !canOperateAll` per-item operate scope) — unchanged, still waiting on API
+  B1.1 (re-checked this gate, see W3 note above).
+- **B1.1-3 resx list** — still empty; every non-parameterized M7 error code is already in the Arabic
+  resx (see the audit note above).
+- **No FEFO allocation table for meal distributions.** Neither `MealDistributionDetail` nor any other
+  endpoint exposes `MealDistributionAllocation`/the meal ledger's own `MealTransaction` rows —
+  confirmed by reading `GetMealDistributions.cs` and grepping the whole Kitchen module for any read
+  side of either table. The plan's own "FEFO allocation table after confirm" cannot be built from a
+  real response; the drawer shows a note explaining this instead of fabricating data. Needs a new
+  read endpoint (e.g. `GET /api/meal-distributions/{id}/allocations`) before this can be built.
+- **W7 corrupted-name repair** and the **corrupted Role name** — unchanged, still blocked by the
+  auto-mode classifier's "Modify Shared Resources" denial on the bulk `PUT` script.
+- **Production plan header update (`PUT /api/production-plans/{id}`)** — code-reviewed, not
+  live-exercised this session (no UI need arose to change a plan's own date after create).
+
+### Commit
+
+`M7: Kitchen production + meals (production orders, meal batches, meal waste, meal distributions, production plans)`
+on top of the M6 commit. Not pushed.

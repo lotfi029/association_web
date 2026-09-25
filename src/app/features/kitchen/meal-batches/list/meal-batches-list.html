@@ -1,0 +1,40 @@
+<div class="pagehead">
+  <div>
+    <h1>الوجبات الجاهزة</h1>
+    <p>دفعات الوجبات المُنتَجة وما تبقّى منها — تُخصَم عند صرف الوجبات أو الهدر.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  @if (batches.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <div amsTableToolbar class="filters">
+        <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event) ?? ''); onFilterChange()" />
+        <ams-field label="الوجبة" kind="select" [options]="mealOptions()" [value]="mealId()" (valueChange)="mealId.set($any($event) ?? ''); onFilterChange()" />
+        <label class="toggle">
+          <input type="checkbox" [checked]="includeUnavailable()" (change)="includeUnavailable.set(!includeUnavailable()); onFilterChange()" />
+          تضمين المنتهية/المستنفدة
+        </label>
+      </div>
+      <div amsTableEmpty>
+        <ams-empty message="لا توجد دفعات وجبات مطابقة." />
+      </div>
+      <ng-template amsCellTemplate="useBy" let-row>
+        <ams-use-by [useBy]="row.useByUtc" />
+      </ng-template>
+    </ams-table>
+    @if (totalCount() > pageSize) {
+      <div class="pagination">
+        <span>صفحة {{ page() + 1 }} من {{ pageCount() }} — {{ totalCount() }} صف</span>
+        <div class="pagination__actions">
+          <button type="button" class="page-btn" [disabled]="page() === 0" (click)="prevPage()">السابق</button>
+          <button type="button" class="page-btn" [disabled]="page() + 1 >= pageCount()" (click)="nextPage()">التالي</button>
+        </div>
+      </div>
+    }
+  }
+</ams-card>
+
+<app-meal-batch-drawer [batchId]="drawer.id()" (closed)="drawer.close()" (saved)="onBatchSaved()" />

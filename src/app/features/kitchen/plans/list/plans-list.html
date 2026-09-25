@@ -1,0 +1,51 @@
+<div class="pagehead">
+  <div>
+    <h1>خطط الإنتاج</h1>
+    <p>خطط ما ستُنتِجه من وجبات ليوم معيّن، احسب الاحتياج من المواد الخام، واصدر طلب نقص أو أوامر إنتاج.</p>
+  </div>
+  @if (permissions.has(KitchenPermissions.Plans.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
+        {{ showCreateForm() ? 'إغلاق' : 'خطة جديدة' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="خطة جديدة">
+    <div class="formgrid">
+      <ams-field
+        label="المطبخ"
+        kind="select"
+        [options]="kitchenOptions()"
+        [value]="createForm().kitchenId"
+        (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
+      />
+      <ams-field label="تاريخ الخطة" kind="date" [value]="createForm().planDate" (valueChange)="updateCreateField('planDate', $any($event))" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  @if (plans.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد خطط إنتاج." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-plan-drawer [planId]="drawer.id()" (closed)="drawer.close()" (saved)="onPlanSaved()" />

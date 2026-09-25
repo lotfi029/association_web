@@ -1,0 +1,99 @@
+<ams-drawer [open]="orderId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
+  @if (detail.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    <ams-status-flow [steps]="['Draft', 'Produced']" [current]="d.status" />
+
+    <dl class="deflist">
+      <dt>المطبخ</dt>
+      <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
+      <dt>الوجبة</dt>
+      <dd>{{ referenceStore.meals().get(d.mealId)?.nameAr ?? '—' }}</dd>
+      <dt>عدد الحصص</dt>
+      <dd>{{ d.servings }}</dd>
+      @if (d.productionDate) {
+        <dt>تاريخ الإنتاج</dt>
+        <dd>{{ formatDateOnly(d.productionDate) }}</dd>
+      }
+    </dl>
+
+    @if (d.status === 'Produced') {
+      <h3 class="sechead">التكلفة</h3>
+      <dl class="deflist">
+        <dt>إجمالي التكلفة</dt>
+        <dd>{{ money(d.totalCost) }}</dd>
+        <dt>كمية مُقيَّمة</dt>
+        <dd>{{ number(d.valuedQty) }}</dd>
+        @if (d.unvaluedQty > 0) {
+          <dt>كمية غير مُقيَّمة</dt>
+          <dd>{{ number(d.unvaluedQty) }} <span class="hint">(بلا تكلفة وحدة مسجَّلة)</span></dd>
+        }
+      </dl>
+      @if (d.mealBatchId) {
+        <ams-button variant="secondary" size="sm" (click)="openMealBatch(d.mealBatchId)">عرض دفعة الوجبات الجاهزة</ams-button>
+      }
+    }
+
+    <h3 class="sechead">البنود (مخطط ← فعلي)</h3>
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الصنف</th>
+          <th class="num">المخطط</th>
+          <th class="num">الفعلي</th>
+          @if (d.status === 'Draft') {
+            <th></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (line of d.lines; track line.id) {
+          <tr>
+            <td>{{ productName(line.productId) }}</td>
+            <td class="num">{{ number(line.plannedQty) }}</td>
+            <td class="num">
+              @if (editingLineId() === line.id) {
+                <ams-field kind="number" [value]="editingQty()" (valueChange)="editingQty.set($any($event))" />
+              } @else {
+                {{ number(line.actualQty) }}
+              }
+            </td>
+            @if (d.status === 'Draft') {
+              <td>
+                @if (permissions.has(KitchenPermissions.Production.Create)) {
+                  @if (editingLineId() === line.id) {
+                    <ams-button variant="primary" size="sm" [disabled]="savingLine()" (click)="saveLineQty()">حفظ</ams-button>
+                    <ams-button variant="ghost" size="sm" (click)="editingLineId.set(null)">إلغاء</ams-button>
+                  } @else {
+                    <ams-button variant="ghost" size="sm" (click)="startEditLine(line)">تعديل</ams-button>
+                  }
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="empty">لا توجد بنود.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (lineError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+
+    @if (d.status === 'Draft') {
+      <div class="doc-actions">
+        @if (permissions.has(KitchenPermissions.Production.Produce)) {
+          <ams-button variant="primary" [disabled]="producing() || d.lines.length === 0" (click)="produce()">إنتاج</ams-button>
+        }
+        @if (permissions.has(KitchenPermissions.Production.Cancel)) {
+          <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelOrder()">إلغاء الأمر</ams-button>
+        }
+      </div>
+    }
+    @if (actionError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>

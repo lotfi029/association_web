@@ -1,0 +1,18 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import type { StockListPage } from './models/stock.model';
+
+/** M5. `/api/inventory/stock` — `Inventory.Stock.View`. */
+@Injectable({ providedIn: 'root' })
+export class StockApiService {
+  private readonly http = inject(HttpClient);
+
+  list(filters: { readonly warehouseId?: string; readonly supplierId?: string; readonly page?: number; readonly pageSize?: number } = {}) {
+    const params: Record<string, string> = {};
+    if (filters.warehouseId) params['warehouseId'] = filters.warehouseId;
+    if (filters.supplierId) params['supplierId'] = filters.supplierId;
+    params['page'] = String(filters.page ?? 0);
+    params['pageSize'] = String(filters.pageSize ?? 50);
+    return this.http.get<StockListPage>('/api/inventory/stock', { params });
+  }
+}

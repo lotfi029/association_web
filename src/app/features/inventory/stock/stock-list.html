@@ -1,0 +1,30 @@
+<div class="pagehead">
+  <div>
+    <h1>الأرصدة</h1>
+    <p>الرصيد الحالي لكل صنف/مخزن/دفعة — لا يظهر صف بكمية صفر.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  @if (stock.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText">
+      <div amsTableToolbar class="filters">
+        <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="warehouseId()" (valueChange)="onWarehouseChange($any($event) ?? '')" />
+      </div>
+      <div amsTableEmpty>
+        <ams-empty message="لا يوجد رصيد مطابق." />
+      </div>
+    </ams-table>
+    @if (totalCount() > pageSize) {
+      <div class="pagination">
+        <span>صفحة {{ page() + 1 }} من {{ pageCount() }} — {{ totalCount() }} صف</span>
+        <div class="pagination__actions">
+          <button type="button" class="page-btn" [disabled]="page() === 0" (click)="prevPage()">السابق</button>
+          <button type="button" class="page-btn" [disabled]="page() + 1 >= pageCount()" (click)="nextPage()">التالي</button>
+        </div>
+      </div>
+    }
+  }
+</ams-card>

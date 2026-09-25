@@ -1,0 +1,57 @@
+<div class="pagehead">
+  <div>
+    <h1>أذون الصرف للمطبخ</h1>
+    <p>صرف مواد خام من مخزن إلى مطبخ — مرتبط بطلب مفتوح أو عاجل بدون طلب.</p>
+  </div>
+  @if (permissions.has(InventoryPermissions.KitchenIssues.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
+        {{ showCreateForm() ? 'إغلاق' : 'صرف جديد' }}
+      </ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreateForm()) {
+  <ams-card heading="صرف جديد">
+    <div class="formgrid">
+      <ams-field
+        label="المخزن"
+        kind="select"
+        [options]="warehouseOptions()"
+        [value]="createForm().warehouseId"
+        (valueChange)="updateCreateField('warehouseId', $any($event) ?? '')"
+      />
+      <ams-field
+        label="المطبخ"
+        kind="select"
+        [options]="kitchenOptions()"
+        [value]="createForm().kitchenId"
+        (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
+      />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  @if (issues.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد أذون صرف للمطبخ." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-kitchen-issue-drawer [issueId]="drawer.id()" (closed)="drawer.close()" (saved)="onIssueSaved()" />

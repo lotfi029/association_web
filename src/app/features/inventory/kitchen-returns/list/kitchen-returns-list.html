@@ -1,0 +1,22 @@
+<div class="pagehead">
+  <div>
+    <h1>مرتجعات المطبخ</h1>
+    <p>مواد أعادها مطبخ إلى المخزن — تظهر هنا تلقائيًا عند تأكيد المطبخ لمرتجعه؛ الإجراء الوحيد هنا استلامها.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  @if (receipts.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد مرتجعات من المطابخ بعد." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-kitchen-return-receipt-drawer [receiptId]="drawer.id()" (closed)="drawer.close()" (saved)="onReceiptSaved()" />

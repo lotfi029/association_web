@@ -1,0 +1,28 @@
+<div class="pagehead">
+  <h1>لوحة المخزون</h1>
+</div>
+
+@if (dashboard.isLoading()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (dashboard.value(); as d) {
+  <div class="metrics">
+    <ams-card>
+      <ams-metric label="قيمة المخزون الإجمالية" [value]="formattedValue()" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="أصناف دون الحد الأدنى" [value]="d.productsBelowMinimum" [trend]="d.productsBelowMinimum > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="دفعات قاربت على الانتهاء" [value]="d.batchesExpiringSoon" [trend]="d.batchesExpiringSoon > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="عمليات صرف هذا الشهر" [value]="d.distributionsThisMonth" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="مستفيدون خُدموا هذا الشهر" [value]="d.beneficiariesServedThisMonth" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="احتياجات مستحقة هذه الفترة" [value]="d.needsDueThisPeriod" [trend]="d.needsDueThisPeriod > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+  </div>
+}

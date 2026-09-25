@@ -1,0 +1,22 @@
+@use '../../../../styles/breakpoints' as bp;
+
+.loading {
+  padding: var(--s8) var(--s5);
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s4);
+
+  @include bp.bp-narrow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: 1fr;
+  }
+}

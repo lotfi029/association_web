@@ -15,8 +15,7 @@ export const INVENTORY_ROUTES: Routes = [
   {
     path: 'dashboard',
     canMatch: [permissionGuard(InventoryPermissions.Dashboard.View)],
-    loadComponent: shellPage,
-    data: { title: 'لوحة المخزون', message: 'قيد التنفيذ في M5.' },
+    loadComponent: () => import('./dashboard/inventory-dashboard-page').then((m) => m.InventoryDashboardPage),
   },
   {
     path: 'receipts',
@@ -46,38 +45,32 @@ export const INVENTORY_ROUTES: Routes = [
   {
     path: 'kitchen-requests',
     canMatch: [permissionGuard(InventoryPermissions.KitchenIssues.View)],
-    loadComponent: shellPage,
-    data: { title: 'طلبات المطابخ', message: 'قيد التنفيذ في M5.' },
+    loadComponent: () => import('./kitchen-requests/kitchen-requests-list').then((m) => m.KitchenRequestsListPage),
   },
   {
     path: 'kitchen-issues',
     canMatch: [permissionGuard(InventoryPermissions.KitchenIssues.View)],
-    loadComponent: shellPage,
-    data: { title: 'أذون الصرف للمطبخ', message: 'قيد التنفيذ في M5.' },
+    loadComponent: () => import('./kitchen-issues/list/kitchen-issues-list').then((m) => m.KitchenIssuesListPage),
   },
   {
     path: 'kitchen-returns',
     canMatch: [permissionGuard(InventoryPermissions.KitchenReturns.View)],
-    loadComponent: shellPage,
-    data: { title: 'مرتجعات المطبخ', message: 'قيد التنفيذ في M5.' },
+    loadComponent: () => import('./kitchen-returns/list/kitchen-returns-list').then((m) => m.KitchenReturnsListPage),
   },
   {
     path: 'stock',
     canMatch: [permissionGuard(InventoryPermissions.Stock.View)],
-    loadComponent: shellPage,
-    data: { title: 'الأرصدة', message: 'قيد التنفيذ في M5.' },
+    loadComponent: () => import('./stock/stock-list').then((m) => m.StockPage),
   },
   {
     path: 'batches',
     canMatch: [permissionGuard(InventoryPermissions.Batches.View)],
-    loadComponent: shellPage,
-    data: { title: 'الدفعات', message: 'قيد التنفيذ في M5.' },
+    loadComponent: () => import('./batches/batches-list').then((m) => m.BatchesListPage),
   },
   {
     path: 'transactions',
     canMatch: [permissionGuard(InventoryPermissions.Transactions.View)],
-    loadComponent: shellPage,
-    data: { title: 'سجل الحركات', message: 'قيد التنفيذ في M5.' },
+    loadComponent: () => import('./transactions/transactions-list').then((m) => m.TransactionsListPage),
   },
   {
     path: 'reports/:key',

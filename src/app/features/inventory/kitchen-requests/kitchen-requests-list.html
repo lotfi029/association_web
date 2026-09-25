@@ -1,0 +1,42 @@
+<div class="pagehead">
+  <div>
+    <h1>طلبات المطابخ</h1>
+    <p>طلبات مواد خام مفتوحة من المطابخ — أُنشئت من شاشة المطبخ الخاصة بها. اختر طلبًا لصرف مواد منه.</p>
+  </div>
+</div>
+
+<ams-card>
+  <div class="filters">
+    <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="onKitchenChange($any($event) ?? '')" />
+  </div>
+</ams-card>
+
+<ams-card [flush]="true">
+  @if (requests.isLoading()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (items().length === 0) {
+    <ams-empty message="لا توجد طلبات مفتوحة." />
+  } @else {
+    <div class="rows">
+      @for (r of items(); track r.id) {
+        <div class="row">
+          <div class="row__main">
+            <b>{{ r.number }}</b>
+            <span class="meta">{{ kitchenName(r.kitchenId) }} · مطلوب بحلول {{ r.neededBy }}</span>
+            <div class="lines">
+              @for (line of r.lines; track line.productId) {
+                <span class="line">{{ productName(line.productId) }}: {{ line.issuedQty }} / {{ line.requestedQty }}</span>
+              }
+            </div>
+          </div>
+          <div class="row__end">
+            <ams-pill [variant]="docStatusPill(r.status).variant">{{ docStatusPill(r.status).label }}</ams-pill>
+            @if (permissions.has(InventoryPermissions.KitchenIssues.Create)) {
+              <ams-button variant="secondary" size="sm" (click)="issueFromRequest(r.id)">صرف من هذا الطلب</ams-button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</ams-card>

@@ -2226,3 +2226,145 @@ kitchen-issue chain needs, rather than assuming this session left enough behind.
 
 `M4: Transfers, Adjustments, Returns (shortfall/transit-loss, approval threshold, both return directions)`
 on top of the M3 commit. Not pushed.
+
+---
+
+## M5 — Stock + kitchen-facing inventory + dashboard
+
+**W3 check (before starting):** `accosiation_api` `origin/master` still `74c4868` → `13cbf1a`,
+unchanged since M4. **B1.1 has not landed.** No Blocked items close this gate.
+
+**What was built:**
+- `data/inventory/models/{stock,transaction,dashboard,kitchen-request,kitchen-issue,kitchen-return-receipt}.model.ts`
+  + matching API services — six new read verbatim from
+  `Inventory.Contracts/{Stock,Reports,KitchenRequests,KitchenIssues,KitchenReturns}/*.cs` and the
+  matching `Inventory.Infrastructure/Endpoints/*.cs`.
+- `features/inventory/dashboard` — 6 `ams-metric` tiles from `GetInventoryDashboardQuery`, no filters
+  (every metric already server-scoped, except `needsDueThisPeriod` which is deliberately org-wide).
+- `features/inventory/stock`, `.../batches` — paged read-only tables (`GetStockQuery`/`GetBatchesQuery`,
+  N2/INV-FIX-5's own minimal slices), warehouse filter, a batch-number lookup joined client-side since
+  neither endpoint returns a name for what it references.
+- `features/inventory/transactions` — the same ledger `Inventory.Reports.View` exposes as a report,
+  reused here under `Inventory.Transactions.View` for a plain keeper's own warehouse history;
+  warehouse + transaction-type filters, paged.
+- `features/inventory/kitchen-requests` — read-only queue of Kitchen's own open material requests
+  (K4); "صرف من هذا الطلب" navigates to `kitchen-issues?fromRequestId=<id>`, a plain query param (not
+  `drawerParam()`, since this list has no drawer of its own).
+- `features/inventory/kitchen-issues/{list,drawer}` — K5's raw-material issues to a kitchen: create
+  (warehouse/kitchen, optional linked request via the query param above), FEFO add-line with an
+  `Inventory.Batches.OverrideAllocation`-gated manual-batch checkbox, confirm, and cancel — **Draft-only
+  cancel** here (`CancelKitchenIssueHandler`'s own guard is `Status != Draft`, the *opposite* of every
+  other N7/N8 document this plan has built so far, where cancel is Confirmed-only) — read from source
+  before building, not assumed from the established pattern.
+- `features/inventory/kitchen-returns/{list,drawer}` — K6b's own receipts, **read + `receive` only, no
+  create** — these documents are created automatically by Kitchen's own confirmed material return
+  (M6's own screen). Receive is the same per-line editable-quantity + mandatory-shortfall-reason shape
+  as a Transfer's own receive.
+- `inventory.routes.ts` — all 7 remaining M0 placeholder leaves wired to real components. Every
+  Inventory route this plan lists is now real (Reports, M8, is the only one still a placeholder).
+
+**Real bugs found and fixed while building this module:**
+1. **Dashboard's own stock-value formatting used Eastern Arabic-Indic numerals** (`Intl.NumberFormat('ar-EG')`
+   → `٢٬٧٧٠`), inconsistent with the rest of the app's own documented convention (`core/format/format.ts`'s
+   own doc comment: "Arabic UI text throughout this app, but numerals stay western"). Caught live by
+   actually reading the rendered digits, not just checking the number was present. Fixed to use the
+   existing (previously unused by any real screen — only the design-system showcase referenced it)
+   `money()`/`number()` helpers; also applied `money()` to Stock/Batches' own `unitValue` columns and
+   `number()` to Stock's/Transactions' own quantity columns, closing a formatting gap this module
+   inherited from M1–M4 never having used `core/format/format.ts` either.
+2. **Transactions showed a raw ISO instant** (`2026-09-25T05:26:55.920394Z`) instead of Cairo local time —
+   the one column in this module carrying a real `DateTimeOffset`, not a `DateOnly`. Fixed with the
+   already-existing `formatInstantCairo()` (G3's own helper, likewise not yet consumed by a real M1–M4
+   screen since none of them display an instant, only `DateOnly` fields).
+3. **The server's own `(none)` sentinel batch number** (`ProductBatch.UntrackedBatchNumber` — an
+   untracked product's implicit, no-real-receipt-batch row) rendered as the literal English string
+   `"(none)"` in Stock/Batches/the kitchen-issue drawer's own lines table. Translated to `"بدون دفعة"`
+   at the three call sites that resolve a raw `batchNumber`.
+
+**Environment finding, resolved via the real API (not a workaround):** every kitchen in this dev
+database was `isActive: false` (`GET /api/kitchens?includeInactive=true` confirmed all 7 rows) —
+`activeKitchens()` correctly returned empty, which would have made the kitchen-issue create form
+unusable for live testing. Activated `مطبخ KFIX1` (the kitchen tied to the one open material request
+already seeded, `KMR_000012`) via `PUT /api/kitchens/{id}/active` — the real, documented endpoint a
+future M6 "Kitchens" management screen will also call; not a bypass, since Kitchen setup screens are
+explicitly out of this module's scope.
+
+### Live proofs (Admin, real `/login`, per W5)
+
+- **Dashboard**: real numbers confirmed against the live DB — `2,770.00 ج.م.` total stock value, 1
+  product below minimum, 3 batches expiring soon, 8 distributions this month, 3 beneficiaries served,
+  4 needs due this period.
+- **Stock/Batches/Transactions**: all three render real paged data; Transactions independently
+  replayed this session's *entire* M3/M4 own transaction history in order (receipt +10, two
+  distributions −4/−4, transfer −2/+1, adjustment +100, two returns +1/−1) — an unplanned but
+  valuable cross-check that M3/M4's own live proofs actually persisted exactly as claimed.
+- **The key end-to-end proof (closes in M6): issue from an open kitchen request → confirm → recorded
+  in the ledger.** Found a real open request already seeded (`KMR_000012`, kitchen `مطبخ KFIX1`,
+  `PartiallyIssued`, one line `5 / 37` issued). Clicked "صرف من هذا الطلب" → landed on `kitchen-issues`
+  with the request pre-linked → created `KIS_000010` (`requestId` set, confirmed via `الطلب المصدر:
+  مرتبط`) → added a line (5 units of `منتج KPROOF-M1`, FEFO-resolved) → confirmed — **`204`**, status
+  → `مؤكد`. **Independently verified** on `/inventory/transactions`: a new `صرف للمطبخ` (KitchenIssue)
+  row for `-5` appeared at the top of the ledger, timestamped to the second. The "appears in Kitchen"
+  half is explicitly M6's own screen per the plan's own wording — not built or claimed here.
+- **Draft-only cancel, the structural exception this module introduces.** Created `KIS_000011` (no
+  request — `بدون (عاجل)`, an urgent issue), left it empty, cancelled it with a reason while still
+  Draft — **`204`**, status → `ملغي`, reason persisted, no doc-actions shown afterward (neither Draft
+  nor Confirmed branch matches `Cancelled`, correctly leaving no dangling confirm/cancel buttons).
+- **Kitchen-returns, read side only.** One real historical receipt existed (`KRR_000001`, already
+  `Received` from a prior session's own K6b proof — reason "K6b proof - 1 unit lost in transit back",
+  4 returned / 3 received). Confirmed the drawer renders it correctly and correctly hides the
+  receive UI once terminal. **The `receive` action itself was not live-exercised this session** — no
+  fresh `Pending` receipt existed to act on (Kitchen's own confirm-return screen that creates one is
+  M6 scope); the code path is read directly from `ReceiveKitchenReturnReceiptHandler`, not guessed,
+  but that is not the same as having watched a shortfall receive succeed — said plainly rather than
+  claimed.
+
+### Route coverage
+
+| Endpoint | Called | Notes |
+|---|---|---|
+| `GET /api/inventory/dashboard` | ✅ | Real numbers confirmed |
+| `GET /api/inventory/stock`, `/batches`, `/transactions` | ✅ all three, paged + filtered | |
+| `GET /api/inventory/kitchen-requests` | ✅ | Real open request found and used |
+| `GET/POST /api/inventory/kitchen-issues`, `GET /{id}` | ✅ | |
+| `POST /{id}/items`, `DELETE /items/{id}` | ✅ add (FEFO) | Remove not re-clicked; the `overrideBatchId` path is code-reviewed and gated correctly on `Inventory.Batches.OverrideAllocation` but not live-clicked (Admin holds the permission, but no second batch was available on the same product without disturbing the one already used for the confirmed-issue proof) |
+| `PUT /{id}/confirm` | ✅ | The key end-to-end proof above |
+| `PUT /{id}/cancel` | ✅ Draft-only | |
+| `GET /api/inventory/kitchen-return-receipts`, `GET /{id}` | ✅ | |
+| `PUT /{id}/receive` | Not exercised this session | No fresh `Pending` receipt existed — see the live-proofs note above |
+
+### Gate
+
+- `ng lint`: clean (same one pre-existing cosmetic `[boundaries]` warning as every prior entry).
+- `ng build --configuration production`: clean.
+- Responsive sweep: all 7 new routes (dashboard, stock, batches, transactions, kitchen-requests, an
+  open kitchen-issue drawer, an open kitchen-return-receipt drawer) DOM-measured clean
+  (`scrollWidth === clientWidth`) at 1440px and 1100px; 768px and 390px screenshotted for the
+  dashboard (2-column → 1-column metric grid, confirmed) and DOM-measured clean for the other six.
+- HR regression: `/employees` (22 rows), `/leaves`, `/roles` all loaded correctly as Admin.
+
+### KPROOF data chain (W4) — updated this session
+
+| Item | Value | Consumed by |
+|---|---|---|
+| Kitchen `مطبخ KFIX1` | Activated (`isActive: true`) via `PUT /api/kitchens/{id}/active` | Now usable for M6's own Kitchen-side screens; was `false` like every other kitchen in this DB before this session |
+| Kitchen issue `KIS_000010` | Linked to real request `KMR_000012`, 5 units of `منتج KPROOF-M1`, confirmed | The key M5→M6 end-to-end proof's Inventory half |
+| Kitchen issue `KIS_000011` | No request (urgent), cancelled while Draft with a reason | Draft-only-cancel proof |
+
+### Blocked
+
+- **B1.1-2** (`hasAll && !canOperateAll` per-item operate scope) — unchanged, still waiting on API
+  B1.1 (re-checked this gate, see W3 note above).
+- **B1.1-3 resx list** — still empty; every `KitchenIssue.*`/`KitchenReturnReceipt.*` code this module
+  uses is already in the Arabic resx, except `KitchenIssue.InsufficientStockForReallocation`, which is
+  parameterized and resx-exempt by design (the same convention as M4's two Adjustment exemptions).
+- **W7 corrupted-name repair** and the **corrupted Role name** — unchanged, still blocked by the
+  auto-mode classifier's "Modify Shared Resources" denial on the bulk `PUT` script.
+- **Kitchen-return-receipt `receive` action** — not live-exercised (see the live-proofs note above);
+  the first fresh `Pending` receipt will come from M6's own Kitchen-side confirmed-return screen, at
+  which point this session's `KitchenReturnReceiptDrawer` should be re-verified end to end.
+
+### Commit
+
+`M5: Stock, batches, transactions, dashboard, kitchen-requests/issues/returns` on top of the M4
+commit. Not pushed.

@@ -21,12 +21,12 @@ import {
  *    (`docs/WEB-MODULES-PLAN.md` §3.2's route list). Every HR path is one of the 68 already-live
  *    HR routes, **except one**: the prototype's HR module leads with `dash` (`لوحة المعلومات`,
  *    `HR.Employees.View`) — a dashboard view that exists in the prototype's own demo data but has
- *    no Angular route or feature in this app, and building one is out of scope for M0 (HR gets no
- *    new screens here, only navigation wiring). `dash` is mapped to `/employees` — the existing HR
- *    landing page — rather than dropped, so `firstView()`'s own "first visible item of the first
- *    visible module" still resolves to a real, working route for an HR-only user. This is the one
- *    deliberate deviation from a literal id-for-id/path-for-path port; every id, label, icon and
- *    permission string is still exactly the prototype's own.
+ *    no Angular route or feature in this app. M0 mapped `dash` to `/employees` anyway (alongside
+ *    the real `emps` item, which is also `/employees`) so the module wouldn't start with a missing
+ *    route — but the review (R5) found that just lit up two nav items ("لوحة المعلومات" AND
+ *    "الموظفون") at once for the same URL, which is worse than one correct item. M0.1-7 drops
+ *    `dash` outright instead: it comes back once a real HR dashboard route exists. Every other id,
+ *    label, icon and permission string here is still exactly the prototype's own.
  * 2. `permission` values reference this app's own `Permission` constants (`HrPermissions.*`,
  *    `InventoryPermissions.*`, …) rather than bare strings — identical values, safer against typos,
  *    and consistent with how every route guard in this app already reads permissions (never a bare
@@ -65,13 +65,6 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
     shortLabel: 'الأفراد',
     icon: 'users',
     sections: [
-      {
-        caption: 'نظرة عامة',
-        items: [
-          // See the class-level doc comment above — 'dash' has no dedicated route in this app.
-          { id: 'dash', label: 'لوحة المعلومات', icon: 'dashboard', path: '/employees', permission: HrPermissions.Employees.View },
-        ],
-      },
       {
         caption: 'الأفراد',
         items: [

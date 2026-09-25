@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { MyKitchenScope, MyWarehouseScope, ScopeItem } from './models/reference.model';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
@@ -40,6 +40,8 @@ export class ScopeStore {
   private readonly _kitchenScope = signal<MyKitchenScope | null>(null);
   private readonly _selectedWarehouseId = signal<string | null>(null);
   private readonly _selectedKitchenId = signal<string | null>(null);
+  private readonly _warehouseScopeError = signal(false);
+  private readonly _kitchenScopeError = signal(false);
 
   private warehouseLoadInFlight: Promise<void> | null = null;
   private kitchenLoadInFlight: Promise<void> | null = null;
@@ -48,6 +50,12 @@ export class ScopeStore {
   readonly kitchenScope = computed(() => this._kitchenScope() ?? EMPTY_KITCHEN_SCOPE);
   readonly warehouseScopeLoaded = computed(() => this._warehouseScope() !== null);
   readonly kitchenScopeLoaded = computed(() => this._kitchenScope() !== null);
+  /** M0.1-2: true after `ensureWarehouseScopeLoaded()`'s request fails, cleared as soon as it's
+   * called again — the header selector shows this as a "تعذّر تحميل النطاق — إعادة المحاولة" link
+   * that just re-calls `ensureWarehouseScopeLoaded()`, since leaving the scope unloaded (rather
+   * than caching the empty fallback) already makes that call retry for real. */
+  readonly warehouseScopeError = this._warehouseScopeError.asReadonly();
+  readonly kitchenScopeError = this._kitchenScopeError.asReadonly();
 
   /** `null` = "all warehouses". */
   readonly selectedWarehouseId = this._selectedWarehouseId.asReadonly();
@@ -56,23 +64,22 @@ export class ScopeStore {
 
   /** Idempotent — safe to call from the header's `computed` on every render; only issues the HTTP
    * call once (or once again after `invalidateWarehouseScope()`, e.g. after a keeper assignment
-   * changes who is in scope — not wired to anything yet since no screen assigns keepers in M0).
+   * changes who is in scope — not wired to anything yet since no screen assigns keepers in M0), or
+   * after a failed load, since a failure leaves the scope `null` (unloaded) rather than caching an
+   * empty fallback — so the header's retry link calling this again genuinely retries.
    *
-   * Retries once after a short delay before giving up to the empty fallback: observed live, the
-   * very first call right after a fresh login/password-change can 401 with `stamp_mismatch` — the
-   * interceptor's own sign-out branch for that code doesn't apply here (this call didn't cause the
-   * mismatch, it just lost a race against it settling) — a plain reload always then succeeds with
-   * the same token. Without a retry, a real Storekeeper/Cook would land on their first screen with
-   * a permanently empty scope selector for the rest of that session, since nothing else calls
-   * `invalidate*Scope()` to give this a second chance. */
+   * M0.1-2: no more retry-after-delay here (R1 found the real "stamp_mismatch right after
+   * login/password-change" cause and fixed it at the source — see `AuthService`/
+   * `change-password.ts` — so papering over it here with a blind retry is no longer needed). */
   ensureWarehouseScopeLoaded(): void {
     if (this._warehouseScope() !== null || this.warehouseLoadInFlight) return;
-    this.warehouseLoadInFlight = this.loadWithRetry(() => this.lookups.myWarehouseScope())
+    this._warehouseScopeError.set(false);
+    this.warehouseLoadInFlight = firstValueFrom(this.lookups.myWarehouseScope())
       .then((scope) => {
         this._warehouseScope.set(scope);
         this._selectedWarehouseId.set(this.readStoredSelection(WAREHOUSE_KEY_PREFIX, scope.warehouses, scope.hasAll));
       })
-      .catch(() => this._warehouseScope.set(EMPTY_WAREHOUSE_SCOPE))
+      .catch(() => this._warehouseScopeError.set(true))
       .finally(() => {
         this.warehouseLoadInFlight = null;
       });
@@ -80,24 +87,35 @@ export class ScopeStore {
 
   ensureKitchenScopeLoaded(): void {
     if (this._kitchenScope() !== null || this.kitchenLoadInFlight) return;
-    this.kitchenLoadInFlight = this.loadWithRetry(() => this.lookups.myKitchenScope())
+    this._kitchenScopeError.set(false);
+    this.kitchenLoadInFlight = firstValueFrom(this.lookups.myKitchenScope())
       .then((scope) => {
         this._kitchenScope.set(scope);
         this._selectedKitchenId.set(this.readStoredSelection(KITCHEN_KEY_PREFIX, scope.kitchens, scope.hasAll));
       })
-      .catch(() => this._kitchenScope.set(EMPTY_KITCHEN_SCOPE))
+      .catch(() => this._kitchenScopeError.set(true))
       .finally(() => {
         this.kitchenLoadInFlight = null;
       });
   }
 
-  private async loadWithRetry<T>(request: () => Observable<T>): Promise<T> {
-    try {
-      return await firstValueFrom(request());
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      return firstValueFrom(request());
-    }
+  /** M0.1-6 / W1: `item.canOperate` is a B1.1 field the API doesn't send yet, so the fallback is
+   * exact for every case except "can view all, but not operate all" (HasAll && !CanOperateAll) —
+   * that one case has no way to tell which listed items are actually operable until B1.1 ships,
+   * and is logged as Blocked (B1.1-2) rather than guessed at. Every other case is already exact
+   * from today's data: a restricted (non-"all") list holds only kept/staffed items, and
+   * Admin/InventoryManager-style roles have `canOperateAll`. */
+  canOperateWarehouse(id: string): boolean {
+    return this.canOperate(id, this.warehouseScope().warehouses, this.warehouseScope().canOperateAll, this.warehouseScope().hasAll);
+  }
+
+  canOperateKitchen(id: string): boolean {
+    return this.canOperate(id, this.kitchenScope().kitchens, this.kitchenScope().canOperateAll, this.kitchenScope().hasAll);
+  }
+
+  private canOperate(id: string, items: readonly ScopeItem[], canOperateAll: boolean, hasAll: boolean): boolean {
+    const item = items.find((candidate) => candidate.id === id);
+    return item?.canOperate ?? (canOperateAll || !hasAll);
   }
 
   /** `id: null` selects "all" — only meaningful when `warehouseScope().hasAll` is true; the

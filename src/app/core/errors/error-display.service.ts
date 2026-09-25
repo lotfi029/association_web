@@ -4,6 +4,14 @@ import { I18nService } from '@core/i18n/i18n.service';
 import { ToastBus } from '@util/toast-bus';
 import { ApiProblemDetails, isApiProblemDetails } from './api-error';
 
+/** M0.1-8: the modules whose codes are still expected to have (or gain) `ar.json` entries — HR and
+ * Identity's own catalogs are hand-maintained here (R2's decision), so a miss among them is a real
+ * gap worth a console warning. Inventory/Suppliers/Beneficiaries/Kitchen codes are deliberately
+ * routed straight to the server's own (already-Arabic) `detail` by design (plan §3.4) — an API resx
+ * gap there (tracked separately, see the "B1.1-3 resx list" in PROGRESS.md) is not this client's
+ * bug to warn about on every single request. */
+const WARN_ON_MISSING_PREFIXES = ['Hr.', 'Identity.', 'Auth.', 'Leave.', 'Role.'];
+
 /**
  * Renders `detail`, never re-translates — except for the codes the API itself never gets to
  * translate (decision 2 / R2). `title` is switched on only where a real affordance is needed
@@ -26,9 +34,13 @@ export class ErrorDisplayService {
     if (translated !== null) {
       return translated;
     }
-    // Unknown code — decision 2's documented fallback: detail (usually English), and warn so the
-    // gap between ar.json and the server's actual codes stays discoverable, not silent.
-    console.warn(`[i18n] no Arabic entry for error code "${problem.title}"`, problem);
+    // Unknown code — decision 2's documented fallback: detail (usually English). Warn only for the
+    // HR/Identity/Auth/Leave/Role families (M0.1-8) — those are hand-maintained in `ar.json`, so a
+    // miss is this client's own gap. A module (Inventory/Suppliers/Beneficiaries/Kitchen) code
+    // missing its resx entry is the API's gap, not this client's, and is expected until B1.1-3 lands.
+    if (WARN_ON_MISSING_PREFIXES.some((prefix) => problem.title.startsWith(prefix))) {
+      console.warn(`[i18n] no Arabic entry for error code "${problem.title}"`, problem);
+    }
     return problem.detail ?? this.i18n.t('common.unexpectedError');
   }
 

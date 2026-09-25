@@ -8,11 +8,12 @@
  */
 const SIGN_OUT_NOTICE_KEY = 'ams.signout.notice';
 
-export type SignOutNoticeReason = 'department-manager-self-assign';
+export type SignOutNoticeReason = 'department-manager-self-assign' | 'password-changed';
 
 const REASON_TEXT: Record<SignOutNoticeReason, string> = {
   'department-manager-self-assign':
     'تم تعيينك مديرًا لقسم (أو إزالتك من إدارة قسم)، وهذا يُبطل جلستك الحالية فورًا — سجّل الدخول من جديد للمتابعة.',
+  'password-changed': 'تم تغيير كلمة المرور — سجّل الدخول مجددًا',
 };
 
 export function writeSignOutNotice(reason: SignOutNoticeReason): void {

@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { FormField, form, required, submit } from '@angular/forms/signals';
 import { AuthService } from '@core/auth/auth.service';
+import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { AmsButton } from '@ui/button/button';
@@ -52,7 +53,19 @@ export class ChangePasswordPage {
       const { currentPassword, newPassword } = this.model();
       try {
         await firstValueFrom(this.authService.changePassword(currentPassword, newPassword));
-        await this.router.navigateByUrl('/');
+        // M0.1-1: the server already bumped the security stamp and revoked every refresh token
+        // for this change, so the tokens we're still holding are dead — re-login silently with
+        // the new password if we know who just changed it (the normal case), otherwise this page
+        // was reloaded mid-flow and there's nothing to re-login with, so just sign out cleanly.
+        const pendingUserNameOrEmail = this.authService.consumePendingUserNameOrEmail();
+        if (pendingUserNameOrEmail) {
+          await firstValueFrom(this.authService.login(pendingUserNameOrEmail, newPassword));
+          await this.router.navigateByUrl('/');
+        } else {
+          this.authService.discardSession();
+          writeSignOutNotice('password-changed');
+          await this.router.navigateByUrl('/login');
+        }
         return;
       } catch (error: unknown) {
         if (error instanceof HttpErrorResponse) {

@@ -48,12 +48,17 @@ export interface BeneficiaryLookupItem {
 }
 
 /** `ScopeItem` — one row of `MyWarehouseScope.warehouses` / `MyKitchenScope.kitchens`. `code` is
- * `null` for kitchen items (kitchens have no code, unlike warehouses). */
+ * `null` for kitchen items (kitchens have no code, unlike warehouses). `canOperate` is a B1.1
+ * field (per-item operate scope, review R3) not yet shipped by the API at `web-support-b1`
+ * (`13cbf1a`) — optional here so today's responses (without the field) still parse, and
+ * `ScopeStore.canOperateWarehouse`/`canOperateKitchen` fall back to a scope-level rule until it
+ * lands (see M0.1-6 in `docs/COMPLETION-PLAN.md` §3 and W1 in `docs/WEB-FINISH-PLAN-REVIEW.md`). */
 export interface ScopeItem {
   readonly id: string;
   readonly code: string | null;
   readonly nameAr: string;
   readonly isActive: boolean;
+  readonly canOperate?: boolean;
 }
 
 /** `GET /api/inventory/warehouses/mine` — any authenticated caller. */

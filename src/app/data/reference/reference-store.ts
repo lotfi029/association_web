@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom, of, type Observable } from 'rxjs';
+import { firstValueFrom, forkJoin, of, type Observable } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import {
   BeneficiariesPermissions,
@@ -102,6 +102,11 @@ class WholeListCache<TRaw, TNormalized> {
  * the whole list up front would be wasteful or impossible (no whole-list route the caller is
  * allowed to call). Multiple `request(ids)` calls issued within the debounce window merge into one
  * HTTP call, per the M0 brief's own "50 ms batch `resolve*(ids)` loader" requirement. */
+/** The API's own per-request id cap (`reference-lookups-api.service.ts`'s `MAX_LOOKUP_IDS`) — kept
+ * as a separate constant here rather than imported, since `BatchIdCache` chunks *before* calling
+ * `fetchByIds`, so it must never itself hand a single call more than this many ids. */
+const BATCH_CHUNK_SIZE = 200;
+
 class BatchIdCache<TRaw, TNormalized> {
   private readonly _resolved = signal<ReadonlyMap<string, TNormalized>>(new Map());
   private readonly pending = new Set<string>();
@@ -132,16 +137,26 @@ class BatchIdCache<TRaw, TNormalized> {
     this.timer = setTimeout(() => this.flush(), this.debounceMs);
   }
 
+  /** M0.1-5: splits `ids` into ≤200-id chunks and runs them in parallel with `forkJoin` — a single
+   * `fetchByIds(ids)` call used to silently rely on `idsParams`' own `.slice(0, 200)`, so a batch
+   * past 200 (450 ids -> 3 chunks of 200/200/50) would drop everything beyond the 200th with no
+   * error and no way for the caller to notice. */
   private flush(): void {
     this.timer = null;
     const ids = [...this.pending];
     this.pending.clear();
     if (ids.length === 0) return;
-    firstValueFrom(this.fetchByIds(ids))
-      .then((rows) => {
+    const chunks: string[][] = [];
+    for (let i = 0; i < ids.length; i += BATCH_CHUNK_SIZE) {
+      chunks.push(ids.slice(i, i + BATCH_CHUNK_SIZE));
+    }
+    firstValueFrom(forkJoin(chunks.map((chunk) => this.fetchByIds(chunk))))
+      .then((chunkResults) => {
         this._resolved.update((current) => {
           const next = new Map(current);
-          for (const row of rows) next.set(this.idOf(row), this.normalize(row));
+          for (const rows of chunkResults) {
+            for (const row of rows) next.set(this.idOf(row), this.normalize(row));
+          }
           return next;
         });
       })
@@ -181,20 +196,30 @@ export class ReferenceStore {
   // ─── Categories / units — single source (Inventory.*.View); no Kitchen-side lookup exists for
   // either, so a Kitchen-only caller simply gets an empty cache (nothing in M0 needs them yet). ──
 
+  // M0.1-4: every whole-list cache below loads with `includeInactive: true` (the API defaults to
+  // `false`, which used to hide deactivated rows entirely — even from `resolve*`/`byId` lookups
+  // that just need a name for an id already on a document). Screens that must not *offer* an
+  // inactive row (pickers) use the `activeX()` computed filters further down instead of the raw map.
+
   private readonly categoriesCache = new WholeListCache<CategorySummary, CategorySummary>(
-    () => (this.permissions.has(InventoryPermissions.Categories.View) ? this.masterData.categories() : emptyOf<CategorySummary>()),
+    () =>
+      this.permissions.has(InventoryPermissions.Categories.View) ? this.masterData.categories(true) : emptyOf<CategorySummary>(),
     (row) => row.id,
     (row) => row,
   );
 
   private readonly unitsCache = new WholeListCache<UnitOfMeasureSummary, UnitOfMeasureSummary>(
-    () => (this.permissions.has(InventoryPermissions.Units.View) ? this.masterData.unitsOfMeasure() : emptyOf<UnitOfMeasureSummary>()),
+    () =>
+      this.permissions.has(InventoryPermissions.Units.View)
+        ? this.masterData.unitsOfMeasure(true)
+        : emptyOf<UnitOfMeasureSummary>(),
     (row) => row.id,
     (row) => row,
   );
 
   private readonly warehousesWholeCache = new WholeListCache<WarehouseSummary, ReferenceWarehouse>(
-    () => (this.permissions.has(InventoryPermissions.Warehouses.View) ? this.masterData.warehouses() : emptyOf<WarehouseSummary>()),
+    () =>
+      this.permissions.has(InventoryPermissions.Warehouses.View) ? this.masterData.warehouses(true) : emptyOf<WarehouseSummary>(),
     (row) => row.id,
     (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive }),
   );
@@ -206,19 +231,20 @@ export class ReferenceStore {
   );
 
   private readonly kitchensWholeCache = new WholeListCache<KitchenSummary, ReferenceKitchen>(
-    () => (this.permissions.has(KitchenPermissions.Kitchens.View) ? this.masterData.kitchens() : emptyOf<KitchenSummary>()),
+    () => (this.permissions.has(KitchenPermissions.Kitchens.View) ? this.masterData.kitchens(true) : emptyOf<KitchenSummary>()),
     (row) => row.id,
     (row) => ({ id: row.id, nameAr: row.nameAr, isActive: row.isActive }),
   );
 
   private readonly mealsCache = new WholeListCache<MealSummary, MealSummary>(
-    () => (this.permissions.has(KitchenPermissions.Meals.View) ? this.masterData.meals() : emptyOf<MealSummary>()),
+    () => (this.permissions.has(KitchenPermissions.Meals.View) ? this.masterData.meals(true) : emptyOf<MealSummary>()),
     (row) => row.id,
     (row) => row,
   );
 
   private readonly suppliersCache = new WholeListCache<SupplierSummary, SupplierSummary>(
-    () => (this.permissions.has(SuppliersPermissions.Suppliers.View) ? this.masterData.suppliers() : emptyOf<SupplierSummary>()),
+    () =>
+      this.permissions.has(SuppliersPermissions.Suppliers.View) ? this.masterData.suppliers(true) : emptyOf<SupplierSummary>(),
     (row) => row.id,
     (row) => row,
   );
@@ -226,7 +252,7 @@ export class ReferenceStore {
   // ─── Products / beneficiaries / employees — two sources apiece, picked by permission. ─────────
 
   private readonly productsWholeCache = new WholeListCache<ProductSummary, ProductSummary>(
-    () => (this.permissions.has(InventoryPermissions.Products.View) ? this.masterData.products() : emptyOf<ProductSummary>()),
+    () => (this.permissions.has(InventoryPermissions.Products.View) ? this.masterData.products(true) : emptyOf<ProductSummary>()),
     (row) => row.id,
     (row) => row,
   );
@@ -240,7 +266,7 @@ export class ReferenceStore {
   private readonly beneficiariesWholeCache = new WholeListCache<BeneficiarySummary, ReferenceBeneficiary>(
     () =>
       this.permissions.has(BeneficiariesPermissions.Beneficiaries.View)
-        ? this.masterData.beneficiaries()
+        ? this.masterData.beneficiaries(true)
         : emptyOf<BeneficiarySummary>(),
     (row) => row.id,
     (row) => ({ id: row.id, number: row.beneficiaryNumber, fullNameAr: row.fullNameAr, isActive: row.isActive }),
@@ -336,6 +362,19 @@ export class ReferenceStore {
     return this.kitchenBeneficiariesBatch.resolved();
   });
 
+  // ─── `activeX()` — the same maps filtered to `isActive`, for pickers that must not *offer* a
+  // deactivated row (a resolved id still reads its name from the unfiltered map above, so a
+  // deactivated product on an old document still shows its name — only the picker excludes it). ──
+
+  readonly activeCategories = computed(() => onlyActive(this.categories()));
+  readonly activeUnits = computed(() => onlyActive(this.units()));
+  readonly activeMeals = computed(() => onlyActive(this.meals()));
+  readonly activeSuppliers = computed(() => onlyActive(this.suppliers()));
+  readonly activeWarehouses = computed(() => onlyActive(this.warehouses()));
+  readonly activeKitchens = computed(() => onlyActive(this.kitchens()));
+  readonly activeProducts = computed(() => onlyActive(this.products()));
+  readonly activeBeneficiaries = computed(() => onlyActive(this.beneficiaries()));
+
   /** Employee id -> name, merged across whichever of the two batch lookups this caller can use.
    * A caller with neither `Inventory.Warehouses.View` nor `Kitchen.Kitchens.View` (e.g. plain HR)
    * resolves nothing here — HR already has its own employee list and drawer, unaffected by M0. */
@@ -397,4 +436,12 @@ function normalizeEmployee(row: EmployeeLookupItem): ReferenceEmployee {
  * an HTTP call that would 403. */
 function emptyOf<T>(): Observable<readonly T[]> {
   return of([] as readonly T[]);
+}
+
+function onlyActive<T extends { readonly isActive: boolean }>(map: ReadonlyMap<string, T>): ReadonlyMap<string, T> {
+  const result = new Map<string, T>();
+  for (const [id, row] of map) {
+    if (row.isActive) result.set(id, row);
+  }
+  return result;
 }

@@ -41,6 +41,7 @@
 
     select {
       height: 32px;
+      max-width: 160px;
       border: 1px solid var(--border-2);
       border-radius: var(--r-input);
       background: var(--surface);
@@ -49,6 +50,17 @@
       font: inherit;
       font-size: 13px;
     }
+  }
+
+  // M0.1-2 — shown instead of `__scope` when the scope load failed; re-issues the same load on click.
+  &__scope-retry {
+    font-size: 12px;
+    color: var(--danger);
+    background: none;
+    border: none;
+    padding: 0;
+    text-decoration: underline;
+    cursor: pointer;
   }
 
   &__signout {

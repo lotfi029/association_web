@@ -54,34 +54,56 @@ const THEME_KEY = 'ams.theme';
           (themeToggled)="toggleTheme()"
         >
           @if (showWarehouseScope()) {
-            <label amsHeaderScope class="app-shell__scope" for="app-shell-warehouse-scope">
-              المخزن
-              <select id="app-shell-warehouse-scope" (change)="onWarehouseScopeChange($event)">
-                @if (scopeStore.warehouseScope().hasAll) {
-                  <option value="all" [selected]="scopeStore.selectedWarehouseId() === null">كل المخازن</option>
-                }
-                @for (warehouse of scopeStore.warehouseScope().warehouses; track warehouse.id) {
-                  <option [value]="warehouse.id" [selected]="warehouse.id === scopeStore.selectedWarehouseId()">
-                    {{ warehouse.nameAr }}
-                  </option>
-                }
-              </select>
-            </label>
+            @if (scopeStore.warehouseScopeError()) {
+              <button
+                type="button"
+                amsHeaderScope
+                class="app-shell__scope-retry"
+                (click)="scopeStore.ensureWarehouseScopeLoaded()"
+              >
+                تعذّر تحميل النطاق — إعادة المحاولة
+              </button>
+            } @else {
+              <label amsHeaderScope class="app-shell__scope" for="app-shell-warehouse-scope">
+                المخزن
+                <select id="app-shell-warehouse-scope" (change)="onWarehouseScopeChange($event)">
+                  @if (scopeStore.warehouseScope().hasAll) {
+                    <option value="all" [selected]="scopeStore.selectedWarehouseId() === null">كل المخازن</option>
+                  }
+                  @for (warehouse of scopeStore.warehouseScope().warehouses; track warehouse.id) {
+                    <option [value]="warehouse.id" [selected]="warehouse.id === scopeStore.selectedWarehouseId()">
+                      {{ warehouse.nameAr }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
           }
           @if (showKitchenScope()) {
-            <label amsHeaderScope class="app-shell__scope" for="app-shell-kitchen-scope">
-              المطبخ
-              <select id="app-shell-kitchen-scope" (change)="onKitchenScopeChange($event)">
-                @if (scopeStore.kitchenScope().hasAll) {
-                  <option value="all" [selected]="scopeStore.selectedKitchenId() === null">كل المطابخ</option>
-                }
-                @for (kitchen of scopeStore.kitchenScope().kitchens; track kitchen.id) {
-                  <option [value]="kitchen.id" [selected]="kitchen.id === scopeStore.selectedKitchenId()">
-                    {{ kitchen.nameAr }}
-                  </option>
-                }
-              </select>
-            </label>
+            @if (scopeStore.kitchenScopeError()) {
+              <button
+                type="button"
+                amsHeaderScope
+                class="app-shell__scope-retry"
+                (click)="scopeStore.ensureKitchenScopeLoaded()"
+              >
+                تعذّر تحميل النطاق — إعادة المحاولة
+              </button>
+            } @else {
+              <label amsHeaderScope class="app-shell__scope" for="app-shell-kitchen-scope">
+                المطبخ
+                <select id="app-shell-kitchen-scope" (change)="onKitchenScopeChange($event)">
+                  @if (scopeStore.kitchenScope().hasAll) {
+                    <option value="all" [selected]="scopeStore.selectedKitchenId() === null">كل المطابخ</option>
+                  }
+                  @for (kitchen of scopeStore.kitchenScope().kitchens; track kitchen.id) {
+                    <option [value]="kitchen.id" [selected]="kitchen.id === scopeStore.selectedKitchenId()">
+                      {{ kitchen.nameAr }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
           }
           <button type="button" class="app-shell__signout" (click)="signOut()">تسجيل الخروج</button>
         </ams-header>

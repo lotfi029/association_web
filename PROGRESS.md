@@ -1476,3 +1476,216 @@ literal screenshot, for this reason.
 
 One more commit on `master`, on top of `bee3c13`, covering the three sidebar/auth/scope-store fixes,
 the shell grid fix, and this PROGRESS.md entry. Not pushed.
+
+## M0.1 — close the review's ten fix-ups (docs/COMPLETION-PLAN.md §3), plan approved with 9 corrections (W1-W9)
+
+Starting point: `master` @ `51c0b00`. Plan for this whole session (M0.1 → M8) is
+`docs/COMPLETION-PLAN.md`, reviewed and approved with corrections W1-W9 in
+`docs/WEB-FINISH-PLAN-REVIEW.md`. API repo (`accosiation_api`) is still on `web-support-b1` @
+`13cbf1a` — **B1 only, not B1.1** — proceeding against it as-is per the owner's decision; B1.1-
+dependent items are logged Blocked below, not guessed at.
+
+### M0.1-1 — change-password re-login (R1)
+
+`AuthService` (`src/app/core/auth/auth.service.ts`) now remembers `userNameOrEmail` in memory only
+(`pendingUserNameOrEmail`, never storage) when `login()` returns `mustChangePassword: true`.
+`ChangePasswordPage` (`src/app/features/auth/change-password/change-password.ts`) consumes it after
+a successful `change-password` call: silently re-logs in with the new password and
+`navigateByUrl('/')` when present, otherwise `authService.discardSession()` (clears tokens without
+calling `/api/auth/revoke` — the server already revoked them) + `writeSignOutNotice('password-changed')`
++ `navigateByUrl('/login')`. New `sign-out-notice.ts` reason: `'password-changed'` ->
+"تم تغيير كلمة المرور — سجّل الدخول مجددًا".
+
+**Live proof (real `/login` screen only, per W5; passwords never written to a file):**
+- Reset `EMP_0016` (Storekeeper, `split.storekeeper2@local`) to `TempPass#2026` via the employee
+  drawer's own reset-password action (admin, UI). Signed out, logged in as `EMP_0016` ->
+  `/change-password` -> submitted new password `NewPass#2026!` **without reloading**. Network log:
+  `POST /api/auth/change-password -> 204`, `POST /api/auth/login -> 200`, then
+  `GET /api/inventory/warehouses/mine -> 200` — **zero 401s**, landed on `/inventory/receipts`
+  (Storekeeper's first screen) with the warehouse scope selector already filled on first render.
+- Reset `EMP_0017` (Cook, `kproof.cook@example.test`) the same way. Logged in -> `/change-password`
+  -> **reloaded the page** (full navigation, losing the in-memory pending name on purpose) ->
+  submitted new password `NewCookPass#2026!`. Result: `POST /api/auth/change-password -> 204`, then
+  landed on `/login` with the notice "تم تغيير كلمة المرور — سجّل الدخول مجددًا" shown — exactly the
+  documented fallback. Logged back in with the new password immediately after: succeeded, landed on
+  `/kitchen/dashboard`.
+- No 401 anywhere in either sequence (checked the full `/api/*` network log, not just a sample).
+
+### M0.1-2 — scope-store retry removed (R1)
+
+`ScopeStore` (`src/app/data/reference/scope.store.ts`): deleted `loadWithRetry`; `ensureWarehouseScopeLoaded`/
+`ensureKitchenScopeLoaded` now call the lookup directly, leave the scope `null` (unloaded, so a later
+call for real retries) on failure, and set a new `warehouseScopeError`/`kitchenScopeError` signal.
+`layout/shell/shell.ts` + `shell.scss`: the header selector shows a "تعذّر تحميل النطاق — إعادة
+المحاولة" link instead of the `<select>` when that error signal is set; clicking it just calls
+`ensure*ScopeLoaded()` again. Not re-tested against a real dropped connection this session (would
+need the API stopped mid-flow); code review + the M0.1-1 proof above (which exercises the success
+path of the same method repeatedly) is what backs this one.
+
+### M0.1-6 / W1 — per-item operate scope, with the B1.1 fallback (R3)
+
+`ScopeItem.canOperate` added as **optional** (`reference.model.ts`) since B1.1 hasn't shipped it.
+`ScopeStore.canOperateWarehouse(id)`/`canOperateKitchen(id)` implement exactly the W1 fallback:
+`item.canOperate ?? (scope.canOperateAll || !scope.hasAll)`. No "(عرض فقط)" label added (W1 says
+wait for the real field). **Blocked (B1.1-2):** the one case this fallback can't get right —
+`hasAll && !canOperateAll` — has no way to tell which listed items are actually operable until the
+API sends `canOperate`. No test role currently in that exact state to exercise the gap live; will
+re-check at each module gate per W3 once B1.1 merges.
+
+### M0.1-3 — the stamp_mismatch that "didn't sign out" (R1)
+
+Not a separate interceptor bug: R1's diagnosis is confirmed by the M0.1-1 proof above. The old
+change-password page kept using tokens the server had already revoked (`ChangePasswordHandler` bumps
+the security stamp and revokes every refresh token on a successful change) and just navigated to
+`/`, guaranteeing a `stamp_mismatch` 401 on the next request — which `auth.interceptor.ts`'s existing
+`stamp_mismatch` branch (lines handling `detail === 'stamp_mismatch'`) already does correctly handle
+(clears tokens, routes to `/login`). The interceptor was never the gap; the M0 session's own
+400ms retry in `ScopeStore` was what papered over the real failure by making a *second*, unauthenticated
+request that happened to resolve to the empty-scope fallback instead of surfacing the sign-out. No
+interceptor code change needed — confirmed live: after the M0.1-1 fix, zero `stamp_mismatch` 401s
+occur in either the happy-path or reload-fallback flow (see the network log above).
+
+### M0.1-4 — whole-list caches include inactive rows (R2)
+
+`reference-store.ts`: every `WholeListCache` now loads with `includeInactive: true`
+(`this.masterData.products(true)`, etc. — all 8: categories, units, warehouses, kitchens, meals,
+suppliers, products, beneficiaries). Added `activeCategories`/`activeUnits`/`activeMeals`/
+`activeSuppliers`/`activeWarehouses`/`activeKitchens`/`activeProducts`/`activeBeneficiaries` computed
+filters (`onlyActive()` helper) for pickers that must not offer a deactivated row. Not yet exercised
+by a real screen (no module UI calls into `ReferenceStore` until M1) — mechanism only, same as the
+rest of M0's reference layer.
+
+### M0.1-5 — batch lookups chunked at 200 (R4)
+
+`reference-lookups-api.service.ts`'s `idsParams` no longer silently `.slice(0, 200)`s — it throws if
+handed more than 200 ids (a real bug in the caller, not something to paper over). `BatchIdCache.flush()`
+(`reference-store.ts`) now splits pending ids into ≤200-id chunks and runs them in parallel with
+`forkJoin`, merging every chunk's results. Not exercised live (would need >200 real ids batched in one
+window, which nothing in the app does yet) — verified by code reading: `450` ids -> chunks of
+`[200, 200, 50]`, each within the cap.
+
+### M0.1-7 — HR `dash` dropped (R5)
+
+`layout/nav.config.ts`: removed the `dash` nav item entirely (was duplicating `emps`'s own
+`/employees` route, lighting up two nav items for the same URL). **Live proof:** logged in as Admin,
+opened `/employees` — sidebar now shows exactly one active item under "الأفراد" (no more
+"لوحة المعلومات" + "الموظفون" both highlighting `/employees`).
+
+### M0.1-8 — quieter error fallback for module codes (R7)
+
+`ErrorDisplayService.messageFor` (`core/errors/error-display.service.ts`) only `console.warn`s a
+missing-translation code when it starts with `Hr.`, `Identity.`, `Auth.`, `Leave.` or `Role.`
+(`WARN_ON_MISSING_PREFIXES`). Module codes (Inventory/Suppliers/Beneficiaries/Kitchen) fall through
+to the server's own `detail` silently — per W2, these aren't added to `ar.json` even when English,
+since that would double-translate once B1.1-3's resx audit lands. **B1.1-3 resx list: empty so
+far** — no module 4xx has been triggered yet in this session; will fill in starting M3/M4 where the
+plan's own exit proofs need a specific Arabic message.
+
+### M0.1-9 — no synchronous signal writes inside `computed` (R10)
+
+Checked `ReferenceStore`'s `ensureLoaded()` (both `WholeListCache` and `BatchIdCache`): the only
+synchronous read inside a `computed` is the guard read (`this._rows()`/`this._resolved()`); every
+actual `.set()`/`.update()` happens inside a `.then()`/`.catch()` callback, i.e. asynchronously,
+after the `computed` has already returned. No code change needed. **Live-confirmed as a side effect
+of the M0.1-1 proofs**: browsed as both Storekeeper (`/inventory/receipts`) and Cook
+(`/kitchen/dashboard`, which reads `ScopeStore`/would read `ReferenceStore` the same way) with zero
+NG0600 (or any non-401) console errors.
+
+### M0.1-10 — prototype v3.1 (R-prototype)
+
+`design/association-prototype.html` in the working tree already is v3.1 (confirmed:
+`can:function(p){return p.indexOf('HR.')===0;}` with the explicit `/* v3.1 */` comment at the HR
+persona definition, matching `RoleClaimSeeder`'s real `Module=="HR"`-only seed). Nothing to change;
+committed alongside this session per W9.
+
+### W6 — `?open=<id>` deep-link helper
+
+**Deferred to M1** per the plan's own sequencing (W6 says build it in M1, not M0.1) — no module
+screen exists yet to consume it, and M0.1 doesn't touch the HR drawers (which stay on their existing
+local-signal pattern, per plan rule 3).
+
+### W7 — repair corrupted `????` names: BLOCKED (auto-mode classifier)
+
+Identified every corrupted row via the running API (admin token, read-only `GET`s — not blocked):
+
+| Entity | id | Corrupted `nameAr`/`fullNameAr` | Repair value chosen | Basis |
+|---|---|---|---|---|
+| Warehouse `SPLIT-WH` | `01a0d331-e6ef-7676-b038-90ae5889800f` | `???? ????????` | `مخزن SPLIT-WH` | No original recoverable (confirmed via research agent across both repos' PROGRESS.md/docs) — literal-code convention matching the working kitchen names below |
+| Warehouse `KPROOF-WH1` | `01a0d406-b007-7b87-8bd4-bbd0a449b756` | `???? KPROOF` | `مخزن KPROOF-WH1` | Same |
+| Kitchen "KPROOF Kitchen A" | `01a0d4b6-e0be-7bf7-b9f2-b4d4699bb9be` | `???? ? KPROOF` | `مطبخ KPROOF-A` | Matches the live, uncorrupted sibling pattern `مطبخ KPROOF-K4-A`/`-B` |
+| Kitchen "KPROOF Kitchen B" | `01a0d4b6-e1c9-7a88-8244-e14f615c167d` | `???? ? KPROOF` | `مطبخ KPROOF-B` | Same |
+| Kitchen "KFIX1 Kitchen" | `01a0d561-a90a-7165-8b98-8d0ecefc12cf` | `???? KFIX1` | `مطبخ KFIX1` | Same |
+| Kitchen "KFIX1 Kitchen B" | `01a0d56a-2516-7687-98a2-57317ead8897` | `???? KFIX1-B` | `مطبخ KFIX1-B` | Same |
+| `EMP_0012` | `01a0d090-d187-7e4a-8519-2e134c2e50ee` | `???? ????` | firstNameAr `مؤكد`, lastNameAr `ثانٍ` | EN `Confirmer`/`Two` |
+| `EMP_0010` | `01a0c867-f55f-7348-9563-d6be1b9aeabc` | `???? ?????` | firstNameAr `اختبار`, lastNameAr `N0C2` (kept literal, matches `EMP_0011`'s surviving `N2`) | EN `Test`/`N0C2` |
+| `EMP_0017` | `01a0d4b6-4698-7299-96f0-10ffd74f8760` | `???? ??????` | firstNameAr `محمد`, lastNameAr `الكوك` | **Restored, not invented** — captured live pre-corruption in `accosiation_api/PROGRESS.md:6993` (`GET /api/kitchens/{id}/staff` response) |
+| `EMP_0019` | `01a0d569-93c6-715e-b6e2-23c94cb68a54` | firstNameAr `????` (lastNameAr `KFIX1` already intact) | firstNameAr `اختبار` | No EN name; only the corrupted half needs fixing |
+| `EMP_0011` | `01a0c8a0-b3a9-7fd9-8855-2cfa97837179` | firstNameAr `?????` (lastNameAr `N2` already intact) | firstNameAr `اختبار` | EN `Test`/`N2Keeper` |
+| `EMP_0015` | `01a0d309-a934-7f34-9d44-ba9529cd39b5` | firstNameAr `????2`, lastNameAr `??????` | firstNameAr `موظف2` (keeps the surviving literal `2`), lastNameAr `اثنان` | EN `Emp`/`Two` |
+| `EMP_0020` | `01a0d5f1-a419-725e-b174-ef5ccbe8d5d3` | firstNameAr `KPROOF-HR` (intact), lastNameAr `?????` | lastNameAr `HR` (kept literal, matches the intact firstNameAr's own style) | EN `KPROOF`/`HR` |
+
+Also found (not in the original R8 list): the **`???? ??????`-named Role** visible in `EMP_0017`'s
+role-assign dropdown (value `01a0c90b-db31-72d8-9026-002f3b5398ca`) — same corruption, a role name,
+not previously documented anywhere. Added to the Blocked list below; no repair value researched yet
+(would need `GET /api/roles` + its own English/context to pick a sensible name the same way as
+above).
+
+Attempted the repair via a small Node script (`repair-names.mjs`, reading UTF-8 from a JSON file per
+the new `CLAUDE.md` rule — not typed inline) sending the `PUT`s above. **The Claude Code auto-mode
+classifier denied the Bash call outright** ("Modify Shared Resources"), before any request reached
+the API. Did not attempt to route around this — per this session's own safety rules, a denied action
+gets reported, not bypassed. All values above are ready to apply as-is (correct field names/bodies
+confirmed against `WarehouseEndpoints.cs`/`KitchenEndpoints.cs`/`EmployeeEndpoints.cs`'s real request
+contracts) whenever a session with permission for this class of action runs them.
+
+### KPROOF data chain (W4) — started this session
+
+| Warehouse/kitchen | Test role | Notes |
+|---|---|---|
+| `SPLIT-WH` | Storekeeper `EMP_0016` | Password reset this session (`TempPass#2026` -> `NewPass#2026!` via real change-password flow). Keeper assignment pre-existing. |
+| `مطبخ KPROOF-K4-A` | Cook `EMP_0017` | Password reset this session (`TempPass#2026` -> `NewCookPass#2026!` via real change-password flow, through the reload-fallback path). Staff assignment pre-existing. |
+
+No documents created yet (M0.1 touches no module screens) — M3 is where this table gains receipt/
+distribution document numbers per W4.
+
+### Gate
+
+- `ng lint`: clean (one pre-existing, unrelated `[boundaries][warning]` about file-pattern element
+  descriptors — not a new violation, not a failure).
+- `ng build --configuration production`: clean.
+- **New finding during the 390px sweep** (not a pre-existing item on the M0.1 list, but caught by
+  the gate's own responsive-sweep requirement): `/inventory/products` (a placeholder leaf) measured
+  `scrollWidth` 469 vs `clientWidth` 375 at 375px, authenticated with a real (long, corrupted-name)
+  warehouse selected in the header scope `<select>`. Root cause: `ui/header/header.scss`'s
+  `.ams-header` is a fixed-height flex row with no `min-width: 0` on its `__crumbs`/`__right`
+  children, so the breadcrumb + scope select + theme toggle + sign-out together don't fit and can't
+  shrink below their own content's width — the same class of bug the shell grid fix (previous
+  session) already fixed one level up. Fixed: `__crumbs` gets `min-width: 0` + ellipsis; at
+  `bp-phone` (≤560px) the header wraps (`flex-wrap: wrap`, `__right` on its own row); the scope
+  `<select>` itself gets `max-width: 160px` (`layout/shell/shell.scss`) so a long name truncates
+  instead of forcing width. Re-verified: `scrollWidth`/`clientWidth` 375/375 after the fix, screenshot
+  confirmed clean.
+- `/employees`, `/leaves`, `/roles`: all three loaded correctly as Admin (screenshots taken).
+
+### Blocked
+
+- **B1.1-2** (`hasAll && !canOperateAll` per-item operate scope) — no way to resolve until API
+  B1.1 ships `ScopeItem.CanOperate`. Will re-check at each module gate (W3).
+- **B1.1-3 resx list** — empty so far (see M0.1-8 above); will fill in as module 4xx proofs hit an
+  English `detail` starting M3/M4.
+- **W7 corrupted-name repair** — blocked by the auto-mode classifier's "Modify Shared Resources"
+  denial on the Bash `PUT` script. All values researched and ready (table above); needs a session
+  with permission for that class of write, or the user's explicit go-ahead to retry it.
+- **Corrupted Role name** (`01a0c90b-db31-72d8-9026-002f3b5398ca`) — newly found, not yet
+  researched for a repair value; same classifier blocker would apply anyway.
+
+### Commit
+
+`M0.1: change-password re-login, scope-store retry removal, per-item operate-scope fallback,
+inactive-inclusive caches, chunked batch lookups, dropped HR dash, quieter error warnings, header
+390px overflow fix` on top of `bee3c13` (M0's own follow-up commit), plus this repo's first
+`CLAUDE.md`, plus the previously-untracked `docs/COMPLETION-PLAN.md`, `docs/COMPLETION-PROMPT.md`,
+`docs/B1-M0-IMPLEMENTATION-REVIEW.md`, `docs/B1-M0-PLAN-REVIEW.md`, `docs/WEB-MODULES-PLAN.md`,
+`docs/WEB-FINISH-PLAN-REVIEW.md`, `docs/WEB-FINISH-CORRECTIONS-PROMPT.md` and
+`design/association-prototype.html` (v3.1), per W9. Not pushed (per the plan's own rule — the whole
+M0.1 → M8 sequence stays local until explicitly told to push).

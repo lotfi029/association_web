@@ -97,9 +97,17 @@ export class ReferenceLookupsApiService {
 }
 
 /** Builds the repeated-key `ids=a&ids=b` query form — see the class doc comment for why a single
- * comma-joined value does not work against this API's `Guid[]` query-array binding. */
+ * comma-joined value does not work against this API's `Guid[]` query-array binding.
+ *
+ * M0.1-5: no more silent `.slice(0, MAX_LOOKUP_IDS)` — that used to make ids past the 200th
+ * quietly never resolve, with no error anywhere to explain why. Callers with more than 200 ids
+ * must chunk *before* calling this (`BatchIdCache.flush()` does exactly that); a call that still
+ * arrives here oversized is a real bug in that chunking, so it throws instead of truncating. */
 function idsParams(ids: readonly string[]): HttpParams {
-  return ids.slice(0, MAX_LOOKUP_IDS).reduce((params, id) => params.append('ids', id), new HttpParams());
+  if (ids.length > MAX_LOOKUP_IDS) {
+    throw new Error(`idsParams: ${ids.length} ids exceeds the API's ${MAX_LOOKUP_IDS}-id cap per request — chunk before calling.`);
+  }
+  return ids.reduce((params, id) => params.append('ids', id), new HttpParams());
 }
 
 function toParams(options: { readonly search?: string; readonly ids?: readonly string[]; readonly take?: number }): HttpParams {

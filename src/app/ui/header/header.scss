@@ -18,6 +18,18 @@
     gap: var(--s2);
     font-size: 13px;
     color: var(--text-3);
+    // Lets this shrink below its content's intrinsic width instead of forcing the row wider than
+    // the viewport — the same fix `layout/shell/shell.scss`'s `.app-shell` grid track needed
+    // (bare `flex: 1`/`1fr` items don't shrink past their content's own width by default).
+    min-width: 0;
+    overflow: hidden;
+
+    span,
+    b {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
 
     b {
       color: var(--text);
@@ -34,5 +46,28 @@
 
   @include bp.bp-narrow {
     padding: 0 var(--s4);
+  }
+
+  // M0.1 gate fix: at phone width the breadcrumb (module + item label) plus the warehouse/kitchen
+  // scope `<select>` plus the theme toggle plus sign-out no longer fit on one 64px row without
+  // overflowing — confirmed live at 375px on `/inventory/products` with a real (long) warehouse
+  // name selected. Wrapping the scope selector + theme + sign-out onto their own row, and letting
+  // the breadcrumb ellipsize instead of forcing width, keeps every child within the viewport.
+  @include bp.bp-phone {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    padding-block: var(--s3);
+
+    &__crumbs {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    &__right {
+      flex: 1 1 100%;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
   }
 }

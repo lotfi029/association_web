@@ -63,6 +63,12 @@ export class WriteOffDrawer {
       computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.productId))]),
       'product',
     );
+    // M9 F1/R1 — see `MaterialReturnDrawer`'s identical comment: the add-line stock picker's own
+    // names come from `kitchenStock`, a separate source from the document's own existing lines.
+    useResolvedNames(
+      computed(() => [...new Set((this.kitchenStock.value() ?? []).map((r) => r.productId))]),
+      'product',
+    );
   }
 
   protected readonly kitchenStock = httpResource<readonly KitchenStockItem[]>(() => {

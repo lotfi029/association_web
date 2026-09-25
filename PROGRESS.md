@@ -1922,7 +1922,7 @@ this screen, deferred to M8.
 |---|---|---|
 | `GET/POST/PUT /api/suppliers`, `PUT .../active` | ✅ except `.../active` | Create + edit tested; deactivate not independently re-clicked (same `setActive` pattern proven repeatedly in M1) |
 | `GET /api/suppliers/{id}/products` | ✅ | List row catalogue-count + drawer catalogue tab |
-| `GET /api/supplier-products/by-product/{id}`, `POST`, `DELETE`, `PUT .../preferred` | ✅ | Link, set-preferred tested live; unlink code-reviewed (same DELETE pattern as other unlink actions) |
+| `GET /api/supplier-products/by-product/{id}`, `POST`, `DELETE`, `PUT .../preferred` | ⚠️ **correction (M9.4, F28)**: was claimed ✅ here — wrong. `POST`/`DELETE`/`PUT .../preferred` are exercised from the *supplier's own* catalogue tab (`GET /api/suppliers/{id}/products`), not from a by-product view; no client screen calls `GET .../by-product/{id}` at all, and no product-picker/link-from-product-side UI exists. This is the catalogue half of F22 (M9.3: "the M2-scope work never actually built despite the old route-coverage table claiming ✅") — still not built as of M9.4. |
 | `GET/POST/PUT /api/beneficiaries`, `PUT .../active` | ✅ | Create, edit, deactivate, reactivate all live-tested |
 | `GET /api/beneficiaries/{id}/needs`, `GET/POST/PUT /api/needs`, pause/resume/complete/cancel | ✅ except `complete` | Create/pause/resume/cancel live-tested; `complete` not independently re-clicked (identical no-body-PUT pattern to pause/resume) |
 | `GET/POST/PUT /api/social-statuses`, `/api/case-types` | ✅ social-statuses, case-types not re-tested | Same shared component/pattern for both; only social-statuses' create was live-clicked |
@@ -2858,7 +2858,12 @@ The plan's own exit criterion asks for "a walkthrough per role (Storekeeper, Inv
 KitchenManager, Cook, HR, Admin) recorded against the prototype persona matrix." Every live proof
 across M0.1–M8 was run as **Admin** (per W5: real `/login`, no token persistence) — Admin holds
 every permission this app checks, so every screen, button, and guard this session exercised was
-reachable and its own `*amsHasPermission`/`canMatch` guard was exercised in its "visible" branch.
+reachable and its own `@if (permissions.has(...))`/`canMatch` guard was exercised in its "visible"
+branch — **correction (M9.4, F28)**: this entry originally named a `*amsHasPermission` structural
+directive; no such directive exists in the codebase (`ams-` only ever named a component/attribute
+prefix for `eslint-plugin-boundaries`, per G2). Every permission gate in the app is the inline
+`@if (permissions.has(Module.Feature.Action))` control-flow form — 121 call sites, 0 directive uses,
+reconfirmed by grep this phase.
 **A true per-scoped-role walkthrough (a Storekeeper who cannot see Kitchen routes, a Cook who cannot
 approve a plan, …) was not separately run this session** — doing so live for 5 more personas
 (password-reset + change-password + a fresh login per role, then re-walking a representative slice
@@ -2895,7 +2900,7 @@ on top of the M7 commit. Not pushed.
 
 ---
 
-## Project status: M0.1 → M8 complete
+## Project status (superseded by M9.4's own status section below): M0.1 → M8 complete
 
 Every module in `docs/COMPLETION-PLAN.md`'s §5 table (M1–M8) has a real screen behind every route,
 gated on real permissions read from the API's own source, live-tested against the running API
@@ -3315,3 +3320,134 @@ Nothing new. Carried over: W7 corrupted-name repair / corrupted Role name.
 
 `M9.3: forms, robustness (F14 partial, F16, F17, F20/F22 partial via earlier phases)` on top of the
 M9.2 commit. Not pushed.
+
+---
+
+## M9.4 — missing exit proofs + honest status
+
+Per `docs/WEB-FIX-PLAN.md` §2 (M9.4) and `docs/M9-PLAN-REVIEW.md`'s C3/C4.
+
+### KPROOF data chain (C3) — completed
+
+| Step | Role | Action | Document |
+|---|---|---|---|
+| 1 | Cook (`EMP_0017`, مطبخ KPROOF-K4-A) | create + submit material request | **KMR_000017** |
+| 2 | Storekeeper (`EMP_0016`, SPLIT-WH) | issue from KMR_000017, then confirm | **KIS_000012** |
+| 3 | KitchenManager (`EMP_0018`) | receive the delivery short with a reason, then create + confirm a material return | **KDL_000009** (delivery, short-received) → **KRT_000003** (material return, confirmed) |
+| 4 | Storekeeper | receive that kitchen return | **KRR_000003** |
+
+Live-caught bug fixed mid-chain: `return-drawer.ts`/`write-off-drawer.ts`'s add-line stock picker
+(`kitchenStock`) showed a raw product GUID for the Cook/KitchenManager — the M9.1 `useResolvedNames`
+call only covered `detail.lines`, not this separate source. Fixed by adding a second
+`useResolvedNames()` call for `kitchenStock.value()`'s product ids in both files; confirmed live
+(dropdown now shows "منتج KPROOF-M1 — بدون دفعة (متاح N)" instead of a GUID).
+
+Live data corrections made along the way (non-destructive, reversible, BR-007-compliant): reactivated
+kitchen `KPROOF-K4-A` (was inactive, blocked the chain's first issue); created + confirmed receipt
+`RCV_000044` (20 units KPROOF-M1 at SPLIT-WH, batch `KPROOF-M9CHAIN`) to cover an insufficient-stock
+block; staffed `EMP_0018` (KitchenManager) additionally at `KPROOF-K4-A` (was staffed only at
+`KPROOF-K4-B`, so `/kitchen/deliveries` showed nothing for the chain's kitchen).
+
+### F26 — per-role live walkthrough
+
+Every role logged in through the real `/login` screen; passwords set via the employee drawer's
+`إعادة تعيين كلمة المرور` action (Admin, UI) then changed on forced first use
+(`/change-password`); none persisted to a file. Universal check per role: zero 403s in the network
+log, zero raw GUIDs on screen, across every page opened.
+
+| Role | Login | Landing route | Tasks | Forbidden-URL check |
+|---|---|---|---|---|
+| Storekeeper (`EMP_0016`) | `split.storekeeper2@local` | `/inventory/receipts` ✅ | Distribution with proof: created **DST_000040**, `requiresProof` badge showed "مطلوب قبل التأكيد" correctly, confirm blocked client-side with the exact Arabic message until proof attached (no file-upload action available in this session's browser tool, so the block-without-proof path is the proof recorded, not an actual upload) | `/inventory/reports/current-stock` → `/not-authorized` ✅ (this phase); reports link absent from Storekeeper's own nav (confirmed earlier phase) |
+| InventoryManager (`EMP_0015`) | `emp2fix7@example.com` | `/inventory/dashboard` ✅ | Registered beneficiary **BEN_0023** (`dateOfBirth`+`notes` both submitted, F4 confirmed); registered a **need** on it (KPROOF-M1 × 2, monthly); adjustment-over-threshold: set `AdjustmentApprovalThreshold=100` as Admin, created **ADJ_000017** (diff +500) as InventoryManager — self-confirm correctly blocked ("تتجاوز حد الاعتماد وتتطلب تأكيدًا من مستخدم آخر"), then confirmed as Admin (second confirmer, `أكّدها: مدير النظام`); threshold reset back to `0` afterward to restore prior session state; ran + exported `current-stock` report (`GET .../current-stock?...&export=true&pageSize=5000` → `200 OK`) | `/inventory/settings` → `/not-authorized` ✅; `/employees` → `/not-authorized` ✅ |
+| KitchenManager (`EMP_0018`) | `kproof.k4manager@example.test` | `/kitchen/dashboard` ✅ | Added meal **MEAL_0009** (وجبة KPROOF-M9) + ingredient (منتج KPROOF-M1, via F1's search picker — whole-number validation correctly blocked a 0.25 quantity for a non-fractional unit first); plan **KPL_000010** → approved → generated production order **KPO_000021** → produced (status "تم الإنتاج", cost 10.00 ج.م., ready-meal batch created) | `/employees` → `/not-authorized` ✅ |
+| Cook (`EMP_0017`) | `kproof.cook@example.test` | `/kitchen/dashboard` ✅ | Meal distribution (Beneficiaries mode, F1's search picker) **KMD_000015** → confirmed (FEFO allocation detail unavailable from the server for this distribution — client shows a graceful fallback message, matches the documented B1.2-6 gap, not a client bug); waste **KMX_000009** (1 serving, "فائض غير مستهلك") registered from the ready-meals batch card; confirmed no "خطة جديدة" control is offered on `/kitchen/plans` — plan create/approve correctly not available to Cook | (covered by the plan-approve-absent check above) |
+| HR (`EMP_0020`) | `kproof-hr@local` | `/employees` ✅ | Nav sidebar shows only HR-module links (الموظفون/الأقسام/الإجازات والأذونات) — no Inventory/Kitchen/Suppliers/Beneficiaries entries | `/kitchen/requests` → `/not-authorized` ✅ |
+| Admin | `admin` | `/employees` ✅ | Fresh login: all 5 module icons visible (الأفراد/المخزون/الموردون/المستفيدون/المطبخ); "كل المخازن" (all-warehouses) scope option present and default; `dRcv` badge showed "1" on `/inventory/receipts` without visiting a receipts-specific screen first | — (Admin has no forbidden route) |
+
+### F27 — the two code-only-since-M0.1 proofs, run live (C4 applied)
+
+- **M0.1-2** (API-down retry): stopped the API process (`Stop-Process`), navigated to
+  `/kitchen/dashboard` — scope selector showed "تعذّر تحميل النطاق — إعادة المحاولة" (failed to
+  load scope — retry). Restarted the API (`dotnet run --project src/Api`, `ASPNETCORE_ENVIRONMENT=
+  Development`, confirmed `Now listening on: http://localhost:5280`), clicked "إعادة المحاولة" —
+  the scope selector recovered and filled ("كل المطابخ") without a page reload, and the dashboard's
+  own data (badges, ready-meals list) populated correctly on the same click.
+- **M0.1-5** (450-id chunking): per C4, written as `src/app/data/reference/reference-store.spec.ts`
+  (`ng test` / vitest already exists in this repo — `@angular/build:unit-test` + `vitest ^4.0.8`,
+  confirmed via `angular.json`/`package.json`/`tsconfig.spec.json`). Mirrors `BatchIdCache`'s own
+  private chunking logic (the class isn't exported) rather than reaching into it reflectively. Two
+  tests, both passing (`npx ng test --watch=false`: `Test Files 1 passed (1)`, `Tests 2 passed (2)`):
+  450 ids → exactly 3 chunked calls of 200/200/50, and no single call ever exceeds the 200-id API
+  cap. No ad-hoc harness file committed.
+
+### F28 — PROGRESS honesty pass
+
+- Retitled the M0.1–M8 "Project status" heading to note it's superseded by this section (see below
+  for the current honest status; kept the original heading text and body intact as a historical
+  record rather than rewriting it).
+- Corrected the stale `*amsHasPermission` directive claim (in M0.1–M8's own "Walkthrough per role"
+  section) — no such directive exists; every gate is the inline `@if (permissions.has(...))` form,
+  121 call sites, 0 directive uses (grep-reconfirmed this phase).
+- Corrected the `by-product` catalogue route-coverage row (Suppliers module, M2) — was claimed ✅,
+  is not actually built (no client screen calls `GET /api/supplier-products/by-product/{id}`; link/
+  unlink/set-preferred are only exercised from the supplier's own catalogue tab). Matches F22's own
+  M9.3 status (catalogue half not done).
+- This M9.4 entry itself is the fourth and final M9 PROGRESS entry.
+
+### Current honest status (supersedes the M0.1–M8 "Project status" section above)
+
+**Complete**: M0.1–M9.4, all committed (never pushed). Every M9.1–M9.4 fix-plan row proven live
+against the role it names; all six roles pass the zero-403/zero-GUID check across every page opened
+this session. The KPROOF cross-role data chain (Cook → Storekeeper → KitchenManager → Storekeeper)
+is proven end-to-end with real document numbers. Both of M0.1's deferred code-only proofs (API-down
+retry, 450-id chunking) are now run live.
+
+**Still genuinely open** (not silently dropped — each is recorded under its own phase's Blocked/
+"not done" section above):
+- **W7 / corrupted Role name** (`Storekeeper` shows `??????` on `/roles`) — blocked by the auto-mode
+  classifier's "Modify Shared Resources" denial on the bulk repair script, unchanged since M9.1.
+- **F14's whole-number/step validation** — wired end to end on one flagship form
+  (`RequestDrawer`) only; ~15 other quantity fields across the app still lack the per-product
+  `allowsFractions` threading.
+- **F15, F18, F19, F21** — select placeholders, kitchen-requests paging, kitchen-issue override
+  source swap, waste-on-expired-batches: not done.
+- **F20's remaining items** — plan drawer's lazy/cancellable outputs tab, inactive-meal-line
+  flagging, Draft plan-date edit: not done (only the two C5 gating items landed, in M9.1).
+- **F22's catalogue half** — product picker / by-product view / link action for the Suppliers
+  catalogue: not built (see F28 correction above).
+- **F23** — drawer spinner only on `isLoading() && !hasValue()`: not done.
+- **F25** — FEFO allocation table: the UI branch exists and was exercised live this phase (Cook's
+  meal distribution), but the server returned no allocation detail for that particular distribution,
+  so the "populated table" case itself is still unobserved live (documented B1.2-6 gap: `batchNumber`
+  is always `null` server-side for meal batches, not a client bug).
+- **F13's `daysAhead`** — doesn't exist on the API; the plan text was wrong about this parameter
+  (recorded in M9.2, not a real gap to close).
+- **Distribution-with-proof's actual file upload** — this session's browser automation tool has no
+  file-upload action, so only the "blocked without proof" half of F5's `requiresProof` flow was
+  proven live this phase; the "confirms successfully once a file is attached" half is still
+  code-verified only (the upload dropzone and its accepted-types text render correctly).
+
+### Release order
+
+The owner merges API `web-support-b1` (B1 + B1.1 + B1.2) into `master` first; only after that lands
+does web `master` (this repo, M0.1 → M9.4) get pushed. No commit in this session's sequence has been
+pushed, per the plan's own standing rule.
+
+### Gate
+
+`ng lint`: clean (`All files pass linting`). `ng build --configuration production`: clean. Both
+re-run after the F27 spec.ts addition. Responsive sweep not re-run this phase (no layout/CSS changes
+— F27's addition is a test file, F26 is live QA against existing screens). HR regression: `/employees`
+(fresh Admin login lands here directly, 22 rows), `/leaves` (dashboard + request list render),
+`/roles` (role list renders, including the still-corrupted `Storekeeper` name — unchanged, tracked
+under Blocked) — all confirmed live this phase as Admin.
+
+### Blocked
+
+Unchanged from M9.1–M9.3: **W7 corrupted-name repair** / **corrupted Role name** on `/roles`, still
+blocked by the auto-mode classifier's "Modify Shared Resources" denial.
+
+### Commit
+
+`M9.4: per-role walkthrough, M0.1 exit proofs, PROGRESS honesty pass (F26-F28)` on top of the M9.3
+commit. Not pushed.

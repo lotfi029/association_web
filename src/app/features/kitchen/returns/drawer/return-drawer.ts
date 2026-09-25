@@ -50,17 +50,26 @@ export class MaterialReturnDrawer {
     return id ? `/api/material-returns/${id}` : undefined;
   });
 
+  protected readonly kitchenStock = httpResource<readonly KitchenStockItem[]>(() => {
+    const kitchenId = this.detail.value()?.kitchenId;
+    return kitchenId ? `/api/kitchen/stock?kitchenId=${kitchenId}` : undefined;
+  });
+
+  /** M9 F1/R1 (caught live, not by inspection): the add-line stock picker's own `batchLabel()`
+   * reads product names off `kitchenStock`, not `detail.lines` — a Cook/KitchenManager (no
+   * `Inventory.Products.View`) saw a raw GUID in the picker's own option list the first time this
+   * was live-tested, because the M9.1 `useResolvedNames` call here only ever covered names already
+   * on the document (existing return lines), not the separate "what can I add" source. */
   constructor() {
     useResolvedNames(
       computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.productId))]),
       'product',
     );
+    useResolvedNames(
+      computed(() => [...new Set((this.kitchenStock.value() ?? []).map((r) => r.productId))]),
+      'product',
+    );
   }
-
-  protected readonly kitchenStock = httpResource<readonly KitchenStockItem[]>(() => {
-    const kitchenId = this.detail.value()?.kitchenId;
-    return kitchenId ? `/api/kitchen/stock?kitchenId=${kitchenId}` : undefined;
-  });
 
   protected productName(productId: string): string {
     return this.referenceStore.products().get(productId)?.nameAr ?? productId;

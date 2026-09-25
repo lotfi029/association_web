@@ -1,33 +1,68 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter } from 'rxjs';
+import { PermissionService } from '@core/permissions/permission.service';
+import { NAV_BADGE_SOURCES, NavBadgeSource } from './nav-badge-source';
+
+/** At most one automatic refresh per badge per 30s — a `NavigationEnd` on every route change would
+ * otherwise re-fire every visible badge's own HTTP call on every single navigation. */
+const REFRESH_DEBOUNCE_MS = 30_000;
 
 /**
- * M8. A plain signal-backed store, real counts pushed in by whichever list page already loaded the
- * matching data — not a data-fetching service of its own. `core` may only depend on `core`/`util`
- * (the boundaries rule this repo enforces throughout — `core -> feature`/`core -> data` are both
- * disallowed), so this file cannot inject `ReceiptsApiService`/`LeaveApiService`/etc. itself to
- * compute a badge count independently.
- *
- * Instead, each feature list page that already fetches the exact rows a badge counts (Draft
- * receipts, pending leave requests, …) calls `setCount(key, value)` from an `effect()` once its own
- * `items()` resolves — reporting a count it already has, not fetching a new one. `shell.ts`'s own
- * `navSections` computed already reads `count(key)` reactively, so a badge appears/updates the
- * moment the user visits (or has visited, this session) the matching list screen. A badge for a
- * screen never visited this session stays unset (`null` → no badge shown), which is a real,
- * documented limitation — not a live, always-on count — recorded under Blocked in PROGRESS.md.
+ * M9 F12 (replaces M8's push model). Pulls each badge's own count from the `NavBadgeSource[]`
+ * `app.config.ts` registers (`NAV_BADGE_SOURCES`) — refreshed on every `NavigationEnd` (debounced
+ * per key) and via an explicit `invalidate(key)` a write action calls right after it changes the
+ * count a badge tracks. A source whose `permission` the caller doesn't hold is never called at all
+ * (never even attempted, let alone 403ing) — `shell.ts`'s own `navSections` computed reads
+ * `count(key)` reactively, same as the M8 version.
  */
 @Injectable({ providedIn: 'root' })
 export class NavBadgeService {
+  private readonly sources = inject(NAV_BADGE_SOURCES, { optional: true }) ?? [];
+  private readonly permissions = inject(PermissionService);
+  private readonly router = inject(Router);
   private readonly counts = signal<Readonly<Record<string, number>>>({});
+  private readonly lastRefreshedAt = new Map<string, number>();
 
-  /** Called by a list page's own `effect()` once it knows its own count — never by `core` itself. */
-  setCount(key: string, value: number): void {
-    if (this.counts()[key] === value) return;
-    this.counts.update((c) => ({ ...c, [key]: value }));
+  constructor() {
+    this.refreshVisible();
+    this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe(() => this.refreshVisible());
   }
 
-  /** `key` matches a `NavItemConfig.badgeKey`. `null` means "not counted yet this session" (no
-   * matching list page has loaded), not "counted, and it's zero". */
+  /** `key` matches a `NavItemConfig.badgeKey`. `null` means "not loaded yet" (the source's own
+   * request hasn't resolved this session), not "loaded, and it's zero". */
   count(key: string): number | null {
     return this.counts()[key] ?? null;
+  }
+
+  /** Called by a write action right after it changes the count a badge tracks (e.g. confirming a
+   * kitchen issue, for the Cook's own `pendDel`) — bypasses the 30s debounce so the badge updates
+   * on the affected caller's next navigation instead of waiting out the window. */
+  invalidate(key: string): void {
+    this.lastRefreshedAt.delete(key);
+    const source = this.sources.find((s) => s.key === key);
+    if (source && this.permissions.has(source.permission)) this.load(source);
+  }
+
+  private refreshVisible(): void {
+    const now = Date.now();
+    for (const source of this.sources) {
+      if (!this.permissions.has(source.permission)) continue;
+      const last = this.lastRefreshedAt.get(source.key);
+      if (last !== undefined && now - last < REFRESH_DEBOUNCE_MS) continue;
+      this.load(source);
+    }
+  }
+
+  private load(source: NavBadgeSource): void {
+    this.lastRefreshedAt.set(source.key, Date.now());
+    source.load().subscribe({
+      next: (value) => this.counts.update((c) => ({ ...c, [source.key]: value })),
+      // A single badge's own fetch failing (403, network) must not disturb any other badge or
+      // throw inside the router's own NavigationEnd subscription — it just stays at its last known
+      // value (or unset, on a first-ever failure).
+      // eslint-disable-next-line @typescript-eslint/no-empty-function
+      error: () => {},
+    });
   }
 }

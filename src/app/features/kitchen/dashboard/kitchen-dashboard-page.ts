@@ -1,6 +1,6 @@
-import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject } from '@angular/core';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, inject } from '@angular/core';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { number } from '@core/format/format';
@@ -10,6 +10,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { AmsCard } from '@ui/card/card';
+import { AmsEmpty } from '@ui/empty/empty';
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsUseBy } from '@ui/use-by/use-by';
 
@@ -20,12 +21,12 @@ import { AmsUseBy } from '@ui/use-by/use-by';
  * the meal-batches list already reads, filtered to the scoped kitchen when one is selected. */
 @Component({
   selector: 'app-kitchen-dashboard-page',
-  imports: [AmsCard, AmsMetric, AmsUseBy],
+  imports: [AmsCard, AmsEmpty, AmsMetric, AmsUseBy],
   templateUrl: './kitchen-dashboard-page.html',
   styleUrl: './kitchen-dashboard-page.scss',
 })
 export class KitchenDashboardPage {
-  private readonly navBadge = inject(NavBadgeService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
   protected readonly scopeStore = inject(ScopeStore);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly permissions = inject(PermissionService);
@@ -40,16 +41,16 @@ export class KitchenDashboardPage {
     return kitchenId ? `/api/kitchen-dashboard?kitchenId=${kitchenId}` : '/api/kitchen-dashboard';
   });
 
-  /** Sidebar 'expMeals' badge — see `ReceiptsListPage`'s own identical comment; only reported when
-   * no kitchen scope is selected, so a single-kitchen view never overwrites the sidebar's own
-   * global count with a scoped subset. */
+  /** M9 F10/R11: `.value()` throws in the error state. */
+  protected readonly dashboardError = computed(() => {
+    const error = this.dashboard.error();
+    if (!error) return null;
+    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل اللوحة.';
+  });
+
   constructor() {
-    effect(() => {
-      const d = this.dashboard.value();
-      if (d && !this.scopeStore.selectedKitchenId()) this.navBadge.setCount('expMeals', d.mealsExpiringSoon);
-    });
     useResolvedNames(
-      computed(() => [...new Set((this.dashboard.value()?.expiredRawMaterials ?? []).map((r) => r.productId))]),
+      computed(() => (this.dashboard.hasValue() ? [...new Set(this.dashboard.value().expiredRawMaterials.map((r) => r.productId))] : [])),
       'product',
     );
   }
@@ -67,7 +68,7 @@ export class KitchenDashboardPage {
     return `/api/meal-batches?${params.toString()}`;
   });
 
-  protected readonly mealsOnHandItems = computed(() => this.mealsOnHand.value()?.items ?? []);
+  protected readonly mealsOnHandItems = computed(() => (this.mealsOnHand.hasValue() ? this.mealsOnHand.value().items : []));
 
   protected mealName(mealId: string): string {
     return this.referenceStore.meals().get(mealId)?.nameAr ?? mealId;

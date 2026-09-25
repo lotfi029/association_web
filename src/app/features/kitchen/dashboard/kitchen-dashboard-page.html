@@ -4,6 +4,8 @@
 
 @if (dashboard.isLoading()) {
   <div class="loading">جارٍ التحميل…</div>
+} @else if (dashboardError(); as msg) {
+  <ams-empty [message]="msg" />
 } @else if (dashboard.value(); as d) {
   <div class="metrics">
     <ams-card>

@@ -2,8 +2,12 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { authInterceptor } from '@core/http/auth.interceptor';
+import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
+import { inventoryBadgeSources } from '@data/inventory/inventory-badge-sources';
+import { kitchenBadgeSources } from '@data/kitchen/kitchen-badge-sources';
 
 import { routes } from './app.routes';
+import { leaveBadgeSource } from './features/leaves/services/leave-badge-source';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -11,5 +15,11 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     // FetchBackend is v22's default (G3); withXhr() would be the opt-in, not used here.
     provideHttpClient(withInterceptors([authInterceptor])),
+    // M9 F12: the one place allowed to assemble `NavBadgeSource[]` from `data/<module>` services —
+    // `core/nav/nav-badge.service.ts`'s own doc comment explains why this can't live in `core`.
+    {
+      provide: NAV_BADGE_SOURCES,
+      useFactory: () => [...inventoryBadgeSources(), ...kitchenBadgeSources(), leaveBadgeSource()],
+    },
   ],
 };

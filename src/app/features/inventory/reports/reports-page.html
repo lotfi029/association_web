@@ -41,6 +41,9 @@
     @if (permissions.has(InventoryPermissions.Reports.Export)) {
       <div class="export-row">
         <ams-button variant="secondary" size="sm" [disabled]="!canRun() || exporting()" (click)="exportCsv()">تصدير CSV</ams-button>
+        @if (exportProgress(); as p) {
+          <span class="inline-hint">جارٍ التصدير… {{ p.loaded }} / {{ p.total }}</span>
+        }
         @if (exportError(); as msg) {
           <span class="inline-error">{{ msg }}</span>
         }
@@ -53,6 +56,8 @@
       <ams-empty message="أكمل الحقول المطلوبة (*) لعرض التقرير." />
     } @else if (result.isLoading()) {
       <div class="loading">جارٍ التحميل…</div>
+    } @else if (resultError(); as msg) {
+      <ams-empty [message]="msg" />
     } @else if (items().length === 0) {
       <ams-empty message="لا توجد بيانات مطابقة." />
     } @else {

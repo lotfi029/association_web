@@ -175,9 +175,17 @@ export class InventoryReportsPage {
     stream: ({ params }) => params.def.fetch(this.api, params.params),
   });
 
+  /** M9 F10/R11: `.value()` throws while the resource is in its error state — every read of it
+   * must be guarded by `hasValue()` first (or, for a template branch, by checking `resultError()`
+   * before falling through to a "read the value" branch), never called bare. */
+  protected readonly resultError = computed(() => {
+    const error = this.result.error();
+    if (!error) return null;
+    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل التقرير.';
+  });
   protected readonly items = computed<readonly unknown[]>(() => {
+    if (!this.result.hasValue()) return [];
     const v = this.result.value();
-    if (!v) return [];
     return 'items' in v ? v.items : (v as BatchTraceReport).transactions;
   });
 
@@ -196,8 +204,8 @@ export class InventoryReportsPage {
     });
   }
   protected readonly totalCount = computed(() => {
+    if (!this.result.hasValue()) return 0;
     const v = this.result.value();
-    if (!v) return 0;
     return 'totalCount' in v ? v.totalCount : (v as BatchTraceReport).transactions.length;
   });
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
@@ -222,24 +230,48 @@ export class InventoryReportsPage {
 
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
+  protected readonly exportProgress = signal<{ readonly loaded: number; readonly total: number } | null>(null);
 
+  /** M9 F11/R12: a single `pageSize: 5000` request silently dropped every row past 5,000 — this
+   * now pages through `export: true` (the server's own export-aware cap) until every row is
+   * collected, showing "جارٍ التصدير… x / y" as it goes. `notPaged` reports (only
+   * `batch-traceability`) already return everything in one call, so they skip the loop entirely. */
   protected async exportCsv(): Promise<void> {
     const def = this.report();
     if (!def || !this.canRun()) return;
     this.exporting.set(true);
     this.exportError.set(null);
+    this.exportProgress.set(null);
     try {
-      const params = def.notPaged
-        ? { ...this.buildRequestParams(def), page: undefined, pageSize: undefined }
-        : { ...this.buildRequestParams(def), page: 0, pageSize: 5000, export: true };
-      const data = await firstValueFrom(def.fetch(this.api, params));
-      const rows = 'items' in data ? data.items : (data as BatchTraceReport).transactions;
-      const csv = toCsv(rows, def.columns.map((c) => ({ header: c.label, value: (r: unknown) => c.value(r, this.ctx()) })));
+      const rows: unknown[] = [];
+      if (def.notPaged) {
+        const params = { ...this.buildRequestParams(def), page: undefined, pageSize: undefined };
+        const data = await firstValueFrom(def.fetch(this.api, params));
+        rows.push(...('items' in data ? data.items : (data as BatchTraceReport).transactions));
+      } else {
+        let page = 0;
+        let total = Infinity;
+        while (rows.length < total) {
+          const params = { ...this.buildRequestParams(def), page, pageSize: 5000, export: true };
+          const data = await firstValueFrom(def.fetch(this.api, params));
+          const pageRows = 'items' in data ? data.items : (data as BatchTraceReport).transactions;
+          total = 'totalCount' in data ? data.totalCount : pageRows.length;
+          rows.push(...pageRows);
+          this.exportProgress.set({ loaded: rows.length, total });
+          if (pageRows.length === 0) break;
+          page += 1;
+        }
+      }
+      const csv = toCsv(
+        rows,
+        def.columns.map((c) => ({ header: c.label, value: (r: unknown) => (c.csvValue ? c.csvValue(r, this.ctx()) : c.value(r, this.ctx())) })),
+      );
       downloadCsv(`${def.key}.csv`, csv);
     } catch (error: unknown) {
       this.exportError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء التصدير.');
     } finally {
       this.exporting.set(false);
+      this.exportProgress.set(null);
     }
   }
 }

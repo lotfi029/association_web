@@ -1,6 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject } from '@angular/core';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { Component, computed, inject } from '@angular/core';
 import { drawerParam } from '@core/router/drawer-param';
 import type { KitchenDeliverySummary } from '@data/kitchen/models/kitchen-delivery.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -31,7 +30,6 @@ const COLUMNS: readonly TableColumn[] = [
   styleUrl: './deliveries-list.scss',
 })
 export class DeliveriesListPage {
-  private readonly navBadge = inject(NavBadgeService);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
@@ -44,9 +42,7 @@ export class DeliveriesListPage {
   });
   protected readonly items = computed(() => this.deliveries.value() ?? []);
 
-  /** Sidebar 'pendDel' badge — see `ReceiptsListPage`'s own identical comment. */
   constructor() {
-    effect(() => this.navBadge.setCount('pendDel', this.items().filter((r) => r.status === 'Pending').length));
     useResolvedNames(
       computed(() => [...new Set(this.items().map((r) => r.warehouseId))]),
       'warehouse',

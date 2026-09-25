@@ -118,8 +118,15 @@ export class KitchenReportsPage {
     stream: ({ params }) => params.def.fetch(this.api, params.params),
   });
 
-  protected readonly items = computed<readonly unknown[]>(() => this.result.value()?.items ?? []);
-  protected readonly totalCount = computed(() => this.result.value()?.totalCount ?? 0);
+  /** M9 F10/R11: see `InventoryReportsPage`'s identical comment — `.value()` throws in the error
+   * state, so every read is guarded by `hasValue()` first. */
+  protected readonly resultError = computed(() => {
+    const error = this.result.error();
+    if (!error) return null;
+    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل التقرير.';
+  });
+  protected readonly items = computed<readonly unknown[]>(() => (this.result.hasValue() ? this.result.value().items : []));
+  protected readonly totalCount = computed(() => (this.result.hasValue() ? this.result.value().totalCount : 0));
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
 
   protected readonly columns = computed<readonly TableColumn[]>(() => (this.report()?.columns ?? []).map((c) => ({ key: c.key, label: c.label })));
@@ -139,21 +146,39 @@ export class KitchenReportsPage {
 
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
+  protected readonly exportProgress = signal<{ readonly loaded: number; readonly total: number } | null>(null);
 
+  /** M9 F11/R12 — see `InventoryReportsPage.exportCsv`'s identical comment; every Kitchen report is
+   * paged (no `notPaged` variant here), so this is always the loop. */
   protected async exportCsv(): Promise<void> {
     const def = this.report();
     if (!def) return;
     this.exporting.set(true);
     this.exportError.set(null);
+    this.exportProgress.set(null);
     try {
-      const params = { ...this.buildRequestParams(def), page: 0, pageSize: 5000, export: true };
-      const data = await firstValueFrom(def.fetch(this.api, params));
-      const csv = toCsv(data.items, def.columns.map((c) => ({ header: c.label, value: (r: unknown) => c.value(r, this.ctx()) })));
+      const rows: unknown[] = [];
+      let page = 0;
+      let total = Infinity;
+      while (rows.length < total) {
+        const params = { ...this.buildRequestParams(def), page, pageSize: 5000, export: true };
+        const data = await firstValueFrom(def.fetch(this.api, params));
+        total = data.totalCount;
+        rows.push(...data.items);
+        this.exportProgress.set({ loaded: rows.length, total });
+        if (data.items.length === 0) break;
+        page += 1;
+      }
+      const csv = toCsv(
+        rows,
+        def.columns.map((c) => ({ header: c.label, value: (r: unknown) => (c.csvValue ? c.csvValue(r, this.ctx()) : c.value(r, this.ctx())) })),
+      );
       downloadCsv(`${def.key}.csv`, csv);
     } catch (error: unknown) {
       this.exportError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء التصدير.');
     } finally {
       this.exporting.set(false);
+      this.exportProgress.set(null);
     }
   }
 }

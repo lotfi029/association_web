@@ -19,9 +19,15 @@ export interface CsvColumn<TRow> {
 const BOM = '﻿';
 
 /** Escapes one CSV field per RFC 4180: wrap in quotes when the value contains a comma, quote, or
- * newline, doubling any embedded quote. */
+ * newline, doubling any embedded quote. M9 F11: a cell starting with `= + - @` is also prefixed
+ * with a literal `'` first — Excel/Sheets treat a bare leading one of those four characters as a
+ * formula, so an untrusted string field (a supplier/beneficiary name, a note) could otherwise
+ * execute as a formula the moment the file is opened (CSV/formula injection). */
 function escapeCell(value: string | number | null | undefined): string {
-  const text = value === null || value === undefined ? '' : String(value);
+  let text = value === null || value === undefined ? '' : String(value);
+  if (typeof value === 'string' && /^[=+\-@]/.test(text)) {
+    text = `'${text}`;
+  }
   if (/[",\n\r]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }
@@ -43,5 +49,8 @@ export function downloadCsv(filename: string, content: string): void {
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  // M9 F11: revoking inside a `setTimeout` rather than synchronously right after `.click()` —
+  // some browsers start the download asynchronously, and revoking the object URL before that
+  // start has actually captured it can abort the download with the URL already invalidated.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

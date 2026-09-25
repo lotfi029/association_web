@@ -62,6 +62,12 @@ export interface ReportColumnDef<TRow> {
    * contravariantly instead and fail that same assignment — the difference is exactly this
    * shorthand, not a coincidence. */
   value(row: TRow, ctx: ReportCtx): string;
+  /** M9 F11: CSV export's own value, when it must differ from the on-screen `value()` — every
+   * quantity/money column sets this to the raw number (`r.quantity`, not `number(r.quantity)`'s
+   * locale-formatted string), so the exported file opens as real numbers in Excel, sortable and
+   * summable, not text. Falls back to `value()` for columns where the two are identical (names,
+   * dates, labels). */
+  csvValue?(row: TRow, ctx: ReportCtx): string | number | null;
 }
 
 /** `TRow` is intentionally erased to `unknown` at the array level — this registry is a rendering
@@ -131,9 +137,9 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'warehouse', label: 'المخزن', value: (r: CurrentStockRow, c) => warehouseName(c, r.warehouseId) },
       { key: 'batchNumber', label: 'رقم الدفعة', value: (r: CurrentStockRow) => (r.batchNumber === '(none)' ? 'بدون دفعة' : r.batchNumber) },
       { key: 'expiryDate', label: 'تاريخ الانتهاء', value: (r: CurrentStockRow) => formatDateOnly(r.expiryDate) },
-      { key: 'quantity', label: 'الكمية', value: (r: CurrentStockRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: CurrentStockRow) => number(r.quantity), csvValue: (r: CurrentStockRow) => r.quantity },
       { key: 'supplier', label: 'المورد', value: (r: CurrentStockRow, c) => supplierName(c, r.supplierId) },
-      { key: 'unitValue', label: 'قيمة الوحدة', value: (r: CurrentStockRow) => money(r.unitValue) },
+      { key: 'unitValue', label: 'قيمة الوحدة', value: (r: CurrentStockRow) => money(r.unitValue), csvValue: (r: CurrentStockRow) => r.unitValue },
     ],
     fetch: (api, p) => api.currentStock(p),
   },
@@ -154,7 +160,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'product', label: 'الصنف', value: (r: StockMovementRow, c) => productName(c, r.productId) },
       { key: 'warehouse', label: 'المخزن', value: (r: StockMovementRow, c) => warehouseName(c, r.warehouseId) },
       { key: 'type', label: 'النوع', value: (r: StockMovementRow) => txTypeLabel(r.transactionType) },
-      { key: 'quantity', label: 'الكمية', value: (r: StockMovementRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: StockMovementRow) => number(r.quantity), csvValue: (r: StockMovementRow) => r.quantity },
       { key: 'employee', label: 'بواسطة', value: (r: StockMovementRow, c) => employeeName(c, r.employeeId) },
     ],
     fetch: (api, p) => api.stockMovement(p),
@@ -170,8 +176,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     columns: [
       { key: 'product', label: 'الصنف', value: (r: LowStockRow, c) => productName(c, r.productId) },
       { key: 'warehouse', label: 'المخزن', value: (r: LowStockRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'current', label: 'الرصيد الحالي', value: (r: LowStockRow) => number(r.currentQuantity) },
-      { key: 'minimum', label: 'الحد الأدنى', value: (r: LowStockRow) => number(r.minimumQuantity) },
+      { key: 'current', label: 'الرصيد الحالي', value: (r: LowStockRow) => number(r.currentQuantity), csvValue: (r: LowStockRow) => r.currentQuantity },
+      { key: 'minimum', label: 'الحد الأدنى', value: (r: LowStockRow) => number(r.minimumQuantity), csvValue: (r: LowStockRow) => r.minimumQuantity },
     ],
     fetch: (api, p) => api.lowStock(p),
   },
@@ -189,7 +195,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'warehouse', label: 'المخزن', value: (r: ExpiringStockRow, c) => warehouseName(c, r.warehouseId) },
       { key: 'batchNumber', label: 'رقم الدفعة', value: (r: ExpiringStockRow) => (r.batchNumber === '(none)' ? 'بدون دفعة' : r.batchNumber) },
       { key: 'expiryDate', label: 'تاريخ الانتهاء', value: (r: ExpiringStockRow) => formatDateOnly(r.expiryDate) },
-      { key: 'quantity', label: 'الكمية', value: (r: ExpiringStockRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: ExpiringStockRow) => number(r.quantity), csvValue: (r: ExpiringStockRow) => r.quantity },
     ],
     fetch: (api, p) => api.expiringStock(p),
   },
@@ -210,8 +216,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'warehouse', label: 'المخزن', value: (r: SupplierHistoryRow, c) => warehouseName(c, r.warehouseId) },
       { key: 'date', label: 'التاريخ', value: (r: SupplierHistoryRow) => formatDateOnly(r.receiptDate) },
       { key: 'product', label: 'الصنف', value: (r: SupplierHistoryRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: SupplierHistoryRow) => number(r.quantity) },
-      { key: 'unitValue', label: 'قيمة الوحدة', value: (r: SupplierHistoryRow) => money(r.unitValue) },
+      { key: 'quantity', label: 'الكمية', value: (r: SupplierHistoryRow) => number(r.quantity), csvValue: (r: SupplierHistoryRow) => r.quantity },
+      { key: 'unitValue', label: 'قيمة الوحدة', value: (r: SupplierHistoryRow) => money(r.unitValue), csvValue: (r: SupplierHistoryRow) => r.unitValue },
     ],
     fetch: (api, p) => api.supplierHistory(p),
   },
@@ -233,7 +239,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'beneficiary', label: 'المستفيد', value: (r: DistributionReportRow, c) => beneficiaryName(c, r.beneficiaryId) },
       { key: 'date', label: 'التاريخ', value: (r: DistributionReportRow) => formatDateOnly(r.distributionDate) },
       { key: 'product', label: 'الصنف', value: (r: DistributionReportRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: DistributionReportRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: DistributionReportRow) => number(r.quantity), csvValue: (r: DistributionReportRow) => r.quantity },
     ],
     fetch: (api, p) => api.distributions(p),
   },
@@ -250,9 +256,9 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'beneficiary', label: 'المستفيد', value: (r: NeedsFulfilmentRow, c) => beneficiaryName(c, r.beneficiaryId) },
       { key: 'product', label: 'الصنف', value: (r: NeedsFulfilmentRow, c) => productName(c, r.productId) },
       { key: 'periodStart', label: 'بداية الفترة', value: (r: NeedsFulfilmentRow) => formatDateOnly(r.periodStart) },
-      { key: 'entitlement', label: 'الاستحقاق', value: (r: NeedsFulfilmentRow) => number(r.entitlement) },
-      { key: 'issued', label: 'المصروف', value: (r: NeedsFulfilmentRow) => number(r.issued) },
-      { key: 'shortfall', label: 'الفجوة', value: (r: NeedsFulfilmentRow) => number(r.shortfall) },
+      { key: 'entitlement', label: 'الاستحقاق', value: (r: NeedsFulfilmentRow) => number(r.entitlement), csvValue: (r: NeedsFulfilmentRow) => r.entitlement },
+      { key: 'issued', label: 'المصروف', value: (r: NeedsFulfilmentRow) => number(r.issued), csvValue: (r: NeedsFulfilmentRow) => r.issued },
+      { key: 'shortfall', label: 'الفجوة', value: (r: NeedsFulfilmentRow) => number(r.shortfall), csvValue: (r: NeedsFulfilmentRow) => r.shortfall },
     ],
     fetch: (api, p) => api.needsFulfilment(p),
   },
@@ -272,7 +278,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'date', label: 'التاريخ', value: (r: BeneficiaryAssistanceRow) => formatDateOnly(r.distributionDate) },
       { key: 'warehouse', label: 'المخزن', value: (r: BeneficiaryAssistanceRow, c) => warehouseName(c, r.warehouseId) },
       { key: 'product', label: 'الصنف', value: (r: BeneficiaryAssistanceRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: BeneficiaryAssistanceRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: BeneficiaryAssistanceRow) => number(r.quantity), csvValue: (r: BeneficiaryAssistanceRow) => r.quantity },
     ],
     fetch: (api, p) => api.beneficiaryAssistance(p),
   },
@@ -289,9 +295,9 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     ],
     columns: [
       { key: 'category', label: 'الفئة', value: (r: AidValueRow, c) => categoryName(c, r.categoryId) },
-      { key: 'valuedQty', label: 'كمية مُقيَّمة', value: (r: AidValueRow) => number(r.valuedQuantity) },
-      { key: 'totalValue', label: 'إجمالي القيمة', value: (r: AidValueRow) => money(r.totalValue) },
-      { key: 'unvaluedQty', label: 'كمية غير مُقيَّمة', value: (r: AidValueRow) => number(r.unvaluedQuantity) },
+      { key: 'valuedQty', label: 'كمية مُقيَّمة', value: (r: AidValueRow) => number(r.valuedQuantity), csvValue: (r: AidValueRow) => r.valuedQuantity },
+      { key: 'totalValue', label: 'إجمالي القيمة', value: (r: AidValueRow) => money(r.totalValue), csvValue: (r: AidValueRow) => r.totalValue },
+      { key: 'unvaluedQty', label: 'كمية غير مُقيَّمة', value: (r: AidValueRow) => number(r.unvaluedQuantity), csvValue: (r: AidValueRow) => r.unvaluedQuantity },
     ],
     fetch: (api, p) => api.aidValue(p),
   },
@@ -312,7 +318,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'date', label: 'التاريخ', value: (r: AdjustmentReportRow) => formatDateOnly(r.adjustmentDate) },
       { key: 'reason', label: 'السبب', value: (r: AdjustmentReportRow) => adjustmentReasonLabel(r.reason) },
       { key: 'status', label: 'الحالة', value: (r: AdjustmentReportRow) => docStatusPill(r.status).label },
-      { key: 'difference', label: 'إجمالي الفرق', value: (r: AdjustmentReportRow) => number(r.totalDifference) },
+      { key: 'difference', label: 'إجمالي الفرق', value: (r: AdjustmentReportRow) => number(r.totalDifference), csvValue: (r: AdjustmentReportRow) => r.totalDifference },
       { key: 'lineCount', label: 'عدد البنود', value: (r: AdjustmentReportRow) => String(r.lineCount) },
     ],
     fetch: (api, p) => api.adjustments(p),
@@ -326,6 +332,10 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
       { param: 'sourceWarehouseId', label: 'من مخزن', kind: 'warehouse' },
       { param: 'destinationWarehouseId', label: 'إلى مخزن', kind: 'warehouse' },
+      // M9 F13/R13: `GetTransferReportQuery` also takes a plain `warehouseId` (either side) and a
+      // `supplierId` — both real server params the filter list was missing.
+      { param: 'warehouseId', label: 'أي مخزن (مصدر أو وجهة)', kind: 'warehouse' },
+      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
       { param: 'status', label: 'الحالة', kind: 'transferStatus' },
     ],
     columns: [
@@ -354,7 +364,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'date', label: 'التاريخ', value: (r: BatchTraceRow) => formatInstantCairo(r.transactionDate) },
       { key: 'type', label: 'النوع', value: (r: BatchTraceRow) => txTypeLabel(r.transactionType) },
       { key: 'warehouse', label: 'المخزن', value: (r: BatchTraceRow, c: ReportCtx) => warehouseName(c, r.warehouseId) },
-      { key: 'quantity', label: 'الكمية', value: (r: BatchTraceRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: BatchTraceRow) => number(r.quantity), csvValue: (r: BatchTraceRow) => r.quantity },
       { key: 'employee', label: 'بواسطة', value: (r: BatchTraceRow, c: ReportCtx) => employeeName(c, r.employeeId) },
     ],
     fetch: (api, p) => api.batchTraceability(p),
@@ -375,7 +385,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'product', label: 'الصنف', value: (r: SupplierCatalogueRow, c) => productName(c, r.productId) },
       { key: 'sku', label: 'كود المورد', value: (r: SupplierCatalogueRow) => r.supplierSku ?? '—' },
       { key: 'preferred', label: 'مفضّل', value: (r: SupplierCatalogueRow) => (r.isPreferred ? 'نعم' : '—') },
-      { key: 'lastValue', label: 'آخر قيمة معروفة', value: (r: SupplierCatalogueRow) => money(r.lastKnownUnitValue) },
+      { key: 'lastValue', label: 'آخر قيمة معروفة', value: (r: SupplierCatalogueRow) => money(r.lastKnownUnitValue), csvValue: (r: SupplierCatalogueRow) => r.lastKnownUnitValue },
     ],
     fetch: (api, p) => api.supplierCatalogue(p),
   },

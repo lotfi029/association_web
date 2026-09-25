@@ -1,6 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject } from '@angular/core';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { Component, computed, inject } from '@angular/core';
 import { drawerParam } from '@core/router/drawer-param';
 import type { KitchenReturnReceiptSummary } from '@data/inventory/models/kitchen-return-receipt.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -30,7 +29,6 @@ const COLUMNS: readonly TableColumn[] = [
   styleUrl: './kitchen-returns-list.scss',
 })
 export class KitchenReturnsListPage {
-  private readonly navBadge = inject(NavBadgeService);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
@@ -42,11 +40,6 @@ export class KitchenReturnsListPage {
     return warehouseId ? `/api/inventory/kitchen-return-receipts?warehouseId=${warehouseId}` : '/api/inventory/kitchen-return-receipts';
   });
   protected readonly items = computed(() => this.receipts.value() ?? []);
-
-  /** Sidebar 'pendKrr' badge — see `ReceiptsListPage`'s own identical comment. */
-  constructor() {
-    effect(() => this.navBadge.setCount('pendKrr', this.items().filter((r) => r.status === 'Pending').length));
-  }
 
   protected readonly rowId = (row: KitchenReturnReceiptSummary) => row.id;
   protected readonly cellText = (row: KitchenReturnReceiptSummary, key: string): string => {

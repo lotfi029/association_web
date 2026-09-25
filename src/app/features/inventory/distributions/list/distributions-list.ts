@@ -1,8 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
@@ -47,7 +46,6 @@ export class DistributionsListPage {
   private readonly api = inject(DistributionsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly navBadge = inject(NavBadgeService);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
@@ -61,11 +59,6 @@ export class DistributionsListPage {
     return warehouseId ? `/api/inventory/distributions?warehouseId=${warehouseId}` : '/api/inventory/distributions';
   });
   protected readonly items = computed(() => this.distributions.value() ?? []);
-
-  /** Sidebar 'dDst' badge — see `ReceiptsListPage`'s own identical comment. */
-  constructor() {
-    effect(() => this.navBadge.setCount('dDst', this.items().filter((r) => r.status === 'Draft').length));
-  }
 
   protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `${b.fullNameAr} (${b.number})` })),

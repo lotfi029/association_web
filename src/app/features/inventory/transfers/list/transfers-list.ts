@@ -1,8 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
@@ -47,7 +46,6 @@ export class TransfersListPage {
   private readonly api = inject(TransfersApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly navBadge = inject(NavBadgeService);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
@@ -61,11 +59,6 @@ export class TransfersListPage {
     return warehouseId ? `/api/inventory/transfers?warehouseId=${warehouseId}` : '/api/inventory/transfers';
   });
   protected readonly items = computed(() => this.transfers.value() ?? []);
-
-  /** Sidebar 'dTrf' badge — see `ReceiptsListPage`'s own identical comment. */
-  constructor() {
-    effect(() => this.navBadge.setCount('dTrf', this.items().filter((r) => r.status === 'Draft').length));
-  }
 
   /** M9 F2/R2: the SOURCE must be a warehouse the caller operates (matches `WarehouseScopeGuard`'s
    * own dispatch-side check) — the DESTINATION stays unscoped, any active warehouse, exactly as

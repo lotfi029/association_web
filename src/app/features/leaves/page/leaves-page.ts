@@ -1,9 +1,8 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { currentYearCairo, formatDateOnly, formatTimeOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { HrPermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ToastBus } from '@util/toast-bus';
@@ -47,7 +46,6 @@ export class LeavesPage {
   private readonly api = inject(LeaveApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly navBadge = inject(NavBadgeService);
   protected readonly permissions = inject(PermissionService);
   protected readonly HrPermissions = HrPermissions;
   protected readonly SettingsPermissions = SettingsPermissions;
@@ -105,16 +103,6 @@ export class LeavesPage {
   protected readonly summary = httpResource<readonly LeaveSummaryRow[]>(() =>
     this.canViewAll() ? '/api/leaves/summary' : undefined,
   );
-
-  /** Sidebar 'leave' badge — reports a count already loaded here, per `NavBadgeService`'s own
-   * doc comment; `pendingCount` is all-time per `LeaveSummaryRow`'s own note, matching what the
-   * badge should mean ("needs my attention"), not a fresh fetch of its own. */
-  constructor() {
-    effect(() => {
-      const rows = this.summary.value();
-      if (rows) this.navBadge.setCount('leave', rows.reduce((sum, r) => sum + r.pendingCount, 0));
-    });
-  }
 
   // ---- policy ----
   protected readonly policy = httpResource<LeavePolicySettings>(() => (this.canViewPolicy() ? '/api/leaves/policy' : undefined));

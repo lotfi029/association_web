@@ -60,6 +60,11 @@
   color: var(--danger);
 }
 
+.inline-hint {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
 .loading {
   padding: var(--s8) var(--s5);
   text-align: center;

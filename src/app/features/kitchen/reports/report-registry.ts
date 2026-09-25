@@ -38,6 +38,8 @@ export interface KitchenReportColumnDef<TRow> {
   /** Method-shorthand signature (bivariant parameter checking) — see `ReportColumnDef`'s own
    * identical doc comment in the Inventory registry for why this isn't a property-typed function. */
   value(row: TRow, ctx: KitchenReportCtx): string;
+  /** M9 F11 — see `ReportColumnDef.csvValue`'s own identical doc comment (Inventory side). */
+  csvValue?(row: TRow, ctx: KitchenReportCtx): string | number | null;
 }
 
 /** `TRow` erased at the array level — see `INVENTORY_REPORTS`'s own identical doc comment for why. */
@@ -85,7 +87,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'product', label: 'الصنف', value: (r: KitchenStockReportRow, c) => productName(c, r.productId) },
       { key: 'batchNumber', label: 'رقم الدفعة', value: (r: KitchenStockReportRow) => batchNumberLabel(r.batchNumber) },
       { key: 'expiryDate', label: 'تاريخ الانتهاء', value: (r: KitchenStockReportRow) => formatDateOnly(r.expiryDate) },
-      { key: 'quantity', label: 'الكمية', value: (r: KitchenStockReportRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: KitchenStockReportRow) => number(r.quantity), csvValue: (r: KitchenStockReportRow) => r.quantity },
       { key: 'isExpired', label: 'منتهية؟', value: (r: KitchenStockReportRow) => (r.isExpired ? 'نعم' : '—') },
     ],
     fetch: (api, p) => api.stock(p),
@@ -103,7 +105,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     columns: [
       { key: 'kitchen', label: 'المطبخ', value: (r: ConsumptionReportRow, c) => kitchenName(c, r.kitchenId) },
       { key: 'product', label: 'الصنف', value: (r: ConsumptionReportRow, c) => productName(c, r.productId) },
-      { key: 'total', label: 'إجمالي المستهلك', value: (r: ConsumptionReportRow) => number(r.totalConsumed) },
+      { key: 'total', label: 'إجمالي المستهلك', value: (r: ConsumptionReportRow) => number(r.totalConsumed), csvValue: (r: ConsumptionReportRow) => r.totalConsumed },
     ],
     fetch: (api, p) => api.consumption(p),
   },
@@ -123,8 +125,8 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'meal', label: 'الوجبة', value: (r: ProductionCostReportRow, c) => mealName(c, r.mealId) },
       { key: 'date', label: 'تاريخ الإنتاج', value: (r: ProductionCostReportRow) => formatDateOnly(r.productionDate) },
       { key: 'servings', label: 'الحصص', value: (r: ProductionCostReportRow) => String(r.servings) },
-      { key: 'totalCost', label: 'إجمالي التكلفة', value: (r: ProductionCostReportRow) => money(r.totalCost) },
-      { key: 'valuedQty', label: 'كمية مُقيَّمة', value: (r: ProductionCostReportRow) => number(r.valuedQty) },
+      { key: 'totalCost', label: 'إجمالي التكلفة', value: (r: ProductionCostReportRow) => money(r.totalCost), csvValue: (r: ProductionCostReportRow) => r.totalCost },
+      { key: 'valuedQty', label: 'كمية مُقيَّمة', value: (r: ProductionCostReportRow) => number(r.valuedQty), csvValue: (r: ProductionCostReportRow) => r.valuedQty },
     ],
     fetch: (api, p) => api.productionCost(p),
   },
@@ -163,7 +165,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'number', label: 'الرقم', value: (r: MaterialWasteReportRow) => r.number },
       { key: 'kitchen', label: 'المطبخ', value: (r: MaterialWasteReportRow, c) => kitchenName(c, r.kitchenId) },
       { key: 'product', label: 'الصنف', value: (r: MaterialWasteReportRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: MaterialWasteReportRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: MaterialWasteReportRow) => number(r.quantity), csvValue: (r: MaterialWasteReportRow) => r.quantity },
       { key: 'reason', label: 'السبب', value: (r: MaterialWasteReportRow) => writeOffReasonLabel(r.reason) },
     ],
     fetch: (api, p) => api.materialWaste(p),
@@ -180,7 +182,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     columns: [
       { key: 'number', label: 'الرقم', value: (r: MealWasteReportRow) => r.number },
       { key: 'kitchen', label: 'المطبخ', value: (r: MealWasteReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'quantity', label: 'الكمية', value: (r: MealWasteReportRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: MealWasteReportRow) => number(r.quantity), csvValue: (r: MealWasteReportRow) => r.quantity },
       { key: 'reason', label: 'السبب', value: (r: MealWasteReportRow) => mealWasteReasonLabel(r.reason) },
       { key: 'employee', label: 'بواسطة', value: (r: MealWasteReportRow, c) => employeeName(c, r.employeeId) },
     ],
@@ -199,8 +201,8 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'number', label: 'الرقم', value: (r: RequestFulfilmentReportRow) => r.number },
       { key: 'kitchen', label: 'المطبخ', value: (r: RequestFulfilmentReportRow, c) => kitchenName(c, r.kitchenId) },
       { key: 'product', label: 'الصنف', value: (r: RequestFulfilmentReportRow, c) => productName(c, r.productId) },
-      { key: 'requested', label: 'المطلوب', value: (r: RequestFulfilmentReportRow) => number(r.requestedQty) },
-      { key: 'issued', label: 'المصروف', value: (r: RequestFulfilmentReportRow) => number(r.issuedQty) },
+      { key: 'requested', label: 'المطلوب', value: (r: RequestFulfilmentReportRow) => number(r.requestedQty), csvValue: (r: RequestFulfilmentReportRow) => r.requestedQty },
+      { key: 'issued', label: 'المصروف', value: (r: RequestFulfilmentReportRow) => number(r.issuedQty), csvValue: (r: RequestFulfilmentReportRow) => r.issuedQty },
       { key: 'status', label: 'الحالة', value: (r: RequestFulfilmentReportRow) => docStatusPill(r.status).label },
     ],
     fetch: (api, p) => api.requestFulfilment(p),
@@ -215,7 +217,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'meal', label: 'الوجبة', value: (r: PlannedVsProducedReportRow, c) => mealName(c, r.mealId) },
       { key: 'planned', label: 'الحصص المخططة', value: (r: PlannedVsProducedReportRow) => String(r.plannedServings) },
       { key: 'actual', label: 'الحصص الفعلية', value: (r: PlannedVsProducedReportRow) => (r.actualServings ?? '—') + '' },
-      { key: 'produced', label: 'الكمية المُنتَجة', value: (r: PlannedVsProducedReportRow) => number(r.producedQty) },
+      { key: 'produced', label: 'الكمية المُنتَجة', value: (r: PlannedVsProducedReportRow) => number(r.producedQty), csvValue: (r: PlannedVsProducedReportRow) => r.producedQty },
       { key: 'orderStatus', label: 'حالة الأمر', value: (r: PlannedVsProducedReportRow) => (r.orderStatus ? docStatusPill(r.orderStatus).label : 'لم يُولَّد بعد') },
     ],
     fetch: (api, p) => api.plannedVsProduced(p),
@@ -233,7 +235,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'number', label: 'الرقم', value: (r: MaterialReturnReportRow) => r.number },
       { key: 'kitchen', label: 'المطبخ', value: (r: MaterialReturnReportRow, c) => kitchenName(c, r.kitchenId) },
       { key: 'product', label: 'الصنف', value: (r: MaterialReturnReportRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: MaterialReturnReportRow) => number(r.quantity) },
+      { key: 'quantity', label: 'الكمية', value: (r: MaterialReturnReportRow) => number(r.quantity), csvValue: (r: MaterialReturnReportRow) => r.quantity },
       { key: 'status', label: 'الحالة', value: (r: MaterialReturnReportRow) => docStatusPill(r.status).label },
     ],
     fetch: (api, p) => api.materialReturns(p),

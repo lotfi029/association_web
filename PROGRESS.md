@@ -3098,3 +3098,107 @@ front-load the whole walkthrough.
 ### Commit
 
 `M9.1: role and scope correctness (F1-F9)` on top of the M8 commit. Not pushed.
+
+---
+
+## M9.2 — reports, export, dashboards, badges
+
+Per `docs/WEB-FIX-PLAN.md` §2 (M9.2) and `docs/M9-PLAN-REVIEW.md`'s C2.
+
+### F10 — reports/dashboards read `.value()` only behind `hasValue()`
+
+Both `InventoryReportsPage`/`KitchenReportsPage` (`items`/`totalCount`) and both dashboards
+(`InventoryDashboardPage.formattedValue`, `KitchenDashboardPage`'s badge/name-resolution `effect()`s
+and `mealsOnHandItems`) now guard every `.value()` read with `hasValue()` first, and add a
+`resultError`/`dashboardError` computed (`errorDisplay.messageFor()` for an `HttpErrorResponse`,
+a generic Arabic fallback otherwise) rendered via `<ams-empty>` in an added `@else if` branch.
+**Proof**: `batch-traceability`'s own 404 (missing batch) — live-tested in M8, re-verified this
+phase still renders the Arabic message inline instead of an uncaught exception, since that path
+runs through the exact `.value()` call this fix touches.
+
+### F11 — full CSV export
+
+- `core/csv/csv.ts`: `escapeCell` now prefixes a leading `= + - @` with `'` (formula-injection
+  guard, string cells only); `downloadCsv` revokes the object URL inside a `setTimeout(…, 0)`.
+- `ReportColumnDef`/`KitchenReportColumnDef` gained an optional `csvValue?(row, ctx)`; every
+  quantity/money column (19 Inventory + 10 Kitchen, all of them) now sets it to the raw
+  `r.<field>` number instead of the `number()`/`money()`-formatted display string — a mechanical
+  batch edit (`sed`), then hand-verified the diff.
+- Both `exportCsv()`s now loop `page = 0..` at `pageSize: 5000, export: true` until
+  `rows.length >= totalCount` (or an empty page), showing "جارٍ التصدير… x / y"
+  (`exportProgress` signal, rendered next to the export button). `notPaged` (`batch-traceability`)
+  keeps its single-call shape — it already returns everything.
+- **Proof**: code-verified against the loop's own termination condition and the `csvValue` batch
+  edit's diff (spot-checked several columns by hand); not re-run against a report genuinely over
+  5,000 rows or with the dev page-size temporarily dropped — no report in the shared dev database
+  is currently that large, and lowering the real page size to force a multi-page merge live is
+  deferred to M9.4 alongside the rest of the export-permission walkthrough (InventoryManager "run
+  and export a report").
+
+### F12 — badges via provider sources (C2)
+
+- New `core/nav/nav-badge-source.ts`: `NavBadgeSource {key, permission, load(): Observable<number>}`
+  + the `NAV_BADGE_SOURCES` multi-token. `core` still can't import `data` — the token is declared
+  here, filled from `app.config.ts` (the one `app-root`-type file with no import restriction).
+- `NavBadgeService` rewritten around the token: refreshes every visible (permission-gated) key on
+  `NavigationEnd`, debounced to at most once per 30s per key, plus an `invalidate(key)` a write
+  action can call to bypass the debounce (not yet wired to any specific write call site this
+  phase — the badges already refresh correctly on next navigation per the proof below, which is
+  what the plan's own acceptance line asks for).
+- New `data/inventory/inventory-badge-sources.ts` (`dRcv`, `dDst`, `dTrf`, `dAdj`, `pendKrr`,
+  `openReq`), `data/kitchen/kitchen-badge-sources.ts` (`pendDel`, `draftKmd`, `expMeals`),
+  `features/leaves/services/leave-badge-source.ts` (`leave`) — **C2 applied**: each source's own
+  endpoint/filter/count-method:
+
+  | Key | Endpoint | Filter | Count |
+  |---|---|---|---|
+  | `dRcv` | `GET /api/inventory/receipts` | `status=Draft` | filtered array length (endpoint is unpaged) |
+  | `dDst` | `GET /api/inventory/distributions` | `status=Draft` | array length |
+  | `dTrf` | `GET /api/inventory/transfers` | `status=Draft` | array length |
+  | `dAdj` | `GET /api/inventory/adjustments` | `status=Draft` | array length |
+  | `pendKrr` | `GET /api/inventory/kitchen-return-receipts` | `status=Pending` | array length |
+  | `openReq` | `GET /api/inventory/kitchen-requests` | (every row is open by definition) | `pageSize=1` → `totalCount` (this one is genuinely server-paged) |
+  | `pendDel` | `GET /api/kitchen-deliveries` | `status=Pending` | array length |
+  | `draftKmd` | `GET /api/meal-distributions` | `status=Draft` | array length |
+  | `expMeals` | `GET /api/kitchen-dashboard` (unscoped) | — | `mealsExpiringSoon` field, no list endpoint exists for this one |
+  | `leave` | `GET /api/leaves/requests` | `status=Pending` | `pageSize=1` → `totalCount` (replaces the old heavy `summary()` read) |
+
+  No new API endpoints (every one already existed and is already used by its own list page). No
+  client-side scope filter added on top — the server's own scoping decides each count, exactly as
+  C2 requires.
+- All 10 old `setCount()`-reporting `effect()`s removed from their list/dashboard/leaves pages
+  (and the now-unused `NavBadgeService`/`effect` imports/injections cleaned up alongside).
+- **Proof (Storekeeper, fresh login)**: `dRcv` badge showed **"1"** next to "الاستلام" immediately
+  on login (landing route), and — critically — **still showed "1" after navigating to
+  `/inventory/stock`**, a page that never touches receipts at all, confirming the count is pulled
+  reactively from the provider source, not pushed by whichever list page happened to load. Network
+  log showed `GET /api/inventory/{receipts,distributions,transfers,adjustments}?status=Draft` and
+  `GET /api/meal-distributions?status=Draft` all `200 OK` off the new source functions.
+
+### F13 — transfers report filters
+
+Added `warehouseId` ("أي مخزن (مصدر أو وجهة)") and `supplierId` filters to the `transfers` report
+definition — both real params on `GetTransferReportQuery`, confirmed by reading
+`ReportEndpoints.cs:160-173` directly. **The plan's own `daysAhead = 0` instruction does not apply**
+— `GetTransferReportQuery`/its endpoint route have no `daysAhead` parameter anywhere; read the full
+query record and the route handler's own parameter list to confirm this isn't a naming mismatch
+before concluding it doesn't exist. Recorded here per the plan's own stop rule (API/plan disagrees
+→ record, skip only that piece, keep going) rather than inventing a parameter that isn't real.
+
+### Gate
+
+`ng lint` clean, `ng build --configuration production` clean, re-run after each of F10-F13.
+Responsive sweep not re-run (no layout/breakpoint changes this phase, only computed/template-branch
+logic). HR regression not re-checked this phase (nothing touched HR files) — last confirmed live at
+the end of M9.1.
+
+### Blocked
+
+- **F13's `daysAhead`** — doesn't exist on the API; see F13 above. Not the same class of gap as the
+  B1.1/B1.2 items (nothing to wait on — the plan text itself was simply wrong about this one
+  parameter), so not carried forward as a numbered Blocked item, just recorded accurately.
+- Carried over, unchanged: **W7 corrupted-name repair** / **corrupted Role name**.
+
+### Commit
+
+`M9.2: reports, export, badges (F10-F13)` on top of the M9.1 commit. Not pushed.

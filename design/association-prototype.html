@@ -317,6 +317,9 @@
   .persona{height:26px;font-size:12px;padding:0 6px;margin-top:2px;width:100%}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .countdown{font-variant-numeric:tabular-nums;font-weight:600}
+  .print-only{display:none}
+  @media print{body *{visibility:hidden!important}.po-print,.po-print *{visibility:visible!important}.po-print{position:fixed;inset:0;padding:24px;background:#fff}.po-print .print-only{display:block}}
+  body:not(.dev) .apiline,body:not(.dev) .devnote{display:none!important}
   .apiline{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
   .api{display:inline-flex;gap:6px;align-items:center;font-family:"Inter",ui-monospace,monospace;font-size:11.5px;direction:ltr;
     padding:2px 8px;border-radius:6px;background:var(--subsurface);border:1px solid var(--border);color:var(--text-2);max-width:100%;overflow-wrap:anywhere}
@@ -393,6 +396,7 @@
       <div class="crumbs"><span id="crumbMod">الموارد البشرية</span><span>/</span><b id="crumb"></b></div>
       <div class="right">
         <div id="scopebox"></div>
+        <button class="btn btn-sm btn-ghost" id="devt" title="إظهار/إخفاء ملاحظات المطوّر (المسارات والصلاحيات)">ملاحظات المطوّر</button>
         <button class="btn btn-sm btn-ghost" id="theme">المظهر</button>
         <button class="btn btn-sm">مساعدة</button>
       </div>
@@ -467,6 +471,7 @@
     {id:'LV-26-119',emp:'e5',kind:'annual',start:'2026-10-05',end:'2026-10-08',days:4,status:'pending',reason:'سفر عائلي'},
     {id:'LV-26-120',emp:'e4',kind:'unpaid',start:'2026-09-28',end:'2026-09-30',days:3,status:'pending',reason:'ظروف خاصة'},
     {id:'LV-26-121',emp:'e3',kind:'hours',date:'2026-09-25',from:'08:30',to:'10:30',hours:2,status:'pending',reason:'مصلحة حكومية'},
+    {id:'LV-26-117',emp:'e5',kind:'hours',date:'2026-09-24',from:'14:00',to:'16:00',hours:2,status:'ok',reason:'موعد شخصي'},
     {id:'LV-26-104',emp:'e1',kind:'annual',start:'2026-07-06',end:'2026-07-12',days:7,status:'ok',reason:'إجازة صيفية'},
     {id:'LV-26-107',emp:'e2',kind:'annual',start:'2026-05-11',end:'2026-05-20',days:10,status:'ok',reason:''},
     {id:'LV-26-111',emp:'e3',kind:'annual',start:'2026-08-17',end:'2026-08-27',days:11,status:'ok',reason:''},
@@ -541,6 +546,7 @@
       +'<div><b>'+esc(e.name)+'</b><span>'+esc(e.no)+'</span></div></div>';
   }
   function toast(m){
+    if(!document.body.classList.contains('dev')){ m=String(m).replace(/^[A-Za-z]+(\.[A-Za-z]+)*:\s*/,''); if(/\/api\/|\b(PUT|POST|GET|DELETE)\b/.test(m)) m='تم الحفظ.'; }
     $('#toast').innerHTML='<div class="toast">'+esc(m)+'</div>';
     clearTimeout(window.__t); window.__t=setTimeout(function(){$('#toast').innerHTML='';},2400);
   }
@@ -550,7 +556,7 @@
   var MODS=[
     {id:'hr',t:'الموارد البشرية',short:'الأفراد',i:'users',nav:[
       {s:'نظرة عامة', items:[{id:'dash',t:'لوحة المعلومات',i:'dashboard',perm:'HR.Employees.View'}]},
-      {s:'الأفراد',   items:[{id:'emps',t:'الموظفون',i:'users',perm:'HR.Employees.View'},{id:'depts',t:'الأقسام',i:'building',perm:'HR.Departments.View'},{id:'leave',t:'الإجازات والأذونات',i:'calendar',badge:'leave',perm:'HR.Leaves.View'}]},
+      {s:'الأفراد',   items:[{id:'emps',t:'الموظفون',i:'users',perm:'HR.Employees.View'},{id:'depts',t:'الأقسام',i:'building',perm:'HR.Departments.View'},{id:'leave',t:'الإجازات والأذونات',i:'calendar',badge:'leave',perm:'HR.Leaves.View'},{id:'hrkstaff',t:'موظفو المطبخ',i:'chef',perm:'HR.Employees.View'}]},
       {s:'الصلاحيات', items:[{id:'roles',t:'الأدوار والصلاحيات',i:'shield',perm:'Identity.Roles.View'}]},
       {s:'الإعداد',   items:[{id:'lookups',t:'البيانات الأساسية',i:'list',perm:'Settings.View'},{id:'settings',t:'الإعدادات',i:'settings',perm:'Identity.PasswordPolicy.View'}]}
     ]},
@@ -558,6 +564,7 @@
       {s:'نظرة عامة', items:[{id:'invdash',t:'لوحة المخزون',i:'dashboard',perm:'Inventory.Dashboard.View'}]},
       {s:'المستندات', items:[{id:'rcv',t:'الاستلام',i:'download',badge:'dRcv',perm:'Inventory.Receipts.View'},{id:'dsts',t:'الصرف للمستفيدين',i:'heart',badge:'dDst',perm:'Inventory.Distributions.View'},{id:'trfs',t:'التحويلات',i:'truck',badge:'dTrf',perm:'Inventory.Transfers.View'},{id:'adjs',t:'التسويات',i:'sliders',badge:'dAdj',perm:'Inventory.Adjustments.View'},{id:'rets',t:'المرتجعات',i:'undo',perm:'Inventory.Returns.View'}]},
       {s:'المطابخ', items:[{id:'kreqs',t:'طلبات المطابخ',i:'clipboard',badge:'openReq',perm:'Inventory.KitchenIssues.View'},{id:'kissues',t:'أذون الصرف للمطبخ',i:'send',perm:'Inventory.KitchenIssues.View'},{id:'krr',t:'مرتجعات المطبخ',i:'undo',badge:'pendKrr',perm:'Inventory.KitchenReturns.View'}]},
+      {s:'مخازن المطابخ', items:[{id:'ikstore',t:'لوحة مخازن المطابخ',i:'chef',perm:'Inventory.Stock.View'},{id:'ipos',t:'أوامر الشراء',i:'file',badge:'openPo',perm:'Inventory.PurchaseOrders.View'}]},
       {s:'الأرصدة', items:[{id:'stock',t:'الأرصدة',i:'layers',perm:'Inventory.Stock.View'},{id:'batches',t:'الدفعات',i:'list',perm:'Inventory.Batches.View'},{id:'tx',t:'سجل الحركات',i:'trending',perm:'Inventory.Transactions.View'}]},
       {s:'التقارير', items:[{id:'reports',t:'التقارير',i:'file',perm:'Inventory.Reports.View'}]},
       {s:'الإعداد', items:[{id:'products',t:'الأصناف',i:'box',perm:'Inventory.Products.View'},{id:'catsunits',t:'التصنيفات والوحدات',i:'list',perm:'Inventory.Categories.View'},{id:'whs',t:'المخازن',i:'building',perm:'Inventory.Warehouses.View'},{id:'cks',t:'أنواع المساهمات',i:'list',perm:'Settings.View'},{id:'invset',t:'الإعدادات',i:'settings',perm:'Settings.View'}]}
@@ -570,9 +577,10 @@
       {s:'الإعداد', items:[{id:'blookups',t:'البيانات الأساسية',i:'list',perm:'Settings.View'}]}
     ]},
     {id:'kit',t:'المطبخ',short:'المطبخ',i:'chef',nav:[
-      {s:'نظرة عامة', items:[{id:'kdash',t:'لوحة المطبخ',i:'dashboard',perm:'Kitchen.Dashboard.View'}]},
-      {s:'المواد', items:[{id:'kmr',t:'طلبات المواد',i:'clipboard',perm:'Kitchen.MaterialRequests.View'},{id:'kdl',t:'الاستلام من المخزن',i:'download',badge:'pendDel',perm:'Kitchen.Deliveries.View'},{id:'kstock',t:'مخزون المطبخ',i:'box',perm:'Kitchen.Stock.View'},{id:'kmw',t:'إتلاف المواد',i:'trash',perm:'Kitchen.MaterialWriteOffs.View'},{id:'krt',t:'مرتجعات للمخزن',i:'undo',perm:'Kitchen.MaterialReturns.View'}]},
-      {s:'الإنتاج', items:[{id:'meals',t:'الوجبات والوصفات',i:'utensils',perm:'Kitchen.Meals.View'},{id:'kplan',t:'خطط الإنتاج',i:'calendar',perm:'Kitchen.Plans.View'},{id:'kpo',t:'أوامر الإنتاج',i:'flame',perm:'Kitchen.Production.View'},{id:'kmb',t:'الوجبات الجاهزة',i:'layers',badge:'expMeals',perm:'Kitchen.Stock.View'}]},
+      {s:'نظرة عامة', items:[{id:'kdash',t:'لوحة المطبخ',i:'dashboard',perm:'Kitchen.Dashboard.View'},{id:'kstaff',t:'لوحة طاقم المطبخ',i:'users',perm:'Kitchen.Kitchens.View'}]},
+      {s:'مخزن المطبخ', items:[{id:'kstore',t:'مخزن المطبخ',i:'building',perm:'Kitchen.Store.View'},{id:'kpos',t:'أوامر الشراء',i:'file',badge:'openPo',perm:'Kitchen.Store.View'}]},
+      {s:'المواد', items:[{id:'kmr',t:'طلبات المواد',i:'clipboard',perm:'Kitchen.MaterialRequests.View'},{id:'kdl',t:'الاستلام من المخزن',i:'download',badge:'pendDel',perm:'Kitchen.Deliveries.View'},{id:'kstock',t:'مواد في المطبخ',i:'box',perm:'Kitchen.Stock.View'},{id:'kmw',t:'إتلاف المواد',i:'trash',perm:'Kitchen.MaterialWriteOffs.View'},{id:'krt',t:'مرتجعات للمخزن',i:'undo',perm:'Kitchen.MaterialReturns.View'}]},
+      {s:'الإنتاج', items:[{id:'meals',t:'الوجبات والوصفات',i:'utensils',perm:'Kitchen.Meals.View'},{id:'kplan',t:'خطط الإنتاج',i:'calendar',perm:'Kitchen.Plans.View'},{id:'kpo',t:'أوامر الإنتاج',i:'flame',badge:'readyPo',perm:'Kitchen.Production.View'},{id:'kmb',t:'الوجبات الجاهزة',i:'layers',badge:'expMeals',perm:'Kitchen.Stock.View'}]},
       {s:'صرف الوجبات', items:[{id:'kmd',t:'صرف الوجبات',i:'heart',badge:'draftKmd',perm:'Kitchen.MealDistributions.View'},{id:'kmx',t:'هدر الوجبات',i:'trash',perm:'Kitchen.MealWaste.View'}]},
       {s:'التقارير', items:[{id:'krep',t:'تقارير المطبخ',i:'file',perm:'Kitchen.Reports.View'}]},
       {s:'الإعداد', items:[{id:'kitchens',t:'المطابخ والطاقم',i:'building',perm:'Kitchen.Kitchens.View'}]}
@@ -580,13 +588,13 @@
   ];
   /* Personas = the real seeded roles (Hr.Infrastructure/Seeding). Navigation, module visibility
      and action buttons are filtered by can(permission) exactly as the web must do it. */
-  var STOREKEEPER=['Inventory.Beneficiaries.View','Inventory.Needs.View','Inventory.Products.View','Inventory.Categories.View','Inventory.Units.View','Inventory.Warehouses.View','Inventory.Suppliers.View','Inventory.SupplierProducts.View','Inventory.Receipts.View','Inventory.Receipts.Create','Inventory.Receipts.Update','Inventory.Receipts.Confirm','Inventory.Receipts.Cancel','Inventory.Distributions.View','Inventory.Distributions.Create','Inventory.Distributions.Update','Inventory.Distributions.Confirm','Inventory.Distributions.Cancel','Inventory.Distributions.AttachProof','Inventory.Transfers.View','Inventory.Transfers.Create','Inventory.Transfers.Dispatch','Inventory.Transfers.Receive','Inventory.Transfers.Cancel','Inventory.Returns.View','Inventory.Returns.Create','Inventory.Returns.Confirm','Inventory.Returns.Cancel','Inventory.Stock.View','Inventory.Batches.View','Inventory.Transactions.View','Inventory.KitchenIssues.View','Inventory.KitchenIssues.Create','Inventory.KitchenIssues.Confirm','Inventory.KitchenReturns.View','Inventory.KitchenReturns.Receive','Kitchen.Kitchens.View'];
-  var COOK=['Kitchen.Kitchens.View','Kitchen.Meals.View','Kitchen.MaterialRequests.View','Kitchen.Deliveries.View','Kitchen.Stock.View','Kitchen.MaterialWriteOffs.View','Kitchen.Plans.View','Kitchen.Production.View','Kitchen.MealDistributions.View','Kitchen.MealWaste.View','Kitchen.MaterialReturns.View','Kitchen.Reports.View','Kitchen.Dashboard.View','Kitchen.MaterialRequests.Create','Kitchen.MaterialRequests.Submit','Kitchen.Deliveries.Receive','Kitchen.Production.Create','Kitchen.Production.Produce','Kitchen.MealDistributions.Create','Kitchen.MealDistributions.Confirm','Kitchen.MealWaste.Create','Kitchen.MaterialWriteOffs.Create','Kitchen.MaterialReturns.Create'];
+  var STOREKEEPER=['Inventory.Beneficiaries.View','Inventory.Needs.View','Inventory.Products.View','Inventory.Categories.View','Inventory.Units.View','Inventory.Warehouses.View','Inventory.Suppliers.View','Inventory.SupplierProducts.View','Inventory.Receipts.View','Inventory.Receipts.Create','Inventory.Receipts.Update','Inventory.Receipts.Confirm','Inventory.Receipts.Cancel','Inventory.Distributions.View','Inventory.Distributions.Create','Inventory.Distributions.Update','Inventory.Distributions.Confirm','Inventory.Distributions.Cancel','Inventory.Distributions.AttachProof','Inventory.Transfers.View','Inventory.Transfers.Create','Inventory.Transfers.Dispatch','Inventory.Transfers.Receive','Inventory.Transfers.Cancel','Inventory.Returns.View','Inventory.Returns.Create','Inventory.Returns.Confirm','Inventory.Returns.Cancel','Inventory.Stock.View','Inventory.Batches.View','Inventory.Transactions.View','Inventory.KitchenIssues.View','Inventory.KitchenIssues.Create','Inventory.KitchenIssues.Confirm','Inventory.KitchenReturns.View','Inventory.KitchenReturns.Receive','Kitchen.Kitchens.View','Inventory.PurchaseOrders.View','Inventory.PurchaseOrders.Manage'];
+  var COOK=['Kitchen.Kitchens.View','Kitchen.Meals.View','Kitchen.MaterialRequests.View','Kitchen.Deliveries.View','Kitchen.Stock.View','Kitchen.MaterialWriteOffs.View','Kitchen.Plans.View','Kitchen.Production.View','Kitchen.MealDistributions.View','Kitchen.MealWaste.View','Kitchen.MaterialReturns.View','Kitchen.Reports.View','Kitchen.Dashboard.View','Kitchen.MaterialRequests.Create','Kitchen.MaterialRequests.Submit','Kitchen.Deliveries.Receive','Kitchen.Production.Create','Kitchen.Production.Produce','Kitchen.MealDistributions.Create','Kitchen.MealDistributions.Confirm','Kitchen.MealWaste.Create','Kitchen.MaterialWriteOffs.Create','Kitchen.MaterialReturns.Create','Kitchen.Store.View'];
   var PERSONAS=[
     {id:'admin',role:'Admin',n:'هالة مصطفى نصر',emp:'e7',can:function(){return true;},wh:null,k:null},
     {id:'hr',role:'HR',n:'سارة إبراهيم فؤاد',emp:'e2',can:function(p){return p.indexOf('HR.')===0;}/* v3.1: matches RoleClaimSeeder (Module=="HR" only, 27) */,wh:null,k:null},
     {id:'invmgr',role:'InventoryManager',n:'منى عادل حسن',emp:'e3',can:function(p){return (p.indexOf('Inventory.')===0&&p!=='Inventory.Warehouses.AssignKeeper')||['Kitchen.Kitchens.View','Kitchen.MaterialRequests.View','Kitchen.MaterialRequests.Reject'].indexOf(p)>=0;},wh:null,k:null},
-    {id:'store',role:'Storekeeper',n:'خالد سمير الديب',emp:'e4',can:function(p){return STOREKEEPER.indexOf(p)>=0;},wh:['w1','w2'],k:null},
+    {id:'store',role:'Storekeeper',n:'خالد سمير الديب',emp:'e4',can:function(p){return STOREKEEPER.indexOf(p)>=0;},wh:['w1','w2','w5'],k:null},
     {id:'kmgr',role:'KitchenManager',n:'أحمد محمود عبد الرحمن',emp:'e1',can:function(p){return p.indexOf('Kitchen.')===0&&['Kitchen.Kitchens.AssignStaff','Kitchen.Kitchens.ViewAll','Kitchen.Kitchens.OperateAll','Kitchen.MaterialRequests.Reject'].indexOf(p)<0;},wh:null,k:['k1']},
     {id:'cook',role:'Cook',n:'نورهان طارق زكي',emp:'e5',can:function(p){return COOK.indexOf(p)>=0;},wh:null,k:['k1']}
   ];
@@ -596,7 +604,7 @@
   function modVisible(m){return m.nav.some(function(g){return g.items.some(navVisible);});}
   function firstView(m){for(var i=0;i<m.nav.length;i++){for(var j=0;j<m.nav[i].items.length;j++){if(navVisible(m.nav[i].items[j]))return m.nav[i].items[j].id;}}return null;}
   function myKitchens(){return KITCHENS.filter(function(k){return k.active&&(!curP.k||curP.k.indexOf(k.id)>=0);});}
-  function myWarehouses(){return WHS.filter(function(w){return w.active&&(!curP.wh||curP.wh.indexOf(w.id)>=0);});}
+  function myWarehouses(){return WHS.filter(function(w){return w.active&&!w.kit&&(!curP.wh||curP.wh.indexOf(w.id)>=0);});}
   var mod='hr', view='dash', openEmp=null, openD=null, drawerTab='info', selected={}, openPop=null, curK='k1', curW='all', curRep='current-stock', curKRep='stock', kmbAll=false, benQ='', benInactive=false;
   var cols={title:true,contract:true,hire:true,status:true,access:true,balance:true};
   function curMod(){for(var i=0;i<MODS.length;i++){if(MODS[i].id===mod)return MODS[i];}return MODS[0];}
@@ -607,6 +615,8 @@
     if(b==='pendDel') return KDL.filter(function(d){return d.k===curK&&d.st==='Pending';}).length;
     if(b==='pendKrr') return KRR.filter(function(d){return d.st==='Pending'&&inW(d);}).length;
     if(b==='expMeals') return MB.filter(function(x){return x.k===curK&&x.rem>0&&mbExpired(x);}).length;
+    if(b==='openPo') return POS.filter(function(x){return (mod!=='kit'||x.k===curK)&&(x.st==='Draft'||x.st==='Sent'||x.st==='PartiallyReceived');}).length;
+    if(b==='readyPo') return KPO.filter(function(o){return o.k===curK&&o.st==='Ready';}).length;
     if(b==='draftKmd') return KMD.filter(function(x){return x.k===curK&&x.st==='Draft';}).length;
     if(b==='dRcv') return dr(RCVS); if(b==='dDst') return dr(DSTS); if(b==='dTrf') return dr(TRFS); if(b==='dAdj') return dr(ADJS);
     return 0;
@@ -634,7 +644,7 @@
     $('#collapse').innerHTML=ic('menu',18);
     $('#sidefoot').innerHTML='<div class="avatar">'+ini(curP.n)+'</div><div class="t"><b>'+curP.n+'</b>'
       +'<label class="sr" for="persona">الدور</label><select class="field persona" id="persona" title="تجربة الواجهة بدور آخر">'
-      +PERSONAS.map(function(x){return '<option value="'+x.id+'"'+(x===curP?' selected':'')+'>'+x.role+'</option>';}).join('')+'</select></div>';
+      +PERSONAS.map(function(x){return '<option value="'+x.id+'"'+(x===curP?' selected':'')+'>'+ROLEAR[x.role]+'</option>';}).join('')+'</select></div>';
     $('#scopebox').innerHTML=mod==='kit'
       ?'<label class="scope" for="kscope">'+ic('chef',16)+'المطبخ'
         +'<select class="field" id="kscope">'+myKitchens().map(function(k){
@@ -896,9 +906,9 @@
         +'<span class="sub">'+rows.length+' عنصر</span>'
         +'<div class="actions"><button class="btn btn-sm btn-primary">'+ic('plus',15)+'إضافة</button></div></div>'
         +'<div class="card-body flush"><div class="tablewrap"><table style="min-width:0"><thead><tr>'
-        +'<th>الاسم بالعربية</th><th>بالإنجليزية</th><th>الحالة</th><th></th></tr></thead><tbody>'
+        +'<th>الاسم</th><th>الحالة</th><th></th></tr></thead><tbody>'
         +rows.map(function(r){
-          return '<tr><td style="font-weight:500">'+r[0]+'</td><td style="color:var(--text-2)">'+r[1]+'</td>'
+          return '<tr><td style="font-weight:500">'+r[0]+'</td>'
             +'<td><span class="pill p-success">مفعّل</span></td>'
             +'<td><div class="cell-actions"><button class="btn btn-sm btn-ghost">تعديل</button></div></td></tr>';
         }).join('')+'</tbody></table></div></div></section>';
@@ -958,7 +968,9 @@
   /* ═══════════════════════════════════════════════════════════════
      Operations modules — mapped 1:1 to the implemented API
      (Inventory N0–N9 + fixes, Suppliers/Beneficiaries split, Kitchen K0–K7).
-     Every screen shows the endpoint it calls and the permission it needs.
+     Every screen shows the endpoint it calls and the permission it needs («ملاحظات المطوّر» toggle; hidden by default — the UI is Arabic-only).
+     v3.4 (KS): kitchen store in both modules + managed-from switch, purchase orders, kitchen staff dashboard (HR + Kitchen),
+     meal sponsor, ingredient availability check → purchase order / material request, meal-production guide scenario.
      Example data only; "today" is fixed.
      ═══════════════════════════════════════════════════════════════ */
   var TODAY='2026-09-24';
@@ -968,7 +980,9 @@
     {id:'w1',code:'WH-MAIN',n:'المخزن الرئيسي',type:'Main',addr:'مدينة نصر — القاهرة',active:true,keepers:[['e4','2024-05-10']]},
     {id:'w2',code:'WH-COLD',n:'مخزن التبريد',type:'ColdStorage',addr:'مدينة نصر — القاهرة',active:true,keepers:[['e4','2024-05-10']]},
     {id:'w3',code:'WH-SHB',n:'مخزن فرع شبرا',type:'Branch',addr:'شبرا — القاهرة',active:true,keepers:[['e6','2025-02-05']]},
-    {id:'w4',code:'WH-OLD',n:'مخزن الحي العاشر (قديم)',type:'Other',addr:'',active:false,keepers:[]}
+    {id:'w4',code:'WH-OLD',n:'مخزن الحي العاشر (قديم)',type:'Other',addr:'',active:false,keepers:[]},
+    /* v3.4 KS: kitchen store = warehouse linked to a kitchen (Warehouse.KitchenId) — excluded from the main inventory */
+    {id:'w5',code:'WH-K1',n:'مخزن مطبخ المقر الرئيسي',type:'Other',kit:'k1',addr:'مدينة نصر — بجوار المطبخ',active:true,keepers:[['e4','2026-09-01']]}
   ];
   var CATS=[
     {id:'c1',n:'مواد غذائية جافة',parent:null,active:true},{id:'c2',n:'بقوليات',parent:'c1',active:true},
@@ -992,26 +1006,27 @@
     p9:{sku:'SKU_00009',n:'ملح',cat:'c1',u:'u1',bt:false,shelf:null,active:true},
     p10:{sku:'SKU_00010',n:'بطانية صوف',cat:'c5',u:'u5',bt:false,shelf:null,active:true}
   };
-  var MINS=[{p:'p1',w:'w1',q:100},{p:'p4',w:'w1',q:120},{p:'p2',w:'w1',q:50},{p:'p7',w:'w2',q:40},{p:'p10',w:'w3',q:30}];
-  var CKS=[{id:'ck1',n:'تبرع عيني / توريد أصناف',en:'Goods',routes:true,active:true},{id:'ck2',n:'تبرع نقدي',en:'Money',routes:false,active:true}];
+  var MINS=[{p:'p1',w:'w5',q:50},{p:'p4',w:'w5',q:20},{p:'p1',w:'w1',q:100},{p:'p4',w:'w1',q:120},{p:'p2',w:'w1',q:50},{p:'p7',w:'w2',q:40},{p:'p10',w:'w3',q:30}];
+  var CKS=[{id:'ck1',n:'تبرع عيني / توريد أصناف',routes:true,active:true},{id:'ck2',n:'تبرع نقدي',routes:false,active:true}];
   var SETTINGS=[
-    {k:'NeedPeriodAnchor',v:'Calendar',cat:'Needs',d:'بداية فترة الاستحقاق: Calendar (بداية الشهر/الأسبوع) أو Rolling (من تاريخ بدء الاحتياج).'},
+    {k:'NeedPeriodAnchor',v:'Calendar',cat:'Needs',d:'بداية فترة الاستحقاق: تقويمية (بداية الشهر/الأسبوع) أو متحركة (من تاريخ بدء الاحتياج).'},
     {k:'ExpiryWarningDays',v:'30',cat:'Stock',d:'عدد الأيام قبل الانتهاء التي تُعدّ فيها الدفعة «قريبة الانتهاء».'},
     {k:'RequireDistributionProof',v:'true',cat:'Distribution',d:'يمنع تأكيد الصرف للمستفيد قبل رفع إثبات الاستلام.'},
     {k:'AdjustmentApprovalThreshold',v:'10',cat:'Adjustments',d:'إذا تجاوز إجمالي فروق التسوية هذا الحد لا يؤكّدها منشئها بنفسه. صفر = معطّل.'},
     {k:'LowStockCheckIntervalMinutes',v:'60',cat:'Jobs',d:'دورية فحص الأصناف تحت الحد الأدنى.'},
     {k:'DefaultWarehouseId',v:'w1',cat:'Stock',d:'المخزن الافتراضي في المستندات الجديدة.'},
-    {k:'TransactionRetentionYears',v:'7',cat:'Retention',d:'مدة الاحتفاظ بسجل الحركات.'}
+    {k:'TransactionRetentionYears',v:'7',cat:'Retention',d:'مدة الاحتفاظ بسجل الحركات.'},
+    {k:'KitchenStoreManagedFrom',v:'Kitchen',cat:'Kitchen',d:'من أين يُدار مخزن المطبخ (الاستلام، الصرف، التسوية): من وحدة المطبخ، أو من وحدة المخازن، أو من الاثنين. الخادم يفرضه.'}
   ];
   function setting(k){for(var i=0;i<SETTINGS.length;i++){if(SETTINGS[i].k===k)return SETTINGS[i].v;}return null;}
 
   /* ─── Suppliers ─── */
   var SUPS=[
-    {id:'s1',n:'شركة الدلتا للتوريدات الغذائية',en:'Delta Food Supplies',type:'Vendor',phone:'0100 245 8812',email:'orders@delta-food.eg',addr:'العبور — القليوبية',contact:'م. شريف فوزي',tax:'512-884-190',notes:'',active:true},
-    {id:'s2',n:'جمعية أيادي الخير',en:'',type:'DonorOrganisation',phone:'0122 330 1745',email:'',addr:'المعادي',contact:'أ. ليلى منصور',tax:'',notes:'تبرعات موسمية',active:true},
-    {id:'s3',n:'طارق عبد الحميد',en:'',type:'DonorIndividual',phone:'0111 902 4410',email:'',addr:'',contact:'',tax:'',notes:'',active:true},
-    {id:'s4',n:'مديرية التضامن الاجتماعي بالقاهرة',en:'',type:'Government',phone:'02 2391 5500',email:'',addr:'وسط البلد',contact:'إدارة الدعم',tax:'',notes:'',active:true},
-    {id:'s5',n:'مخبز النور',en:'',type:'Vendor',phone:'0106 118 2290',email:'',addr:'',contact:'عم سيد',tax:'',notes:'',active:false}
+    {id:'s1',n:'شركة الدلتا للتوريدات الغذائية',type:'Vendor',phone:'0100 245 8812',email:'orders@delta-food.eg',addr:'العبور — القليوبية',contact:'م. شريف فوزي',tax:'512-884-190',notes:'',active:true},
+    {id:'s2',n:'جمعية أيادي الخير',type:'DonorOrganisation',phone:'0122 330 1745',email:'',addr:'المعادي',contact:'أ. ليلى منصور',tax:'',notes:'تبرعات موسمية',active:true},
+    {id:'s3',n:'طارق عبد الحميد',type:'DonorIndividual',phone:'0111 902 4410',email:'',addr:'',contact:'',tax:'',notes:'',active:true},
+    {id:'s4',n:'مديرية التضامن الاجتماعي بالقاهرة',type:'Government',phone:'02 2391 5500',email:'',addr:'وسط البلد',contact:'إدارة الدعم',tax:'',notes:'',active:true},
+    {id:'s5',n:'مخبز النور',type:'Vendor',phone:'0106 118 2290',email:'',addr:'',contact:'عم سيد',tax:'',notes:'',active:false}
   ];
   var CATALOG=[
     {id:'sp1',s:'s1',p:'p1',sku:'DL-RICE-25',last:32,pref:true,notes:''},{id:'sp2',s:'s1',p:'p3',sku:'DL-PAS-400',last:11,pref:true,notes:''},
@@ -1050,12 +1065,14 @@
     {id:'bt5',p:'p4',no:'OL-31',exp:'2027-01-20',s:'s3',uv:72},{id:'bt6',p:'p5',no:'TS-09',exp:'2026-10-05',s:'s1',uv:14},
     {id:'bt7',p:'p6',no:'—',exp:null,s:'s1',uv:12},{id:'bt8',p:'p7',no:'CH-552',exp:'2026-10-30',s:'s1',uv:115},
     {id:'bt9',p:'p8',no:'SM-12',exp:'2026-11-11',s:'s2',uv:null},{id:'bt10',p:'p9',no:'—',exp:null,s:'s4',uv:6},
-    {id:'bt11',p:'p10',no:'—',exp:null,s:'s4',uv:null},{id:'bt12',p:'p2',no:'ADS-098',exp:'2026-09-20',s:'s2',uv:55}
+    {id:'bt11',p:'p10',no:'—',exp:null,s:'s4',uv:null},{id:'bt12',p:'p2',no:'ADS-098',exp:'2026-09-20',s:'s2',uv:55},
+    {id:'bt13',p:'p1',no:'—',exp:null,s:null,uv:null}
   ];
   var STOCK=[
     {b:'bt1',w:'w1',q:35},{b:'bt2',w:'w1',q:420},{b:'bt3',w:'w1',q:40},{b:'bt4',w:'w1',q:230},{b:'bt5',w:'w1',q:95},
     {b:'bt6',w:'w1',q:140},{b:'bt7',w:'w1',q:50},{b:'bt8',w:'w2',q:75},{b:'bt9',w:'w1',q:30},{b:'bt10',w:'w1',q:40},
-    {b:'bt11',w:'w3',q:22},{b:'bt2',w:'w3',q:60}
+    {b:'bt11',w:'w3',q:22},{b:'bt2',w:'w3',q:60},{b:'bt13',w:'w1',q:25},
+    {b:'bt2',w:'w5',q:80},{b:'bt3',w:'w5',q:20},{b:'bt4',w:'w5',q:40},{b:'bt5',w:'w5',q:15},{b:'bt6',w:'w5',q:25},{b:'bt7',w:'w5',q:30},{b:'bt10',w:'w5',q:10}
   ];
   var RCVS=[
     {id:'RCV_000087',s:'s1',w:'w1',ck:'ck1',d:'2026-09-24',ref:'INV-7781',st:'Draft',by:'e4',notes:'',items:[{p:'p7',q:40,bn:'CH-561',exp:'2026-12-20',uv:118,notes:''},{p:'p6',q:25,bn:null,exp:null,uv:12,notes:''}]},
@@ -1064,7 +1081,7 @@
     {id:'RCV_000084',s:'s3',w:'w1',ck:'ck1',d:'2026-09-08',ref:'',st:'Cancelled',by:'e4',notes:'',cancel:'سُجّل مرتين بالخطأ',items:[{p:'p4',q:20,bn:'OL-31',exp:'2027-01-20',uv:72,notes:''}]}
   ];
   var DSTS=[
-    {id:'DST_000223',b:'b4',w:'w1',d:TODAY,st:'Draft',proof:false,by:'e4',notes:'',items:[{p:'p3',q:12,bt:'bt4',need:'n5'},{p:'p5',q:6,bt:'bt6',need:null}]},
+    {id:'DST_000223',src:'Supplier',srcS:'s1',b:'b4',w:'w1',d:TODAY,st:'Draft',proof:false,by:'e4',notes:'',items:[{p:'p3',q:12,bt:'bt4',need:'n5'},{p:'p5',q:6,bt:'bt6',need:null}]},
     {id:'DST_000222',b:'b1',w:'w1',d:TODAY,st:'Draft',proof:false,by:'e4',notes:'',items:[{p:'p1',q:5,bt:'bt1',need:'n1'},{p:'p4',q:2,bt:'bt5',need:'n2'}]},
     {id:'DST_000221',b:'b3',w:'w1',d:'2026-09-15',st:'Confirmed',proof:true,by:'e4',notes:'',items:[{p:'p1',q:4,bt:'bt1',need:'n4'}]},
     {id:'DST_000219',b:'b2',w:'w1',d:'2026-09-12',st:'Confirmed',proof:true,by:'e4',notes:'',items:[{p:'p2',q:3,bt:'bt3',need:'n3'}]},
@@ -1087,15 +1104,15 @@
 
   /* ─── Kitchen ─── */
   var KITCHENS=[
-    {id:'k1',n:'مطبخ المقر الرئيسي',en:'Main Kitchen',loc:'مدينة نصر',active:true,staff:[['e5','2026-01-04'],['e1','2026-03-01']]},
-    {id:'k2',n:'مطبخ فرع شبرا',en:'',loc:'شبرا',active:true,staff:[['e8','2026-02-15']]},
-    {id:'k3',n:'مطبخ موسم رمضان',en:'',loc:'المقر الرئيسي',active:false,staff:[]}
+    {id:'k1',n:'مطبخ المقر الرئيسي',loc:'مدينة نصر',active:true,staff:[['e5','2026-01-04'],['e1','2026-03-01']]},
+    {id:'k2',n:'مطبخ فرع شبرا',loc:'شبرا',active:true,staff:[['e8','2026-02-15']]},
+    {id:'k3',n:'مطبخ موسم رمضان',loc:'المقر الرئيسي',active:false,staff:[]}
   ];
   var MEALS=[
-    {id:'m1',code:'MEAL_0001',n:'كشري',en:'Koshari',yield:50,shelf:6,active:true,ing:[['p1',4],['p2',2.5],['p3',6],['p5',4],['p6',3],['p4',1.5]]},
-    {id:'m2',code:'MEAL_0002',n:'أرز بالدجاج',en:'',yield:40,shelf:4,active:true,ing:[['p1',5],['p7',8],['p4',1],['p6',2],['p9',0.2]]},
-    {id:'m3',code:'MEAL_0003',n:'شوربة عدس',en:'',yield:60,shelf:8,active:true,ing:[['p2',4],['p6',2],['p8',0.5],['p9',0.3]]},
-    {id:'m4',code:'MEAL_0004',n:'مكرونة بالصلصة',en:'',yield:50,shelf:6,active:false,ing:[['p3',12],['p5',6],['p4',1],['p6',2]]}
+    {id:'m1',code:'MEAL_0001',n:'كشري',sp:'s2',yield:50,shelf:6,active:true,ing:[['p1',4],['p2',2.5],['p3',6],['p5',4],['p6',3],['p4',1.5]]},
+    {id:'m2',code:'MEAL_0002',n:'أرز بالدجاج',sp:'s3',yield:40,shelf:4,active:true,ing:[['p1',5],['p7',8],['p4',1],['p6',2],['p9',0.2]]},
+    {id:'m3',code:'MEAL_0003',n:'شوربة عدس',sp:'s3',yield:60,shelf:8,active:true,ing:[['p2',4],['p6',2],['p8',0.5],['p9',0.3]]},
+    {id:'m4',code:'MEAL_0004',n:'مكرونة بالصلصة',sp:null,yield:50,shelf:6,active:false,ing:[['p3',12],['p5',6],['p4',1],['p6',2]]}
   ];
   /* Kitchen stock: (kitchen, product, source batch, source warehouse). No unit value in the contract. */
   var KST=[
@@ -1114,7 +1131,6 @@
     {id:'KMR_000010',k:'k2',need:'2026-09-18',st:'Rejected',plan:null,reason:'السمن غير متوفر حاليًا. يُعاد الطلب بعد استلام شحنة التبرعات.',lines:[{id:'l12',p:'p8',rq:10,iq:0}]}
   ];
   var KIS=[
-    {id:'KIS_000020',w:'w1',k:'k1',req:'KMR_000014',st:'Draft',by:'e4',items:[{p:'p1',bt:'bt1',q:35,ov:false},{p:'p1',bt:'bt2',q:5,ov:false},{p:'p2',bt:'bt3',q:15,ov:false}]},
     {id:'KIS_000019',w:'w1',k:'k1',req:'KMR_000013',st:'Confirmed',by:'e4',items:[{p:'p3',bt:'bt4',q:30,ov:false},{p:'p6',bt:'bt7',q:10,ov:false}]},
     {id:'KIS_000018',w:'w1',k:'k1',req:'KMR_000011',st:'Confirmed',by:'e4',items:[{p:'p1',bt:'bt2',q:60,ov:true},{p:'p7',bt:'bt8',q:15,ov:false}]},
     {id:'KIS_000017',w:'w1',k:'k2',req:null,st:'Confirmed',by:'e4',items:[{p:'p1',bt:'bt2',q:18,ov:false},{p:'p3',bt:'bt4',q:12,ov:false},{p:'p5',bt:'bt6',q:8,ov:false}]},
@@ -1135,10 +1151,12 @@
   ];
   var KRR=[{id:'KRR_000003',w:'w1',k:'k1',src:'KRT_000003',st:'Pending',items:[{p:'p9',b:'bt10',q:2,rq:null}]}];
   var KPO=[
+    {id:'KPO_000035',k:'k1',m:'m1',s:120,st:'AwaitingMaterials',pd:null,plan:'pl1',req:'KMR_000014',sp:'s2'},
+    {id:'KPO_000034',k:'k1',m:'m3',s:180,st:'AwaitingMaterials',pd:null,plan:'pl2',req:'KMR_000014'},
     {id:'KPO_000033',k:'k1',m:'m1',s:120,st:'Draft',pd:null,plan:null},
-    {id:'KPO_000032',k:'k1',m:'m2',s:80,st:'Produced',pd:TODAY,plan:null,cost:1340.60,vq:40.4,uq:0,lines:[['p1',10,10],['p7',16,16],['p4',2,2],['p6',4,4],['p9',0.4,0.4]]},
+    {id:'KPO_000032',k:'k1',m:'m2',sp:'s3',s:80,st:'Produced',pd:TODAY,plan:null,cost:1340.60,vq:40.4,uq:0,lines:[['p1',10,10],['p7',16,16],['p4',2,2],['p6',4,4],['p9',0.4,0.4]]},
     {id:'KPO_000031',k:'k1',m:'m3',s:100,st:'Produced',pd:'2026-09-23',plan:null,cost:957.00,vq:17,uq:1,lines:[['p2',8,8],['p6',4,4],['p8',1,1],['p9',0.6,0.6]]},
-    {id:'KPO_000030',k:'k1',m:'m1',s:150,st:'Produced',pd:TODAY,plan:'pl4',cost:1477.50,vq:31.5,uq:0,lines:[['p1',12,12],['p2',7.5,7.5],['p3',18,18],['p5',12,12],['p6',9,9],['p4',4.5,4.5]]},
+    {id:'KPO_000030',k:'k1',m:'m1',sp:'s2',s:150,st:'Produced',pd:TODAY,plan:'pl4',cost:1477.50,vq:31.5,uq:0,lines:[['p1',12,12],['p2',7.5,7.5],['p3',18,18],['p5',12,12],['p6',9,9],['p4',4.5,4.5]]},
     {id:'KPO_000029',k:'k2',m:'m1',s:50,st:'Cancelled',pd:null,plan:null}
   ];
   /* Meal batches: one per produced order (MealBatches.ProductionOrderId is unique). No number of
@@ -1146,8 +1164,8 @@
      returns UTC instants (ProducedAtUtc/UseByUtc). */
   var NOW=TODAY+' 13:20';
   var MB=[
-    {id:'mb30',k:'k1',m:'m1',po:'KPO_000030',at:TODAY+' 09:40',use:TODAY+' 15:40',made:150,rem:79,uc:9.85,pv:false},
-    {id:'mb32',k:'k1',m:'m2',po:'KPO_000032',at:TODAY+' 11:30',use:TODAY+' 15:30',made:80,rem:80,uc:16.76,pv:false},
+    {id:'mb30',k:'k1',m:'m1',sp:'s2',po:'KPO_000030',at:TODAY+' 09:40',use:TODAY+' 15:40',made:150,rem:79,uc:9.85,pv:false},
+    {id:'mb32',k:'k1',m:'m2',sp:'s3',po:'KPO_000032',at:TODAY+' 11:30',use:TODAY+' 15:30',made:80,rem:80,uc:16.76,pv:false},
     {id:'mb31',k:'k1',m:'m3',po:'KPO_000031',at:'2026-09-23 12:00',use:'2026-09-23 20:00',made:120,rem:14,uc:7.98,pv:true}
   ];
   var KMD=[
@@ -1164,7 +1182,12 @@
     {id:'KPL_000006',k:'k1',date:'2026-09-25',st:'Approved',lines:[{id:'pl1',m:'m1',s:120},{id:'pl2',m:'m3',s:180}]},
     {id:'KPL_000005',k:'k1',date:TODAY,st:'Closed',lines:[{id:'pl4',m:'m1',s:150}]}
   ];
-  var seq={RCV:87,DST:223,TRF:14,ADJ:9,RET:7,KIS:20,KRR:3,KMR:15,KDL:22,KMW:4,KRT:4,KPO:33,KMD:45,KMX:9,KPL:7};
+  /* v3.4 KS: purchase orders (inv.PurchaseOrders) — quantities only, prices wait for the accounting module */
+  var POS=[
+    {id:'PO_000002',w:'w5',k:'k1',s:'s1',src:'KitchenMealCheck',kpo:null,meal:'m2',sv:80,st:'Sent',d:'2026-09-22',notes:'دجاج لوجبة أرز بالدجاج',lines:[{p:'p7',q:16,rq:0}]},
+    {id:'PO_000001',w:'w5',k:'k1',s:'s2',src:'Manual',kpo:null,meal:null,sv:null,st:'Received',d:'2026-09-01',notes:'تجهيز مخزن المطبخ',lines:[{p:'p1',q:80,rq:80},{p:'p3',q:40,rq:40}]}
+  ];
+  var seq={PO:2,RCV:87,DST:223,TRF:14,ADJ:9,RET:7,KIS:20,KRR:3,KMR:15,KDL:22,KMW:4,KRT:4,KPO:35,KMD:45,KMX:9,KPL:7};
 
   /* ─── helpers ─── */
   function nextNo(pfx){seq[pfx]++;var n=String(seq[pfx]);while(n.length<6)n='0'+n;return pfx+'_'+n;}
@@ -1192,7 +1215,7 @@
   var ST={Draft:['archived','مسودة'],Confirmed:['success','مؤكد'],Cancelled:['archived','ملغي'],Dispatched:['info','مُرسل'],
     Received:['success','مستلم'],Pending:['warning','بانتظار الاستلام'],Submitted:['warning','مُرسل للمخزن'],
     PartiallyIssued:['info','صُرف جزئيًا'],Issued:['success','صُرف بالكامل'],Rejected:['danger','مرفوض'],Closed:['archived','مغلق'],
-    Produced:['success','تم الإنتاج'],Approved:['accent','معتمدة'],Active:['success','نشط'],Paused:['warning','موقوف مؤقتًا'],Completed:['archived','مكتمل']};
+    Produced:['success','تم الإنتاج'],AwaitingMaterials:['warning','بانتظار المواد'],Ready:['info','جاهز للإنتاج'],MaterialsRejected:['danger','المواد مرفوضة'],Approved:['accent','معتمدة'],AwaitingPurchase:['warning','بانتظار الشراء'],Sent:['info','أُرسل للمورد'],PartiallyReceived:['info','استُلم جزئيًا'],Active:['success','نشط'],Paused:['warning','موقوف مؤقتًا'],Completed:['archived','مكتمل']};
   function stP(s){var x=ST[s];return x?pill(x[0],x[1]):s;}
   function actP(a){return a?pill('success','نشط'):pill('archived','غير نشط');}
   var SUPT={Vendor:['accent','مورد'],DonorOrganisation:['success','متبرع مؤسسي'],DonorIndividual:['success','متبرع فرد'],Government:['info','جهة حكومية'],Other:['archived','أخرى']};
@@ -1238,11 +1261,23 @@
   function reasonBox(lbl,hint){return '<div class="fgroup" style="margin-top:var(--s5)"><label for="reason">'+lbl+'</label>'+(hint?'<span class="hint">'+hint+'</span>':'')+'<input class="field" id="reason"></div>';}
   function dl(pairs){return '<dl class="deflist" style="margin-bottom:var(--s5)">'+pairs.map(function(p){return '<dt>'+p[0]+'</dt><dd>'+(p[1]==null||p[1]===''?'<span class="faint">—</span>':p[1])+'</dd>';}).join('')+'</dl>';}
   function flow(states,cur){return '<div class="flow" style="margin-bottom:var(--s4)">'+states.map(function(s,i){return (i?'<i>←</i>':'')+'<span class="st'+(s===cur?' on':'')+'">'+ST[s][1]+'</span>';}).join('')+'</div>';}
-  function inW(x){return curW==='all'||x.w===curW||x.from===curW||x.to===curW;}
+  function inW(x){return curW==='all'?!(x.w&&isKS(x.w)):(x.w===curW||x.from===curW||x.to===curW);}
   function whFilterNote(){return curW==='all'?'كل المخازن':wN(curW);}
   function stockOf(p,w){return STOCK.filter(function(s){return B(s.b).p===p&&(!w||s.w===w);}).reduce(function(a,s){return a+s.q;},0);}
   function fefoRows(p,w){return STOCK.filter(function(s){return B(s.b).p===p&&s.w===w&&s.q>0&&!isExp(B(s.b).exp);})
     .sort(function(a,b){var x=B(a.b).exp||'9999',y=B(b.b).exp||'9999';return x<y?-1:x>y?1:0;});}
+  /* v3.2 DS: distribution source (Any | Supplier | Association) */
+  var SRCT={Any:'أي مصدر (الأقدم انتهاءً أولاً)',Supplier:'مورد / متبرع',Association:'مخزون الجمعية (بدون مورد)'};
+  function srcLabel(d){var t=d.src||'Any';return t==='Supplier'?sN(d.srcS):SRCT[t];}
+  function srcOk(bt,d){var s=B(bt).s,t=d.src||'Any';return t==='Supplier'?s===d.srcS:t==='Association'?!s:true;}
+  function dstSources(w){var by={};STOCK.filter(function(r){return r.w===w&&r.q>0&&!isExp(B(r.b).exp);}).forEach(function(r){var k=B(r.b).s||'_a';by[k]=by[k]||{q:0,ps:{}};by[k].q+=r.q;by[k].ps[B(r.b).p]=1;});
+    return Object.keys(by).map(function(k){return {t:k==='_a'?'Association':'Supplier',s:k==='_a'?null:k,q:r2(by[k].q),pc:Object.keys(by[k].ps).length};}).sort(function(a,b){return a.t===b.t?(sN(a.s)<sN(b.s)?-1:1):(a.t==='Supplier'?-1:1);});}
+  function srcRows(p,d){return fefoRows(p,d.w).filter(function(r){return srcOk(r.b,d);});}
+  function srcAvail(p,d){return r2(srcRows(p,d).reduce(function(a,r){return a+r.q;},0));}
+  function dstRealloc(d){var groups=[];d.items.forEach(function(it){if(it.ov)return;var g=groups.filter(function(x){return x.p===it.p&&x.need===it.need;})[0];if(!g){g={p:it.p,need:it.need,q:0};groups.push(g);}g.q=r2(g.q+it.q);});
+    var keep=d.items.filter(function(it){return it.ov;}), out=[];
+    for(var i=0;i<groups.length;i++){var g=groups[i],left=g.q;srcRows(g.p,d).forEach(function(r){if(left<=0)return;var t=Math.min(r.q,left);out.push({p:g.p,q:r2(t),bt:r.b,need:g.need});left=r2(left-t);});if(left>0)return PR[g.p].n;}
+    d.items=keep.concat(out);return null;}
   function takeStock(bt,w,q){for(var i=0;i<STOCK.length;i++){if(STOCK[i].b===bt&&STOCK[i].w===w){STOCK[i].q=r2(STOCK[i].q-q);return STOCK[i].q>=0;}}return false;}
   function addStock(bt,w,q){for(var i=0;i<STOCK.length;i++){if(STOCK[i].b===bt&&STOCK[i].w===w){STOCK[i].q=r2(STOCK[i].q+q);return;}}STOCK.push({b:bt,w:w,q:q});}
   function stockAt(bt,w){for(var i=0;i<STOCK.length;i++){if(STOCK[i].b===bt&&STOCK[i].w===w)return STOCK[i].q;}return 0;}
@@ -1252,6 +1287,46 @@
   function kAdd(k,p,b,w,q){for(var i=0;i<KST.length;i++){var r=KST[i];if(r.k===k&&r.p===p&&r.b===b&&r.w===w){r.q=r2(r.q+q);return;}}KST.push({k:k,p:p,b:b,w:w,q:q});}
   function kAt(k,p,b,w){for(var i=0;i<KST.length;i++){var r=KST[i];if(r.k===k&&r.p===p&&r.b===b&&r.w===w)return r.q;}return 0;}
   function scale(m,s){return Math.ceil(s/m.yield);}
+  /* ═══════ v3.4 KS: kitchen store, managed-from, availability, sponsor ═══════ */
+  function isKS(w){var x=find(WHS,w);return !!(x&&x.kit);}
+  function kStores(k){return WHS.filter(function(w){return w.active&&w.kit===k;});}
+  function KMF(){return setting('KitchenStoreManagedFrom')||'Kitchen';}
+  var KMFT={Kitchen:'وحدة المطبخ',Inventory:'وحدة المخازن',Both:'الوحدتين معًا'};
+  function inKScope(k){return !curP.k||curP.k.indexOf(k)>=0;}
+  /* S7 (server rule, mirrored): may the current persona operate this kitchen store from side 'kit' | 'inv'? */
+  function canStoreOp(side,w){var ws=find(WHS,w); if(!ws||!ws.kit) return true; var m=KMF();
+    if(side==='kit') return (m==='Kitchen'||m==='Both')&&can('Kitchen.Store.Operate')&&inKScope(ws.kit);
+    return (m==='Inventory'||m==='Both')&&can('Inventory.Receipts.Create')&&(!curP.wh||curP.wh.indexOf(w)>=0);}
+  function storeDenied(side,w){var ws=find(WHS,w); if(!ws||!ws.kit||canStoreOp(side,w)) return ''; var m=KMF();
+    if(side==='kit'&&m==='Inventory') return 'يُدار مخزن المطبخ من وحدة المخازن حاليًا — العمليات لأمين المخزن.';
+    if(side==='inv'&&m==='Kitchen') return 'يُدار مخزن المطبخ من وحدة المطبخ حاليًا — العمليات لمدير المطبخ.';
+    return 'ليست لديك صلاحية تشغيل هذا المخزن.';}
+  function sideOf(){return mod==='kit'?'kit':'inv';}
+  function reservedReq(k,p){return KMR.filter(function(r){return r.k===k&&(r.st==='Submitted'||r.st==='PartiallyIssued');}).reduce(function(a,r){return a+r.lines.filter(function(l){return l.p===p;}).reduce(function(b,l){return b+Math.max(0,l.rq-l.iq);},0);},0);}
+  function storeQty(k,p){var ss=kStores(k), ws=ss.length?ss.map(function(w){return w.id;}):WHS.filter(function(w){return w.active&&!w.kit;}).map(function(w){return w.id;});
+    return ws.reduce(function(a,w){return a+fefoRows(p,w).reduce(function(b,s){return b+s.q;},0);},0);}
+  function storeAvail(k,p){return r2(Math.max(0,storeQty(k,p)-reservedReq(k,p)));}
+  function mainAvail(p){return r2(WHS.filter(function(w){return w.active&&!w.kit;}).reduce(function(a,w){return a+fefoRows(p,w.id).reduce(function(b,s){return b+s.q;},0);},0));}
+  /* P6: GET /api/kitchen/meals/{id}/availability — same scaling rule as the plan calculator */
+  function mealCheck(m,k,s){var sc=scale(m,s), tr=inTransit(k), has=kStores(k).length;
+    var lines=m.ing.map(function(g){var p=g[0], req=r2(sc*g[1]), ink=r2(kAvail(k,p)), it=r2(tr[p]||0), toR=r2(Math.max(0,req-ink-it)), st=storeAvail(k,p), miss=r2(Math.max(0,toR-st));
+      return {p:p,req:req,ink:ink,it:it,toR:toR,st:st,miss:miss,main:has?mainAvail(p):0};});
+    var status=lines.every(function(l){return l.toR<=0;})?'Ready':lines.every(function(l){return l.miss<=0;})?'RequestNeeded':'PurchaseNeeded';
+    return {m:m.id,k:k,s:s,lines:lines,status:status,hasStore:has};}
+  var CHK={Ready:['success','كل المكوّنات موجودة في المطبخ — يمكن الإنتاج مباشرة.'],RequestNeeded:['warning','المكوّنات متوفرة في مخزن المطبخ — يُرسل طلب مواد عند الإنتاج.'],PurchaseNeeded:['danger','مكوّنات ناقصة — يُنشأ أمر شراء بالنواقص، ويُرسل طلب المواد بعد استلامه.']};
+  function chkTable(c){return mini(['المكوّن','#المطلوب','#في المطبخ','#في الطريق','#في مخزن المطبخ','#العجز'].concat(c.hasStore?['#المخزن الرئيسي (للعلم)']:[]),c.lines.map(function(l){
+      return '<tr><td>'+PR[l.p].n+'</td><td class="num">'+qty(l.req,l.p)+'</td><td class="num">'+qty(l.ink,l.p)+'</td><td class="num">'+r2(l.it)+'</td><td class="num">'+qty(l.st,l.p)+'</td><td class="num">'+(l.miss>0?'<b style="color:var(--danger)">'+qty(l.miss,l.p)+'</b>':'<span style="color:var(--success)">✓</span>')+'</td>'
+        +(c.hasStore?'<td class="num faint">'+(l.miss>0&&l.main>0?qty(l.main,l.p)+' — يمكن تحويله':r2(l.main))+'</td>':'')+'</tr>';}))
+      +'<div style="margin-top:var(--s3)">'+note(CHK[c.status][1],c.status!=='Ready')+'</div>'+(c.hasStore?'':note('لا يوجد مخزن لهذا المطبخ — يُحسب التوفر من المخازن الرئيسية (الوضع الانتقالي).',true));}
+  function spN(id){return id?sN(id):'<span class="faint">بدون راعٍ</span>';}
+  function spOpts(sel){return '<option value="">بدون راعٍ</option>'+SUPS.filter(function(x){return x.active;}).map(function(x){return '<option value="'+x.id+'"'+(x.id===sel?' selected':'')+'>'+x.n+' — '+SUPT[x.type][1]+'</option>';}).join('');}
+  var POSRC={Manual:'يدوي',KitchenMealCheck:'فحص وجبة',KitchenPlanRelease:'خطة إنتاج'};
+  function poSum(po){var a=po.lines.reduce(function(x,l){return x+l.rq;},0),b=po.lines.reduce(function(x,l){return x+l.q;},0);return '<span class="num">'+r2(a)+' / '+r2(b)+'</span>';}
+  function newPO(w,k,src,lines,extra){var id=nextNo('PO');var po={id:id,w:w,k:k,s:null,src:src,kpo:null,meal:null,sv:null,st:'Draft',d:TODAY,notes:'',lines:lines.map(function(l){return {p:l.p,q:l.q,rq:0};})};for(var x in (extra||{}))po[x]=extra[x];POS.unshift(po);return po;}
+  function addDays(d,n){var t=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)+n));return t.toISOString().slice(0,10);}
+  function issueWhs(rq){var ss=kStores(rq.k);return ss.length?ss:WHS.filter(function(w){return w.active&&!w.kit&&(!curP.wh||curP.wh.indexOf(w.id)>=0);});}
+  function issuerSide(k){if(!kStores(k).length)return 'inv';return KMF()==='Inventory'?'inv':'kit';}
+  var ROLEAR={Admin:'مدير النظام',HR:'الموارد البشرية',InventoryManager:'مدير المخازن',Storekeeper:'أمين المخزن',KitchenManager:'مدير المطبخ',Cook:'طاهٍ',Manager:'مدير',Employee:'موظف'};
   function newBtn(label,actName,perm){if(perm&&!can(perm))return '';return '<button class="btn btn-primary" data-act="'+actName+'">'+ic('plus',16)+label+'</button>';}
   function btnP(perm,label,actName,id,cls,icon){return can(perm)?btn(label,actName,id,cls,icon):'';}
   function mins(a,b){function t(x){return Date.UTC(+x.slice(0,4),+x.slice(5,7)-1,+x.slice(8,10),+x.slice(11,13),+x.slice(14,16));}return Math.round((t(a)-t(b))/60000);}
@@ -1263,10 +1338,10 @@
 
   /* ═══════ Inventory ═══════ */
   function vInvDash(){
-    var val=STOCK.reduce(function(a,s){var b=B(s.b);return a+(b.uv!=null?b.uv*s.q:0);},0);
-    var below=MINS.filter(function(m){return stockOf(m.p,m.w)<m.q;}).length;
+    var val=STOCK.filter(function(s){return !isKS(s.w);}).reduce(function(a,s){var b=B(s.b);return a+(b.uv!=null?b.uv*s.q:0);},0);
+    var below=MINS.filter(function(m){return !isKS(m.w)&&stockOf(m.p,m.w)<m.q;}).length;
     var warn=+setting('ExpiryWarningDays');
-    var soon=STOCK.filter(function(s){var e=B(s.b).exp;return s.q>0&&e&&!isExp(e)&&dayDiff(e,TODAY)<=warn;}).length;
+    var soon=STOCK.filter(function(s){var e=B(s.b).exp;return !isKS(s.w)&&s.q>0&&e&&!isExp(e)&&dayDiff(e,TODAY)<=warn;}).length;
     var mDst=DSTS.filter(function(d){return d.st==='Confirmed'&&d.d.slice(0,7)===TODAY.slice(0,7);});
     var served={}; mDst.forEach(function(d){served[d.b]=1;});
     var due=NEEDS.filter(function(n){return n.st==='Active'&&n.issued<n.q;}).length;
@@ -1275,7 +1350,7 @@
       +'<div class="metrics six">'
       +metric('إجمالي قيمة المخزون',money(val).replace(' ج.م',''),'جنيه — الدفعات المقيّمة فقط','')
       +metric('أصناف تحت الحد الأدنى',below,'حسب الحد لكل مخزن',below?'warn':'')
-      +metric('دفعات قريبة الانتهاء',soon,'خلال '+warn+' يومًا (ExpiryWarningDays)',soon?'warn':'')
+      +metric('دفعات قريبة الانتهاء',soon,'خلال '+warn+' يومًا',soon?'warn':'')
       +metric('عمليات صرف هذا الشهر',mDst.length,'مؤكدة','')
       +metric('مستفيدون خُدموا هذا الشهر',Object.keys(served).length,'مستفيد مختلف','')
       +metric('احتياجات مستحقة في الفترة',due,'لم تُستوفَ بعد',due?'warn':'')
@@ -1293,7 +1368,7 @@
   }
 
   function vStock(){
-    var rows=STOCK.filter(function(s){return s.q>0&&(curW==='all'||s.w===curW);}).sort(function(a,b){var x=B(a.b).exp||'9999',y=B(b.b).exp||'9999';return x<y?-1:x>y?1:0;});
+    var rows=STOCK.filter(function(s){return s.q>0&&(curW==='all'?!isKS(s.w):s.w===curW);}).sort(function(a,b){var x=B(a.b).exp||'9999',y=B(b.b).exp||'9999';return x<y?-1:x>y?1:0;});
     return head('أرصدة المخزون','رصيد لكل (صنف، مخزن، دفعة). النطاق: '+whFilterNote()+'.','<button class="btn">'+ic('download',16)+'تصدير</button>',
         api('GET','/api/inventory/stock?warehouseId&page&pageSize','Inventory.Stock.View (+ ViewAllWarehouses لغير أمناء المخزن)'))
       +card('الأرصدة',rows.length+' سطر',tbl(['الصنف','المخزن','الدفعة','الانتهاء','#الكمية','#قيمة الوحدة','المصدر'],
@@ -1339,10 +1414,10 @@
       function(d){return [td(code(d.id)),td(sN(d.s),'strong'),td(wN(d.w),'muted'),td(lk(CKS,d.ck),'muted'),td(fmt(d.d),'muted'),td(d.ref||'—','muted'),td(d.items.length,'num'),td(stP(d.st))];},'rcv');
   }
   function vDsts(){
-    return docList('الصرف للمستفيدين','كل بند يُربط اختياريًا باحتياج؛ التأكيد يتحقق من الاستحقاق ومن إثبات الاستلام إن كان مطلوبًا.',
+    return docList('الصرف للمستفيدين','اختر المخزن ثم المصدر (مورد / متبرع، أو مخزون الجمعية، أو أي مصدر) — البنود تُخصَّص بالأقدم انتهاءً أولًا من دفعات هذا المصدر فقط. كل بند يُربط اختياريًا باحتياج؛ التأكيد يتحقق من الاستحقاق ومن إثبات الاستلام.',
       api('GET/POST','/api/inventory/distributions','Inventory.Distributions.*'),['صرف جديد','newDst'],
-      DSTS.filter(inW),['الرقم','المستفيد','المخزن','التاريخ','#البنود','الإثبات','الحالة'],
-      function(d){return [td(code(d.id)),td(bN(d.b),'strong'),td(wN(d.w),'muted'),td(fmt(d.d),'muted'),td(d.items.length,'num'),td(d.proof?pill('success','مرفوع'):'<span class="faint">لا يوجد</span>'),td(stP(d.st))];},'dst');
+      DSTS.filter(inW),['الرقم','المستفيد','المخزن','المصدر','التاريخ','#البنود','الإثبات','الحالة'],
+      function(d){return [td(code(d.id)),td(bN(d.b),'strong'),td(wN(d.w),'muted'),td(srcLabel(d),'muted'),td(fmt(d.d),'muted'),td(d.items.length,'num'),td(d.proof?pill('success','مرفوع'):'<span class="faint">لا يوجد</span>'),td(stP(d.st))];},'dst');
   }
   function vTrfs(){
     return docList('التحويلات بين المخازن','مسودة ← إرسال (يخصم من المصدر) ← استلام بالكميات الفعلية (والفرق فاقد نقل بسبب).',
@@ -1375,19 +1450,19 @@
         }),'لا توجد طلبات مفتوحة.')+'</section>';
   }
   function vKIssues(){
-    return docList('أذون الصرف للمطبخ','مسودة ← تأكيد: يخصم من المخزن بالدفعات (FEFO) ويُرسل حدث MaterialsIssuedToKitchen فيُنشئ المطبخ «استلامًا» بانتظار التأكيد.',
+    return docList('أذون الصرف للمطبخ','مسودة ← تأكيد: يخصم من المخزن بالدفعات (الأقدم انتهاءً أولًا) ويُرسَل إشعار إلى المطبخ فيُنشئ المطبخ «استلامًا» بانتظار التأكيد.',
       api('GET/POST','/api/inventory/kitchen-issues','Inventory.KitchenIssues.View / Create / Confirm / Cancel'),['إذن صرف بدون طلب','newKis','Inventory.KitchenIssues.Create'],
       KIS.filter(inW),['الرقم','المطبخ','المخزن','الطلب','#البنود','أصدره','الحالة'],
       function(d){return [td(code(d.id)),td(kName(d.k),'strong'),td(wN(d.w),'muted'),td(d.req?code(d.req):'<span class="faint">بدون طلب</span>'),td(d.items.length,'num'),td(eN(d.by),'muted'),td(stP(d.st))];},'kis');
   }
   function vKrr(){
-    return docList('استلام مرتجعات المطبخ','يُنشأ تلقائيًا عند تأكيد المطبخ لمرتجع (حدث MaterialsReturnedFromKitchen). أمين المخزن يستلم بالكميات الفعلية.',
+    return docList('استلام مرتجعات المطبخ','يُنشأ تلقائيًا عند تأكيد المطبخ لمرتجع. أمين المخزن يستلم بالكميات الفعلية.',
       api('GET','/api/inventory/kitchen-return-receipts','Inventory.KitchenReturns.View / Receive'),null,
       KRR.filter(inW),['الرقم','المطبخ','المخزن','مرتجع المطبخ','#البنود','الحالة'],
       function(d){return [td(code(d.id)),td(kName(d.k),'strong'),td(wN(d.w),'muted'),td(code(d.src)),td(d.items.length,'num'),td(stP(d.st))];},'krr','لا توجد مرتجعات.');
   }
   function vProducts(){
-    return head('الأصناف','الكود يُولَّد تلقائيًا (SKU_xxxxx). الحد الأدنى يُضبط لكل مخزن.',newBtn('صنف جديد','newProd'),
+    return head('الأصناف','الكود يُولَّد تلقائيًا. الحد الأدنى يُضبط لكل مخزن.',newBtn('صنف جديد','newProd'),
         api('GET/POST/PUT','/api/inventory/products','Inventory.Products.View / Create / Update / ChangeStatus / SetStockLevel'))
       +'<section class="card">'+tbl(['الكود','الاسم','التصنيف','الوحدة','تتبّع بالدفعة','#مدة الصلاحية','#الرصيد','الحالة'],
         Object.keys(PR).map(function(p){var x=PR[p];
@@ -1407,29 +1482,31 @@
       +'</div>';
   }
   function vWhs(){
-    return head('المخازن','أمين المخزن يرى ويعمل على مخازنه المسندة فقط، إلا بصلاحية OperateAll.',newBtn('مخزن جديد','newWh'),
+    return head('المخازن','أمين المخزن يرى ويعمل على مخازنه المسندة فقط، إلا بصلاحية التشغيل على الكل.',newBtn('مخزن جديد','newWh'),
         api('GET/POST/PUT','/api/inventory/warehouses','Inventory.Warehouses.View / Create / Update / ChangeStatus / AssignKeeper'))
-      +'<section class="card">'+tbl(['الكود','الاسم','النوع','العنوان','أمناء المخزن','الحالة'],
-        WHS.map(function(w){return row([td(code(w.code)),td(w.n,'strong'),td(WHT[w.type],'muted'),td(w.addr||'—','muted'),
+      +'<section class="card">'+tbl(['الكود','الاسم','النوع','المطبخ المرتبط','العنوان','أمناء المخزن','الحالة'],
+        WHS.map(function(w){return row([td(code(w.code)),td(w.n,'strong'),td(w.kit?pill('accent','مخزن مطبخ'):WHT[w.type],'muted'),td(w.kit?kName(w.kit):'—','muted'),td(w.addr||'—','muted'),
           td(w.keepers.length?w.keepers.map(function(k){return eN(k[0]);}).join('، '):'<span class="faint">لا يوجد</span>'),td(actP(w.active))],'wh:'+w.id);}))+'</section>';
   }
   function vCks(){
     return head('أنواع المساهمات','تُختار في إذن الاستلام. «يدخل المخزن» يحدد هل يُنشئ الاستلام رصيدًا.',newBtn('نوع جديد','newCk'),
         api('GET/POST/PUT','/api/inventory/contribution-kinds','Settings.View / Settings.Update (صلاحية مستعارة)'))
-      +'<section class="card">'+tbl(['الاسم','الاسم الإنجليزي','يدخل المخزن','الحالة'],
-        CKS.map(function(c){return row([td(c.n,'strong'),td(c.en,'muted'),td(c.routes?pill('success','نعم'):pill('archived','لا')),td(actP(c.active))]);}))+'</section>';
+      +'<section class="card">'+tbl(['الاسم','يدخل المخزن','الحالة'],
+        CKS.map(function(c){return row([td(c.n,'strong'),td(c.routes?pill('success','نعم'):pill('archived','لا')),td(actP(c.active))]);}))+'</section>';
   }
+  var SETAR={NeedPeriodAnchor:['بداية فترة الاستحقاق','الاحتياجات'],ExpiryWarningDays:['أيام التنبيه قبل الانتهاء','المخزون'],RequireDistributionProof:['إلزام إثبات الاستلام','الصرف'],AdjustmentApprovalThreshold:['حد اعتماد التسويات','التسويات'],LowStockCheckIntervalMinutes:['دورية فحص الحد الأدنى (دقيقة)','المهام الآلية'],DefaultWarehouseId:['المخزن الافتراضي','المخزون'],TransactionRetentionYears:['مدة الاحتفاظ بالحركات (سنة)','الاحتفاظ'],KitchenStoreManagedFrom:['مكان إدارة مخزن المطبخ','المطبخ']};
   function vInvSettings(){
-    return head('إعدادات المخزون','المفاتيح السبعة المُعرَّفة في الخادم. التعديل مفتاحًا مفتاحًا.','',
+    return head('الإعدادات','إعدادات النظام المُعرَّفة في الخادم. التعديل إعدادًا إعدادًا.','',
         api('GET · PUT','/api/inventory/settings · /api/inventory/settings/{key}','Settings.View / Settings.Update'))
-      +'<section class="card">'+tbl(['المفتاح','الفئة','القيمة','الوصف'],
+      +'<section class="card">'+tbl(['الإعداد','الفئة','القيمة','الوصف'],
         SETTINGS.map(function(s){
           var input=s.k==='RequireDistributionProof'
-            ?'<select class="field" data-setting="'+s.k+'"><option value="true"'+(s.v==='true'?' selected':'')+'>true</option><option value="false"'+(s.v==='false'?' selected':'')+'>false</option></select>'
-            :s.k==='NeedPeriodAnchor'?'<select class="field" data-setting="'+s.k+'"><option'+(s.v==='Calendar'?' selected':'')+'>Calendar</option><option'+(s.v==='Rolling'?' selected':'')+'>Rolling</option></select>'
-            :s.k==='DefaultWarehouseId'?'<select class="field" data-setting="'+s.k+'">'+WHS.filter(function(w){return w.active;}).map(function(w){return '<option value="'+w.id+'"'+(s.v===w.id?' selected':'')+'>'+w.n+'</option>';}).join('')+'</select>'
+            ?'<select class="field" data-setting="'+s.k+'"><option value="true"'+(s.v==='true'?' selected':'')+'>نعم</option><option value="false"'+(s.v==='false'?' selected':'')+'>لا</option></select>'
+            :s.k==='NeedPeriodAnchor'?'<select class="field" data-setting="'+s.k+'"><option value="Calendar"'+(s.v==='Calendar'?' selected':'')+'>تقويمية</option><option value="Rolling"'+(s.v==='Rolling'?' selected':'')+'>متحركة</option></select>'
+            :s.k==='KitchenStoreManagedFrom'?'<select class="field" data-setting="'+s.k+'">'+['Kitchen','Inventory','Both'].map(function(v){return '<option value="'+v+'"'+(s.v===v?' selected':'')+'>'+KMFT[v]+'</option>';}).join('')+'</select>'
+            :s.k==='DefaultWarehouseId'?'<select class="field" data-setting="'+s.k+'">'+WHS.filter(function(w){return w.active&&!w.kit;}).map(function(w){return '<option value="'+w.id+'"'+(s.v===w.id?' selected':'')+'>'+w.n+'</option>';}).join('')+'</select>'
             :'<input class="field num" style="width:110px" data-setting="'+s.k+'" type="number" min="0" value="'+s.v+'">';
-          return row([td(code(s.k)),td(s.cat,'muted'),td(input),td(s.d,'muted')]);}))+'</section>';
+          return row([td('<b>'+(SETAR[s.k]||[s.k])[0]+'</b><span class="faint devnote" style="display:block">'+s.k+'</span>'),td((SETAR[s.k]||['',s.cat])[1],'muted'),td(input),td(s.d,'muted')]);}))+'</section>';
   }
 
   /* Reports — 13 endpoints under /api/inventory/reports */
@@ -1449,10 +1526,10 @@
     ['supplier-catalogue','كتالوج الموردين','SupplierId, ProductId, SupplierSku, IsPreferred, LastKnownUnitValue']
   ];
   function repRows(k){
-    if(k==='low-stock') return [['الصنف','المخزن','#الحالي','#الحد الأدنى'],MINS.filter(function(m){return stockOf(m.p,m.w)<m.q;}).map(function(m){return [PR[m.p].n,wN(m.w),qty(stockOf(m.p,m.w),m.p),qty(m.q,m.p)];})];
-    if(k==='expiring-stock'){var w=+setting('ExpiryWarningDays');return [['الدفعة','الصنف','المخزن','الانتهاء','#الكمية'],STOCK.filter(function(s){var e=B(s.b).exp;return s.q>0&&e&&dayDiff(e,TODAY)<=w;}).map(function(s){var b=B(s.b);return [code(b.no),PR[b.p].n,wN(s.w),expCell(b.exp),qty(s.q,b.p)];})];}
+    if(k==='low-stock') return [['الصنف','المخزن','#الحالي','#الحد الأدنى'],MINS.filter(function(m){return !isKS(m.w)&&stockOf(m.p,m.w)<m.q;}).map(function(m){return [PR[m.p].n,wN(m.w),qty(stockOf(m.p,m.w),m.p),qty(m.q,m.p)];})];
+    if(k==='expiring-stock'){var w=+setting('ExpiryWarningDays');return [['الدفعة','الصنف','المخزن','الانتهاء','#الكمية'],STOCK.filter(function(s){var e=B(s.b).exp;return !isKS(s.w)&&s.q>0&&e&&dayDiff(e,TODAY)<=w;}).map(function(s){var b=B(s.b);return [code(b.no),PR[b.p].n,wN(s.w),expCell(b.exp),qty(s.q,b.p)];})];}
     if(k==='needs-fulfilment') return [['المستفيد','الصنف','بداية الفترة','#الاستحقاق','#المصروف','#العجز'],NEEDS.filter(function(n){return n.st==='Active';}).map(function(n){return [bN(n.b),PR[n.p].n,n.f==='OneTime'?fmt(n.start):fmt(TODAY.slice(0,8)+'01'),qty(n.q,n.p),qty(n.issued,n.p),Math.max(0,n.q-n.issued)?'<b style="color:var(--warning)">'+r2(n.q-n.issued)+'</b>':'0'];})];
-    if(k==='aid-value'){var by={};STOCK.forEach(function(s){var b=B(s.b),c=PR[b.p].cat;by[c]=by[c]||[0,0,0];if(b.uv!=null){by[c][0]+=s.q;by[c][1]+=s.q*b.uv;}else by[c][2]+=s.q;});
+    if(k==='aid-value'){var by={};STOCK.filter(function(s){return !isKS(s.w);}).forEach(function(s){var b=B(s.b),c=PR[b.p].cat;by[c]=by[c]||[0,0,0];if(b.uv!=null){by[c][0]+=s.q;by[c][1]+=s.q*b.uv;}else by[c][2]+=s.q;});
       return [['التصنيف','#كمية مقيّمة','#القيمة','#كمية غير مقيّمة'],Object.keys(by).map(function(c){return [lk(CATS,c),r2(by[c][0]),money(by[c][1]),r2(by[c][2])];})];}
     if(k==='supplier-catalogue') return [['المورد','الصنف','كود المورد','مفضّل','#آخر قيمة'],CATALOG.map(function(c){return [sN(c.s),PR[c.p].n,c.sku||'—',c.pref?'★':'',money(c.last)];})];
     if(k==='transfers') return [['الرقم','من','إلى','الحالة','الإرسال','الاستلام'],TRFS.map(function(t){return [code(t.id),wN(t.from),wN(t.to),stP(t.st),t.dd?fmt(t.dd):'—',t.rd?fmt(t.rd):'—'];})];
@@ -1461,16 +1538,16 @@
     if(k==='adjustments') return [['الرقم','المخزن','التاريخ','السبب','الحالة'],ADJS.map(function(a){return [code(a.id),wN(a.w),fmt(a.d),ADJR[a.reason],stP(a.st)];})];
     if(k==='batch-traceability') return [['التاريخ','النوع','المخزن','#الكمية','المستند'],TXS.filter(function(t){return t[3]==='bt2';}).map(function(t){return [t[0],TXT[t[1]],wN(t[2]),t[4],code(t[6])];})];
     if(k==='stock-movement') return [['التاريخ','النوع','الصنف','#الكمية','المستند'],TXS.map(function(t){return [t[0],TXT[t[1]],PR[B(t[3]).p].n,t[4],code(t[6])];})];
-    return [['الصنف','المخزن','الدفعة','#الكمية','#قيمة الوحدة'],STOCK.filter(function(s){return s.q>0;}).map(function(s){var b=B(s.b);return [PR[b.p].n,wN(s.w),code(b.no),qty(s.q,b.p),money(b.uv)];})];
+    return [['الصنف','المخزن','الدفعة','#الكمية','#قيمة الوحدة'],STOCK.filter(function(s){return s.q>0&&!isKS(s.w);}).map(function(s){var b=B(s.b);return [PR[b.p].n,wN(s.w),code(b.no),qty(s.q,b.p),money(b.uv)];})];
   }
   function vReports(){
     var r=null; REPORTS.forEach(function(x){if(x[0]===curRep)r=x;}); r=r||REPORTS[0];
     var data=repRows(r[0]);
     return head('التقارير','التقارير الثلاثة عشر المنفّذة. كل تقرير يقبل فلاتر (المخزن، الفترة، الصنف…) ويُصدَّر.','',api('GET','/api/inventory/reports/'+r[0],'Inventory.Reports.View / Export'))
       +'<div class="repgrid"><nav class="replist card" aria-label="التقارير">'+REPORTS.map(function(x){
-          return '<button data-rep="'+x[0]+'"'+(x[0]===r[0]?' aria-current="true"':'')+'>'+x[1]+'<span class="code">'+x[0]+'</span></button>';}).join('')+'</nav>'
+          return '<button data-rep="'+x[0]+'"'+(x[0]===r[0]?' aria-current="true"':'')+'>'+x[1]+'<span class="code devnote">'+x[0]+'</span></button>';}).join('')+'</nav>'
       +card(r[1],data[1].length+' سطر',tbl(data[0],data[1].map(function(c){return row(c.map(function(v,i){return td(v,data[0][i].charAt(0)==='#'?'num':'');}));}))
-        +'<div class="card-body" style="border-top:1px solid var(--border)"><span class="faint">حقول الاستجابة: '+r[2]+'</span></div>',
+        +'<div class="card-body devnote" style="border-top:1px solid var(--border)"><span class="faint">حقول الاستجابة: '+r[2]+'</span></div>',
         '<button class="btn btn-sm">'+ic('download',15)+'تصدير</button>')
       +'</div>';
   }
@@ -1480,7 +1557,7 @@
     return head('الموردون والمتبرعون','كيان واحد يفرّقه النوع. لا توجد قراءة لمورد منفرد؛ التفاصيل من سطر القائمة + أصنافه.',newBtn('إضافة مورد أو متبرع','newSup'),
         api('GET/POST/PUT','/api/suppliers','Inventory.Suppliers.View / Create / Update / ChangeStatus'))
       +'<section class="card">'+tbl(['الاسم','النوع','الهاتف','مسؤول التواصل','#أصناف الكتالوج','الحالة'],
-        SUPS.map(function(s){return row([td('<b>'+s.n+'</b>'+(s.en?'<span class="faint" style="display:block">'+s.en+'</span>':'')),td(supTypePill(s.type)),
+        SUPS.map(function(s){return row([td('<b>'+s.n+'</b>'),td(supTypePill(s.type)),
           td('<span dir="ltr">'+(s.phone||'—')+'</span>','muted'),td(s.contact||'—','muted'),td(CATALOG.filter(function(c){return c.s===s.id;}).length,'num'),td(actP(s.active))],'sup:'+s.id);}))+'</section>';
   }
   function vCatalog(){
@@ -1497,7 +1574,7 @@
   /* ═══════ Beneficiaries ═══════ */
   function vBens(){
     var list=BENS.filter(function(b){return (benInactive||b.active)&&(!benQ||b.n.indexOf(benQ)>=0||b.no.indexOf(benQ)>=0||b.nid.indexOf(benQ)>=0);});
-    return head('المستفيدون','الرقم يُولَّد تلقائيًا (BEN_xxxx). البحث بالاسم أو الرقم أو الرقم القومي.',newBtn('تسجيل مستفيد','newBen'),
+    return head('المستفيدون','الرقم يُولَّد تلقائيًا. البحث بالاسم أو الرقم أو الرقم القومي.',newBtn('تسجيل مستفيد','newBen'),
         api('GET/POST/PUT','/api/beneficiaries?includeInactive&searchText','Inventory.Beneficiaries.View / Create / Update / ChangeStatus'))
       +'<section class="card"><div class="toolbar"><div class="searchbox">'+ic('search',16)+'<input class="field" id="benq" placeholder="بحث…" value="'+esc(benQ)+'"></div>'
       +'<label class="scope"><input type="checkbox" id="beninact"'+(benInactive?' checked':'')+'> عرض غير النشطين</label></div>'
@@ -1528,17 +1605,17 @@
 
   /* ═══════ Kitchen (K0–K7) ═══════ */
   function vKitchens(){
-    return head('المطابخ','لكل مطبخ طاقم من الموظفين؛ الموظف يعمل فقط على المطابخ المسند إليها إلا بصلاحية OperateAll.',newBtn('مطبخ جديد','newKitchen','Kitchen.Kitchens.Create'),
+    return head('المطابخ','لكل مطبخ طاقم من الموظفين؛ الموظف يعمل فقط على المطابخ المسند إليها إلا بصلاحية التشغيل على الكل.',newBtn('مطبخ جديد','newKitchen','Kitchen.Kitchens.Create'),
         api('GET/POST/PUT','/api/kitchens · /{id}/staff','Kitchen.Kitchens.View / Create / Update / ChangeStatus / AssignStaff'))
       +'<section class="card">'+tbl(['الاسم','الموقع','الطاقم','الحالة'],
-        KITCHENS.map(function(k){return row([td('<b>'+k.n+'</b>'+(k.en?'<span class="faint" style="display:block">'+k.en+'</span>':'')),td(k.loc||'—','muted'),
+        KITCHENS.map(function(k){return row([td('<b>'+k.n+'</b>'),td(k.loc||'—','muted'),
           td(k.staff.length?k.staff.map(function(s){return eN(s[0]);}).join('، '):'<span class="faint">لا يوجد</span>'),td(actP(k.active))],'kit:'+k.id);}))+'</section>';
   }
   function vMeals(){
-    return head('الوجبات والوصفات','الوصفة: كمية كل مكوّن لكل «دفعة» تكفي YieldServings حصة. الكود MEAL_xxxx تلقائي.',newBtn('وجبة جديدة','newMeal','Kitchen.Meals.Create'),
+    return head('الوجبات والوصفات','الوصفة: كمية كل مكوّن لكل «دفعة» تكفي عدد حصص الدفعة. لكل وجبة راعٍ (متبرع أو مورد) اختياري. من شاشة الوجبة: «إنتاج هذه الوجبة» يفحص توفر المكوّنات ثم يُنشئ الطلب أو أمر الشراء.',newBtn('وجبة جديدة','newMeal','Kitchen.Meals.Create'),
         api('GET/POST/PUT','/api/meals · /{id}/ingredients','Kitchen.Meals.View / Create / Update / ChangeStatus'))
-      +'<section class="card">'+tbl(['الكود','الوجبة','#حصص الدفعة','#الصلاحية بعد الطهي','#المكوّنات','الحالة'],
-        MEALS.map(function(m){return row([td(code(m.code)),td(m.n,'strong'),td(m.yield,'num'),td(m.shelf+' ساعة','num'),td(m.ing.length,'num'),td(actP(m.active))],'meal:'+m.id);}))+'</section>';
+      +'<section class="card">'+tbl(['الكود','الوجبة','الراعي','#حصص الدفعة','#الصلاحية بعد الطهي','#المكوّنات','الحالة'],
+        MEALS.map(function(m){return row([td(code(m.code)),td(m.n,'strong'),td(spN(m.sp),'muted'),td(m.yield,'num'),td(m.shelf+' ساعة','num'),td(m.ing.length,'num'),td(actP(m.active))],'meal:'+m.id);}))+'</section>';
   }
   function vKmr(){
     return docList('طلبات المواد','مسودة ← إرسال للمخزن ← صرف جزئي/كامل. الإلغاء من «مسودة» أو «مُرسل»، والإغلاق من «صُرف جزئيًا». الرفض يتم من المخزن بسبب.',
@@ -1556,9 +1633,9 @@
     var rows=kf(KST).filter(function(r){return r.q>0;}).sort(function(a,b){var x=B(a.b).exp||'9999',y=B(b.b).exp||'9999';return x<y?-1:x>y?1:0;});
     return head('مخزون المطبخ','رصيد لكل (صنف، دفعة المصدر، مخزن المصدر). المنتهي يظهر معلَّمًا ولا يدخل في الإنتاج.','',
         api('GET','/api/kitchen/stock?kitchenId','Kitchen.Stock.View'))
-      +card(kName(curK),rows.length+' سطر',tbl(['الصنف','الدفعة','مخزن المصدر','الانتهاء','#الكمية','IsExpired'],
+      +card(kName(curK),rows.length+' سطر',tbl(['الصنف','الدفعة','مخزن المصدر','الانتهاء','#الكمية','منتهي؟'],
         rows.map(function(r){var b=B(r.b);return row([td(PR[r.p].n,'strong'),td(PR[r.p].bt?code(b.no):'<span class="faint">—</span>'),td(wN(r.w),'muted'),td(expCell(b.exp)),td(qty(r.q,r.p),'num'),
-          td(isExp(b.exp)?pill('danger','true'):'<span class="faint">false</span>')]);}),'لا يوجد رصيد.'))
+          td(isExp(b.exp)?pill('danger','منتهي'):'<span class="faint">لا</span>')]);}),'لا يوجد رصيد.'))
       +note('العقد لا يعيد قيمة الوحدة للمخزون في المطبخ؛ التكلفة تظهر فقط في أمر الإنتاج بعد التنفيذ.');
   }
   function vKmw(){
@@ -1573,11 +1650,175 @@
       kf(KRT),['الرقم','البنود','الحالة'],
       function(d){return [td(code(d.id)),td(d.lines.map(function(l){return PR[l.p].n+' '+qty(l.q,l.p)+' → '+wN(l.w);}).join('، '),'muted'),td(stP(d.st))];},'krt','لا توجد مرتجعات.');
   }
+
+  /* ═══════ v3.4 KS views: kitchen store (both modules), purchase orders, kitchen staff dashboard ═══════ */
+  function kmfSwitch(){var m=KMF(), ed=can('Settings.Update');
+    return '<section class="card" style="margin-bottom:var(--s5)"><div class="card-body" style="display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap"><b>'+ic('settings',16)+' مكان إدارة مخزن المطبخ</b>'
+      +(ed?'<div role="group" aria-label="مكان الإدارة" style="display:flex;gap:var(--s2);flex-wrap:wrap">'+['Kitchen','Inventory','Both'].map(function(v){return '<button class="btn btn-sm'+(m===v?' btn-primary':'')+'" data-act="kmfSet" data-id="'+v+'" aria-pressed="'+(m===v)+'">'+KMFT[v]+'</button>';}).join('')+'</div>':pill('info',KMFT[m]))
+      +'<span class="faint" style="flex-basis:100%">اللوحة تظهر في وحدتي المطبخ والمخازن دائمًا؛ هذا الاختيار يحدد أين تُتاح عمليات الاستلام والصرف والتسوية وأوامر الشراء، والخادم يفرضه.'+(ed?'':' التغيير لمدير النظام.')+'</span></div></section>';}
+  function ksMetrics(w){var k=w.kit, rows=STOCK.filter(function(s){return s.w===w.id&&s.q>0;}), warn=+setting('ExpiryWarningDays');
+    var prods={}; rows.forEach(function(s){prods[B(s.b).p]=1;});
+    var low=MINS.filter(function(m){return m.w===w.id&&stockOf(m.p,w.id)<m.q;}).length;
+    var soon=rows.filter(function(s){var e=B(s.b).exp;return e&&!isExp(e)&&dayDiff(e,TODAY)<=warn;}).length, ex=rows.filter(function(s){return isExp(B(s.b).exp);}).length;
+    var oreq=KMR.filter(function(r){return r.k===k&&(r.st==='Submitted'||r.st==='PartiallyIssued');}).length, opo=POS.filter(function(p){return p.w===w.id&&['Draft','Sent','PartiallyReceived'].indexOf(p.st)>=0;}).length, ap=KPO.filter(function(o){return o.k===k&&o.st==='AwaitingPurchase';}).length;
+    return '<div class="metrics six">'+metric('أصناف بها رصيد',Object.keys(prods).length,wN(w.id),'')+metric('تحت الحد الأدنى',low,'من حدود هذا المخزن',low?'warn':'')+metric('قريبة الانتهاء',soon,'خلال '+warn+' يومًا',soon?'warn':'')
+      +metric('طلبات مواد مفتوحة',oreq,'من '+kName(k),oreq?'warn':'')+metric('أوامر شراء مفتوحة',opo,'مسودة أو مُرسلة','')+metric('أوامر بانتظار الشراء',ap,'أوامر إنتاج',ap?'warn':'')+'</div>'+(ex?note(ex+' سطر منتهي الصلاحية في هذا المخزن — سوِّه بتسوية «منتهي».',true):'');}
+  function vKStoreCtx(ctx){
+    var stores=ctx==='kit'?kStores(curK):WHS.filter(function(w){return w.kit&&w.active&&(!curP.wh||curP.wh.indexOf(w.id)>=0);});
+    var h=ctx==='kit'?head('مخزن المطبخ',kName(curK)+' — مخزن مستقل عن المخزون الرئيسي: الاستلام من الموردين وأوامر الشراء، والصرف لطلبات المطبخ، والتسويات. نفس اللوحة تظهر في وحدة المخازن («مخازن المطابخ»).','',api('GET','/api/inventory/kitchen-stores/overview?kitchenId','Inventory.Stock.View أو Kitchen.Store.View · العمليات: Kitchen.Store.Operate حسب KitchenStoreManagedFrom'))
+      :head('مخازن المطابخ','مخازن المطابخ منفصلة عن المخزون الرئيسي (لا تظهر في الأرصدة والصرف للمستفيدين). نفس اللوحة تظهر في وحدة المطبخ («مخزن المطبخ»).','',api('GET','/api/inventory/kitchen-stores/overview','Inventory.Stock.View أو Kitchen.Store.View'));
+    var out=h+kmfSwitch();
+    if(!stores.length){ out+=note(ctx==='kit'?'لا يوجد مخزن لهذا المطبخ — تُصرف طلباته من المخازن الرئيسية (الوضع الانتقالي).':'لا توجد مخازن مطابخ في نطاقك.',true)
+        +(ctx==='kit'&&can('Inventory.Warehouses.Create')?bar(btn('إنشاء مخزن لهذا المطبخ','ksCreate',curK,'btn-primary','plus')):''); return out; }
+    stores.forEach(function(w){var side=ctx, okOp=canStoreOp(side,w.id), den=storeDenied(side,w.id);
+      var rows=STOCK.filter(function(s){return s.w===w.id&&s.q>0;}).sort(function(a,b){var x=B(a.b).exp||'9999',y=B(b.b).exp||'9999';return x<y?-1:x>y?1:0;});
+      var reqs2=KMR.filter(function(r){return r.k===w.kit&&(r.st==='Submitted'||r.st==='PartiallyIssued');});
+      out+='<h2 class="sechead" style="margin-top:var(--s5)">'+ic('building',16)+' '+w.n+' <span class="faint">· '+kName(w.kit)+'</span></h2>'+ksMetrics(w)
+        +(den?note(den,true):'')
+        +(okOp?bar(btn('استلام في المخزن','ksRcv',w.id,'btn-primary','download'),btn('تسوية جرد','ksAdj',w.id,'','sliders'),btn('أمر شراء','ksPo',w.id,'','file')):'')
+        +'<div class="half">'
+        +card('الأرصدة',rows.length+' سطر',tbl(['الصنف','الدفعة','الانتهاء','#الكمية','#الحد الأدنى'],rows.map(function(s){var b=B(s.b),mn=MINS.filter(function(m){return m.p===b.p&&m.w===w.id;})[0];
+            return row([td(PR[b.p].n,'strong'),td(PR[b.p].bt?code(b.no):'<span class="faint">—</span>'),td(expCell(b.exp)),td(qty(s.q,b.p),'num'),td(mn?(stockOf(b.p,w.id)<mn.q?pill('warning',r2(mn.q)):r2(mn.q)):'—','num')]);}),'لا رصيد.'))
+        +card('طلبات المواد من '+kName(w.kit),reqs2.length+' مفتوح',tbl(['الطلب','مطلوب قبل','المتبقي','الحالة',''],reqs2.map(function(r){
+            return row([td(code(r.id)),td(fmt(r.need),'muted'),td(r.lines.filter(function(l){return l.rq>l.iq;}).map(function(l){return PR[l.p].n+' <span class="num">'+r2(l.rq-l.iq)+'</span>';}).join('، '),'muted'),td(stP(r.st)),
+              td(okOp?'<div class="cell-actions">'+btn('صرف من المخزن','issueFromReq',r.id,'btn-primary')+'</div>':'')],ctx==='kit'?'kmr:'+r.id:'oreq:'+r.id);}),'لا طلبات مفتوحة.'))
+        +'</div>';});
+    return out;}
+  function canPoManage(w){var side=sideOf(); if(!isKS(w)) return can('Inventory.PurchaseOrders.Manage'); return canStoreOp(side,w)&&(side==='kit'?true:can('Inventory.PurchaseOrders.Manage'));}
+  function vKPosCtx(ctx){var list=ctx==='kit'?POS.filter(function(p){return p.k===curK;}):POS.filter(function(p){return !curP.wh||curP.wh.indexOf(p.w)>=0;});
+    var st=ctx==='kit'?kStores(curK)[0]:null;
+    return head('أوامر الشراء','تُنشأ تلقائيًا بالمكوّنات الناقصة عند فحص وجبة أو تحويل خطة، أو يدويًا. مسودة ← إرسال للمورد ← استلام (جزئي/كامل) في مخزن المطبخ. بلا أسعار حتى وحدة الحسابات.',
+        st&&canPoManage(st.id)?'<button class="btn btn-primary" data-act="ksPo" data-id="'+st.id+'">'+ic('plus',16)+'أمر شراء يدوي</button>':'',
+        api('GET/POST/PUT','/api/inventory/purchase-orders · /{id}/send · /{id}/cancel · الاستلام: POST /api/inventory/receipts { PurchaseOrderId }','Inventory.PurchaseOrders.View / Manage أو Kitchen.Store.View / Operate'))
+      +'<section class="card">'+tbl(['الرقم','المخزن','المطبخ','المورد','المصدر','#المستلم / المطلوب','الحالة'],list.map(function(p){
+          return row([td(code(p.id)),td(wN(p.w),'muted'),td(p.k?kName(p.k):'—','muted'),td(p.s?sN(p.s):'<span class="faint">لم يُحدد</span>'),td(POSRC[p.src]+(p.meal?' · '+mN(p.meal)+' × '+p.sv:'') ,'muted'),td(poSum(p)),td(stP(p.st))],'pur:'+p.id);}),'لا توجد أوامر شراء.')+'</section>';}
+  var LKIND={annual:'إجازة سنوية',unpaid:'إجازة بدون أجر',hours:'إذن'};
+  function leaveToday(eid){return reqs.filter(function(x){return x.emp===eid&&x.status==='ok'&&((x.kind==='hours'&&x.date===TODAY)||(x.start&&x.start<=TODAY&&x.end>=TODAY));})[0];}
+  function vKStaff(){
+    var inHR=mod==='hr', ks=KITCHENS.filter(function(k){return inHR||!curP.k||curP.k.indexOf(k.id)>=0;}), rows=[];
+    ks.forEach(function(k){k.staff.forEach(function(s){rows.push({k:k,e:byId(s[0]),since:s[1]});});});
+    var cnt={}; rows.forEach(function(r){cnt[r.e.id]=(cnt[r.e.id]||0)+1;});
+    var onL=Object.keys(cnt).filter(function(e){return leaveToday(e);}).length;
+    return head(inHR?'موظفو المطبخ':'لوحة طاقم المطبخ',(inHR?'نفس اللوحة في وحدة المطبخ («لوحة طاقم المطبخ»). إسناد الموظفين للمطابخ يتم من وحدة المطبخ.':'نفس اللوحة في وحدة الموارد البشرية («موظفو المطبخ»).')+' الحضور اليوم من الإجازات والأذونات المعتمدة.',
+        inHR&&can('Kitchen.Kitchens.View')?'<button class="btn" data-act="gotoKitchens">'+ic('chef',16)+'إدارة الإسناد من وحدة المطبخ</button>':'',
+        api('GET','/api/kitchen/staff-dashboard?kitchenId · /api/kitchen/staff/by-employee/{employeeId}','Kitchen.Kitchens.View أو HR.Employees.View'))
+      +'<div class="metrics six">'+metric('المطابخ النشطة',ks.filter(function(k){return k.active;}).length,inHR?'كل المطابخ':'في نطاقك','')+metric('إجمالي الطاقم',Object.keys(cnt).length,'موظفون مُسندون','')
+      +metric('في إجازة / إذن اليوم',onL,fmt(TODAY),onL?'warn':'')+metric('مطابخ بلا طاقم',ks.filter(function(k){return k.active&&!k.staff.length;}).length,'نشطة','')
+      +metric('في أكثر من مطبخ',Object.keys(cnt).filter(function(e){return cnt[e]>1;}).length,'موظف','')+metric('حسابات غير نشطة',Object.keys(cnt).filter(function(e){return byId(e).status!=='active';}).length,'مُسندون لكن غير نشطين',Object.keys(cnt).some(function(e){return byId(e).status!=='active';})?'warn':'')+'</div>'
+      +'<section class="card">'+tbl(['المطبخ','الرقم الوظيفي','الاسم','المسمى الوظيفي','القسم','مُسند منذ','حالة الموظف','اليوم'],rows.map(function(r){var lv=leaveToday(r.e.id);
+          return row([td(r.k.n,'strong'),td(r.e.no,'num'),td(r.e.name),td(TITLES[r.e.title],'muted'),td(DEPTS[r.e.dept],'muted'),td(fmt(r.since),'muted'),td(empStatus(r.e.status)),td(lv?pill('warning',LKIND[lv.kind]+(lv.kind==='hours'?' '+lv.from+'–'+lv.to:'')):pill('success','حاضر'))]);}),'لا يوجد طاقم.')+'</section>';}
+  var lastChk=null;
+  function mealProdTab(m){
+    var c=lastChk&&lastChk.m===m.id&&lastChk.k===curK?lastChk:null;
+    if(!m.active) return note('الوجبة غير نشطة — لا تُنتج. فعّلها أولًا.',true);
+    if(!m.ing.length) return note('أضف مكوّنات الوصفة أولًا.',true);
+    var BT={Ready:['إنتاج مباشرة','flame'],RequestNeeded:['إرسال طلب للمخزن','send'],PurchaseNeeded:['إنشاء أمر شراء بالنواقص','file']};
+    return '<div class="formgrid"><div class="fgroup"><label for="mps">عدد الحصص</label><input class="field num" id="mps" type="number" min="1" step="1" value="'+(c?c.s:600)+'"><span class="hint">حصص كاملة؛ عدد الدفعات = الحصص ÷ '+m.yield+' مقرّبًا لأعلى، والكميات = الدفعات × الوصفة.</span></div>'
+      +'<div class="fgroup"><label for="mpd">تاريخ الإنتاج</label><input class="field" id="mpd" type="date" value="'+(c?c.d:TODAY)+'"></div>'
+      +'<div class="fgroup"><label for="mpsp">الراعي</label><select class="field" id="mpsp">'+spOpts(c?c.sp:m.sp)+'</select><span class="hint">افتراضيًا راعي الوجبة، ويمكن تغييره لهذا الأمر.</span></div>'
+      +'<div class="fgroup"><label>المطبخ</label><div style="padding-top:8px"><b>'+kName(curK)+'</b></div></div></div>'
+      +bar(btn('فحص توفر المكوّنات','mealCheck',m.id,c?'':'btn-primary','search'))
+      +(c?'<h3 class="sechead">نتيجة الفحص — '+c.s+' حصة</h3>'+chkTable(c)+(can('Kitchen.Production.Create')?bar(btn(BT[c.status][0],'mealRequest',m.id,'btn-primary',BT[c.status][1])):note('إنشاء الأوامر لمدير المطبخ أو الطاهي.',false))
+        +'<p class="faint devnote">GET /api/kitchen/meals/{id}/availability · POST /api/kitchen/production-requests</p>':'');}
   function vKpo(){
-    return docList('أوامر الإنتاج','الكميات المخططة = ceil(الحصص ÷ حصص الدفعة) × الوصفة، ويمكن تعديل الفعلي قبل التنفيذ. التنفيذ كله أو لا شيء، ويستهلك FEFO من غير المنتهي.',
-      api('GET/POST/PUT','/api/production-orders · /{id}/produce · /{id}/cancel · /lines/{lineId}','Kitchen.Production.View / Create / Produce / Cancel'),['أمر إنتاج جديد','newKpo','Kitchen.Production.Create'],
-      kf(KPO),['الرقم','الوجبة','#الحصص المطلوبة','تاريخ الإنتاج','#التكلفة','الحالة'],
-      function(o){return [td(code(o.id)),td(find(MEALS,o.m).n,'strong'),td(o.s,'num'),td(o.pd?fmt(o.pd):'—','muted'),td(o.st==='Produced'?money(o.cost):'—','num'),td(stP(o.st))];},'kpo','لا توجد أوامر.');
+    kpoSync();
+    var rows=kf(KPO);
+    return head('أوامر الإنتاج','من الخطة: «من خطة إنتاج» يحوّل خطة معتمدة إلى أوامر إنتاج ويُرسل طلب مواد بالعجز إلى المخزن تلقائيًا. الأمر «بانتظار المواد» حتى يُصرف الطلب ويُستلم بالكامل، ثم يصبح «جاهز للإنتاج»، وزر «إنتاج» ينقل الناتج إلى الوجبات الجاهزة.',
+        newBtn('من خطة إنتاج','kpoFromPlan','Kitchen.Plans.Approve')+' '+(can('Kitchen.Production.Create')?'<button class="btn" data-act="newMealReq">'+ic('utensils',16)+'طلب إنتاج وجبة</button> ':'')+(can('Kitchen.Production.Create')?'<button class="btn" data-act="newKpo">'+ic('plus',16)+'أمر يدوي</button>':''),
+        api('GET/POST/PUT','/api/production-orders · /{id}/produce · /{id}/cancel · /lines/{lineId} · POST /api/production-plans/{id}/release','Kitchen.Production.View / Create / Produce / Cancel · Kitchen.Plans.Approve'))
+      +kGuide(true)+'<div class="metrics">'+metric('بانتظار المواد',rows.filter(function(o){return o.st==='AwaitingMaterials';}).length,'طلب مواد مفتوح','')
+      +metric('جاهز للإنتاج',rows.filter(function(o){return o.st==='Ready'||o.st==='Draft';}).length,'زر «إنتاج» مفعّل','')
+      +metric('المواد مرفوضة',rows.filter(function(o){return o.st==='MaterialsRejected';}).length,'أعد الطلب أو ألغِ',rows.some(function(o){return o.st==='MaterialsRejected';})?'warn':'')
+      +metric('بانتظار الشراء',rows.filter(function(o){return o.st==='AwaitingPurchase';}).length,'أمر شراء بالنواقص','')+'</div>'
+      +'<section class="card">'+tbl(['الرقم','الوجبة','الراعي','#الحصص المطلوبة','الخطة','طلب المواد / الشراء','تاريخ الإنتاج','#التكلفة','الحالة'],rows.map(function(o){var pl=o.plan?KPL.filter(function(x){return x.lines.some(function(l){return l.id===o.plan;});})[0]:null,rq=o.req?find(KMR,o.req):null;
+        var pu=o.pur?find(POS,o.pur):null; return row([td(code(o.id)),td(find(MEALS,o.m).n,'strong'),td(spN(o.sp),'muted'),td(o.s,'num'),td(pl?code(pl.id)+(pl.origin==='QuickRequest'?' '+pill('info','طلب سريع'):''):'<span class="faint">يدوي</span>'),td(rq?code(rq.id)+' '+stP(rq.st):pu?code(pu.id)+' '+stP(pu.st):'—'),td(o.pd?fmt(o.pd):'—','muted'),td(o.st==='Produced'?money(o.cost):'—','num'),td(stP(o.st))],'kpo:'+o.id);}),'لا توجد أوامر.')+'</section>';
+  }
+  /* v3.3: interactive kitchen workflow guide (dashboard + floating next-step bar, auto persona switch) — v3.2 KW: order readiness follows its material request (kitchen confirms receipt) */
+  function kpoSync(){var changed=[];KPO.forEach(function(o){if(!o.req||['AwaitingMaterials','MaterialsRejected'].indexOf(o.st)<0)return;var r=find(KMR,o.req);if(!r)return;
+      if(r.st==='Rejected'){if(o.st!=='MaterialsRejected'){o.st='MaterialsRejected';changed.push(o.id);}return;}
+      var pend=KDL.some(function(d){return d.req===r.id&&d.st==='Pending';});
+      if((r.st==='Issued'||r.st==='Closed')&&!pend&&o.st==='AwaitingMaterials'&&kpoCovered(o)){o.st='Ready';changed.push(o.id);}});return changed;}
+  function kpoLines(o){var m=find(MEALS,o.m),sc=scale(m,o.s);return o.lines||m.ing.map(function(g){return [g[0],r2(sc*g[1]),r2(sc*g[1])];});}
+  /* the whole group of open orders sharing one request must be covered together (they draw on the same kitchen stock) */
+  function kpoCovered(o){var need={};KPO.filter(function(x){return x.req===o.req&&x.k===o.k&&(x.st==='AwaitingMaterials'||x.st==='Ready');}).forEach(function(x){kpoLines(x).forEach(function(l){need[l[0]]=(need[l[0]]||0)+l[2];});});
+    return Object.keys(need).every(function(pp){return kAvail(o.k,pp)>=need[pp]-1e-9;});}
+  function releasable(){return kf(KPL).filter(function(x){return (x.st==='Approved'||x.st==='Draft')&&x.lines.length&&x.lines.some(function(l){return !KPO.some(function(o){return o.plan===l.id&&o.st!=='Cancelled';});});});}
+  /* ═══════ v3.3 interactive kitchen workflow guide ═══════ */
+  var gPlan='KPL_000006';
+  function gOrders(pl){return pl?KPO.filter(function(o){return pl.lines.some(function(l){return l.id===o.plan;})&&o.st!=='Cancelled';}):[];}
+  function gSteps(){
+    var pl=find(KPL,gPlan), os=gOrders(pl), rq=os.map(function(o){return o.req;}).filter(Boolean)[0], r=rq?find(KMR,rq):null;
+    var kis=r?KIS.filter(function(s){return s.req===r.id&&s.st!=='Cancelled';}):[], kdl=r?KDL.filter(function(d){return d.req===r.id;}):[];
+    var mbs=MB.filter(function(b){return os.some(function(o){return o.id===b.po;});});
+    var released=os.length>0, noReq=released&&!r&&os.every(function(o){return o.st!=='AwaitingMaterials';});
+    var issued=noReq||(r&&(r.st==='Issued'||r.st==='Closed'));
+    var received=noReq||(kdl.length>0&&kdl.every(function(d){return d.st==='Received';})&&(r.st==='Issued'||r.st==='Closed'));
+    var ready=os.length&&os.every(function(o){return o.st==='Ready'||o.st==='Produced';}), produced=os.length&&os.every(function(o){return o.st==='Produced';});
+    var used=mbs.some(function(b){return b.rem<b.made;})||KMD.some(function(d){return d.gTag===gPlan&&d.st==='Confirmed';});
+    return [
+      {id:'g1',t:'اعتماد الخطة',d:pl?pl.id+' — '+ST[pl.st][1]:'اختر خطة',ok:pl&&pl.st!=='Draft',who:'مدير المطبخ'},
+      {id:'g2',t:'تحويل إلى أوامر إنتاج',d:released?os.map(function(o){return o.id;}).join('، '):'«من خطة إنتاج» في أوامر الإنتاج',ok:released,who:'مدير المطبخ'},
+      {id:'g3',t:'صرف طلب المواد من المخزن',d:noReq?'لا يلزم طلب — لا عجز':(r?r.id+' — '+ST[r.st][1]+(kis.length?' · '+kis.map(function(s){return s.id+' '+ST[s.st][1];}).join('، '):''):'—'),ok:issued,who:r&&issuerSide(r.k)==='kit'?'مدير المطبخ (مخزن المطبخ)':'أمين المخزن'},
+      {id:'g4',t:'استلام المواد في المطبخ',d:noReq?'—':(kdl.length?kdl.map(function(d){return d.id+' '+ST[d.st][1];}).join('، '):'لم يُصرف بعد')+(received&&!ready&&KDL.some(function(d){return pl&&d.k===pl.k&&d.st==='Pending';})?' — واستلام آخر معلّق يحمل مكوّنًا تحتاجه الأوامر':''),ok:received&&(ready||!KDL.some(function(d){return pl&&d.k===pl.k&&d.st==='Pending';})),who:'مدير المطبخ / الطاهي'},
+      {id:'g5',t:'الأوامر «جاهز للإنتاج»',d:os.map(function(o){return o.id+' '+ST[o.st][1];}).join('، ')||'—',ok:ready,who:'تلقائي'},
+      {id:'g6',t:'إنتاج',d:produced?'تم إنتاج كل الأوامر'+(pl&&pl.st==='Closed'?' — الخطة أُغلقت':''):'زر «إنتاج» في كل أمر',ok:produced,who:'الطاهي / مدير المطبخ'},
+      {id:'g7',t:'الوجبات الجاهزة: صرف أو هدر',d:mbs.length?mbs.map(function(b){return mN(b.m)+' '+b.rem+'/'+b.made;}).join('، '):'تظهر بعد الإنتاج',ok:used,who:'الطاهي'}];
+  }
+  var gScen='plan', gMeal=null;
+  function mSteps(){var o=gMeal?find(KPO,gMeal):null, po=o&&o.pur?find(POS,o.pur):null, r=o&&o.req?find(KMR,o.req):null, side=issuerSide(o?o.k:curK), sw=side==='kit'?'مدير المطبخ':'أمين المخزن';
+    var kdl=r?KDL.filter(function(d){return d.req===r.id;}):[], noReq=!!o&&!o.req&&(o.st==='Ready'||o.st==='Produced');
+    var issued=noReq||(r&&(r.st==='Issued'||r.st==='Closed')), recv=noReq||(issued&&kdl.length>0&&kdl.every(function(d){return d.st==='Received';}));
+    var mb=o?MB.filter(function(b){return b.po===o.id;})[0]:null;
+    return [
+      {id:'m1',t:'وجبة + راعٍ + حصص ← فحص التوفر ← إنشاء الطلب',d:o?o.id+' — '+ST[o.st][1]+' · '+mN(o.m)+' × '+o.s:'«إنتاج هذه الوجبة» في شاشة الوجبة',ok:!!o,who:'مدير المطبخ'},
+      {id:'m2',t:'أمر الشراء: اختيار المورد والإرسال',d:!o?'—':po?po.id+' — '+ST[po.st][1]:'لا يلزم — لا نواقص',ok:!!o&&(!po||po.st!=='Draft'),who:sw},
+      {id:'m3',t:'استلام أمر الشراء في مخزن المطبخ',d:!o?'—':po?po.id+' — '+ST[po.st][1]:'لا يلزم',ok:!!o&&(!po||po.st==='Received'),who:sw},
+      {id:'m4',t:'إرسال طلب المواد للمخزن',d:r?r.id+' — '+ST[r.st][1]:(noReq?'لا يلزم — المطبخ يكفي':'بعد توفر كل المكوّنات'),ok:!!o&&(!!o.req||noReq),who:'مدير المطبخ'},
+      {id:'m5',t:'صرف الطلب من مخزن المطبخ',d:noReq?'لا يلزم':r?ST[r.st][1]:'—',ok:!!issued,who:sw},
+      {id:'m6',t:'استلام المواد في المطبخ',d:noReq?'لا يلزم':(kdl.map(function(d){return d.id+' '+ST[d.st][1];}).join('، ')||'—')+(recv&&o&&o.st==='AwaitingMaterials'?' — مكوّن ما زال في استلام آخر معلّق؛ استلمه ليصبح الأمر جاهزًا':''),ok:!!recv&&!!o&&(o.st==='Ready'||o.st==='Produced'),who:'مدير المطبخ / الطاهي'},
+      {id:'m7',t:'إنتاج — الدفعة تحمل الراعي',d:mb?mN(mb.m)+' '+mb.made+' حصة · الراعي: '+(mb.sp?sN(mb.sp):'بدون'):'زر «إنتاج» في الأمر',ok:!!o&&o.st==='Produced',who:'الطاهي'}];}
+  function mGuideGo(step){var o=gMeal?find(KPO,gMeal):null, po=o&&o.pur?find(POS,o.pur):null, r=o&&o.req?find(KMR,o.req):null, side=issuerSide(o?o.k:curK);
+    function go(pid,m,v,od,tab){ if(pid) setPersona(pid); mod=m; view=v; openD=od||null; drawerTab=tab||'info'; render(); }
+    if(step==='m1'||!o){ lastChk=null; go('kmgr','kit','meals','meal:m3','prod'); return; }
+    if(step==='m2'||step==='m3'){ if(!po){go('kmgr','kit','kpo','kpo:'+o.id);return;} if(side==='kit') go('kmgr','kit','kpos','pur:'+po.id); else go('store','inv','ipos','pur:'+po.id); return; }
+    if(step==='m4'){ go('kmgr','kit','kpo','kpo:'+o.id); return; }
+    if(step==='m5'){ if(!r){go('kmgr','kit','kpo','kpo:'+o.id);return;} var dk=KIS.filter(function(s){return s.req===r.id&&s.st==='Draft';})[0];
+      if(side==='kit') go('kmgr','kit','kstore',dk?'kis:'+dk.id:'kmr:'+r.id); else go('store','inv',dk?'kissues':'kreqs',dk?'kis:'+dk.id:'oreq:'+r.id); return; }
+    if(step==='m6'){ var pd=(r?KDL.filter(function(d){return d.req===r.id&&d.st==='Pending';})[0]:null)||KDL.filter(function(d){return d.k===o.k&&d.st==='Pending';})[0]; if(pd&&curK!==pd.k)curK=pd.k; go('kmgr','kit','kdl',pd?'kdl:'+pd.id:null); return; }
+    if(step==='m7'){ go('cook','kit','kpo','kpo:'+o.id); return; }
+  }
+  function kGuide(compact){
+    var st=gScen==='meal'?mSteps():gSteps(), cur=st.filter(function(s){return !s.ok;})[0];
+    var plans=kf(KPL);
+    return '<section class="card" style="margin-bottom:var(--s5)"><div class="card-body">'
+      +'<div style="display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;justify-content:space-between"><b>'+ic('flame',16)+' جرّب مسار العمل كاملًا</b>'+'<div style="display:flex;gap:6px;flex-wrap:wrap">'+btn('سيناريو خطة الإنتاج','guideScen','plan',gScen==='plan'?'btn-primary':'btn-ghost')+btn('سيناريو إنتاج وجبة','guideScen','meal',gScen==='meal'?'btn-primary':'btn-ghost')+'</div>'
+      +'<div style="display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap">'+(gScen==='meal'?btn('وجبة جديدة','mguideGo','m1','','plus')+btn('إعادة ضبط البيانات','guideReset',null,'btn-ghost','undo')+'</div></div>':'<label class="faint" for="gplan">الخطة المتتبَّعة</label><select class="field" id="gplan" style="width:auto">'
+      +plans.map(function(x){return '<option value="'+x.id+'"'+(x.id===gPlan?' selected':'')+'>'+x.id+' — '+ST[x.st][1]+'</option>';}).join('')+'</select>'
+      +btn('خطة جديدة','guideNewPlan',null,'','plus')+btn('إعادة ضبط البيانات','guideReset',null,'btn-ghost','undo')+'</div></div>')
+      +'<p class="faint" style="margin:var(--s2) 0 var(--s3)">كل خطوة تفتح الشاشة الصحيحة وتبدّل الدور تلقائيًا — من يصرف ويستلم أوامر الشراء يتبع «مكان إدارة مخزن المطبخ» (حاليًا: '+KMFT[KMF()]+'). البيانات في الذاكرة، «إعادة ضبط» ترجعها للبداية.</p>'
+      +'<ol style="margin:0;padding:0;list-style:none;display:grid;gap:var(--s2)">'+st.map(function(s,i){var isCur=cur&&cur.id===s.id;
+        return '<li style="display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;padding:var(--s2) var(--s3);border-radius:10px;border:1px solid var(--border);'+(isCur?'background:var(--accent-soft,rgba(37,99,235,.08));border-color:var(--accent)':'')+'">'
+          +'<span style="width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:12px;'+(s.ok?'background:var(--success);color:#fff':'border:1px solid var(--border)')+'">'+(s.ok?'✓':(i+1))+'</span>'
+          +'<div style="flex:1;min-width:180px"><b>'+s.t+'</b> <span class="faint">· '+s.who+'</span>'+(compact?'':'<div class="faint" style="font-size:12px">'+s.d+'</div>')+'</div>'
+          +(s.id==='g5'?'':btn(s.ok?'عرض':'اذهب',gScen==='meal'?'mguideGo':'guideGo',s.id,isCur?'btn-primary':'btn-ghost'))+'</li>';}).join('')+'</ol></div></section>';
+  }
+  function kFloat(){var st=gScen==='meal'?mSteps():gSteps(), i=-1; st.forEach(function(s,j){if(i<0&&!s.ok)i=j;}); var s=i>=0?st[i]:null; if(s&&s.id==='g5'){s=st[5];i=5;}
+    return '<div style="position:fixed;bottom:84px;inset-inline-start:16px;inset-inline-end:16px;max-width:560px;margin-inline-start:auto;z-index:40;background:var(--surface,#fff);border:1px solid var(--accent);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+      +'<span style="flex:1;min-width:160px;font-size:13px">'+ic('flame',15)+' <b>'+(gScen==='meal'?'مسار الوجبة'+(gMeal?' '+gMeal:''):'مسار '+gPlan)+'</b> — '+(s?'الخطوة '+(i+1)+': '+s.t+' <span class="faint">('+s.who+')</span>':'اكتمل المسار ✓')+'</span>'
+      +(s?btn('اذهب',gScen==='meal'?'mguideGo':'guideGo',s.id,'btn-primary'):'')+btn('الدليل','guideHome',null,'btn-ghost')+'</div>';}
+  function setPersona(pid){ if(curP.id===pid) return; var sel=document.getElementById('persona'); if(!sel) return; sel.value=pid; sel.dispatchEvent(new Event('change',{bubbles:true})); }
+  function guideGo(step){
+    var pl=find(KPL,gPlan), os=gOrders(pl), rq=os.map(function(o){return o.req;}).filter(Boolean)[0], r=rq?find(KMR,rq):null;
+    function go(pid,m,v,od,tab){ if(pid) setPersona(pid); mod=m; view=v; openD=od||null; drawerTab=tab||'info'; render(); }
+    if(step==='g1'){ go('kmgr','kit','kplan',pl?'kpl:'+pl.id:null); return; }
+    if(step==='g2'){ go('kmgr','kit','kpo',os.length?null:'rel:x'); return; }
+    if(step==='g3'){ if(!r){ go('kmgr','kit','kpo'); return; }
+      var dk=KIS.filter(function(s){return s.req===r.id&&s.st==='Draft';})[0];
+      if(issuerSide(r.k)==='kit'){ go('kmgr','kit','kstore',dk?'kis:'+dk.id:'kmr:'+r.id); return; }
+      go('store','inv',dk?'kissues':'kreqs',dk?'kis:'+dk.id:'oreq:'+r.id); return; }
+    if(step==='g4'){ var pd=(r?KDL.filter(function(d){return d.req===r.id&&d.st==='Pending';})[0]:null)||(pl?KDL.filter(function(d){return d.k===pl.k&&d.st==='Pending';})[0]:null); if(pd&&curK!==pd.k) curK=pd.k; go('kmgr','kit','kdl',pd?'kdl:'+pd.id:null); return; }
+    if(step==='g6'){ var ro=os.filter(function(o){return o.st==='Ready'||o.st==='Draft';})[0]; go('cook','kit','kpo',ro?'kpo:'+ro.id:null); return; }
+    if(step==='g7'){ var b=MB.filter(function(x){return os.some(function(o){return o.id===x.po;})&&x.rem>0;})[0]; go('cook','kit','kmb',b?'mb:'+b.id:null); return; }
   }
   function vKDash(){
     var mb=kf(MB), now=NOW;
@@ -1588,19 +1829,19 @@
     var exp=kf(KST).filter(function(r){return r.q>0&&isExp(B(r.b).exp);});
     var byP={}; exp.forEach(function(r){byP[r.p]=(byP[r.p]||0)+r.q;});
     return head('لوحة المطبخ',kName(curK)+' — المؤشرات كما يعيدها الخادم.','',api('GET','/api/kitchen-dashboard?kitchenId','Kitchen.Dashboard.View'))
-      +'<div class="metrics six">'
+      +kGuide(false)+'<div class="metrics six">'
       +metric('استلامات بانتظار التأكيد',pendDel,'من المخزن',pendDel?'warn':'')
-      +metric('وجبات تنتهي خلال ساعتين',soon,'MealsExpiringSoon',soon?'warn':'')
+      +metric('وجبات تنتهي خلال ساعتين',soon,'يلزم صرفها أولًا',soon?'warn':'')
       +metric('وجبات منتهية لم تُهدر بعد',expNot,'تُهدر آليًا خلال دقائق',expNot?'warn':'')
       +metric('طلبات مواد مفتوحة',openReq,'مُرسلة أو صُرفت جزئيًا','')
-      +metric('دفعات مواد خام منتهية',exp.length,'ExpiredRawMaterialLots',exp.length?'warn':'')
+      +metric('دفعات مواد خام منتهية',exp.length,'لا تدخل في الإنتاج',exp.length?'warn':'')
       +metric('حصص جاهزة الآن',mb.filter(function(x){return !mbExpired(x);}).reduce(function(a,x){return a+x.rem;},0),'غير منتهية الصلاحية','')
       +'</div>'
       +'<div class="half">'
       +card('الوجبات الجاهزة','حسب أقرب انتهاء','<div class="card-body flush"><div class="rows">'+(mb.filter(function(x){return x.rem>0;}).sort(function(a,b){return a.use<b.use?-1:1;}).map(function(x){
           return '<div class="row">'+ic('utensils',18)+'<div><b>'+mN(x.m)+' · <span class="num">'+x.rem+'</span> حصة</b><span class="meta">'+x.po+' · أُنتجت '+x.at.slice(11)+'</span></div><div class="end">'+useBy(x)+'</div></div>';}).join('')||'<div class="empty">لا وجبات.</div>')+'</div></div>',
         '<button class="btn btn-sm" data-go="kmb">عرض</button>')
-      +card('مواد خام منتهية في المطبخ','ExpiredRawMaterials','<div class="card-body flush"><div class="rows">'+(Object.keys(byP).map(function(p){
+      +card('مواد خام منتهية في المطبخ','أتلفها أو أرجعها','<div class="card-body flush"><div class="rows">'+(Object.keys(byP).map(function(p){
           return '<div class="row">'+ic('alert',18)+'<div><b>'+PR[p].n+'</b><span class="meta">لا تدخل في الإنتاج — أتلفها أو أرجعها</span></div><div class="end num">'+qty(byP[p],p)+'</div></div>';}).join('')||'<div class="empty">لا شيء منتهٍ.</div>')+'</div></div>',
         btnP('Kitchen.MaterialWriteOffs.Create','إتلاف','newKmw'))
       +'</div>';
@@ -1610,9 +1851,9 @@
     var rows=kmbAll?all:all.filter(function(x){return x.rem>0&&!mbExpired(x);});
     return head('الوجبات الجاهزة','دفعات الوجبات المطبوخة (دفعة لكل أمر إنتاج). الصرف يسحب الأقرب انتهاءً أولًا، والمنتهي يُهدر آليًا.','',
         api('GET','/api/meal-batches?kitchenId&mealId&onlyAvailable','Kitchen.Stock.View'))
-      +'<section class="card"><div class="toolbar"><label class="scope"><input type="checkbox" id="kmball"'+(kmbAll?' checked':'')+'> عرض المنتهي والمستنفد (onlyAvailable=false)</label></div>'
-      +tbl(['الوجبة','أمر الإنتاج','أُنتجت','الصلاحية','#المنتج','#المتبقي','#تكلفة الحصة',''],
-        rows.map(function(x){return row([td(mN(x.m),'strong'),td(code(x.po)),td(x.at.slice(0,10)===TODAY?'اليوم '+x.at.slice(11):fmtS(x.at.slice(0,10))+' '+x.at.slice(11),'muted'),td(useBy(x)),
+      +'<section class="card"><div class="toolbar"><label class="scope"><input type="checkbox" id="kmball"'+(kmbAll?' checked':'')+'> عرض المنتهي والمستنفد</label></div>'
+      +tbl(['الوجبة','أمر الإنتاج','الراعي','أُنتجت','الصلاحية','#المنتج','#المتبقي','#تكلفة الحصة',''],
+        rows.map(function(x){return row([td(mN(x.m),'strong'),td(code(x.po)),td(spN(x.sp),'muted'),td(x.at.slice(0,10)===TODAY?'اليوم '+x.at.slice(11):fmtS(x.at.slice(0,10))+' '+x.at.slice(11),'muted'),td(useBy(x)),
           td(x.made,'num'),td('<b>'+x.rem+'</b>','num'),td(money(x.uc)+(x.pv?' '+pill('warning','جزئي'):''),'num'),
           td('<div class="cell-actions">'+(x.rem>0?btnP('Kitchen.MealWaste.Create','هدر','kmxOpen',x.id,'btn-ghost'):'')+'</div>')],'mb:'+x.id);}),'لا توجد وجبات جاهزة.')+'</section>';
   }
@@ -1625,17 +1866,17 @@
           td(d.mode==='Bulk'?d.note:(d.lines.length+' مستفيد'),'muted'),td(n,'num'),td(stP(d.st))];},'kmd','لا توجد عمليات صرف.');
   }
   function vKmx(){
-    return head('هدر الوجبات','يُسجَّل مؤكَّدًا فورًا. الهدر الآلي للمنتهي يظهر بلا موظف (EmployeeId = null). الكمية بالحصص الكاملة.','',
+    return head('هدر الوجبات','يُسجَّل مؤكَّدًا فورًا. الهدر الآلي للمنتهي يظهر «آلي (النظام)». الكمية بالحصص الكاملة.','',
         api('GET/POST','/api/meal-waste?kitchenId','Kitchen.MealWaste.View / Create'))
       +'<section class="card">'+tbl(['الرقم','الدفعة','#الحصص','السبب','بواسطة','ملاحظات'],
         kf(KMX).map(function(w){return row([td(code(w.id)),td(mbLabel(w.b)),td(w.q,'num'),td(pill(w.reason==='Expired'?'danger':'archived',MWR[w.reason])),
           td(w.emp?eN(w.emp):pill('info','آلي (النظام)'),'muted'),td(w.notes||'—','muted')]);}),'لا يوجد هدر.')+'</section>';
   }
   function vKPlan(){
-    return docList('خطط الإنتاج','مسودة ← معتمدة ← مغلقة. من الخطة المعتمدة: احسب الاحتياج، ولّد طلب مواد للعجز (مرة واحدة لكل خطة ما دام حيًا)، وولّد أوامر الإنتاج.',
+    return docList('خطط الإنتاج','مسودة ← معتمدة ← مغلقة. «تحويل إلى أوامر إنتاج» (هنا أو من شاشة أوامر الإنتاج) يُنشئ الأوامر ويُرسل طلب المواد بالعجز تلقائيًا؛ تُغلق الخطة آليًا عند إنتاج أو إلغاء كل أوامرها.',
       api('GET/POST/PUT','/api/production-plans · /{id}/requirements · generate-request · generate-orders · approve · close','Kitchen.Plans.View / Create / Update / Approve'),can('Kitchen.Plans.Create')?['خطة جديدة','newKpl']:null,
       kf(KPL),['الرقم','تاريخ الخطة','الوجبات','#إجمالي الحصص','الحالة'],
-      function(x){return [td(code(x.id)),td(fmt(x.date),'muted'),td(x.lines.map(function(l){return mN(l.m);}).join('، '),'muted'),td(x.lines.reduce(function(a,l){return a+l.s;},0),'num'),td(stP(x.st))];},'kpl','لا توجد خطط.');
+      function(x){return [td(code(x.id)+(x.origin==='QuickRequest'?' '+pill('info','طلب سريع'):'')),td(fmt(x.date),'muted'),td(x.lines.map(function(l){return mN(l.m);}).join('، '),'muted'),td(x.lines.reduce(function(a,l){return a+l.s;},0),'num'),td(stP(x.st))];},'kpl','لا توجد خطط.');
   }
   var KREPORTS=[
     ['stock','مخزون المطبخ','KitchenId, ProductId, SourceBatchId, WarehouseId, Quantity, BatchNumber, ExpiryDate, IsExpired'],
@@ -1666,10 +1907,10 @@
     var data=kRepRows(r[0]);
     return head('تقارير المطبخ','تسعة تقارير مقصورة على نطاق المطبخ، مُرقَّمة من الخادم، وفلاتر التاريخ بتوقيت القاهرة.','',api('GET','/api/kitchen-reports/'+r[0]+'?kitchenId&fromDate&toDate&page&pageSize&export','Kitchen.Reports.View / Export'))
       +'<div class="repgrid"><nav class="replist card" aria-label="تقارير المطبخ">'+KREPORTS.map(function(x){
-          return '<button data-krep="'+x[0]+'"'+(x[0]===r[0]?' aria-current="true"':'')+'>'+x[1]+'<span class="code">'+x[0]+'</span></button>';}).join('')+'</nav>'
+          return '<button data-krep="'+x[0]+'"'+(x[0]===r[0]?' aria-current="true"':'')+'>'+x[1]+'<span class="code devnote">'+x[0]+'</span></button>';}).join('')+'</nav>'
       +card(r[1],data[1].length+' سطر',tbl(data[0],data[1].map(function(c){return row(c.map(function(v,i){return td(v,data[0][i].charAt(0)==='#'?'num':'');}));}))
-        +'<div class="card-body" style="border-top:1px solid var(--border)"><span class="faint">حقول الاستجابة: '+r[2]+'</span></div>',
-        can('Kitchen.Reports.Export')?'<button class="btn btn-sm" data-act="csv">'+ic('download',15)+'تصدير CSV</button>':'')
+        +'<div class="card-body devnote" style="border-top:1px solid var(--border)"><span class="faint">حقول الاستجابة: '+r[2]+'</span></div>',
+        can('Kitchen.Reports.Export')?'<button class="btn btn-sm" data-act="csv">'+ic('download',15)+'تصدير</button>':'')
       +'</div>';
   }
 
@@ -1691,13 +1932,21 @@
       var req=setting('RequireDistributionProof')==='true';
       D.title=d.id; D.sub=bN(d.b)+' · '+wN(d.w);
       D.body=flow(['Draft','Confirmed'],d.st)
-        +dl([['المستفيد',bN(d.b)],['المخزن',wN(d.w)],['التاريخ',fmt(d.d)],['أصدره',eN(d.by)],['إثبات الاستلام',d.proof?pill('success','مرفوع'):(req?pill('warning','مطلوب قبل التأكيد'):'غير مطلوب')],['الحالة',stP(d.st)]]
+        +dl([['المستفيد',bN(d.b)],['المخزن',wN(d.w)],['المصدر',srcLabel(d)+(d.src==='Supplier'?' '+pill('info','مورد / متبرع'):'')],['التاريخ',fmt(d.d)],['أصدره',eN(d.by)],['إثبات الاستلام',d.proof?pill('success','مرفوع'):(req?pill('warning','مطلوب قبل التأكيد'):'غير مطلوب')],['الحالة',stP(d.st)]]
           .concat(d.override?[['سبب تجاوز الاستحقاق',d.override]]:[]).concat(d.cancel?[['سبب الإلغاء',d.cancel]]:[]))
-        +mini(['الصنف','الدفعة','#الكمية','الاحتياج','#المتبقي من الاستحقاق'],d.items.map(function(x){var n=x.need?find(NEEDS,x.need):null,left=n?r2(n.q-n.issued):null;
-          return '<tr><td>'+PR[x.p].n+'</td><td>'+code(B(x.bt).no)+'</td><td class="num">'+qty(x.q,x.p)+'</td><td>'+(n?FREQ[n.f]+' · '+qty(n.q,n.p):'<span class="faint">بدون</span>')+'</td><td class="num">'
+        +mini(['الصنف','الدفعة','مصدر الدفعة','#الكمية','الاحتياج','#المتبقي من الاستحقاق'],d.items.map(function(x){var n=x.need?find(NEEDS,x.need):null,left=n?r2(n.q-n.issued):null;
+          return '<tr><td>'+PR[x.p].n+'</td><td>'+code(B(x.bt).no)+'</td><td>'+(B(x.bt).s?sN(B(x.bt).s):'مخزون الجمعية')+'</td><td class="num">'+qty(x.q,x.p)+'</td><td>'+(n?FREQ[n.f]+' · '+qty(n.q,n.p):'<span class="faint">بدون</span>')+'</td><td class="num">'
             +(n?(draft&&x.q>left?'<span class="pill p-danger">'+left+' — تجاوز</span>':left):'—')+'</td></tr>';}))
-        +(draft?'<p class="faint" style="margin-top:var(--s3)">إضافة بند: POST /{id}/items { ProductId, Quantity, NeedId?, OverrideBatchId? } — الدفعة تُخصَّص تلقائيًا FEFO، وتغييرها يحتاج Inventory.Batches.OverrideAllocation.</p>'
-          +'<div class="fgroup" style="margin-top:var(--s4)"><label>إثبات الاستلام</label><div style="display:flex;gap:var(--s2);flex-wrap:wrap">'+(d.proof?btn('حذف الإثبات','dstProof',d.id,'btn-ghost'):btn('رفع صورة / PDF','dstProof',d.id,'','download'))+'</div><span class="hint">POST/DELETE /{id}/proof — Inventory.Distributions.AttachProof</span></div>'
+        +(draft?(function(){var srcs=dstSources(d.w);
+            return '<h3 class="sechead">مصدر الصرف</h3><div class="formrow"><select class="field" id="dsrc">'
+              +['Any','Supplier','Association'].filter(function(t){return t!=='Association'||srcs.some(function(s){return s.t==='Association';});}).map(function(t){return '<option value="'+t+'"'+((d.src||'Any')===t?' selected':'')+'>'+SRCT[t]+'</option>';}).join('')+'</select>'
+              +'<select class="field" id="dsrcs"><option value="">— المورد / المتبرع —</option>'+srcs.filter(function(s){return s.t==='Supplier';}).map(function(s){var sp=find(SUPS,s.s);return '<option value="'+s.s+'"'+(d.srcS===s.s?' selected':'')+'>'+sN(s.s)+(sp&&sp.type?' — '+(sp.type==='Vendor'?'مورد':sp.type==='Government'?'جهة حكومية':'متبرع'):'')+' (المتاح: '+s.q+' · '+s.pc+' صنف)</option>';}).join('')+'</select>'
+              +btn('حفظ المصدر','dstSrcSave',d.id,'','check')+'</div>'
+              +'<p class="faint">GET /api/inventory/distributions/sources?warehouseId — الموردون/المتبرعون الذين لهم رصيد في هذا المخزن. تغيير المصدر أو المخزن يُعيد تخصيص البنود فورًا على دفعات المصدر الجديد (409 إن لم يكفِ).</p>'
+              +'<h3 class="sechead">إضافة بند</h3><div class="formrow"><select class="field" id="dlp">'+Object.keys(PR).filter(function(k){return srcAvail(k,d)>0;}).map(function(k){return '<option value="'+k+'">'+PR[k].n+' (المتاح من المصدر: '+srcAvail(k,d)+' '+uS(k)+')</option>';}).join('')+'</select>'
+              +'<input class="field num qty-in" id="dlq" type="number" min="0" step="1" value="1">'+btn('إضافة','dstLineAdd',d.id,'','plus')+'</div>';})()
+          +'<p class="faint" style="margin-top:var(--s3)">إضافة بند: POST /{id}/items { ProductId, Quantity, NeedId?, OverrideBatchId? } — الدفعة تُخصَّص تلقائيًا FEFO من دفعات المصدر المختار فقط (GET /distributions/available-stock)، وتغييرها يحتاج Inventory.Batches.OverrideAllocation ويجب أن تكون من نفس المصدر (409 Distribution.OverrideBatchNotFromSource).</p>'
+          +'<div class="fgroup" style="margin-top:var(--s4)"><label>إثبات الاستلام</label><div style="display:flex;gap:var(--s2);flex-wrap:wrap">'+(d.proof?btn('حذف الإثبات','dstProof',d.id,'btn-ghost'):btn('رفع صورة / ملف','dstProof',d.id,'','download'))+'</div><span class="hint">POST/DELETE /{id}/proof — Inventory.Distributions.AttachProof</span></div>'
           +'<div class="fgroup" style="margin-top:var(--s4)"><label for="override">سبب تجاوز الاستحقاق</label><span class="hint">مطلوب فقط إذا تجاوز بند المتبقي من استحقاقه — ويحتاج Inventory.Distributions.OverrideEntitlement.</span><input class="field" id="override"></div>'
           +bar(btn('تأكيد الصرف','dstConfirm',d.id,'btn-primary','check'),btn('إلغاء','dstCancel',d.id,'btn-danger'))+reasonBox('سبب الإلغاء','مطلوب للإلغاء.'):'')
         +(d.st==='Confirmed'?bar(btn('إلغاء الصرف (عكس الحركة)','dstCancel',d.id,'btn-danger'))+reasonBox('سبب الإلغاء',''):'');
@@ -1719,7 +1968,7 @@
         +dl([['المخزن',wN(a.w)],['التاريخ',fmt(a.d)],['السبب',ADJR[a.reason]],['تفصيل السبب',a.txt],['أنشأها',eN(a.by)],['أكّدها',a.conf?eN(a.conf):''],['إجمالي الفرق المطلق',r2(diff)],['الحالة',stP(a.st)]])
         +mini(['الصنف','الدفعة','#النظام','#المعدود','#الفرق'],a.items.map(function(x){var df=r2(x.cnt-x.sys);
           return '<tr><td>'+PR[x.p].n+'</td><td>'+(x.bt?code(B(x.bt).no):'—')+'</td><td class="num">'+r2(x.sys)+'</td><td class="num">'+r2(x.cnt)+'</td><td class="num" style="color:var('+(df<0?'--danger':df>0?'--success':'--text-3')+')">'+(df>0?'+':'')+df+'</td></tr>';}))
-        +(a.st==='Draft'?(th>0&&diff>th?'<div style="margin-top:var(--s4)">'+note('إجمالي الفرق '+r2(diff)+' يتجاوز حد الاعتماد ('+th+')؛ لا يؤكّدها من أنشأها — يؤكّدها مستخدم آخر لديه Inventory.Adjustments.Confirm.',true)+'</div>':'')
+        +(a.st==='Draft'?(th>0&&diff>th?'<div style="margin-top:var(--s4)">'+note('إجمالي الفرق '+r2(diff)+' يتجاوز حد الاعتماد ('+th+')؛ لا يؤكّدها من أنشأها — يؤكّدها مستخدم آخر لديه صلاحية تأكيد التسويات.',true)+'</div>':'')
           +bar(btn('تأكيد التسوية','adjConfirm',a.id,'btn-primary','check')):'');
     } else if(kind==='ret'){
       var rt=find(RETS,id);
@@ -1731,8 +1980,10 @@
     } else if(kind==='oreq'){
       var q=find(KMR,id);
       D.title=q.id; D.sub=kName(q.k)+' · مطلوب قبل '+fmt(q.need);
-      D.body=mini(['الصنف','#مطلوب','#مصروف','#متبقٍ','#رصيد '+wN('w1')],q.lines.map(function(l){return '<tr><td>'+PR[l.p].n+'</td><td class="num">'+r2(l.rq)+'</td><td class="num">'+r2(l.iq)+'</td><td class="num">'+r2(l.rq-l.iq)+'</td><td class="num">'+qty(stockOf(l.p,'w1'),l.p)+'</td></tr>';}))
-        +bar(btn('إنشاء إذن صرف','issueFromReq',q.id,'btn-primary','send'))
+      var iws=issueWhs(q), iden=iws.length&&isKS(iws[0].id)?storeDenied('inv',iws[0].id):'';
+      D.body=(iws.length&&isKS(iws[0].id)?note('لهذا المطبخ مخزن خاص — الصرف من «'+iws[0].n+'» فقط، لا من المخازن الرئيسية.'):'')+mini(['الصنف','#مطلوب','#مصروف','#متبقٍ'].concat(iws.map(function(w){return '#رصيد '+w.n;})),q.lines.map(function(l){return '<tr><td>'+PR[l.p].n+'</td><td class="num">'+r2(l.rq)+'</td><td class="num">'+r2(l.iq)+'</td><td class="num">'+r2(l.rq-l.iq)+'</td>'+iws.map(function(w){return '<td class="num">'+qty(stockOf(l.p,w.id),l.p)+'</td>';}).join('')+'</tr>';}))
+        +(iden?note(iden,true):'<div class="formrow"><label class="faint" for="isw">الصرف من</label><select class="field" id="isw" style="width:auto">'+iws.map(function(w){var bw=bestIssueWh(q);return '<option value="'+w.id+'"'+(w.id===bw?' selected':'')+'>'+w.n+'</option>';}).join('')+'</select>'+btn('إنشاء إذن صرف','issueFromReq',q.id,'btn-primary','send')+'</div>')
+        +'<p class="faint">يُقترح المخزن الذي يغطي أكبر قدر من المتبقي؛ إن لم يكفِ مخزن واحد أنشئ إذنًا ثانيًا من مخزن آخر (مثل الدجاج في مخزن التبريد).</p>'
         +(q.st==='Submitted'?reasonBox('سبب الرفض','الرفض متاح فقط للطلب «المُرسل» — PUT /api/material-requests/{id}/reject')+bar(btnP('Kitchen.MaterialRequests.Reject','رفض الطلب','reqReject',q.id,'btn-danger')):'');
     } else if(kind==='kis'){
       var s=find(KIS,id);
@@ -1762,19 +2013,19 @@
     } else if(kind==='wh'){
       var w=find(WHS,id);
       D.title=w.n; D.sub=w.code+' · '+WHT[w.type];
-      D.body=dl([['الكود',code(w.code)],['النوع',WHT[w.type]],['العنوان',w.addr],['الحالة',actP(w.active)]])
+      D.body=dl([['الكود',code(w.code)],['النوع',w.kit?'مخزن مطبخ — مستقل عن المخزون الرئيسي':WHT[w.type]],['المطبخ المرتبط',w.kit?kName(w.kit):''],['العنوان',w.addr],['الحالة',actP(w.active)]])
         +'<h3 class="sechead">أمناء المخزن</h3><div class="card"><div class="rows">'+(w.keepers.length?w.keepers.map(function(k){var e=byId(k[0]);
           return '<div class="row">'+person(e)+'<div class="end"><span class="faint">منذ '+fmt(k[1])+'</span><button class="btn btn-sm btn-ghost">إزالة</button></div></div>';}).join(''):'<div class="empty">لا أمناء.</div>')+'</div></div>'
         +(can('Inventory.Warehouses.AssignKeeper')?'<div class="formrow"><input class="field" placeholder="ابحث بالاسم أو الرقم الوظيفي…" style="flex:1;min-width:180px">'+btn('إسناد','noop',null,'','plus')+'</div>'
           +'<p class="faint">المرشحون: GET /api/inventory/warehouses/keeper-candidates?search (B1). الأسماء من WarehouseKeeperItem.FullNameAr. تغيير النطاق يصل لرمز الأمين خلال 15 دقيقة.</p>':'<p class="faint">إسناد الأمناء يحتاج Inventory.Warehouses.AssignKeeper (المدير فقط).</p>');
     } else if(kind==='sup'){
       var su=find(SUPS,id);
-      D.title=su.n; D.sub=su.en||SUPT[su.type][1]; D.tabs=[['info','البيانات'],['cat','أصناف الكتالوج']];
+      D.title=su.n; D.sub=SUPT[su.type][1]; D.tabs=[['info','البيانات'],['cat','أصناف الكتالوج']];
       if(drawerTab==='cat') D.body='<div class="card"><div class="rows">'+(CATALOG.filter(function(c){return c.s===id;}).map(function(c){
           return '<div class="row">'+ic('box',18)+'<div><b>'+PR[c.p].n+'</b><span class="meta">'+(c.sku?c.sku+' · ':'')+'آخر قيمة '+money(c.last)+'</span></div>'
             +'<div class="end">'+(c.pref?'<span class="pill p-warning"><span class="star">★</span> المفضّل</span>':'')+'<button class="btn btn-sm btn-ghost" data-act="unlink" data-id="'+c.id+'">فك الربط</button></div></div>';}).join('')||'<div class="empty">لا أصناف.</div>')+'</div></div>'
           +'<p class="faint" style="margin-top:var(--s3)">GET /api/suppliers/{id}/products · POST /api/supplier-products · DELETE /api/supplier-products/{id}. سجل التوريد في تقرير المخزون supplier-history.</p>';
-      else D.body=dl([['النوع',supTypePill(su.type)],['الاسم الإنجليزي',su.en],['الهاتف','<span dir="ltr">'+su.phone+'</span>'],['البريد',su.email],['العنوان',su.addr],['مسؤول التواصل',su.contact],['الرقم الضريبي',su.tax],['ملاحظات',su.notes],['الحالة',actP(su.active)]])
+      else D.body=dl([['النوع',supTypePill(su.type)],['الهاتف','<span dir="ltr">'+su.phone+'</span>'],['البريد',su.email],['العنوان',su.addr],['مسؤول التواصل',su.contact],['الرقم الضريبي',su.tax],['ملاحظات',su.notes],['الحالة',actP(su.active)]])
           +bar(btn(su.active?'إيقاف':'تفعيل','supToggle',su.id,su.active?'btn-danger':''));
     } else if(kind==='ben'){
       var b=find(BENS,id);
@@ -1786,7 +2037,7 @@
       else if(drawerTab==='dst') D.body='<div class="card"><div class="rows">'+(DSTS.filter(function(d){return d.b===id;}).map(function(d){
           return '<div class="row">'+ic('box',18)+'<div><b>'+d.id+'</b><span class="meta">'+fmt(d.d)+' · '+d.items.map(function(x){return PR[x.p].n+' '+r2(x.q)+' '+uS(x.p);}).join('، ')+'</span></div><div class="end">'+stP(d.st)+'</div></div>';}).join('')||'<div class="empty">لم يُصرف له بعد.</div>')+'</div></div>'
           +'<p class="faint" style="margin-top:var(--s3)">GET /api/inventory/distributions/by-beneficiary/{id}</p>';
-      else D.body=dl([['رقم المستفيد',code(b.no)],['الاسم الإنجليزي',''],['الرقم القومي','<span dir="ltr">'+b.nid+'</span>'],['تاريخ الميلاد',b.dob?fmt(b.dob):''],['الهاتف','<span dir="ltr">'+b.phone+'</span>'],
+      else D.body=dl([['رقم المستفيد',code(b.no)],['الرقم القومي','<span dir="ltr">'+b.nid+'</span>'],['تاريخ الميلاد',b.dob?fmt(b.dob):''],['الهاتف','<span dir="ltr">'+b.phone+'</span>'],
           ['الحالة الاجتماعية',lk(SOCIAL,b.soc)],['نوع الحالة',lk(CASES,b.cas)],['أفراد الأسرة',b.hh],['العنوان',b.addr],['تاريخ التسجيل',fmt(b.reg)],['الحالة',actP(b.active)]])
           +bar(btn(b.active?'إيقاف':'تفعيل','benToggle',b.id,b.active?'btn-danger':''));
     } else if(kind==='need'){
@@ -1797,16 +2048,22 @@
     } else if(kind==='kit'){
       var kt=find(KITCHENS,id);
       D.title=kt.n; D.sub=kt.loc||'';
-      D.body=dl([['الاسم الإنجليزي',kt.en],['الموقع',kt.loc],['الحالة',actP(kt.active)]])
+      D.body=dl([['الموقع',kt.loc],['مخزن المطبخ',kStores(kt.id).map(function(w){return w.n;}).join('، ')||'<span class="faint">لا يوجد — يُصرف من المخازن الرئيسية</span>'],['الحالة',actP(kt.active)]])
         +'<h3 class="sechead">الطاقم</h3><div class="card"><div class="rows">'+(kt.staff.length?kt.staff.map(function(s){var e=byId(s[0]);
-          return '<div class="row">'+person(e)+'<div class="end"><span class="faint">منذ '+fmt(s[1])+'</span><button class="btn btn-sm btn-ghost">إزالة</button></div></div>';}).join(''):'<div class="empty">لا طاقم.</div>')+'</div></div>'
-        +(can('Kitchen.Kitchens.AssignStaff')?'<div class="formrow"><input class="field" placeholder="ابحث بالاسم أو الرقم الوظيفي…" style="flex:1;min-width:180px">'+btn('إسناد','noop',null,'','plus')+'</div>'
+          return '<div class="row">'+person(e)+'<div class="end"><span class="faint">منذ '+fmt(s[1])+'</span>'+btnP('Kitchen.Kitchens.AssignStaff','إزالة','kitRemove',kt.id+'|'+s[0],'btn-ghost')+'</div></div>';}).join(''):'<div class="empty">لا طاقم.</div>')+'</div></div>'
+        +bar(btnP('Kitchen.Kitchens.Update',kt.active?'تعطيل المطبخ':'تفعيل المطبخ','kitToggle',kt.id,'btn-ghost'))
+        +(can('Kitchen.Kitchens.AssignStaff')?'<div class="formrow"><select class="field" id="kse" style="flex:1;min-width:180px">'+emps.filter(function(e){return e.status==='active'&&!kt.staff.some(function(s){return s[0]===e.id;});}).map(function(e){return '<option value="'+e.id+'">'+e.name+' · '+e.no+'</option>';}).join('')+'</select>'+btn('إسناد','kitAssign',kt.id,'','plus')+'</div>'
           +'<p class="faint">المرشحون: GET /api/kitchens/staff-candidates?search (B1) — الأسماء في قائمة الطاقم تأتي من KitchenStaffItem.FullNameAr.</p>':'<p class="faint">إسناد الطاقم يحتاج Kitchen.Kitchens.AssignStaff.</p>');
     } else if(kind==='meal'){
       var m=find(MEALS,id);
-      D.title=m.n; D.sub=m.code+' · الدفعة تكفي '+m.yield+' حصة';
-      D.body=dl([['الاسم الإنجليزي',m.en],['حصص الدفعة (YieldServings)',m.yield],['الصلاحية بعد الطهي (ساعة)',m.shelf],['الحالة',actP(m.active)]])
+      D.title=m.n; D.sub=m.code+' · الدفعة تكفي '+m.yield+' حصة'; D.tabs=[['info','الوجبة والوصفة'],['prod','إنتاج هذه الوجبة']];
+      if(drawerTab==='prod'){ D.body=mealProdTab(m); return D; }
+      D.body=dl([['الراعي',spN(m.sp)],['حصص الدفعة',m.yield],['الصلاحية بعد الطهي (ساعة)',m.shelf],['الحالة',actP(m.active)]])
         +mini(['المكوّن','#لكل '+m.yield+' حصة','#المتاح في '+kName(curK)],m.ing.map(function(g){return '<tr><td>'+PR[g[0]].n+'</td><td class="num">'+qty(g[1],g[0])+'</td><td class="num">'+qty(kAvail(curK,g[0]),g[0])+'</td></tr>';}))
+        +(can('Kitchen.Meals.Update')?'<h3 class="sechead">تعديل الوصفة</h3><div class="formrow"><select class="field" id="ingp">'+Object.keys(PR).filter(function(k){return PR[k].cat!=='c5'&&!m.ing.some(function(g){return g[0]===k;});}).map(function(k){return '<option value="'+k+'">'+PR[k].n+' ('+uS(k)+')</option>';}).join('')+'</select>'
+          +'<input class="field num qty-in" id="ingq" type="number" min="0" step="0.1" value="1">'+btn('إضافة مكوّن','ingAdd',m.id,'','plus')+'</div>'
+          +(m.ing.length?'<div class="formrow">'+m.ing.map(function(g){return btn('حذف '+PR[g[0]].n,'ingRemove',m.id+'|'+g[0],'btn-ghost');}).join('')+'</div>':'')
+          +'<div class="formrow"><label class="faint" for="mesp">الراعي</label><select class="field" id="mesp" style="width:auto">'+spOpts(m.sp)+'</select></div><div class="formrow"><label class="faint">حصص الدفعة</label><input class="field num qty-in" id="mey" type="number" min="1" step="1" value="'+m.yield+'"><label class="faint">الصلاحية (ساعة)</label><input class="field num qty-in" id="mes" type="number" min="1" step="1" value="'+m.shelf+'">'+btn('حفظ','mealSave',m.id,'','check')+btn(m.active?'تعطيل':'تفعيل','mealToggle',m.id,'btn-ghost')+'</div>':'')
         +'<p class="faint" style="margin-top:var(--s3)">POST /{id}/ingredients { ProductId, QuantityPerYield } · PUT/DELETE /ingredients/{ingredientId}. لا يوجد حساب تكلفة تقديرية في الـ API.</p>';
     } else if(kind==='kmr'){
       var rq=find(KMR,id);
@@ -1818,13 +2075,14 @@
         +(rq.st==='Draft'?'<div class="formrow"><select class="field" id="nlp">'+Object.keys(PR).filter(function(p){return PR[p].cat!=='c5';}).map(function(p){return '<option value="'+p+'">'+PR[p].n+'</option>';}).join('')+'</select>'
           +'<input class="field num qty-in" id="nlq" type="number" min="0" value="5">'+btnP('Kitchen.MaterialRequests.Create','إضافة بند','reqLineAdd',rq.id,'','plus')+'</div>'
           +bar(btnP('Kitchen.MaterialRequests.Submit','إرسال للمخزن','reqSubmit',rq.id,'btn-primary','send'),btnP('Kitchen.MaterialRequests.Cancel','إلغاء المسودة','reqCancel',rq.id,'btn-danger')):'')
+        +((rq.st==='Submitted'||rq.st==='PartiallyIssued')&&kStores(rq.k).length?(canStoreOp('kit',kStores(rq.k)[0].id)?bar(btn('صرف من مخزن المطبخ','issueFromReq',rq.id,'btn-primary','send'))+'<p class="faint">مخزن المطبخ يُدار من وحدة المطبخ — يُنشئ إذن صرف من «'+kStores(rq.k)[0].n+'» بتخصيص الأقدم انتهاءً أولًا.</p>':note(storeDenied('kit',kStores(rq.k)[0].id),false)):'')
         +(rq.plan?'<p class="faint" style="margin-top:var(--s3)">مولَّد من خطة '+code(rq.plan)+' (SourcePlanId).</p>':'')
         +(rq.st==='Submitted'?bar(btnP('Kitchen.MaterialRequests.Cancel','إلغاء الطلب','reqCancel',rq.id,'btn-danger')):'')
         +(rq.st==='PartiallyIssued'?bar(btnP('Kitchen.MaterialRequests.Cancel','إغلاق بما صُرف','reqClose',rq.id))+'<p class="faint">الإغلاق يستخدم صلاحية Kitchen.MaterialRequests.Cancel.</p>':'');
     } else if(kind==='kdl'){
       var dv=find(KDL,id);
       D.title=dv.id; D.sub='من '+wN(dv.w)+' · '+dv.issue;
-      D.body=dl([['إذن الصرف (SourceIssueNumber)',code(dv.issue)],['المخزن',wN(dv.w)],['الطلب',dv.req?code(dv.req):''],['سبب النقص',dv.disc],['الحالة',stP(dv.st)]])
+      D.body=dl([['إذن الصرف',code(dv.issue)],['المخزن',wN(dv.w)],['الطلب',dv.req?code(dv.req):''],['سبب النقص',dv.disc],['الحالة',stP(dv.st)]])
         +mini(['الصنف','الدفعة','الانتهاء','#قيمة الوحدة','#المصروف','#المستلم'],dv.lines.map(function(l,j){var b=B(l.b);
           return '<tr><td>'+PR[l.p].n+'</td><td>'+code(b.no)+'</td><td>'+expCell(b.exp)+'</td><td class="num">'+money(b.uv)+'</td><td class="num">'+qty(l.iq,l.p)+'</td><td class="num">'
             +(dv.st==='Pending'?'<input class="field num qty-in" id="rq'+j+'" type="number" min="0" max="'+l.iq+'" step="'+(find(UNITS,PR[l.p].u).frac?'0.01':'1')+'" value="'+l.iq+'">':qty(l.rq,l.p))+'</td></tr>';}))
@@ -1835,16 +2093,18 @@
       D.title=wo.id; D.sub=kName(wo.k)+' · '+WOR[wo.reason];
       D.body=flow(['Draft','Confirmed'],wo.st)+dl([['السبب',WOR[wo.reason]],['أكّده',wo.conf?eN(wo.conf):''],['الحالة',stP(wo.st)]])
         +mini(['الصنف','الدفعة','مخزن المصدر','#الكمية','#المتاح'],wo.lines.map(function(l){return '<tr><td>'+PR[l.p].n+'</td><td>'+code(B(l.b).no)+'</td><td>'+wN(l.w)+'</td><td class="num">'+qty(l.q,l.p)+'</td><td class="num">'+r2(kAt(wo.k,l.p,l.b,l.w))+'</td></tr>';}))
+        +(wo.st==='Draft'&&can('Kitchen.MaterialWriteOffs.Create')?kLineForm('kmw',wo):'')
         +(wo.st==='Draft'?bar(btnP('Kitchen.MaterialWriteOffs.Confirm','تأكيد الإتلاف','kmwConfirm',wo.id,'btn-primary','check'),btnP('Kitchen.MaterialWriteOffs.Create','إلغاء المسودة','kmwCancel',wo.id,'btn-danger'))+(can('Kitchen.MaterialWriteOffs.Confirm')?'':'<p class="faint">التأكيد يحتاج Kitchen.MaterialWriteOffs.Confirm (مدير المطبخ).</p>'):'');
     } else if(kind==='krt'){
       var rr=find(KRT,id);
       D.title=rr.id; D.sub=kName(rr.k);
       D.body=flow(['Draft','Confirmed'],rr.st)+dl([['المطبخ',kName(rr.k)],['الحالة',stP(rr.st)]])
         +mini(['الصنف','الدفعة','إلى مخزن','#الكمية','#المتاح'],rr.lines.map(function(l){return '<tr><td>'+PR[l.p].n+'</td><td>'+code(B(l.b).no)+'</td><td>'+wN(l.w)+'</td><td class="num">'+qty(l.q,l.p)+'</td><td class="num">'+r2(kAt(rr.k,l.p,l.b,l.w))+'</td></tr>';}))
+        +(rr.st==='Draft'&&can('Kitchen.MaterialReturns.Create')?kLineForm('krt',rr):'')
         +(rr.st==='Draft'?bar(btnP('Kitchen.MaterialReturns.Confirm','تأكيد الإرجاع','krtConfirm',rr.id,'btn-primary','undo'),btnP('Kitchen.MaterialReturns.Cancel','إلغاء','krtCancel',rr.id,'btn-danger')):'');
     } else if(kind==='mb'){
       var x=find(MB,id);
-      D.title=mN(x.m)+' — '+x.rem+' حصة'; D.sub='دفعة '+x.po;
+      D.title=mN(x.m)+' — '+x.rem+' حصة'; D.sub='دفعة '+x.po+' · الراعي: '+(x.sp?sN(x.sp):'بدون راعٍ');
       var used=KMD.filter(function(d){return d.alloc;}).reduce(function(a,d){return a+d.alloc.filter(function(al){return al[1]===x.id;}).reduce(function(s2,al){return s2+al[2];},0);},0);
       var wasted=KMX.filter(function(w){return w.b===x.id;}).reduce(function(a,w){return a+w.q;},0);
       D.body='<div class="statgrid"><div class="b"><div class="l">المتبقي</div><div class="v">'+x.rem+' <span class="faint">من '+x.made+'</span></div></div>'
@@ -1857,17 +2117,18 @@
           +'<div class="fgroup"><label for="wr">السبب</label><select class="field" id="wr"><option value="Leftover">فائض</option><option value="Spoiled">فسد</option><option value="Expired">انتهت الصلاحية</option><option value="Other">أخرى</option></select></div>'
           +'<div class="fgroup" style="grid-column:1/-1"><label for="wn">ملاحظات</label><input class="field" id="wn"></div></div>'
           +bar(btn('تسجيل الهدر','kmxCreate',x.id,'btn-danger','trash')):'')
+        +(x.rem>0&&!mbExpired(x)&&can('Kitchen.MealDistributions.Create')?bar(btn('صرف هذه الوجبات','mbDistribute',x.id,'btn-primary','heart')):'')
         +'<p class="faint" style="margin-top:var(--s3)">GET /api/meal-batches/{id} · POST /api/meal-waste { MealBatchId, Quantity, Reason, Notes }</p>';
     } else if(kind==='kmd'){
       var dd=find(KMD,id), draftD=dd.st==='Draft';
       D.title=dd.id; D.sub=(dd.mode==='Bulk'?'صرف جماعي':'صرف لمستفيدين')+' · '+fmt(dd.d);
       D.body=flow(['Draft','Confirmed'],dd.st)
-        +dl([['المطبخ',kName(dd.k)],['التاريخ',fmt(dd.d)],['النوع',dd.mode==='Bulk'?'جماعي (Bulk)':'مستفيدون (Beneficiaries)'],['الجهة / الوصف',dd.mode==='Bulk'?dd.note:''],['الحالة',stP(dd.st)]])
+        +dl([['المطبخ',kName(dd.k)],['التاريخ',fmt(dd.d)],['النوع',dd.mode==='Bulk'?'جماعي':'مستفيدون'],['الجهة / الوصف',dd.mode==='Bulk'?dd.note:''],['الحالة',stP(dd.st)]])
         +mini(['الوجبة','#الحصص'].concat(dd.mode==='Bulk'?[]:['المستفيد']).concat(draftD?['']:[]),dd.lines.map(function(l){var bb=l.b?find(BENS,l.b):null;
           return '<tr><td>'+mN(l.m)+'</td><td class="num">'+l.q+'</td>'+(dd.mode==='Bulk'?'':'<td>'+(bb?bb.n+' <span class="code">'+bb.no+'</span>'+(bb.active?'':' '+pill('danger','غير نشط')):'—')+'</td>')
             +(draftD?'<td>'+btnP('Kitchen.MealDistributions.Create','حذف','kmdLineRemove',dd.id+'|'+l.id,'btn-ghost')+'</td>':'')+'</tr>';}))
-        +(dd.alloc?'<h3 class="sechead">التخصيص (FEFO)</h3>'+mini(['السطر','الدفعة','#الحصص'],dd.alloc.map(function(al){var l=dd.lines.filter(function(z){return z.id===al[0];})[0];return '<tr><td>'+mN(l.m)+(l.b?' · '+bN(l.b):'')+'</td><td>'+mbLabel(al[1])+'</td><td class="num">'+al[2]+'</td></tr>';})):'')
-        +(draftD&&can('Kitchen.MealDistributions.Create')?'<div class="formrow"><select class="field" id="dm">'+MEALS.map(function(m){return '<option value="'+m.id+'">'+m.n+(m.active?'':' (غير نشطة)')+'</option>';}).join('')+'</select>'
+        +(dd.alloc?'<h3 class="sechead">التخصيص (الأقدم انتهاءً أولًا)</h3>'+mini(['السطر','الدفعة','#الحصص'],dd.alloc.map(function(al){var l=dd.lines.filter(function(z){return z.id===al[0];})[0];return '<tr><td>'+mN(l.m)+(l.b?' · '+bN(l.b):'')+'</td><td>'+mbLabel(al[1])+'</td><td class="num">'+al[2]+'</td></tr>';})):'')
+        +(draftD&&can('Kitchen.MealDistributions.Create')?'<div class="formrow"><select class="field" id="dm">'+MEALS.map(function(m){return '<option value="'+m.id+'"'+(dd.defMeal===m.id?' selected':'')+'>'+m.n+(m.active?'':' (غير نشطة)')+'</option>';}).join('')+'</select>'
           +'<input class="field num qty-in" id="dq" type="number" min="1" step="1" value="5">'
           +(dd.mode==='Bulk'?'':'<select class="field" id="db">'+BENS.map(function(b){return '<option value="'+b.id+'">'+b.n+' · '+b.no+'</option>';}).join('')+'</select>')
           +btn('إضافة سطر','kmdLineAdd',dd.id,'','plus')+'</div>'
@@ -1881,14 +2142,14 @@
       if(drawerTab==='req') D.body=mini(['الصنف','#المطلوب','#المتاح (غير منتهٍ في '+fmtS(pl.date)+')','#العجز'],req.map(function(r){
           return '<tr><td>'+PR[r.p].n+'</td><td class="num">'+qty(r.need,r.p)+'</td><td class="num">'+qty(r.have,r.p)+'</td><td class="num">'+(r.short>0?'<b style="color:var(--danger)">'+r2(r.short)+'</b>':'0')+'</td></tr>';}))
         +'<p class="faint" style="margin-top:var(--s3)">GET /api/production-plans/{id}/requirements — الكمية = ceil(الحصص ÷ حصص الدفعة) × الوصفة. عند توليد الطلب يُطرح ما هو في الطريق (استلامات معلّقة).</p>'
-        +(pl.st==='Approved'?(live?note('للخطة طلب مواد حيّ '+live.id+' ('+ST[live.st][1]+'). التوليد مرة أخرى يُرفض (409 Plan.ShortageRequestExists) حتى يُلغى أو يُغلق.',true)
+        +(pl.st==='Approved'?(live?note('للخطة طلب مواد حيّ '+live.id+' ('+ST[live.st][1]+'). التوليد مرة أخرى يُرفض حتى يُلغى أو يُغلق.',true)
           :bar(btnP('Kitchen.Plans.Update','توليد طلب مواد للعجز','kplGenReq',pl.id,'btn-primary','clipboard'))):'');
       else if(drawerTab==='out') D.body='<h3 class="sechead" style="margin-top:0">طلبات المواد المولّدة</h3>'+mini(['الطلب','الحالة'],KMR.filter(function(r){return r.plan===pl.id;}).map(function(r){return '<tr><td>'+code(r.id)+'</td><td>'+stP(r.st)+'</td></tr>';}))
         +'<h3 class="sechead">أوامر الإنتاج المولّدة</h3>'+mini(['السطر','الأمر','الحالة'],pl.lines.map(function(l){var os=KPO.filter(function(o){return o.plan===l.id;});
           return '<tr><td>'+mN(l.m)+' × '+l.s+'</td><td>'+(os.length?os.map(function(o){return code(o.id);}).join('، '):'—')+'</td><td>'+(os.length?os.map(function(o){return stP(o.st);}).join(' '):'—')+'</td></tr>';}))
-        +(pl.st==='Approved'?bar(btnP('Kitchen.Production.Create','توليد أوامر الإنتاج','kplGenOrders',pl.id,'btn-primary','flame'))+'<p class="faint">يُنشئ أمرًا لكل سطر بلا أمر حيّ؛ إن لم يبقَ شيء → 409 Plan.NothingToGenerate.</p>':'');
+        +(pl.st==='Approved'&&pl.lines.some(function(l){return !KPO.some(function(o){return o.plan===l.id&&o.st!=='Cancelled';});})?bar(btnP('Kitchen.Plans.Approve','تحويل إلى أوامر إنتاج','planRelease',pl.id,'btn-primary','flame'))+'<p class="faint">يُنشئ أمرًا لكل سطر بلا أمر حيّ ويُرسل طلب مواد بالعجز إلى المخزن (POST /{id}/release).</p>':'');
       else D.body=flow(['Draft','Approved','Closed'],pl.st)
-        +dl([['المطبخ',kName(pl.k)],['تاريخ الخطة',pl.st==='Draft'?'<input class="field" type="date" value="'+pl.date+'" style="width:170px">':fmt(pl.date)],['الحالة',stP(pl.st)]])
+        +dl([['المطبخ',kName(pl.k)],['تاريخ الخطة',pl.st==='Draft'?'<span style="display:inline-flex;gap:6px"><input class="field" id="pldate" type="date" value="'+pl.date+'" style="width:170px">'+btnP('Kitchen.Plans.Update','حفظ','kplDateSave',pl.id,'btn-ghost')+'</span>':fmt(pl.date)],['الحالة',stP(pl.st)]])
         +mini(['الوجبة','#الحصص','#الدفعات'].concat(pl.st==='Draft'?['']:[]),pl.lines.map(function(l){var m=find(MEALS,l.m);
           return '<tr><td>'+m.n+'</td><td class="num">'+l.s+'</td><td class="num">'+scale(m,l.s)+' × '+m.yield+'</td>'+(pl.st==='Draft'?'<td>'+btnP('Kitchen.Plans.Update','حذف','kplLineRemove',pl.id+'|'+l.id,'btn-ghost')+'</td>':'')+'</tr>';}))
         +(pl.st==='Draft'&&can('Kitchen.Plans.Update')?'<div class="formrow"><select class="field" id="pm">'+MEALS.map(function(m){return '<option value="'+m.id+'">'+m.n+(m.active?'':' (غير نشطة)')+'</option>';}).join('')+'</select>'
@@ -1896,23 +2157,83 @@
         +(pl.st==='Draft'?bar(btnP('Kitchen.Plans.Approve','اعتماد الخطة','kplApprove',pl.id,'btn-primary','check')):'')
         +(pl.st==='Approved'?bar(btnP('Kitchen.Plans.Approve','إغلاق الخطة','kplClose',pl.id)):'')
         +(can('Kitchen.Plans.Update')?'':'<p class="faint">تعديل الخطط واعتمادها لمدير المطبخ؛ الطاهي يعرض فقط.</p>');
+    } else if(kind==='kponew'){
+      D.title='أمر إنتاج يدوي'; D.sub=kName(curK)+' — بدون خطة (مسودة ← إنتاج)';
+      D.body='<div class="formgrid"><div class="fgroup"><label for="nkm">الوجبة</label><select class="field" id="nkm">'+MEALS.filter(function(m){return m.active;}).map(function(m){return '<option value="'+m.id+'">'+m.n+' (الدفعة '+m.yield+' حصة)</option>';}).join('')+'</select></div>'
+        +'<div class="fgroup"><label for="nks">الحصص</label><input class="field num" id="nks" type="number" min="1" step="1" value="60"><span class="hint">حصص كاملة؛ عدد الدفعات = الحصص ÷ حصص الدفعة مقرّبًا لأعلى، والكميات = الدفعات × الوصفة.</span></div></div>'
+        +note('الأمر اليدوي لا يُرسل طلب مواد — يُنتج مباشرة من مخزون المطبخ الحالي.')+bar(btn('إنشاء الأمر','kpoCreate',null,'btn-primary','check'));
+    } else if(kind==='mealnew'){
+      D.title='وجبة جديدة'; D.sub='الكود MEAL_xxxx يُولَّد تلقائيًا';
+      D.body='<div class="formgrid"><div class="fgroup"><label for="mn">الاسم</label><input class="field" id="mn" value="فول بالزيت"></div>'
+        +'<div class="fgroup"><label for="my">حصص الدفعة</label><input class="field num" id="my" type="number" min="1" step="1" value="50"></div>'
+        +'<div class="fgroup"><label for="msh">الصلاحية بعد الطهي (ساعة)</label><input class="field num" id="msh" type="number" min="1" step="1" value="6"></div>'
+        +'<div class="fgroup"><label for="msp">الراعي</label><select class="field" id="msp">'+spOpts(null)+'</select><span class="hint">المتبرع أو المورد الذي يرعى هذه الوجبة (اختياري).</span></div></div>'
+        +bar(btn('إنشاء الوجبة','mealCreate',null,'btn-primary','check'))+'<p class="faint">بعد الإنشاء أضف المكوّنات من شاشة الوجبة.</p>';
+    } else if(kind==='kitnew'){
+      D.title='مطبخ جديد'; D.sub='';
+      D.body='<div class="formgrid"><div class="fgroup"><label for="kn">الاسم</label><input class="field" id="kn" value="مطبخ فرع المعادي"></div><div class="fgroup"><label for="kl">الموقع</label><input class="field" id="kl" value="المعادي"></div></div>'
+        +bar(btn('إنشاء المطبخ','kitCreate',null,'btn-primary','check'));
+    } else if(kind==='rel'){
+      var rl=releasable(), tr0=inTransit(curK);
+      D.title='من خطة إنتاج'; D.sub=kName(curK)+' — تحويل خطة إلى أوامر إنتاج';
+      D.body=note('«تحويل إلى أوامر إنتاج»: يُنشئ أمر إنتاج لكل وجبة في الخطة، ويحسب العجز (الاحتياج − مخزون المطبخ − ما في الطريق) ويُرسل به طلب مواد إلى المخزن مباشرة. الأوامر «بانتظار المواد» حتى يُستلم الطلب بالكامل. POST /api/production-plans/{id}/release')
+        +(rl.length?rl.map(function(pl){var sh=planReq(pl).map(function(r){return {p:r.p,q:r2(r.short-(tr0[r.p]||0))};}).filter(function(r){return r.q>0;});
+            return '<section class="card" style="margin-top:var(--s4)"><div class="card-body"><b>'+code(pl.id)+' · '+fmt(pl.date)+'</b> '+stP(pl.st)
+              +'<div class="faint" style="margin:var(--s2) 0">'+pl.lines.map(function(l){return mN(l.m)+' × '+l.s+' حصة';}).join('، ')+'</div>'
+              +(sh.length?mini(['الصنف','#العجز الذي سيُطلب'],sh.map(function(s){return '<tr><td>'+PR[s.p].n+'</td><td class="num">'+qty(s.q,s.p)+'</td></tr>';})):note('لا عجز — ستكون الأوامر «جاهز للإنتاج» مباشرة.'))
+              +bar(btnP('Kitchen.Plans.Approve',pl.st==='Draft'?'اعتماد وتحويل إلى أوامر إنتاج':'تحويل إلى أوامر إنتاج','planRelease',pl.id,'btn-primary','flame'))+'</div></section>';}).join('')
+          :'<div class="empty" style="margin-top:var(--s4)">لا توجد خطط معتمدة بلا أوامر في هذا المطبخ.</div>');
+    } else if(kind==='pur'){
+      var po=find(POS,id), cm=canPoManage(po.w), den=storeDenied(sideOf(),po.w), opn=po.st==='Sent'||po.st==='PartiallyReceived', srcO=po.kpo?find(KPO,po.kpo):null;
+      D.title=po.id+' · أمر شراء'; D.sub=wN(po.w)+(po.k?' · '+kName(po.k):'');
+      var prefS=SUPS.filter(function(x){return x.active;}).map(function(x){var sc=CATALOG.filter(function(c){return c.s===x.id&&c.pref&&po.lines.some(function(l){return l.p===c.p;});}).length;return {x:x,sc:sc};}).sort(function(a,b){return b.sc-a.sc;});
+      D.body='<div class="po-print"><div class="print-only" style="text-align:center;margin-bottom:12px"><b style="font-size:18px">الجمعية — أمر شراء</b><div>'+po.id+' · '+fmt(po.d)+'</div></div>'
+        +(po.st==='Cancelled'?note('أمر ملغي: '+(po.cancel||''),true):flow(['Draft','Sent','PartiallyReceived','Received'],po.st))
+        +dl([['المخزن',wN(po.w)],['المطبخ',po.k?kName(po.k):''],['المورد',po.st==='Draft'&&cm?'<select class="field" id="posup" style="width:auto"><option value="">— اختر المورد —</option>'+prefS.map(function(o){return '<option value="'+o.x.id+'"'+(o.x.id===po.s?' selected':'')+'>'+o.x.n+(o.sc?' ★ مفضّل':'')+'</option>';}).join('')+'</select>':(po.s?sN(po.s):'')],
+          ['المصدر',POSRC[po.src]+(po.meal?' — '+mN(po.meal)+' × '+po.sv+' حصة':'')],['أمر الإنتاج',srcO?code(srcO.id)+' '+stP(srcO.st):''],['التاريخ',fmt(po.d)],['ملاحظات',po.notes],['الحالة',stP(po.st)]])
+        +mini(['الصنف','الوحدة','#المطلوب','#المستلم','#المتبقي'].concat(opn&&cm?['#استلام الآن']:[]),po.lines.map(function(l,j){var left=r2(Math.max(0,l.q-l.rq));
+          return '<tr><td>'+PR[l.p].n+'</td><td>'+lk(UNITS,PR[l.p].u)+'</td><td class="num">'+r2(l.q)+'</td><td class="num">'+r2(l.rq)+'</td><td class="num">'+left+'</td>'+(opn&&cm?'<td><input class="field num qty-in" id="prq'+j+'" type="number" min="0" step="'+(find(UNITS,PR[l.p].u).frac?'0.01':'1')+'" value="'+left+'"></td>':'')+'</tr>';}))
+        +'<p class="print-only" style="margin-top:24px">توقيع المسؤول: ____________ &nbsp;&nbsp; توقيع المورد: ____________</p></div>'
+        +(den&&!cm?note(den,true):'')
+        +bar(po.st==='Draft'&&cm?btn('إرسال للمورد','poSend',po.id,'btn-primary','send'):'',opn&&cm?btn('استلام في المخزن','poReceive',po.id,'btn-primary','download'):'',
+          btn('طباعة التقرير','poPrint',po.id,'','file'),srcO?btn('فتح أمر الإنتاج','gotoKpo',srcO.id,'btn-ghost'):'',
+          (po.st==='Draft'||po.st==='Sent')&&cm&&!po.lines.some(function(l){return l.rq>0;})?btn('إلغاء','poCancel2',po.id,'btn-danger'):'')
+        +((po.st==='Draft'||po.st==='Sent')&&cm?reasonBox('سبب الإلغاء','مطلوب للإلغاء؛ لا يُلغى أمر له استلامات.'):'')
+        +'<p class="faint devnote">الاستلام يُنشئ إذن استلام مؤكَّدًا مرتبطًا بأمر الشراء (PurchaseOrderId) في مخزن المطبخ، ويُحدِّث المستلم ويُطلق PurchaseOrderReceived.</p>';
+    } else if(kind==='mreq'){
+      D.title='طلب إنتاج وجبة'; D.sub=kName(curK)+' — اختر الوجبة ثم افحص التوفر';
+      D.body='<div class="formrow"><select class="field" id="mrq" style="flex:1;min-width:200px">'+MEALS.filter(function(m){return m.active;}).map(function(m){return '<option value="'+m.id+'">'+m.n+' — الراعي: '+(m.sp?sN(m.sp):'بدون')+'</option>';}).join('')+'</select>'+btn('متابعة','mealPick',null,'btn-primary')+'</div>';
     } else if(kind==='kpo'){
       var o=find(KPO,id), mm=find(MEALS,o.m), sc=scale(mm,o.s);
       if(!o.lines) o.lines=mm.ing.map(function(g){return [g[0],r2(sc*g[1]),r2(sc*g[1])];});
-      D.title=o.id+' · '+mm.n; D.sub=o.s+' حصة → '+sc+' دفعة = '+sc*mm.yield+' حصة';
-      D.body=flow(['Draft','Produced'],o.st)
-        +(o.st==='Draft'
+      D.title=o.id+' · '+mm.n; D.sub=o.s+' حصة → '+sc+' دفعة = '+sc*mm.yield+' حصة · الراعي: '+(o.sp?sN(o.sp):'بدون راعٍ');
+      if(o.st==='AwaitingPurchase'){ var pq=find(POS,o.pur), lc=mealCheck(mm,o.k,o.s);
+        D.body=flow(['AwaitingPurchase','AwaitingMaterials','Ready','Produced'],o.st)
+          +dl([['الراعي',spN(o.sp)],['أمر الشراء',pq?code(pq.id)+' '+stP(pq.st)+' · المستلم '+poSum(pq):'—'],['طلب المواد','يُرسل بعد توفر كل المكوّنات']])
+          +note('المكوّنات الناقصة طُلبت بأمر شراء. بعد استلامه في مخزن المطبخ يصبح التوفر أخضر، ثم «إرسال طلب للمخزن».',true)
+          +'<h3 class="sechead">التوفر الآن</h3>'+chkTable(lc)
+          +bar(pq?btn('فتح أمر الشراء','gotoPo',pq.id,'','file'):'',
+            can('Kitchen.Production.Create')?(lc.status==='PurchaseNeeded'?'<button class="btn btn-sm" disabled title="ما زالت مكوّنات ناقصة">'+ic('send',15)+'إرسال طلب للمخزن</button>':btn('إرسال طلب للمخزن','poRequestMaterials',o.id,'btn-primary','send')):'',
+            btnP('Kitchen.Production.Cancel','إلغاء','poCancel',o.id,'btn-danger'));
+        return D; }
+      var prq=o.req?find(KMR,o.req):null, openSt=['Draft','AwaitingMaterials','Ready','MaterialsRejected'].indexOf(o.st)>=0;
+      D.body=(o.plan?flow(['AwaitingMaterials','Ready','Produced'],o.st==='MaterialsRejected'?'AwaitingMaterials':o.st):flow(['Draft','Produced'],o.st))
+        +(o.plan?dl([['الخطة',code((KPL.filter(function(x){return x.lines.some(function(l){return l.id===o.plan;});})[0]||{}).id||'—')],['طلب المواد',prq?code(prq.id)+' '+stP(prq.st):'لا يلزم — مخزون المطبخ يكفي'],['الاستلامات',prq?(KDL.filter(function(d){return d.req===prq.id;}).map(function(d){return code(d.id)+' '+stP(d.st);}).join('، ')||'لم يُصرف بعد'):'—']]):'')
+        +(o.st==='AwaitingMaterials'?note('بانتظار أن يصرف المخزن '+(prq?prq.id:'')+' ويستلمه المطبخ بالكامل — يصبح الأمر «جاهز للإنتاج» تلقائيًا عند الاستلام (أو عند إغلاق الطلب بما صُرف) متى غطّى مخزون المطبخ مكوّناته'+(prq&&(prq.st==='Issued'||prq.st==='Closed')?' — الطلب اكتمل لكن مكوّنًا ما زال في استلام آخر معلّق أو ناقص.':'.'),true):'')
+        +(o.st==='AwaitingMaterials'&&prq?bar(btn(issuerSide(prq.k)==='kit'?'صرف الطلب من مخزن المطبخ':'افتح الطلب في المخزن (أمين المخزن)','gotoReq',prq.id,'','send'),(function(){var pd=KDL.filter(function(d){return d.req===prq.id&&d.st==='Pending';})[0];return pd?btn('استلام '+pd.id+' في المطبخ','gotoKdl',pd.id,'btn-primary','download'):'';})()):'')
+        +(o.st==='MaterialsRejected'?note('رفض المخزن طلب المواد'+(prq&&prq.reason?': '+prq.reason:'')+'. أعد طلب المواد أو ألغِ الأمر.',true)+bar(btnP('Kitchen.Plans.Approve','إعادة طلب المواد','poReRequest',o.id,'btn-primary','clipboard')):'')
+        +(openSt
           ?mini(['المكوّن','#المخطط','#الفعلي','#المتاح (غير منتهي)'],o.lines.map(function(l,j){var av=kAvail(o.k,l[0]);
               return '<tr><td>'+PR[l[0]].n+'</td><td class="num">'+qty(l[1],l[0])+'</td><td class="num"><input class="field num qty-in" data-po="'+o.id+'" data-li="'+j+'" type="number" min="0" step="0.01" value="'+l[2]+'"></td><td class="num">'
                 +(av>=l[2]?qty(av,l[0]):pill('danger',r2(av)+' '+uS(l[0])))+'</td></tr>';}))
             +'<p class="faint" style="margin:var(--s3) 0 0">تعديل الفعلي: PUT /api/production-orders/lines/{lineId} { ActualQty }. التنفيذ: تاريخ الإنتاج = اليوم، وتُنشأ دفعة وجبات صالحة '+mm.shelf+' ساعة.</p>'
-            +bar(btnP('Kitchen.Production.Produce','تنفيذ الإنتاج','poProduce',o.id,'btn-primary','flame'),btnP('Kitchen.Production.Cancel','إلغاء','poCancel',o.id,'btn-danger'))
+            +bar((o.st==='Draft'||o.st==='Ready')?btnP('Kitchen.Production.Produce','إنتاج','poProduce',o.id,'btn-primary','flame'):'<button class="btn btn-sm" disabled title="بانتظار استلام المواد">'+ic('flame',15)+'إنتاج</button>',btnP('Kitchen.Production.Cancel','إلغاء','poCancel',o.id,'btn-danger'))
           :o.st==='Produced'
             ?'<div class="statgrid"><div class="b"><div class="l">تاريخ الإنتاج</div><div class="v" style="font-size:16px">'+fmt(o.pd)+'</div></div>'
-              +'<div class="b"><div class="l">TotalCost</div><div class="v">'+money(o.cost)+'</div></div>'
-              +'<div class="b"><div class="l">ValuedQty</div><div class="v">'+r2(o.vq)+'</div></div>'
-              +'<div class="b"><div class="l">UnvaluedQty</div><div class="v">'+r2(o.uq)+'</div></div></div>'
-              +(function(){var mb=MB.filter(function(x){return x.po===o.id;})[0];return mb?'<div style="margin-top:var(--s4)"><button class="btn btn-sm" data-open="mb:'+mb.id+'">'+ic('layers',15)+'الوجبات الناتجة (mealBatchId) — '+mb.rem+' حصة متبقية</button></div>':'';})()
+              +'<div class="b"><div class="l">إجمالي التكلفة</div><div class="v">'+money(o.cost)+'</div></div>'
+              +'<div class="b"><div class="l">كمية مقيّمة</div><div class="v">'+r2(o.vq)+'</div></div>'
+              +'<div class="b"><div class="l">كمية غير مقيّمة</div><div class="v">'+r2(o.uq)+'</div></div></div>'
+              +(function(){var mb=MB.filter(function(x){return x.po===o.id;})[0];return mb?'<div style="margin-top:var(--s4)"><button class="btn btn-sm" data-act="gotoMb" data-id="'+mb.id+'">'+ic('layers',15)+'الوجبات الناتجة — '+mb.rem+' حصة متبقية</button></div>':'';})()
               +(o.uq>0?'<div style="margin-top:var(--s4)">'+note('استُهلكت مواد بلا قيمة (تبرع غير مقيّم)؛ التكلفة تشمل المقيّم فقط.',true)+'</div>':'')
               +'<div style="margin-top:var(--s4)">'+mini(['المكوّن','#المخطط','#الفعلي'],o.lines.map(function(l){return '<tr><td>'+PR[l[0]].n+'</td><td class="num">'+qty(l[1],l[0])+'</td><td class="num">'+qty(l[2],l[0])+'</td></tr>';}))+'</div>'
             :note('أمر ملغي.'));
@@ -1920,6 +2241,17 @@
     return D;
   }
 
+  function kLineForm(kind,doc){
+    var rows=KST.filter(function(r){return r.k===doc.k&&r.q>0;});
+    return '<h3 class="sechead">إضافة بند من مخزون المطبخ</h3><div class="formrow">'
+      +(kind==='kmw'?'<select class="field" id="kwr">'+Object.keys(WOR).map(function(k){return '<option value="'+k+'"'+(doc.reason===k?' selected':'')+'>'+WOR[k]+'</option>';}).join('')+'</select>':'')
+      +'<select class="field" id="klr">'+rows.map(function(r,j){return '<option value="'+KST.indexOf(r)+'">'+PR[r.p].n+' — '+B(r.b).no+' · '+wN(r.w)+' (المتاح '+r2(r.q)+' '+uS(r.p)+')</option>';}).join('')+'</select>'
+      +'<input class="field num qty-in" id="klq" type="number" min="0" step="0.1" value="1">'+btn('إضافة','kLineAdd',kind+'|'+doc.id,'','plus')+'</div>'
+      +(doc.lines.length?'<div class="formrow">'+doc.lines.map(function(l,j){return btn('حذف '+PR[l.p].n,'kLineRemove',kind+'|'+doc.id+'|'+j,'btn-ghost');}).join('')+'</div>':'');
+  }
+  function draftIssued(rq,p,except){return KIS.filter(function(s){return s.req===rq.id&&s.st==='Draft'&&s.id!==except;}).reduce(function(a,s){return a+s.items.filter(function(it){return it.p===p;}).reduce(function(b,it){return b+it.q;},0);},0);}
+  function bestIssueWh(rq){var ws=issueWhs(rq),best=null,bs=-1;
+    ws.forEach(function(w){var sc=rq.lines.reduce(function(a,l){var left=Math.max(0,l.rq-l.iq-draftIssued(rq,l.p));return a+Math.min(left,fefoRows(l.p,w.id).reduce(function(b,s){return b+s.q;},0));},0);if(sc>bs){bs=sc;best=w.id;}});return best||(ws[0]&&ws[0].id)||'w1';}
   function planReq(pl){
     var need={}; pl.lines.forEach(function(l){var m=find(MEALS,l.m),sc=scale(m,l.s);m.ing.forEach(function(g){need[g[0]]=(need[g[0]]||0)+sc*g[1];});});
     return Object.keys(need).map(function(p){var have=KST.filter(function(r){return r.k===pl.k&&r.p===p&&!(B(r.b).exp&&B(r.b).exp<pl.date);}).reduce(function(a,r){return a+r.q;},0);
@@ -1934,7 +2266,7 @@
   }
   function act(name,id){
     var x,i,ok;
-    if(name==='rcvConfirm'){ x=find(RCVS,id);
+    if(name==='rcvConfirm'){ x=find(RCVS,id); if(isKS(x.w)&&!canStoreOp(sideOf(),x.w)){toast(storeDenied(sideOf(),x.w));return;}
       for(i=0;i<x.items.length;i++){var it=x.items[i];
         if(PR[it.p].bt&&!it.bn){toast('رقم الدفعة مطلوب للصنف المتتبَّع.');return;}}
       x.items.forEach(function(it){var bid='bt'+(BATCHES.length+1);
@@ -1945,12 +2277,26 @@
       if(setting('RequireDistributionProof')==='true'&&!x.proof){toast('ProofRequired: ارفع إثبات الاستلام أولًا.');return;}
       var ovr=(($('#override')||{}).value||'').trim(), over=x.items.some(function(it){var n=it.need?find(NEEDS,it.need):null;return n&&it.q>n.q-n.issued;});
       if(over&&!ovr){toast('بند يتجاوز الاستحقاق — اكتب سبب التجاوز.');return;}
+      if(x.items.some(function(it){return !srcOk(it.bt,x);})){toast('Distribution.OverrideBatchNotFromSource: بند ليس من مصدر الصرف.');return;}
       for(i=0;i<x.items.length;i++){if(stockAt(x.items[i].bt,x.w)<x.items[i].q){toast('رصيد الدفعة غير كافٍ.');return;}}
       x.items.forEach(function(it){takeStock(it.bt,x.w,it.q);if(it.need)find(NEEDS,it.need).issued=r2(find(NEEDS,it.need).issued+it.q);});
       if(over)x.override=ovr; x.st='Confirmed'; toast('أُكِّد '+id+'.'); }
     else if(name==='dstCancel'){ if(!reasonVal()){toast('سبب الإلغاء مطلوب.');return;} x=find(DSTS,id);
       if(x.st==='Confirmed')x.items.forEach(function(it){addStock(it.bt,x.w,it.q);if(it.need)find(NEEDS,it.need).issued=Math.max(0,r2(find(NEEDS,it.need).issued-it.q));});
       x.st='Cancelled'; x.cancel=reasonVal(); toast('أُلغي '+id+'.'); }
+    else if(name==='dstSrcSave'){ x=find(DSTS,id); var nt=$('#dsrc').value, ns=$('#dsrcs').value||null;
+      if(nt==='Supplier'&&!ns){toast('اختر المورد / المتبرع.');return;}
+      var old={src:x.src,srcS:x.srcS,items:x.items.slice()}; x.src=nt; x.srcS=nt==='Supplier'?ns:null;
+      if(x.items.some(function(it){return it.ov&&!srcOk(it.bt,x);})){x.src=old.src;x.srcS=old.srcS;toast('Distribution.OverrideBatchNotFromSource: بند بدفعة يدوية ليس من هذا المصدر.');return;}
+      var bad=dstRealloc(x); if(bad){x.src=old.src;x.srcS=old.srcS;x.items=old.items;toast('Distribution.InsufficientStockFromSource: '+bad+' — الكمية المتاحة من هذا المصدر غير كافية.');return;}
+      toast('حُفظ المصدر: '+srcLabel(x)+(x.items.length?' — أُعيد تخصيص البنود.':'')); }
+    else if(name==='dstLineAdd'){ x=find(DSTS,id); var lp=$('#dlp')&&$('#dlp').value, lq=+$('#dlq').value;
+      if(!lp){toast('لا توجد أصناف متاحة من هذا المصدر.');return;} if(!(lq>0)){toast('الكمية يجب أن تكون أكبر من صفر.');return;}
+      if(!find(UNITS,PR[lp].u).frac&&lq%1){toast('الكمية يجب أن تكون عددًا صحيحًا.');return;}
+      var lleft=lq, rows=srcRows(lp,x); if(srcAvail(lp,x)<lq){toast((x.src&&x.src!=='Any'?'Distribution.InsufficientStockFromSource: الكمية المتاحة من هذا المصدر في هذا المخزن غير كافية.':'InsufficientStock.'));return;}
+      rows.forEach(function(r){if(lleft<=0)return;var t=Math.min(r.q,lleft);x.items.push({p:lp,q:r2(t),bt:r.b,need:null});lleft=r2(lleft-t);});
+      toast('أُضيف البند من '+srcLabel(x)+'.'); }
+    else if(name==='newDst'){ var ndn=nextNo('DST'); DSTS.unshift({id:ndn,src:'Any',srcS:null,b:'b1',w:(curW&&curW!=='all')?curW:'w1',d:TODAY,st:'Draft',proof:false,by:'e4',notes:'',items:[]}); openD='dst:'+ndn; drawerTab='info'; toast('أُنشئ '+ndn+' كمسودة — اختر المصدر ثم أضف البنود.'); }
     else if(name==='dstProof'){ x=find(DSTS,id); x.proof=!x.proof; toast(x.proof?'رُفع الإثبات.':'حُذف الإثبات.'); }
     else if(name==='trfDispatch'){ x=find(TRFS,id);
       for(i=0;i<x.items.length;i++){if(stockAt(x.items[i].bt,x.from)<x.items[i].q){toast('رصيد غير كافٍ في المصدر.');return;}}
@@ -1960,18 +2306,21 @@
       if(short&&!reasonVal()){toast('سبب الفرق مطلوب.');return;}
       x.items.forEach(function(it){it.rq=it._rq;addStock(it.bt,x.to,it.rq);}); x.st='Received'; x.rd=TODAY; if(short)x.disc=reasonVal(); toast('استُلم '+id+'.'); }
     else if(name==='trfCancel'){ x=find(TRFS,id); if(x.st==='Dispatched')x.items.forEach(function(it){addStock(it.bt,x.from,it.q);}); x.st='Cancelled'; toast('أُلغي '+id+'.'); }
-    else if(name==='adjConfirm'){ x=find(ADJS,id); var dff=x.items.reduce(function(s,it){return s+Math.abs(it.cnt-it.sys);},0), th=+setting('AdjustmentApprovalThreshold');
+    else if(name==='adjConfirm'){ x=find(ADJS,id); if(isKS(x.w)&&!canStoreOp(sideOf(),x.w)){toast(storeDenied(sideOf(),x.w));return;} var dff=x.items.reduce(function(s,it){return s+Math.abs(it.cnt-it.sys);},0), th=+setting('AdjustmentApprovalThreshold');
       if(th>0&&dff>th&&x.by==='e4'&&persona()==='e4'){toast('يتجاوز حد الاعتماد — يلزم مؤكِّد آخر.');return;}
       x.items.forEach(function(it){if(it.bt)addStock(it.bt,x.w,it.cnt-it.sys);}); x.st='Confirmed'; x.conf=persona(); toast('أُكِّدت '+id+'.'); }
     else if(name==='retConfirm'){ x=find(RETS,id);
       x.items.forEach(function(it){if(x.dir==='ToSupplier')takeStock(it.bt,x.w,it.q);else addStock(it.bt,x.w,it.q);}); x.st='Confirmed'; toast('أُكِّد '+id+'.'); }
     else if(name==='retCancel'){ if(!reasonVal()){toast('سبب الإلغاء مطلوب.');return;} x=find(RETS,id); x.st='Cancelled'; toast('أُلغي '+id+'.'); }
-    else if(name==='issueFromReq'){ var rq=find(KMR,id), items=[];
-      rq.lines.forEach(function(l){var left=r2(l.rq-l.iq);fefoRows(l.p,'w1').forEach(function(s){if(left<=0)return;var t=Math.min(s.q,left);items.push({p:l.p,bt:s.b,q:r2(t),ov:false});left=r2(left-t);});});
-      var nid=nextNo('KIS'); KIS.unshift({id:nid,w:'w1',k:rq.k,req:rq.id,st:'Draft',by:'e4',items:items});
-      mod='inv'; view='kissues'; openD='kis:'+nid; drawerTab='info'; toast('أُنشئت مسودة '+nid+' بتخصيص FEFO.'); render(); return; }
+    else if(name==='issueFromReq'){ var rq=find(KMR,id), items=[], ws2=issueWhs(rq), iw=($('#isw')&&ws2.some(function(w){return w.id===$('#isw').value;})&&$('#isw').value)||bestIssueWh(rq);
+      if(isKS(iw)&&!canStoreOp(sideOf(),iw)){toast(storeDenied(sideOf(),iw));return;}
+      rq.lines.forEach(function(l){var left=r2(l.rq-l.iq-draftIssued(rq,l.p));fefoRows(l.p,iw).forEach(function(s){if(left<=0)return;var t=Math.min(s.q,left);items.push({p:l.p,bt:s.b,q:r2(t),ov:false});left=r2(left-t);});});
+      if(!items.length){toast('لا رصيد في '+wN(iw)+' لما تبقّى من هذا الطلب — اختر مخزنًا آخر.');return;}
+      var nid=nextNo('KIS'); KIS.unshift({id:nid,w:iw,k:rq.k,req:rq.id,st:'Draft',by:curP.emp||'e4',items:items});
+      var cover=rq.lines.every(function(l){var got=items.filter(function(it){return it.p===l.p;}).reduce(function(a,it){return a+it.q;},0);return l.iq+got+draftIssued(rq,l.p,nid)>=l.rq-1e-9;});
+      if(mod!=='kit'){mod='inv'; view='kissues';} openD='kis:'+nid; drawerTab='info'; toast('أُنشئت مسودة '+nid+' من '+wN(iw)+' بتخصيص الأقدم انتهاءً أولًا'+(cover?'.':' — لا يغطي كل الطلب؛ أنشئ إذنًا ثانيًا من مخزن آخر للمتبقي.')); render(); return; }
     else if(name==='reqReject'){ if(!reasonVal()){toast('سبب الرفض مطلوب.');return;} x=find(KMR,id); x.st='Rejected'; x.reason=reasonVal(); openD=null; toast('رُفض '+id+'.'); }
-    else if(name==='kisConfirm'){ x=find(KIS,id);
+    else if(name==='kisConfirm'){ x=find(KIS,id); if(isKS(x.w)&&!canStoreOp(sideOf(),x.w)){toast(storeDenied(sideOf(),x.w));return;}
       for(i=0;i<x.items.length;i++){if(stockAt(x.items[i].bt,x.w)<x.items[i].q){toast('رصيد الدفعة غير كافٍ.');return;}}
       x.items.forEach(function(it){takeStock(it.bt,x.w,it.q);}); x.st='Confirmed';
       if(x.req){var r=find(KMR,x.req);x.items.forEach(function(it){r.lines.forEach(function(l){if(l.p===it.p)l.iq=r2(l.iq+it.q);});});kmrStatus(r);}
@@ -2061,6 +2410,8 @@
     else if(name==='noop'){ toast('نموذج توضيحي.'); return; }
     else if(name==='krtCancel'){ find(KRT,id).st='Cancelled'; toast('أُلغي '+id+'.'); }
     else if(name==='poProduce'){ x=find(KPO,id); var m=find(MEALS,x.m);
+      if(x.st==='AwaitingPurchase'){toast('بانتظار الشراء — استلم أمر الشراء ثم أرسل طلب المواد أولًا.');return;}
+      if(x.st==='AwaitingMaterials'||x.st==='MaterialsRejected'){toast('Production.MaterialsNotReceived: لم يُستلم طلب المواد بالكامل بعد.');return;}
       var shortP=x.lines.filter(function(l){return kAvail(x.k,l[0])<l[2];});
       if(shortP.length){toast('InsufficientStock: '+shortP.map(function(l){return PR[l[0]].n;}).join('، ')+' — لم يُخصم شيء.');return;}
       var cost=0,vq=0,uq=0;
@@ -2069,11 +2420,110 @@
           .forEach(function(r){if(need<=0)return;var t=Math.min(r.q,need);r.q=r2(r.q-t);need=r2(need-t);var uv=B(r.b).uv;if(uv!=null){cost+=t*uv;vq+=t;}else uq+=t;});});
       x.st='Produced'; x.pd=TODAY; x.cost=r2(cost); x.vq=r2(vq); x.uq=r2(uq);
       var made=scale(m,x.s)*m.yield, hh=13+m.shelf, ub=TODAY+' '+(hh<24?(hh<10?'0':'')+hh+':20':'23:59');
-      MB.unshift({id:'mb'+x.id.slice(-3),k:x.k,m:x.m,po:x.id,at:NOW,use:ub,made:made,rem:made,uc:vq>0?r2(cost/made):null,pv:uq>0});
-      toast('نُفّذ '+id+' — '+scale(m,x.s)*m.yield+' حصة.'); }
+      MB.unshift({id:'mb'+x.id.slice(-3),k:x.k,m:x.m,sp:x.sp||null,po:x.id,at:NOW,use:ub,made:made,rem:made,uc:vq>0?r2(cost/made):null,pv:uq>0});
+      var plx=x.plan?KPL.filter(function(z){return z.lines.some(function(l){return l.id===x.plan;});})[0]:null, closed='';
+      if(plx&&plx.st==='Approved'&&plx.lines.every(function(l){var os=KPO.filter(function(o){return o.plan===l.id&&o.st!=='Cancelled';});return os.length&&os.every(function(o){return o.st==='Produced';});})){plx.st='Closed';closed=' — أُغلقت الخطة '+plx.id+' آليًا.';}
+      toast('نُفّذ '+id+' — '+scale(m,x.s)*m.yield+' حصة انتقلت إلى الوجبات الجاهزة.'+closed); }
+    else if(name==='guideScen'){ gScen=id; setPersona('kmgr'); mod='kit'; view='kdash'; openD=null; }
+    else if(name==='mguideGo'){ mGuideGo(id); return; }
+    else if(name==='kmfSet'){ SETTINGS.forEach(function(z){if(z.k==='KitchenStoreManagedFrom')z.v=id;}); toast('مخزن المطبخ يُدار الآن من '+KMFT[id]+' — الخادم يرفض العمليات من الوحدة الأخرى.'); }
+    else if(name==='ksCreate'){ var nw5='w'+(WHS.length+1); WHS.push({id:nw5,code:'WH-K'+(WHS.length+1),n:'مخزن '+kName(id),type:'Other',kit:id,addr:'',active:true,keepers:[]}); toast('أُنشئ «مخزن '+kName(id)+'» — طلبات هذا المطبخ تُصرف منه من الآن.'); }
+    else if(name==='ksRcv'){ if(!canStoreOp(sideOf(),id)){toast(storeDenied(sideOf(),id));return;} var nr5=nextNo('RCV'); RCVS.unshift({id:nr5,s:'s2',w:id,ck:'ck1',d:TODAY,ref:'',st:'Draft',by:curP.emp,notes:'استلام مباشر في مخزن المطبخ',items:[{p:'p8',q:10,bn:'SM-'+nr5.slice(-3),exp:addDays(TODAY,365),uv:null,notes:''}]}); openD='rcv:'+nr5; drawerTab='info'; toast('أُنشئت مسودة '+nr5+' في '+wN(id)+' — أكّدها.'); renderDrawer(); return; }
+    else if(name==='ksAdj'){ if(!canStoreOp(sideOf(),id)){toast(storeDenied(sideOf(),id));return;} var na5=nextNo('ADJ'), rs5=STOCK.filter(function(s){return s.w===id&&s.q>0;}).slice(0,2); ADJS.unshift({id:na5,w:id,d:TODAY,st:'Draft',reason:'PhysicalCountDifference',txt:'جرد مخزن المطبخ',by:curP.emp,items:rs5.map(function(s){return {p:B(s.b).p,bt:s.b,sys:s.q,cnt:r2(s.q-1)};})}); openD='adj:'+na5; drawerTab='info'; toast('أُنشئت مسودة تسوية '+na5+'.'); renderDrawer(); return; }
+    else if(name==='ksPo'){ if(!canPoManage(id)){toast(storeDenied(sideOf(),id)||'لا صلاحية.');return;} var lw=MINS.filter(function(m){return m.w===id&&stockOf(m.p,id)<m.q;}), po5=newPO(id,find(WHS,id).kit,'Manual',lw.length?lw.map(function(m){return {p:m.p,q:r2(m.q-stockOf(m.p,id))};}):[{p:'p8',q:5}]); openD='pur:'+po5.id; drawerTab='info'; toast('أُنشئ أمر الشراء '+po5.id+' (مسودة).'); renderDrawer(); return; }
+    else if(name==='poSend'){ x=find(POS,id); var ps5=($('#posup')||{}).value; if(!ps5){toast('اختر المورد قبل الإرسال.');return;} x.s=ps5; x.st='Sent'; toast('أُرسل '+id+' إلى '+sN(ps5)+'.'); }
+    else if(name==='poReceive'){ x=find(POS,id); if(!canPoManage(x.w)){toast(storeDenied(sideOf(),x.w)||'لا صلاحية.');return;}
+      var got=x.lines.map(function(l,j){var v=+(($('#prq'+j)||{}).value);return isNaN(v)?0:Math.max(0,v);});
+      if(!got.some(function(v){return v>0;})){toast('أدخل كمية مستلمة واحدة على الأقل.');return;}
+      for(i=0;i<x.lines.length;i++){if(got[i]%1&&!find(UNITS,PR[x.lines[i].p].u).frac){toast('هذه الوحدة لا تسمح بالكسور.');return;}}
+      var rc5=nextNo('RCV'), its5=[];
+      x.lines.forEach(function(l,j){if(got[j]<=0)return; var pr=PR[l.p], bid='bt'+(BATCHES.length+1), bn=pr.bt?('PO'+x.id.slice(-3)+'-'+(j+1)):'—', ex=pr.shelf?addDays(TODAY,pr.shelf):null;
+        BATCHES.push({id:bid,p:l.p,no:bn,exp:ex,s:x.s,uv:null}); addStock(bid,x.w,got[j]); l.rq=r2(l.rq+got[j]); its5.push({p:l.p,q:got[j],bn:pr.bt?bn:null,exp:ex,uv:null,notes:''});});
+      RCVS.unshift({id:rc5,s:x.s,w:x.w,ck:'ck1',d:TODAY,ref:x.id,st:'Confirmed',by:curP.emp||'e4',notes:'استلام أمر الشراء '+x.id,items:its5,po:x.id});
+      x.st=x.lines.every(function(l){return l.rq>=l.q-1e-9;})?'Received':'PartiallyReceived';
+      var wt5=KPO.filter(function(o){return o.pur===x.id&&o.st==='AwaitingPurchase';});
+      toast('استُلم '+rc5+' في '+wN(x.w)+' — أمر الشراء «'+ST[x.st][1]+'».'+(wt5.length&&x.st==='Received'?' أرسل طلب المواد من '+wt5[0].id+'.':'')); }
+    else if(name==='poPrint'){ window.print(); return; }
+    else if(name==='poCancel2'){ if(!reasonVal()){toast('سبب الإلغاء مطلوب.');return;} x=find(POS,id); if(x.lines.some(function(l){return l.rq>0;})){toast('لا يُلغى أمر شراء له استلامات.');return;} x.st='Cancelled'; x.cancel=reasonVal(); toast('أُلغي '+id+'.'); }
+    else if(name==='gotoPo'){ openD='pur:'+id; drawerTab='info'; mod='kit'; view='kpos'; }
+    else if(name==='gotoKpo'){ mod='kit'; view='kpo'; openD='kpo:'+id; drawerTab='info'; }
+    else if(name==='gotoKitchens'){ mod='kit'; view='kitchens'; openD=null; }
+    else if(name==='newMealReq'){ openD='mreq:x'; drawerTab='info'; renderDrawer(); return; }
+    else if(name==='mealPick'){ lastChk=null; openD='meal:'+$('#mrq').value; drawerTab='prod'; renderDrawer(); return; }
+    else if(name==='mealCheck'){ var m6=find(MEALS,id), s6=+$('#mps').value; if(!(s6>0)||s6%1){toast('عدد الحصص عدد صحيح موجب.');return;}
+      lastChk=mealCheck(m6,curK,s6); lastChk.d=$('#mpd').value||TODAY; lastChk.sp=$('#mpsp').value||null; toast(CHK[lastChk.status][1]); renderDrawer(); return; }
+    else if(name==='mealRequest'){ var mq=find(MEALS,id); if(!lastChk||lastChk.m!==id){toast('افحص التوفر أولًا.');return;}
+      var s4=lastChk.s, d4=lastChk.d, sp4=lastChk.sp, c4=mealCheck(mq,curK,s4);
+      var pid=nextNo('KPL'), lid='q'+pid.slice(-3); KPL.unshift({id:pid,k:curK,date:d4,st:'Approved',origin:'QuickRequest',lines:[{id:lid,m:id,s:s4}]});
+      var ko=nextNo('KPO'), o4={id:ko,k:curK,m:id,sp:sp4||null,s:s4,st:'Ready',pd:null,plan:lid,req:null,pur:null}, msg;
+      if(c4.status==='RequestNeeded'){var r4=nextNo('KMR');KMR.unshift({id:r4,k:curK,need:d4,st:'Submitted',plan:pid,lines:c4.lines.filter(function(l){return l.toR>0;}).map(function(l,j){return {id:'m'+j+r4,p:l.p,rq:l.toR,iq:0};})});o4.st='AwaitingMaterials';o4.req=r4;msg='أُرسل طلب المواد '+r4+'؛ الأمر «بانتظار المواد».';}
+      else if(c4.status==='PurchaseNeeded'){var st4=kStores(curK)[0], po4=newPO(st4?st4.id:'w1',curK,'KitchenMealCheck',c4.lines.filter(function(l){return l.miss>0;}).map(function(l){return {p:l.p,q:l.miss};}),{meal:id,sv:s4,kpo:ko});o4.st='AwaitingPurchase';o4.pur=po4.id;msg='أُنشئ أمر الشراء '+po4.id+' بالنواقص؛ الأمر «بانتظار الشراء».';}
+      else msg='كل المكوّنات في المطبخ — الأمر «جاهز للإنتاج».';
+      KPO.unshift(o4); lastChk=null; gScen='meal'; gMeal=ko; mod='kit'; view='kpo'; openD='kpo:'+ko; drawerTab='info'; toast('أُنشئ '+ko+' (طلب سريع '+pid+') — '+msg); render(); return; }
+    else if(name==='poRequestMaterials'){ x=find(KPO,id); var sib=KPO.filter(function(o){return x.pur&&o.pur===x.pur&&o.st==='AwaitingPurchase';}); if(!sib.length)sib=[x];
+      var need5={}; sib.forEach(function(o){var mm=find(MEALS,o.m),sc=scale(mm,o.s);mm.ing.forEach(function(g){need5[g[0]]=(need5[g[0]]||0)+sc*g[1];});});
+      var tr5=inTransit(x.k), ls5=Object.keys(need5).map(function(p){var toR=r2(Math.max(0,need5[p]-kAvail(x.k,p)-(tr5[p]||0)));return {p:p,toR:toR,miss:r2(Math.max(0,toR-storeAvail(x.k,p)))};});
+      if(ls5.some(function(l){return l.miss>0;})){toast('ما زالت مكوّنات ناقصة: '+ls5.filter(function(l){return l.miss>0;}).map(function(l){return PR[l.p].n+' '+l.miss+' '+uS(l.p);}).join('، '));return;}
+      if(!ls5.some(function(l){return l.toR>0;})){sib.forEach(function(o){o.st='Ready';});toast('المطبخ يغطي المكوّنات — «جاهز للإنتاج».');}
+      else {var pl5=KPL.filter(function(z){return z.lines.some(function(l){return l.id===x.plan;});})[0], r5=nextNo('KMR');KMR.unshift({id:r5,k:x.k,need:pl5?pl5.date:TODAY,st:'Submitted',plan:pl5?pl5.id:null,lines:ls5.filter(function(l){return l.toR>0;}).map(function(l,j){return {id:'p'+j+r5,p:l.p,rq:l.toR,iq:0};})});sib.forEach(function(o){o.st='AwaitingMaterials';o.req=r5;});toast('أُرسل طلب المواد '+r5+' — '+sib.length+' أمر «بانتظار المواد».');} }
+    else if(name==='guideGo'){ guideGo(id); return; }
+    else if(name==='guideReset'){ location.reload(); return; }
+    else if(name==='guideHome'){ setPersona('kmgr'); mod='kit'; view='kdash'; openD=null; }
+    else if(name==='guideNewPlan'){ setPersona('kmgr'); var gp=nextNo('KPL'); KPL.unshift({id:gp,k:curK,date:TODAY,st:'Draft',lines:[]}); gPlan=gp; mod='kit'; view='kplan'; openD='kpl:'+gp; drawerTab='info'; toast('أُنشئت '+gp+' — أضف الوجبات ثم اعتمدها.'); }
+    else if(name==='gotoReq'){ var dk2=KIS.filter(function(s){return s.req===id&&s.st==='Draft';})[0];
+      if(issuerSide(find(KMR,id).k)==='kit'){ setPersona('kmgr'); mod='kit'; view='kstore'; openD=dk2?'kis:'+dk2.id:'kmr:'+id; }
+      else { setPersona('store'); mod='inv'; view=dk2?'kissues':'kreqs'; openD=dk2?'kis:'+dk2.id:'oreq:'+id; } drawerTab='info'; }
+    else if(name==='gotoKdl'){ setPersona('kmgr'); mod='kit'; view='kdl'; openD='kdl:'+id; drawerTab='info'; }
+    else if(name==='gotoMb'){ mod='kit'; view='kmb'; openD='mb:'+id; drawerTab='info'; }
+    else if(name==='kpoCreate'){ var nkm=$('#nkm').value, nks=+$('#nks').value; if(!(nks>0)||nks%1){toast('الحصص عدد صحيح موجب.');return;}
+      var nko=nextNo('KPO'); KPO.unshift({id:nko,k:curK,m:nkm,sp:find(MEALS,nkm).sp||null,s:nks,st:'Draft',pd:null,plan:null}); openD='kpo:'+nko; toast('أُنشئ '+nko+' يدويًا.'); }
+    else if(name==='kplDateSave'){ x=find(KPL,id); var nd2=$('#pldate').value; if(!nd2){toast('التاريخ مطلوب.');return;} x.date=nd2; toast('حُفظ تاريخ الخطة.'); }
+    else if(name==='mealCreate'){ var mn=($('#mn').value||'').trim(), my=+$('#my').value, msh=+$('#msh').value; if(!mn){toast('الاسم مطلوب.');return;} if(!(my>0)||my%1||!(msh>0)||msh%1){toast('حصص الدفعة والصلاحية أعداد صحيحة موجبة.');return;}
+      var mid='m'+(MEALS.length+1)+Date.now()%1000; MEALS.push({id:mid,code:'MEAL_'+String(MEALS.length+1).padStart(4,'0'),n:mn,sp:($('#msp')&&$('#msp').value)||null,yield:my,shelf:msh,active:true,ing:[]}); openD='meal:'+mid; toast('أُنشئت الوجبة — أضف المكوّنات.'); }
+    else if(name==='ingAdd'){ x=find(MEALS,id); var ip=$('#ingp').value, iq=+$('#ingq').value; if(!ip){toast('لا صنف متاح.');return;} if(!(iq>0)){toast('الكمية يجب أن تكون أكبر من صفر.');return;}
+      if(!find(UNITS,PR[ip].u).frac&&iq%1){toast('هذه الوحدة لا تسمح بالكسور.');return;} x.ing.push([ip,iq]); toast('أُضيف المكوّن.'); }
+    else if(name==='ingRemove'){ var ir=id.split('|'); x=find(MEALS,ir[0]); x.ing=x.ing.filter(function(g){return g[0]!==ir[1];}); toast('حُذف المكوّن.'); }
+    else if(name==='mealSave'){ x=find(MEALS,id); var ey=+$('#mey').value, es=+$('#mes').value; if(!(ey>0)||ey%1||!(es>0)||es%1){toast('أعداد صحيحة موجبة.');return;} x.yield=ey; x.shelf=es; if($('#mesp'))x.sp=$('#mesp').value||null; toast('حُفظت الوجبة.'); }
+    else if(name==='mealToggle'){ x=find(MEALS,id); x.active=!x.active; toast(x.active?'فُعّلت الوجبة.':'عُطّلت الوجبة — لا تُخطط ولا تُنتج، ويمكن صرف ما طُبخ منها.'); }
+    else if(name==='kitCreate'){ var kn=($('#kn').value||'').trim(); if(!kn){toast('الاسم مطلوب.');return;} var kid='k'+(KITCHENS.length+1); KITCHENS.push({id:kid,n:kn,loc:$('#kl').value,active:true,staff:[]}); openD='kit:'+kid; toast('أُنشئ المطبخ — أسند الطاقم.'); }
+    else if(name==='kitAssign'){ x=find(KITCHENS,id); var ke=$('#kse')&&$('#kse').value; if(!ke){toast('لا موظفون متاحون.');return;} x.staff.push([ke,TODAY]); toast('أُسند '+eN(ke)+' — قد يستغرق ظهور النطاق حتى 15 دقيقة.'); }
+    else if(name==='kitRemove'){ var kr=id.split('|'); x=find(KITCHENS,kr[0]); x.staff=x.staff.filter(function(s){return s[0]!==kr[1];}); toast('أُزيل من الطاقم.'); }
+    else if(name==='kitToggle'){ x=find(KITCHENS,id); x.active=!x.active; toast(x.active?'فُعّل المطبخ.':'عُطّل المطبخ.'); }
+    else if(name==='newKpo'){ openD='kponew:x'; drawerTab='info'; renderDrawer(); return; }
+    else if(name==='newMeal'){ openD='mealnew:x'; drawerTab='info'; renderDrawer(); return; }
+    else if(name==='newKitchen'){ openD='kitnew:x'; drawerTab='info'; renderDrawer(); return; }
+    else if(name==='newKmw'){ var nw=nextNo('KMW'); KMW.unshift({id:nw,k:curK,reason:'Expired',st:'Draft',lines:[]}); openD='kmw:'+nw; drawerTab='info'; toast('أُنشئت مسودة '+nw+' — أضف البنود من مخزون المطبخ.'); }
+    else if(name==='newKrt'){ var nt=nextNo('KRT'); KRT.unshift({id:nt,k:curK,st:'Draft',lines:[]}); openD='krt:'+nt; drawerTab='info'; toast('أُنشئت مسودة '+nt+' — أضف البنود؛ تعود لمخزن مصدر الدفعة.'); }
+    else if(name==='kLineAdd'){ var kl=id.split('|'), doc=find(kl[0]==='kmw'?KMW:KRT,kl[1]), r=KST[+$('#klr').value], lq2=+$('#klq').value;
+      if(!r){toast('لا رصيد في المطبخ.');return;} if(!(lq2>0)){toast('الكمية يجب أن تكون أكبر من صفر.');return;} if(lq2>r.q){toast('الكمية أكبر من رصيد الدفعة في المطبخ.');return;}
+      if(!find(UNITS,PR[r.p].u).frac&&lq2%1){toast('هذه الوحدة لا تسمح بالكسور.');return;}
+      if(kl[0]==='kmw'&&$('#kwr'))doc.reason=$('#kwr').value; doc.lines.push({p:r.p,b:r.b,w:r.w,q:lq2}); toast('أُضيف البند.'); }
+    else if(name==='kLineRemove'){ var kr2=id.split('|'), doc2=find(kr2[0]==='kmw'?KMW:KRT,kr2[1]); doc2.lines.splice(+kr2[2],1); toast('حُذف البند.'); }
+    else if(name==='mbDistribute'){ x=find(MB,id); var nd3=nextNo('KMD'); KMD.unshift({id:nd3,k:x.k,d:TODAY,mode:'Beneficiaries',note:'',st:'Draft',lines:[],defMeal:x.m,gTag:MB.some(function(b){return b.id===x.id&&gOrders(find(KPL,gPlan)).some(function(o){return o.id===b.po;});})?gPlan:null}); mod='kit'; view='kmd'; openD='kmd:'+nd3; drawerTab='info'; toast('أُنشئ '+nd3+' — اختر المستفيد والحصص ثم أكّد (FEFO من الدفعات الجاهزة).'); }
+    else if(name==='kpoFromPlan'){ openD='rel:x'; drawerTab='info'; renderDrawer(); return; }
+    else if(name==='planRelease'){ x=find(KPL,id);
+      if(!x.lines.length){toast('أضف وجبة واحدة على الأقل.');return;}
+      if(x.lines.some(function(l){return !find(MEALS,l.m).active;})){toast('Production.MealInactive: وجبة غير نشطة في الخطة.');return;}
+      if(x.st==='Draft')x.st='Approved';
+      var todo2=x.lines.filter(function(l){return !KPO.some(function(o){return o.plan===l.id&&o.st!=='Cancelled';});});
+      if(!todo2.length){toast('Plan.NothingToGenerate: لكل سطر أمر إنتاج قائم.');return;}
+      var live2=KMR.filter(function(r){return r.plan===x.id&&['Draft','Submitted','PartiallyIssued'].indexOf(r.st)>=0;})[0], rid=null;
+      if(live2){ if(live2.st==='Draft')live2.st='Submitted'; rid=live2.id; }
+      else { var tr2=inTransit(x.k), sh2=planReq(x).map(function(r){return {p:r.p,q:r2(r.short-(tr2[r.p]||0))};}).filter(function(r){return r.q>0;});
+        var miss2=sh2.map(function(l){return {p:l.p,q:r2(l.q-storeAvail(x.k,l.p))};}).filter(function(l){return l.q>0;}), pur2=null;
+        if(miss2.length){ pur2=newPO(kStores(x.k).length?kStores(x.k)[0].id:'w1',x.k,'KitchenPlanRelease',miss2,{plan:x.id}); }
+        else if(sh2.length){ rid=nextNo('KMR'); KMR.unshift({id:rid,k:x.k,need:x.date,st:'Submitted',plan:x.id,lines:sh2.map(function(l,j){return {id:'r'+j+rid,p:l.p,rq:l.q,iq:0};})}); } }
+      todo2.forEach(function(l){var kn2=nextNo('KPO');KPO.unshift({id:kn2,k:x.k,m:l.m,sp:find(MEALS,l.m).sp||null,s:l.s,st:pur2?'AwaitingPurchase':rid?'AwaitingMaterials':'Ready',pd:null,plan:l.id,req:rid,pur:pur2?pur2.id:null});if(pur2&&!pur2.kpo)pur2.kpo=kn2;});
+      if(pur2){ openD=null; mod='kit'; view='kpo'; gPlan=x.id; toast('حُوِّلت '+x.id+' — مكوّنات ناقصة في مخزن المطبخ: أُنشئ أمر الشراء '+pur2.id+' والأوامر «بانتظار الشراء».'); render(); return; }
+      openD=null; mod='kit'; view='kpo'; gPlan=x.id;
+      toast('حُوِّلت '+x.id+' إلى '+todo2.length+' أمر إنتاج — '+(rid?'أُرسل طلب المواد '+rid+' إلى المخزن؛ الأوامر بانتظار المواد.':'لا عجز؛ الأوامر جاهزة للإنتاج.')); }
+    else if(name==='poReRequest'){ x=find(KPO,id); var pl2=KPL.filter(function(z){return z.lines.some(function(l){return l.id===x.plan;});})[0];
+      var sib=KPO.filter(function(o){return o.req===x.req&&o.st==='MaterialsRejected';}), tr3=inTransit(x.k), sh3=planReq(pl2).map(function(r){return {p:r.p,q:r2(r.short-(tr3[r.p]||0))};}).filter(function(r){return r.q>0;});
+      if(!sh3.length){sib.forEach(function(o){o.st='Ready';o.req=null;});toast('لم يعد هناك عجز — الأوامر جاهزة للإنتاج.');}
+      else {var nr2=nextNo('KMR');KMR.unshift({id:nr2,k:x.k,need:pl2.date,st:'Submitted',plan:pl2.id,lines:sh3.map(function(l,j){return {id:'rr'+j+nr2,p:l.p,rq:l.q,iq:0};})});sib.forEach(function(o){o.st='AwaitingMaterials';o.req=nr2;});toast('أُرسل طلب مواد جديد '+nr2+' — '+sib.length+' أمر بانتظار المواد.');} }
     else if(name==='poCancel'){ find(KPO,id).st='Cancelled'; toast('أُلغي '+id+'.'); }
-    else if(name==='newKpo'){ var np=nextNo('KPO'); KPO.unshift({id:np,k:curK,m:'m3',s:60,st:'Draft',pd:null,plan:null}); openD='kpo:'+np; toast('أُنشئ '+np+' (شوربة عدس × 60 حصة).'); }
     else { toast('نموذج الإنشاء: POST على نفس المسار ثم إضافة البنود في المسودة.'); return; }
+    var rdy=kpoSync(); if(rdy.length){var rs=rdy.filter(function(i){return find(KPO,i).st==='Ready';});setTimeout(function(){toast(rs.length?'أصبحت '+rs.join('، ')+' «جاهز للإنتاج».':'رُفض طلب المواد — '+rdy.join('، ')+' «المواد مرفوضة».');},1200);}
     render();
   }
   function persona(){return mod==='kit'?'e5':'e4';}
@@ -2091,7 +2541,7 @@
         +'<button class="btn btn-ghost btn-icon" id="dclose" style="margin-inline-start:auto" aria-label="إغلاق">'+ic('x',18)+'</button></div>'
         +(D.tabs?'<div class="tabs">'+D.tabs.map(function(t){return tab(t[0],t[1]);}).join('')+'</div>':'')
         +'<div class="drawer-body">'+D.body+'</div></aside></div>';
-      return;
+      devMark(host); return;
     }
     var e=byId(openEmp), mine=reqs.filter(function(r){return r.emp===e.id;}), body='';
 
@@ -2102,7 +2552,8 @@
         +'<dt>المسمى الوظيفي</dt><dd>'+esc(TITLES[e.title])+'</dd>'
         +'<dt>نوع التعاقد</dt><dd>'+esc(CONTRACTS[e.contract])+'</dd>'
         +'<dt>تاريخ التعيين</dt><dd>'+fmt(e.hire)+'</dd>'
-        +'<dt>الحالة</dt><dd>'+empStatus(e.status)+'</dd></dl>';
+        +'<dt>الحالة</dt><dd>'+empStatus(e.status)+'</dd>'
+        +'<dt>المطابخ</dt><dd>'+(KITCHENS.filter(function(k){return k.staff.some(function(s){return s[0]===e.id;});}).map(function(k){return esc(k.n);}).join('، ')||'<span class="faint">—</span>')+'</dd></dl>';
     } else if(drawerTab==='access'){
       body='<div class="statgrid" style="margin-bottom:var(--s5)">'
         +'<div class="b"><div class="l">صلاحية الدخول</div><div style="margin-top:6px">'
@@ -2163,6 +2614,9 @@
   function tab(id,l){return '<button data-tab="'+id+'" aria-selected="'+(drawerTab===id?'true':'false')+'">'+l+'</button>';}
 
   /* ═══════ render ═══════ */
+  /* Arabic-only UI: developer annotations (endpoints, contract names) are marked and hidden unless «ملاحظات المطوّر» is on */
+  var DEVRX=/(\/api\/|\/\{|\b(GET|POST|PUT|DELETE)\b|[A-Za-z]+\.[A-Z][A-Za-z]+|[a-z]+[A-Z][A-Za-z]+|\b[A-Z][a-z]+[A-Z]\w*|\b[a-z]+-[a-z]+\b)/;
+  function devMark(root){ if(!root) return; root.querySelectorAll('p.faint,.hint,p.note-dev').forEach(function(e){ if(DEVRX.test(e.textContent)) e.classList.add('devnote'); }); }
   function render(){
     renderNav();
     var c=$('#content');
@@ -2176,8 +2630,9 @@
     else c.innerHTML=({invdash:vInvDash,rcv:vRcv,dsts:vDsts,trfs:vTrfs,adjs:vAdjs,rets:vRets,kreqs:vKReqs,kissues:vKIssues,krr:vKrr,
       stock:vStock,batches:vBatches,tx:vTx,reports:vReports,products:vProducts,catsunits:vCatsUnits,whs:vWhs,cks:vCks,invset:vInvSettings,
       sups:vSups,catalog:vCatalog,bens:vBens,needs:vNeeds,blookups:vBLookups,
-      kdash:vKDash,kmr:vKmr,kdl:vKdl,kstock:vKStock,kmw:vKmw,krt:vKrt,meals:vMeals,kplan:vKPlan,kpo:vKpo,kmb:vKmb,kmd:vKmd,kmx:vKmx,krep:vKRep,kitchens:vKitchens}[view]||vDash)();
-    renderDrawer();
+      kdash:vKDash,kmr:vKmr,kdl:vKdl,kstock:vKStock,kmw:vKmw,krt:vKrt,meals:vMeals,kplan:vKPlan,kpo:vKpo,kmb:vKmb,kmd:vKmd,kmx:vKmx,krep:vKRep,kitchens:vKitchens,kstore:function(){return vKStoreCtx('kit');},ikstore:function(){return vKStoreCtx('inv');},kpos:function(){return vKPosCtx('kit');},ipos:function(){return vKPosCtx('inv');},kstaff:vKStaff,hrkstaff:vKStaff}[view]||vDash)();
+    if((mod==='kit'||mod==='inv')&&view!=='kdash'&&view!=='kpo') c.insertAdjacentHTML('beforeend',kFloat());
+    renderDrawer(); devMark($('#content'));
   }
 
   /* ═══════ events ═══════ */
@@ -2189,6 +2644,7 @@
     if(t.closest('#collapse')){
       var app=$('#app'); app.setAttribute('data-collapsed', app.getAttribute('data-collapsed')==='1'?'0':'1'); return;
     }
+    if(t.closest('#devt')){ document.body.classList.toggle('dev'); render(); return; }
     if(t.closest('#theme')){
       var cur=document.documentElement.getAttribute('data-theme');
       document.documentElement.setAttribute('data-theme', cur==='dark'?'light':'dark'); return;
@@ -2265,13 +2721,14 @@
       if(!modVisible(curMod())) mod=MODS.filter(modVisible)[0].id;
       var M=curMod(), ok=false; M.nav.forEach(function(g){g.items.forEach(function(n){if(n.id===view&&navVisible(n))ok=true;});}); if(!ok) view=firstView(M);
       if(curP.k&&curP.k.indexOf(curK)<0) curK=curP.k[0]; if(curP.wh&&(curW==='all'||curP.wh.indexOf(curW)<0)) curW=curP.wh[0];
-      openD=null; openEmp=null; toast('الواجهة الآن بصلاحيات '+curP.role+' — القائمة والأزرار تُفلتر بالصلاحية.'); render(); }
+      openD=null; openEmp=null; toast('الواجهة الآن بصلاحيات '+ROLEAR[curP.role]+' — القائمة والأزرار تُفلتر بالصلاحية.'); render(); }
     if(id==='wscope'){ curW=ev.target.value; openD=null; render(); }
     if(id==='beninact'){ benInactive=ev.target.checked; render(); }
     if(id==='kmball'){ kmbAll=ev.target.checked; render(); }
+    if(id==='gplan'){ gPlan=ev.target.value; render(); }
     if(ev.target.hasAttribute&&ev.target.hasAttribute('data-setting')){ var sk=ev.target.getAttribute('data-setting');
       for(var si=0;si<SETTINGS.length;si++){ if(SETTINGS[si].k===sk) SETTINGS[si].v=ev.target.value; }
-      toast('PUT /api/inventory/settings/'+sk+' = '+ev.target.value); }
+      toast('حُفظ الإعداد: '+((SETAR[sk]||[sk])[0])+'.'); if(sk==='KitchenStoreManagedFrom') render(); }
   });
   document.addEventListener('keydown',function(ev){
     if(ev.key==='Escape'&&(openEmp||openD)){ openEmp=null; openD=null; renderDrawer(); return; }
@@ -2284,5 +2741,6 @@
   });
 
   render();
+  window.__ams=function(e){return eval(e);}; /* test hook for the prototype walkthrough scripts */
 })();
 </script>

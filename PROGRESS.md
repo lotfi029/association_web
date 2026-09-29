@@ -4047,3 +4047,49 @@ Fixture `MUN8SVT9`.
 
 - A totals-for-all-pages endpoint for the sponsorship list tiles (API; the tiles say what they sum).
 
+## W11 — Finance 4, reconciliation, reports and badges (web chain; prototype `frec`, `frep`)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W11. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Built by a subagent in parallel (files in the
+checkpoints above); this commit closes the session.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Clients | `data/finance/reconciliations-api.service.ts`, `finance-reports-api.service.ts` (+ models), `finance-badge-sources.ts`. |
+| Reconciliation | list (account, status); create {account, CashCount/BankStatement, asOfDate}; cash-count editor (denomination × count, live total vs system); bank statement (statement balance + cleared items from `candidates`, in-transit); submit {reason on a difference}, return-to-draft, approve, cancel {reason}; snapshot + live preview; `SnapshotChanged` banner with «إعادة إلى المسودة»; `OpenExists` → «فتح التسوية المفتوحة»; `ReasonRequired`; `InsufficientBalance`. |
+| Reports «التقارير المالية» | one Finance registry (`finance-report-registry.ts`), the 10 reports (fund statement, account statement, balances, cash movement, bank movement, income/expense, kitchen, sponsorships with `groupBy`, overdue aging, register), per-report filters, CSV via `?format=csv` only with `Reports.Export`. |
+| Badges | `fAppr` (approvals total), `fRev` (Draft + `needsReview`), `fOver` (overdue installments) registered in `app.config.ts`; `badge-invalidation.interceptor.ts` refreshes them after the transaction and sponsorship writes that change them. |
+| Contract inventory | `scripts/contract-inventory.mjs` now resolves a client's `${this.base}/…` and a registry-driven `/api/finance/reports/${path}`; **used 402, to build 0, not for web 4** (406 total, Finance 77). |
+
+### Proof — `e2e/cloud/w11.mjs` (92 steps, **0 failures**; re-run on the full tree)
+
+Own cash account **FAC_000090** (opening 500).
+1. **Accountant** creates cash count **REC_000025**: 200×2 + 50×1 = 450 → live difference −50.00; submit without a reason refused on screen (no request); with a reason, submitted. A second count on the account → 409 `OpenExists` → «فتح التسوية المفتوحة».
+2. **SnapshotChanged:** **INC_000057** (+20, in the period) approved after the submit → FinanceManager's approve → 409 «تغيّرت حركات الحساب منذ التقديم…» + banner → «إعادة إلى المسودة» (204, count kept) → re-submitted against 520 (−70).
+3. **FinanceManager** approves → **ADJ_000008** posted (70); **EXP_000213** dated in the reconciled period → 409 `Finance.PeriodReconciled` (then cancelled, never deleted).
+4. Bank statement **REC_000026**: statement balance with **INC_000058** unticked shows it in transit; ticked → difference 0.00 → approved («لا فرق»).
+5. Badges: FinanceManager's `fAppr` / `fRev` / `fOver` equal the API counts; the Accountant has no `fAppr` item and no `/approvals` call.
+6. All 10 reports open as the Accountant; each CSV downloads with a UTF-8 BOM, decodes as strict UTF-8 and contains Arabic.
+- Latin-word check: none. Zero 403 / 5xx / GUIDs. Sweeps 390/768/1440 ✅ (390 screenshots looked at). HR regression.
+
+### Gates
+
+- As W9 (whole tree): lint, production build, 17 tests clean. Contract inventory 402 / 0 / 4. Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Reports on one route:** the report and its filters live in the query string (`?r=…&…&page=`), no new routes.
+- **Statement-shaped replies:** each Finance report maps to metric tiles plus tables (plain `<table>`s scrolling in their own container), not a flat `ams-table` page.
+- **Report filters load only for the open report,** each behind its own read permission (accounts/categories lists else lookups; kitchens/seasons via finance lookups; sponsor via the supplier lookup; beneficiary via the finance lookup).
+- **Badge definitions:** `fRev` = `/transactions?status=Draft&needsReview=true` (the API has no system-generated filter); `fOver` = sum of `totals.overdueCount` over `/sponsorships?overdueOnly=true` (200 per page, ≤ 10 pages); `fAppr` = the `/approvals` total.
+- **Reconciliation list and the header fund:** no `fundId` parameter, so rows are filtered on screen (paging follows the server total).
+- **Denominations** from `Finance.CashDenominations` only with `Settings.View`; otherwise the server default merged with saved lines.
+- **No preparer/approver names** in the reconciliation drawer (the finance employee lookup isn't open to the Accountant) — times only.
+- **Submit** saves pending count / statement / cleared items first; a non-zero difference without a reason is refused on screen.
+- **Cancel asks for a reason** (optional in the API). **Kitchen report 404** reads «صندوق المطبخ خارج نطاقك.».
+- **Aging buckets and the sponsorship `groupBy` values** keep local Arabic labels in the registry.
+
+### Deferred to local
+
+- **API CSVs carry Latin words** (`FinanceReportCsv`: `Cash`/`Bank`, direction, register types/statuses, `True`/`False`) and `MM/dd/yyyy` dates — for the API's owner; the web downloads the server's file unchanged.

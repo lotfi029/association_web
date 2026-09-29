@@ -123,9 +123,21 @@ for (const file of endpointFiles) {
 const webFiles = walk(join(WEB, 'src'), (p) => p.endsWith('.ts') && !p.endsWith('.spec.ts'));
 const used = new Map(); // key -> [files]
 const usedAnyMethod = new Map();
+const dynamicTails = new Map(); // norm(prefix) -> files using `prefix/${x}` as a whole last segment
+const quoted = new Set(); // every quoted string in the web source (a registry's `path: 'fund-statement'`)
 for (const file of webFiles) {
-  const text = readFileSync(file, 'utf8');
+  let text = readFileSync(file, 'utf8');
+  // W11: `${this.base}/…` — a client's `readonly base = '/api/…'` substituted into its own template literals.
+  const bases = Object.fromEntries([...text.matchAll(/readonly\s+(\w+)\s*=\s*'(\/api\/[^']*)'/g)].map((b) => [b[1], b[2]]));
+  text = text.replace(/`\$\{this\.(\w+)\}/g, (all, name) => (bases[name] ? `\`${bases[name]}` : all));
+  for (const q of text.matchAll(/'([a-z][a-z0-9-]*)'/g)) quoted.add(q[1]);
   for (const m of text.matchAll(/(['`])(\/api\/[^'`]*)\1/g)) {
+    const tail = m[2].split('?')[0].match(/^(.*)\/\$\{\w+\}$/);
+    if (tail) {
+      const k = norm(tail[1]);
+      if (!dynamicTails.has(k)) dynamicTails.set(k, new Set());
+      dynamicTails.get(k).add(relative(WEB, file).replaceAll('\\', '/'));
+    }
     const before = text.slice(Math.max(0, m.index - 400), m.index);
     const calls = [...before.matchAll(/\.(get|post|put|delete|patch)\s*(?:<[^();]*>)?\s*\(\s*$|method:\s*'(GET|POST|PUT|DELETE|PATCH)'/gi)];
     const last = calls.at(-1);
@@ -144,6 +156,10 @@ const isUsed = (r) => {
   if (used.has(r.key)) return [...used.get(r.key)];
   if (usedAnyMethod.has(n)) return [...usedAnyMethod.get(n)];
   // a literal ending in a parameter, e.g. `/api/x/${id}` matches `/api/x/{id}` (done by norm) — also `${base}/y`
+  // W11: `/api/finance/reports/${path}` with the segment named in a registry (`path: 'fund-statement'`) — the route's
+  // literal last segment is used when the prefix is called with a variable tail and the segment is a quoted string.
+  const last = r.path.match(/^(.*)\/([a-z][a-z0-9-]*)$/);
+  if (last && dynamicTails.has(norm(last[1])) && quoted.has(last[2])) return [...dynamicTails.get(norm(last[1]))];
   return null;
 };
 

@@ -5,7 +5,7 @@
   [(activeTabId)]="activeTabId"
   (closed)="onClose()"
 >
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.error()) {
     <div class="drawer-error">تعذّر تحميل بيانات الموظف.</div>
@@ -150,7 +150,7 @@
                change them. -->
           <div class="roles-section">
             <h3>الأدوار</h3>
-            @if (assignedRoles.isLoading()) {
+            @if (assignedRoles.isLoading() && !assignedRoles.hasValue()) {
               <p class="roles-note">جارٍ التحميل…</p>
             } @else if ((assignedRoles.value() ?? []).length === 0) {
               <p class="roles-note">لا توجد أدوار مسندة.</p>
@@ -247,7 +247,7 @@
             </label>
           }
 
-          @if (files.isLoading()) {
+          @if (files.isLoading() && !files.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else if ((files.value() ?? []).length === 0) {
             <ams-empty message="لا توجد ملفات." />
@@ -274,7 +274,7 @@
 
       @case ('leaves') {
         <div class="tab-leaves">
-          @if (leaveSummary.isLoading()) {
+          @if (leaveSummary.isLoading() && !leaveSummary.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else if (leaveSummary.error()) {
             <div class="drawer-error">تعذّر تحميل ملخص الإجازات.</div>

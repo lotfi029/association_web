@@ -43,6 +43,9 @@ export class KitchenDrawer {
   /** The row itself, from the list page's own already-loaded data — the drawer staleness
    * anti-pattern this session already fixed once for `WarehouseDrawer`/`ProductDrawer`. */
   readonly kitchen = input.required<KitchenSummary | null>();
+  /** W1 (M9.5 G10): true once the list behind `kitchen` has loaded — then a null `kitchen` means the `?open` id is
+   * unknown (or outside the caller's scope), and the drawer says «غير موجود» instead of loading forever. */
+  readonly listLoaded = input(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
 

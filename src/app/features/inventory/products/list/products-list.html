@@ -34,6 +34,8 @@
       <ams-field
         label="مدة الصلاحية (أيام، اختياري)"
         kind="number"
+        [step]="1"
+        [minValue]="1"
         [value]="createForm().shelfLifeDays"
         (valueChange)="updateCreateField('shelfLifeDays', $any($event))"
       />

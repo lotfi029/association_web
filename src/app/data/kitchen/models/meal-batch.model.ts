@@ -17,6 +17,9 @@ export interface MealBatchSummary {
   readonly unitCost: number | null;
   readonly isPartiallyValued: boolean;
   readonly isExpired: boolean;
+  /** KS-A2 (`MealBatchSummary`'s optional tail): the meal's sponsor when the batch was produced. */
+  readonly sponsorSupplierId?: string | null;
+  readonly sponsorNameAr?: string | null;
 }
 
 export interface MealBatchPage {

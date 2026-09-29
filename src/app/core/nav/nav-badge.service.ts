@@ -32,7 +32,25 @@ export class NavBadgeService {
   /** `key` matches a `NavItemConfig.badgeKey`. `null` means "not loaded yet" (the source's own
    * request hasn't resolved this session), not "loaded, and it's zero". */
   count(key: string): number | null {
+    // W1 (M9.5 G2): a badge whose source the caller can't read is null — never a count left over from the previous
+    // user of this tab, even for the instant before `reset()` runs.
+    const source = this.sources.find((s) => s.key === key);
+    if (source && !this.permissions.has(source.permission)) return null;
     return this.counts()[key] ?? null;
+  }
+
+  /** W1 (M9.5 G2): forgets every count and refresh time — called with `ScopeStore.reset()` /
+   * `ReferenceStore.invalidateAll()` on sign-out, login and the change-password re-login, then reloads what the new
+   * user may see. */
+  reset(): void {
+    this.counts.set({});
+    this.lastRefreshedAt.clear();
+    this.refreshVisible();
+  }
+
+  /** W1 (M9.5 G2): `invalidate` for several keys (the write interceptor's list). */
+  invalidateMany(keys: readonly string[]): void {
+    for (const key of keys) this.invalidate(key);
   }
 
   /** Called by a write action right after it changes the count a badge tracks (e.g. confirming a

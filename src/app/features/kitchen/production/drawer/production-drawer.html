@@ -1,5 +1,5 @@
 <ams-drawer [open]="orderId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [steps]="['Draft', 'Produced']" [current]="d.status" />
@@ -53,7 +53,13 @@
             <td class="num">{{ number(line.plannedQty) }}</td>
             <td class="num">
               @if (editingLineId() === line.id) {
-                <ams-field kind="number" [value]="editingQty()" (valueChange)="editingQty.set($any($event))" />
+                <ams-field
+                  kind="number"
+                  [step]="lineStep(line.productId)"
+                  [minValue]="0"
+                  [value]="editingQty()"
+                  (valueChange)="editingQty.set($any($event))"
+                />
               } @else {
                 {{ number(line.actualQty) }}
               }

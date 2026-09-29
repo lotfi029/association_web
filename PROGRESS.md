@@ -1922,7 +1922,7 @@ this screen, deferred to M8.
 |---|---|---|
 | `GET/POST/PUT /api/suppliers`, `PUT .../active` | ✅ except `.../active` | Create + edit tested; deactivate not independently re-clicked (same `setActive` pattern proven repeatedly in M1) |
 | `GET /api/suppliers/{id}/products` | ✅ | List row catalogue-count + drawer catalogue tab |
-| `GET /api/supplier-products/by-product/{id}`, `POST`, `DELETE`, `PUT .../preferred` | ⚠️ **correction (M9.4, F28)**: was claimed ✅ here — wrong. `POST`/`DELETE`/`PUT .../preferred` are exercised from the *supplier's own* catalogue tab (`GET /api/suppliers/{id}/products`), not from a by-product view; no client screen calls `GET .../by-product/{id}` at all, and no product-picker/link-from-product-side UI exists. This is the catalogue half of F22 (M9.3: "the M2-scope work never actually built despite the old route-coverage table claiming ✅") — still not built as of M9.4. |
+| `GET /api/supplier-products/by-product/{id}`, `POST`, `DELETE`, `PUT .../preferred` | ⚠️ **correction (M9.4, F28)**: was claimed ✅ here — wrong. `POST`/`DELETE`/`PUT .../preferred` are exercised from the *supplier's own* catalogue tab (`GET /api/suppliers/{id}/products`), not from a by-product view; no client screen calls `GET .../by-product/{id}` at all, and no product-picker/link-from-product-side UI exists. This is the catalogue half of F22 (M9.3: "the M2-scope work never actually built despite the old route-coverage table claiming ✅") — still not built as of M9.4. **✅ W1 (M9.5 G11):** `/suppliers/catalogue` product picker → `GET by-product` 200; link `POST` 201 / 409 `SupplierProduct.AlreadyLinked`; `PUT .../preferred` 204; `DELETE` (soft deactivate) 204 after an inline confirmation; the list reloads after each write. Live as InventoryManager with KPROOF-P01 / KPROOF-DON-A / KPROOF-VEN-B (see `## W1`). |
 | `GET/POST/PUT /api/beneficiaries`, `PUT .../active` | ✅ | Create, edit, deactivate, reactivate all live-tested |
 | `GET /api/beneficiaries/{id}/needs`, `GET/POST/PUT /api/needs`, pause/resume/complete/cancel | ✅ except `complete` | Create/pause/resume/cancel live-tested; `complete` not independently re-clicked (identical no-body-PUT pattern to pause/resume) |
 | `GET/POST/PUT /api/social-statuses`, `/api/case-types` | ✅ social-statuses, case-types not re-tested | Same shared component/pattern for both; only social-statuses' create was live-clicked |
@@ -3533,3 +3533,69 @@ Before W0 the three finance roles landed on `/not-authorized` (login smoke above
 ### Deferred to local
 
 - Nothing for W0.
+
+## W1 — M9.5 as written (G1–G13), web chain
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W1 = `docs/M9.5-PLAN.md` §2 G1–G13. Mode CLOUD. API: `web-gaps` @ `d2d7fa0`
+(= `master` @ `1206103` + WA). M9.5's G14–G16 (the M9.5c proof-upload/smoke/status rows) are not W1's scope — W12's
+walkthrough and the W2 distribution proofs cover their intent.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **G1** allocations | `MealDistributionsApiService.allocations()` + `MealDistributionAllocationItem`; the kitchen distribution drawer shows «التخصيص من الدفعات (الأقرب انتهاءً أولًا)» on a Confirmed distribution: line (meal, beneficiary) → batch «دفعة n — إنتاج … — صالحة حتى …» (dates through the new `data/reference/meal-batch-cache.ts`, `GET /api/meal-batches/{id}` once per id, needs `Kitchen.Stock.View`; else «دفعة n», never an id) → quantity. M7's static "not available" text deleted |
+| **G2** badges | `NavBadgeService.reset()` (sign-out, login, change-password re-login); `count(key)` = null without the source's permission; **one** `core/nav/badge-invalidation.interceptor.ts` instead of ~20 `invalidate()` calls: every successful write under a route invalidates its keys (`dRcv` receipts, `dDst`, `dTrf`, `dAdj`, `openReq` issues/requests/material-requests, `pendKrr` kitchen-return receipts/material returns, `pendDel` deliveries/issues, `draftKmd` + `expMeals` meal distributions, `expMeals` waste/production, `readyPo` production/plans/POs, `openPo`, `leave`, and the Finance keys for W9–W11) |
+| **G3** | receipt + inventory distribution drawers: header-edit warehouses = the caller's operable scope items (the list pages' own filter) |
+| **G4** | «صرف من هذا الطلب» navigates with `fromRequestId`, `kitchenId`, `requestNumber`; the issue page opens its form by itself and locks the kitchen synchronously; a bare id falls back to the list fetch with Save disabled; all three params cleared once read |
+| **G5** | `util/quantity.ts` (`quantityRules`, `quantityError`, `wholeNumberError`, + spec). Product quantities (step 0.001 or 1 by the unit's `AllowsFractions`, fraction on a whole unit refused before the request): receipt line, inventory distribution line, transfer line, **transfer receive**, adjustment counted (0 allowed), return line, kitchen-issue line, **kitchen-return-receipt receive**, **delivery receive**, kitchen material return line, write-off line, meal ingredient add **and edit**, production-order actual qty, product minimum stock (0 allowed). Receipt unit value: step 0.01. Integer-only: meal yield + shelf life (create and edit), production servings, planned servings, meal-distribution qty, waste, product shelf life (optional). The three receive tables read `valueAsNumber` — a cleared cell is now `null` and refused, never `NaN`; the minimum-stock input no longer turns a cleared value into `0` |
+| **G6** | `ams-field` select: a disabled «— اختر —» while nothing is chosen, a selectable «بدون» for `[optional]="true"`, and the only option auto-picked (model, not only the view). Callers that already supply a `''` option keep theirs |
+| **G7** | kitchen-requests page paged (50, prev/next); `ReferenceStore.batchesOf()` / `batchLabel()` page through `/api/inventory/batches` 200 at a time (the API has no `ids`/product filter) — stock list and adjustment batch picker use it; stock `rowId` = warehouse:product:batch. The inventory distribution drawer has no batch picker until W2 (DS source overrides use `available-stock`, which filters by product and warehouse) |
+| **G8** | kitchen-issue override options = every page of `/api/inventory/stock?warehouseId` (no product filter exists) with quantity > 0, labelled «الدفعة — متاح n — ينتهي …»; the batch column no longer falls back to the raw id |
+| **G9** | plan drawer: outputs load lazily (only on «المخرجات» / «الاحتياج»), once per plan id, results for another plan dropped, inline error; inactive-meal lines flagged «وجبة غير نشطة» and «إنشاء أوامر الإنتاج» asks first; Draft plan date edit (`PUT /api/production-plans/{id}`, `Plans.Update`) |
+| **G10** | waste allowed on an expired batch (the API has no expiry rule) with the reason defaulting to «منتهي الصلاحية»; ingredient quantity edit; kitchen drawer «غير موجود» for an unknown `?open` id; the meal batch's cost row hidden when `unitCost` is null (Cook) and relabelled «التكلفة المسجلة للحصة» |
+| **G11** | supplier catalogue page (done by a sub-agent, reviewed): product picker → `GET /api/supplier-products/by-product/{id}`; link (`POST`, `Inventory.SupplierProducts.Link`), set preferred, unlink after an inline confirmation (a server-side soft deactivate); the M2 overview kept; route-coverage row updated (M2 table) |
+| **G12** | every drawer's spinner: `isLoading() && !hasValue()` (24 conditions) |
+| **G13** | `expMeals` = the dashboard's **`expiredMealsNotWrittenOff`** (`RemainingQty > 0 && UseByUtc <= now`, the expiry job's own candidate query) — the prototype's `rem > 0 && mbExpired`. M9 read `mealsExpiringSoon` (use-by within 2 h), the wrong meaning. One dashboard read, no whole-list cost |
+
+Also fixed while proving: the kitchen-requests page overflowed at 390 px (417 px) — rows now wrap; the meals list label «(Yield)» (Latin) → «عدد الحصص في الدفعة».
+
+### Proof — `e2e/cloud/w1.mjs` (39 steps, **0 failures**)
+
+Chain data (fixture `MUN1DO9K`, through the API): production orders **KPO_000082** (7) and **KPO_000083** (10) produced;
+meal distribution **KMD_000008** (Bulk, 3 lines × 5); Draft receipt **RCV_000103**; material request **KMR_000072**;
+plan **KPL_000045**; kitchen issue **KIS_000055**.
+
+- **G1 Cook:** confirmed KMD_000008 in the drawer → 4 allocation rows «دفعة 1 … 5 | دفعة 1 … 2 | دفعة 2 … 3 | دفعة 2 … 5», each «إنتاج 29/09/2026 21:55 — صالحة حتى 01/10/2026 21:55».
+- **G2:** Admin (dRcv 8) → sign out → Storekeeper in the same tab: first paint showed no Admin count, then dRcv 3 = its own drafts; confirming RCV_000103 in the drawer → **dRcv 3 → 2** without a navigation.
+- **G3 Storekeeper:** header-edit warehouses = exactly its operable `/mine` items.
+- **G5 Storekeeper:** 2.5 of «KPROOF-صنف بالقطعة» → step 1, «وحدة هذا الصنف لا تقبل الكسور — أدخل الكمية عددًا صحيحًا.», 0 POSTs; 2 accepted.
+- **G4 Storekeeper:** from KMR_000072 → kitchen select disabled, 0 request-list fetches on the issue page, «مرتبط بالطلب KMR_000072».
+- **G8 InventoryManager:** KIS_000055 (KPROOF-MAIN → «KPROOF-مطبخ») override options «بدون دفعة — متاح 6».
+- **G9 KitchenManager:** KPL_000045: 0 output calls before «المخرجات», 2 after; plan date → PUT 204, `planDate` 2026-10-02.
+- **G10 KitchenManager:** ingredient 0.2 → 0.25 (PUT 204); `/kitchen/kitchens?open=<unknown>` → «المطبخ غير موجود أو خارج نطاقك.»
+- **G13:** the `kmb` badge = `expiredMealsNotWrittenOff` (0), not `mealsExpiringSoon`.
+- **G11** (sub-agent, InventoryManager, live): link KPROOF-P01 ↔ KPROOF-VEN-B `POST` 201, again → 409 AlreadyLinked; link KPROOF-DON-A 201 (code KPROOF-SKU-02, 18.50), preferred `PUT` 204, unlink VEN-B `DELETE` 204 after the confirmation.
+- Zero 403, zero 5xx, zero visible GUIDs in every step. HR regression `/employees`, `/leaves`, `/roles` as Admin.
+
+### Gates
+
+- `ng lint`: All files pass linting. `ng build --configuration production`: clean. `ng test --watch=false`: 5 files, 14 tests.
+- Responsive sweep (390/768/1440): kitchen distribution drawer, stock list (table), kitchen requests, catalogue, plan drawer — all ✅ after the requests-page fix; 390 screenshots looked at.
+- Contract inventory: 406 routes (77 Finance, + WA's), used 285, to build 117.
+- Secret gate: 0 / 0.
+
+### Decisions taken
+
+- **G2 through one interceptor** (URL → badge keys) rather than per-drawer calls.
+- **G6 centrally in `ams-field`** (placeholder / «بدون» / single option).
+- **G7/G8 page through** batches and stock (200 per page): the API has neither an `ids` nor a product filter on those reads.
+- **G13 uses `expiredMealsNotWrittenOff`** instead of counting `/api/meal-batches` — same meaning, one call.
+- **`MealBatchCache` lives in `data/reference`** so the shell's sign-out reset (layout → data/reference only) clears it.
+- **G8 proved on the seeded kitchen**: the fixture's kitchen has its own store, and its store is managed from the Kitchen module here (the API answered 403 `Warehouse.ManagedFromOtherModule` from Inventory — the rule W4 surfaces as a banner).
+- W1's chain data comes from the API repo's own proof fixture (`e2e/cloud/chain.mjs` → `scripts/kproof/proofs/lib.mjs`), through the API, KPROOF-named.
+
+### Deferred to local
+
+- **G10 waste on an *expired* batch, live:** no meal batch expires during a run (the shortest shelf life is 1 h) and `MealExpiryWriteOffJob` writes expired batches off on its next tick; the change (no client-side expiry block, reason defaulting to Expired) is code-verified only.
+- **G12** (spinner only without a value) is a template condition across 24 drawers; not separately observable in a proof beyond "no blank drawer on reload".

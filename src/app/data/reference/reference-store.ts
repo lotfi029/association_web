@@ -22,9 +22,11 @@ import type {
   BeneficiaryLookupItem,
   EmployeeLookupItem,
   ProductLookupItem,
+  ReferenceBatch,
   SupplierLookupItem,
   WarehouseLookupItem,
 } from './models/reference.model';
+import { MealBatchCache } from './meal-batch-cache';
 import { MasterDataApiService } from './services/master-data-api.service';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
 
@@ -223,6 +225,7 @@ export class ReferenceStore {
   private readonly permissions = inject(PermissionService);
   private readonly masterData = inject(MasterDataApiService);
   private readonly lookups = inject(ReferenceLookupsApiService);
+  private readonly mealBatchCache = inject(MealBatchCache);
 
   // ─── Categories / units — single source (Inventory.*.View); no Kitchen-side lookup exists for
   // either, so a Kitchen-only caller simply gets an empty cache (nothing in M0 needs them yet). ──
@@ -360,6 +363,49 @@ export class ReferenceStore {
     return this.suppliersLookupBatch.resolved();
   });
 
+  // ─── W1 (M9.5 G7): batches, per warehouse, every page ──────────────────────────────────────
+  /** `warehouseId` ('' = every warehouse in scope) → its batches, loaded page by page (200 each) until `totalCount`, so a
+   * batch past the first 200 still resolves. Needs `Inventory.Batches.View` or `Kitchen.Store.View`. */
+  private readonly _batchesByWarehouse = signal<ReadonlyMap<string, ReadonlyMap<string, ReferenceBatch>>>(new Map());
+  private readonly batchLoads = new Map<string, Promise<void>>();
+
+  /** The batches of `warehouseId` (null = all in scope), by batch id; empty until loaded (the call starts here). */
+  batchesOf(warehouseId: string | null): ReadonlyMap<string, ReferenceBatch> {
+    const key = warehouseId ?? '';
+    const loaded = this._batchesByWarehouse().get(key);
+    if (!loaded) void this.loadBatches(key);
+    return loaded ?? new Map();
+  }
+
+  /** The label of a batch: its number, «بدون دفعة» for an untracked product, «—» while unknown. */
+  batchLabel(warehouseId: string | null, batchId: string | null | undefined): string {
+    if (!batchId) return '—';
+    const batch = this.batchesOf(warehouseId).get(batchId) ?? this._batchesByWarehouse().get('')?.get(batchId);
+    if (!batch) return '—';
+    return batch.batchNumber === '(none)' ? 'بدون دفعة' : batch.batchNumber;
+  }
+
+  private loadBatches(key: string): Promise<void> {
+    const running = this.batchLoads.get(key);
+    if (running) return running;
+    if (!this.permissions.has(InventoryPermissions.Batches.View) && !this.permissions.has(KitchenPermissions.Store.View)) {
+      return Promise.resolve();
+    }
+    const load = (async () => {
+      const rows = new Map<string, ReferenceBatch>();
+      for (let page = 0; ; page++) {
+        const result = await firstValueFrom(this.masterData.batchesPage(key || null, page, 200));
+        for (const row of result.items) rows.set(row.batchId, row);
+        if (result.items.length < 200 || rows.size >= result.totalCount) break;
+      }
+      const next = new Map(this._batchesByWarehouse());
+      next.set(key, rows);
+      this._batchesByWarehouse.set(next);
+    })().catch(() => undefined);
+    this.batchLoads.set(key, load);
+    return load;
+  }
+
   /** W0 (R1): true when the caller may use `GET /api/suppliers/lookup` at all (the picker's gate). */
   readonly canLookupSuppliers = computed(() => SUPPLIER_LOOKUP_PERMISSIONS.some((p) => this.permissions.has(p)));
 
@@ -485,6 +531,9 @@ export class ReferenceStore {
     this.mealsCache.invalidate();
     this.suppliersCache.invalidate();
     this.suppliersLookupBatch.invalidate();
+    this.mealBatchCache.clear();
+    this._batchesByWarehouse.set(new Map());
+    this.batchLoads.clear();
     this.productsWholeCache.invalidate();
     this.kitchenProductsBatch.invalidate();
     this.beneficiariesWholeCache.invalidate();

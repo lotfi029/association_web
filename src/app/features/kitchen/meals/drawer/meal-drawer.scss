@@ -78,3 +78,10 @@
   font-size: 13px;
   color: var(--danger);
 }
+
+// W1 (M9.5 G10)
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}

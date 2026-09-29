@@ -262,6 +262,7 @@ export class Shell {
     await firstValueFrom(this.authService.revoke());
     this.scopeStore.reset();
     this.referenceStore.invalidateAll();
+    this.navBadgeService.reset();
     await this.router.navigateByUrl('/login');
   }
 }

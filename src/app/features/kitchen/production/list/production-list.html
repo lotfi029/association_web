@@ -29,7 +29,7 @@
         [value]="createForm().mealId"
         (valueChange)="updateCreateField('mealId', $any($event) ?? '')"
       />
-      <ams-field label="عدد الحصص" kind="number" [value]="createForm().servings" (valueChange)="updateCreateField('servings', $any($event))" />
+      <ams-field label="عدد الحصص" kind="number" [step]="1" [minValue]="1" [value]="createForm().servings" (valueChange)="updateCreateField('servings', $any($event))" />
     </div>
     @if (createError(); as msg) {
       <p class="inline-error">{{ msg }}</p>

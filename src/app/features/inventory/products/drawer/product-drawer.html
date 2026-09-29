@@ -57,6 +57,8 @@
               <ams-field
                 label="مدة الصلاحية (أيام)"
                 kind="number"
+                [step]="1"
+                [minValue]="1"
                 [value]="infoForm().shelfLifeDays"
                 (valueChange)="updateInfoField('shelfLifeDays', $any($event))"
               />
@@ -76,7 +78,7 @@
       @case ('stock') {
         <div class="tab-stock">
           <p class="hint">الحد الأدنى لكل مخزن نشط — القيمة تُحفظ لكل مخزن على حدة.</p>
-          @if (minimumLevels.isLoading()) {
+          @if (minimumLevels.isLoading() && !minimumLevels.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <div class="rows">
@@ -87,8 +89,9 @@
                     class="ams-field row__qty"
                     type="number"
                     min="0"
+                    [step]="minimumStep()"
                     [value]="quantityFor(row)"
-                    (input)="setQuantity(row.warehouseId, $any($event.target).valueAsNumber || 0)"
+                    (input)="setQuantity(row.warehouseId, $any($event.target).valueAsNumber)"
                   />
                   @if (permissions.has(InventoryPermissions.Products.SetStockLevel)) {
                     <ams-button

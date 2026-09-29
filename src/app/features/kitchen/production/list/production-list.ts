@@ -19,6 +19,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { ProductionDrawer } from '../drawer/production-drawer';
+import { wholeNumberError } from '@util/quantity';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -118,6 +119,11 @@ export class ProductionListPage {
     const kitchenId = f.kitchenId || this.kitchenOptions()[0]?.value;
     if (!kitchenId || !f.mealId || !f.servings) {
       this.createError.set('المطبخ والوجبة وعدد الحصص حقول مطلوبة.');
+      return;
+    }
+    const servingsError = wholeNumberError(f.servings, { label: 'عدد الحصص' }); // W1 (M9.5 G5)
+    if (servingsError) {
+      this.createError.set(servingsError);
       return;
     }
     const command: CreateProductionOrderCommand = { kitchenId, mealId: f.mealId, servings: f.servings };

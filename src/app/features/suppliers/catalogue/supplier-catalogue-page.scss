@@ -1,9 +1,30 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.picker {
+  max-width: 480px;
+}
+
 .loading,
 .empty-note {
-  padding: var(--s6) 0;
+  margin: 0;
+  padding: var(--s6) var(--s5);
   text-align: center;
   color: var(--text-3);
   font-size: 14px;
+}
+
+.inline-error {
+  margin: 0;
+  padding: 0 var(--s5) var(--s4);
+  font-size: 13px;
+  color: var(--danger);
 }
 
 .rows {
@@ -13,8 +34,9 @@
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s2) var(--s3);
   padding: var(--s3) var(--s5);
   border-bottom: 1px solid var(--border);
 
@@ -22,18 +44,73 @@
     border-bottom: 0;
   }
 
+  .main {
+    flex: 1 1 200px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   b {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
     font-size: 14px;
     font-weight: 500;
   }
 
   .meta {
+    display: block;
     font-size: 12px;
     color: var(--text-2);
   }
 
   .end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
     margin-inline-start: auto;
+  }
+}
+
+.confirm {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3);
+  border-radius: var(--r-card);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-bd);
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.confirm .actions {
+  margin-inline-start: auto;
+}
+
+.link-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-top: 1px solid var(--border);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3);
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

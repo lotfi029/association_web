@@ -1,5 +1,5 @@
 <ams-drawer [open]="writeOffId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [steps]="['Draft', 'Confirmed']" [current]="d.status" />
@@ -60,7 +60,14 @@
               [value]="lineForm().stockRowKey"
               (valueChange)="updateLineField('stockRowKey', $any($event) ?? '')"
             />
-            <ams-field label="الكمية" kind="number" [value]="lineForm().quantity" (valueChange)="updateLineField('quantity', $any($event))" />
+            <ams-field
+              label="الكمية"
+              kind="number"
+              [step]="lineQtyRules().step"
+              [minValue]="lineQtyRules().minValue"
+              [value]="lineForm().quantity"
+              (valueChange)="updateLineField('quantity', $any($event))"
+            />
           </div>
           @if (stockRowOptions().length === 0) {
             <p class="hint">لا يوجد رصيد بهذا المطبخ لإتلافه.</p>

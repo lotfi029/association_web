@@ -15,6 +15,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { quantityError, quantityRules, wholeNumberError } from '@util/quantity';
 
 interface InfoFormModel {
   nameAr: string;
@@ -97,6 +98,12 @@ export class MealDrawer {
       this.infoError.set('الاسم بالعربية وعدد الحصص وصلاحية العرض حقول مطلوبة.');
       return;
     }
+    // W1 (M9.5 G5): yield and shelf life are whole numbers.
+    const wholeError = wholeNumberError(f.yieldServings, { label: 'عدد الحصص' }) ?? wholeNumberError(f.shelfLifeHours, { label: 'صلاحية العرض' });
+    if (wholeError) {
+      this.infoError.set(wholeError);
+      return;
+    }
     const request: UpdateMealRequest = { nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null, yieldServings: f.yieldServings, shelfLifeHours: f.shelfLifeHours };
     this.savingInfo.set(true);
     this.infoError.set(null);
@@ -164,12 +171,24 @@ export class MealDrawer {
     }
     firstValueFrom(this.lookups.searchProducts(search)).then(
       (rows) => {
+        for (const r of rows) this.productAllowsFractionsById.set(r.id, r.allowsFractions);
         this.ingredientProductOptions.set(rows.map((r) => ({ id: r.id, label: r.nameAr, disabled: !r.isActive })));
         this.ingredientProductSearching.set(false);
       },
       () => this.ingredientProductSearching.set(false),
     );
   }
+
+  /** W1 (M9.5 G5): `allowsFractions` per product id — from the lookup rows for a caller without
+   * `Inventory.Products.View`, else from `ReferenceStore.products()`. Unknown → permissive. */
+  private readonly productAllowsFractionsById = new Map<string, boolean>();
+
+  protected allowsFractionsOf(productId: string | null | undefined): boolean | undefined {
+    if (!productId) return undefined;
+    return this.productAllowsFractionsById.get(productId) ?? this.referenceStore.products().get(productId)?.allowsFractions;
+  }
+
+  protected readonly ingredientQtyRules = computed(() => quantityRules(this.allowsFractionsOf(this.ingredientForm().productId)));
 
   protected onIngredientProductPicked(id: string | null): void {
     const label = id ? (this.ingredientProductOptions().find((o) => o.id === id)?.label ?? null) : null;
@@ -183,6 +202,12 @@ export class MealDrawer {
     const productId = f.productId;
     if (!mealId || !productId || !f.quantityPerYield) {
       this.ingredientError.set('الصنف والكمية لكل حصة حقلان مطلوبان.');
+      return;
+    }
+    // W1 (M9.5 G5): the ingredient quantity follows the product's unit.
+    const qtyError = quantityError(f.quantityPerYield, this.allowsFractionsOf(productId), { label: 'الكمية لكل حصة' });
+    if (qtyError) {
+      this.ingredientError.set(qtyError);
       return;
     }
     this.addingIngredient.set(true);
@@ -213,7 +238,44 @@ export class MealDrawer {
     }
   }
 
+  // ─── W1 (M9.5 G10): edit an ingredient's quantity (`PUT /api/meals/ingredients/{id}`, `Kitchen.Meals.Update`) ──
+  protected readonly editingIngredientId = signal<string | null>(null);
+  protected readonly editingIngredientQty = signal<number | null>(null);
+  protected readonly savingIngredient = signal(false);
+
+  protected startIngredientEdit(ingredient: RecipeIngredientItem): void {
+    this.editingIngredientId.set(ingredient.id);
+    this.editingIngredientQty.set(ingredient.quantityPerYield);
+    this.ingredientError.set(null);
+  }
+
+  protected ingredientStep(productId: string): number {
+    return quantityRules(this.allowsFractionsOf(productId)).step;
+  }
+
+  protected async saveIngredientQty(ingredient: RecipeIngredientItem): Promise<void> {
+    const qty = this.editingIngredientQty();
+    const qtyError = quantityError(qty, this.allowsFractionsOf(ingredient.productId), { label: 'الكمية لكل حصة' });
+    if (qtyError || qty === null) {
+      this.ingredientError.set(qtyError ?? 'الكمية لكل حصة مطلوبة.');
+      return;
+    }
+    this.savingIngredient.set(true);
+    this.ingredientError.set(null);
+    try {
+      await firstValueFrom(this.api.updateIngredient(ingredient.id, qty));
+      this.toast.show('تم تعديل كمية المكوّن.', 'success');
+      this.editingIngredientId.set(null);
+      this.detail.reload();
+    } catch (error: unknown) {
+      this.ingredientError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingIngredient.set(false);
+    }
+  }
+
   protected onClose(): void {
+    this.editingIngredientId.set(null);
     this.editingInfo.set(false);
     this.showIngredientForm.set(false);
     this.closed.emit();

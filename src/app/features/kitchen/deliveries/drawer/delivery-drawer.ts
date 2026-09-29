@@ -13,6 +13,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { quantityError, quantityRules } from '@util/quantity';
 
 /** M6 — the kitchen-delivery drawer (prototype `vKdel`, K6). Read + one action (`receive`) — no
  * create, no confirm/cancel, matching Inventory's own `KitchenReturnReceiptDrawer` shape exactly
@@ -62,7 +63,7 @@ export class DeliveryDrawer {
 
   // ─── receive ─────────────────────────────────────────────────────────────────────────────
   protected readonly receivingMode = signal(false);
-  protected readonly receivedQuantities = signal<Record<string, number>>({});
+  protected readonly receivedQuantities = signal<Record<string, number | null>>({});
   protected readonly discrepancyReason = signal('');
   protected readonly receiving = signal(false);
   protected readonly actionError = signal<string | null>(null);
@@ -77,8 +78,14 @@ export class DeliveryDrawer {
     this.receivingMode.set(true);
   }
 
+  /** W1 (M9.5 G5): a cleared input reads as NaN through `valueAsNumber` — kept as null (never sent). */
   protected updateReceivedQuantity(lineId: string, value: number): void {
-    this.receivedQuantities.set({ ...this.receivedQuantities(), [lineId]: value });
+    this.receivedQuantities.set({ ...this.receivedQuantities(), [lineId]: Number.isNaN(value) ? null : value });
+  }
+
+  /** W1 (M9.5 G5): the received-quantity step follows the product's unit. */
+  protected receivedStep(productId: string): number {
+    return quantityRules(this.referenceStore.products().get(productId)?.allowsFractions).step;
   }
 
   protected async submitReceive(): Promise<void> {
@@ -86,9 +93,20 @@ export class DeliveryDrawer {
     const detail = this.detail.value();
     if (!id || !detail) return;
     const quantities = this.receivedQuantities();
+    // W1 (M9.5 G5): every received quantity is 0..sent, whole on a whole unit, never empty.
+    for (const line of detail.lines) {
+      const received = line.id in quantities ? quantities[line.id] : line.issuedQty;
+      const qtyError =
+        quantityError(received, this.referenceStore.products().get(line.productId)?.allowsFractions, { allowZero: true, label: 'الكمية المستلمة' }) ??
+        ((received ?? 0) > line.issuedQty ? `الكمية المستلمة لـ«${this.productName(line.productId)}» أكبر من المُرسلة.` : null);
+      if (qtyError) {
+        this.actionError.set(qtyError);
+        return;
+      }
+    }
     const lines: ReceiveKitchenDeliveryLineInput[] = detail.lines.map((line) => ({
       lineId: line.id,
-      receivedQty: quantities[line.id] ?? line.issuedQty,
+      receivedQty: quantities[line.id] ?? line.issuedQty, // validated above: never null here
     }));
     this.receiving.set(true);
     this.actionError.set(null);

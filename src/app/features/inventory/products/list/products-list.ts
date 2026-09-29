@@ -16,6 +16,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { ProductDrawer } from '../drawer/product-drawer';
+import { wholeNumberError } from '@util/quantity';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'sku', label: 'الكود' },
@@ -148,6 +149,11 @@ export class ProductsListPage {
     const unitOfMeasureId = f.unitOfMeasureId || this.unitOptions()[0]?.value;
     if (!f.nameAr.trim() || !categoryId || !unitOfMeasureId) {
       this.createError.set('الاسم بالعربية والتصنيف والوحدة حقول مطلوبة.');
+      return;
+    }
+    const shelfError = f.shelfLifeDays === null ? null : wholeNumberError(f.shelfLifeDays, { label: 'مدة الصلاحية' }); // W1 (M9.5 G5)
+    if (shelfError) {
+      this.createError.set(shelfError);
       return;
     }
     const command: CreateProductCommand = {

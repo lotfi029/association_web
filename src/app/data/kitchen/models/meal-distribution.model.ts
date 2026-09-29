@@ -6,12 +6,8 @@
  * own consistent convention. No separate `.Update` permission — line management is gated on
  * `.Create`.
  *
- * **API gap, not built around:** `MealDistributionDetail` carries no allocation data, and no
- * endpoint anywhere exposes `MealDistributionAllocation`/`MealTransaction` rows — confirmed by
- * reading `GetMealDistributions.cs` and grepping the whole Kitchen module for any read side of
- * either table. The plan's own "FEFO allocation table after confirm" cannot be built from a real
- * response; recorded under Blocked in PROGRESS.md rather than faked from `MealBatchAllocator`'s
- * documented behaviour.
+ * W1 (M9.5 G1): the FEFO allocation rows of a Confirmed distribution now come from
+ * `GET /api/meal-distributions/{id}/allocations` (B1.2, `MealDistributionAllocationItem`).
  */
 export type MealDistributionMode = 'Beneficiaries' | 'Bulk';
 
@@ -42,6 +38,16 @@ export interface CreateMealDistributionCommand {
   readonly date: string;
   readonly mode: MealDistributionMode;
   readonly recipientNote?: string | null;
+}
+
+/** W1 (G1). `MealDistributionAllocationItem(Guid LineId, Guid MealBatchId, string? BatchNumber, int Qty)` — one row per
+ * (line, meal batch) the FEFO allocator drew from on confirm. `batchNumber` is always null for meal batches (B1.2-6);
+ * the batch is shown by its produced date and use-by instead (`MealBatchCache`). */
+export interface MealDistributionAllocationItem {
+  readonly lineId: string;
+  readonly mealBatchId: string;
+  readonly batchNumber: string | null;
+  readonly qty: number;
 }
 
 /** `beneficiaryId` is required in Beneficiaries mode and forbidden in Bulk mode. */

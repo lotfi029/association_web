@@ -6,6 +6,7 @@ import type {
   MyKitchenScope,
   MyWarehouseScope,
   ProductLookupItem,
+  ReferenceMealBatch,
   SupplierLookupItem,
   WarehouseLookupItem,
 } from '../models/reference.model';
@@ -99,6 +100,11 @@ export class ReferenceLookupsApiService {
     if (options.type) params = params.set('type', options.type);
     if (options.activeOnly !== undefined) params = params.set('activeOnly', options.activeOnly);
     return this.http.get<readonly SupplierLookupItem[]>('/api/suppliers/lookup', { params });
+  }
+
+  /** W1 (G1). `Kitchen.Stock.View`. One meal batch, for `MealBatchCache`. */
+  mealBatch(id: string) {
+    return this.http.get<ReferenceMealBatch>(`/api/meal-batches/${id}`);
   }
 
   /** Any authenticated caller — no permission gate. Backs the header's warehouse scope selector

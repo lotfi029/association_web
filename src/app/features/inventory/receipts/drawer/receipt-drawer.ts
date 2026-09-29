@@ -17,6 +17,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { quantityError, quantityRules } from '@util/quantity';
 
 interface LineFormModel {
   productId: string;
@@ -86,8 +87,13 @@ export class ReceiptDrawer {
   protected readonly supplierOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.suppliers().values()].filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
   );
+  /** W1 (M9.5 G3): the header edit offers only the caller's own operable warehouses (the list page's create form
+   * does the same) — a Storekeeper never sees a warehouse they can't write to. */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scopeStore
+      .warehouseScope()
+      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
   protected readonly productOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr })),
@@ -183,12 +189,24 @@ export class ReceiptDrawer {
     this.lineForm.set({ ...this.lineForm(), [key]: value });
   }
 
+  /** W1 (M9.5 G5): the quantity field's step follows the chosen product's unit. */
+  protected readonly lineQtyRules = computed(() => {
+    const productId = this.lineForm().productId || this.productOptions()[0]?.value;
+    return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
+  });
+
   protected async submitLine(): Promise<void> {
     const receiptId = this.receiptId();
     const f = this.lineForm();
     const productId = f.productId || this.productOptions()[0]?.value;
     if (!receiptId || !productId || !f.quantity) {
       this.lineError.set('الصنف والكمية حقلان مطلوبان.');
+      return;
+    }
+    // W1 (M9.5 G5): the unit's AllowsFractions decides whether a fraction is accepted.
+    const qtyError = quantityError(f.quantity, this.referenceStore.products().get(productId)?.allowsFractions);
+    if (qtyError) {
+      this.lineError.set(qtyError);
       return;
     }
     const request: AddReceiptItemRequest = {

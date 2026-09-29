@@ -39,16 +39,31 @@ export class KitchenRequestsListPage {
     ...[...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
   ]);
 
+  /** W1 (M9.5 G7): server paging (the page used to stop at the first 50). */
+  protected readonly pageSize = 50;
+  protected readonly page = signal(0);
+
   protected readonly requests = httpResource<OpenKitchenRequestPage>(() => {
-    const params = new URLSearchParams({ page: '0', pageSize: '50' });
+    const params = new URLSearchParams({ page: String(this.page()), pageSize: String(this.pageSize) });
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId());
     return `/api/inventory/kitchen-requests?${params.toString()}`;
   });
 
   protected readonly items = computed(() => this.requests.value()?.items ?? []);
+  protected readonly totalCount = computed(() => this.requests.value()?.totalCount ?? 0);
+  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
+
+  protected nextPage(): void {
+    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
+  }
+
+  protected prevPage(): void {
+    if (this.page() > 0) this.page.update((p) => p - 1);
+  }
 
   protected onKitchenChange(value: string): void {
     this.kitchenId.set(value);
+    this.page.set(0);
   }
 
   protected productName(productId: string): string {
@@ -59,7 +74,11 @@ export class KitchenRequestsListPage {
     return this.referenceStore.kitchens().get(kitchenId)?.nameAr ?? '—';
   }
 
-  protected issueFromRequest(requestId: string): void {
-    void this.router.navigate(['/inventory/kitchen-issues'], { queryParams: { fromRequestId: requestId } });
+  /** W1 (M9.5 G4): the request's id, kitchen and number travel in the URL, so the issue form locks the kitchen
+   * synchronously — before any network call finishes (the list fetch there is only a fallback for a bare id). */
+  protected issueFromRequest(request: { readonly id: string; readonly kitchenId: string; readonly number: string }): void {
+    void this.router.navigate(['/inventory/kitchen-issues'], {
+      queryParams: { fromRequestId: request.id, kitchenId: request.kitchenId, requestNumber: request.number },
+    });
   }
 }

@@ -1,5 +1,5 @@
 <ams-drawer [open]="distributionId() !== null" [title]="detail.value()?.distributionNumber ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [steps]="['Draft', 'Confirmed']" [current]="d.status" />
@@ -116,7 +116,14 @@
               [value]="lineForm().productId"
               (valueChange)="updateLineField('productId', $any($event) ?? '')"
             />
-            <ams-field label="الكمية" kind="number" [value]="lineForm().quantity" (valueChange)="updateLineField('quantity', $any($event))" />
+            <ams-field
+              label="الكمية"
+              kind="number"
+              [step]="lineQtyRules().step"
+              [minValue]="lineQtyRules().minValue"
+              [value]="lineForm().quantity"
+              (valueChange)="updateLineField('quantity', $any($event))"
+            />
             <ams-field
               label="الاحتياج (اختياري)"
               kind="select"

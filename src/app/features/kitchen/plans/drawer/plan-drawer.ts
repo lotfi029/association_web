@@ -21,6 +21,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { wholeNumberError } from '@util/quantity';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'plan', label: 'الخطة' },
@@ -134,6 +135,11 @@ export class PlanDrawer {
       this.lineError.set('الوجبة وعدد الحصص المخطط حقلان مطلوبان.');
       return;
     }
+    const servingsError = wholeNumberError(f.plannedServings, { label: 'عدد الحصص المخطط' }); // W1 (M9.5 G5)
+    if (servingsError) {
+      this.lineError.set(servingsError);
+      return;
+    }
     this.addingLine.set(true);
     this.lineError.set(null);
     try {
@@ -205,14 +211,24 @@ export class PlanDrawer {
 
   // ─── outputs: generated requests/orders, resolved client-side (see class doc) ───────────────
   protected readonly outputsLoading = signal(false);
+  protected readonly outputsError = signal<string | null>(null);
   protected readonly outputRequests = signal<readonly OutputRequestRow[]>([]);
   protected readonly outputOrders = signal<readonly OutputOrderRow[]>([]);
   protected readonly hasLiveRequest = computed(() => this.outputRequests().some((r) => LIVE_REQUEST_STATUSES.includes(r.status)));
+  /** W1 (M9.5 G9): the plan id the outputs were (or are being) loaded for — a result for another plan is dropped. */
+  private outputsFor: string | null = null;
 
   constructor() {
+    // W1 (M9.5 G9): the N+1 outputs read runs lazily — only when «المخرجات» (or «الاحتياج», whose shortage button
+    // needs `hasLiveRequest`) is opened, once per plan — not on every drawer open.
     effect(() => {
       const d = this.detail.value();
-      if (d) void this.loadOutputs(d);
+      const tab = this.activeTabId();
+      if (d && (tab === 'outputs' || tab === 'requirements') && this.outputsFor !== d.id) void this.loadOutputs(d);
+    });
+    effect(() => {
+      const d = this.detail.value();
+      if (d) this.planDateDraft.set(d.planDate);
     });
     useResolvedNames(
       computed(() => [...new Set((this.requirements.value() ?? []).map((r) => r.productId))]),
@@ -225,7 +241,10 @@ export class PlanDrawer {
    * loads if the caller actually holds the permission its own read requires, instead of both
    * 403ing together (or one silently dragging the other down inside the same `Promise.all`). */
   private async loadOutputs(plan: ProductionPlanDetail): Promise<void> {
+    this.outputsFor = plan.id;
     this.outputsLoading.set(true);
+    this.outputsError.set(null);
+    const stale = () => this.outputsFor !== plan.id || this.planId() !== plan.id;
     try {
       const canViewRequests = this.permissions.has(KitchenPermissions.MaterialRequests.View);
       const canViewOrders = this.permissions.has(KitchenPermissions.Production.View);
@@ -233,6 +252,7 @@ export class PlanDrawer {
       if (canViewRequests) {
         const requestSummaries = await firstValueFrom(this.requestsApi.list(plan.kitchenId));
         const requestDetails = await Promise.all(requestSummaries.map((r) => firstValueFrom(this.requestsApi.get(r.id))));
+        if (stale()) return;
         this.outputRequests.set(
           requestDetails.filter((r) => r.sourcePlanId === plan.id).map((r) => ({ id: r.id, number: r.number, status: r.status })),
         );
@@ -246,6 +266,7 @@ export class PlanDrawer {
         const orderDetails = await Promise.all(
           (orderSummaries as readonly ProductionOrderSummary[]).map((o) => firstValueFrom(this.ordersApi.get(o.id))),
         );
+        if (stale()) return;
         this.outputOrders.set(
           orderDetails
             .filter((o) => o.planLineId !== null && lineIds.has(o.planLineId))
@@ -254,8 +275,49 @@ export class PlanDrawer {
       } else {
         this.outputOrders.set([]);
       }
+    } catch (error: unknown) {
+      if (!stale()) {
+        this.outputsFor = null; // a later tab switch retries
+        this.outputsError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'تعذّر تحميل المخرجات.');
+      }
     } finally {
-      this.outputsLoading.set(false);
+      if (!stale() || this.outputsFor === null) this.outputsLoading.set(false);
+    }
+  }
+
+  // ─── W1 (M9.5 G9): inactive meals on a plan, and the Draft plan date ─────────────────────────
+  /** A plan line whose meal was deactivated after it was added: flagged in the list, and «إنشاء أوامر الإنتاج» asks first. */
+  protected isInactiveMeal(mealId: string): boolean {
+    return this.referenceStore.meals().get(mealId)?.isActive === false;
+  }
+
+  protected readonly inactiveMealLines = computed(() => (this.detail.value()?.lines ?? []).filter((l) => this.isInactiveMeal(l.mealId)));
+  protected readonly confirmInactiveGenerate = signal(false);
+
+  protected readonly editingDate = signal(false);
+  protected readonly planDateDraft = signal('');
+  protected readonly savingDate = signal(false);
+
+  protected async savePlanDate(): Promise<void> {
+    const id = this.planId();
+    const date = this.planDateDraft();
+    if (!id || !date) {
+      this.actionError.set('تاريخ الخطة مطلوب.');
+      return;
+    }
+    this.savingDate.set(true);
+    this.actionError.set(null);
+    try {
+      await firstValueFrom(this.api.updateHeader(id, date));
+      this.toast.show('تم تعديل تاريخ الخطة.', 'success');
+      this.editingDate.set(false);
+      this.detail.reload();
+      this.requirements.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingDate.set(false);
     }
   }
 
@@ -293,6 +355,12 @@ export class PlanDrawer {
   protected async generateOrders(): Promise<void> {
     const id = this.planId();
     if (!id) return;
+    // W1 (G9): a plan with a deactivated meal asks once before generating.
+    if (this.inactiveMealLines().length > 0 && !this.confirmInactiveGenerate()) {
+      this.confirmInactiveGenerate.set(true);
+      return;
+    }
+    this.confirmInactiveGenerate.set(false);
     this.generatingOrders.set(true);
     this.generateError.set(null);
     try {
@@ -300,6 +368,7 @@ export class PlanDrawer {
       this.toast.show('تم إنشاء أوامر الإنتاج.', 'success');
       const d = this.detail.value();
       if (d) void this.loadOutputs(d);
+      this.saved.emit();
     } catch (error: unknown) {
       this.generateError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {
@@ -309,6 +378,9 @@ export class PlanDrawer {
 
   protected onClose(): void {
     this.activeTabId.set('plan');
+    this.outputsFor = null;
+    this.editingDate.set(false);
+    this.confirmInactiveGenerate.set(false);
     this.showLineForm.set(false);
     this.closed.emit();
   }

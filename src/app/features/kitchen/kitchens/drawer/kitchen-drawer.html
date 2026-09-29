@@ -1,5 +1,13 @@
-<ams-drawer [open]="kitchenId() !== null" [title]="detail()?.nameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
-  @if (!detail()) {
+<ams-drawer
+  [open]="kitchenId() !== null"
+  [title]="detail()?.nameAr ?? (listLoaded() ? 'غير موجود' : '')"
+  [tabs]="detail() ? tabs() : []"
+  [(activeTabId)]="activeTabId"
+  (closed)="onClose()"
+>
+  @if (!detail() && listLoaded()) {
+    <p class="drawer-missing">المطبخ غير موجود أو خارج نطاقك.</p>
+  } @else if (!detail()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail(); as d) {
     @switch (activeTabId()) {
@@ -46,7 +54,7 @@
       @case ('staff') {
         <div class="tab-staff">
           <p class="hint hint--warn">قد يستغرق ظهور التعيين حتى 15 دقيقة (عند تجديد الجلسة).</p>
-          @if (staff.isLoading()) {
+          @if (staff.isLoading() && !staff.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <div class="rows">

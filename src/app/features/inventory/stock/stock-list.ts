@@ -1,7 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { money, number } from '@core/format/format';
-import type { BatchListPage } from '@data/inventory/models/batch.model';
 import type { StockListPage as StockPageResponse } from '@data/inventory/models/stock.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -69,19 +68,11 @@ export class StockPage {
     if (this.page() > 0) this.page.update((p) => p - 1);
   }
 
-  /** Batches for the visible page's own warehouse(s), to resolve a batch number from `batchId` —
-   * the stock endpoint returns the raw id only. */
-  protected readonly batches = httpResource<BatchListPage>(() => {
-    const params = new URLSearchParams({ pageSize: '200' });
-    if (this.warehouseId()) params.set('warehouseId', this.warehouseId());
-    return `/api/inventory/batches?${params.toString()}`;
-  });
+  /** W1 (M9.5 G7): batch numbers come from `ReferenceStore.batchLabel()`, which pages through
+   * `/api/inventory/batches` (200 at a time) until every batch of the warehouse is known — the old single 200-row
+   * read left later batches as «—». `(none)` (an untracked product's implicit batch) reads «بدون دفعة». */
   protected batchNumber(batchId: string): string {
-    const raw = this.batches.value()?.items.find((b) => b.batchId === batchId)?.batchNumber;
-    if (raw === undefined) return '—';
-    // `ProductBatch.UntrackedBatchNumber` — the server's own literal sentinel for an untracked
-    // product's implicit (no real receipt batch) row.
-    return raw === '(none)' ? 'بدون دفعة' : raw;
+    return this.referenceStore.batchLabel(this.warehouseId() || null, batchId);
   }
 
   protected onWarehouseChange(value: string): void {
@@ -89,7 +80,9 @@ export class StockPage {
     this.page.set(0);
   }
 
-  protected readonly rowId = (row: { productId: string; batchId: string }) => `${row.productId}:${row.batchId}`;
+  /** W1 (G7): a batch can sit in several warehouses (the «كل المخازن» view) — the warehouse is part of the key. */
+  protected readonly rowId = (row: { productId: string; batchId: string; warehouseId: string }) =>
+    `${row.warehouseId}:${row.productId}:${row.batchId}`;
   protected readonly cellText = (row: StockPageResponse['items'][number], key: string): string => {
     switch (key) {
       case 'product':

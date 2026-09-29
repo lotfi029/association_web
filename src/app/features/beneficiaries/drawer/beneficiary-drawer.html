@@ -133,7 +133,7 @@
             }
           }
 
-          @if (needs.isLoading()) {
+          @if (needs.isLoading() && !needs.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <div class="rows">

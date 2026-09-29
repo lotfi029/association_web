@@ -47,4 +47,4 @@
   }
 </ams-card>
 
-<app-kitchen-drawer [kitchenId]="drawer.id()" [kitchen]="openKitchen()" (closed)="drawer.close()" (saved)="onKitchenSaved()" />
+<app-kitchen-drawer [kitchenId]="drawer.id()" [kitchen]="openKitchen()" [listLoaded]="allKitchens.hasValue()" (closed)="drawer.close()" (saved)="onKitchenSaved()" />

@@ -17,8 +17,22 @@
     <div class="formgrid">
       <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
       <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
-      <ams-field label="عدد الحصص (Yield)" kind="number" [value]="createForm().yieldServings" (valueChange)="updateCreateField('yieldServings', $any($event))" />
-      <ams-field label="صلاحية العرض (ساعة)" kind="number" [value]="createForm().shelfLifeHours" (valueChange)="updateCreateField('shelfLifeHours', $any($event))" />
+      <ams-field
+        label="عدد الحصص في الدفعة"
+        kind="number"
+        [step]="1"
+        [minValue]="1"
+        [value]="createForm().yieldServings"
+        (valueChange)="updateCreateField('yieldServings', $any($event))"
+      />
+      <ams-field
+        label="صلاحية العرض (ساعة)"
+        kind="number"
+        [step]="1"
+        [minValue]="1"
+        [value]="createForm().shelfLifeHours"
+        (valueChange)="updateCreateField('shelfLifeHours', $any($event))"
+      />
     </div>
     @if (createError(); as msg) {
       <p class="inline-error">{{ msg }}</p>

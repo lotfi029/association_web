@@ -1,5 +1,5 @@
 <ams-drawer [open]="transferId() !== null" [title]="detail.value()?.transferNumber ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [steps]="['Draft', 'Dispatched', 'Received']" [current]="d.status" />
@@ -51,6 +51,7 @@
                   class="ams-field ams-field--inline"
                   [value]="receivedQuantities()[item.id] ?? item.dispatchedQuantity"
                   [max]="item.dispatchedQuantity"
+                  [step]="receivedStep(item.productId)"
                   min="0"
                   (input)="updateReceivedQuantity(item.id, $any($event.target).valueAsNumber)"
                 />
@@ -87,7 +88,14 @@
               [value]="lineForm().productId"
               (valueChange)="updateLineField('productId', $any($event) ?? '')"
             />
-            <ams-field label="الكمية" kind="number" [value]="lineForm().quantity" (valueChange)="updateLineField('quantity', $any($event))" />
+            <ams-field
+              label="الكمية"
+              kind="number"
+              [step]="lineQtyRules().step"
+              [minValue]="lineQtyRules().minValue"
+              [value]="lineForm().quantity"
+              (valueChange)="updateLineField('quantity', $any($event))"
+            />
           </div>
           <p class="hint">الدفعة تُخصَّص تلقائيًا FEFO من مخزون مخزن المصدر.</p>
           @if (lineError(); as msg) {

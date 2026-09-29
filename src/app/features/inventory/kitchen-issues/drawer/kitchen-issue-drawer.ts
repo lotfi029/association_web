@@ -6,7 +6,8 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { KitchenIssuesApiService } from '@data/inventory/kitchen-issues-api.service';
 import type { KitchenIssueDetail, KitchenIssueItemDetail } from '@data/inventory/models/kitchen-issue.model';
-import type { BatchListPage } from '@data/inventory/models/batch.model';
+import type { StockLevelItem } from '@data/inventory/models/stock.model';
+import { StockApiService } from '@data/inventory/stock-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
@@ -15,6 +16,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { quantityError, quantityRules } from '@util/quantity';
 
 interface LineFormModel {
   productId: string;
@@ -70,19 +72,51 @@ export class KitchenIssueDrawer {
 
   protected readonly canOverride = computed(() => this.permissions.has(InventoryPermissions.Batches.OverrideAllocation));
 
-  protected readonly batches = httpResource<BatchListPage>(() => {
-    const warehouseId = this.detail.value()?.warehouseId;
-    return warehouseId ? `/api/inventory/batches?warehouseId=${warehouseId}&pageSize=200` : undefined;
-  });
-  protected batchOptions(productId: string): readonly FieldOption[] {
-    return (this.batches.value()?.items ?? []).filter((b) => b.productId === productId).map((b) => ({ value: b.batchId, label: b.batchNumber }));
+  // ─── W1 (M9.5 G8): override options = the warehouse's stock rows of the product with quantity > 0 ─────────
+  private readonly stockApi = inject(StockApiService);
+  /** The issuing warehouse's stock (every page of `/api/inventory/stock?warehouseId`, 200 at a time — the API has no
+   * product filter), loaded once per warehouse when the override is switched on. */
+  private readonly warehouseStock = signal<{ readonly warehouseId: string; readonly rows: readonly StockLevelItem[] } | null>(null);
+  private stockLoading: string | null = null;
+
+  private ensureWarehouseStock(warehouseId: string): void {
+    if (this.warehouseStock()?.warehouseId === warehouseId || this.stockLoading === warehouseId) return;
+    if (!this.permissions.has(InventoryPermissions.Stock.View)) return;
+    this.stockLoading = warehouseId;
+    void (async () => {
+      const rows: StockLevelItem[] = [];
+      try {
+        for (let page = 0; ; page++) {
+          const result = await firstValueFrom(this.stockApi.list({ warehouseId, page, pageSize: 200 }));
+          rows.push(...result.items);
+          if (result.items.length < 200 || rows.length >= result.totalCount) break;
+        }
+        this.warehouseStock.set({ warehouseId, rows });
+      } finally {
+        this.stockLoading = null;
+      }
+    })();
   }
+
+  /** The override batches of `productId`: its stock rows here with quantity > 0, labelled «الدفعة — الكمية — ينتهي». */
+  protected batchOptions(productId: string): readonly FieldOption[] {
+    const warehouseId = this.detail.value()?.warehouseId;
+    if (!warehouseId) return [];
+    this.ensureWarehouseStock(warehouseId);
+    const batches = this.referenceStore.batchesOf(warehouseId);
+    return (this.warehouseStock()?.warehouseId === warehouseId ? this.warehouseStock()!.rows : [])
+      .filter((row) => row.productId === productId && row.quantity > 0)
+      .map((row) => {
+        const batch = batches.get(row.batchId);
+        const number = this.batchNumber(row.batchId);
+        const expiry = batch?.expiryDate ? ` — ينتهي ${batch.expiryDate}` : '';
+        return { value: row.batchId, label: `${number} — متاح ${row.quantity}${expiry}` };
+      });
+  }
+
+  /** The batch number (never the raw id): «بدون دفعة» for an untracked product's implicit batch, «—» while unknown. */
   protected batchNumber(batchId: string): string {
-    const raw = this.batches.value()?.items.find((b) => b.batchId === batchId)?.batchNumber;
-    if (raw === undefined) return batchId;
-    // `ProductBatch.UntrackedBatchNumber` — the server's own literal sentinel for an untracked
-    // product's implicit (no real receipt batch) row.
-    return raw === '(none)' ? 'بدون دفعة' : raw;
+    return this.referenceStore.batchLabel(this.detail.value()?.warehouseId ?? null, batchId);
   }
 
   // ─── lines ────────────────────────────────────────────────────────────────────────────────
@@ -102,12 +136,24 @@ export class KitchenIssueDrawer {
     this.lineForm.set({ ...this.lineForm(), [key]: value });
   }
 
+  /** W1 (M9.5 G5): the quantity field's step follows the chosen product's unit. */
+  protected readonly lineQtyRules = computed(() => {
+    const productId = this.lineForm().productId || this.productOptions()[0]?.value;
+    return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
+  });
+
   protected async submitLine(): Promise<void> {
     const issueId = this.issueId();
     const f = this.lineForm();
     const productId = f.productId || this.productOptions()[0]?.value;
     if (!issueId || !productId || !f.quantity) {
       this.lineError.set('الصنف والكمية حقلان مطلوبان.');
+      return;
+    }
+    // W1 (M9.5 G5): the unit's AllowsFractions decides whether a fraction is accepted.
+    const qtyError = quantityError(f.quantity, this.referenceStore.products().get(productId)?.allowsFractions);
+    if (qtyError) {
+      this.lineError.set(qtyError);
       return;
     }
     if (f.overrideEnabled && !f.overrideBatchId) {

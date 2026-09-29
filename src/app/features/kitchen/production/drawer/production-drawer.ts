@@ -17,6 +17,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { quantityError, quantityRules } from '@util/quantity';
 
 /** M7 — the production-order drawer (K7). Planned vs actual quantity per line (editable while
  * Draft), a cost panel once Produced (`totalCost`/`valuedQty`/`unvaluedQty` — a line whose batch
@@ -74,11 +75,21 @@ export class ProductionDrawer {
     this.lineError.set(null);
   }
 
+  /** W1 (M9.5 G5): the step of the line being edited. */
+  protected lineStep(productId: string): number {
+    return quantityRules(this.referenceStore.products().get(productId)?.allowsFractions).step;
+  }
+
   protected async saveLineQty(): Promise<void> {
     const lineId = this.editingLineId();
     const qty = this.editingQty();
-    if (!lineId || qty === null || qty <= 0) {
-      this.lineError.set('الكمية الفعلية يجب أن تكون أكبر من صفر.');
+    const line = this.detail.value()?.lines.find((l) => l.id === lineId);
+    // W1 (M9.5 G5): the actual quantity follows the product's unit.
+    const qtyError = !lineId
+      ? 'الكمية الفعلية مطلوبة.'
+      : quantityError(qty, line ? this.referenceStore.products().get(line.productId)?.allowsFractions : undefined, { label: 'الكمية الفعلية' });
+    if (!lineId || qtyError || qty === null) {
+      this.lineError.set(qtyError ?? 'الكمية الفعلية مطلوبة.');
       return;
     }
     this.savingLine.set(true);

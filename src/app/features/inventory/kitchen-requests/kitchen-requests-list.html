@@ -32,11 +32,20 @@
           <div class="row__end">
             <ams-pill [variant]="docStatusPill(r.status).variant">{{ docStatusPill(r.status).label }}</ams-pill>
             @if (permissions.has(InventoryPermissions.KitchenIssues.Create)) {
-              <ams-button variant="secondary" size="sm" (click)="issueFromRequest(r.id)">صرف من هذا الطلب</ams-button>
+              <ams-button variant="secondary" size="sm" (click)="issueFromRequest(r)">صرف من هذا الطلب</ams-button>
             }
           </div>
         </div>
       }
     </div>
+    @if (totalCount() > pageSize) {
+      <div class="pagination">
+        <span>صفحة {{ page() + 1 }} من {{ pageCount() }} — {{ totalCount() }} طلب</span>
+        <div class="pagination__actions">
+          <button type="button" class="page-btn" [disabled]="page() === 0" (click)="prevPage()">السابق</button>
+          <button type="button" class="page-btn" [disabled]="page() + 1 >= pageCount()" (click)="nextPage()">التالي</button>
+        </div>
+      </div>
+    }
   }
 </ams-card>

@@ -67,7 +67,7 @@
 
       @case ('cat') {
         <div class="tab-cat">
-          @if (catalogue.isLoading()) {
+          @if (catalogue.isLoading() && !catalogue.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <div class="rows">

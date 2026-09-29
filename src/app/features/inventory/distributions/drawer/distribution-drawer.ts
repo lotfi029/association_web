@@ -23,6 +23,7 @@ import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { quantityError, quantityRules } from '@util/quantity';
 
 interface HeaderFormModel {
   beneficiaryId: string;
@@ -74,8 +75,13 @@ export class DistributionDrawer {
   protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `${b.fullNameAr} (${b.number})` })),
   );
+  /** W1 (M9.5 G3): the header edit offers only the caller's own operable warehouses (the list page's create form
+   * does the same) — a Storekeeper never sees a warehouse they can't write to. */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scopeStore
+      .warehouseScope()
+      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
   protected readonly productOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr })),
@@ -186,12 +192,24 @@ export class DistributionDrawer {
     this.lineForm.set({ ...this.lineForm(), [key]: value });
   }
 
+  /** W1 (M9.5 G5): the quantity field's step follows the chosen product's unit. */
+  protected readonly lineQtyRules = computed(() => {
+    const productId = this.lineForm().productId || this.productOptions()[0]?.value;
+    return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
+  });
+
   protected async submitLine(): Promise<void> {
     const distributionId = this.distributionId();
     const f = this.lineForm();
     const productId = f.productId || this.productOptions()[0]?.value;
     if (!distributionId || !productId || !f.quantity) {
       this.lineError.set('الصنف والكمية حقلان مطلوبان.');
+      return;
+    }
+    // W1 (M9.5 G5): the unit's AllowsFractions decides whether a fraction is accepted.
+    const qtyError = quantityError(f.quantity, this.referenceStore.products().get(productId)?.allowsFractions);
+    if (qtyError) {
+      this.lineError.set(qtyError);
       return;
     }
     const request: AddDistributionItemRequest = { productId, quantity: f.quantity, needId: f.needId || null };

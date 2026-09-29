@@ -100,3 +100,26 @@
   font-size: 13px;
   color: var(--danger);
 }
+
+// W1 (M9.5 G9)
+.tag {
+  display: inline-block;
+  margin-inline-start: var(--s2);
+  padding: 0 var(--s2);
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: var(--subsurface);
+  color: var(--text-2);
+
+  &--warn {
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+}
+
+.date-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s2);
+}

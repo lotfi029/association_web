@@ -61,6 +61,19 @@ export async function login(browser, role, { viewport = { width: 1440, height: 9
   });
 
   await page.goto(`${WEB_URL}/login`);
+  await signInOnPage(page, role);
+  await page.waitForLoadState('networkidle');
+  const landing = new URL(page.url()).pathname;
+  return { context, page, net, role, landing };
+}
+
+/**
+ * Fills the real `/login` form already on screen as `role` and waits until the app leaves `/login`; a 429 waits for
+ * `Retry-After` (61 s without it) and submits again. Used by `login()` and for an in-tab re-login (sign-out proofs).
+ */
+export async function signInOnPage(page, role) {
+  const email = ROLES[role];
+  if (!email) throw new Error(`unknown role ${role}`);
   await page.getByLabel('اسم المستخدم أو البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password());
   for (let attempt = 1; ; attempt++) {
@@ -80,9 +93,6 @@ export async function login(browser, role, { viewport = { width: 1440, height: 9
   }
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30000 });
   if (page.url().includes('/change-password')) throw new Error(`${role}: must change password (run the API's cloud-seed-users.sh)`);
-  await page.waitForLoadState('networkidle');
-  const landing = new URL(page.url()).pathname;
-  return { context, page, net, role, landing };
 }
 
 /** The distinct GUIDs in the page's visible text (open drawers and dialogs included). */

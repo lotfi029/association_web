@@ -28,6 +28,29 @@ export interface SupplierLookupItem {
   readonly isActive: boolean;
 }
 
+/** W1 (G1). The fields of `Kitchen.Contracts` `MealBatchSummary` (`GET /api/meal-batches/{id}`) a batch label needs. */
+export interface ReferenceMealBatch {
+  readonly id: string;
+  readonly mealId: string;
+  readonly producedAtUtc: string;
+  readonly useByUtc: string;
+  readonly remainingQty: number;
+}
+
+/** W1 (M9.5 G7). One row of `GET /api/inventory/batches` (`Inventory.Contracts/Stock/StockContracts.cs` `BatchListRow`),
+ * the fields a batch label needs. `batchNumber` is `(none)` for an untracked product's implicit batch. */
+export interface ReferenceBatch {
+  readonly batchId: string;
+  readonly productId: string;
+  readonly batchNumber: string;
+  readonly expiryDate: string | null;
+}
+
+export interface ReferenceBatchPage {
+  readonly items: readonly ReferenceBatch[];
+  readonly totalCount: number;
+}
+
 export interface EmployeeLookupItem {
   readonly id: string;
   readonly employeeNumber: string;

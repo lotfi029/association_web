@@ -16,6 +16,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { MealDrawer } from '../drawer/meal-drawer';
+import { wholeNumberError } from '@util/quantity';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
@@ -92,6 +93,12 @@ export class MealsListPage {
     const f = this.createForm();
     if (!f.nameAr.trim() || !f.yieldServings || !f.shelfLifeHours) {
       this.createError.set('الاسم بالعربية وعدد الحصص وصلاحية العرض حقول مطلوبة.');
+      return;
+    }
+    // W1 (M9.5 G5): yield and shelf life are whole numbers.
+    const wholeError = wholeNumberError(f.yieldServings, { label: 'عدد الحصص' }) ?? wholeNumberError(f.shelfLifeHours, { label: 'صلاحية العرض' });
+    if (wholeError) {
+      this.createError.set(wholeError);
       return;
     }
     const command: CreateMealCommand = {

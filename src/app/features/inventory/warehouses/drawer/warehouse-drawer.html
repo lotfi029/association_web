@@ -61,7 +61,7 @@
       @case ('keepers') {
         <div class="tab-keepers">
           <p class="hint hint--warn">قد يستغرق ظهور التعيين حتى 15 دقيقة (عند تجديد الجلسة).</p>
-          @if (keepers.isLoading()) {
+          @if (keepers.isLoading() && !keepers.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <div class="rows">

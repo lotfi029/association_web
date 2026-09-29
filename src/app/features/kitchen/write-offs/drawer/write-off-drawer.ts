@@ -16,6 +16,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { writeOffReasonLabel } from '../list/write-offs-list';
+import { quantityError, quantityRules } from '@util/quantity';
 
 interface LineFormModel {
   stockRowKey: string;
@@ -114,6 +115,12 @@ export class WriteOffDrawer {
     this.lineForm.set({ ...this.lineForm(), [key]: value });
   }
 
+  /** W1 (M9.5 G5): the quantity field's step follows the chosen product's unit. */
+  protected readonly lineQtyRules = computed(() => {
+    const productId = this.findStockRow(this.lineForm().stockRowKey || this.stockRowOptions()[0]?.value || '')?.productId;
+    return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
+  });
+
   protected async submitLine(): Promise<void> {
     const writeOffId = this.writeOffId();
     const f = this.lineForm();
@@ -121,6 +128,12 @@ export class WriteOffDrawer {
     const row = key ? this.findStockRow(key) : undefined;
     if (!writeOffId || !row || !f.quantity) {
       this.lineError.set('اختر صنفًا من رصيد المطبخ وأدخل الكمية.');
+      return;
+    }
+    // W1 (M9.5 G5): the unit's AllowsFractions decides whether a fraction is accepted.
+    const qtyError = quantityError(f.quantity, this.referenceStore.products().get(row.productId)?.allowsFractions);
+    if (qtyError) {
+      this.lineError.set(qtyError);
       return;
     }
     this.addingLine.set(true);

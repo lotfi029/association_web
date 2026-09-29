@@ -17,6 +17,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { adjustmentReasonLabel } from '../list/adjustments-list';
+import { quantityError, quantityRules } from '@util/quantity';
 
 interface LineFormModel {
   productId: string;
@@ -82,8 +83,15 @@ export class AdjustmentDrawer {
     const warehouseId = this.detail.value()?.warehouseId;
     return warehouseId ? `/api/inventory/batches?warehouseId=${warehouseId}&pageSize=200` : undefined;
   });
+  /** W1 (M9.5 G7): the product's batches in this warehouse, from every page of `/api/inventory/batches` (the API has no
+   * product filter) — not just the first 200 rows the single read above returned. */
   protected batchOptions(productId: string): readonly FieldOption[] {
-    return (this.batches.value()?.items ?? []).filter((b) => b.productId === productId).map((b) => ({ value: b.batchId, label: b.batchNumber }));
+    const warehouseId = this.detail.value()?.warehouseId ?? null;
+    const all = [...this.referenceStore.batchesOf(warehouseId).values()];
+    const source = all.length ? all : (this.batches.value()?.items ?? []);
+    return source
+      .filter((b) => b.productId === productId && b.batchNumber !== '(none)')
+      .map((b) => ({ value: b.batchId, label: b.expiryDate ? `${b.batchNumber} — ينتهي ${b.expiryDate}` : b.batchNumber }));
   }
 
   // ─── lines ────────────────────────────────────────────────────────────────────────────────
@@ -103,12 +111,27 @@ export class AdjustmentDrawer {
     this.lineForm.set({ ...this.lineForm(), [key]: value });
   }
 
+  /** W1 (M9.5 G5): the counted-quantity step follows the chosen product's unit. */
+  protected readonly lineQtyRules = computed(() => {
+    const productId = this.lineForm().productId || this.productOptions()[0]?.value;
+    return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
+  });
+
   protected async submitLine(): Promise<void> {
     const adjustmentId = this.adjustmentId();
     const f = this.lineForm();
     const productId = f.productId || this.productOptions()[0]?.value;
     if (!adjustmentId || !productId || f.countedQuantity === null) {
       this.lineError.set('الصنف والكمية المعدودة حقلان مطلوبان.');
+      return;
+    }
+    // W1 (M9.5 G5): a count of 0 is valid; a fraction only on a fractional unit.
+    const qtyError = quantityError(f.countedQuantity, this.referenceStore.products().get(productId)?.allowsFractions, {
+      allowZero: true,
+      label: 'الكمية المعدودة',
+    });
+    if (qtyError) {
+      this.lineError.set(qtyError);
       return;
     }
     if (this.isBatchTracked(productId) && !f.batchId) {

@@ -1,5 +1,6 @@
 @use 'styles/tokens';
 @use 'styles/breakpoints' as bp;
+@use 'styles/print';
 
 // Base resets, ported from the prototype's own body/heading/.num rules.
 * {

@@ -5,7 +5,7 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { downloadCsv, toCsv } from '@core/csv/csv';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import { InventoryReportsApiService } from '@data/inventory/reports-api.service';
@@ -195,9 +195,15 @@ export class InventoryReportsPage {
    * already warm. Without this, an id that was never resolved elsewhere in the session renders as
    * a raw GUID (caught live on `batch-traceability`, not assumed from reading the code alone). */
   constructor() {
-    firstValueFrom(this.beneficiaryLookups.caseTypes()).then((rows) => {
-      this.caseTypeOptions.set([{ value: '', label: 'كل الأنواع' }, ...rows.map((r) => ({ value: r.id, label: r.nameAr }))]);
-    });
+    // W0 (web chain, found by the w0 walkthrough): `GET /api/case-types` is `Settings.View`-gated, which the
+    // InventoryManager doesn't hold (403 on every report open). The role-safe echo
+    // `/api/beneficiaries/lookups/case-types` (`Inventory.Beneficiaries.View`) is read instead, and only by a caller
+    // who holds that; anyone else simply gets no case-type filter options (never a 403).
+    if (this.permissions.has(BeneficiariesPermissions.Beneficiaries.View)) {
+      firstValueFrom(this.beneficiaryLookups.caseTypeLookups()).then((rows) => {
+        this.caseTypeOptions.set([{ value: '', label: 'كل الأنواع' }, ...rows.map((r) => ({ value: r.id, label: r.nameAr }))]);
+      });
+    }
     effect(() => {
       const ids = [...new Set(this.items().map((row) => (row as { employeeId?: string }).employeeId).filter((id): id is string => !!id))];
       if (ids.length > 0) this.referenceStore.resolveEmployeeNames(ids);

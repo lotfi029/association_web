@@ -16,6 +16,7 @@
             <button
               type="button"
               class="ams-sidebar__mod"
+              [attr.data-mod-id]="mod.id"
               [class.ams-sidebar__mod--active]="mod.id === activeModuleId()"
               [attr.aria-pressed]="mod.id === activeModuleId()"
               [title]="mod.label"
@@ -32,7 +33,7 @@
       <div class="ams-sidebar__navsec">
         <div class="ams-sidebar__cap">{{ section.caption }}</div>
         @for (item of section.items; track item.path) {
-          <a [routerLink]="item.path" routerLinkActive="ams-sidebar__link--active" [title]="item.label">
+          <a [routerLink]="item.path" routerLinkActive="ams-sidebar__link--active" [title]="item.label" [attr.data-nav-id]="item.id">
             <ams-icon [name]="item.icon" />
             <span class="ams-sidebar__label">{{ item.label }}</span>
             @if (item.badge) {

@@ -1,6 +1,7 @@
 import type { IconName } from '@ui/icon/icon';
 import {
   BeneficiariesPermissions,
+  FinancePermissions,
   HrPermissions,
   IdentityPermissions,
   InventoryPermissions,
@@ -35,6 +36,12 @@ import {
  * `badgeKey` mirrors the prototype's own `badge:'...'` values verbatim, wired to
  * `core/nav/nav-badge.service.ts`'s seam — no real counts are computed in M0 (see that file's own
  * doc comment).
+ *
+ * W0 (web chain): brought up to prototype **v3.5** — `hrkstaff` (HR), `ikstore`/`ipos` (Inventory, new section
+ * «مخازن المطابخ»), `kstaff`/`kseasons` (Kitchen overview), `kstore`/`kpos` (new section «مخزن المطبخ»), the
+ * `kstock` label «مواد في المطبخ», the `kpo` badge `readyPo`, and the whole `fin` module (10 items). Each new
+ * item has a real route (a placeholder page until the session named in its route file builds it). The
+ * prototype's HR `dash` item stays out (M0.1-7: there is still no HR dashboard route).
  */
 export interface NavItemConfig {
   readonly id: string;
@@ -78,6 +85,7 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
             permission: HrPermissions.Leaves.View,
             badgeKey: 'leave',
           },
+          { id: 'hrkstaff', label: 'موظفو المطبخ', icon: 'chef', path: '/kitchen-staff', permission: HrPermissions.Employees.View },
         ],
       },
       {
@@ -152,6 +160,20 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
         ],
       },
       {
+        caption: 'مخازن المطابخ',
+        items: [
+          { id: 'ikstore', label: 'لوحة مخازن المطابخ', icon: 'chef', path: '/inventory/kitchen-stores', permission: InventoryPermissions.Stock.View },
+          {
+            id: 'ipos',
+            label: 'أوامر الشراء',
+            icon: 'file',
+            path: '/inventory/purchase-orders',
+            permission: InventoryPermissions.PurchaseOrders.View,
+            badgeKey: 'openPo',
+          },
+        ],
+      },
+      {
         caption: 'الأرصدة',
         items: [
           { id: 'stock', label: 'الأرصدة', icon: 'layers', path: '/inventory/stock', permission: InventoryPermissions.Stock.View },
@@ -217,7 +239,25 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
     sections: [
       {
         caption: 'نظرة عامة',
-        items: [{ id: 'kdash', label: 'لوحة المطبخ', icon: 'dashboard', path: '/kitchen/dashboard', permission: KitchenPermissions.Dashboard.View }],
+        items: [
+          { id: 'kdash', label: 'لوحة المطبخ', icon: 'dashboard', path: '/kitchen/dashboard', permission: KitchenPermissions.Dashboard.View },
+          { id: 'kstaff', label: 'لوحة طاقم المطبخ', icon: 'users', path: '/kitchen/staff', permission: KitchenPermissions.Kitchens.View },
+          { id: 'kseasons', label: 'مواسم المطبخ', icon: 'calendar', path: '/kitchen/seasons', permission: KitchenPermissions.Seasons.View },
+        ],
+      },
+      {
+        caption: 'مخزن المطبخ',
+        items: [
+          { id: 'kstore', label: 'مخزن المطبخ', icon: 'building', path: '/kitchen/store', permission: KitchenPermissions.Store.View },
+          {
+            id: 'kpos',
+            label: 'أوامر الشراء',
+            icon: 'file',
+            path: '/kitchen/purchase-orders',
+            permission: KitchenPermissions.Store.View,
+            badgeKey: 'openPo',
+          },
+        ],
       },
       {
         caption: 'المواد',
@@ -231,7 +271,7 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
             permission: KitchenPermissions.Deliveries.View,
             badgeKey: 'pendDel',
           },
-          { id: 'kstock', label: 'مخزون المطبخ', icon: 'box', path: '/kitchen/stock', permission: KitchenPermissions.Stock.View },
+          { id: 'kstock', label: 'مواد في المطبخ', icon: 'box', path: '/kitchen/stock', permission: KitchenPermissions.Stock.View },
           { id: 'kmw', label: 'إتلاف المواد', icon: 'trash', path: '/kitchen/write-offs', permission: KitchenPermissions.MaterialWriteOffs.View },
           { id: 'krt', label: 'مرتجعات للمخزن', icon: 'undo', path: '/kitchen/returns', permission: KitchenPermissions.MaterialReturns.View },
         ],
@@ -241,7 +281,14 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
         items: [
           { id: 'meals', label: 'الوجبات والوصفات', icon: 'utensils', path: '/kitchen/meals', permission: KitchenPermissions.Meals.View },
           { id: 'kplan', label: 'خطط الإنتاج', icon: 'calendar', path: '/kitchen/plans', permission: KitchenPermissions.Plans.View },
-          { id: 'kpo', label: 'أوامر الإنتاج', icon: 'flame', path: '/kitchen/production', permission: KitchenPermissions.Production.View },
+          {
+            id: 'kpo',
+            label: 'أوامر الإنتاج',
+            icon: 'flame',
+            path: '/kitchen/production',
+            permission: KitchenPermissions.Production.View,
+            badgeKey: 'readyPo',
+          },
           {
             id: 'kmb',
             label: 'الوجبات الجاهزة',
@@ -273,6 +320,64 @@ export const NAV_MODULES: readonly NavModuleConfig[] = [
       {
         caption: 'الإعداد',
         items: [{ id: 'kitchens', label: 'المطابخ والطاقم', icon: 'building', path: '/kitchen/kitchens', permission: KitchenPermissions.Kitchens.View }],
+      },
+    ],
+  },
+  {
+    id: 'fin',
+    label: 'الحسابات',
+    shortLabel: 'الحسابات',
+    icon: 'wallet',
+    sections: [
+      {
+        caption: 'نظرة عامة',
+        items: [{ id: 'fdash', label: 'لوحة الحسابات', icon: 'dashboard', path: '/finance/dashboard', permission: FinancePermissions.Dashboard.View }],
+      },
+      {
+        caption: 'الحركات',
+        items: [
+          {
+            id: 'ftx',
+            label: 'الحركات المالية',
+            icon: 'repeat',
+            path: '/finance/transactions',
+            permission: FinancePermissions.Transactions.View,
+            badgeKey: 'fRev',
+          },
+          {
+            id: 'fappr',
+            label: 'الاعتمادات',
+            icon: 'check',
+            path: '/finance/approvals',
+            permission: FinancePermissions.Transactions.Approve,
+            badgeKey: 'fAppr',
+          },
+        ],
+      },
+      {
+        caption: 'الكفالات',
+        items: [
+          { id: 'fspn', label: 'الكفالات', icon: 'heart', path: '/finance/sponsorships', permission: FinancePermissions.Sponsorships.View, badgeKey: 'fOver' },
+        ],
+      },
+      {
+        caption: 'الخزائن والبنوك',
+        items: [
+          { id: 'facc', label: 'الخزائن والحسابات', icon: 'wallet', path: '/finance/accounts', permission: FinancePermissions.Accounts.View },
+          { id: 'frec', label: 'التسويات والجرد', icon: 'scale', path: '/finance/reconciliations', permission: FinancePermissions.Reconciliation.View },
+        ],
+      },
+      {
+        caption: 'التقارير',
+        items: [{ id: 'frep', label: 'التقارير المالية', icon: 'file', path: '/finance/reports', permission: FinancePermissions.Reports.View }],
+      },
+      {
+        caption: 'الإعداد',
+        items: [
+          { id: 'ffund', label: 'الصناديق', icon: 'layers', path: '/finance/funds', permission: FinancePermissions.Funds.View },
+          { id: 'fcat', label: 'بنود الإيرادات والمصروفات', icon: 'list', path: '/finance/categories', permission: FinancePermissions.Categories.View },
+          { id: 'fset', label: 'إعدادات الحسابات', icon: 'settings', path: '/finance/settings', permission: SettingsPermissions.View },
+        ],
       },
     ],
   },

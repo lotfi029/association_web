@@ -1,7 +1,8 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { TokenStore } from '@core/auth/token-store';
-import { authGuard } from '@core/permissions/permission.guard';
+import { authGuard, permissionGuard } from '@core/permissions/permission.guard';
+import { HrPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { NAV_MODULES } from '@layout/nav.config';
 import { Shell } from '@layout/shell/shell';
@@ -111,6 +112,18 @@ export const routes: Routes = [
       {
         path: 'kitchen',
         loadChildren: () => import('@features/kitchen/kitchen.routes').then((m) => m.KITCHEN_ROUTES),
+      },
+      // W0 (web chain): HR «موظفو المطبخ» (prototype v3.5 `hrkstaff`) — built in W4 (KS-W1 W5).
+      {
+        path: 'kitchen-staff',
+        canMatch: [permissionGuard(HrPermissions.Employees.View)],
+        loadComponent: () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage),
+        data: { title: 'موظفو المطبخ' },
+      },
+      // W0 (web chain): the Finance module (prototype v3.5 `fin`), W8 → W11.
+      {
+        path: 'finance',
+        loadChildren: () => import('@features/finance/finance.routes').then((m) => m.FINANCE_ROUTES),
       },
     ],
   },

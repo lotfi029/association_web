@@ -36,6 +36,21 @@ Enforces the `core`/`ui`/`util`/`layout`/`feature` module boundary via `eslint-p
 `feature`. This mirrors the two Roslyn analyzers (`AMS0001`/`AMS0002`) the API repo uses to enforce
 its own boundaries in `src/Ams.Analyzers`.
 
+## Testing hooks
+
+The cloud live proofs (`e2e/cloud/*.mjs`, Playwright + headless Chromium, see
+`docs/WEB-CHAIN-CLOUD-SETUP.md`) read the navigation through exactly two attributes, and nothing else in
+the app exists for tests:
+
+| Attribute | Where | Value |
+|---|---|---|
+| `data-mod-id` | each module button of the sidebar (`ui/sidebar/sidebar.html`) | the prototype's module id (`hr`, `inv`, `sup`, `ben`, `kit`, `fin`) |
+| `data-nav-id` | each nav link of the sidebar | the prototype's nav id (`emps`, `kpo`, `ftx`, …; `layout/nav.config.ts`) |
+
+Cloud bring-up: `scripts/cloud-setup-web.sh` (idempotent). Proofs: `node e2e/cloud/w<n>.mjs`
+(screenshots in `e2e/cloud/out/`, git-ignored). Contract inventory: `node scripts/contract-inventory.mjs`
+→ `docs/WEB-CHAIN-CONTRACTS.md`. Pre-commit secret gate: `scripts/secret-grep.sh`.
+
 ## Modules
 
 Six modules, each a lazy-loaded feature area under its own top-level route, every screen gated by

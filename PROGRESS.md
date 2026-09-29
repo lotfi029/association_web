@@ -3451,3 +3451,85 @@ blocked by the auto-mode classifier's "Modify Shared Resources" denial.
 
 `M9.4: per-role walkthrough, M0.1 exit proofs, PROGRESS honesty pass (F26-F28)` on top of the M9.3
 commit. Not pushed.
+
+## W0 — baseline and shared foundations (web chain, cloud run)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` §3 W0, with the cloud overrides of the run prompt and the plan review's notes N1–N6.
+Mode **CLOUD** (Linux container, Docker Postgres 17.11, .NET SDK 10.0.401, Node 24.21.0 LTS, Playwright 1.56.1 +
+the preinstalled Chromium 1194). **Branch actually used: `web-chain`** (created from `master` @ `ef4ba7f`, pushed;
+the proxy accepted it, so the session's designated `claude/…` branch was not needed — `WEB_CHAIN_BRANCH=web-chain`
+in `scripts/cloud-setup-web.sh`).
+
+### Bring-up
+
+| Step | Result |
+|---|---|
+| API clone | `lotfi029/association_api` → `../accosiation_api`, target `AMS_API_TARGET_BRANCH` = `master` @ **`1206103`** (Merge PR #11 `finance-fix1`). PROGRESS has `## KITCHEN FIX-6` ✅, `## FINANCE F9` ✅, `## FINANCE FIX-1` ✅ (present) |
+| `cloud-setup.sh` | SDK 10.0.401 installed, Postgres via docker compose (17.11), build `-warnaserror` clean, 7 migration sets, API healthy on :5280 |
+| `cloud-seed-users.sh` | 11 `kproof.<role>` users (EMP_0001–EMP_0011) |
+| `cloud-kproof-data.sh` | `KPROOF-MAIN`, the KPROOF kitchen, `KPROOF-DON-A` / `KPROOF-VEN-B`, 2 categories, 3 units, `KPROOF-P01..P06`, meal Koshari + 4 ingredients, keeper/staff scopes |
+| `cloud-verify.sh` | **ALL CLOUD-0A CHECKS PASSED**: 11 logins 200; catalog **184**; Admin 184, FinanceManager 23, Accountant 17, KitchenManager 45, Cook 25, InventoryManager 78, Storekeeper 39, HR 27 (+ Manager 7, Employee 3); `kit` **31**, `inv` 28, `fin` 15; fresh-DB bring-up 184 |
+| N1 kitchen accountant | `e2e/cloud/scope-kitchen-accountant.mjs`: deny `Finance.Funds.AllFunds` (checked through `GET /api/employees/{id}/permissions/map`, `overrideState == "Denied"`) + the Kitchen fund's `/access` (only if missing). Then a fresh login: `kproof.kitchenaccountant GET /api/finance/funds -> 1 fund(s): KIT (Kitchen)`. Second run: `exists … exists …` (idempotent) |
+| Web | `npm ci`; `ng serve` on :4200 with `proxy.conf.json` (proxy check: `/api/permissions/catalog` → 401 unauthenticated) |
+| Login helper | `node e2e/cloud/login.mjs`: 9 logins, 0 failures; one 429 waited out through `Retry-After` (61 s) |
+
+### Coverage
+
+| Plan item | Result |
+|---|---|
+| W0.1 preconditions | done (above) |
+| W0.2 branch | `web-chain` from `master`; the plan and prototype v3.5 were already in `docs/` / `design/` on `master` |
+| W0.3 contract inventory | `scripts/contract-inventory.mjs` → `docs/WEB-CHAIN-CONTRACTS.md`: routes from the live OpenAPI document, permission + contract file from the endpoint source (receiver → `MapGroup` prefix), web usage from the `/api/...` literals. **405 routes, 76 Finance** (the plan's regex count of 60 reconciled: the OpenAPI document is authoritative). Used 284, to build 117 (**41 non-Finance + 76 Finance**; the 42nd of §1.1, `GET /api/suppliers/lookup`, is now used — W0), not for the web 4, to review 0. Per session: W1 1, W2 2, W3 2, W4 3, W5 14, W6 17, W7 2, W8 24, W9 16, W10 15, W11 21 |
+| W0.4 permissions | `core/permissions/permissions.ts`: + `Inventory.PurchaseOrders.*`, `Kitchen.Store.*`, `Kitchen.Seasons.*`, `Kitchen.Costing.*`, and `FinancePermissions` (23), read from the API `*Permissions.cs`. Web mirror = **184** = the live catalog (diff: 0 missing, 0 extra) |
+| W0.5 navigation | `layout/nav.config.ts` = prototype v3.5 `MODS`: + `hrkstaff`, `ikstore`, `ipos`, `kstaff`, `kseasons`, `kstore`, `kpos` (7) and module `fin` (10 items); `kstock` label «مواد في المطبخ»; `kpo` badge `readyPo`. Every new item has a real route: placeholder pages (`ui/route-shell-page`) under `/kitchen-staff`, `/inventory/{kitchen-stores,purchase-orders}`, `/kitchen/{staff,seasons,store,purchase-orders}` and the new `features/finance/finance.routes.ts` (10 routes). Icons `wallet`, `repeat`, `scale`, `check`, `alert`, `info`, `printer` added |
+| W0.6 R1 | `ReferenceStore.suppliers()` = the whole list for `Suppliers.View` holders, else a `BatchIdCache` over `GET /api/suppliers/lookup?ids=` (chunked ≤ 200, `activeOnly=false`); `resolveSuppliers()`, `canLookupSuppliers`, `searchSuppliers()`; `useResolvedNames(…, 'supplier' \| 'employee')`. `ui/supplier-lookup-picker` (search, `type`, `activeOnly`) |
+| W0.7 helpers | `core/http/download.ts` (blob + `Content-Disposition`, RFC 6266 `filename*` first), `styles/_print.scss` + `ui/print-page` (A4, association header, signature lines), `core/errors` `hasCode()` / `errorCode()`, `util/enum-labels.ts` (registry; first entries: the permission matrix's module/entity captions, now Arabic) |
+| W0.8 proof | below |
+| N6 test hooks | `data-mod-id` / `data-nav-id` on the sidebar only; README «Testing hooks» |
+
+### Proof — `e2e/cloud/w0.mjs` (225 steps, **0 failures**)
+
+Each role logged in through the real `/login`; the nav was read module by module through the test hooks and
+compared with prototype v3.5's `MODS` filtered by the role's own token permissions (minus HR `dash`); then **every**
+nav route was opened, recording the `/api/` statuses and the visible-GUID check.
+
+| Role | Permissions | Landing | Modules | Nav items = prototype | Routes opened | 403 | GUIDs |
+|---|---|---|---|---|---|---|---|
+| Admin | 184 | `/employees` | 6 | 60 ✅ | 60 | 0 | 0 |
+| HR | 27 | `/employees` | 1 | 4 ✅ | 4 | 0 | 0 |
+| InventoryManager | 78 | `/inventory/dashboard` | 4 | 26 ✅ | 26 | 0 | 0 |
+| Storekeeper | 39 | `/inventory/receipts` | 4 | 21 ✅ | 21 | 0 | 0 |
+| KitchenManager | 45 | `/kitchen/dashboard` | 1 | 18 ✅ | 18 | 0 | 0 |
+| Cook | 25 | `/kitchen/dashboard` | 1 | 18 ✅ | 18 | 0 | 0 |
+| Accountant | 17 | `/finance/dashboard` | 1 | 8 ✅ | 8 | 0 | 0 |
+| Kitchen-only accountant | 16 (AllFunds denied) | `/finance/dashboard` | 1 | 8 ✅ | 8 | 0 | 0 |
+| FinanceManager | 23 | `/finance/dashboard` | 1 | 9 ✅ | 9 | 0 | 0 |
+
+Before W0 the three finance roles landed on `/not-authorized` (login smoke above). Also:
+- Admin `/permissions`, an employee picked: **184** matrix rows; module headings «الحسابات / الموارد البشرية / الهوية والدخول / المخزون / المطبخ / الإعدادات» (Arabic).
+- R1: KitchenManager `GET /api/suppliers` → **403** (the call the web must not make); `GET /api/suppliers/lookup?ids=…` → 200 «KPROOF-DON-A, KPROOF-VEN-B»; FinanceManager the same lookup → 200.
+- **Live-caught bug fixed:** InventoryManager opening «التقارير» got **403 on `GET /api/case-types`** (`Settings.View`-gated). `features/inventory/reports/reports-page.ts` now reads the role-safe `/api/beneficiaries/lookups/case-types` (`Inventory.Beneficiaries.View`) and only when the caller holds it. Re-run: 0 × 403.
+
+### Gates
+
+- `ng lint`: All files pass linting. (`lintFilePatterns` is `src/**` only, so `e2e/` and `scripts/` are outside it.)
+- `ng build --configuration production`: clean.
+- `ng test --watch=false`: 4 files, **11 tests** passed (new: `core/http/download.spec.ts`, `core/errors/api-error.spec.ts`, `util/enum-labels.spec.ts`).
+- Responsive sweep (N5, 390/768/1440, `scrollWidth <= innerWidth` + table/drawer visible): `/employees`, `/leaves`, `/roles`, `/finance/dashboard`, the role drawer — all ✅; the 390 screenshots were looked at.
+- HR regression: `/employees`, `/leaves`, `/roles` as Admin — 200s, no 403, tables render.
+- Secret gate (`scripts/secret-grep.sh`, staged diff + untracked files): 0 / 0.
+
+### Decisions taken
+
+- **`AMS_API_REPO` points to another project** (`lotfi029/african_api`; checked by comparison, never printed). This session attached and used `lotfi029/association_api`, the plan's API. `cloud-setup-web.sh` reads `AMS_API_REPO` and fails clearly unless it names `association_api` (N3); the owner is fixing the value.
+- **Node 24 LTS** in `$HOME/.node`: Angular CLI 22 refuses the image's Node 22.22.2 (needs ≥ 22.22.3). The setup script installs it when needed.
+- **Playwright in its own `e2e/cloud/package.json`** (pinned 1.56.1 = the preinstalled Chromium 1194), so the app's `package.json` is unchanged.
+- **The inventory reads routes from OpenAPI**, not a regex over the endpoint files; permission/contract come from the source. `GET /api/me`, `GET /api/employees/me` and the lookups' `GET {id}` are «not for the web» (reasons in the file).
+- **HR `dash` stays out of the nav** (M0.1-7: still no HR dashboard route); the nav proof excludes it explicitly.
+- **`SupplierLookupPicker` is presentational** (`ui/` may not import `data/`): the caller passes `ReferenceStore.searchSuppliers` as `search`.
+- **`util/enum-labels.ts` starts with the permission matrix captions**; older screens keep their local label maps until a session touches them.
+- The role drawer's title shows the role's Latin `name` («Accountant»): recorded for W4's Arabic-only sweep (KS-W1 W1), not fixed here.
+
+### Deferred to local
+
+- Nothing for W0.

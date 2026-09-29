@@ -3,6 +3,7 @@ import { firstValueFrom, forkJoin, of, type Observable } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import {
   BeneficiariesPermissions,
+  FinancePermissions,
   InventoryPermissions,
   KitchenPermissions,
   SuppliersPermissions,
@@ -17,7 +18,13 @@ import type {
   UnitOfMeasureSummary,
   WarehouseSummary,
 } from './models/master-data.model';
-import type { BeneficiaryLookupItem, EmployeeLookupItem, ProductLookupItem, WarehouseLookupItem } from './models/reference.model';
+import type {
+  BeneficiaryLookupItem,
+  EmployeeLookupItem,
+  ProductLookupItem,
+  SupplierLookupItem,
+  WarehouseLookupItem,
+} from './models/reference.model';
 import { MasterDataApiService } from './services/master-data-api.service';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
 
@@ -180,6 +187,23 @@ class BatchIdCache<TRaw, TNormalized> {
   }
 }
 
+/** W0 (R1): a supplier as every screen reads it, from either source (the full `/api/suppliers` list or the slim
+ * `/api/suppliers/lookup`). */
+export interface ReferenceSupplier {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly supplierType: string;
+  readonly isActive: boolean;
+}
+
+/** The permissions `GET /api/suppliers/lookup` accepts (`SupplierEndpoints.cs`, `RequireAnyPermission`). */
+const SUPPLIER_LOOKUP_PERMISSIONS = [
+  SuppliersPermissions.Suppliers.View,
+  KitchenPermissions.Store.View,
+  FinancePermissions.Transactions.Create,
+  FinancePermissions.Sponsorships.View,
+] as const;
+
 /**
  * M0. Signal caches for the reference data every module screen needs to resolve an id into a
  * display name — products, units, categories, warehouses, kitchens, meals, suppliers,
@@ -249,11 +273,19 @@ export class ReferenceStore {
     (row) => row,
   );
 
-  private readonly suppliersCache = new WholeListCache<SupplierSummary, SupplierSummary>(
+  private readonly suppliersCache = new WholeListCache<SupplierSummary, ReferenceSupplier>(
     () =>
       this.permissions.has(SuppliersPermissions.Suppliers.View) ? this.masterData.suppliers(true) : emptyOf<SupplierSummary>(),
     (row) => row.id,
-    (row) => row,
+    (row) => ({ id: row.id, nameAr: row.nameAr, supplierType: row.supplierType, isActive: row.isActive }),
+  );
+
+  /** W0 (R1): Kitchen and Finance roles don't hold `Suppliers.View` (FIX-3 C8: 403 on `/api/suppliers`), so every
+   * sponsor, donor or payee id they see resolves through `/api/suppliers/lookup?ids=` (chunked ≤ 200). */
+  private readonly suppliersLookupBatch = new BatchIdCache<SupplierLookupItem, ReferenceSupplier>(
+    (ids) => this.lookups.supplierLookup({ ids, activeOnly: false }),
+    (row) => row.id,
+    (row) => ({ id: row.id, nameAr: row.nameAr, supplierType: row.supplierType, isActive: row.isActive }),
   );
 
   // ─── Products / beneficiaries / employees — two sources apiece, picked by permission. ─────────
@@ -318,10 +350,18 @@ export class ReferenceStore {
     return this.mealsCache.byId();
   });
 
-  readonly suppliers = computed(() => {
-    this.suppliersCache.ensureLoaded();
-    return this.suppliersCache.byId();
+  /** W0 (R1): the whole list for `Suppliers.View` holders; otherwise whatever `resolveSuppliers()` has fetched
+   * through the lookup so far. */
+  readonly suppliers = computed<ReadonlyMap<string, ReferenceSupplier>>(() => {
+    if (this.permissions.has(SuppliersPermissions.Suppliers.View)) {
+      this.suppliersCache.ensureLoaded();
+      return this.suppliersCache.byId();
+    }
+    return this.suppliersLookupBatch.resolved();
   });
+
+  /** W0 (R1): true when the caller may use `GET /api/suppliers/lookup` at all (the picker's gate). */
+  readonly canLookupSuppliers = computed(() => SUPPLIER_LOOKUP_PERMISSIONS.some((p) => this.permissions.has(p)));
 
   /** Merges the Inventory whole-list branch (if the caller holds `Inventory.Warehouses.View`)
    * with whatever the Kitchen batch branch has resolved so far — a caller with neither
@@ -407,6 +447,24 @@ export class ReferenceStore {
     if (!this.permissions.has(InventoryPermissions.Warehouses.View)) this.kitchenWarehousesBatch.request(ids);
   }
 
+  /** W0 (R1): resolves supplier names for a caller without `Suppliers.View` (a no-op for one who has it — the
+   * whole list already covers every id — and for one who can't use the lookup either). */
+  resolveSuppliers(ids: readonly string[]): void {
+    if (this.permissions.has(SuppliersPermissions.Suppliers.View) || !this.canLookupSuppliers()) return;
+    this.suppliersLookupBatch.request(ids);
+  }
+
+  /** W0 (R1): the `SupplierLookupPicker`'s search — active suppliers matching `search`, optionally one `type`
+   * (`Donor`, `Vendor` or a supplier type). Returns [] for a caller who can't use the lookup (never a 403). */
+  searchSuppliers = (query: { readonly search: string; readonly type?: string; readonly activeOnly?: boolean }): Promise<
+    readonly ReferenceSupplier[]
+  > => {
+    if (!this.canLookupSuppliers()) return Promise.resolve([]);
+    return firstValueFrom(
+      this.lookups.supplierLookup({ search: query.search || undefined, type: query.type, activeOnly: query.activeOnly ?? true }),
+    ).then((rows) => rows.map((row) => ({ id: row.id, nameAr: row.nameAr, supplierType: row.supplierType, isActive: row.isActive })));
+  };
+
   resolveEmployeeNames(ids: readonly string[]): void {
     if (this.permissions.has(InventoryPermissions.Warehouses.View)) {
       this.inventoryEmployeeNamesBatch.request(ids);
@@ -426,6 +484,7 @@ export class ReferenceStore {
     this.kitchensWholeCache.invalidate();
     this.mealsCache.invalidate();
     this.suppliersCache.invalidate();
+    this.suppliersLookupBatch.invalidate();
     this.productsWholeCache.invalidate();
     this.kitchenProductsBatch.invalidate();
     this.beneficiariesWholeCache.invalidate();

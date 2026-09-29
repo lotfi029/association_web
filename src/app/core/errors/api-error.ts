@@ -22,3 +22,19 @@ export function isApiProblemDetails(value: unknown): value is ApiProblemDetails 
     typeof (value as { status?: unknown }).status === 'number'
   );
 }
+
+/**
+ * W0 (web chain): true when `error` is (or wraps, as an `HttpErrorResponse.error`) a ProblemDetails whose `title`
+ * — the stable `Error.Code` — equals `code`. For the few screens that offer a way out of a specific failure
+ * (plan rule 4); everything else just shows `detail` through `ErrorDisplayService`.
+ */
+export function hasCode(error: unknown, code: string): boolean {
+  const body = typeof error === 'object' && error !== null && 'error' in error ? (error as { error: unknown }).error : error;
+  return isApiProblemDetails(body) && body.title === code;
+}
+
+/** W0: the ProblemDetails `title` (error code) of `error`, or null. */
+export function errorCode(error: unknown): string | null {
+  const body = typeof error === 'object' && error !== null && 'error' in error ? (error as { error: unknown }).error : error;
+  return isApiProblemDetails(body) ? body.title : null;
+}

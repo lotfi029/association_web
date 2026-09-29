@@ -10,7 +10,7 @@
 //   assert "no 403"; `visibleGuids(page)` is the no-GUID check of the page's visible text.
 
 import { chromium } from 'playwright';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -99,9 +99,84 @@ export async function visit(page, path) {
   return new URL(page.url()).pathname + new URL(page.url()).search;
 }
 
-/** The nav items the sidebar shows (labels), across every module rail entry the user can see. */
-export async function navLabels(page) {
-  return page.evaluate(() => [...document.querySelectorAll('[data-nav-id]')].map((e) => e.getAttribute('data-nav-id')));
+/**
+ * Every nav item the sidebar offers, module by module: clicks each `data-mod-id` button and reads the
+ * `data-nav-id` links (README «Testing hooks»). Returns { modules: [ids], items: { modId: [navIds] } }.
+ */
+export async function collectNav(page) {
+  const modules = await page.$$eval('[data-mod-id]', (els) => els.map((e) => e.getAttribute('data-mod-id')));
+  const items = {};
+  for (const mod of modules) {
+    await page.click(`[data-mod-id="${mod}"]`);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(200);
+    items[mod] = await page.$$eval('[data-nav-id]', (els) => els.map((e) => e.getAttribute('data-nav-id')));
+  }
+  return { modules, items };
+}
+
+/** The signed-in user's permissions and roles, decoded in memory from the page's own token (never written anywhere). */
+export async function tokenClaims(page) {
+  const raw = await page.evaluate(() => localStorage.getItem('ams.auth.tokens'));
+  const access = raw ? JSON.parse(raw).accessToken : null;
+  if (!access) return { permissions: [], roles: [] };
+  const payload = JSON.parse(Buffer.from(access.split('.')[1], 'base64url').toString('utf8'));
+  const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+  return { permissions: arr(payload.permissions), roles: arr(payload.roles ?? payload.role) };
+}
+
+/** Prototype v3.5's `MODS` (design/association-prototype.html), evaluated as the plain object literal it is. */
+export function prototypeMods() {
+  const html = readFileSync(join(HERE, '..', '..', 'design', 'association-prototype.html'), 'utf8');
+  const start = html.indexOf('var MODS=[') + 'var MODS='.length;
+  const end = html.indexOf('];', start) + 1;
+  return new Function(`return ${html.slice(start, end)};`)();
+}
+
+/** The prototype's nav for a permission set: { modId: [navIds] } of the items whose `perm` the user holds. */
+export function expectedNav(permissions, { exclude = [] } = {}) {
+  const held = new Set(permissions);
+  const out = {};
+  for (const m of prototypeMods()) {
+    const ids = m.nav.flatMap((g) => g.items).filter((n) => !exclude.includes(n.id) && (!n.perm || held.has(n.perm))).map((n) => n.id);
+    if (ids.length) out[m.id] = ids;
+  }
+  return out;
+}
+
+/**
+ * N5 responsive sweep of the current page at 390 / 768 / 1440: no horizontal page scroll (`scrollWidth <= innerWidth`),
+ * and the named `table` / `drawer` selectors visible. Screenshots go to e2e/cloud/out/<name>-<width>.png (git-ignored).
+ */
+export async function responsiveSweep(page, name, { table, drawer } = {}) {
+  const out = join(HERE, 'out');
+  mkdirSync(out, { recursive: true });
+  const results = [];
+  const original = page.viewportSize();
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.waitForTimeout(350);
+    const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    const anyVisible = (sel) =>
+      page.locator(sel).evaluateAll((els) =>
+        els.some((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+        }),
+      );
+    // `table: true` = the app's list (a <table> on wide screens, `ams-table`'s card list below 900px).
+    const tableSel = table === true ? 'table, .ams-table-cards' : table;
+    const tableVisible = tableSel ? await anyVisible(tableSel).catch(() => false) : null;
+    const drawerVisible = drawer ? await anyVisible(drawer).catch(() => false) : null;
+    await page.screenshot({ path: join(out, `${name}-${width}.png`), fullPage: false });
+    const ok = scrollWidth <= innerWidth && tableVisible !== false && drawerVisible !== false;
+    results.push({ width, scrollWidth, innerWidth, tableVisible, drawerVisible, ok });
+  }
+  if (original) await page.setViewportSize(original);
+  return results;
 }
 
 /**
@@ -142,6 +217,22 @@ export class Proof {
   fail(message) {
     this.failures.push(message);
     log(`FAIL ${message}`);
+  }
+
+  /** Records a check that isn't tied to a page step (a count, an API assertion). */
+  check(label, ok, detail = '') {
+    this.rows.push({ check: label, ok, detail });
+    if (!ok) this.fail(`${label}: ${detail}`);
+    else log(`ok   ${label}${detail ? ` — ${detail}` : ''}`);
+  }
+
+  /** Runs `responsiveSweep` and records every width that fails (N5). */
+  async sweep(session, name, opts) {
+    const results = await responsiveSweep(session.page, name, opts);
+    for (const r of results) {
+      this.check(`sweep ${name} @${r.width}`, r.ok, `scrollWidth ${r.scrollWidth}/${r.innerWidth}${r.tableVisible === null ? '' : `, table ${r.tableVisible}`}${r.drawerVisible === null ? '' : `, drawer ${r.drawerVisible}`}`);
+    }
+    return results;
   }
 
   finish() {

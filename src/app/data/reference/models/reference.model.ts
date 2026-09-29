@@ -14,6 +14,20 @@
 
 /** `EmployeeLookupItem` — the keeper/staff candidate pickers and the two employee-name
  * resolution lookups all return this same shape. */
+/**
+ * W0 (web chain, R1). `GET /api/suppliers/lookup` — `Suppliers.Contracts/Suppliers/SupplierContracts.cs`
+ * `SupplierLookupItem(Guid Id, string NameAr, string SupplierType, bool IsActive)`: the slim picker row (no
+ * contact or tax details). Gated on any of `Inventory.Suppliers.View`, `Kitchen.Store.View`,
+ * `Finance.Transactions.Create`, `Finance.Sponsorships.View`. `ids` mode also returns inactive suppliers.
+ */
+export interface SupplierLookupItem {
+  readonly id: string;
+  readonly nameAr: string;
+  /** `DonorIndividual` | `DonorOrganisation` | `Vendor` | … (the API's enum name). */
+  readonly supplierType: string;
+  readonly isActive: boolean;
+}
+
 export interface EmployeeLookupItem {
   readonly id: string;
   readonly employeeNumber: string;

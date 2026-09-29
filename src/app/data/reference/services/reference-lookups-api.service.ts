@@ -6,6 +6,7 @@ import type {
   MyKitchenScope,
   MyWarehouseScope,
   ProductLookupItem,
+  SupplierLookupItem,
   WarehouseLookupItem,
 } from '../models/reference.model';
 
@@ -82,6 +83,22 @@ export class ReferenceLookupsApiService {
     return this.http.get<readonly BeneficiaryLookupItem[]>('/api/kitchen/lookups/beneficiaries', {
       params: toParams(options),
     });
+  }
+
+  /** W0 (R1). `GET /api/suppliers/lookup` — any of `Inventory.Suppliers.View`, `Kitchen.Store.View`,
+   * `Finance.Transactions.Create`, `Finance.Sponsorships.View`. `ids` resolves exactly those (inactive too);
+   * otherwise `search` / `activeOnly` (default true). `type`: `Donor` (both donor types), `Vendor`, or one
+   * supplier type. At most 200 rows, no paging. */
+  supplierLookup(options: {
+    readonly search?: string;
+    readonly ids?: readonly string[];
+    readonly type?: string;
+    readonly activeOnly?: boolean;
+  }) {
+    let params = toParams({ search: options.search, ids: options.ids });
+    if (options.type) params = params.set('type', options.type);
+    if (options.activeOnly !== undefined) params = params.set('activeOnly', options.activeOnly);
+    return this.http.get<readonly SupplierLookupItem[]>('/api/suppliers/lookup', { params });
   }
 
   /** Any authenticated caller — no permission gate. Backs the header's warehouse scope selector

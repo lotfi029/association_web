@@ -96,4 +96,18 @@ export const INVENTORY_ROUTES: Routes = [
     canMatch: [permissionGuard(SettingsPermissions.View)],
     loadComponent: () => import('./settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
   },
+  // W0 (web chain): prototype v3.5 «مخازن المطابخ» items, placeholders until W4 (kitchen-stores overview, KS-W1)
+  // and W5 (purchase orders, KS-W2).
+  {
+    path: 'kitchen-stores',
+    canMatch: [permissionGuard(InventoryPermissions.Stock.View)],
+    loadComponent: () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage),
+    data: { title: 'لوحة مخازن المطابخ' },
+  },
+  {
+    path: 'purchase-orders',
+    canMatch: [permissionGuard(InventoryPermissions.PurchaseOrders.View)],
+    loadComponent: () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage),
+    data: { title: 'أوامر الشراء' },
+  },
 ];

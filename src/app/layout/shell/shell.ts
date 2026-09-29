@@ -174,7 +174,7 @@ export class Shell {
       for (const item of section.items) {
         if (!this.permissionService.has(item.permission)) continue;
         const badge = item.badgeKey ? this.navBadgeService.count(item.badgeKey) : null;
-        items.push({ path: item.path, label: item.label, icon: item.icon, badge: badge ?? undefined });
+        items.push({ id: item.id, path: item.path, label: item.label, icon: item.icon, badge: badge ?? undefined });
       }
       if (items.length > 0) sections.push({ caption: section.caption, items });
     }

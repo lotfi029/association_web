@@ -446,6 +446,9 @@
     alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
     info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
     utensils:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    wallet:'<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+    repeat:'<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+    scale:'<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
     layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>'
   };
   function ic(n,s){ s=s||18; return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>'; }
@@ -463,7 +466,10 @@
     {id:'e5',no:'EMP-1070',name:'نورهان طارق زكي',dept:0,title:0,contract:0,hire:'2023-11-20',status:'active',access:true,roles:['مدير قسم','موظف'],annual:21,used:5,unpaid:0,hours:2,files:4},
     {id:'e6',no:'EMP-1078',name:'يوسف عماد شحاتة',dept:3,title:3,contract:2,hire:'2025-02-02',status:'suspended',access:false,roles:[],annual:21,used:4,unpaid:0,hours:0,files:1},
     {id:'e7',no:'EMP-1081',name:'هالة مصطفى نصر',dept:2,title:4,contract:0,hire:'2020-06-15',status:'active',access:true,roles:['الموارد البشرية'],annual:18,used:11,unpaid:0,hours:3,files:4},
-    {id:'e8',no:'EMP-1090',name:'عمرو فتحي الشناوي',dept:1,title:1,contract:0,hire:'2025-08-11',status:'archived',access:false,roles:[],annual:21,used:0,unpaid:0,hours:0,files:1}
+    {id:'e8',no:'EMP-1090',name:'عمرو فتحي الشناوي',dept:1,title:1,contract:0,hire:'2025-08-11',status:'archived',access:false,roles:[],annual:21,used:0,unpaid:0,hours:0,files:1},
+    {id:'e9',no:'EMP-1094',name:'رانيا سامي خليل',dept:2,title:2,contract:0,hire:'2024-10-01',status:'active',access:true,roles:['محاسب','موظف'],annual:21,used:6,unpaid:0,hours:1,files:2},
+    {id:'e10',no:'EMP-1011',name:'محمد حسين عطية',dept:2,title:4,contract:0,hire:'2019-02-10',status:'active',access:true,roles:['مدير مالي','موظف'],annual:26,used:9,unpaid:0,hours:0,files:3},
+    {id:'e11',no:'EMP-1101',name:'مصطفى علاء فهمي',dept:2,title:2,contract:1,hire:'2026-08-20',status:'active',access:true,roles:['محاسب','موظف'],annual:21,used:0,unpaid:0,hours:0,files:1}
   ];
 
   var reqs=[
@@ -481,11 +487,16 @@
   ];
 
   var roles=[
-    {name:'مدير النظام',system:true,members:1,perms:38},
-    {name:'الموارد البشرية',system:true,members:2,perms:30},
+    {name:'مدير النظام',system:true,members:1,perms:184},
+    {name:'الموارد البشرية',system:true,members:2,perms:27},
     {name:'مدير قسم',system:true,members:1,perms:7},
-    {name:'موظف',system:true,members:4,perms:3},
-    {name:'مراجع الحسابات',system:false,members:1,perms:9}
+    {name:'موظف',system:true,members:7,perms:3},
+    {name:'مدير المخازن',system:false,members:1,perms:78},
+    {name:'أمين المخزن',system:false,members:1,perms:39},
+    {name:'مدير المطبخ',system:false,members:1,perms:45},
+    {name:'طاهٍ',system:false,members:1,perms:25},
+    {name:'مدير مالي',system:false,members:1,perms:23},
+    {name:'محاسب',system:false,members:2,perms:17}
   ];
   var permGroups=[
     {g:'الموظفون',items:['عرض','إنشاء','تعديل','تغيير الحالة','منح الدخول','تعيين الأدوار']},
@@ -577,26 +588,40 @@
       {s:'الإعداد', items:[{id:'blookups',t:'البيانات الأساسية',i:'list',perm:'Settings.View'}]}
     ]},
     {id:'kit',t:'المطبخ',short:'المطبخ',i:'chef',nav:[
-      {s:'نظرة عامة', items:[{id:'kdash',t:'لوحة المطبخ',i:'dashboard',perm:'Kitchen.Dashboard.View'},{id:'kstaff',t:'لوحة طاقم المطبخ',i:'users',perm:'Kitchen.Kitchens.View'}]},
+      {s:'نظرة عامة', items:[{id:'kdash',t:'لوحة المطبخ',i:'dashboard',perm:'Kitchen.Dashboard.View'},{id:'kstaff',t:'لوحة طاقم المطبخ',i:'users',perm:'Kitchen.Kitchens.View'},{id:'kseasons',t:'مواسم المطبخ',i:'calendar',perm:'Kitchen.Seasons.View'}]},
       {s:'مخزن المطبخ', items:[{id:'kstore',t:'مخزن المطبخ',i:'building',perm:'Kitchen.Store.View'},{id:'kpos',t:'أوامر الشراء',i:'file',badge:'openPo',perm:'Kitchen.Store.View'}]},
       {s:'المواد', items:[{id:'kmr',t:'طلبات المواد',i:'clipboard',perm:'Kitchen.MaterialRequests.View'},{id:'kdl',t:'الاستلام من المخزن',i:'download',badge:'pendDel',perm:'Kitchen.Deliveries.View'},{id:'kstock',t:'مواد في المطبخ',i:'box',perm:'Kitchen.Stock.View'},{id:'kmw',t:'إتلاف المواد',i:'trash',perm:'Kitchen.MaterialWriteOffs.View'},{id:'krt',t:'مرتجعات للمخزن',i:'undo',perm:'Kitchen.MaterialReturns.View'}]},
       {s:'الإنتاج', items:[{id:'meals',t:'الوجبات والوصفات',i:'utensils',perm:'Kitchen.Meals.View'},{id:'kplan',t:'خطط الإنتاج',i:'calendar',perm:'Kitchen.Plans.View'},{id:'kpo',t:'أوامر الإنتاج',i:'flame',badge:'readyPo',perm:'Kitchen.Production.View'},{id:'kmb',t:'الوجبات الجاهزة',i:'layers',badge:'expMeals',perm:'Kitchen.Stock.View'}]},
       {s:'صرف الوجبات', items:[{id:'kmd',t:'صرف الوجبات',i:'heart',badge:'draftKmd',perm:'Kitchen.MealDistributions.View'},{id:'kmx',t:'هدر الوجبات',i:'trash',perm:'Kitchen.MealWaste.View'}]},
       {s:'التقارير', items:[{id:'krep',t:'تقارير المطبخ',i:'file',perm:'Kitchen.Reports.View'}]},
       {s:'الإعداد', items:[{id:'kitchens',t:'المطابخ والطاقم',i:'building',perm:'Kitchen.Kitchens.View'}]}
+    ]},
+    {id:'fin',t:'الحسابات',short:'الحسابات',i:'wallet',nav:[
+      {s:'نظرة عامة', items:[{id:'fdash',t:'لوحة الحسابات',i:'dashboard',perm:'Finance.Dashboard.View'}]},
+      {s:'الحركات', items:[{id:'ftx',t:'الحركات المالية',i:'repeat',badge:'fRev',perm:'Finance.Transactions.View'},{id:'fappr',t:'الاعتمادات',i:'check',badge:'fAppr',perm:'Finance.Transactions.Approve'}]},
+      {s:'الكفالات', items:[{id:'fspn',t:'الكفالات',i:'heart',badge:'fOver',perm:'Finance.Sponsorships.View'}]},
+      {s:'الخزائن والبنوك', items:[{id:'facc',t:'الخزائن والحسابات',i:'wallet',perm:'Finance.Accounts.View'},{id:'frec',t:'التسويات والجرد',i:'scale',perm:'Finance.Reconciliation.View'}]},
+      {s:'التقارير', items:[{id:'frep',t:'التقارير المالية',i:'file',perm:'Finance.Reports.View'}]},
+      {s:'الإعداد', items:[{id:'ffund',t:'الصناديق',i:'layers',perm:'Finance.Funds.View'},{id:'fcat',t:'بنود الإيرادات والمصروفات',i:'list',perm:'Finance.Categories.View'},{id:'fset',t:'إعدادات الحسابات',i:'settings',perm:'Settings.View'}]}
     ]}
   ];
   /* Personas = the real seeded roles (Hr.Infrastructure/Seeding). Navigation, module visibility
      and action buttons are filtered by can(permission) exactly as the web must do it. */
   var STOREKEEPER=['Inventory.Beneficiaries.View','Inventory.Needs.View','Inventory.Products.View','Inventory.Categories.View','Inventory.Units.View','Inventory.Warehouses.View','Inventory.Suppliers.View','Inventory.SupplierProducts.View','Inventory.Receipts.View','Inventory.Receipts.Create','Inventory.Receipts.Update','Inventory.Receipts.Confirm','Inventory.Receipts.Cancel','Inventory.Distributions.View','Inventory.Distributions.Create','Inventory.Distributions.Update','Inventory.Distributions.Confirm','Inventory.Distributions.Cancel','Inventory.Distributions.AttachProof','Inventory.Transfers.View','Inventory.Transfers.Create','Inventory.Transfers.Dispatch','Inventory.Transfers.Receive','Inventory.Transfers.Cancel','Inventory.Returns.View','Inventory.Returns.Create','Inventory.Returns.Confirm','Inventory.Returns.Cancel','Inventory.Stock.View','Inventory.Batches.View','Inventory.Transactions.View','Inventory.KitchenIssues.View','Inventory.KitchenIssues.Create','Inventory.KitchenIssues.Confirm','Inventory.KitchenReturns.View','Inventory.KitchenReturns.Receive','Kitchen.Kitchens.View','Inventory.PurchaseOrders.View','Inventory.PurchaseOrders.Manage'];
-  var COOK=['Kitchen.Kitchens.View','Kitchen.Meals.View','Kitchen.MaterialRequests.View','Kitchen.Deliveries.View','Kitchen.Stock.View','Kitchen.MaterialWriteOffs.View','Kitchen.Plans.View','Kitchen.Production.View','Kitchen.MealDistributions.View','Kitchen.MealWaste.View','Kitchen.MaterialReturns.View','Kitchen.Reports.View','Kitchen.Dashboard.View','Kitchen.MaterialRequests.Create','Kitchen.MaterialRequests.Submit','Kitchen.Deliveries.Receive','Kitchen.Production.Create','Kitchen.Production.Produce','Kitchen.MealDistributions.Create','Kitchen.MealDistributions.Confirm','Kitchen.MealWaste.Create','Kitchen.MaterialWriteOffs.Create','Kitchen.MaterialReturns.Create','Kitchen.Store.View'];
+  var COOK=['Kitchen.Seasons.View','Kitchen.Kitchens.View','Kitchen.Meals.View','Kitchen.MaterialRequests.View','Kitchen.Deliveries.View','Kitchen.Stock.View','Kitchen.MaterialWriteOffs.View','Kitchen.Plans.View','Kitchen.Production.View','Kitchen.MealDistributions.View','Kitchen.MealWaste.View','Kitchen.MaterialReturns.View','Kitchen.Reports.View','Kitchen.Dashboard.View','Kitchen.MaterialRequests.Create','Kitchen.MaterialRequests.Submit','Kitchen.Deliveries.Receive','Kitchen.Production.Create','Kitchen.Production.Produce','Kitchen.MealDistributions.Create','Kitchen.MealDistributions.Confirm','Kitchen.MealWaste.Create','Kitchen.MaterialWriteOffs.Create','Kitchen.MaterialReturns.Create','Kitchen.Store.View'];
+  /* Finance roles (FinanceRoleSeeder, Seed.FinanceRolesV1): FinanceManager = every Finance.* (23); Accountant = 17. */
+  var ACCT=['Finance.Funds.View','Finance.Accounts.View','Finance.Categories.View','Finance.Transactions.View','Finance.Sponsorships.View','Finance.Reconciliation.View','Finance.Reports.View','Finance.Dashboard.View','Finance.Funds.AllFunds','Finance.Transactions.Create','Finance.Transactions.Submit','Finance.Transactions.Cancel','Finance.Transactions.Reverse','Finance.Sponsorships.Manage','Finance.Sponsorships.RecordPayment','Finance.Reconciliation.Prepare','Finance.Reports.Export'];
   var PERSONAS=[
     {id:'admin',role:'Admin',n:'هالة مصطفى نصر',emp:'e7',can:function(){return true;},wh:null,k:null},
     {id:'hr',role:'HR',n:'سارة إبراهيم فؤاد',emp:'e2',can:function(p){return p.indexOf('HR.')===0;}/* v3.1: matches RoleClaimSeeder (Module=="HR" only, 27) */,wh:null,k:null},
     {id:'invmgr',role:'InventoryManager',n:'منى عادل حسن',emp:'e3',can:function(p){return (p.indexOf('Inventory.')===0&&p!=='Inventory.Warehouses.AssignKeeper')||['Kitchen.Kitchens.View','Kitchen.MaterialRequests.View','Kitchen.MaterialRequests.Reject'].indexOf(p)>=0;},wh:null,k:null},
     {id:'store',role:'Storekeeper',n:'خالد سمير الديب',emp:'e4',can:function(p){return STOREKEEPER.indexOf(p)>=0;},wh:['w1','w2','w5'],k:null},
     {id:'kmgr',role:'KitchenManager',n:'أحمد محمود عبد الرحمن',emp:'e1',can:function(p){return p.indexOf('Kitchen.')===0&&['Kitchen.Kitchens.AssignStaff','Kitchen.Kitchens.ViewAll','Kitchen.Kitchens.OperateAll','Kitchen.MaterialRequests.Reject'].indexOf(p)<0;},wh:null,k:['k1']},
-    {id:'cook',role:'Cook',n:'نورهان طارق زكي',emp:'e5',can:function(p){return COOK.indexOf(p)>=0;},wh:null,k:['k1']}
+    {id:'cook',role:'Cook',n:'نورهان طارق زكي',emp:'e5',can:function(p){return COOK.indexOf(p)>=0;},wh:null,k:['k1']},
+    {id:'finmgr',role:'FinanceManager',n:'محمد حسين عطية',emp:'e10',can:function(p){return p.indexOf('Finance.')===0;},wh:null,k:null},
+    {id:'acct',role:'Accountant',n:'رانيا سامي خليل',emp:'e9',can:function(p){return ACCT.indexOf(p)>=0;},wh:null,k:null},
+    /* same Accountant role with a per-user deny override of Finance.Funds.AllFunds + FundAccess to the Kitchen fund */
+    {id:'kacct',role:'AccountantKitchen',n:'مصطفى علاء فهمي',emp:'e11',can:function(p){return ACCT.indexOf(p)>=0&&p!=='Finance.Funds.AllFunds';},wh:null,k:null}
   ];
   var curP=PERSONAS[0];
   function can(p){return curP.can(p);}
@@ -610,6 +635,7 @@
   function curMod(){for(var i=0;i<MODS.length;i++){if(MODS[i].id===mod)return MODS[i];}return MODS[0];}
   function badgeN(b){
     function dr(a){return a.filter(function(d){return d.st==='Draft'&&inW(d);}).length;}
+    if(b.charAt(0)==='f'&&b.length>2) return fBadge(b);
     if(b==='leave') return pendingN();
     if(b==='openReq') return KMR.filter(function(r){return r.st==='Submitted'||r.st==='PartiallyIssued';}).length;
     if(b==='pendDel') return KDL.filter(function(d){return d.k===curK&&d.st==='Pending';}).length;
@@ -653,6 +679,7 @@
       ?'<label class="scope" for="wscope">'+ic('building',16)+'المخزن'
         +'<select class="field" id="wscope">'+(curP.wh?'':'<option value="all">كل المخازن</option>')+myWarehouses().map(function(w){
           return '<option value="'+w.id+'"'+(w.id===curW?' selected':'')+'>'+w.n+'</option>';}).join('')+'</select></label>'
+      :mod==='fin'?fundScopeBox()
       :'';
   }
 
@@ -969,6 +996,8 @@
      Operations modules — mapped 1:1 to the implemented API
      (Inventory N0–N9 + fixes, Suppliers/Beneficiaries split, Kitchen K0–K7).
      Every screen shows the endpoint it calls and the permission it needs («ملاحظات المطوّر» toggle; hidden by default — the UI is Arabic-only).
+     v3.5: Finance module (funds, cash/bank accounts, ledger, approvals, reversals, sponsorships, reconciliation, reports) and the
+     kitchen as implemented (seasons + close check + R1/R2 reports, meal cost of a batch with override, PO close-short).
      v3.4 (KS): kitchen store in both modules + managed-from switch, purchase orders, kitchen staff dashboard (HR + Kitchen),
      meal sponsor, ingredient availability check → purchase order / material request, meal-production guide scenario.
      Example data only; "today" is fixed.
@@ -1156,7 +1185,7 @@
     {id:'KPO_000033',k:'k1',m:'m1',s:120,st:'Draft',pd:null,plan:null},
     {id:'KPO_000032',k:'k1',m:'m2',sp:'s3',s:80,st:'Produced',pd:TODAY,plan:null,cost:1340.60,vq:40.4,uq:0,lines:[['p1',10,10],['p7',16,16],['p4',2,2],['p6',4,4],['p9',0.4,0.4]]},
     {id:'KPO_000031',k:'k1',m:'m3',s:100,st:'Produced',pd:'2026-09-23',plan:null,cost:957.00,vq:17,uq:1,lines:[['p2',8,8],['p6',4,4],['p8',1,1],['p9',0.6,0.6]]},
-    {id:'KPO_000030',k:'k1',m:'m1',sp:'s2',s:150,st:'Produced',pd:TODAY,plan:'pl4',cost:1477.50,vq:31.5,uq:0,lines:[['p1',12,12],['p2',7.5,7.5],['p3',18,18],['p5',12,12],['p6',9,9],['p4',4.5,4.5]]},
+    {id:'KPO_000030',k:'k1',m:'m1',sp:'s2',s:150,st:'Produced',pd:TODAY,plan:'pl4',cost:1477.50,sea:'se1',bmo:{amt:1560,note:'إضافة غاز وخبز لم تُسجَّل كمكوّنات',by:'e1',at:TODAY,pre:false},vq:31.5,uq:0,lines:[['p1',12,12],['p2',7.5,7.5],['p3',18,18],['p5',12,12],['p6',9,9],['p4',4.5,4.5]]},
     {id:'KPO_000029',k:'k2',m:'m1',s:50,st:'Cancelled',pd:null,plan:null}
   ];
   /* Meal batches: one per produced order (MealBatches.ProductionOrderId is unique). No number of
@@ -1195,7 +1224,7 @@
   function r2(n){return Math.round(n*1000)/1000;}
   function uS(p){return find(UNITS,PR[p].u).sym;}
   function qty(n,p){return '<span class="num">'+r2(n)+'</span> '+(p?uS(p):'');}
-  function money(n){return n==null?'—':Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ج.م';}
+  function money(n){return n==null?'—':Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' ج.م';}
   function dayDiff(a,b){function p(s){return Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));}return Math.round((p(a)-p(b))/86400000);}
   function isExp(exp){return exp!=null&&exp<TODAY;}
   function expCell(exp){
@@ -1215,7 +1244,7 @@
   var ST={Draft:['archived','مسودة'],Confirmed:['success','مؤكد'],Cancelled:['archived','ملغي'],Dispatched:['info','مُرسل'],
     Received:['success','مستلم'],Pending:['warning','بانتظار الاستلام'],Submitted:['warning','مُرسل للمخزن'],
     PartiallyIssued:['info','صُرف جزئيًا'],Issued:['success','صُرف بالكامل'],Rejected:['danger','مرفوض'],Closed:['archived','مغلق'],
-    Produced:['success','تم الإنتاج'],AwaitingMaterials:['warning','بانتظار المواد'],Ready:['info','جاهز للإنتاج'],MaterialsRejected:['danger','المواد مرفوضة'],Approved:['accent','معتمدة'],AwaitingPurchase:['warning','بانتظار الشراء'],Sent:['info','أُرسل للمورد'],PartiallyReceived:['info','استُلم جزئيًا'],Active:['success','نشط'],Paused:['warning','موقوف مؤقتًا'],Completed:['archived','مكتمل']};
+    Produced:['success','تم الإنتاج'],AwaitingMaterials:['warning','بانتظار المواد'],Ready:['info','جاهز للإنتاج'],MaterialsRejected:['danger','المواد مرفوضة'],Approved:['accent','معتمدة'],AwaitingPurchase:['warning','بانتظار الشراء'],Sent:['info','أُرسل للمورد'],PartiallyReceived:['info','استُلم جزئيًا'],Active:['success','نشط'],Planned:['info','مخطط'],ClosedShort:['archived','أُغلق بما استُلم'],Paused:['warning','موقوف مؤقتًا'],Completed:['archived','مكتمل']};
   function stP(s){var x=ST[s];return x?pill(x[0],x[1]):s;}
   function actP(a){return a?pill('success','نشط'):pill('archived','غير نشط');}
   var SUPT={Vendor:['accent','مورد'],DonorOrganisation:['success','متبرع مؤسسي'],DonorIndividual:['success','متبرع فرد'],Government:['info','جهة حكومية'],Other:['archived','أخرى']};
@@ -1326,7 +1355,7 @@
   function addDays(d,n){var t=new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)+n));return t.toISOString().slice(0,10);}
   function issueWhs(rq){var ss=kStores(rq.k);return ss.length?ss:WHS.filter(function(w){return w.active&&!w.kit&&(!curP.wh||curP.wh.indexOf(w.id)>=0);});}
   function issuerSide(k){if(!kStores(k).length)return 'inv';return KMF()==='Inventory'?'inv':'kit';}
-  var ROLEAR={Admin:'مدير النظام',HR:'الموارد البشرية',InventoryManager:'مدير المخازن',Storekeeper:'أمين المخزن',KitchenManager:'مدير المطبخ',Cook:'طاهٍ',Manager:'مدير',Employee:'موظف'};
+  var ROLEAR={Admin:'مدير النظام',HR:'الموارد البشرية',InventoryManager:'مدير المخازن',Storekeeper:'أمين المخزن',KitchenManager:'مدير المطبخ',Cook:'طاهٍ',FinanceManager:'مدير مالي',Accountant:'محاسب',AccountantKitchen:'محاسب (صندوق المطبخ فقط)',Manager:'مدير',Employee:'موظف'};
   function newBtn(label,actName,perm){if(perm&&!can(perm))return '';return '<button class="btn btn-primary" data-act="'+actName+'">'+ic('plus',16)+label+'</button>';}
   function btnP(perm,label,actName,id,cls,icon){return can(perm)?btn(label,actName,id,cls,icon):'';}
   function mins(a,b){function t(x){return Date.UTC(+x.slice(0,4),+x.slice(5,7)-1,+x.slice(8,10),+x.slice(11,13),+x.slice(14,16));}return Math.round((t(a)-t(b))/60000);}
@@ -1731,7 +1760,7 @@
       +metric('المواد مرفوضة',rows.filter(function(o){return o.st==='MaterialsRejected';}).length,'أعد الطلب أو ألغِ',rows.some(function(o){return o.st==='MaterialsRejected';})?'warn':'')
       +metric('بانتظار الشراء',rows.filter(function(o){return o.st==='AwaitingPurchase';}).length,'أمر شراء بالنواقص','')+'</div>'
       +'<section class="card">'+tbl(['الرقم','الوجبة','الراعي','#الحصص المطلوبة','الخطة','طلب المواد / الشراء','تاريخ الإنتاج','#التكلفة','الحالة'],rows.map(function(o){var pl=o.plan?KPL.filter(function(x){return x.lines.some(function(l){return l.id===o.plan;});})[0]:null,rq=o.req?find(KMR,o.req):null;
-        var pu=o.pur?find(POS,o.pur):null; return row([td(code(o.id)),td(find(MEALS,o.m).n,'strong'),td(spN(o.sp),'muted'),td(o.s,'num'),td(pl?code(pl.id)+(pl.origin==='QuickRequest'?' '+pill('info','طلب سريع'):''):'<span class="faint">يدوي</span>'),td(rq?code(rq.id)+' '+stP(rq.st):pu?code(pu.id)+' '+stP(pu.st):'—'),td(o.pd?fmt(o.pd):'—','muted'),td(o.st==='Produced'?money(o.cost):'—','num'),td(stP(o.st))],'kpo:'+o.id);}),'لا توجد أوامر.')+'</section>';
+        var pu=o.pur?find(POS,o.pur):null; return row([td(code(o.id)),td(find(MEALS,o.m).n,'strong'),td(spN(o.sp),'muted'),td(o.s,'num'),td(pl?code(pl.id)+(pl.origin==='QuickRequest'?' '+pill('info','طلب سريع'):''):'<span class="faint">يدوي</span>'),td(rq?code(rq.id)+' '+stP(rq.st):pu?code(pu.id)+' '+stP(pu.st):'—'),td(o.pd?fmt(o.pd):'—','muted'),td(o.st==='Produced'?cmoney(o.bmo?o.bmo.amt:o.cost)+(o.bmo&&can('Kitchen.Costing.View')?' '+pill('warning','معدَّل'):''):'—','num'),td(stP(o.st))],'kpo:'+o.id);}),'لا توجد أوامر.')+'</section>';
   }
   /* v3.3: interactive kitchen workflow guide (dashboard + floating next-step bar, auto persona switch) — v3.2 KW: order readiness follows its material request (kitchen confirms receipt) */
   function kpoSync(){var changed=[];KPO.forEach(function(o){if(!o.req||['AwaitingMaterials','MaterialsRejected'].indexOf(o.st)<0)return;var r=find(KMR,o.req);if(!r)return;
@@ -1829,7 +1858,7 @@
     var exp=kf(KST).filter(function(r){return r.q>0&&isExp(B(r.b).exp);});
     var byP={}; exp.forEach(function(r){byP[r.p]=(byP[r.p]||0)+r.q;});
     return head('لوحة المطبخ',kName(curK)+' — المؤشرات كما يعيدها الخادم.','',api('GET','/api/kitchen-dashboard?kitchenId','Kitchen.Dashboard.View'))
-      +kGuide(false)+'<div class="metrics six">'
+      +(can('Kitchen.Seasons.View')?seasonBanner(curK):'')+kGuide(false)+'<div class="metrics six">'
       +metric('استلامات بانتظار التأكيد',pendDel,'من المخزن',pendDel?'warn':'')
       +metric('وجبات تنتهي خلال ساعتين',soon,'يلزم صرفها أولًا',soon?'warn':'')
       +metric('وجبات منتهية لم تُهدر بعد',expNot,'تُهدر آليًا خلال دقائق',expNot?'warn':'')
@@ -1854,7 +1883,7 @@
       +'<section class="card"><div class="toolbar"><label class="scope"><input type="checkbox" id="kmball"'+(kmbAll?' checked':'')+'> عرض المنتهي والمستنفد</label></div>'
       +tbl(['الوجبة','أمر الإنتاج','الراعي','أُنتجت','الصلاحية','#المنتج','#المتبقي','#تكلفة الحصة',''],
         rows.map(function(x){return row([td(mN(x.m),'strong'),td(code(x.po)),td(spN(x.sp),'muted'),td(x.at.slice(0,10)===TODAY?'اليوم '+x.at.slice(11):fmtS(x.at.slice(0,10))+' '+x.at.slice(11),'muted'),td(useBy(x)),
-          td(x.made,'num'),td('<b>'+x.rem+'</b>','num'),td(money(x.uc)+(x.pv?' '+pill('warning','جزئي'):''),'num'),
+          td(x.made,'num'),td('<b>'+x.rem+'</b>','num'),td(cmoney(x.uc)+(x.pv&&can('Kitchen.Costing.View')?' '+pill('warning','جزئي'):''),'num'),
           td('<div class="cell-actions">'+(x.rem>0?btnP('Kitchen.MealWaste.Create','هدر','kmxOpen',x.id,'btn-ghost'):'')+'</div>')],'mb:'+x.id);}),'لا توجد وجبات جاهزة.')+'</section>';
   }
   function vKmd(){
@@ -1887,12 +1916,15 @@
     ['meal-waste','هدر الوجبات','Number, MealBatchId, Quantity, Reason, EmployeeId'],
     ['request-fulfilment','استيفاء طلبات المواد','Number, ProductId, RequestedQty, IssuedQty, Status'],
     ['planned-vs-produced','المخطط مقابل المنتج','PlanNumber, MealId, PlannedServings, OrderId, ActualServings, ProducedQty, OrderStatus'],
-    ['material-returns','مرتجعات المواد','Number, ProductId, SourceBatchId, WarehouseId, Quantity, Status']
+    ['material-returns','مرتجعات المواد','Number, ProductId, SourceBatchId, WarehouseId, Quantity, Status'],
+    ['meals-by-sponsor','الوجبات حسب الراعي','SponsorSupplierId, Orders, ServingsProduced, ServingsDistributed']
   ];
   function kRepRows(k){
+    if(k==='meals-by-sponsor'){var bs={};kf(MB).forEach(function(x){var s=x.sp||'_';bs[s]=bs[s]||[0,0,0];bs[s][0]++;bs[s][1]+=x.made;bs[s][2]+=x.made-x.rem;});
+      return [['الراعي','#أوامر','#حصص منتجة','#حصص خرجت'],Object.keys(bs).map(function(s){return [s==='_'?'بدون راعٍ':sN(s),bs[s][0],bs[s][1],bs[s][2]];})];}
     if(k==='consumption'){var by={};kf(KPO).filter(function(o){return o.st==='Produced';}).forEach(function(o){o.lines.forEach(function(l){by[l[0]]=(by[l[0]]||0)+l[2];});});
       return [['الصنف','#المستهلك'],Object.keys(by).sort(function(a,b){return by[b]-by[a];}).map(function(p){return [PR[p].n,qty(by[p],p)];})];}
-    if(k==='production-cost') return [['الأمر','الوجبة','التاريخ','#الحصص','#التكلفة','#تكلفة الحصة'],kf(KPO).filter(function(o){return o.st==='Produced';}).map(function(o){var m=find(MEALS,o.m),made=scale(m,o.s)*m.yield;return [code(o.id),m.n,fmt(o.pd),made,money(o.cost),money(o.cost/made)];})];
+    if(k==='production-cost') return [['الأمر','الوجبة','التاريخ','#الحصص','#التكلفة','#تكلفة الحصة'],kf(KPO).filter(function(o){return o.st==='Produced';}).map(function(o){var m=find(MEALS,o.m),made=scale(m,o.s)*m.yield;return [code(o.id),m.n,fmt(o.pd),made,cmoney(o.cost),cmoney(o.cost/made)];})];
     if(k==='meal-distributions'){var out=[];kf(KMD).filter(function(d){return d.st==='Confirmed';}).forEach(function(d){d.lines.forEach(function(l){out.push([code(d.id),fmt(d.d),d.mode==='Bulk'?'جماعي':'مستفيدون',mN(l.m),l.q,l.b?bN(l.b):d.note]);});});return [['الرقم','التاريخ','النوع','الوجبة','#الحصص','المستلم'],out];}
     if(k==='material-waste'){var o2=[];kf(KMW).filter(function(w){return w.st==='Confirmed';}).forEach(function(w){w.lines.forEach(function(l){o2.push([code(w.id),PR[l.p].n,code(B(l.b).no),qty(l.q,l.p),WOR[w.reason]]);});});return [['الرقم','الصنف','الدفعة','#الكمية','السبب'],o2];}
     if(k==='meal-waste') return [['الرقم','الدفعة','#الحصص','السبب','بواسطة'],kf(KMX).map(function(w){return [code(w.id),mbLabel(w.b),w.q,MWR[w.reason],w.emp?eN(w.emp):'آلي'];})];
@@ -1914,10 +1946,694 @@
       +'</div>';
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     v3.5 — Kitchen as implemented today (SE seasons + R1/R2 reports, FIX-1..6: meal cost of a batch with a
+     manual override, requested vs planned servings, PO close-short, plan manual close) and the new Finance
+     module (fin schema, FINANCE-MODULE-PLAN.md + owner decisions O1–O9). Example data only; "today" is fixed.
+     ═══════════════════════════════════════════════════════════════ */
+
+  /* ─── Kitchen: seasons (kit.Seasons / SeasonSponsors) ─── */
+  var SEAS=[
+    {id:'se1',code:'SEA_0003',n:'موسم المولد النبوي ١٤٤٨',k:'k1',start:'2026-09-01',end:'2026-10-15',st:'Active'},
+    {id:'se3',code:'SEA_0004',n:'رمضان ١٤٤٨',k:'k1',start:'2027-02-07',end:'2027-03-09',st:'Planned'},
+    {id:'se2',code:'SEA_0002',n:'رمضان ١٤٤٧',k:'k3',start:'2026-02-18',end:'2026-03-20',st:'Closed',closed:'2026-03-24',closeBy:'e1',closeNotes:'أُغلق بعد تسليم المرتجعات',frozen:{
+      days:35,staff:6,prod:18450,ben:9120,bulk:8700,waste:630,rem:0,uniq:412,events:23,meals:[['كشري',61,7200],['شوربة عدس',48,6150],['أرز بالدجاج',37,5100]],
+      rc:41,rv:286400,don:29,pur:12,pos:12,pe:171500,pa:176240,ac:392800,fc:411300,edited:3}}
+  ];
+  var SSP=[
+    {id:'ssp1',se:'se1',s:'s2',role:'Main',contr:'الراعي الرئيسي للموسم — تمويل الوجبات والمواد الجافة',pledged:60000,notes:'',active:true},
+    {id:'ssp2',se:'se1',s:'s3',role:'Meals',contr:'كفالة وجبة الكشري يوميًا',pledged:15000,notes:'',active:true},
+    {id:'ssp3',se:'se1',s:'s1',role:'InKind',contr:'خصم ١٠٪ على الأرز والمكرونة',pledged:null,notes:'',active:true},
+    {id:'ssp4',se:'se2',s:'s2',role:'Main',contr:'الراعي الرئيسي',pledged:150000,notes:'',active:true}
+  ];
+  var SROLE={Main:'راعٍ رئيسي',Meals:'راعي وجبات',InKind:'دعم عيني',Cash:'دعم نقدي',Other:'أخرى'};
+  function seasonOf(k){return SEAS.filter(function(s){return s.k===k&&s.st==='Active';})[0]||null;}
+  function seaById(id){return find(SEAS,id);}
+  function cmoney(v){return can('Kitchen.Costing.View')?money(v):'<span class="faint" title="يتطلب صلاحية عرض التكلفة">مخفي</span>';}
+  function seasonBanner(k){var s=seasonOf(k);
+    return s?note('الموسم النشط: <b>'+s.n+'</b> ('+fmtS(s.start)+' — '+fmtS(s.end)+'). كل مستند جديد يُختم بالموسم؛ إغلاقه يعطّل المطبخ ومخزنه.')
+      :note('لا يوجد موسم نشط لهذا المطبخ — المستندات الجديدة بلا موسم.',true);}
+  /* N7: what keeps the season open, each with its one-click way out */
+  function seaCheck(se){var k=se.k,b=[];
+    function add(kind,action,num,st,extra){b.push({kind:kind,action:action,num:num,st:st,x:extra||''});}
+    KPO.filter(function(o){return o.k===k&&['Draft','AwaitingMaterials','Ready','MaterialsRejected','AwaitingPurchase'].indexOf(o.st)>=0;}).forEach(function(o){add('OpenProductionOrder','Cancel',o.id,o.st,mN(o.m));});
+    KMR.filter(function(r){return r.k===k&&['Draft','Submitted','PartiallyIssued'].indexOf(r.st)>=0;}).forEach(function(r){add('OpenMaterialRequest',r.st==='PartiallyIssued'?'Close':'Cancel',r.id,r.st);});
+    KDL.filter(function(d){return d.k===k&&d.st==='Pending';}).forEach(function(d){add('PendingDelivery','Receive',d.id,d.st);});
+    KMW.filter(function(d){return d.k===k&&d.st==='Draft';}).forEach(function(d){add('DraftWriteOff','ConfirmOrCancel',d.id,d.st);});
+    KRT.filter(function(d){return d.k===k&&d.st==='Draft';}).forEach(function(d){add('DraftMaterialReturn','ConfirmOrCancel',d.id,d.st);});
+    KMD.filter(function(d){return d.k===k&&d.st==='Draft';}).forEach(function(d){add('DraftMealDistribution','ConfirmOrCancel',d.id,d.st);});
+    POS.filter(function(p){return p.k===k&&['Draft','Sent','PartiallyReceived'].indexOf(p.st)>=0;}).forEach(function(p){add('OpenPurchaseOrder',p.st==='PartiallyReceived'?'CloseShort':'Cancel',p.id,p.st);});
+    KRR.filter(function(d){return d.k===k&&d.st==='Pending';}).forEach(function(d){add('PendingReturnReceipt','Receive',d.id,d.st);});
+    var ks={};KST.filter(function(r){return r.k===k&&r.q>0;}).forEach(function(r){ks[r.p]=(ks[r.p]||0)+r.q;});
+    Object.keys(ks).forEach(function(p){add('KitchenStock','ReturnToWarehouse',null,null,PR[p].n+' '+r2(ks[p])+' '+uS(p));});
+    kStores(k).forEach(function(w){var n=STOCK.filter(function(s){return s.w===w.id&&s.q>0;}).length;if(n)add('KitchenStoreStock','TransferToMainWarehouse',null,null,wN(w.id)+' — '+n+' سطر رصيد');});
+    MB.filter(function(x){return x.k===k&&x.rem>0;}).forEach(function(x){add('MealBatchRemaining','DistributeOrWaste',x.po,null,mN(x.m)+' '+x.rem+' حصة');});
+    return b;}
+  var SCK={OpenProductionOrder:'أمر إنتاج مفتوح',OpenMaterialRequest:'طلب مواد مفتوح',PendingDelivery:'استلام معلّق',DraftWriteOff:'إتلاف مسودة',DraftMaterialReturn:'مرتجع مسودة',
+    DraftMealDistribution:'صرف وجبات مسودة',OpenPurchaseOrder:'أمر شراء مفتوح',PendingReturnReceipt:'استلام مرتجع معلّق في المخزن',KitchenStock:'رصيد في المطبخ',KitchenStoreStock:'رصيد في مخزن المطبخ',MealBatchRemaining:'وجبات جاهزة متبقية'};
+  var SCA={Cancel:'إلغاء',Close:'إغلاق بما صُرف',Receive:'استلام',ConfirmOrCancel:'تأكيد أو إلغاء',ReturnToWarehouse:'إرجاع للمخزن',TransferToMainWarehouse:'تحويل للمخزن الرئيسي',DistributeOrWaste:'صرف أو هدر',CloseShort:'إغلاق بما استُلم'};
+  function vKSeasons(){
+    var list=SEAS.filter(function(s){return s.k===curK;}), all=can('Kitchen.Kitchens.ViewAll')?SEAS.filter(function(s){return s.k!==curK;}):[];
+    function rows(a){return a.map(function(s){var sp=SSP.filter(function(x){return x.se===s.id&&x.active;}).length;
+      return row([td(code(s.code)),td(s.n,'strong'),td(kName(s.k),'muted'),td(fmtS(s.start)+' — '+fmt(s.end),'muted'),td(sp,'num'),td(stP(s.st))],'ksea:'+s.id);});}
+    return head('مواسم المطبخ','الموسم فترة تشغيل للمطبخ (رمضان، المولد…): مخطط ← نشط ← مغلق. موسم نشط واحد لكل مطبخ؛ تفعيله يعيد تشغيل المطبخ ومخزنه، وإغلاقه لا يتم إلا بعد تصفية كل ما هو مفتوح، ثم يُجمَّد تقرير الموسم.',
+        newBtn('موسم جديد','seaNew','Kitchen.Seasons.Manage'),api('GET/POST/PUT','/api/kitchen/seasons · /{id}/activate · /{id}/close-check · /{id}/close · /{id}/sponsors','Kitchen.Seasons.View / Manage'))
+      +seasonBanner(curK)
+      +'<section class="card" style="margin-top:var(--s4)">'+tbl(['الكود','الموسم','المطبخ','الفترة','#الرعاة','الحالة'],rows(list),'لا مواسم لهذا المطبخ.')+'</section>'
+      +(all.length?card('مواسم المطابخ الأخرى','',tbl(['الكود','الموسم','المطبخ','الفترة','#الرعاة','الحالة'],rows(all))):'');
+  }
+  function seaStats(se){return se.frozen||(function(){var mb=MB.filter(function(x){return x.k===se.k;}), kd=KMD.filter(function(d){return d.k===se.k&&d.st==='Confirmed';});
+      var ben=0,bulk=0,uq={},ev=0;kd.forEach(function(d){d.lines.forEach(function(l){if(d.mode==='Bulk')bulk+=l.q;else{ben+=l.q;uq[l.b]=1;}});if(d.mode==='Bulk')ev++;});
+      var byM={};mb.forEach(function(x){byM[x.m]=byM[x.m]||[0,0];byM[x.m][0]++;byM[x.m][1]+=x.made;});
+      var ac=KPO.filter(function(o){return o.k===se.k&&o.st==='Produced';}).reduce(function(a,o){return a+(o.bmo?o.bmo.amt:o.cost);},0);
+      return {days:dayDiff(TODAY,se.start)+1,staff:(find(KITCHENS,se.k)||{staff:[]}).staff.length,prod:mb.reduce(function(a,x){return a+x.made;},0),ben:ben,bulk:bulk,
+        waste:KMX.filter(function(w){return w.k===se.k;}).reduce(function(a,w){return a+w.q;},0),rem:mb.reduce(function(a,x){return a+x.rem;},0),uniq:Object.keys(uq).length,events:ev,
+        meals:Object.keys(byM).map(function(m){return [mN(m),byM[m][0],byM[m][1]];}),rc:RCVS.filter(function(r){return r.st==='Confirmed'&&isKS(r.w);}).length,rv:null,don:1,pur:1,pos:POS.filter(function(p){return p.k===se.k;}).length,
+        pe:null,pa:null,ac:ac,fc:ac,edited:KPO.filter(function(o){return o.k===se.k&&o.bmo;}).length};})();}
+  function seaReport(se){var fz=se.frozen, money2=can('Kitchen.Costing.View'), S=seaStats(se);
+    var serv=S.prod?S.ac/S.prod:0;
+    return (fz?note('تقرير مجمَّد عند الإغلاق في '+fmt(se.closed)+' — لا يتغير. (مدير النظام يمكنه طلب نسخة حية ?live=true)'):note('تقرير حي — يتغير مع كل عملية حتى إغلاق الموسم ثم يُجمَّد.'))
+      +'<div class="metrics six" style="margin-top:var(--s4)">'+metric('حصص منتجة',S.prod,S.days+' يوم تشغيل','')+metric('حصص للمستفيدين',S.ben,S.uniq+' مستفيد','')+metric('حصص جماعية',S.bulk,S.events+' مناسبة','')
+        +metric('هدر',S.waste,'حصة','')+metric('تكلفة فعلية',money2?money(S.ac):'مخفي',S.edited?S.edited+' دفعة معدَّلة يدويًا':'','')+metric('تكلفة الحصة',money2?money(serv):'مخفي','الفعلية ÷ المنتج','')+'</div>'
+      +mini(['الوجبة','#أوامر','#حصص'],S.meals.map(function(m){return '<tr><td>'+m[0]+'</td><td class="num">'+m[1]+'</td><td class="num">'+m[2]+'</td></tr>';}))
+      +'<h3 class="sechead">الرعاة</h3>'+mini(['الراعي','الدور','المساهمة','#التعهد','خطاب شكر'],SSP.filter(function(x){return x.se===se.id&&x.active;}).map(function(x){
+          return '<tr><td>'+sN(x.s)+'</td><td>'+SROLE[x.role]+'</td><td class="muted">'+(x.contr||'—')+'</td><td class="num">'+(x.pledged==null?'—':cmoney(x.pledged))+'</td><td>'+btn('عرض الخطاب','seaLetter',se.id+'|'+x.s,'btn-ghost','file')+'</td></tr>';}))
+      +'<p class="faint">GET /api/kitchen/reports/season/{seasonId} · /season/{seasonId}/sponsor/{supplierId} — الحقول المالية فارغة بدون Kitchen.Costing.View.</p>';}
+  function seaDrawer(se,D){var chk=seaCheck(se), man=can('Kitchen.Seasons.Manage');
+    D.title=se.n; D.sub=se.code+' · '+kName(se.k); D.tabs=[['info','الموسم'],['sp','الرعاة'],['chk','فحص الإغلاق'],['rep','تقرير الموسم']];
+    if(drawerTab==='sp'){var sps=SSP.filter(function(x){return x.se===se.id;});
+      D.body=mini(['الراعي','النوع','الدور','المساهمة','#التعهد','الحالة',''],sps.map(function(x){var s=find(SUPS,x.s);
+          return '<tr><td>'+s.n+'</td><td>'+supTypePill(s.type)+'</td><td>'+SROLE[x.role]+'</td><td class="muted">'+(x.contr||'—')+'</td><td class="num">'+(x.pledged==null?'—':cmoney(x.pledged))+'</td><td>'+actP(x.active)+'</td><td>'+(man&&se.st!=='Closed'?btn(x.active?'تعطيل':'تفعيل','seaSpToggle',x.id,'btn-ghost'):'')+'</td></tr>';}))
+        +(man&&se.st!=='Closed'?'<div class="formrow"><select class="field" id="ssps">'+SUPS.filter(function(s){return s.active;}).map(function(s){return '<option value="'+s.id+'">'+s.n+'</option>';}).join('')+'</select>'
+          +'<select class="field" id="sspr">'+Object.keys(SROLE).map(function(r){return '<option value="'+r+'">'+SROLE[r]+'</option>';}).join('')+'</select>'
+          +'<input class="field" id="sspc" placeholder="المساهمة (نص)" style="width:200px"><input class="field num qty-in" id="sspa" type="number" min="0" step="100" placeholder="التعهد" style="width:110px">'
+          +btn('إضافة راعٍ','seaSpAdd',se.id,'','plus')+'</div>':'')
+        +'<p class="faint" style="margin-top:var(--s3)">لا حذف للراعي (BR-007) — تعطيل وإعادة تفعيل. PUT /api/kitchen/seasons/sponsors/{id}/active</p>';
+      return D;}
+    if(drawerTab==='chk'){
+      D.body=(se.st==='Closed'?note('الموسم مغلق.'):chk.length?note(chk.length+' عنصر يمنع الإغلاق — عالجها ثم أعد الفحص.',true):note('لا شيء مفتوح — يمكن الإغلاق.'))
+        +(chk.length&&se.st!=='Closed'?mini(['العنصر','المستند / التفاصيل','الحالة','الإجراء'],chk.map(function(c){
+            return '<tr><td>'+SCK[c.kind]+'</td><td>'+(c.num?code(c.num)+' ':'')+'<span class="muted">'+c.x+'</span></td><td>'+(c.st?stP(c.st):'—')+'</td><td>'+pill('info',SCA[c.action])+'</td></tr>';})):'')
+        +(se.st==='Active'&&man?reasonBox('ملاحظات الإغلاق','اختيارية')+bar(chk.length?'<button class="btn btn-sm" disabled>'+ic('x',15)+'إغلاق الموسم</button>':btn('إغلاق الموسم وتجميد التقرير','seaClose',se.id,'btn-danger')):'')
+        +'<p class="faint" style="margin-top:var(--s3)">GET /api/kitchen/seasons/{id}/close-check → CanClose + Blockers(Kind, Action, Number…). الإغلاق يعطّل المطبخ ومخازنه (KitchenSeasonClosed).</p>';
+      return D;}
+    if(drawerTab==='rep'){D.body=seaReport(se);return D;}
+    D.body=flow(['Planned','Active','Closed'],se.st)
+      +dl([['الكود',code(se.code)],['المطبخ',kName(se.k)+(find(KITCHENS,se.k).active?'':' '+pill('archived','المطبخ غير نشط'))],['الفترة',fmt(se.start)+' — '+fmt(se.end)],['الحالة',stP(se.st)]]
+        .concat(se.st==='Closed'?[['أُغلق في',fmt(se.closed)],['أغلقه',eN(se.closeBy)],['ملاحظات الإغلاق',se.closeNotes]]:[]))
+      +(se.st==='Planned'&&man?'<div class="formgrid"><div class="fgroup"><label for="sen">الاسم</label><input class="field" id="sen" value="'+esc(se.n)+'"></div>'
+          +'<div class="fgroup"><label for="ses">من</label><input class="field" id="ses" type="date" value="'+se.start+'"></div><div class="fgroup"><label for="see">إلى</label><input class="field" id="see" type="date" value="'+se.end+'"></div></div>'
+          +bar(btn('حفظ','seaSave',se.id,'','check'),btn('تفعيل الموسم','seaActivate',se.id,'btn-primary','flame')):'')
+      +(se.st==='Active'?note('لإغلاق الموسم افتح «فحص الإغلاق».'):'');
+    return D;}
+
+  /* ─── Kitchen: meal cost of a batch (FIX-5/FIX-6) — GET /api/production-orders/{id}/meal-cost ─── */
+  var VSRC={Actual:['success','فعلي'],Estimate:['warning','تقديري'],None:['danger','بلا سعر']};
+  function unitValueOf(k,p,asOf){var rows=KST.filter(function(r){return r.k===k&&r.p===p&&r.q>0&&B(r.b).uv!=null&&!(B(r.b).exp&&B(r.b).exp<asOf);});
+    if(rows.length){var q=rows.reduce(function(a,r){return a+r.q;},0),v=rows.reduce(function(a,r){return a+r.q*B(r.b).uv;},0);return {v:Math.round(v/q*10000)/10000,s:'Actual'};}
+    var c=CATALOG.filter(function(x){return x.p===p&&x.last!=null&&find(SUPS,x.s).active;}).sort(function(a,b){return b.last-a.last;})[0];
+    return c?{v:c.last,s:'Estimate'}:{v:null,s:'None'};}
+  function mealCost(o){var m=find(MEALS,o.m), prod=o.st==='Produced', mb=MB.filter(function(x){return x.po===o.id;})[0];
+    var serv=prod&&mb?mb.made:scale(m,o.s)*m.yield, pl=o.plan?KPL.filter(function(x){return x.lines.some(function(l){return l.id===o.plan;});})[0]:null, asOf=pl&&pl.date>TODAY?pl.date:TODAY;
+    var lines=kpoLines(o).map(function(l){var uv=prod&&o.uvs&&o.uvs[l[0]]?o.uvs[l[0]]:unitValueOf(o.k,l[0],asOf), q=l[2], mo=uv.v==null?0:q*uv.v;
+      return {p:l[0],q:q,uv:uv.v,src:uv.s,money:mo};});
+    var comp=lines.reduce(function(a,l){return a+l.money;},0), used=o.bmo?o.bmo.amt:comp;
+    return {basis:prod?'Produced':'Planned',serv:serv,req:o.s,lines:lines,comp:comp,used:used,perMeal:used/serv,compPer:comp/serv,unpriced:lines.filter(function(l){return l.src==='None';}).length};}
+  function mealCostBody(o){var c=mealCost(o), sea=o.sea?seaById(o.sea):seasonOf(o.k), locked=o.st==='Cancelled'||(sea&&sea.st==='Closed');
+    return '<div class="statgrid"><div class="b"><div class="l">أساس الحساب</div><div class="v" style="font-size:16px">'+(c.basis==='Produced'?'بعد الإنتاج (الاستهلاك الفعلي)':'مخطط — تقديري قبل الإنتاج')+'</div></div>'
+        +'<div class="b"><div class="l">الحصص</div><div class="v">'+c.serv+'</div>'+(c.basis==='Planned'&&c.serv!==c.req?'<div class="faint">طُلب '+c.req+' — يُنتج '+c.serv+'</div>':'')+'</div>'
+        +'<div class="b"><div class="l">مال الدفعة'+(o.bmo?' (معدَّل)':'')+'</div><div class="v">'+money(c.used)+'</div>'+(o.bmo?'<div class="faint">المحسوب '+money(c.comp)+'</div>':'')+'</div>'
+        +'<div class="b"><div class="l">تكلفة الوجبة الواحدة</div><div class="v">'+money(c.perMeal)+'</div>'+(o.bmo?'<div class="faint">المحسوبة '+money(c.compPer)+'</div>':'')+'</div></div>'
+      +(c.unpriced?note(c.unpriced+' مكوّن «بلا سعر» — يُحسب صفرًا حتى يتوفر سعر.',true):'')
+      +'<div style="margin-top:var(--s4)">'+mini(['المكوّن','#الكمية (للوجبة)','#سعر الوحدة','المصدر','#المال (للوجبة)'],c.lines.map(function(l){
+        return '<tr><td>'+PR[l.p].n+'</td><td class="num">'+qty(l.q,l.p)+'<div class="faint">'+(Math.round(l.q/c.serv*10000)/10000)+'</div></td><td class="num">'+(l.uv==null?'—':(Math.round(l.uv*10000)/10000))+'</td><td>'+pill(VSRC[l.src][0],VSRC[l.src][1])+'</td><td class="num">'+money(l.money)+'<div class="faint">'+money(l.money/c.serv)+'</div></td></tr>';}))+'</div>'
+      +(o.bmo?'<div style="margin-top:var(--s4)">'+note('عدّل '+eN(o.bmo.by)+' مال الدفعة يدويًا إلى '+money(o.bmo.amt)+' في '+fmtS(o.bmo.at)+': «'+esc(o.bmo.note)+'»'+(o.bmo.pre&&o.st==='Produced'?' — التعديل سابق للإنتاج؛ قد تختلف المكوّنات الفعلية.':''))+'</div>':'')
+      +(can('Kitchen.Costing.Manage')?(locked?note(o.st==='Cancelled'?'Costing.OrderCancelled: لا يُعدَّل مال دفعة أمر ملغي.':'Costing.SeasonClosed: موسم الأمر مغلق — التقرير المجمَّد لا يتغير.',true)
+          :'<h3 class="sechead">تعديل مال الدفعة</h3><div class="formrow"><input class="field num" id="bmoa" type="number" min="0" step="0.01" placeholder="المبلغ" value="'+(o.bmo?o.bmo.amt:'')+'" style="width:140px">'
+            +'<input class="field" id="bmon" placeholder="السبب (مطلوب مع المبلغ)" value="'+(o.bmo?esc(o.bmo.note):'')+'" style="flex:1;min-width:200px">'+btn('حفظ','bmoSave',o.id,'btn-primary','check')+(o.bmo?btn('إلغاء التعديل','bmoClear',o.id,'btn-ghost'):'')+'</div>'
+            +'<p class="faint">التعديل لا يغيّر التكلفة المسجلة للأمر ولا تكلفة الحصة في الوجبات الجاهزة — فقط مال الدفعة المستخدم في التحليل وتقرير الموسم.</p>'):'')
+      +'<p class="faint">GET /api/production-orders/{id}/meal-cost · PUT /{id}/batch-money {amount|null, note} — Kitchen.Costing.View / Manage. المصدر: «فعلي» = متوسط قيمة دفعات المطبخ السارية، «تقديري» = آخر سعر مورد، «بلا سعر» = لا يوجد.</p>';}
+  /* R1 — GET /api/kitchen/reports/production/{orderId} */
+  function prodRepBody(o){var m=find(MEALS,o.m), mb=MB.filter(function(x){return x.po===o.id;})[0], pl=o.plan?KPL.filter(function(x){return x.lines.some(function(l){return l.id===o.plan;});})[0]:null;
+    var rq=o.req?find(KMR,o.req):null, dl2=rq?KDL.filter(function(d){return d.req===rq.id;}):[], pu=o.pur?find(POS,o.pur):null;
+    var dist=mb?KMD.filter(function(d){return d.st==='Confirmed'&&(d.alloc||[]).some(function(a){return a[1]===mb.id;});}):[], dq=mb?KMD.reduce(function(a,d){return a+(d.alloc||[]).filter(function(x){return x[1]===mb.id;}).reduce(function(b,x){return b+x[2];},0);},0):0;
+    var wq=mb?KMX.filter(function(w){return w.b===mb.id;}).reduce(function(a,w){return a+w.q;},0):0;
+    return '<div class="metrics six">'+metric('طُلب',o.s,'حصة','')+metric('مخطط',scale(m,o.s)*m.yield,scale(m,o.s)+' دفعة × '+m.yield,'')+metric('أُنتج',mb?mb.made:'—',mb?'اليوم '+mb.at.slice(11):'لم يُنتج بعد','')
+        +metric('صُرف',dq,dist.length+' عملية صرف','')+metric('هُدر',wq,'حصة',wq?'warn':'')+metric('متبقٍ',mb?mb.rem:'—',mb?'حتى '+mb.use.slice(11):'','')+'</div>'
+      +'<h3 class="sechead">المكوّنات</h3>'+mini(['المكوّن','#المخطط','#الفعلي'],kpoLines(o).map(function(l){return '<tr><td>'+PR[l[0]].n+'</td><td class="num">'+qty(l[1],l[0])+'</td><td class="num">'+qty(l[2],l[0])+'</td></tr>';}))
+      +(can('Kitchen.Costing.View')?'<h3 class="sechead">التكلفة</h3>'+(function(){var c=mealCost(o);return dl([['مال الدفعة',money(c.used)+(o.bmo?' '+pill('warning','معدَّل'):'')],['تكلفة الوجبة',money(c.perMeal)],['مكوّنات بلا سعر',c.unpriced]]);})():'')
+      +'<h3 class="sechead">المستندات</h3>'+mini(['النوع','الرقم','الحالة'],[pl?['خطة إنتاج',pl.id,pl.st]:null,rq?['طلب مواد',rq.id,rq.st]:null,pu?['أمر شراء',pu.id,pu.st]:null].concat(dl2.map(function(d){return ['استلام من المخزن',d.id,d.st];})).concat(dist.map(function(d){return ['صرف وجبات',d.id,d.st];})).filter(Boolean)
+          .map(function(r){return '<tr><td>'+r[0]+'</td><td>'+code(r[1])+'</td><td>'+stP(r[2])+'</td></tr>';}))
+      +'<h3 class="sechead">الأشخاص</h3>'+dl([['الراعي',spN(o.sp)],['الموسم',o.sea?seaById(o.sea).n:(seasonOf(o.k)||{n:''}).n],['طاقم المطبخ',(find(KITCHENS,o.k).staff||[]).map(function(s){return eN(s[0]);}).join('، ')]])
+      +bar(can('Kitchen.Reports.Export')?btn('تصدير CSV','csv',null,'','download'):'')
+      +'<p class="faint">GET /api/kitchen/reports/production/{orderId} · /csv (Kitchen.Reports.View / Export) — قسم التكلفة يظهر فقط مع Kitchen.Costing.View.</p>';}
+  function kpoTabs(){var t=[['info','الأمر']];if(can('Kitchen.Costing.View'))t.push(['cost','تكلفة الوجبة']);if(can('Kitchen.Reports.View'))t.push(['rep','تقرير الإنتاج']);return t.length>1?t:null;}
+  /* R1 plan — GET /api/kitchen/reports/production-plan/{planId} */
+  function planRepBody(pl){var cv=can('Kitchen.Costing.View');
+    return mini(['الوجبة','#طُلب','الأمر','الحالة','#حصص','#مال الدفعة','#تكلفة الوجبة'],pl.lines.map(function(l){var o=KPO.filter(function(x){return x.plan===l.id&&x.st!=='Cancelled';})[0], c=o?mealCost(o):null;
+        return '<tr><td>'+mN(l.m)+'</td><td class="num">'+l.s+'</td><td>'+(o?code(o.id):'—')+'</td><td>'+(o?stP(o.st):'—')+'</td><td class="num">'+(c?c.serv:'—')+'</td><td class="num">'+(c?(cv?money(c.used)+(o.bmo?' '+pill('warning','معدَّل'):''):'مخفي'):'—')+'</td><td class="num">'+(c?(cv?money(c.perMeal):'مخفي'):'—')+'</td></tr>';}))
+      +'<p class="faint" style="margin-top:var(--s3)">الأرقام قبل الإنتاج «تقديري قبل الإنتاج» — تُحسب بعائد الوجبة الحالي. GET /api/kitchen/reports/production-plan/{planId}</p>';}
+
+  /* ═══════ Finance (fin) ═══════ */
+  var curF='all', curFRep='fund', curFTxType='all', curFTxSt='all';
+  var FUNDS=[
+    {id:'f1',code:'FND_GEN',n:'صندوق الخير العام',kind:'General',sys:true,active:true},
+    {id:'f2',code:'FND_KIT',n:'صندوق المطبخ',kind:'Kitchen',sys:true,active:true},
+    {id:'f3',code:'FND_ZKT',n:'صندوق الزكاة',kind:'Other',sys:false,active:true}
+  ];
+  var FKIND={General:'عام',Kitchen:'المطبخ',Other:'أخرى'};
+  var FACCESS=[{f:'f2',e:'e11',by:'e10',at:'2026-09-01'}];
+  var FACC=[
+    {id:'a1',no:'FAC_000001',n:'خزينة المقر الرئيسي',type:'Cash',f:'f1',cust:'e10',open:25000,od:'2026-01-01',active:true},
+    {id:'a2',no:'FAC_000002',n:'البنك الأهلي — حساب التبرعات',type:'Bank',f:'f1',bank:'البنك الأهلي المصري',br:'فرع مدينة نصر',acc:'••••4412',iban:'EG38 0003 •••• •••• 4412',open:180000,od:'2026-01-01',active:true},
+    {id:'a3',no:'FAC_000003',n:'خزينة المطبخ',type:'Cash',f:'f2',cust:'e1',open:5000,od:'2026-01-01',active:true},
+    {id:'a4',no:'FAC_000004',n:'بنك مصر — حساب المطبخ',type:'Bank',f:'f2',bank:'بنك مصر',br:'فرع العباسية',acc:'••••0917',iban:'',open:40000,od:'2026-01-01',active:true},
+    {id:'a5',no:'FAC_000005',n:'بنك فيصل — حساب الزكاة',type:'Bank',f:'f3',bank:'بنك فيصل الإسلامي',br:'فرع الدقي',acc:'••••2280',iban:'',open:60000,od:'2026-01-01',active:true}
+  ];
+  var FCAT=[
+    {id:'ci1',n:'كفالات',dir:'Income',ap:'Any',sys:true,active:true},{id:'ci2',n:'تبرعات نقدية عامة',dir:'Income',ap:'Any',sys:false,active:true},
+    {id:'ci3',n:'زكاة المال',dir:'Income',ap:'Any',sys:false,active:true},{id:'ci4',n:'صدقات',dir:'Income',ap:'Any',sys:false,active:true},
+    {id:'ci5',n:'إعانات جهات حكومية',dir:'Income',ap:'General',sys:false,active:true},{id:'ci6',n:'فروق تسوية (زيادة)',dir:'Income',ap:'Any',sys:true,active:true},
+    {id:'ce1',n:'مساعدات نقدية للحالات',dir:'Expense',ap:'Any',sys:false,active:true},{id:'ce2',n:'مشتريات المطبخ',dir:'Expense',ap:'Kitchen',sys:true,active:true},
+    {id:'ce3',n:'مشتريات المخزن',dir:'Expense',ap:'General',sys:true,active:true},{id:'ce4',n:'غاز ووقود',dir:'Expense',ap:'Kitchen',sys:false,active:true},
+    {id:'ce5',n:'مرافق وكهرباء',dir:'Expense',ap:'Any',sys:false,active:true},{id:'ce6',n:'نقل وتوصيل',dir:'Expense',ap:'Any',sys:false,active:true},
+    {id:'ce7',n:'مصروفات بنكية',dir:'Expense',ap:'Any',sys:false,active:true},{id:'ce8',n:'فروق تسوية (عجز)',dir:'Expense',ap:'Any',sys:true,active:true}
+  ];
+  var FAPT={Any:'كل الصناديق',General:'العام فقط',Kitchen:'المطبخ فقط'};
+  var FSET={RequireDifferentApprover:'false',SponsorshipGraceDays:'7',SponsorshipOverpaymentPolicy:'Reject',UploadMaxMb:'5'};
+  var SPONSET={s2:{grace:15,pol:'Credit'},s3:{grace:7,pol:'Reject'}};
+  var PM={Cash:'نقدًا',BankTransfer:'تحويل بنكي',Cheque:'شيك',Card:'بطاقة',MobileWallet:'محفظة / إنستاباي'};
+  var FTT={Income:['success','إيراد','INC'],Expense:['danger','مصروف','EXP'],Transfer:['info','تحويل','TRF'],Adjustment:['warning','تسوية','ADJ'],Reversal:['archived','عكس','REV']};
+  var FST={Draft:['archived','مسودة'],PendingApproval:['warning','بانتظار الاعتماد'],Approved:['success','معتمد'],Rejected:['danger','مرفوض'],Cancelled:['archived','ملغي']};
+  var FLT={Opening:'رصيد افتتاحي',Income:'إيراد',Expense:'مصروف',TransferOut:'تحويل صادر',TransferIn:'تحويل وارد',AdjustmentIn:'تسوية بالزيادة',AdjustmentOut:'تسوية بالعجز',ReversalIn:'عكس (وارد)',ReversalOut:'عكس (صادر)'};
+  var fseq={FAC:5,INC:0,EXP:0,TRF:0,ADJ:0,REV:0,SPN:0,REC:0,LED:0};
+  function fNo(p){fseq[p]++;var n=String(fseq[p]);while(n.length<6)n='0'+n;return p+'_'+n;}
+  var FTX=[], FLED=[], SPN=[], FREC=[];
+  function fund(id){return find(FUNDS,id);} function fN(id){var f=fund(id);return f?f.n:'—';}
+  function acc(id){return find(FACC,id);} function aN(id){var a=acc(id);return a?a.n:'—';}
+  function catN(id){var c=find(FCAT,id);return c?c.n:'—';}
+  function fsP(s){var x=FST[s];return pill(x[0],x[1]);} function ftP(t){var x=FTT[t];return pill(x[0],x[1]);}
+  function fBal(a,asOf){return r2(FLED.filter(function(l){return l.a===a&&(!asOf||l.d<=asOf);}).reduce(function(s,l){return s+l.amt;},0));}
+  function fundBal(f,asOf){return r2(FACC.filter(function(a){return a.f===f;}).reduce(function(s,a){return s+fBal(a.id,asOf);},0));}
+  function fmoney(n){return money(n);}
+  /* D-FIN-19: fund scope — AllFunds or FundAccess rows; 404 outside it */
+  function myFunds(){if(can('Finance.Funds.AllFunds'))return FUNDS.map(function(f){return f.id;});return FACCESS.filter(function(x){return x.e===curP.emp;}).map(function(x){return x.f;});}
+  function inF(f){var m=myFunds();return m.indexOf(f)>=0&&(curF==='all'||curF===f);}
+  function txFunds(t){return t.type==='Transfer'?[t.f,t.tf]:[t.f];}
+  function txVisible(t){return txFunds(t).some(inF);}
+  function txAllInScope(t){var m=myFunds();return txFunds(t).every(function(f){return m.indexOf(f)>=0;});}
+  function sumEntries(t){ /* signed ledger deltas of a transaction */
+    if(t.type==='Income')return [[t.acc,t.amt,'Income']];
+    if(t.type==='Expense')return [[t.acc,-t.amt,'Expense']];
+    if(t.type==='Transfer')return [[t.from,-t.amt,'TransferOut'],[t.to,t.amt,'TransferIn']];
+    if(t.type==='Adjustment')return [[t.acc,t.sign*t.amt,t.sign>0?'AdjustmentIn':'AdjustmentOut']];
+    var o=find(FTX,t.rev);return sumEntries(o).map(function(e){return [e[0],-e[1],e[1]<0?'ReversalIn':'ReversalOut'];});}
+  function periodLock(a){return FREC.filter(function(r){return r.a===a&&r.st==='Approved';}).reduce(function(m,r){return r.asOf>m?r.asOf:m;},'');}
+  function pendingOut(a,except){return FTX.filter(function(t){return t.st==='PendingApproval'&&t.id!==except;}).reduce(function(s,t){return s+sumEntries(t).filter(function(e){return e[0]===a&&e[1]<0;}).reduce(function(b,e){return b-e[1];},0);},0);}
+  /* MoneyLedgerEngine: lock accounts → conditional update (Balance + d >= 0 AND IsActive) → ledger rows, all or nothing */
+  function fEngine(t,emp,date){var es=sumEntries(t),i;
+    for(i=0;i<es.length;i++){var a=acc(es[i][0]);if(!a||!a.active)return 'Finance.AccountInactive: الحساب '+aN(es[i][0])+' غير نشط.';
+      if(fBal(a.id)+es[i][1]<-1e-9)return 'Finance.InsufficientBalance: رصيد '+a.n+' ('+money(fBal(a.id))+') لا يكفي.';}
+    es.forEach(function(e){fseq.LED++;FLED.push({id:'L'+fseq.LED,a:e[0],f:acc(e[0]).f,tx:t.id,amt:e[1],type:e[2],d:date||t.d,cat:t.cat||null,k:t.k||null,by:emp});});
+    return null;}
+  function fHist(t,to,emp,reason){t.hist=t.hist||[];t.hist.push([t.st,to,emp,TODAY,reason||'']);t.st=to;}
+  function fMake(o){var t={id:fNo(FTT[o.type][2]),type:o.type,d:o.d||TODAY,amt:o.amt,acc:o.acc||null,from:o.from||null,to:o.to||null,f:null,tf:null,cat:o.cat||null,sign:o.sign||0,pm:o.pm||null,
+      src:o.src||null,srcT:o.srcT||'',payS:o.payS||null,payB:o.payB||null,payT:o.payT||'',ref:o.ref||'',notes:o.notes||'',k:o.k||null,f0:o.f||null,sea:o.sea||null,spn:o.spn||null,rcv:o.rcv||null,rev:o.rev||null,revBy:null,
+      st:'Draft',sys:!!o.sys,nr:o.nr||'',att:o.att||null,by:o.by===undefined?curP.emp:o.by,hist:[]};
+    fSetFunds(t);FTX.unshift(t);return t;}
+  function fSetFunds(t){if(t.type==='Transfer'){t.f=t.from?acc(t.from).f:null;t.tf=t.to?acc(t.to).f:null;}else if(t.type==='Reversal'){var o=find(FTX,t.rev);t.f=o.f;t.tf=o.tf;}else t.f=t.acc?acc(t.acc).f:(t.f||t.f0||null);}
+  /* seed — each approved document is posted through the same engine */
+  function fSeedApprove(t,emp,d){var e=fEngine(t,emp,d);if(e)throw new Error(e);t.hist=[[null,'Draft',t.by,t.d,''],['Draft','PendingApproval',t.by,t.d,''],['PendingApproval','Approved',emp,d||t.d,'']];t.st='Approved';t.appr=emp;return t;}
+  FACC.forEach(function(a){fseq.LED++;FLED.push({id:'L'+fseq.LED,a:a.id,f:a.f,tx:null,amt:a.open,type:'Opening',d:a.od,cat:null,k:null,by:'e10'});});
+  (function(){
+    fSeedApprove(fMake({type:'Income',d:'2026-09-02',amt:12000,acc:'a2',cat:'ci2',src:'s2',pm:'BankTransfer',ref:'تحويل ٥٥٢١',by:'e9'}),'e10');
+    fSeedApprove(fMake({type:'Income',d:'2026-09-05',amt:3500,acc:'a1',cat:'ci4',srcT:'فاعل خير',pm:'Cash',by:'e9'}),'e10');
+    fSeedApprove(fMake({type:'Expense',d:'2026-09-06',amt:2400,acc:'a1',cat:'ce1',payB:'b1',pm:'Cash',notes:'مساعدة شهرية — سبتمبر',by:'e9'}),'e10');
+    var w=fSeedApprove(fMake({type:'Income',d:'2026-09-07',amt:1000,acc:'a1',cat:'ci4',srcT:'فاعل خير',pm:'Cash',notes:'سُجّلت مرتين بالخطأ',by:'e9'}),'e10');
+    fSeedApprove(fMake({type:'Transfer',d:'2026-09-08',amt:15000,from:'a2',to:'a4',notes:'تمويل المطبخ لموسم المولد',by:'e9'}),'e10');
+    fSeedApprove(fMake({type:'Expense',d:'2026-09-10',amt:6380,acc:'a4',cat:'ce2',payS:'s1',pm:'BankTransfer',k:'k1',sea:'se1',ref:'فاتورة ٧٧٣٠',rcv:'RCV_000080',sys:true,by:null}),'e10');
+    fSeedApprove(fMake({type:'Expense',d:'2026-09-12',amt:950,acc:'a3',cat:'ce4',payT:'مستودع أنابيب البوتاجاز',pm:'Cash',k:'k1',sea:'se1',by:'e11'}),'e10');
+    fSeedApprove(fMake({type:'Transfer',d:'2026-09-14',amt:3000,from:'a4',to:'a3',notes:'سحب نقدية للمطبخ',by:'e11'}),'e10');
+    fSeedApprove(fMake({type:'Income',d:'2026-09-16',amt:20000,acc:'a5',cat:'ci3',src:'s3',pm:'BankTransfer',by:'e9'}),'e10');
+    fSeedApprove(fMake({type:'Expense',d:'2026-09-18',amt:35,acc:'a2',cat:'ce7',payT:'البنك الأهلي',notes:'مصاريف تحويل',by:'e9'}),'e10');
+    var rv=fMake({type:'Reversal',d:'2026-09-19',amt:1000,rev:w.id,notes:'قيد مكرر',by:'e9'});fSeedApprove(rv,'e10');w.revBy=rv.id;
+    var pe=fMake({type:'Expense',d:'2026-09-23',amt:1800,acc:'a1',cat:'ce1',payB:'b3',pm:'Cash',notes:'مساعدة علاج',by:'e9'});fHist(pe,'PendingApproval','e9');
+    var pt=fMake({type:'Transfer',d:'2026-09-24',amt:10000,from:'a1',to:'a2',notes:'إيداع فائض الخزينة في البنك',by:'e9'});fHist(pt,'PendingApproval','e9');
+    fMake({type:'Expense',d:'2026-09-24',amt:0,acc:null,cat:'ce2',payS:'s1',k:'k1',sea:'se1',rcv:'RCV_000082',ref:'PO_000001',f:'f2',sys:true,by:null,notes:'مسودة آلية من استلام مورد — بلا سعر'});
+    fMake({type:'Expense',d:'2026-09-24',amt:300,acc:'a1',cat:'ce6',payT:'نقل وجبات دار الرعاية',pm:'Cash',by:'e9'});
+    var rj=fMake({type:'Expense',d:'2026-09-20',amt:4200,acc:'a2',cat:'ce5',payT:'شركة الكهرباء',by:'e9'});fHist(rj,'PendingApproval','e9');fHist(rj,'Rejected','e10','المبلغ يخص الربع القادم');rj.rejReason='المبلغ يخص الربع القادم';
+  })();
+
+  /* ─── Sponsorships (kafala) ─── */
+  var PRESET={Weekly:['Week',1,'أسبوعي'],Monthly:['Month',1,'شهري'],Quarterly:['Month',3,'ربع سنوي'],SemiAnnual:['Month',6,'نصف سنوي'],Yearly:['Year',1,'سنوي'],Custom:[null,null,'مخصص']};
+  var UNITAR={Day:'يوم',Week:'أسبوع',Month:'شهر',Year:'سنة'};
+  var SPST={Draft:['archived','مسودة'],Active:['success','نشطة'],Suspended:['warning','موقوفة'],Completed:['accent','مكتملة'],Cancelled:['archived','ملغاة']};
+  var INST={Open:['info','مفتوح'],Suspended:['warning','موقوف'],Cancelled:['archived','ملغي'],Waived:['archived','متنازل عنه']};
+  function dim(y,m){return new Date(Date.UTC(y,m,0)).getUTCDate();}
+  function addUnit(start,unit,n,anchor){var y=+start.slice(0,4),m=+start.slice(5,7),d=+start.slice(8,10);
+    if(unit==='Day'||unit==='Week')return addDays(start,unit==='Day'?n:7*n);
+    var months=unit==='Year'?12*n:n, tm=m-1+months, ty=y+Math.floor(tm/12); tm=tm%12+1; var dd=Math.min(anchor||d,dim(ty,tm));
+    return ty+'-'+(tm<10?'0':'')+tm+'-'+(dd<10?'0':'')+dd;}
+  /* SponsorshipScheduleBuilder — pure; month-based due dates clamp to the month's last day, anchored on the start day */
+  function buildSchedule(s){var out=[],cur=s.start,i=0,anchor=+s.start.slice(8,10);
+    while(cur<=s.end&&i<600){var k=i+1, nxt=s.unit==='Month'||s.unit==='Year'?addUnit(s.start,s.unit,s.cnt*k,anchor):addUnit(cur,s.unit,s.cnt);
+      out.push({n:k,ps:cur,pe:addDays(nxt,-1)>s.end?s.end:addDays(nxt,-1),due:cur,exp:s.amt,paid:0,state:'Open'});cur=nxt;i++;}return out;}
+  function spGrace(sp){return (SPONSET[sp]||{}).grace!=null?SPONSET[sp].grace:+FSET.SponsorshipGraceDays;}
+  function spPol(sp){return (SPONSET[sp]||{}).pol||FSET.SponsorshipOverpaymentPolicy;}
+  function instOverdue(s,x){return x.state==='Open'&&x.paid<x.exp-1e-9&&addDays(x.due,spGrace(s.sp))<TODAY;}
+  function spTotals(s){var open=s.inst.filter(function(x){return x.state==='Open';});
+    var pend=FTX.filter(function(t){return t.spn===s.id&&t.type==='Income'&&t.st==='PendingApproval';}).reduce(function(a,t){return a+t.amt;},0);
+    var credit=(s.alloc||[]).filter(function(a){return !a.inst&&!a.rev;}).reduce(function(a,x){return a+x.amt;},0);
+    return {exp:r2(open.reduce(function(a,x){return a+x.exp;},0)),due:r2(open.filter(function(x){return x.due<=TODAY;}).reduce(function(a,x){return a+x.exp;},0)),
+      rec:r2(s.inst.reduce(function(a,x){return a+x.paid;},0)),rem:r2(open.reduce(function(a,x){return a+x.exp-x.paid;},0)),
+      over:r2(open.filter(function(x){return instOverdue(s,x);}).reduce(function(a,x){return a+x.exp-x.paid;},0)),overN:open.filter(function(x){return instOverdue(s,x);}).length,pend:r2(pend),credit:r2(credit)};}
+  function instStatus(s,x){if(x.state!=='Open')return pill(INST[x.state][0],INST[x.state][1]);
+    if(x.paid>=x.exp-1e-9)return pill('success','مدفوع');if(instOverdue(s,x))return pill('danger','متأخر');if(x.paid>0)return pill('warning','مدفوع جزئيًا');if(x.due>TODAY)return pill('archived','قادم');return pill('info','مستحق');}
+  /* FIFO allocation at approval; the credit remainder under the Credit policy */
+  function spAllocate(s,t,amt){var left=amt;s.alloc=s.alloc||[];
+    s.inst.filter(function(x){return x.state==='Open'&&x.paid<x.exp-1e-9;}).sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:a.n-b.n;}).forEach(function(x){if(left<=1e-9)return;var q=Math.min(left,x.exp-x.paid);x.paid=r2(x.paid+q);left=r2(left-q);s.alloc.push({tx:t.id,inst:x.n,amt:q,rev:false});});
+    if(left>1e-9){s.alloc.push({tx:t.id,inst:null,amt:left,rev:false});}}
+  function spApplyCredit(s){var cr=(s.alloc||[]).filter(function(a){return !a.inst&&!a.rev&&a.amt>1e-9;});
+    cr.forEach(function(c){s.inst.filter(function(x){return x.state==='Open'&&x.paid<x.exp-1e-9;}).sort(function(a,b){return a.due<b.due?-1:1;}).forEach(function(x){if(c.amt<=1e-9)return;var q=Math.min(c.amt,x.exp-x.paid);x.paid=r2(x.paid+q);c.amt=r2(c.amt-q);s.alloc.push({tx:c.tx,inst:x.n,amt:q,rev:false});});});
+    s.alloc=s.alloc.filter(function(a){return a.inst||a.amt>1e-9;});}
+  function spUnallocate(s,txId){(s.alloc||[]).filter(function(a){return a.tx===txId&&!a.rev;}).forEach(function(a){a.rev=true;if(a.inst){var x=s.inst.filter(function(i){return i.n===a.inst;})[0];x.paid=r2(x.paid-a.amt);}});}
+  function spMake(o){var s={id:fNo('SPN'),sp:o.sp,b:o.b,f:'f1',cat:'ci1',amt:o.amt,preset:o.preset,unit:PRESET[o.preset][0]||o.unit,cnt:PRESET[o.preset][1]||o.cnt,start:o.start,end:o.end,st:'Draft',purpose:o.purpose||'',notes:'',inst:[],alloc:[]};SPN.unshift(s);return s;}
+  function spSeedPay(s,d,amt,a){var t=fMake({type:'Income',d:d,amt:amt,acc:a||'a2',cat:'ci1',src:s.sp,spn:s.id,pm:'BankTransfer',by:'e9'});fSeedApprove(t,'e10');spAllocate(s,t,amt);return t;}
+  (function(){
+    var s1=spMake({sp:'s3',b:'b4',amt:1500,preset:'Monthly',start:'2026-01-01',end:'2026-12-31',purpose:'كفالة يتيم — الأبناء الثلاثة'});s1.st='Active';s1.inst=buildSchedule(s1);
+    spSeedPay(s1,'2026-03-05',4500);spSeedPay(s1,'2026-06-03',4500);spSeedPay(s1,'2026-08-10',2000);
+    var s2=spMake({sp:'s2',b:'b1',amt:6000,preset:'Quarterly',start:'2026-01-01',end:'2027-12-31',purpose:'كفالة أسرة'});s2.st='Active';s2.inst=buildSchedule(s2);
+    spSeedPay(s2,'2026-01-04',6000);spSeedPay(s2,'2026-04-02',6000);spSeedPay(s2,'2026-07-01',6000);
+    var p=fMake({type:'Income',d:'2026-09-23',amt:6000,acc:'a2',cat:'ci1',src:'s2',spn:s2.id,pm:'BankTransfer',by:'e9'});fHist(p,'PendingApproval','e9');
+    var s3=spMake({sp:'s4',b:'b2',amt:800,preset:'Monthly',start:'2026-04-01',end:'2026-09-30',purpose:'دعم علاج شهري'});s3.st='Active';s3.inst=buildSchedule(s3);
+    spSeedPay(s3,'2026-07-02',3200,'a1');s3.st='Suspended';s3.susp='2026-08-01';s3.inst.forEach(function(x){if(x.due>='2026-08-01'&&x.paid<x.exp)x.state='Suspended';});
+    spMake({sp:'s3',b:'b3',amt:200,preset:'Weekly',start:'2026-10-01',end:'2026-12-31',purpose:'وجبة أسبوعية'});
+  })();
+
+  /* ─── Reconciliation ─── */
+  var DENOMS=[200,100,50,20,10,5,1,0.5,0.25];
+  (function(){
+    var r={id:fNo('REC'),a:'a1',kind:'CashCount',asOf:'2026-09-15',st:'Approved',sys:null,counted:null,stmt:null,lines:{200:120,100:50,50:20,20:10,10:5,5:0,1:0,0.5:0,0.25:0},items:[],reason:'عجز فكة في الخزينة',by:'e9',appr:'e10'};
+    r.sys=fBal('a1','2026-09-15');r.counted=r2(DENOMS.reduce(function(s,d){return s+d*(r.lines[d]||0);},0));r.diff=r2(r.counted-r.sys);
+    var adj=fMake({type:'Adjustment',d:r.asOf,amt:Math.abs(r.diff),acc:'a1',cat:r.diff<0?'ce8':'ci6',sign:r.diff<0?-1:1,notes:'فرق جرد الخزينة '+r.id,sys:true,by:'e9'});adj.recId=r.id;fSeedApprove(adj,'e10',r.asOf);r.adj=adj.id;FREC.unshift(r);
+    FREC.unshift({id:fNo('REC'),a:'a2',kind:'BankStatement',asOf:'2026-09-20',st:'Draft',sys:null,counted:null,stmt:null,lines:{},items:[],reason:'',by:'e9'});
+  })();
+  function recSys(r){return fBal(r.a,r.asOf);}
+  function recCandidates(r){return FLED.filter(function(l){return l.a===r.a&&l.d<=r.asOf&&!FREC.some(function(x){return x.id!==r.id&&x.st!=='Cancelled'&&x.items.indexOf(l.id)>=0;});});}
+  function recCalc(r){var sys=r.st==='Draft'?recSys(r):r.sys;
+    if(r.kind==='CashCount'){var c=r2(DENOMS.reduce(function(s,d){return s+d*(r.lines[d]||0);},0));return {sys:sys,counted:c,diff:r2(c-sys),oin:0,oout:0};}
+    var unc=recCandidates(r).filter(function(l){return r.items.indexOf(l.id)<0&&l.type!=='Opening';});
+    var oin=r2(unc.filter(function(l){return l.amt>0;}).reduce(function(s,l){return s+l.amt;},0)), oout=r2(-unc.filter(function(l){return l.amt<0;}).reduce(function(s,l){return s+l.amt;},0));
+    var st=r.stmt==null?0:r.stmt;return {sys:sys,counted:st,oin:oin,oout:oout,diff:r2(st-(sys-oin+oout))};}
+
+  /* ─── navigation helpers ─── */
+  function fBadge(b){var vis=FTX.filter(txVisible);
+    if(b==='fAppr')return vis.filter(function(t){return t.st==='PendingApproval';}).length;
+    if(b==='fOver')return SPN.filter(function(s){return inF(s.f);}).reduce(function(a,s){return a+spTotals(s).overN;},0);
+    if(b==='fRev')return vis.filter(function(t){return t.st==='Draft'&&t.sys;}).length;
+    return 0;}
+  function fundScopeBox(){var m=myFunds();
+    return '<label class="scope" for="fscope">'+ic('wallet',16)+'الصندوق<select class="field" id="fscope">'+(m.length>1?'<option value="all">كل الصناديق</option>':'')
+      +FUNDS.filter(function(f){return m.indexOf(f.id)>=0;}).map(function(f){return '<option value="'+f.id+'"'+(curF===f.id?' selected':'')+'>'+f.n+'</option>';}).join('')+'</select></label>';}
+  function fScopeNote(){return can('Finance.Funds.AllFunds')?'':note('نطاقك: '+myFunds().map(fN).join('، ')+' فقط — أي مستند خارج نطاقك يظهر «غير موجود» (404).');}
+
+  /* ─── views ─── */
+  function vFDash(){var fs=FUNDS.filter(function(f){return inF(f.id);}), vis=FTX.filter(txVisible), pend=vis.filter(function(t){return t.st==='PendingApproval';});
+    var cash=FACC.filter(function(a){return inF(a.f)&&a.type==='Cash';}).reduce(function(s,a){return s+fBal(a.id);},0), bank=FACC.filter(function(a){return inF(a.f)&&a.type==='Bank';}).reduce(function(s,a){return s+fBal(a.id);},0);
+    var sps=SPN.filter(function(s){return inF(s.f);}), over=sps.reduce(function(a,s){var t=spTotals(s);return [a[0]+t.overN,a[1]+t.over];},[0,0]);
+    var drafts=vis.filter(function(t){return t.st==='Draft'&&t.sys;}), nr=vis.filter(function(t){return t.nr&&t.st!=='Cancelled';}).length;
+    var stale=FACC.filter(function(a){return inF(a.f)&&a.active;}).filter(function(a){var l=periodLock(a.id);return !l||dayDiff(TODAY,l)>30;});
+    return head('لوحة الحسابات','أرصدة الصناديق والخزائن والبنوك، وما ينتظر الاعتماد، والكفالات المتأخرة. الأرصدة من سجل الحركات المعتمدة فقط.','',api('GET','/api/finance/dashboard','Finance.Dashboard.View'))
+      +fScopeNote()
+      +'<div class="kgrid" style="margin-bottom:var(--s5)">'+fs.map(function(f){var as=FACC.filter(function(a){return a.f===f.id;});
+          return '<div class="kcard"><div class="top">'+ic('wallet',18)+'<b>'+f.n+'</b>'+(f.sys?'':' '+pill('archived',FKIND[f.kind]))+'</div><div class="metric-v">'+money(fundBal(f.id))+'</div>'
+            +as.map(function(a){return '<div class="kv"><span>'+a.n+'</span><span>'+money(fBal(a.id))+'</span></div>';}).join('')+'</div>';}).join('')+'</div>'
+      +'<div class="metrics six">'+metric('النقدية في الخزائن',money(cash),'كل الخزائن في نطاقك','')+metric('الأرصدة البنكية',money(bank),'كل الحسابات البنكية','')
+        +metric('بانتظار الاعتماد',pend.length,money(pend.reduce(function(a,t){return a+t.amt;},0)),pend.length?'warn':'')
+        +metric('أقساط كفالات متأخرة',over[0],money(over[1]),over[0]?'warn':'')+metric('مسودات آلية من المشتريات',drafts.length,'تحتاج اختيار الحساب',drafts.length?'warn':'')
+        +metric('حسابات لم تُسوَّ منذ ٣٠ يومًا',stale.length,nr?nr+' مستند يحتاج مراجعة':'جرد أو مطابقة كشف',stale.length?'warn':'')+'</div>'
+      +'<div class="half">'+card('بانتظار الاعتماد',pend.length+' مستند','<div class="card-body flush"><div class="rows">'+(pend.map(function(t){
+            return '<div class="row clickable" data-open="ftx:'+t.id+'" tabindex="0">'+ic('clock',18)+'<div><b>'+t.id+' · '+money(t.amt)+'</b><span class="meta">'+FTT[t.type][1]+' · '+(t.type==='Transfer'?aN(t.from)+' ← '+aN(t.to):aN(t.acc))+'</span></div><div class="end">'+ftP(t.type)+'</div></div>';}).join('')||'<div class="empty">لا شيء بانتظار الاعتماد.</div>')+'</div></div>',
+          can('Finance.Transactions.Approve')?'<button class="btn btn-sm" data-go="fappr">الاعتمادات</button>':'')
+        +card('آخر الحركات المعتمدة','','<div class="card-body flush"><div class="rows">'+vis.filter(function(t){return t.st==='Approved';}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0;}).slice(0,6).map(function(t){
+            return '<div class="row clickable" data-open="ftx:'+t.id+'" tabindex="0">'+ic(t.type==='Income'?'download':t.type==='Transfer'?'repeat':'send',18)+'<div><b>'+(t.type==='Transfer'?aN(t.from)+' ← '+aN(t.to):catN(t.cat)||FTT[t.type][1])+'</b><span class="meta">'+t.id+' · '+fmtS(t.d)+'</span></div><div class="end num">'+money(t.amt)+'</div></div>';}).join('')+'</div></div>')+'</div>';}
+  function vFTx(){var list=FTX.filter(txVisible).filter(function(t){return (curFTxType==='all'||t.type===curFTxType)&&(curFTxSt==='all'||t.st===curFTxSt);});
+    var cr=can('Finance.Transactions.Create');
+    return head('الحركات المالية','كل مستند مالي: مسودة ← بانتظار الاعتماد ← معتمد (أو مرفوض / ملغي). المعتمد لا يُعدَّل — التصحيح بالعكس ثم قيد جديد. التحويلات ليست إيرادًا ولا مصروفًا.',
+        (cr?'<button class="btn btn-primary" data-act="finNew" data-id="Income">'+ic('plus',16)+'إيراد</button> <button class="btn" data-act="finNew" data-id="Expense">'+ic('plus',16)+'مصروف</button> <button class="btn" data-act="finNew" data-id="Transfer">'+ic('repeat',16)+'تحويل</button>':''),
+        api('GET/POST/PUT','/api/finance/transactions · /incomes · /expenses · /transfers · /{id}/submit · /approve · /reject · /cancel · /reverse','Finance.Transactions.View / Create / Submit / Approve / Cancel / Reverse'))
+      +fScopeNote()
+      +'<section class="card"><div class="toolbar" style="display:flex;gap:var(--s2);flex-wrap:wrap;padding:var(--s3) var(--s4)">'
+        +['all','Income','Expense','Transfer','Adjustment','Reversal'].map(function(k){return '<button class="btn btn-sm'+(curFTxType===k?' btn-primary':'')+'" data-act="finTxType" data-id="'+k+'">'+(k==='all'?'الكل':FTT[k][1])+'</button>';}).join('')
+        +'<select class="field" id="ftxst" style="width:auto;margin-inline-start:auto"><option value="all">كل الحالات</option>'+Object.keys(FST).map(function(k){return '<option value="'+k+'"'+(curFTxSt===k?' selected':'')+'>'+FST[k][1]+'</option>';}).join('')+'</select></div>'
+      +tbl(['الرقم','النوع','التاريخ','الحساب / الصندوق','البند','الطرف','#المبلغ','الحالة'],list.map(function(t){
+          var party=t.src?sN(t.src):t.payS?sN(t.payS):t.payB?bN(t.payB):(t.srcT||t.payT||'');
+          return row([td(code(t.id)+(t.sys?' '+pill('info','آلي'):'')+(t.nr?' '+pill('warning','مراجعة'):'')),td(ftP(t.type)),td(fmtS(t.d),'muted'),td((t.type==='Transfer'?aN(t.from)+' ← '+aN(t.to):t.type==='Reversal'?'عكس '+code(t.rev):(t.acc?aN(t.acc):'<span class="faint">لم يُحدد</span>'))+'<div class="faint">'+(t.type==='Transfer'&&t.f!==t.tf?fN(t.f)+' ← '+fN(t.tf):fN(t.f))+'</div>','muted'),
+            td(t.cat?catN(t.cat):'—','muted'),td(party||'—','muted'),td(t.amt?money(t.amt):pill('danger','بلا سعر'),'num'),td(fsP(t.st))],'ftx:'+t.id);}),'لا حركات.')+'</section>';}
+  function vFAppr(){var list=FTX.filter(txVisible).filter(function(t){return t.st==='PendingApproval';}), strict=FSET.RequireDifferentApprover==='true';
+    return head('الاعتمادات','المستندات بانتظار الاعتماد في نطاقك. الاعتماد يرحّل الحركة لسجل الحسابات ويتحقق من الرصيد لحظتها؛ الرفض يحتاج سببًا.',
+        '',api('GET','/api/finance/approvals · PUT /transactions/{id}/approve | /reject','Finance.Transactions.Approve'))
+      +note(strict?'الإعداد الحالي: لا يعتمد المستند من أنشأه (مراجعة مزدوجة إلزامية).':'الإعداد الحالي: يجوز لمن يملك صلاحية الاعتماد اعتماد مستند أنشأه بنفسه. غيّره من «إعدادات الحسابات».')
+      +'<section class="card" style="margin-top:var(--s4)">'+tbl(['الرقم','النوع','التاريخ','التفاصيل','أنشأه','#المبلغ','#الرصيد المتاح',''],list.map(function(t){var out=sumEntries(t).filter(function(e){return e[1]<0;})[0];
+          return row([td(code(t.id)),td(ftP(t.type)),td(fmtS(t.d),'muted'),td(t.type==='Transfer'?aN(t.from)+' ← '+aN(t.to):(catN(t.cat)+' · '+aN(t.acc)),'muted'),td(t.by?eN(t.by):'النظام','muted'),td(money(t.amt),'num'),
+            td(out?(fBal(out[0])+out[1]<0?pill('danger',money(fBal(out[0]))):money(fBal(out[0]))):'—','num'),
+            td('<div class="cell-actions">'+btnP('Finance.Transactions.Approve','اعتماد','finApprove',t.id,'btn-primary')+'</div>')],'ftx:'+t.id);}),'لا شيء بانتظار الاعتماد.')+'</section>';}
+  function vFAcc(){var fs=FUNDS.filter(function(f){return inF(f.id);});
+    return head('الخزائن والحسابات البنكية','كل حساب (خزينة أو بنك) يتبع صندوقًا واحدًا. الرصيد يُحسب من سجل الحركات ولا يُعدَّل يدويًا، ولا يقل عن صفر.',
+        newBtn('حساب جديد','finAccNew','Finance.Accounts.Manage'),api('GET/POST/PUT','/api/finance/accounts · /{id}/status · /reports/account-statement','Finance.Accounts.View / Manage'))
+      +fScopeNote()+fs.map(function(f){var as=FACC.filter(function(a){return a.f===f.id;});
+        return card(f.n,money(fundBal(f.id)),tbl(['الرقم','الحساب','النوع','البنك / أمين الخزينة','آخر تسوية','#الرصيد','الحالة'],as.map(function(a){var l=periodLock(a.id);
+          return row([td(code(a.no)),td(a.n,'strong'),td(pill(a.type==='Cash'?'accent':'info',a.type==='Cash'?'خزينة':'بنك')),td(a.type==='Bank'?a.bank+' · '+a.acc:(a.cust?eN(a.cust):'—'),'muted'),td(l?fmtS(l):pill('warning','لم يُسوَّ'),'muted'),td(money(fBal(a.id)),'num'),td(actP(a.active))],'facc:'+a.id);})));}).join('');}
+  function vFFund(){var m=myFunds();
+    return head('الصناديق','الصندوق العام وصندوق المطبخ صندوقان نظاميان لا يُعطَّلان. أموال المطبخ منفصلة؛ تمويله يتم بتحويل بين الحسابات.',newBtn('صندوق جديد','finFundNew','Finance.Funds.Manage'),
+        api('GET/POST/PUT','/api/finance/funds · /{id}/status · /{id}/access','Finance.Funds.View / Manage / AssignAccess'))
+      +'<section class="card">'+tbl(['الكود','الصندوق','النوع','#الحسابات','#الرصيد','المصرّح لهم','الحالة'],FUNDS.filter(function(f){return m.indexOf(f.id)>=0;}).map(function(f){
+        return row([td(code(f.code)),td(f.n+(f.sys?' '+pill('archived','نظامي'):''),'strong'),td(FKIND[f.kind]),td(FACC.filter(function(a){return a.f===f.id;}).length,'num'),td(money(fundBal(f.id)),'num'),
+          td(FACCESS.filter(function(x){return x.f===f.id;}).map(function(x){return eN(x.e);}).join('، ')||'<span class="faint">أصحاب «كل الصناديق» فقط</span>','muted'),td(actP(f.active))],'ffund:'+f.id);}))+'</section>'
+      +note('صلاحية «كل الصناديق» (للمحاسب ومدير الحسابات افتراضيًا) تتجاوز قائمة المصرّح لهم. لمحاسب يرى صندوق المطبخ فقط: اسحب «كل الصناديق» منه وأضفه هنا.');}
+  function vFCat(){return head('بنود الإيرادات والمصروفات','تصنيف كل إيراد ومصروف. البند النظامي لا يُعطَّل (كفالات، مشتريات المطبخ، مشتريات المخزن، فروق التسوية).',newBtn('بند جديد','finCatNew','Finance.Categories.Manage'),
+        api('GET/POST/PUT','/api/finance/categories','Finance.Categories.View / Manage'))
+      +'<div class="half">'+['Income','Expense'].map(function(dr){return card(dr==='Income'?'بنود الإيرادات':'بنود المصروفات','',tbl(['البند','ينطبق على','الحالة',''],FCAT.filter(function(c){return c.dir===dr;}).map(function(c){
+          return row([td(c.n+(c.sys?' '+pill('archived','نظامي'):''),'strong'),td(FAPT[c.ap],'muted'),td(actP(c.active)),td(!c.sys&&can('Finance.Categories.Manage')?'<div class="cell-actions">'+btn(c.active?'تعطيل':'تفعيل','finCatToggle',c.id,'btn-ghost')+'</div>':'')]);})));}).join('')+'</div>';}
+  function vFSpn(){var list=SPN.filter(function(s){return inF(s.f);});
+    return head('الكفالات','كفالة بين متبرع (من سجل الموردين والمتبرعين) ومستفيد: مبلغ كل فترة، وجدول استحقاقات يُولَّد عند التفعيل. كل دفعة تُسجل إيرادًا وتُوزَّع على الأقساط الأقدم عند اعتمادها.',
+        newBtn('كفالة جديدة','finSpnNew','Finance.Sponsorships.Manage'),api('GET/POST/PUT','/api/finance/sponsorships · /{id}/activate · /amend · /suspend · /resume · /cancel · /complete · /{id}/payments','Finance.Sponsorships.View / Manage / RecordPayment'))
+      +'<div class="metrics">'+metric('كفالات نشطة',list.filter(function(s){return s.st==='Active';}).length,'من '+list.length,'')
+        +metric('المحصَّل',money(list.reduce(function(a,s){return a+spTotals(s).rec;},0)),'كل الفترات','')
+        +metric('المتبقي',money(list.reduce(function(a,s){return a+spTotals(s).rem;},0)),'حتى نهاية الكفالات','')
+        +metric('المتأخر',money(list.reduce(function(a,s){return a+spTotals(s).over;},0)),'بعد مهلة كل كفيل',list.some(function(s){return spTotals(s).overN;})?'warn':'')+'</div>'
+      +'<section class="card">'+tbl(['الرقم','الكفيل','المستفيد','#المبلغ / الفترة','الدورية','الفترة','#المحصَّل','#المتأخر','الحالة'],list.map(function(s){var t=spTotals(s);
+        return row([td(code(s.id)),td(sN(s.sp),'strong'),td(bN(s.b)),td(money(s.amt),'num'),td(PRESET[s.preset][2]+(s.preset==='Custom'?' (كل '+s.cnt+' '+UNITAR[s.unit]+')':''),'muted'),td(fmtS(s.start)+' — '+fmt(s.end),'muted'),
+          td(money(t.rec),'num'),td(t.over?pill('danger',money(t.over)):'—','num'),td(pill(SPST[s.st][0],SPST[s.st][1]))],'fspn:'+s.id);}),'لا كفالات.')+'</section>';}
+  function vFRec(){var list=FREC.filter(function(r){return inF(acc(r.a).f);});
+    return head('التسويات والجرد','جرد نقدي للخزينة بالفئات، أو مطابقة كشف البنك. الفرق يحتاج سببًا ويُرحَّل تسوية عند الاعتماد، ثم تُقفل الفترة: لا يُعتمد مستند بتاريخ سابق على الحساب.',
+        (can('Finance.Reconciliation.Prepare')?'<button class="btn btn-primary" data-act="finRecNew" data-id="CashCount">'+ic('plus',16)+'جرد خزينة</button> <button class="btn" data-act="finRecNew" data-id="BankStatement">'+ic('plus',16)+'مطابقة بنك</button>':''),
+        api('GET/POST/PUT','/api/finance/reconciliations · /cash-count · /cleared-items · /statement-balance · /submit · /approve · /cancel','Finance.Reconciliation.View / Prepare / Approve'))
+      +'<section class="card">'+tbl(['الرقم','الحساب','النوع','حتى تاريخ','#رصيد السجل','#الفعلي / الكشف','#الفرق','الحالة'],list.map(function(r){var c=recCalc(r);
+        return row([td(code(r.id)),td(aN(r.a),'strong'),td(r.kind==='CashCount'?'جرد نقدي':'كشف بنك'),td(fmtS(r.asOf),'muted'),td(money(c.sys),'num'),td(r.kind==='BankStatement'&&r.stmt==null?'—':money(c.counted),'num'),
+          td(Math.abs(c.diff)<0.005?'<span class="faint">0</span>':pill(c.diff<0?'danger':'warning',money(c.diff)),'num'),td(stP(r.st==='PendingApproval'?'Submitted':r.st))],'frec:'+r.id);}),'لا تسويات.')+'</section>';}
+  var FREPS=[['fund','كشف الصندوق'],['account','كشف حساب'],['balances','الأرصدة في تاريخ'],['cash','حركة النقدية'],['bank','حركة البنوك'],['ie','الإيرادات والمصروفات'],['kitchen','تقرير المطبخ المالي'],['spn','تقرير الكفالات'],['aging','أعمار المتأخرات'],['register','سجل المستندات']];
+  function repLed(filter){return FLED.filter(function(l){return inF(l.f)&&(!filter||filter(l));});}
+  function vFRep(){var r=FREPS.filter(function(x){return x[0]===curFRep;})[0]||FREPS[0], from='2026-09-01', to=TODAY, body='';
+    var inR=function(l){return l.d>=from&&l.d<=to;};
+    if(r[0]==='fund'){var fs=FUNDS.filter(function(f){return inF(f.id);});
+      body=tbl(['الصندوق','#رصيد أول الفترة','#الإيرادات','#المصروفات','#تحويلات واردة','#تحويلات صادرة','#تسويات','#عكس','#رصيد آخر الفترة'],fs.map(function(f){var L=repLed(function(l){return l.f===f.id&&inR(l);});
+        function s(ts){return r2(L.filter(function(l){return ts.indexOf(l.type)>=0;}).reduce(function(a,l){return a+l.amt;},0));}
+        var op=fundBal(f.id,addDays(from,-1)),cl=fundBal(f.id,to);
+        return row([td(f.n,'strong'),td(money(op),'num'),td(money(s(['Income'])),'num'),td(money(-s(['Expense'])),'num'),td(money(s(['TransferIn'])),'num'),td(money(-s(['TransferOut'])),'num'),td(money(s(['AdjustmentIn','AdjustmentOut'])),'num'),td(money(s(['ReversalIn','ReversalOut'])),'num'),td('<b>'+money(cl)+'</b>','num')]);}))
+        +'<div class="card-body faint">رصيد أول الفترة + الإيرادات − المصروفات + الوارد − الصادر ± التسويات ± العكس = رصيد آخر الفترة = مجموع السجل حتى التاريخ.</div>';}
+    else if(r[0]==='account'||r[0]==='cash'||r[0]==='bank'){var as=FACC.filter(function(a){return inF(a.f)&&(r[0]==='account'||a.type===(r[0]==='cash'?'Cash':'Bank'));});
+      body=as.map(function(a){var run=fBal(a.id,addDays(from,-1));var L=FLED.filter(function(l){return l.a===a.id&&inR(l);}).sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0;});
+        return '<h3 class="sechead" style="padding:0 var(--s4)">'+a.n+' <span class="faint">رصيد أول الفترة '+money(run)+'</span></h3>'+mini(['التاريخ','المستند','النوع','البند','#مدين','#دائن','#الرصيد'],L.map(function(l){run=r2(run+l.amt);
+          return '<tr><td>'+fmtS(l.d)+'</td><td>'+(l.tx?code(l.tx):'—')+'</td><td>'+FLT[l.type]+'</td><td>'+(l.cat?catN(l.cat):'—')+'</td><td class="num">'+(l.amt>0?money(l.amt):'')+'</td><td class="num">'+(l.amt<0?money(-l.amt):'')+'</td><td class="num">'+money(run)+'</td></tr>';}));}).join('');}
+    else if(r[0]==='balances'){body=tbl(['الصندوق','الحساب','النوع','#الرصيد في '+fmtS(to)],FACC.filter(function(a){return inF(a.f);}).map(function(a){return row([td(fN(a.f),'muted'),td(a.n,'strong'),td(a.type==='Cash'?'خزينة':'بنك'),td(money(fBal(a.id,to)),'num')]);}));}
+    else if(r[0]==='ie'){var by={};repLed(function(l){return inR(l)&&(l.type==='Income'||l.type==='Expense');}).forEach(function(l){by[l.cat]=(by[l.cat]||0)+l.amt;});
+      body=tbl(['البند','النوع','#المبلغ'],Object.keys(by).map(function(c){var ct=find(FCAT,c);return row([td(ct.n,'strong'),td(ct.dir==='Income'?pill('success','إيراد'):pill('danger','مصروف')),td(money(Math.abs(by[c])),'num')]);}))
+        +'<div class="card-body faint">التحويلات بين الحسابات والصناديق لا تظهر هنا — ليست إيرادًا ولا مصروفًا.</div>';}
+    else if(r[0]==='kitchen'){var L=repLed(function(l){return l.f==='f2'&&inR(l);}), byK={};L.filter(function(l){return l.type==='Expense';}).forEach(function(l){var k=(l.k||'—')+'|'+(l.cat||'');byK[k]=(byK[k]||0)-l.amt;});
+      var fundIn=L.filter(function(l){return l.type==='TransferIn';}).reduce(function(a,l){var t=find(FTX,l.tx);return a+(t&&t.f!==t.tf?l.amt:0);},0);
+      body=inF('f2')?('<div class="metrics" style="padding:var(--s4)">'+metric('رصيد صندوق المطبخ',money(fundBal('f2')),'الآن','')+metric('تمويل وارد من صناديق أخرى',money(fundIn),'تحويلات بين الصناديق','')
+          +metric('مصروفات المطبخ',money(Object.keys(byK).reduce(function(a,k){return a+byK[k];},0)),'في الفترة','')+metric('مسودات من المشتريات',FTX.filter(function(t){return t.f==='f2'&&t.sys&&t.st==='Draft';}).length,'بانتظار المحاسب','')+'</div>'
+        +tbl(['المطبخ','البند','#المصروف'],Object.keys(byK).map(function(k){var p=k.split('|');return row([td(p[0]==='—'?'—':kName(p[0]),'strong'),td(catN(p[1])),td(money(byK[k]),'num')]);})))
+        :'<div class="empty">صندوق المطبخ خارج نطاقك.</div>';}
+    else if(r[0]==='spn'||r[0]==='aging'){var sps=SPN.filter(function(s){return inF(s.f);});
+      if(r[0]==='spn') body=tbl(['الكفالة','الكفيل','المستفيد','#المتوقع','#المستحق حتى اليوم','#المحصَّل','#بانتظار الاعتماد','#المتبقي','#المتأخر','#رصيد دائن'],sps.map(function(s){var t=spTotals(s);
+          return row([td(code(s.id)),td(sN(s.sp),'strong'),td(bN(s.b)),td(money(t.exp),'num'),td(money(t.due),'num'),td(money(t.rec),'num'),td(money(t.pend),'num'),td(money(t.rem),'num'),td(money(t.over),'num'),td(t.credit?money(t.credit):'—','num')],'fspn:'+s.id);}));
+      else{var bk=[['١–٣٠ يومًا',1,30],['٣١–٦٠ يومًا',31,60],['٦١–٩٠ يومًا',61,90],['أكثر من ٩٠',91,99999]];
+        body=tbl(['الكفالة','الكفيل'].concat(bk.map(function(b){return '#'+b[0];})),sps.filter(function(s){return spTotals(s).overN;}).map(function(s){
+          return row([td(code(s.id)),td(sN(s.sp),'strong')].concat(bk.map(function(b){var v=s.inst.filter(function(x){return instOverdue(s,x);}).filter(function(x){var d=dayDiff(TODAY,addDays(x.due,spGrace(s.sp)));return d>=b[1]&&d<=b[2];}).reduce(function(a,x){return a+x.exp-x.paid;},0);return td(v?money(v):'—','num');})),'fspn:'+s.id);}),'لا متأخرات.');}}
+    else {body=tbl(['الرقم','النوع','التاريخ','#المبلغ','أنشأه','اعتمده','الحالة'],FTX.filter(txVisible).map(function(t){return row([td(code(t.id)),td(ftP(t.type)),td(fmtS(t.d),'muted'),td(money(t.amt),'num'),td(t.by?eN(t.by):'النظام','muted'),td(t.appr?eN(t.appr):'—','muted'),td(fsP(t.st))],'ftx:'+t.id);}));}
+    return head('التقارير المالية','كل التقارير من سجل الحركات المعتمدة، مقصورة على صناديق نطاقك. الفترة: '+fmt(from)+' — '+fmt(to)+'.','',api('GET','/api/finance/reports/'+r[0]+'?from&to&fundId&accountId&categoryId&type&format=csv','Finance.Reports.View / Export'))
+      +'<div class="repgrid"><nav class="replist card" aria-label="التقارير المالية">'+FREPS.map(function(x){return '<button data-frep="'+x[0]+'"'+(x[0]===r[0]?' aria-current="true"':'')+'>'+x[1]+'</button>';}).join('')+'</nav>'
+      +card(r[1],'',body,can('Finance.Reports.Export')?'<button class="btn btn-sm" data-act="csv">'+ic('download',15)+'تصدير CSV</button>':'')+'</div>';}
+  function vFSet(){var ed=can('Settings.Update');
+    function sel(k,opts){return ed?'<select class="field" data-fset="'+k+'" style="width:auto">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(FSET[k]===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>':'<b>'+(opts.filter(function(o){return o[0]===FSET[k];})[0]||[0,FSET[k]])[1]+'</b>';}
+    return head('إعدادات الحسابات','القيم الافتراضية للوحدة. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة الكفالة.','',api('GET/PUT','/api/finance/settings','Settings.View / Update'))
+      +card('الاعتماد','',tbl(['الإعداد','القيمة','الوصف'],[row([td('اعتماد المنشئ لمستنده','strong'),td(sel('RequireDifferentApprover',[['false','مسموح لمن يملك صلاحية الاعتماد'],['true','ممنوع — مراجع آخر إلزامي']])),td('ينطبق على الحركات والتسويات.','muted')])]))
+      +card('الكفالات','',tbl(['الإعداد','القيمة','الوصف'],[row([td('مهلة التأخر (يوم)','strong'),td(sel('SponsorshipGraceDays',[['0','0'],['7','7'],['15','15'],['30','30']])),td('بعدها يُعد القسط متأخرًا.','muted')]),
+        row([td('الدفع بأكثر من المتبقي','strong'),td(sel('SponsorshipOverpaymentPolicy',[['Reject','يُرفض'],['Credit','يُسجَّل رصيدًا دائنًا على الكفالة']])),td('يُطبَّق عند التسجيل وعند الاعتماد.','muted')])]))
+      +card('المرفقات','',tbl(['الإعداد','القيمة'],[row([td('الحد الأقصى لحجم المرفق','strong'),td(FSET.UploadMaxMb+' م.ب')])]))
+      +(ed?'':note('تعديل الإعدادات لمدير النظام.'));}
+  function finBenSection(b){if(!can('Finance.Sponsorships.View'))return '';var sps=SPN.filter(function(s){return s.b===b.id&&myFunds().indexOf(s.f)>=0;});
+    return '<h3 class="sechead">الكفالات</h3>'+(sps.length?mini(['الكفالة','الكفيل','#المبلغ','#المحصَّل','#المتأخر','الحالة'],sps.map(function(s){var t=spTotals(s);
+      return '<tr class="clickable" data-open="fspn:'+s.id+'"><td>'+code(s.id)+'</td><td>'+sN(s.sp)+'</td><td class="num">'+money(s.amt)+' / '+PRESET[s.preset][2]+'</td><td class="num">'+money(t.rec)+'</td><td class="num">'+(t.over?money(t.over):'—')+'</td><td>'+pill(SPST[s.st][0],SPST[s.st][1])+'</td></tr>';})):'<div class="empty">لا كفالات لهذا المستفيد.</div>')
+      +(can('Finance.Transactions.View')?'<h3 class="sechead">ما صُرف له نقدًا</h3>'+mini(['المستند','التاريخ','#المبلغ','الحالة'],FTX.filter(function(t){return t.payB===b.id&&txVisible(t);}).map(function(t){return '<tr class="clickable" data-open="ftx:'+t.id+'"><td>'+code(t.id)+'</td><td>'+fmtS(t.d)+'</td><td class="num">'+money(t.amt)+'</td><td>'+fsP(t.st)+'</td></tr>';})):'')
+      +'<p class="faint" style="margin-top:var(--s3)">GET /api/finance/beneficiaries/{beneficiaryId}/sponsorships</p>';}
+
+  /* ─── drawers ─── */
+  var FIN_KINDS={ftx:1,ftxnew:1,facc:1,faccnew:1,ffund:1,ffundnew:1,fcatnew:1,fspn:1,fspnnew:1,frec:1,ksea:1,kseanew:1,sealetter:1};
+  function accOpts(sel,filter){return FACC.filter(function(a){return a.active&&myFunds().indexOf(a.f)>=0&&(!filter||filter(a));}).map(function(a){return '<option value="'+a.id+'"'+(a.id===sel?' selected':'')+'>'+a.n+' — '+fN(a.f)+' ('+money(fBal(a.id))+')</option>';}).join('');}
+  function catOpts(dir,sel){return FCAT.filter(function(c){return c.dir===dir&&c.active;}).map(function(c){return '<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+c.n+' · '+FAPT[c.ap]+'</option>';}).join('');}
+  function finDrawer(kind,id,D){
+    if(kind==='ksea'){return seaDrawer(seaById(id),D);}
+    if(kind==='kseanew'){D.title='موسم جديد';D.sub=kName(curK)+' — يبدأ «مخطط»';
+      D.body='<div class="formgrid"><div class="fgroup"><label for="sen">الاسم</label><input class="field" id="sen" value="الشتاء ١٤٤٨"></div><div class="fgroup"><label for="ses">من</label><input class="field" id="ses" type="date" value="2026-12-01"></div><div class="fgroup"><label for="see">إلى</label><input class="field" id="see" type="date" value="2027-01-31"></div></div>'
+        +bar(btn('إنشاء الموسم','seaCreate',null,'btn-primary','check'));return D;}
+    if(kind==='sealetter'){var pr=id.split('|'),se=seaById(pr[0]),s=find(SUPS,pr[1]),ssp=SSP.filter(function(x){return x.se===se.id&&x.s===s.id;})[0];
+      D.title='خطاب شكر — '+s.n;D.sub=se.n;
+      D.body='<div class="po-print"><div class="card"><div class="card-body" style="line-height:2"><b style="font-size:17px">جمعية الأمل — شكر وتقدير</b><p>السادة / '+s.n+'</p><p>تتقدم الجمعية بخالص الشكر على '+(ssp?ssp.contr:'دعمكم')+' خلال '+se.n+' في '+kName(se.k)+'، والذي أسهم في تقديم '+(se.frozen?se.frozen.prod:MB.filter(function(x){return x.k===se.k;}).reduce(function(a,x){return a+x.made;},0))+' وجبة للأسر المستحقة.</p><p class="faint">'+fmt(TODAY)+'</p><p>توقيع رئيس مجلس الإدارة: ____________</p></div></div></div>'
+        +bar(btn('طباعة','poPrint',null,'','file'));return D;}
+    if(kind==='ftx'){var t=find(FTX,id);
+      if(!t||!txVisible(t)){D.title='غير موجود';D.body=note('Finance.NotFound: المستند غير موجود أو خارج نطاق صناديقك (404).',true);return D;}
+      var own=t.by===curP.emp, draft=t.st==='Draft', canEdit=draft&&can('Finance.Transactions.Create')&&(own||t.sys);
+      D.title=t.id+' · '+FTT[t.type][1];D.sub=(t.type==='Transfer'?aN(t.from)+' ← '+aN(t.to):t.acc?aN(t.acc):'بلا حساب')+' · '+money(t.amt);
+      D.tabs=[['info','المستند'],['hist','السجل']].concat(t.st==='Approved'?[['led','قيود السجل']]:[]);
+      if(drawerTab==='hist'){D.body=mini(['من','إلى','بواسطة','التاريخ','السبب'],(t.hist||[]).map(function(h){return '<tr><td>'+(h[0]?FST[h[0]][1]:'—')+'</td><td>'+FST[h[1]][1]+'</td><td>'+(h[2]?eN(h[2]):'النظام')+'</td><td>'+fmtS(h[3])+'</td><td class="muted">'+esc(h[4]||'')+'</td></tr>';}))
+        +'<p class="faint" style="margin-top:var(--s3)">GET /api/finance/transactions/{id}/history — سجل الحالات + سجل التدقيق (shared.audit_logs).</p>';return D;}
+      if(drawerTab==='led'){D.body=mini(['الحساب','الصندوق','النوع','التاريخ','#المبلغ'],FLED.filter(function(l){return l.tx===t.id;}).map(function(l){return '<tr><td>'+aN(l.a)+'</td><td>'+fN(l.f)+'</td><td>'+FLT[l.type]+'</td><td>'+fmtS(l.d)+'</td><td class="num">'+money(l.amt)+'</td></tr>';}))
+        +'<p class="faint" style="margin-top:var(--s3)">سجل الحركات لا يُعدَّل ولا يُحذف (fin.MoneyLedger — insert-only).</p>';return D;}
+      var orig=t.rev?find(FTX,t.rev):null, sp=t.spn?find(SPN,t.spn):null, lock=t.acc?periodLock(t.acc):'';
+      var pairs=[['النوع',ftP(t.type)],['التاريخ',fmt(t.d)],['المبلغ',t.amt?'<b>'+money(t.amt)+'</b>':pill('danger','بلا سعر — أدخل المبلغ')]];
+      if(t.type==='Transfer')pairs=pairs.concat([['من',aN(t.from)+' · '+fN(t.f)],['إلى',aN(t.to)+' · '+fN(t.tf)],['بين صندوقين',t.f!==t.tf?pill('info','نعم — تمويل'):'لا']]);
+      else if(t.type==='Reversal')pairs=pairs.concat([['يعكس',code(orig.id)+' '+ftP(orig.type)+' '+money(orig.amt)]]);
+      else pairs=pairs.concat([['الحساب',t.acc?aN(t.acc)+' · '+fN(t.f):pill('warning','لم يُحدد')],['البند',catN(t.cat)],['طريقة الدفع',t.pm?PM[t.pm]:'']]);
+      if(t.type==='Income')pairs.push(['المصدر',t.src?sN(t.src):t.srcT]);
+      if(t.type==='Expense')pairs.push(['المستفيد من الصرف',t.payS?sN(t.payS):t.payB?bN(t.payB):t.payT]);
+      if(t.k)pairs.push(['المطبخ / الموسم',kName(t.k)+(t.sea?' · '+seaById(t.sea).n:'')]);
+      if(sp)pairs.push(['الكفالة',code(sp.id)+' — '+sN(sp.sp)+' ← '+bN(sp.b)]);
+      if(t.rcv)pairs.push(['إيصال الاستلام',code(t.rcv)+(t.ref?' · '+esc(t.ref):'')]);
+      pairs=pairs.concat([['مرجع',t.rcv?'':t.ref],['ملاحظات',t.notes],['أنشأه',t.by?eN(t.by):pill('info','آلي — النظام')],['اعتمده',t.appr?eN(t.appr):''],['الحالة',fsP(t.st)]]);
+      if(t.revBy)pairs.push(['عُكس بـ',code(t.revBy)]);if(t.rejReason)pairs.push(['سبب الرفض',t.rejReason]);if(t.cancelReason)pairs.push(['سبب الإلغاء',t.cancelReason]);
+      D.body=(t.st==='Rejected'||t.st==='Cancelled'?'':flow2(['Draft','PendingApproval','Approved'],t.st))+(t.nr?note('يحتاج مراجعة: '+esc(t.nr),true):'')+dl(pairs)
+        +(t.sys&&draft?note('مسودة آلية من استلام مورد في المخزون. اختر الحساب الذي دُفع منه'+(t.amt?'':' وأدخل المبلغ (الإيصال بلا أسعار)')+' ثم أرسلها للاعتماد.'):'')
+        +(canEdit&&t.type!=='Reversal'?'<h3 class="sechead">تعديل المسودة</h3><div class="formgrid">'
+            +(t.type==='Transfer'?'<div class="fgroup"><label for="ftfrom">من</label><select class="field" id="ftfrom">'+accOpts(t.from)+'</select></div><div class="fgroup"><label for="ftto">إلى</label><select class="field" id="ftto">'+accOpts(t.to)+'</select></div>'
+              :'<div class="fgroup"><label for="ftacc">الحساب</label><select class="field" id="ftacc"><option value="">— اختر —</option>'+accOpts(t.acc)+'</select></div><div class="fgroup"><label for="ftcat">البند</label><select class="field" id="ftcat">'+catOpts(t.type,t.cat)+'</select></div>')
+            +'<div class="fgroup"><label for="ftamt">المبلغ</label><input class="field num" id="ftamt" type="number" min="0" step="0.01" value="'+t.amt+'"></div><div class="fgroup"><label for="ftd">التاريخ</label><input class="field" id="ftd" type="date" value="'+t.d+'" max="'+TODAY+'"></div></div>'
+            +bar(btn('حفظ المسودة','finSave',t.id,'','check'),btnP('Finance.Transactions.Submit','إرسال للاعتماد','finSubmit',t.id,'btn-primary','send'),btnP('Finance.Transactions.Cancel','إلغاء','finCancel',t.id,'btn-danger'))+reasonBox('سبب الإلغاء','مطلوب للإلغاء.')
+            +'<div class="fgroup" style="margin-top:var(--s4)"><label>المرفق (فاتورة / إيصال)</label><div>'+(t.att?pill('success',esc(t.att))+' '+btn('حذف','finAttDel',t.id,'btn-ghost'):btn('رفع ملف','finAttAdd',t.id,'','download'))+'</div><span class="hint">PDF أو صورة حتى '+FSET.UploadMaxMb+' م.ب — يُتحقق من نوع الملف الفعلي. التغيير في المسودة فقط.</span></div>'
+          :draft?bar(btnP('Finance.Transactions.Submit','إرسال للاعتماد','finSubmit',t.id,'btn-primary','send'),btnP('Finance.Transactions.Cancel','إلغاء','finCancel',t.id,'btn-danger'))+reasonBox('سبب الإلغاء',''):'')
+        +(!draft&&t.att?dl([['المرفق',pill('success',esc(t.att))+' '+btn('تنزيل','csv',null,'btn-ghost','download')]]):'')
+        +(t.st==='PendingApproval'?bar(btnP('Finance.Transactions.Approve','اعتماد','finApprove',t.id,'btn-primary','check'),btnP('Finance.Transactions.Approve','رفض','finReject',t.id,'btn-danger'),(own||can('Finance.Transactions.Approve'))?btnP('Finance.Transactions.Cancel','سحب وإلغاء','finCancel',t.id,''):'')+reasonBox('سبب الرفض / الإلغاء','مطلوب للرفض والإلغاء.')
+          +(lock&&t.d<=lock?note('Finance.PeriodReconciled: تاريخ المستند داخل فترة مسوّاة حتى '+fmtS(lock)+' — لن يُعتمد.',true):''):'')
+        +(t.st==='Approved'&&!t.revBy&&t.type!=='Reversal'&&can('Finance.Transactions.Reverse')?bar(btn('عكس المستند','finReverse',t.id,'btn-danger','undo'))+reasonBox('سبب العكس','يُنشأ مستند «عكس» بتاريخ اليوم يحتاج اعتمادًا؛ ثم سجّل القيد الصحيح.'):'')
+        +'<p class="faint" style="margin-top:var(--s3)">PUT /api/finance/transactions/{id} (مسودة) · /submit · /approve · /reject · /cancel · /reverse — الاعتماد يأخذ قفل المستند ثم الحسابات ويتحقق من الرصيد لحظتها.</p>';
+      return D;}
+    if(kind==='ftxnew'){var ty=id;D.title=FTT[ty][1]+' جديد';D.sub='يُنشأ مسودة';
+      D.body='<div class="formgrid">'+(ty==='Transfer'?'<div class="fgroup"><label for="ftfrom">من</label><select class="field" id="ftfrom">'+accOpts('a1')+'</select></div><div class="fgroup"><label for="ftto">إلى</label><select class="field" id="ftto">'+accOpts('a2')+'</select><span class="hint">خزينة↔بنك، بنك↔بنك، خزينة↔خزينة؛ بين صندوقين = تمويل.</span></div>'
+          :'<div class="fgroup"><label for="ftacc">الحساب</label><select class="field" id="ftacc">'+accOpts(null)+'</select></div><div class="fgroup"><label for="ftcat">البند</label><select class="field" id="ftcat">'+catOpts(ty,null)+'</select></div>'
+            +'<div class="fgroup"><label for="ftpm">طريقة الدفع</label><select class="field" id="ftpm">'+Object.keys(PM).map(function(k){return '<option value="'+k+'">'+PM[k]+'</option>';}).join('')+'</select><span class="hint">نقدًا ← خزينة؛ تحويل/شيك/بطاقة ← بنك.</span></div>'
+            +(ty==='Income'?'<div class="fgroup"><label for="ftsrc">المصدر (متبرع)</label><select class="field" id="ftsrc"><option value="">— غير مسجل —</option>'+SUPS.filter(function(s){return s.active&&s.type!=='Vendor';}).map(function(s){return '<option value="'+s.id+'">'+s.n+'</option>';}).join('')+'</select></div>'
+              :'<div class="fgroup"><label for="ftpb">صرف لمستفيد (اختياري)</label><select class="field" id="ftpb"><option value="">—</option>'+BENS.filter(function(b){return b.active;}).map(function(b){return '<option value="'+b.id+'">'+b.n+'</option>';}).join('')+'</select></div>'
+                +'<div class="fgroup"><label for="ftk">المطبخ (لصندوق المطبخ)</label><select class="field" id="ftk"><option value="">—</option>'+KITCHENS.map(function(k){return '<option value="'+k.id+'">'+k.n+'</option>';}).join('')+'</select></div>'))
+        +'<div class="fgroup"><label for="ftamt">المبلغ</label><input class="field num" id="ftamt" type="number" min="0" step="0.01" value="500"></div><div class="fgroup"><label for="ftd">التاريخ</label><input class="field" id="ftd" type="date" value="'+TODAY+'" max="'+TODAY+'"></div>'
+        +'<div class="fgroup"><label for="ftnotes">ملاحظات / مرجع</label><input class="field" id="ftnotes"></div></div>'+bar(btn('إنشاء المسودة','finCreate',ty,'btn-primary','check'));return D;}
+    if(kind==='facc'){var a=acc(id);if(!a||!inF(a.f)){D.title='غير موجود';D.body=note('Finance.NotFound (404).',true);return D;}
+      D.title=a.n;D.sub=a.no+' · '+fN(a.f);D.tabs=[['info','الحساب'],['st','كشف الحساب']];
+      if(drawerTab==='st'){var run=0;D.body=mini(['التاريخ','المستند','النوع','#مدين','#دائن','#الرصيد'],FLED.filter(function(l){return l.a===a.id;}).sort(function(x,y){return x.d<y.d?-1:x.d>y.d?1:0;}).map(function(l){run=r2(run+l.amt);
+          return '<tr><td>'+fmtS(l.d)+'</td><td>'+(l.tx?code(l.tx):'—')+'</td><td>'+FLT[l.type]+'</td><td class="num">'+(l.amt>0?money(l.amt):'')+'</td><td class="num">'+(l.amt<0?money(-l.amt):'')+'</td><td class="num">'+money(run)+'</td></tr>';}));return D;}
+      var hasMov=FLED.some(function(l){return l.a===a.id&&l.type!=='Opening';});
+      D.body=dl([['الرقم',code(a.no)],['النوع',a.type==='Cash'?'خزينة':'بنك'],['الصندوق',fN(a.f)+(hasMov?' <span class="faint">(لا يتغير بعد وجود حركات)</span>':'')],['البنك',a.bank?a.bank+' — '+a.br:''],['رقم الحساب',a.acc?'<span dir="ltr">'+a.acc+'</span>':''],['IBAN',a.iban?'<span dir="ltr">'+a.iban+'</span>':''],
+          ['أمين الخزينة',a.cust?eN(a.cust):''],['الرصيد الافتتاحي',money(a.open)+' في '+fmtS(a.od)],['الرصيد الحالي','<b>'+money(fBal(a.id))+'</b>'],['آخر تسوية معتمدة',periodLock(a.id)?fmt(periodLock(a.id)):''],['الحالة',actP(a.active)]])
+        +(can('Finance.Accounts.Manage')?bar(btn(a.active?'تعطيل الحساب':'تفعيل الحساب','finAccToggle',a.id,a.active?'btn-danger':'')):'')
+        +(a.active?'<p class="faint">لا يُعطَّل حساب رصيده غير صفر أو عليه مستندات مفتوحة (Finance.AccountNotEmpty).</p>':'');return D;}
+    if(kind==='faccnew'){D.title='حساب جديد';D.sub='خزينة أو حساب بنكي';
+      D.body='<div class="formgrid"><div class="fgroup"><label for="fan">الاسم</label><input class="field" id="fan" value="خزينة فرع شبرا"></div><div class="fgroup"><label for="fat">النوع</label><select class="field" id="fat"><option value="Cash">خزينة</option><option value="Bank">بنك</option></select></div>'
+        +'<div class="fgroup"><label for="faf">الصندوق</label><select class="field" id="faf">'+FUNDS.filter(function(f){return f.active&&myFunds().indexOf(f.id)>=0;}).map(function(f){return '<option value="'+f.id+'">'+f.n+'</option>';}).join('')+'</select></div>'
+        +'<div class="fgroup"><label for="fao">الرصيد الافتتاحي</label><input class="field num" id="fao" type="number" min="0" step="0.01" value="0"><span class="hint">يُرحَّل قيدًا افتتاحيًا في السجل.</span></div></div>'+bar(btn('إنشاء الحساب','finAccCreate',null,'btn-primary','check'));return D;}
+    if(kind==='ffund'){var f=fund(id);D.title=f.n;D.sub=FKIND[f.kind];
+      D.body=dl([['الكود',code(f.code)],['النوع',FKIND[f.kind]+(f.sys?' '+pill('archived','نظامي — لا يُعطَّل'):'')],['الرصيد',money(fundBal(f.id))],['الحالة',actP(f.active)]])
+        +'<h3 class="sechead">المصرّح لهم بهذا الصندوق</h3>'+mini(['الموظف','أُضيف بواسطة','التاريخ',''],FACCESS.filter(function(x){return x.f===f.id;}).map(function(x,j){return '<tr><td>'+eN(x.e)+'</td><td>'+eN(x.by)+'</td><td>'+fmtS(x.at)+'</td><td>'+btnP('Finance.Funds.AssignAccess','إزالة','finAccessDel',f.id+'|'+x.e,'btn-ghost')+'</td></tr>';}))
+        +(can('Finance.Funds.AssignAccess')?'<div class="formrow"><select class="field" id="ffe">'+emps.filter(function(e){return e.status==='active';}).map(function(e){return '<option value="'+e.id+'">'+e.name+'</option>';}).join('')+'</select>'+btn('إضافة','finAccessAdd',f.id,'','plus')+'</div>':'')
+        +(!f.sys&&can('Finance.Funds.Manage')?bar(btn(f.active?'تعطيل':'تفعيل','finFundToggle',f.id,f.active?'btn-danger':'')):'');return D;}
+    if(kind==='ffundnew'){D.title='صندوق جديد';D.body='<div class="formgrid"><div class="fgroup"><label for="ffn">الاسم</label><input class="field" id="ffn" value="صندوق الأيتام"></div></div>'+bar(btn('إنشاء','finFundCreate',null,'btn-primary','check'));return D;}
+    if(kind==='fcatnew'){D.title='بند جديد';D.body='<div class="formgrid"><div class="fgroup"><label for="fcn">الاسم</label><input class="field" id="fcn" value="أدوات مطبخ"></div><div class="fgroup"><label for="fcd">النوع</label><select class="field" id="fcd"><option value="Expense">مصروف</option><option value="Income">إيراد</option></select></div>'
+        +'<div class="fgroup"><label for="fca">ينطبق على</label><select class="field" id="fca">'+Object.keys(FAPT).map(function(k){return '<option value="'+k+'">'+FAPT[k]+'</option>';}).join('')+'</select></div></div>'+bar(btn('إنشاء','finCatCreate',null,'btn-primary','check'));return D;}
+    if(kind==='fspnnew'){D.title='كفالة جديدة';D.sub='تبدأ مسودة — الجدول يُولَّد عند التفعيل';
+      D.body='<div class="formgrid"><div class="fgroup"><label for="fsps">الكفيل</label><select class="field" id="fsps">'+SUPS.filter(function(s){return s.active;}).map(function(s){return '<option value="'+s.id+'">'+s.n+' — '+SUPT[s.type][1]+'</option>';}).join('')+'</select><span class="hint">متبرع فرد أو مؤسسة أو جهة — المورد مرفوض.</span></div>'
+        +'<div class="fgroup"><label for="fspb">المستفيد</label><select class="field" id="fspb">'+BENS.map(function(b){return '<option value="'+b.id+'">'+b.n+(b.active?'':' (غير نشط)')+'</option>';}).join('')+'</select></div>'
+        +'<div class="fgroup"><label for="fspa">المبلغ لكل فترة</label><input class="field num" id="fspa" type="number" min="1" step="1" value="1000"></div>'
+        +'<div class="fgroup"><label for="fspp">الدورية</label><select class="field" id="fspp">'+Object.keys(PRESET).map(function(k){return '<option value="'+k+'"'+(k==='Monthly'?' selected':'')+'>'+PRESET[k][2]+'</option>';}).join('')+'</select></div>'
+        +'<div class="fgroup"><label for="fspc">مخصص: كل</label><div style="display:flex;gap:6px"><input class="field num qty-in" id="fspc" type="number" min="1" value="10"><select class="field" id="fspu">'+Object.keys(UNITAR).map(function(k){return '<option value="'+k+'">'+UNITAR[k]+'</option>';}).join('')+'</select></div></div>'
+        +'<div class="fgroup"><label for="fsp1">من</label><input class="field" id="fsp1" type="date" value="2026-10-01"></div><div class="fgroup"><label for="fsp2">إلى (مطلوب)</label><input class="field" id="fsp2" type="date" value="2027-09-30"></div></div>'
+        +bar(btn('إنشاء الكفالة','finSpnCreate',null,'btn-primary','check'));return D;}
+    if(kind==='fspn'){var s=find(SPN,id);if(!s||!inF(s.f)){D.title='غير موجود';D.body=note('404',true);return D;}
+      var T=spTotals(s), man=can('Finance.Sponsorships.Manage'), pays=FTX.filter(function(x){return x.spn===s.id&&x.type==='Income';});
+      D.title=s.id+' · '+sN(s.sp);D.sub='← '+bN(s.b)+' · '+money(s.amt)+' '+PRESET[s.preset][2];D.tabs=[['info','الكفالة'],['sch','جدول الاستحقاقات'],['pay','المدفوعات'],['sset','إعدادات الكفيل']];
+      if(drawerTab==='sch'){D.body=(s.inst.length?mini(['#','الفترة','الاستحقاق','#المتوقع','#المدفوع','#المتبقي','الحالة'],s.inst.map(function(x){
+          return '<tr><td class="num">'+x.n+'</td><td>'+fmtS(x.ps)+' — '+fmtS(x.pe)+'</td><td>'+fmt(x.due)+'</td><td class="num">'+money(x.exp)+'</td><td class="num">'+money(x.paid)+'</td><td class="num">'+money(x.state==='Open'?x.exp-x.paid:0)+'</td><td>'+instStatus(s,x)+'</td></tr>';})):note('يُولَّد الجدول عند تفعيل الكفالة.'))
+        +'<p class="faint" style="margin-top:var(--s3)">SponsorshipScheduleBuilder — الشهري المبدوء يوم ٣١ يُستحق آخر كل شهر (٢٨/٢٩ فبراير). المتأخر = لم يُدفع كاملًا بعد الاستحقاق + '+spGrace(s.sp)+' يوم.</p>';return D;}
+      if(drawerTab==='pay'){D.body=mini(['المستند','التاريخ','الحساب','#المبلغ','التوزيع','الحالة'],pays.map(function(p){var al=(s.alloc||[]).filter(function(a){return a.tx===p.id&&!a.rev;});
+            return '<tr class="clickable" data-open="ftx:'+p.id+'"><td>'+code(p.id)+'</td><td>'+fmtS(p.d)+'</td><td>'+aN(p.acc)+'</td><td class="num">'+money(p.amt)+'</td><td class="muted">'+(al.map(function(a){return a.inst?'قسط '+a.inst+': '+r2(a.amt):'رصيد دائن: '+r2(a.amt);}).join('، ')||(p.st==='PendingApproval'?'يُوزَّع عند الاعتماد':'—'))+'</td><td>'+fsP(p.st)+(p.revBy?' '+pill('archived','معكوس'):'')+'</td></tr>';}))
+          +((s.st==='Active'||s.st==='Suspended')&&can('Finance.Sponsorships.RecordPayment')?'<h3 class="sechead">تسجيل دفعة</h3><div class="formrow"><input class="field num" id="fpa" type="number" min="1" step="0.01" value="'+Math.max(0,T.rem-T.pend)+'" style="width:130px">'
+            +'<select class="field" id="fpacc">'+accOpts('a2',function(a){return a.f===s.f;})+'</select><input class="field" id="fpd" type="date" value="'+TODAY+'" max="'+TODAY+'" style="width:160px">'+btn('تسجيل الدفعة','finPay',s.id,'btn-primary','plus')+'</div>'
+            +'<p class="faint">تُنشأ إيرادًا «بانتظار الاعتماد» (بند كفالات، المصدر = الكفيل). المتبقي القابل للسداد: '+money(Math.max(0,T.rem-T.pend))+' — سياسة الزيادة لهذا الكفيل: '+(spPol(s.sp)==='Credit'?'رصيد دائن':'رفض')+'.</p>':'');return D;}
+      if(drawerTab==='sset'){var ss=SPONSET[s.sp]||{};D.body=dl([['الكفيل',sN(s.sp)],['مهلة التأخر',(ss.grace!=null?ss.grace+' يوم (مخصص)':FSET.SponsorshipGraceDays+' يوم (الافتراضي)')],['الدفع الزائد',(ss.pol?(ss.pol==='Credit'?'رصيد دائن (مخصص)':'يُرفض (مخصص)'):(FSET.SponsorshipOverpaymentPolicy==='Credit'?'رصيد دائن':'يُرفض')+' (الافتراضي)')]])
+          +(man?'<div class="formrow"><label for="ssg">مهلة (يوم)</label><input class="field num qty-in" id="ssg" type="number" min="0" value="'+spGrace(s.sp)+'"><select class="field" id="ssp"><option value="Reject"'+(spPol(s.sp)==='Reject'?' selected':'')+'>رفض الزيادة</option><option value="Credit"'+(spPol(s.sp)==='Credit'?' selected':'')+'>رصيد دائن</option></select>'+btn('حفظ لهذا الكفيل','finSponSet',s.sp,'','check')+'</div>'
+            +'<p class="faint">ينطبق على كل كفالات هذا الكفيل. GET/PUT /api/finance/sponsors/{supplierId}/settings</p>':'');return D;}
+      D.body='<div class="flow" style="margin-bottom:var(--s4)">'+['Draft','Active','Completed'].map(function(k,i){return (i?'<i>←</i>':'')+'<span class="st'+(s.st===k?' on':'')+'">'+SPST[k][1]+'</span>';}).join('')+(s.st==='Suspended'||s.st==='Cancelled'?' <span class="st on">'+SPST[s.st][1]+'</span>':'')+'</div>'
+        +'<div class="statgrid"><div class="b"><div class="l">المتوقع</div><div class="v">'+money(T.exp)+'</div></div><div class="b"><div class="l">المحصَّل</div><div class="v">'+money(T.rec)+'</div></div>'
+        +'<div class="b"><div class="l">المتبقي</div><div class="v">'+money(T.rem)+'</div></div><div class="b"><div class="l">المتأخر</div><div class="v" style="color:'+(T.over?'var(--danger)':'inherit')+'">'+money(T.over)+'</div></div></div>'
+        +(T.pend||T.credit?'<div style="margin-top:var(--s3)">'+note((T.pend?'بانتظار الاعتماد: '+money(T.pend)+'. ':'')+(T.credit?'رصيد دائن على الكفالة: '+money(T.credit)+' — يُستخدم عند التعديل أو الاستئناف.':''))+'</div>':'')
+        +'<div style="margin-top:var(--s4)">'+dl([['الكفيل',sN(s.sp)+' '+supTypePill(find(SUPS,s.sp).type)],['المستفيد',bN(s.b)],['الصندوق / البند',fN(s.f)+' · '+catN(s.cat)],['المبلغ',money(s.amt)+' '+PRESET[s.preset][2]+(s.preset==='Custom'?' (كل '+s.cnt+' '+UNITAR[s.unit]+')':'')],['الفترة',fmt(s.start)+' — '+fmt(s.end)],['الغرض',s.purpose],['موقوفة منذ',s.susp?fmt(s.susp):''],['سبب الإلغاء',s.cancelReason]])+'</div>'
+        +(man?(s.st==='Draft'?bar(btn('تفعيل وتوليد الجدول','finSpnActivate',s.id,'btn-primary','check'))
+          :s.st==='Active'?'<h3 class="sechead">تعديل المبلغ</h3><div class="formrow"><input class="field num" id="fama" type="number" min="1" value="'+s.amt+'" style="width:120px"><label for="famd">من</label><input class="field" id="famd" type="date" value="2026-10-01" style="width:160px">'+btn('تعديل الأقساط القادمة','finSpnAmend',s.id,'','sliders')+'</div>'
+            +bar(btn('إيقاف مؤقت من اليوم','finSpnSuspend',s.id,''),btn('إنهاء (تنازل عن المتبقي)','finSpnComplete',s.id,''),btn('إلغاء الكفالة','finSpnCancel',s.id,'btn-danger'))+reasonBox('السبب','مطلوب للإلغاء والإنهاء.')
+          :s.st==='Suspended'?bar(btn('استئناف','finSpnResume',s.id,'btn-primary'),btn('إلغاء الكفالة','finSpnCancel',s.id,'btn-danger'))+reasonBox('سبب الإلغاء',''):''):'');return D;}
+    if(kind==='frec'){var r=find(FREC,id),c=recCalc(r),ed=r.st==='Draft'&&can('Finance.Reconciliation.Prepare');
+      D.title=r.id+' · '+(r.kind==='CashCount'?'جرد نقدي':'مطابقة كشف بنك');D.sub=aN(r.a)+' · حتى '+fmtS(r.asOf);
+      D.body=flow2(['Draft','PendingApproval','Approved'],r.st)
+        +'<div class="statgrid"><div class="b"><div class="l">رصيد السجل حتى التاريخ</div><div class="v">'+money(c.sys)+'</div></div><div class="b"><div class="l">'+(r.kind==='CashCount'?'المعدود فعليًا':'رصيد الكشف')+'</div><div class="v">'+money(c.counted)+'</div></div>'
+        +(r.kind==='BankStatement'?'<div class="b"><div class="l">إيداعات في الطريق</div><div class="v">'+money(c.oin)+'</div></div><div class="b"><div class="l">مدفوعات لم تُصرف</div><div class="v">'+money(c.oout)+'</div></div>':'')
+        +'<div class="b"><div class="l">الفرق</div><div class="v" style="color:'+(Math.abs(c.diff)>0.004?'var(--danger)':'inherit')+'">'+money(c.diff)+'</div></div></div>'
+        +(r.kind==='CashCount'?'<h3 class="sechead">العد بالفئات</h3>'+mini(['الفئة','#العدد','#القيمة'],DENOMS.map(function(d){return '<tr><td class="num">'+d+' ج.م</td><td class="num">'+(ed?'<input class="field num qty-in" data-den="'+d+'" type="number" min="0" step="1" value="'+(r.lines[d]||0)+'">':(r.lines[d]||0))+'</td><td class="num">'+money(d*(r.lines[d]||0))+'</td></tr>';}))
+            +(ed?bar(btn('حفظ العد','finRecCount',r.id,'','check')):'')
+          :'<h3 class="sechead">حركات الحساب حتى التاريخ — علّم ما ظهر في الكشف</h3>'+mini(['','التاريخ','المستند','النوع','#المبلغ'],recCandidates(r).filter(function(l){return l.type!=='Opening';}).map(function(l){var on=r.items.indexOf(l.id)>=0;
+              return '<tr><td>'+(ed?'<span class="check" role="checkbox" tabindex="0" data-clr="'+r.id+'|'+l.id+'" data-on="'+(on?1:0)+'" aria-checked="'+on+'"></span>':(on?'✓':''))+'</td><td>'+fmtS(l.d)+'</td><td>'+(l.tx?code(l.tx):'—')+'</td><td>'+FLT[l.type]+'</td><td class="num">'+money(l.amt)+'</td></tr>';}))
+            +(ed?'<div class="formrow"><label for="frst">رصيد الكشف</label><input class="field num" id="frst" type="number" step="0.01" value="'+(r.stmt==null?'':r.stmt)+'" style="width:160px">'+btn('حفظ','finRecStmt',r.id,'','check')+'</div>':''))
+        +(r.st==='Approved'?dl([['السبب',r.reason],['التسوية المرحّلة',r.adj?code(r.adj):'لا فرق'],['أعدّه',eN(r.by)],['اعتمده',eN(r.appr)]])+note('الفترة حتى '+fmt(r.asOf)+' مقفلة لهذا الحساب.')
+          :r.st==='Draft'?(ed?'<div class="fgroup" style="margin-top:var(--s4)"><label for="frr">سبب الفرق</label><input class="field" id="frr" value="'+esc(r.reason||'')+'"><span class="hint">مطلوب إذا كان الفرق غير صفر.</span></div>'+bar(btn('إرسال للاعتماد','finRecSubmit',r.id,'btn-primary','send'),btn('إلغاء','finRecCancel',r.id,'btn-danger')):'')
+          :bar(btnP('Finance.Reconciliation.Approve','اعتماد وترحيل الفرق','finRecApprove',r.id,'btn-primary','check'),btnP('Finance.Reconciliation.Prepare','إلغاء','finRecCancel',r.id,'btn-danger'))+dl([['السبب',r.reason]]))
+        +'<p class="faint" style="margin-top:var(--s3)">الاعتماد يقفل التسوية ثم الحساب ويعيد حساب رصيد السجل؛ إن تغيّر منذ الإرسال → Reconciliation.SnapshotChanged. الإلغاء يحرر الحركات المعلَّمة.</p>';return D;}
+    return D;}
+  function flow2(states,cur){return '<div class="flow" style="margin-bottom:var(--s4)">'+states.map(function(s,i){return (i?'<i>←</i>':'')+'<span class="st'+(s===cur?' on':'')+'">'+FST[s][1]+'</span>';}).join('')+'</div>';}
+
+  /* ─── actions ─── */
+  function fErr(m){toast(m);return false;}
+  function catFits(c,f){var fk=fund(f).kind;return c.ap==='Any'||c.ap===fk;}
+  function fSubmitCheck(t){
+    if(!(t.amt>0))return fErr('Finance.AmountRequired: أدخل مبلغًا أكبر من صفر.');
+    if(t.d>TODAY)return fErr('Finance.FutureDate: لا يُقبل تاريخ مستقبلي.');
+    if(t.type==='Transfer'){if(!t.from||!t.to)return fErr('اختر الحسابين.');if(t.from===t.to)return fErr('Finance.SameAccountTransfer: التحويل لنفس الحساب.');}
+    else if(t.type!=='Reversal'){if(!t.acc)return fErr('Finance.AccountRequired: اختر الحساب.');var c=find(FCAT,t.cat);if(!c||c.dir!==t.type)return fErr('Finance.CategoryDirectionMismatch.');if(!catFits(c,t.f))return fErr('Finance.CategoryFundMismatch: البند «'+c.n+'» لا ينطبق على '+fN(t.f)+'.');
+      if(t.pm==='Cash'&&acc(t.acc).type!=='Cash')return fErr('Finance.PaymentMethodMismatch: الدفع نقدًا يتطلب خزينة.');if(['BankTransfer','Cheque','Card'].indexOf(t.pm)>=0&&acc(t.acc).type!=='Bank')return fErr('Finance.PaymentMethodMismatch: هذه الطريقة تتطلب حسابًا بنكيًا.');
+      if(t.k&&fund(t.f).kind!=='Kitchen')return fErr('Finance.KitchenOnlyOnKitchenFund: المطبخ يُحدد لمستندات صندوق المطبخ فقط.');}
+    var out=sumEntries(t).filter(function(e){return e[1]<0;});
+    for(var i=0;i<out.length;i++){var av=fBal(out[i][0])-pendingOut(out[i][0],t.id);if(av+out[i][1]<-1e-9)return fErr('Finance.InsufficientBalance: المتاح في '+aN(out[i][0])+' بعد المعلّق '+money(av)+'.');}
+    return true;}
+  function finAct(name,id){var t,s,r;
+    if(name==='finTxType'){curFTxType=id;return true;}
+    if(name==='finNew'){openD='ftxnew:'+id;drawerTab='info';renderDrawer();return false;}
+    if(name==='finCreate'){var o={type:id,amt:+$('#ftamt').value,d:$('#ftd').value,notes:$('#ftnotes').value};
+      if(id==='Transfer'){o.from=$('#ftfrom').value;o.to=$('#ftto').value;}else{o.acc=$('#ftacc').value;o.cat=$('#ftcat').value;o.pm=$('#ftpm').value;if(id==='Income')o.src=$('#ftsrc').value||null;else{o.payB=$('#ftpb').value||null;o.k=$('#ftk').value||null;}}
+      if(o.d>TODAY)return fErr('Finance.FutureDate: لا يُقبل تاريخ مستقبلي.');
+      t=fMake(o);t.hist=[[null,'Draft',curP.emp,TODAY,'']];openD='ftx:'+t.id;drawerTab='info';toast('أُنشئت المسودة '+t.id+'.');return true;}
+    if(name==='finSave'||name==='finSubmit'){t=find(FTX,id);
+      if(t.st==='Draft'&&$('#ftamt')){t.amt=+$('#ftamt').value;t.d=$('#ftd').value;if(t.type==='Transfer'){t.from=$('#ftfrom').value;t.to=$('#ftto').value;}else if(t.type!=='Reversal'){t.acc=$('#ftacc').value||null;t.cat=$('#ftcat').value;}fSetFunds(t);}
+      if(name==='finSave'){toast('حُفظت المسودة.');return true;}
+      if(t.st!=='Draft')return fErr('Finance.InvalidTransition.');
+      if(!fSubmitCheck(t))return false; fHist(t,'PendingApproval',curP.emp); toast('أُرسل '+t.id+' للاعتماد.');return true;}
+    if(name==='finApprove'){t=find(FTX,id);
+      /* R4/S1 order: lock document → scope 404 → status 409 → self-approval → installments → accounts → active → period lock → post */
+      if(!txAllInScope(t))return fErr('Finance.NotFound: أحد طرفي المستند خارج نطاقك (404).');
+      if(t.st!=='PendingApproval')return fErr('Finance.InvalidTransition: المستند ليس بانتظار الاعتماد.');
+      if(FSET.RequireDifferentApprover==='true'&&t.by===curP.emp)return fErr('Finance.SelfApproval: لا يعتمد المنشئ مستنده (الإعداد مفعّل).');
+      var accs=sumEntries(t).map(function(e){return e[0];});
+      for(var i=0;i<accs.length;i++){var lk2=periodLock(accs[i]);if(lk2&&t.d<=lk2&&t.type!=='Reversal')return fErr('Finance.PeriodReconciled: '+aN(accs[i])+' مسوّى حتى '+fmtS(lk2)+'.');}
+      var sp=t.spn?find(SPN,t.spn):null;
+      if(sp&&t.type==='Income'){var T=spTotals(sp);if(t.amt>T.rem+1e-9&&spPol(sp.sp)==='Reject')return fErr('Sponsorship.Overpaid: المبلغ أكبر من المتبقي ('+money(T.rem)+').');}
+      var e=fEngine(t,curP.emp,t.type==='Reversal'?TODAY:t.d);if(e)return fErr(e);
+      if(sp&&t.type==='Income')spAllocate(sp,t,t.amt);
+      if(t.type==='Reversal'){var o2=find(FTX,t.rev);o2.revBy=t.id;if(o2.spn)spUnallocate(find(SPN,o2.spn),o2.id);}
+      t.appr=curP.emp;fHist(t,'Approved',curP.emp);toast('اعتُمد '+t.id+' ورُحِّل للسجل.');return true;}
+    if(name==='finReject'){t=find(FTX,id);if(!reasonVal())return fErr('سبب الرفض مطلوب.');if(t.st!=='PendingApproval')return fErr('Finance.InvalidTransition.');t.rejReason=reasonVal();fHist(t,'Rejected',curP.emp,t.rejReason);toast('رُفض '+t.id+'.');return true;}
+    if(name==='finCancel'){t=find(FTX,id);if(!reasonVal())return fErr('سبب الإلغاء مطلوب.');if(['Draft','PendingApproval'].indexOf(t.st)<0)return fErr('Finance.InvalidTransition.');t.cancelReason=reasonVal();fHist(t,'Cancelled',curP.emp,t.cancelReason);toast('أُلغي '+t.id+'.');return true;}
+    if(name==='finReverse'){t=find(FTX,id);if(!reasonVal())return fErr('سبب العكس مطلوب.');if(t.revBy)return fErr('Finance.AlreadyReversed.');if(t.type==='Reversal')return fErr('Finance.CannotReverseReversal.');
+      if(FTX.some(function(x){return x.rev===t.id&&['Draft','PendingApproval'].indexOf(x.st)>=0;}))return fErr('Finance.AlreadyReversed: يوجد عكس بانتظار الاعتماد.');
+      r=fMake({type:'Reversal',d:TODAY,amt:t.amt,rev:t.id,notes:reasonVal()});r.hist=[[null,'Draft',curP.emp,TODAY,''],['Draft','PendingApproval',curP.emp,TODAY,'']];r.st='PendingApproval';openD='ftx:'+r.id;drawerTab='info';toast('أُنشئ '+r.id+' بانتظار الاعتماد.');return true;}
+    if(name==='finAttAdd'){find(FTX,id).att='فاتورة-'+id+'.pdf';toast('رُفع المرفق.');return true;}
+    if(name==='finAttDel'){find(FTX,id).att=null;toast('حُذف المرفق.');return true;}
+    if(name==='finAccNew'){openD='faccnew:x';drawerTab='info';renderDrawer();return false;}
+    if(name==='finAccCreate'){var a={id:'a'+(FACC.length+1),no:fNo('FAC'),n:$('#fan').value,type:$('#fat').value,f:$('#faf').value,open:+$('#fao').value||0,od:TODAY,active:true,bank:$('#fat').value==='Bank'?'—':'',br:'',acc:'',iban:''};
+      FACC.push(a);if(a.open>0){fseq.LED++;FLED.push({id:'L'+fseq.LED,a:a.id,f:a.f,tx:null,amt:a.open,type:'Opening',d:TODAY,cat:null,k:null,by:curP.emp});}openD='facc:'+a.id;toast('أُنشئ الحساب '+a.no+'.');return true;}
+    if(name==='finAccToggle'){var ac=acc(id);if(ac.active&&(Math.abs(fBal(id))>0.004||FTX.some(function(x){return ['Draft','PendingApproval'].indexOf(x.st)>=0&&sumEntries(x).some(function(e){return e[0]===id;});})))return fErr('Finance.AccountNotEmpty: الرصيد غير صفر أو عليه مستندات مفتوحة.');ac.active=!ac.active;toast('حُفظ.');return true;}
+    if(name==='finFundNew'){openD='ffundnew:x';drawerTab='info';renderDrawer();return false;}
+    if(name==='finFundCreate'){FUNDS.push({id:'f'+(FUNDS.length+1),code:'FND_'+(FUNDS.length+1),n:$('#ffn').value,kind:'Other',sys:false,active:true});openD=null;toast('أُنشئ الصندوق.');return true;}
+    if(name==='finFundToggle'){var fd=fund(id);if(fd.sys)return fErr('Finance.SystemFund: صندوق نظامي.');fd.active=!fd.active;return true;}
+    if(name==='finAccessAdd'){var ee=$('#ffe').value;if(FACCESS.some(function(x){return x.f===id&&x.e===ee;}))return fErr('مُضاف بالفعل.');FACCESS.push({f:id,e:ee,by:curP.emp,at:TODAY});toast('أُضيف — يسري عند الدخول التالي.');return true;}
+    if(name==='finAccessDel'){var pp=id.split('|');FACCESS=FACCESS.filter(function(x){return !(x.f===pp[0]&&x.e===pp[1]);});toast('أُزيل.');return true;}
+    if(name==='finCatNew'){openD='fcatnew:x';drawerTab='info';renderDrawer();return false;}
+    if(name==='finCatCreate'){FCAT.push({id:'cx'+FCAT.length,n:$('#fcn').value,dir:$('#fcd').value,ap:$('#fca').value,sys:false,active:true});openD=null;toast('أُضيف البند.');return true;}
+    if(name==='finCatToggle'){var ct=find(FCAT,id);ct.active=!ct.active;return true;}
+    if(name==='finSpnNew'){openD='fspnnew:x';drawerTab='info';renderDrawer();return false;}
+    if(name==='finSpnCreate'){var sup=find(SUPS,$('#fsps').value),bb=find(BENS,$('#fspb').value);
+      if(sup.type==='Vendor')return fErr('Sponsorship.SponsorNotDonor: الكفيل يجب أن يكون متبرعًا لا موردًا.');if(!bb.active)return fErr('Sponsorship.BeneficiaryInactive: المستفيد غير نشط.');
+      var e1=$('#fsp1').value,e2=$('#fsp2').value;if(!e2||e2<e1)return fErr('تاريخ النهاية مطلوب وبعد البداية.');
+      s=spMake({sp:sup.id,b:bb.id,amt:+$('#fspa').value,preset:$('#fspp').value,unit:$('#fspu').value,cnt:+$('#fspc').value,start:e1,end:e2});openD='fspn:'+s.id;drawerTab='info';toast('أُنشئت '+s.id+' مسودة.');return true;}
+    if(name==='finSpnActivate'){s=find(SPN,id);if(!find(BENS,s.b).active)return fErr('Sponsorship.BeneficiaryInactive.');s.inst=buildSchedule(s);if(s.inst.length>600)return fErr('Sponsorship.InvalidSchedule.');s.st='Active';spApplyCredit(s);drawerTab='sch';toast('فُعّلت '+s.id+' — '+s.inst.length+' قسط.');return true;}
+    if(name==='finSpnAmend'){s=find(SPN,id);var na=+$('#fama').value,from=$('#famd').value;s.inst.forEach(function(x){if(x.state==='Open'&&x.ps>=from&&x.paid===0)x.exp=na;});s.amt=na;spApplyCredit(s);drawerTab='sch';toast('عُدّلت الأقساط غير المدفوعة من '+fmtS(from)+'.');return true;}
+    if(name==='finSpnSuspend'){s=find(SPN,id);s.st='Suspended';s.susp=TODAY;s.inst.forEach(function(x){if(x.state==='Open'&&x.due>=TODAY&&x.paid<x.exp)x.state='Suspended';});toast('أُوقفت الكفالة — الأقساط القادمة غير مستحقة.');return true;}
+    if(name==='finSpnResume'){s=find(SPN,id);s.st='Active';s.susp=null;s.inst.forEach(function(x){if(x.state==='Suspended')x.state='Open';});spApplyCredit(s);toast('استُؤنفت الكفالة.');return true;}
+    if(name==='finSpnCancel'){s=find(SPN,id);if(!reasonVal())return fErr('السبب مطلوب.');if(spTotals(s).pend)return fErr('Sponsorship.HasPendingPayments: توجد دفعة بانتظار الاعتماد.');
+      s.st='Cancelled';s.cancelReason=reasonVal();s.inst.forEach(function(x){if(x.state!=='Cancelled'&&x.due>TODAY&&x.paid===0)x.state='Cancelled';});toast('أُلغيت الكفالة — الرصيد الدائن (إن وجد) يبقى عليها.');return true;}
+    if(name==='finSpnComplete'){s=find(SPN,id);if(!reasonVal())return fErr('السبب مطلوب.');if(spTotals(s).pend)return fErr('Sponsorship.HasPendingPayments.');s.inst.forEach(function(x){if(x.state==='Open'&&x.paid<x.exp)x.state='Waived';});s.st='Completed';s.cancelReason=reasonVal();toast('اكتملت الكفالة — تُنوزل عن المتبقي.');return true;}
+    if(name==='finPay'){s=find(SPN,id);var amt=+$('#fpa').value,T2=spTotals(s);if(!(amt>0))return fErr('أدخل المبلغ.');if($('#fpd').value>TODAY)return fErr('Finance.FutureDate.');
+      if(amt>T2.rem-T2.pend+1e-9&&spPol(s.sp)==='Reject')return fErr('Sponsorship.Overpaid: المتبقي بعد المعلّق '+money(T2.rem-T2.pend)+'.');
+      t=fMake({type:'Income',d:$('#fpd').value,amt:amt,acc:$('#fpacc').value,cat:'ci1',src:s.sp,spn:s.id,pm:acc($('#fpacc').value).type==='Cash'?'Cash':'BankTransfer'});t.hist=[[null,'Draft',curP.emp,TODAY,''],['Draft','PendingApproval',curP.emp,TODAY,'']];t.st='PendingApproval';toast('سُجلت الدفعة '+t.id+' بانتظار الاعتماد.');return true;}
+    if(name==='finSponSet'){SPONSET[id]={grace:+$('#ssg').value,pol:$('#ssp').value};toast('حُفظت إعدادات الكفيل.');return true;}
+    if(name==='finRecNew'){var ka=id==='CashCount'?FACC.filter(function(a){return a.type==='Cash'&&inF(a.f)&&a.active;})[0]:FACC.filter(function(a){return a.type==='Bank'&&inF(a.f)&&a.active;})[0];
+      if(FREC.some(function(x){return x.a===ka.id&&['Draft','PendingApproval'].indexOf(x.st)>=0;}))return fErr('Reconciliation.OpenExists: توجد تسوية مفتوحة لهذا الحساب.');
+      r={id:fNo('REC'),a:ka.id,kind:id,asOf:TODAY,st:'Draft',sys:null,counted:null,stmt:null,lines:{},items:[],reason:'',by:curP.emp};FREC.unshift(r);openD='frec:'+r.id;drawerTab='info';toast('أُنشئت '+r.id+'.');return true;}
+    if(name==='finRecCount'){r=find(FREC,id);document.querySelectorAll('[data-den]').forEach(function(el){r.lines[el.getAttribute('data-den')]=+el.value||0;});toast('حُفظ العد.');return true;}
+    if(name==='finRecStmt'){r=find(FREC,id);r.stmt=+$('#frst').value;toast('حُفظ رصيد الكشف.');return true;}
+    if(name==='finRecSubmit'){r=find(FREC,id);if($('#frr'))r.reason=$('#frr').value.trim();if(r.kind==='BankStatement'&&r.stmt==null)return fErr('أدخل رصيد الكشف.');if(r.asOf>TODAY)return fErr('Reconciliation.FutureDate.');
+      var c=recCalc(r);if(Math.abs(c.diff)>0.004&&!r.reason)return fErr('Reconciliation.ReasonRequired: الفرق '+money(c.diff)+' يحتاج سببًا.');r.sys=c.sys;r.snapDiff=c.diff;r.st='PendingApproval';toast('أُرسلت '+r.id+' للاعتماد (لقطة رصيد السجل '+money(c.sys)+').');return true;}
+    if(name==='finRecApprove'){r=find(FREC,id);if(r.st!=='PendingApproval')return fErr('Finance.InvalidTransition.');
+      if(FSET.RequireDifferentApprover==='true'&&r.by===curP.emp)return fErr('Reconciliation.SelfApproval.');
+      if(Math.abs(recSys(r)-r.sys)>0.004)return fErr('Reconciliation.SnapshotChanged: رصيد السجل تغيّر منذ الإرسال — أعد الإرسال.');
+      var c2=recCalc(r);if(Math.abs(c2.diff)>0.004){var adj=fMake({type:'Adjustment',d:r.asOf,amt:Math.abs(c2.diff),acc:r.a,cat:c2.diff<0?'ce8':'ci6',sign:c2.diff<0?-1:1,notes:'فرق '+r.id+': '+r.reason,sys:true});adj.st='PendingApproval';
+        var er=fEngine(adj,curP.emp,r.asOf);if(er){FTX.splice(FTX.indexOf(adj),1);return fErr(er);}adj.hist=[[null,'Draft',null,TODAY,''],['Draft','Approved',curP.emp,TODAY,r.id]];adj.st='Approved';adj.appr=curP.emp;r.adj=adj.id;}
+      r.st='Approved';r.appr=curP.emp;toast('اعتُمدت '+r.id+(r.adj?' ورُحّلت التسوية '+r.adj:'')+' — الفترة حتى '+fmtS(r.asOf)+' مقفلة.');return true;}
+    if(name==='finRecCancel'){r=find(FREC,id);r.st='Cancelled';r.items=[];toast('أُلغيت '+r.id+' وحُررت الحركات المعلَّمة.');return true;}
+    return null;}
+  /* vendor receipt → draft expense (VendorReceiptConfirmed / VendorReceiptCancelled, O5) */
+  function finOnReceipt(rc){var s=find(SUPS,rc.s);if(!s||s.type!=='Vendor')return;if(FTX.some(function(t){return t.rcv===rc.id;}))return;
+    var w=find(WHS,rc.w), k=w&&w.kit?w.kit:null, val=r2(rc.items.reduce(function(a,it){return a+(it.uv==null?0:it.uv*it.q);},0)), sea=k?seasonOf(k):null;
+    var t=fMake({type:'Expense',d:rc.d,amt:val,acc:null,cat:k?'ce2':'ce3',payS:rc.s,k:k,sea:sea?sea.id:null,rcv:rc.id,ref:rc.ref,f:k?'f2':'f1',sys:true,by:null,notes:'مسودة آلية من '+rc.id+(val?'':' — بلا سعر')});t.f=k?'f2':'f1';t.hist=[[null,'Draft',null,TODAY,'VendorReceiptConfirmed']];
+    setTimeout(function(){toast('الحسابات: أُنشئت مسودة مصروف '+t.id+' في '+fN(t.f)+(val?' بقيمة '+money(val):' بلا سعر')+'.');},1400);}
+  function finOnReceiptCancel(rc){FTX.filter(function(t){return t.rcv===rc.id;}).forEach(function(t){
+    if(t.st==='Draft'||t.st==='PendingApproval'){fHist(t,'Cancelled',null,'أُلغي إيصال الاستلام');t.cancelReason='أُلغي إيصال الاستلام';}
+    else if(t.st==='Approved'){t.nr='أُلغي إيصال الاستلام '+rc.id+' بعد اعتماد المصروف — راجع وقرر العكس.';}});}
+
+  /* ─── kitchen actions added in v3.5 ─── */
+  function kitAct(name,id){var x;
+    if(name==='seaNew'){openD='kseanew:x';drawerTab='info';renderDrawer();return false;}
+    if(name==='seaCreate'){var n=$('#sen').value.trim(),d1=$('#ses').value,d2=$('#see').value;if(!n||!d1||!d2||d2<d1)return fErr('Season.InvalidDates: الاسم والتواريخ مطلوبة، والنهاية بعد البداية.');
+      x={id:'se'+(SEAS.length+10),code:'SEA_'+('000'+(SEAS.length+2)).slice(-4),n:n,k:curK,start:d1,end:d2,st:'Planned'};SEAS.unshift(x);openD='ksea:'+x.id;drawerTab='info';toast('أُنشئ الموسم «مخطط».');return true;}
+    if(name==='seaSave'){x=seaById(id);if(x.st!=='Planned')return fErr('Season.NotPlanned.');x.n=$('#sen').value;x.start=$('#ses').value;x.end=$('#see').value;toast('حُفظ الموسم.');return true;}
+    if(name==='seaActivate'){x=seaById(id);if(SEAS.some(function(s){return s.k===x.k&&s.st==='Active';}))return fErr('Season.AnotherActive: للمطبخ موسم نشط آخر — أغلقه أولًا.');
+      var kk=find(KITCHENS,x.k),was=kk.active;x.st='Active';kk.active=true;kStores(x.k).forEach(function(w){w.active=true;});toast('فُعّل الموسم'+(was?'':' وأُعيد تشغيل المطبخ ومخزنه')+'.');return true;}
+    if(name==='seaClose'){x=seaById(id);var c=seaCheck(x);if(c.length)return fErr('Season.CloseBlocked: '+c.length+' عنصر مفتوح — راجع «فحص الإغلاق».');
+      x.frozen=seaStats(x);x.st='Closed';x.closed=TODAY;x.closeBy=curP.emp;x.closeNotes=reasonVal();find(KITCHENS,x.k).active=false;WHS.forEach(function(w){if(w.kit===x.k)w.active=false;});toast('أُغلق الموسم وجُمِّد تقريره — المطبخ ومخزنه غير نشطين.');return true;}
+    if(name==='seaSpAdd'){var sid=$('#ssps').value,role=$('#sspr').value;if(SSP.some(function(z){return z.se===id&&z.s===sid&&z.role===role&&z.active;}))return fErr('Season.SponsorDuplicate: هذا الراعي مسجل بنفس الدور.');
+      SSP.push({id:'ssp'+(SSP.length+1),se:id,s:sid,role:role,contr:$('#sspc').value,pledged:$('#sspa').value===''?null:+$('#sspa').value,notes:'',active:true});toast('أُضيف الراعي.');return true;}
+    if(name==='seaSpToggle'){x=find(SSP,id);x.active=!x.active;toast(x.active?'فُعّل الراعي.':'عُطّل الراعي.');return true;}
+    if(name==='seaLetter'){openD='sealetter:'+id;drawerTab='info';renderDrawer();return false;}
+    if(name==='bmoSave'){x=find(KPO,id);var a=$('#bmoa').value,nt=$('#bmon').value.trim();
+      if(a===''){x.bmo=null;toast('أُلغي التعديل — يُستخدم المحسوب.');return true;}
+      a=+a;if(!(a>=0)||a>10000000||Math.round(a*100)!==a*100)return fErr('المبلغ من 0 إلى 10,000,000 بخانتين عشريتين.');if(!nt)return fErr('السبب مطلوب مع المبلغ.');
+      x.bmo={amt:a,note:nt,by:curP.emp,at:TODAY,pre:x.st!=='Produced'};toast('حُفظ مال الدفعة '+money(a)+'.');return true;}
+    if(name==='bmoClear'){find(KPO,id).bmo=null;toast('أُلغي التعديل — يُستخدم المحسوب.');return true;}
+    if(name==='poCloseShort'){x=find(POS,id);if(x.st!=='PartiallyReceived')return fErr('PurchaseOrder.NotPartiallyReceived.');
+      if(RCVS.some(function(r){return r.po===x.id&&r.st==='Draft';}))return fErr('PurchaseOrder.HasDraftReceipts: ألغِ أو أكّد إيصال الاستلام المسودة أولًا.');
+      x.st='ClosedShort';toast('أُغلق '+x.id+' بما استُلم — المطبخ يكمل مما وصل.');return true;}
+    return null;}
+
   /* ═══════ drawer for all operations documents ═══════ */
   function dRender(){
     var i=openD.indexOf(':'), kind=openD.slice(0,i), id=openD.slice(i+1), D={tabs:null,body:''};
     var draft;
+    if(FIN_KINDS[kind]) return finDrawer(kind,id,D);
     if(kind==='rcv'){
       var r=find(RCVS,id); draft=r.st==='Draft';
       D.title=r.id; D.sub=sN(r.s)+' · '+wN(r.w);
@@ -2029,8 +2745,8 @@
           +bar(btn(su.active?'إيقاف':'تفعيل','supToggle',su.id,su.active?'btn-danger':''));
     } else if(kind==='ben'){
       var b=find(BENS,id);
-      D.title=b.n; D.sub=b.no+' · '+lk(CASES,b.cas); D.tabs=[['info','البيانات'],['needs','الاحتياجات'],['dst','ما صُرف له']];
-      if(drawerTab==='needs') D.body='<div class="card"><div class="rows">'+(NEEDS.filter(function(n){return n.b===id;}).map(function(n){
+      D.title=b.n; D.sub=b.no+' · '+lk(CASES,b.cas); D.tabs=[['info','البيانات'],['needs','الاحتياجات'],['dst','ما صُرف له']].concat(can('Finance.Sponsorships.View')?[['fin','الكفالات']]:[]);
+      if(drawerTab==='fin') D.body=finBenSection(b); else if(drawerTab==='needs') D.body='<div class="card"><div class="rows">'+(NEEDS.filter(function(n){return n.b===id;}).map(function(n){
           return '<div class="row"><div><b>'+PR[n.p].n+' · '+qty(n.q,n.p)+'</b><span class="meta">'+FREQ[n.f]+' · من '+fmtS(n.start)+(n.end?' إلى '+fmtS(n.end):'')+(n.notes?' · '+n.notes:'')+'</span></div><div class="end" style="min-width:200px">'
             +(n.st==='Active'?prog(n.issued,n.q):'')+stP(n.st)+'</div></div>';}).join('')||'<div class="empty">لا احتياجات.</div>')+'</div></div>'
           +'<p class="faint" style="margin-top:var(--s3)">GET /api/beneficiaries/{id}/needs</p>';
@@ -2138,7 +2854,8 @@
         +(dd.st==='Confirmed'?note('لا يوجد عكس لصرف مؤكَّد (فجوة معروفة F11).'):'');
     } else if(kind==='kpl'){
       var pl=find(KPL,id), req=planReq(pl), live=KMR.filter(function(r){return r.plan===pl.id&&['Draft','Submitted','PartiallyIssued'].indexOf(r.st)>=0;})[0];
-      D.title=pl.id; D.sub=kName(pl.k)+' · '+fmt(pl.date); D.tabs=[['info','الخطة'],['req','الاحتياج'],['out','المخرجات']];
+      D.title=pl.id; D.sub=kName(pl.k)+' · '+fmt(pl.date); D.tabs=[['info','الخطة'],['req','الاحتياج'],['out','المخرجات']].concat(can('Kitchen.Reports.View')?[['prep','تقرير الخطة']]:[]);
+      if(drawerTab==='prep') D.body=planRepBody(pl); else
       if(drawerTab==='req') D.body=mini(['الصنف','#المطلوب','#المتاح (غير منتهٍ في '+fmtS(pl.date)+')','#العجز'],req.map(function(r){
           return '<tr><td>'+PR[r.p].n+'</td><td class="num">'+qty(r.need,r.p)+'</td><td class="num">'+qty(r.have,r.p)+'</td><td class="num">'+(r.short>0?'<b style="color:var(--danger)">'+r2(r.short)+'</b>':'0')+'</td></tr>';}))
         +'<p class="faint" style="margin-top:var(--s3)">GET /api/production-plans/{id}/requirements — الكمية = ceil(الحصص ÷ حصص الدفعة) × الوصفة. عند توليد الطلب يُطرح ما هو في الطريق (استلامات معلّقة).</p>'
@@ -2196,7 +2913,7 @@
         +'<p class="print-only" style="margin-top:24px">توقيع المسؤول: ____________ &nbsp;&nbsp; توقيع المورد: ____________</p></div>'
         +(den&&!cm?note(den,true):'')
         +bar(po.st==='Draft'&&cm?btn('إرسال للمورد','poSend',po.id,'btn-primary','send'):'',opn&&cm?btn('استلام في المخزن','poReceive',po.id,'btn-primary','download'):'',
-          btn('طباعة التقرير','poPrint',po.id,'','file'),srcO?btn('فتح أمر الإنتاج','gotoKpo',srcO.id,'btn-ghost'):'',
+          po.st==='PartiallyReceived'&&cm?btn('إغلاق بما استُلم','poCloseShort',po.id,'','check'):'',btn('طباعة التقرير','poPrint',po.id,'','file'),srcO?btn('فتح أمر الإنتاج','gotoKpo',srcO.id,'btn-ghost'):'',
           (po.st==='Draft'||po.st==='Sent')&&cm&&!po.lines.some(function(l){return l.rq>0;})?btn('إلغاء','poCancel2',po.id,'btn-danger'):'')
         +((po.st==='Draft'||po.st==='Sent')&&cm?reasonBox('سبب الإلغاء','مطلوب للإلغاء؛ لا يُلغى أمر له استلامات.'):'')
         +'<p class="faint devnote">الاستلام يُنشئ إذن استلام مؤكَّدًا مرتبطًا بأمر الشراء (PurchaseOrderId) في مخزن المطبخ، ويُحدِّث المستلم ويُطلق PurchaseOrderReceived.</p>';
@@ -2206,7 +2923,8 @@
     } else if(kind==='kpo'){
       var o=find(KPO,id), mm=find(MEALS,o.m), sc=scale(mm,o.s);
       if(!o.lines) o.lines=mm.ing.map(function(g){return [g[0],r2(sc*g[1]),r2(sc*g[1])];});
-      D.title=o.id+' · '+mm.n; D.sub=o.s+' حصة → '+sc+' دفعة = '+sc*mm.yield+' حصة · الراعي: '+(o.sp?sN(o.sp):'بدون راعٍ');
+      D.title=o.id+' · '+mm.n; D.sub='طُلب '+o.s+' — يُنتج '+sc*mm.yield+' ('+sc+' دفعة × '+mm.yield+') · الراعي: '+(o.sp?sN(o.sp):'بدون راعٍ');
+      D.tabs=kpoTabs(); if(drawerTab==='cost'){D.body=mealCostBody(o);return D;} if(drawerTab==='rep'){D.body=prodRepBody(o);return D;}
       if(o.st==='AwaitingPurchase'){ var pq=find(POS,o.pur), lc=mealCheck(mm,o.k,o.s);
         D.body=flow(['AwaitingPurchase','AwaitingMaterials','Ready','Produced'],o.st)
           +dl([['الراعي',spN(o.sp)],['أمر الشراء',pq?code(pq.id)+' '+stP(pq.st)+' · المستلم '+poSum(pq):'—'],['طلب المواد','يُرسل بعد توفر كل المكوّنات']])
@@ -2230,7 +2948,7 @@
             +bar((o.st==='Draft'||o.st==='Ready')?btnP('Kitchen.Production.Produce','إنتاج','poProduce',o.id,'btn-primary','flame'):'<button class="btn btn-sm" disabled title="بانتظار استلام المواد">'+ic('flame',15)+'إنتاج</button>',btnP('Kitchen.Production.Cancel','إلغاء','poCancel',o.id,'btn-danger'))
           :o.st==='Produced'
             ?'<div class="statgrid"><div class="b"><div class="l">تاريخ الإنتاج</div><div class="v" style="font-size:16px">'+fmt(o.pd)+'</div></div>'
-              +'<div class="b"><div class="l">إجمالي التكلفة</div><div class="v">'+money(o.cost)+'</div></div>'
+              +'<div class="b"><div class="l">التكلفة المسجلة</div><div class="v">'+cmoney(o.cost)+'</div></div>'
               +'<div class="b"><div class="l">كمية مقيّمة</div><div class="v">'+r2(o.vq)+'</div></div>'
               +'<div class="b"><div class="l">كمية غير مقيّمة</div><div class="v">'+r2(o.uq)+'</div></div></div>'
               +(function(){var mb=MB.filter(function(x){return x.po===o.id;})[0];return mb?'<div style="margin-top:var(--s4)"><button class="btn btn-sm" data-act="gotoMb" data-id="'+mb.id+'">'+ic('layers',15)+'الوجبات الناتجة — '+mb.rem+' حصة متبقية</button></div>':'';})()
@@ -2266,13 +2984,14 @@
   }
   function act(name,id){
     var x,i,ok;
+    var fr=finAct(name,id); if(fr===null) fr=kitAct(name,id); if(fr===false) return; if(fr===true){ render(); return; }
     if(name==='rcvConfirm'){ x=find(RCVS,id); if(isKS(x.w)&&!canStoreOp(sideOf(),x.w)){toast(storeDenied(sideOf(),x.w));return;}
       for(i=0;i<x.items.length;i++){var it=x.items[i];
         if(PR[it.p].bt&&!it.bn){toast('رقم الدفعة مطلوب للصنف المتتبَّع.');return;}}
       x.items.forEach(function(it){var bid='bt'+(BATCHES.length+1);
         BATCHES.push({id:bid,p:it.p,no:it.bn||'—',exp:it.exp,s:x.s,uv:it.uv}); addStock(bid,x.w,it.q);});
-      x.st='Confirmed'; toast('أُكِّد '+id+' وأُضيفت الدفعات للرصيد.'); }
-    else if(name==='rcvCancel'){ if(!reasonVal()){toast('سبب الإلغاء مطلوب.');return;} x=find(RCVS,id); x.st='Cancelled'; x.cancel=reasonVal(); toast('أُلغي '+id+'.'); }
+      x.st='Confirmed'; finOnReceipt(x); toast('أُكِّد '+id+' وأُضيفت الدفعات للرصيد.'); }
+    else if(name==='rcvCancel'){ if(!reasonVal()){toast('سبب الإلغاء مطلوب.');return;} x=find(RCVS,id); var wasC=x.st==='Confirmed'; x.st='Cancelled'; x.cancel=reasonVal(); if(wasC)finOnReceiptCancel(x); toast('أُلغي '+id+'.'); }
     else if(name==='dstConfirm'){ x=find(DSTS,id);
       if(setting('RequireDistributionProof')==='true'&&!x.proof){toast('ProofRequired: ارفع إثبات الاستلام أولًا.');return;}
       var ovr=(($('#override')||{}).value||'').trim(), over=x.items.some(function(it){var n=it.need?find(NEEDS,it.need):null;return n&&it.q>n.q-n.issued;});
@@ -2393,7 +3112,9 @@
       x.lines.push({id:'pl'+Date.now(),m:pm.id,s:ps}); toast('أُضيفت الوجبة للخطة.'); }
     else if(name==='kplLineRemove'){ var sl=id.split('|'); x=find(KPL,sl[0]); x.lines=x.lines.filter(function(l){return l.id!==sl[1];}); toast('حُذف السطر.'); }
     else if(name==='kplApprove'){ x=find(KPL,id); if(!x.lines.length){toast('أضف وجبة واحدة على الأقل.');return;} x.st='Approved'; toast('اعتُمدت '+id+'.'); }
-    else if(name==='kplClose'){ find(KPL,id).st='Closed'; toast('أُغلقت '+id+'.'); }
+    else if(name==='kplClose'){ x=find(KPL,id); var cr=KMR.filter(function(r){return r.plan===x.id&&(r.st==='Draft'||r.st==='Submitted');}); cr.forEach(function(r){r.st='Cancelled';});
+      var op=POS.filter(function(p){return p.plan===x.id&&['Draft','Sent','PartiallyReceived'].indexOf(p.st)>=0;}); x.st='Closed';
+      toast('أُغلقت '+id+(cr.length?' — أُلغي '+cr.map(function(r){return r.id;}).join('، '):'')+(op.length?' — أوامر شراء مفتوحة لا تُلغى تلقائيًا: '+op.map(function(p){return p.id;}).join('، '):'')+'.'); }
     else if(name==='kplGenReq'){ x=find(KPL,id);
       if(KMR.some(function(r){return r.plan===x.id&&['Draft','Submitted','PartiallyIssued'].indexOf(r.st)>=0;})){toast('Plan.ShortageRequestExists: للخطة طلب مواد قائم بالفعل.');return;}
       var tr=inTransit(x.k), lines=planReq(x).map(function(r){return {p:r.p,q:r2(r.short-(tr[r.p]||0))};}).filter(function(r){return r.q>0;});
@@ -2439,7 +3160,7 @@
       var rc5=nextNo('RCV'), its5=[];
       x.lines.forEach(function(l,j){if(got[j]<=0)return; var pr=PR[l.p], bid='bt'+(BATCHES.length+1), bn=pr.bt?('PO'+x.id.slice(-3)+'-'+(j+1)):'—', ex=pr.shelf?addDays(TODAY,pr.shelf):null;
         BATCHES.push({id:bid,p:l.p,no:bn,exp:ex,s:x.s,uv:null}); addStock(bid,x.w,got[j]); l.rq=r2(l.rq+got[j]); its5.push({p:l.p,q:got[j],bn:pr.bt?bn:null,exp:ex,uv:null,notes:''});});
-      RCVS.unshift({id:rc5,s:x.s,w:x.w,ck:'ck1',d:TODAY,ref:x.id,st:'Confirmed',by:curP.emp||'e4',notes:'استلام أمر الشراء '+x.id,items:its5,po:x.id});
+      RCVS.unshift({id:rc5,s:x.s,w:x.w,ck:'ck1',d:TODAY,ref:x.id,st:'Confirmed',by:curP.emp||'e4',notes:'استلام أمر الشراء '+x.id,items:its5,po:x.id}); finOnReceipt(RCVS[0]);
       x.st=x.lines.every(function(l){return l.rq>=l.q-1e-9;})?'Received':'PartiallyReceived';
       var wt5=KPO.filter(function(o){return o.pur===x.id&&o.st==='AwaitingPurchase';});
       toast('استُلم '+rc5+' في '+wN(x.w)+' — أمر الشراء «'+ST[x.st][1]+'».'+(wt5.length&&x.st==='Received'?' أرسل طلب المواد من '+wt5[0].id+'.':'')); }
@@ -2630,7 +3351,9 @@
     else c.innerHTML=({invdash:vInvDash,rcv:vRcv,dsts:vDsts,trfs:vTrfs,adjs:vAdjs,rets:vRets,kreqs:vKReqs,kissues:vKIssues,krr:vKrr,
       stock:vStock,batches:vBatches,tx:vTx,reports:vReports,products:vProducts,catsunits:vCatsUnits,whs:vWhs,cks:vCks,invset:vInvSettings,
       sups:vSups,catalog:vCatalog,bens:vBens,needs:vNeeds,blookups:vBLookups,
-      kdash:vKDash,kmr:vKmr,kdl:vKdl,kstock:vKStock,kmw:vKmw,krt:vKrt,meals:vMeals,kplan:vKPlan,kpo:vKpo,kmb:vKmb,kmd:vKmd,kmx:vKmx,krep:vKRep,kitchens:vKitchens,kstore:function(){return vKStoreCtx('kit');},ikstore:function(){return vKStoreCtx('inv');},kpos:function(){return vKPosCtx('kit');},ipos:function(){return vKPosCtx('inv');},kstaff:vKStaff,hrkstaff:vKStaff}[view]||vDash)();
+      kdash:vKDash,kmr:vKmr,kdl:vKdl,kstock:vKStock,kmw:vKmw,krt:vKrt,meals:vMeals,kplan:vKPlan,kpo:vKpo,kmb:vKmb,kmd:vKmd,kmx:vKmx,krep:vKRep,kitchens:vKitchens,kstore:function(){return vKStoreCtx('kit');},ikstore:function(){return vKStoreCtx('inv');},kpos:function(){return vKPosCtx('kit');},ipos:function(){return vKPosCtx('inv');},kstaff:vKStaff,hrkstaff:vKStaff,kseasons:vKSeasons,
+      fdash:vFDash,ftx:vFTx,fappr:vFAppr,fspn:vFSpn,facc:vFAcc,frec:vFRec,frep:vFRep,ffund:vFFund,fcat:vFCat,fset:vFSet}[view]||vDash)();
+    if(mod==='kit'&&find(KITCHENS,curK)&&!find(KITCHENS,curK).active) c.insertAdjacentHTML('afterbegin',note('Kitchen.Inactive: هذا المطبخ غير نشط (موسمه مغلق) — العرض فقط؛ فعّل موسمًا لإعادة تشغيله.',true));
     if((mod==='kit'||mod==='inv')&&view!=='kdash'&&view!=='kpo') c.insertAdjacentHTML('beforeend',kFloat());
     renderDrawer(); devMark($('#content'));
   }
@@ -2653,9 +3376,13 @@
     if((el=t.closest('[data-act]'))){ ev.stopPropagation(); act(el.getAttribute('data-act'),el.getAttribute('data-id')); return; }
     if((el=t.closest('[data-open]'))){ openD=el.getAttribute('data-open'); openEmp=null; drawerTab='info'; renderDrawer(); return; }
     if((el=t.closest('[data-view]'))){ view=el.getAttribute('data-view'); openEmp=null; openD=null; selected={}; render(); return; }
-    if((el=t.closest('[data-go]'))){ var g=el.getAttribute('data-go'); if(g==='kreqs')mod='inv'; if(g==='kmb')mod='kit'; view=g; openD=null; render(); return; }
+    if((el=t.closest('[data-go]'))){ var g=el.getAttribute('data-go'); if(g==='kreqs')mod='inv'; if(g==='kmb')mod='kit'; if(g==='fappr')mod='fin'; view=g; openD=null; render(); return; }
     if((el=t.closest('[data-krep]'))){ curKRep=el.getAttribute('data-krep'); render(); return; }
     if((el=t.closest('[data-rep]'))){ curRep=el.getAttribute('data-rep'); view='reports'; openD=null; render(); return; }
+    if((el=t.closest('[data-frep]'))){ curFRep=el.getAttribute('data-frep'); render(); return; }
+    if((el=t.closest('[data-clr]'))){ var cp2=el.getAttribute('data-clr').split('|'), rr=find(FREC,cp2[0]);
+      if(FREC.some(function(z){return z.id!==rr.id&&z.st!=='Cancelled'&&z.items.indexOf(cp2[1])>=0;})){toast('Reconciliation.ItemAlreadyCleared.');return;}
+      var ix=rr.items.indexOf(cp2[1]); if(ix>=0)rr.items.splice(ix,1); else rr.items.push(cp2[1]); renderDrawer(); return; }
 
     if(t.closest('#colsBtn')){
       openPop=!openPop;
@@ -2720,12 +3447,15 @@
     if(id==='persona'){ curP=PERSONAS.filter(function(x){return x.id===ev.target.value;})[0];
       if(!modVisible(curMod())) mod=MODS.filter(modVisible)[0].id;
       var M=curMod(), ok=false; M.nav.forEach(function(g){g.items.forEach(function(n){if(n.id===view&&navVisible(n))ok=true;});}); if(!ok) view=firstView(M);
-      if(curP.k&&curP.k.indexOf(curK)<0) curK=curP.k[0]; if(curP.wh&&(curW==='all'||curP.wh.indexOf(curW)<0)) curW=curP.wh[0];
+      if(curP.k&&curP.k.indexOf(curK)<0) curK=curP.k[0]; if(curF!=='all'&&myFunds().indexOf(curF)<0) curF='all'; if(curP.wh&&(curW==='all'||curP.wh.indexOf(curW)<0)) curW=curP.wh[0];
       openD=null; openEmp=null; toast('الواجهة الآن بصلاحيات '+ROLEAR[curP.role]+' — القائمة والأزرار تُفلتر بالصلاحية.'); render(); }
     if(id==='wscope'){ curW=ev.target.value; openD=null; render(); }
     if(id==='beninact'){ benInactive=ev.target.checked; render(); }
     if(id==='kmball'){ kmbAll=ev.target.checked; render(); }
     if(id==='gplan'){ gPlan=ev.target.value; render(); }
+    if(id==='fscope'){ curF=ev.target.value; openD=null; render(); }
+    if(id==='ftxst'){ curFTxSt=ev.target.value; render(); }
+    if(ev.target.hasAttribute&&ev.target.hasAttribute('data-fset')){ FSET[ev.target.getAttribute('data-fset')]=ev.target.value; toast('حُفظ الإعداد.'); render(); }
     if(ev.target.hasAttribute&&ev.target.hasAttribute('data-setting')){ var sk=ev.target.getAttribute('data-setting');
       for(var si=0;si<SETTINGS.length;si++){ if(SETTINGS[si].k===sk) SETTINGS[si].v=ev.target.value; }
       toast('حُفظ الإعداد: '+((SETAR[sk]||[sk])[0])+'.'); if(sk==='KitchenStoreManagedFrom') render(); }

@@ -17,9 +17,9 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { ListPager } from './list-pager';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { AccountPicker } from './account-picker';
 import { TransactionCreateDrawer } from './transaction-create-drawer';
@@ -44,13 +44,13 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
  * W9 (prototype v3.5 `vFTx`) — «الحركات المالية»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
  * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with
  * «كل الصناديق» a fund filter is offered. The account filter searches the accounts lookup (capped at 50, hence a search-select); the category filter lists the categories lookup. The chip
- * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-paged-table`). Rows open the drawer
+ * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-table` + `ListPager`). Rows open the drawer
  * (`?open=`, deep-linkable); «إيراد / مصروف / تحويل» (`…Create`) open the new-document drawer. Initial filters may come
  * from the URL (`?type=&status=&needsReview=true&accountId=&categoryId=`) for the dashboard's links.
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, TransactionCreateDrawer, TransactionDrawer, AccountPicker],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsTable, ListPager, AmsPill, AmsCellTemplateDirective, TransactionCreateDrawer, TransactionDrawer, AccountPicker],
   templateUrl: './transactions-page.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })

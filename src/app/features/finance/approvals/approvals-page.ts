@@ -17,9 +17,9 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { ListPager } from '../transactions/list-pager';
 import { financeErrorMessage, safeValue, transactionErrorMessage } from '../shared/finance-errors';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { accountCell, typePill } from '../transactions/transaction-labels';
@@ -46,7 +46,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-approvals-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsPagedTable, AmsPill, AmsCellTemplateDirective, TransactionDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsTable, ListPager, AmsPill, AmsCellTemplateDirective, TransactionDrawer],
   templateUrl: './approvals-page.html',
   styleUrls: ['../shared/finance.scss', '../transactions/transactions.scss'],
 })

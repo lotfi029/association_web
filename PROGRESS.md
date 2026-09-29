@@ -3948,3 +3948,54 @@ Fixture `MUN7V04U`.
 ### Deferred to local
 
 - Nothing for W8.
+
+## W9 — Finance 2, transactions and approvals (web chain; prototype `ftx`, `fappr`)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W9. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Built by a subagent in parallel with W10/W11 on
+disjoint folders; its files first landed in the checkpoints `58b7bc4` / `7def172` / `4e5af72` (marked in progress), and
+this commit closes the session after the proof re-ran on the whole tree.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Client | `data/finance/transactions-api.service.ts` + `models/transaction.model.ts`: register, detail, history, income/expense/transfer create + update (Draft), attachments (upload/download/remove while Draft), submit, approve, reject, cancel, reverse, approvals inbox. |
+| Register «الحركات المالية» | filters type, status, fund (only when the header is «كل الصناديق»), account, category, from/to, `needsReview`, search; «تحتاج مراجعة» chip; paging (`ListPager`); initial filters from the URL for the dashboard links. |
+| New income / expense / transfer | `transaction-create-drawer` + `transaction-form`: account pickers (search-select), categories by direction and fund, payee through `SupplierLookupPicker` (income: donors) or a beneficiary, kitchen + season (`seasons?kitchenId`) only on a Kitchen-fund account, payment method by account type. |
+| Drawer | detail, reversal links («عُكس بـ …» / «يعكس …»), `hasAttachment`, attachments while Draft, history tab (Arabic action/field names); workflow buttons by permission and state, each call gated. |
+| Vendor-receipt drafts | `isSystemGenerated` draft with no account / amount 0 opens in the edit form; review reason as a red banner; «إرسال للاعتماد» disabled until account + amount; «حفظ وإرسال للاعتماد». |
+| Approvals «الاعتمادات» | `Transactions.Approve`; approve in place, reject/cancel in the drawer; account balance column. |
+| Error way-outs | `shared/finance-errors.ts` `transactionErrorMessage`: `Finance.InsufficientBalance` (+ the account balance), `PeriodReconciled` («الفترة مسوّاة — استخدم عكس الحركة»), `SelfApproval`, `AlreadyReversed`, `AccountRequired` / `AmountRequired` / `CategoryRequired`, `KitchenOnlyOnKitchenFund`, `SeasonNotOfKitchen`. |
+
+### Proof — `e2e/cloud/w9.mjs` (71 steps, **0 failures**; re-run on the full tree after W10/W11 landed)
+
+Fixture `MUN8QKTB`. `Finance.RequireDifferentApprover` was `false`, set `true` for the run, restored in `finally`.
+1. **Accountant** creates **EXP_000211** in the UI, attaches a file, submits → **FinanceManager** approves; creates **EXP_000212** and cancels it with a reason.
+2. **KitchenAccountant**'s own **EXP_000209**: not in their inbox; approving → 409 `Finance.SelfApproval` with the Arabic message.
+3. Reverse the approved **EXP_000208** in the UI → **REV_000021**, approved; the original reads «عُكس بـ REV_000021»; a second reverse → 409 `Finance.AlreadyReversed`.
+4. Transfer General → Kitchen **TRF_000028**, submitted and approved.
+5. **Storekeeper** confirms a vendor receipt → system draft **EXP_000210** (amount 0, no account) → Accountant sets account + amount → save and submit → FinanceManager approves.
+- Latin-word check: none. Zero 403 / 5xx / visible GUIDs. Sweeps 390/768/1440 of the register, the draft drawer and the inbox ✅ (390 screenshots looked at). HR regression.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 6 files / 17 tests (whole tree, W9–W11 together).
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **SelfApproval shown by the KitchenAccountant.** The seeded Accountant role has no `Transactions.Approve` (its Approve button is hidden, the call never made); the KitchenAccountant holds a per-user Approve grant, so the SelfApproval way-out is proved on their own document, and FinanceManager approves the Accountant's.
+- **Account pickers are search-selects.** `GET /lookups/accounts` returns at most 50 rows and the dev database has more; the picker shows the first 50 on focus and searches by name/number.
+- **`ams-table` + a local `ListPager`** rather than `ams-paged-table` (its custom cells didn't reach the inner table — fixed in `ui` in W10, see there).
+- **Header fund wins;** the register's own fund filter shows only under «كل الصناديق».
+- **Edit rights:** the creator (or a system draft) with `Transactions.Create` (the API's `NotCreator` rule).
+- **Kitchen/season fields only on a Kitchen-fund account;** changing fund clears kitchen, season and category; a payment method that doesn't fit the account type is cleared.
+- **Cancel asks for a reason** like reject and reverse (the API allows empty). After a reverse the drawer opens the new REV.
+- **Approvals «أنشأه»** from the finance employee lookup only with `Funds.AssignAccess` / `Accounts.Manage`; else «—» (or «النظام»).
+- **History tab:** audit actions and column names through a local Arabic map; unknown columns counted («N حقل آخر»), never shown.
+- **Attachment hint:** the shared file-drop's Latin extension hint is hidden here; the drawer shows an Arabic hint with the extensions in `dir="ltr"` (the shared component is fixed in W12).
+
+### Deferred to local
+
+- Nothing for W9.
+

@@ -53,16 +53,12 @@
     @if (rows().length === 0) {
       <ams-empty message="لا حركات بهذه التصفية." />
     } @else {
-      <ams-paged-table
+      <ams-table
         data-testid="transactions-table"
         [columns]="columns"
         [rows]="rows()"
         [rowId]="rowId"
         [cellText]="cellText"
-        [page]="page()"
-        [pageSize]="pageSize()"
-        [totalCount]="totalCount()"
-        (pageChanged)="onPage($event)"
         (rowClicked)="drawer.open($event.id)"
       >
         <ng-template amsCellTemplate="number" let-row>
@@ -93,7 +89,8 @@
         <ng-template amsCellTemplate="status" let-row>
           <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
         </ng-template>
-      </ams-paged-table>
+      </ams-table>
+      <app-list-pager [page]="page()" [pageSize]="pageSize()" [totalCount]="totalCount()" (pageChanged)="onPage($event)" />
     }
   </ams-card>
 }

@@ -177,7 +177,7 @@ try {
   await kms.page.waitForTimeout(800);
   const eager = kms.net.slice(m1).filter((c) => /\/api\/(material-requests|production-orders)(\?|$)/.test(c.path));
   await Promise.all([
-    kms.page.waitForResponse((r) => /\/api\/production-orders\?/.test(r.url())),
+    kms.page.waitForResponse((r) => /\/api\/material-requests\?/.test(r.url())), // W3: orders now come from the plan lines
     drawer(kms.page).getByRole('tab', { name: 'المخرجات' }).click(),
   ]);
   await kms.page.waitForLoadState('networkidle');

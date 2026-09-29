@@ -1,5 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom, forkJoin, of, type Observable } from 'rxjs';
+import { Injectable, computed, inject, signal, untracked } from '@angular/core';
+import { firstValueFrom, forkJoin, map, of, type Observable } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import {
   BeneficiariesPermissions,
@@ -126,6 +126,10 @@ const BATCH_CHUNK_SIZE = 200;
 class BatchIdCache<TRaw, TNormalized> {
   private readonly _resolved = signal<ReadonlyMap<string, TNormalized>>(new Map());
   private readonly pending = new Set<string>();
+  /** W3 (web chain): ids a fetch came back without — never asked again until `invalidate()`. Without it an id the
+   * server doesn't return (a kitchen store missing from a Main-only lookup) looped: each flush wrote `resolved`, the
+   * caller's effect re-ran, the id was still unknown, and it was fetched again (161 calls in 10 s on a delivery). */
+  private readonly missing = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -141,10 +145,11 @@ class BatchIdCache<TRaw, TNormalized> {
    * call repeatedly (e.g. once per rendered row) — it only ever grows the pending set until the
    * debounce timer flushes it. */
   request(ids: readonly string[]): void {
-    const known = this._resolved();
+    // untracked: a caller's effect must not come to depend on `resolved` just by asking (see `missing`).
+    const known = untracked(this._resolved);
     let changed = false;
     for (const id of ids) {
-      if (!id || known.has(id) || this.pending.has(id)) continue;
+      if (!id || known.has(id) || this.pending.has(id) || this.missing.has(id)) continue;
       this.pending.add(id);
       changed = true;
     }
@@ -173,6 +178,7 @@ class BatchIdCache<TRaw, TNormalized> {
           for (const rows of chunkResults) {
             for (const row of rows) next.set(this.idOf(row), this.normalize(row));
           }
+          for (const id of ids) if (!next.has(id)) this.missing.add(id);
           return next;
         });
       })
@@ -184,6 +190,7 @@ class BatchIdCache<TRaw, TNormalized> {
   invalidate(): void {
     this._resolved.set(new Map());
     this.pending.clear();
+    this.missing.clear();
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
   }
@@ -259,7 +266,8 @@ export class ReferenceStore {
   );
 
   private readonly kitchenWarehousesBatch = new BatchIdCache<WarehouseLookupItem, ReferenceWarehouse>(
-    () => this.lookups.kitchenWarehouses(),
+    // W3: Main warehouses and kitchen stores (a delivery or issue from a kitchen's own store names it too).
+    () => forkJoin([this.lookups.kitchenWarehouses(), this.lookups.kitchenWarehouses('Kitchen')]).pipe(map(([main, stores]) => [...main, ...stores])),
     (row) => row.id,
     (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive }),
   );

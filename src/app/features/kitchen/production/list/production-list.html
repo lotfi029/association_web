@@ -1,19 +1,31 @@
 <div class="pagehead">
   <div>
     <h1>أوامر الإنتاج</h1>
-    <p>إنتاج وجبة من الوصفة — تُخصم المواد الخام من رصيد المطبخ عند "إنتاج"، وتُنشأ دفعة وجبات جاهزة.</p>
+    <p>
+      من الخطة: «من خطة إنتاج» يحوّل خطة معتمدة إلى أوامر إنتاج ويُرسل طلب مواد بالعجز إلى المخزن تلقائيًا. الأمر «بانتظار المواد» حتى
+      يُصرف الطلب ويُستلم بالكامل، ثم يصبح «جاهز للإنتاج»، وزر «إنتاج» ينقل الناتج إلى الوجبات الجاهزة.
+    </p>
   </div>
-  @if (permissions.has(KitchenPermissions.Production.Create)) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
-        {{ showCreateForm() ? 'إغلاق' : 'أمر إنتاج جديد' }}
+  <div class="pagehead__actions">
+    @if (permissions.has(KitchenPermissions.Plans.Approve)) {
+      <ams-button variant="primary" (click)="releaseOpen.set(true)">من خطة إنتاج</ams-button>
+    }
+    @if (permissions.has(KitchenPermissions.Production.Create)) {
+      <ams-button variant="secondary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
+        {{ showCreateForm() ? 'إغلاق' : 'أمر يدوي' }}
       </ams-button>
-    </div>
-  }
+    }
+  </div>
+</div>
+
+<div class="metrics">
+  <ams-metric label="بانتظار المواد" [value]="metrics().awaiting" detail="طلب مواد مفتوح" />
+  <ams-metric label="جاهز للإنتاج" [value]="metrics().ready" detail="زر «إنتاج» مفعّل" />
+  <ams-metric label="المواد مرفوضة" [value]="metrics().rejected" detail="أعد الطلب أو ألغِ" />
 </div>
 
 @if (showCreateForm()) {
-  <ams-card heading="أمر إنتاج جديد">
+  <ams-card heading="أمر يدوي">
     <div class="formgrid">
       <ams-field
         label="المطبخ"
@@ -41,8 +53,14 @@
   </ams-card>
 }
 
+<ams-card>
+  <div class="filters">
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter()" (valueChange)="statusFilter.set($any($event) ?? '')" />
+  </div>
+</ams-card>
+
 <ams-card [flush]="true">
-  @if (orders.isLoading()) {
+  @if (orders.isLoading() && !orders.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (items().length === 0) {
     <ams-empty message="لا توجد أوامر إنتاج." />
@@ -55,4 +73,5 @@
   }
 </ams-card>
 
-<app-production-drawer [orderId]="drawer.id()" (closed)="drawer.close()" (saved)="onOrderSaved()" />
+<app-production-drawer [orderId]="drawer.id()" [plan]="openPlan()" (closed)="drawer.close()" (saved)="onOrderSaved()" />
+<app-release-drawer [open]="releaseOpen()" [kitchenId]="scopeStore.selectedKitchenId()" (closed)="releaseOpen.set(false)" (released)="onReleased()" />

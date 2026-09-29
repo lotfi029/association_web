@@ -82,7 +82,7 @@ export const ENUM_LABELS = {
   /** W2: `Suppliers.Contracts` `SupplierType` (the API's enum names). */
   supplierType: {
     DonorIndividual: 'متبرع فرد',
-    DonorOrganisation: 'جهة مانحة',
+    DonorOrganisation: 'متبرع مؤسسي',
     Vendor: 'مورد',
     Government: 'جهة حكومية',
     Other: 'أخرى',

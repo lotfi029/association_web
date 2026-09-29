@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { CreateProductionOrderCommand, ProductionOrderDetail, ProductionOrderSummary } from './models/production-order.model';
+import type { ReleasePlanResult } from './models/production-plan.model';
 
 /** M7. `/api/production-orders` — read verbatim from
  * `Kitchen.Contracts/Production/ProductionOrderContracts.cs` and
@@ -9,6 +10,13 @@ import type { CreateProductionOrderCommand, ProductionOrderDetail, ProductionOrd
 @Injectable({ providedIn: 'root' })
 export class ProductionOrdersApiService {
   private readonly http = inject(HttpClient);
+
+  /** W3 (KW-W W1). `Kitchen.Plans.Approve`. KW-A (K6, R2): exactly one of `materialRequestId` (a Rejected or
+   * Cancelled request's MaterialsRejected orders) or `planId` (the plan's MaterialsRejected orders plus its
+   * AwaitingMaterials orders with no open request — FIX-6's «دفعة تنتهي قبل تاريخ الخطة» way out). */
+  reRequest(by: { readonly materialRequestId: string } | { readonly planId: string }) {
+    return this.http.post<ReleasePlanResult>('/api/production-orders/re-request', null, { params: { ...by } });
+  }
 
   /** `Kitchen.Production.View`. */
   list(kitchenId?: string, status?: string) {

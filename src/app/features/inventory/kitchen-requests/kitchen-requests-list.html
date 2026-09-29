@@ -34,7 +34,13 @@
             @if (permissions.has(InventoryPermissions.KitchenIssues.Create)) {
               <ams-button variant="secondary" size="sm" (click)="issueFromRequest(r)">صرف من هذا الطلب</ams-button>
             }
+            @if (r.status === 'Submitted' && permissions.has(KitchenPermissions.MaterialRequests.Reject)) {
+              <ams-button variant="danger" size="sm" [disabled]="rejectingId() === r.id" (click)="reject(r)">رفض الطلب</ams-button>
+            }
           </div>
+          @if (rejectError()?.id === r.id) {
+            <p class="inline-error">{{ rejectError()?.message }}</p>
+          }
         </div>
       }
     </div>
@@ -49,3 +55,5 @@
     }
   }
 </ams-card>
+
+<ams-reason-dialog title="رفض طلب المواد" fieldLabel="سبب الرفض" confirmLabel="رفض الطلب" />

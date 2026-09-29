@@ -55,7 +55,7 @@ try {
   await s.page.locator('.source-group').getByLabel('مورد / متبرع').check();
   await s.page.getByLabel('المورد / المتبرع').locator('option', { hasText: 'KPROOF-VEN-B' }).waitFor({ state: 'attached' });
   const supplierOpts = await s.page.getByLabel('المورد / المتبرع').locator('option').allInnerTexts();
-  proof.check('W2 create: suppliers labelled «الاسم — النوع (المتاح: N)» from sources', supplierOpts.some((o) => o.startsWith('KPROOF-VEN-B — مورد (المتاح:')) && supplierOpts.some((o) => o.startsWith('KPROOF-DON-A — جهة مانحة (المتاح:')),
+  proof.check('W2 create: suppliers labelled «الاسم — النوع (المتاح: N)» from sources', supplierOpts.some((o) => o.startsWith('KPROOF-VEN-B — مورد (المتاح:')) && supplierOpts.some((o) => o.startsWith('KPROOF-DON-A — متبرع مؤسسي (المتاح:')),
     supplierOpts.filter((o) => o.startsWith('KPROOF-DON-A') || o.startsWith('KPROOF-VEN-B')).join(' | '));
   await s.page.getByLabel('المورد / المتبرع').selectOption({ label: supplierOpts.find((o) => o.startsWith('KPROOF-VEN-B')) });
   await Promise.all([s.page.waitForURL(/open=/), s.page.getByRole('button', { name: 'حفظ' }).first().click()]);

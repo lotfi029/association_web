@@ -15,21 +15,26 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/api\/inventory\/transfers(\/|$)/, ['dTrf']],
   [/^\/api\/inventory\/adjustments(\/|$)/, ['dAdj']],
   [/^\/api\/inventory\/kitchen-issues(\/|$)/, ['openReq', 'pendDel']],
-  [/^\/api\/inventory\/kitchen-requests(\/|$)/, ['openReq']],
-  [/^\/api\/material-requests(\/|$)/, ['openReq']],
+  [/^\/api\/inventory\/kitchen-requests(\/|$)/, ['openReq', 'readyPo']],
+  [/^\/api\/material-requests(\/|$)/, ['openReq', 'readyPo']],
   [/^\/api\/inventory\/kitchen-return-receipts(\/|$)/, ['pendKrr']],
   [/^\/api\/material-returns(\/|$)/, ['pendKrr']],
-  [/^\/api\/kitchen-deliveries(\/|$)/, ['pendDel']],
+  [/^\/api\/kitchen-deliveries(\/|$)/, ['pendDel', 'readyPo']],
   [/^\/api\/meal-distributions(\/|$)/, ['draftKmd', 'expMeals']],
   [/^\/api\/meal-waste(\/|$)/, ['expMeals']],
   [/^\/api\/production-orders(\/|$)/, ['readyPo', 'expMeals']],
-  [/^\/api\/production-plans(\/|$)/, ['readyPo']],
+  [/^\/api\/production-plans(\/|$)/, ['readyPo', 'openReq']],
   [/^\/api\/kitchen\/production-requests(\/|$)/, ['readyPo', 'openReq', 'openPo']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyPo']],
   [/^\/api\/leaves(\/|$)/, ['leave']],
   [/^\/api\/finance\/(transactions|incomes|expenses|transfers)(\/|$)/, ['fAppr', 'fRev']],
   [/^\/api\/finance\/sponsorships(\/|$)/, ['fOver', 'fAppr']],
 ];
+
+/** W3 (KW-W W6/W7): order readiness follows a delivery / request change through integration events, a moment after the
+ * write answers — these keys are invalidated once more a little later. */
+const LATE_KEYS = new Set(['readyPo']);
+const LATE_MS = 2500;
 
 export const badgeInvalidationInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') return next(req);
@@ -39,7 +44,11 @@ export const badgeInvalidationInterceptor: HttpInterceptorFn = (req, next) => {
   const badges = inject(NavBadgeService);
   return next(req).pipe(
     tap((event) => {
-      if (event.type === HttpEventType.Response && event.ok) badges.invalidateMany(keys);
+      if (event.type === HttpEventType.Response && event.ok) {
+        badges.invalidateMany(keys);
+        const late = keys.filter((k) => LATE_KEYS.has(k));
+        if (late.length) setTimeout(() => badges.invalidateMany(late), LATE_MS);
+      }
     }),
   );
 };

@@ -1,3 +1,4 @@
+@use '../../../../../styles/breakpoints' as bp;
 .inline-error {
   margin: 0 var(--s5) var(--s3);
   font-size: 13px;
@@ -15,4 +16,32 @@
   text-align: center;
   color: var(--text-3);
   font-size: 14px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+
+  @include bp.bp-narrow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: 1fr;
+  }
+}
+
+.metrics {
+  margin-bottom: var(--s4);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+
+  ams-field {
+    min-width: 200px;
+  }
 }

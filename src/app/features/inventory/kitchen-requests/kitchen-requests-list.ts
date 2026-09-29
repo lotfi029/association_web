@@ -1,15 +1,20 @@
-import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
 import type { OpenKitchenRequestPage } from '@data/inventory/models/kitchen-request.model';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { MaterialRequestsApiService } from '@data/kitchen/material-requests-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 
 /** M5 — `/inventory/kitchen-requests` (prototype `dKreq`). Inventory's own read-only view of
@@ -18,18 +23,29 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
  * `kitchen-issues` with `?fromRequestId=<id>`, which pre-selects the request on that screen's own
  * create form — a plain query param, not `drawerParam()`, since this list has no drawer of its own
  * (a request is read-only from here).
+ *
+ * W3 (KW-W, prototype v3.5 `oreq` drawer «رفض الطلب»): a Submitted request can be rejected from here
+ * (`PUT /api/material-requests/{id}/reject`, `Kitchen.MaterialRequests.Reject` — an Inventory-staff action the API
+ * deliberately leaves unscoped by kitchen, K0 disagreement 7). Its plan orders become «المواد مرفوضة».
  */
 @Component({
   selector: 'app-kitchen-requests-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsReasonDialog],
   templateUrl: './kitchen-requests-list.html',
   styleUrl: './kitchen-requests-list.scss',
 })
 export class KitchenRequestsListPage {
   private readonly router = inject(Router);
+  private readonly materialRequests = inject(MaterialRequestsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
+  protected readonly KitchenPermissions = KitchenPermissions;
+  protected readonly rejectingId = signal<string | null>(null);
+  protected readonly rejectError = signal<{ readonly id: string; readonly message: string } | null>(null);
+  private readonly rejectDialog = viewChild.required(AmsReasonDialog);
   protected readonly docStatusPill = docStatusPill;
 
   protected readonly kitchenId = signal('');
@@ -80,5 +96,21 @@ export class KitchenRequestsListPage {
     void this.router.navigate(['/inventory/kitchen-issues'], {
       queryParams: { fromRequestId: request.id, kitchenId: request.kitchenId, requestNumber: request.number },
     });
+  }
+
+  protected async reject(request: { readonly id: string; readonly number: string }): Promise<void> {
+    const reason = await this.rejectDialog().request();
+    if (reason === null) return;
+    this.rejectingId.set(request.id);
+    this.rejectError.set(null);
+    try {
+      await firstValueFrom(this.materialRequests.reject(request.id, reason));
+      this.toast.show(`تم رفض الطلب ${request.number}.`, 'success');
+      this.requests.reload();
+    } catch (error: unknown) {
+      this.rejectError.set({ id: request.id, message: error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.' });
+    } finally {
+      this.rejectingId.set(null);
+    }
   }
 }

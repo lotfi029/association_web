@@ -3653,3 +3653,60 @@ an untracked product counted 0 → 4 by an adjustment; a second warehouse with V
 ### Deferred to local
 
 - Nothing for W2.
+
+## W3 — KW-W, plan release workflow on production orders (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W3 = `docs/KITCHEN-WORKFLOW-PLAN.md` §3 W1–W7, with the FIX-1/FIX-4/FIX-6 delta.
+Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W1** models + client | `ProductionOrderStatus` gains `AwaitingMaterials`/`Ready`/`MaterialsRejected`/`AwaitingPurchase`; summary/detail gain `materialRequestId`/`materialRequestNumber` (+ `requests: LinkedRequestItem[]`), `totalCost` nullable; plan lines gain `orderId`/`orderNumber`/`orderStatus`, the plan `canClose`; `ReleasePlanResult`, `ClosePlanResult` — read from `Kitchen.Contracts/Production/ProductionOrderContracts.cs` and `Planning/ProductionPlanContracts.cs`. `ProductionPlansApiService.release(id)`, `close()` → `ClosePlanResult`; `ProductionOrdersApiService.reRequest({materialRequestId} \| {planId})`. `docStatusPill`/`STATUS_MAP`: «بانتظار المواد» (warning), «جاهز للإنتاج» (info), «المواد مرفوضة» (danger), «بانتظار الشراء», and the PO/plan statuses later sessions use (`Sent`, `PartiallyReceived`, `ClosedShort` «أُغلق بالمستلم», `Planned`, `PendingApproval`); an unknown status shows «—», never the Latin name |
+| **W2** production orders page | «من خطة إنتاج» (`Kitchen.Plans.Approve`, primary) and «أمر يدوي» (`Production.Create`); three `AmsMetric`s (بانتظار المواد / جاهز للإنتاج / المواد مرفوضة); columns number, meal, servings, **plan** (from `KitchenPlanIndex`: plan lines carry the live order), **request · its status**, date, status; a status filter; the kitchen from the header scope |
+| **W3** «من خطة إنتاج» drawer | new `features/kitchen/production/release/release-drawer.ts`: the kitchen's plans that are Approved (or Draft with lines) with a line without a live order; each with its meals and the shortfall to be requested (`GET /{id}/requirements`, `shortfallQty > 0`) or «لا عجز — ستكون الأوامر «جاهز للإنتاج» مباشرة»; «تحويل إلى أوامر إنتاج» / «اعتماد وتحويل إلى أوامر إنتاج» → `POST /{id}/release`; toast «أُنشئ n أمر إنتاج من KPL_… — طلب المواد KMR_… أُرسل للمخزن.» (or the PO), list refreshed |
+| **W4** order drawer | flow AwaitingMaterials → Ready → Produced for plan orders, Draft → Produced for manual ones; plan / request (with status) / deliveries rows; the «بانتظار المواد» note; FIX-6 `issuedButWaiting` note («دفعة تنتهي قبل تاريخ الخطة» case) with «إعادة طلب المواد» by plan; MaterialsRejected: the rejection reason + «إعادة طلب المواد» by `materialRequestId`; «إنتاج» enabled only for Draft/Ready (disabled with a title otherwise); line edits in the open states; after produce the «الوجبات الناتجة — عرض الدفعة» link and the toast «تم الإنتاج — انتقلت إلى الوجبات الجاهزة.»; the recorded cost is «التكلفة المسجلة» and hidden when `null` (Cook) |
+| **W5** plan drawer | outputs come from the plan lines (no per-order reads); «تحويل إلى أوامر إنتاج» calls `release`; the plan-list description is the prototype's |
+| **W6** badges | new `readyPo` source (Ready orders in scope, `Production.View`) on «أوامر الإنتاج»; invalidated after a delivery receive, request close/reject, produce and release (+ a second, late invalidation after 2.5 s for the integration-event transitions); `openReq` after release |
+| **W7** refresh | after a receive the delivery drawer compares the kitchen's Ready orders before and after (4 × 1.25 s) and toasts «أصبحت KPO_… «جاهز للإنتاج».» |
+| Delta FIX-1/FIX-4 | plan «إغلاق الخطة» only when `canClose`; `PUT /close` 200 `ClosePlanResult`: open POs listed with links, toast names the cancelled Draft/Submitted requests; codes `Production.MaterialsNotReceived`, `Production.NotRejected`, `Plan.Closed` shown through `ErrorDisplay` |
+
+Also, found by the proof:
+- **Inventory «رفض الطلب»** (prototype v3.5 `oreq` drawer): the reject step of the plan had no Inventory-side button — `/inventory/kitchen-requests` gains «رفض الطلب» on a Submitted request (`Kitchen.MaterialRequests.Reject`, unscoped by kitchen as the API's handler is) with the reason dialog.
+- **Request loop fixed:** the Kitchen warehouse lookup lists Main warehouses unless `kind=Kitchen` (KS-A1), so a kitchen's own store never resolved for a Kitchen role, and `BatchIdCache` re-asked for it on every write of `resolved` (the caller's effect read it) — **161 calls in 10 s** on a delivery drawer. The store now asks for both kinds; `request()` reads `resolved` untracked and remembers ids a fetch came back without (cleared on `invalidate()`).
+
+### Proof — `e2e/cloud/w3.mjs` (42 steps, **0 failures**)
+
+Chain (fixture `MUN2QABR`, API): the kitchen's own store stocked with rice/oil 500 each; meal A (rice 2 + oil 1 / 10) and
+meal B (rice 1 / 10); Draft plan **KPL_000052** (A × 20, B × 10) and **KPL_000053** (B × 30).
+
+1. **KitchenManager** «من خطة إنتاج»: KPL_000052 listed with the shortfall «أرز 5 | زيت 2»; «اعتماد وتحويل إلى أوامر إنتاج» → release **200**: **KPO_000091**, **KPO_000092** «بانتظار المواد», **KMR_000078** Submitted; toast «أُنشئ 2 أمر إنتاج من KPL_… — طلب المواد KMR_… أُرسل للمخزن.».
+2. List row «KPO_000091 … KPL_000052 KMR_000078 · مُرسل للمخزن — بانتظار المواد»; metrics 2 / 0 / 0; the order drawer's «إنتاج» disabled.
+3. Issue + confirm from the kitchen's own store (API, as the KitchenManager — see Decisions) → delivery **KDL_000055**.
+4. **KitchenManager** receives KDL_000055 in the UI: PUT **204**, both orders Ready, toast «أصبحت KPO_…، KPO_… «جاهز للإنتاج».»; the `kpo` badge **12 → 14** = the API's Ready count over the manager's kitchens.
+5. Produce KPO_000091 in the UI: **204**, toast «تم الإنتاج — انتقلت إلى الوجبات الجاهزة.», «الوجبات الناتجة — عرض الدفعة» → `/kitchen/meal-batches?open=…`.
+6. **Cook**: no «من خطة إنتاج» button; produces the Ready KPO_000092 (**204**); no cost on the drawer. KPL_000052 → **Closed** by itself.
+7. KPL_000053 released (API) → **KMR_000079**; **InventoryManager** «رفض الطلب» on `/inventory/kitchen-requests` → **204**, **KPO_000093** «المواد مرفوضة».
+8. **KitchenManager**: the drawer shows the reason; «إعادة طلب المواد» → **200**, new request **KMR_000080**, the order back to «بانتظار المواد»; the KPL_000053 drawer has no «إغلاق الخطة» (`canClose` false).
+- Zero 403, zero 5xx, zero visible GUIDs. HR regression `/employees`, `/leaves`, `/roles` (Admin).
+- W1 proof G9 now waits on `/api/material-requests?` (the outputs tab no longer lists orders).
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: release drawer, production list (table), order drawer, delivery drawer (KitchenManager), kitchen requests (InventoryManager) ✅; the 390 screenshots looked at.
+- Contract inventory: used 289 (+ `release`, `re-request`), to build 113.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Issue step.** The plan's proof has the Storekeeper issue and confirm; the global setting `Inventory.KitchenStoreManagedFrom` is `Kitchen` and the fixture kitchen has its own store, so the issue belongs to the kitchen side (403 `ManagedFromOtherModule` for Inventory). The issue runs through the API as the KitchenManager; its UI (the kitchen-store screen) is W4's (KS-W1).
+- **Reject from Inventory.** The prototype puts «رفض الطلب» in Inventory's request drawer; the web list has no drawer, so the button sits on the request row next to «صرف من هذا الطلب».
+- **Shortfall estimate.** The release drawer shows the requirements' `shortfallQty` (the API computes in-transit at release time), as the plan allows.
+- **Ready toast.** Readiness follows the receipt through an integration event, so the delivery drawer polls the Ready list four times over ~5 s and toasts only what became Ready.
+- **Plan column.** An order summary has no plan id; the column comes from the kitchen's plans with their lines (`KitchenPlanIndex`, newest 60).
+
+### Deferred to local
+
+- Nothing for W3.

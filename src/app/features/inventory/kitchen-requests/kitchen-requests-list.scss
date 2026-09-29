@@ -32,6 +32,8 @@
     border-bottom: 0;
   }
 
+  flex-wrap: wrap;
+
   &__main {
     display: flex;
     flex-direction: column;
@@ -107,4 +109,11 @@
   &:not(:disabled):hover {
     background: var(--hover);
   }
+}
+
+.inline-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
 }

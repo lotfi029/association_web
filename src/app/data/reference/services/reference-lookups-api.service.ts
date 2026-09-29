@@ -73,9 +73,10 @@ export class ReferenceLookupsApiService {
   }
 
   /** `Kitchen.Kitchens.View`. No `search`/`ids`/`take` in the live contract — the Kitchen module's
-   * own warehouse lookup is a short, unfiltered list. */
-  kitchenWarehouses() {
-    return this.http.get<readonly WarehouseLookupItem[]>('/api/kitchen/lookups/warehouses');
+   * own warehouse lookup is a short, unfiltered list. KS-A1 (S2): the API lists Main warehouses by default and the
+   * kitchen stores only with `kind=Kitchen` — W3 (web chain) passes the kind, and the store asks for both. */
+  kitchenWarehouses(kind?: 'Kitchen') {
+    return this.http.get<readonly WarehouseLookupItem[]>('/api/kitchen/lookups/warehouses', kind ? { params: { kind } } : {});
   }
 
   /** `Kitchen.MealDistributions.View` — the one lookup gated on a different permission than the

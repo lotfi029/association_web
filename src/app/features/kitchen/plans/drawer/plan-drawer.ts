@@ -9,10 +9,8 @@ import { formatDateOnly } from '@core/date/date';
 import { number } from '@core/format/format';
 import { MaterialRequestsApiService } from '@data/kitchen/material-requests-api.service';
 import type { MaterialRequestStatus } from '@data/kitchen/models/material-request.model';
-import { ProductionOrdersApiService } from '@data/kitchen/production-orders-api.service';
 import { ProductionPlansApiService } from '@data/kitchen/production-plans-api.service';
-import type { ProductionPlanDetail, ProductionPlanRequirementItem } from '@data/kitchen/models/production-plan.model';
-import type { ProductionOrderSummary } from '@data/kitchen/models/production-order.model';
+import type { ClosePlanResult, ProductionPlanDetail, ProductionPlanRequirementItem } from '@data/kitchen/models/production-plan.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
@@ -68,7 +66,6 @@ interface OutputOrderRow {
 export class PlanDrawer {
   private readonly api = inject(ProductionPlansApiService);
   private readonly requestsApi = inject(MaterialRequestsApiService);
-  private readonly ordersApi = inject(ProductionOrdersApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly router = inject(Router);
@@ -173,6 +170,12 @@ export class PlanDrawer {
   // ─── plan tab: approve / close ────────────────────────────────────────────────────────────
   protected readonly approving = signal(false);
   protected readonly closing = signal(false);
+  /** W3 (FIX-1 A5): the last close's result — its open purchase orders are listed with links. */
+  protected readonly closeResult = signal<ClosePlanResult | null>(null);
+
+  protected openPurchaseOrder(id: string): void {
+    void this.router.navigate(['/kitchen/purchase-orders'], { queryParams: { open: id } });
+  }
   protected readonly actionError = signal<string | null>(null);
 
   protected async approvePlan(): Promise<void> {
@@ -198,8 +201,15 @@ export class PlanDrawer {
     this.closing.set(true);
     this.actionError.set(null);
     try {
-      await firstValueFrom(this.api.close(id));
-      this.toast.show('تم إغلاق الخطة.', 'success');
+      const result = await firstValueFrom(this.api.close(id));
+      // FIX-1 (A5): the plan's Draft/Submitted requests were cancelled; its open POs are only listed.
+      this.closeResult.set(result);
+      this.toast.show(
+        result.cancelledRequestIds.length > 0
+          ? `أُغلقت الخطة — أُلغي ${result.cancelledRequestIds.length} طلب مواد مسودة/مُرسل.`
+          : 'أُغلقت الخطة.',
+        'success',
+      );
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
@@ -261,16 +271,11 @@ export class PlanDrawer {
       }
 
       if (canViewOrders) {
-        const orderSummaries = await firstValueFrom(this.ordersApi.list(plan.kitchenId));
-        const lineIds = new Set(plan.lines.map((l) => l.id));
-        const orderDetails = await Promise.all(
-          (orderSummaries as readonly ProductionOrderSummary[]).map((o) => firstValueFrom(this.ordersApi.get(o.id))),
-        );
-        if (stale()) return;
+        // W3 (KW-A K8): each plan line carries its live order — no order list / detail reads any more.
         this.outputOrders.set(
-          orderDetails
-            .filter((o) => o.planLineId !== null && lineIds.has(o.planLineId))
-            .map((o) => ({ id: o.id, number: o.number, mealId: o.mealId, status: o.status })),
+          plan.lines
+            .filter((l) => l.orderId && l.orderNumber)
+            .map((l) => ({ id: l.orderId as string, number: l.orderNumber as string, mealId: l.mealId, status: l.orderStatus ?? 'Draft' })),
         );
       } else {
         this.outputOrders.set([]);
@@ -352,6 +357,19 @@ export class PlanDrawer {
     }
   }
 
+  /** W3 (KW-W W5): «تحويل إلى أوامر إنتاج» — the release call (approve a Draft first, orders for lines without one,
+   * the shortfall request or PO) replaces M7's «توليد أوامر الإنتاج». */
+  protected readonly canRelease = computed(() => {
+    const d = this.detail.value();
+    return (
+      !!d &&
+      (d.status === 'Approved' || (d.status === 'Draft' && d.lines.length > 0)) &&
+      d.lines.some((l) => !l.orderId) &&
+      this.permissions.has(KitchenPermissions.Plans.Approve) &&
+      this.scopeStore.canOperateKitchen(d.kitchenId)
+    );
+  });
+
   protected async generateOrders(): Promise<void> {
     const id = this.planId();
     if (!id) return;
@@ -364,10 +382,15 @@ export class PlanDrawer {
     this.generatingOrders.set(true);
     this.generateError.set(null);
     try {
-      await firstValueFrom(this.api.generateOrders(id));
-      this.toast.show('تم إنشاء أوامر الإنتاج.', 'success');
-      const d = this.detail.value();
-      if (d) void this.loadOutputs(d);
+      const result = await firstValueFrom(this.api.release(id));
+      const tail = result.materialRequestNumber
+        ? ` — طلب المواد ${result.materialRequestNumber} أُرسل للمخزن`
+        : result.purchaseOrderId
+          ? ' — ونواقص بأمر شراء'
+          : ' — لا عجز، الأوامر «جاهز للإنتاج»';
+      this.toast.show(`أُنشئ ${result.orderIds.length} أمر إنتاج${tail}.`, 'success');
+      this.outputsFor = null;
+      this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
       this.generateError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
@@ -379,6 +402,7 @@ export class PlanDrawer {
   protected onClose(): void {
     this.activeTabId.set('plan');
     this.outputsFor = null;
+    this.closeResult.set(null);
     this.editingDate.set(false);
     this.confirmInactiveGenerate.set(false);
     this.showLineForm.set(false);

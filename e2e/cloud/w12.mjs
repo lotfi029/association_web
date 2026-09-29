@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { latinWords, launch, log, login, Proof, ROLES, visit } from './login.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-// Stored data, not interface text: the API finance proofs' bank name «KPROOF Bank»; the seeded admin's note «test login».
-const ALLOW = ['Bank', 'test', 'login'];
+// Stored data, not interface text: the API finance proofs' bank name «KPROOF Bank»; the seeded admin's note «test login»;
+// the API cloud seed's product description «CLOUD-0A test product»; the reason text W2's first proof runs gave their
+// adjustments («KPROOF W2 association stock» — Arabic since W12; confirmed documents are not edited, BR-007).
+const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock'];
 // One URL per role that its permissions don't reach (the guard sends it to /not-authorized).
 const FORBIDDEN = {
   Admin: null,
@@ -57,17 +59,19 @@ try {
     const links = await navLinks(s.page);
     for (const link of links) {
       await visit(s.page, link.href);
+      // lists render after their httpResource settles: wait for a row or an empty state (up to 4 s)
+      await s.page.locator('tr.ams-table-row, ams-empty').first().waitFor({ timeout: 4000 }).catch(() => {});
       const r = await proof.step(s, `nav ${link.mod}/${link.id}`);
       row.pages++;
       row.r403 += r.forbidden.length;
       row.guids += r.guids.length;
       await latin(s, `page ${link.href}`);
       // the first row's drawer, when the page lists rows that open one
-      const first = s.page.locator('ams-table tbody tr').first();
+      const first = s.page.locator('tr.ams-table-row').first();
       if (await first.count()) {
         await first.click().catch(() => {});
-        const drawer = s.page.locator('.ams-drawer').first();
-        if (await drawer.isVisible({ timeout: 2500 }).catch(() => false)) {
+        const drawer = s.page.locator('.ams-drawer:visible').first();
+        if (await drawer.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) {
           await s.page.waitForLoadState('networkidle');
           await s.page.waitForTimeout(300);
           const d = await proof.step(s, `drawer on ${link.href}`);

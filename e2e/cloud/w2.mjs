@@ -30,7 +30,7 @@ try {
   await f.receipt(W, [[P, 5, 10, `KPROOF-A-${f.tag}`, lib.dayOffset(20)]], { supplierId: donA });
   await f.receipt(W, [[P, 5, 11, `KPROOF-B-${f.tag}`, lib.dayOffset(60)]], { supplierId: venB });
   // association stock: an untracked product counted up from 0 to 4 (no supplier on its batch)
-  const adj = (await lib.api('POST', '/api/inventory/adjustments', admin, { warehouseId: W, adjustmentDate: lib.today(), reason: 'PhysicalCountDifference', reasonText: 'KPROOF W2 association stock' })).id;
+  const adj = (await lib.api('POST', '/api/inventory/adjustments', admin, { warehouseId: W, adjustmentDate: lib.today(), reason: 'PhysicalCountDifference', reasonText: 'KPROOF W2: رصيد الجمعية' })).id;
   await lib.api('POST', `/api/inventory/adjustments/${adj}/items`, admin, { productId: Q, batchId: null, countedQuantity: 4 });
   await lib.api('PUT', `/api/inventory/adjustments/${adj}/confirm`, admin, undefined, [204]);
   // W2: VEN-B stock only (no association stock), kept by the Storekeeper

@@ -44,12 +44,17 @@ export const FILE_DROP_MAX_MB_DEFAULT = 10;
         <label class="ams-file-drop__zone">
           <ams-icon name="download" [size]="20" />
           <span>{{ label() }}</span>
-          <span class="ams-file-drop__hint">{{ hint() }}</span>
+          <span class="ams-file-drop__hint"><span dir="ltr">{{ extensionList() }}</span> — حتى {{ maxMb() }} ميجابايت</span>
           <input type="file" class="ams-file-drop__input" [accept]="acceptAttr()" [disabled]="disabled()" (change)="onInputChange($event)" />
         </label>
       }
       @if (error(); as msg) {
-        <span class="ams-file-drop__error">{{ msg }}</span>
+        <span class="ams-file-drop__error">
+          {{ msg }}
+          @if (extensionError()) {
+            (<span dir="ltr">{{ extensionList() }}</span> فقط)
+          }
+        </span>
       }
     </div>
   `,
@@ -69,7 +74,9 @@ export class AmsFileDrop {
   protected readonly fileName = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly hint = computed(() => `${this.allowedExtensions().join('، ')} — حتى ${this.maxMb()} ميجابايت`);
+  /** W12: the extensions are Latin, so they render inside `dir="ltr"` spans (the Arabic-only rule's exemption). */
+  protected readonly extensionList = computed(() => this.allowedExtensions().join(' '));
+  protected readonly extensionError = signal(false);
   protected readonly acceptAttr = computed(() => this.allowedExtensions().join(','));
 
   protected onDragOver(event: DragEvent): void {
@@ -95,14 +102,17 @@ export class AmsFileDrop {
   private validateAndEmit(file: File): void {
     const ext = '.' + (file.name.split('.').pop() ?? '').toLowerCase();
     if (!this.allowedExtensions().includes(ext)) {
-      this.error.set(`امتداد الملف غير مسموح به (${this.allowedExtensions().join('، ')} فقط).`);
+      this.error.set('امتداد الملف غير مسموح به');
+      this.extensionError.set(true);
       return;
     }
     if (file.size > this.maxMb() * 1024 * 1024) {
       this.error.set(`حجم الملف أكبر من الحد المسموح به (${this.maxMb()} ميجابايت).`);
+      this.extensionError.set(false);
       return;
     }
     this.error.set(null);
+    this.extensionError.set(false);
     this.fileName.set(file.name);
     this.fileSelected.emit(file);
   }
@@ -110,6 +120,7 @@ export class AmsFileDrop {
   protected clear(): void {
     this.fileName.set(null);
     this.error.set(null);
+    this.extensionError.set(false);
     this.cleared.emit();
   }
 }

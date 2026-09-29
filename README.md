@@ -1,6 +1,7 @@
 # association_web
 
-Angular 22 web client for the Association HR & Identity API. Arabic-only, RTL. Modular monolith,
+Angular 22 web client for the Association API (HR/Identity, Inventory, Suppliers, Beneficiaries, Kitchen, Finance).
+Arabic-only, RTL. Modular monolith,
 mirroring the backend's shape (`core` / `ui` / `util` / `layout` / `features/*`).
 
 The backend lives at `../accosiation_api` (sibling repo, read-only from here). See its `CLAUDE.md`
@@ -53,9 +54,11 @@ Cloud bring-up: `scripts/cloud-setup-web.sh` (idempotent). Proofs: `node e2e/clo
 
 ## Modules
 
-Six modules, each a lazy-loaded feature area under its own top-level route, every screen gated by
-the matching API permission (`canMatch` on the route, `*amsHasPermission`/`permissions.has(...)` on
-each action button):
+Seven areas (six sidebar modules — `hr`, `inv`, `sup`, `ben`, `kit`, `fin` — plus the design system), each a
+lazy-loaded feature area under its own top-level route, every screen gated by the matching API permission
+(`canMatch` on the route, `*amsHasPermission`/`permissions.has(...)` on each action button, and the call itself gated
+so a role never gets a 403). The sidebar has 60 nav items (web chain W0–W11 added 17: HR 1, Inventory 2, Kitchen 4,
+Finance 10); the permission catalog is 184.
 
 | Module | Routes | Scope |
 |---|---|---|
@@ -63,7 +66,8 @@ each action button):
 | **Inventory** | `/inventory/{products,catalogue,units,warehouses,contribution-kinds,settings,receipts,distributions,transfers,adjustments,stock,batches,transactions,kitchen-requests,kitchen-issues,kitchen-returns,dashboard,reports/:key}` | Products/warehouses/master data, receipts→distributions, transfers/adjustments, stock ledger, the Inventory↔Kitchen document bridge (kitchen-requests/issues/returns), a 6-metric dashboard, and 13 reports. |
 | **Suppliers** | `/suppliers`, `/suppliers/:id/catalogue` | Supplier directory + per-supplier product catalogue (link/unlink, preferred). |
 | **Beneficiaries** | `/beneficiaries`, needs, lookups | Beneficiary directory, needs (pause/resume/complete/cancel), social-status/case-type lookups. |
-| **Kitchen** | `/kitchen/{kitchens,meals,requests,deliveries,stock,write-offs,returns,production,meal-batches,distributions,waste,plans,dashboard,reports/:key}` | Kitchen setup + staff, material requests/deliveries/write-offs/returns, production orders, meal batches, meal waste, meal distributions, production plans (3-tab: plan/requirements/outputs), a 5-metric dashboard, and 9 reports. |
+| **Kitchen** | `/kitchen/{kitchens,meals,requests,deliveries,stock,write-offs,returns,production,meal-batches,distributions,waste,plans,seasons,store,purchase-orders,staff,dashboard,reports/:key,reports/production/:id,reports/plan/:id,reports/season/:id}`, `/kitchen-staff`, `/inventory/{kitchen-stores,purchase-orders}` | Kitchen setup + staff, the kitchen store (managed from the kitchen or the stores), purchase orders, seasons (sponsors, close check, close), material requests/deliveries/write-offs/returns, production orders (release, split release, top-up, meal cost), meal batches, meal waste, meal distributions, production plans, a dashboard, and the report registry + R1/R2 reports. |
+| **Finance** | `/finance/{dashboard,funds,accounts,categories,transactions,approvals,sponsorships,reconciliations,reports,settings}` | The header fund selector (per user; «كل الصناديق» only with `Funds.AllFunds`), funds + access, cash/bank accounts, categories, the transactions register (income/expense/transfer, workflow, attachments, vendor-receipt drafts), the approvals inbox, sponsorships (schedule, payments, beneficiary/supplier tabs), reconciliation (cash count, bank statement), 10 reports with server CSV, settings; badges `fAppr`/`fRev`/`fOver`. |
 | **Design system** | `/design-system` | Internal component showcase, not part of the association's own workflow. |
 
 **Cross-module document chains** (built and live-verified across M3–M7, not merely wired): Inventory
@@ -74,7 +78,8 @@ Kitchen meal-distribution (FEFO-consumed) / meal-waste.
 
 **Reports** (`reports/:key` in both Inventory and Kitchen) share one generic, config-driven page per
 module (`features/inventory/reports/report-registry.ts`, `features/kitchen/reports/report-registry.ts`)
-rather than one bespoke component per report — 13 + 9 report definitions, each declaring its own
+rather than one bespoke component per report (Finance has its own registry,
+`features/finance/reports/finance-report-registry.ts`, for its 10 statement-shaped reports with server CSV) — 13 + 9 report definitions, each declaring its own
 filters/columns/fetch call. Every report supports CSV export (`…Reports.Export`-gated), written
 client-side with a UTF-8 BOM so Arabic text opens correctly in Excel (`core/csv/csv.ts`).
 

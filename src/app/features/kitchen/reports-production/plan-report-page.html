@@ -45,19 +45,19 @@
           <ams-metric label="أُنتج" [value]="number(r.servingsProduced)" detail="حصة" />
           <ams-metric label="صُرف" [value]="number(r.distributed)" detail="حصة" />
           <ams-metric label="هُدر" [value]="number(r.wasted)" detail="حصة" [trend]="r.wasted > 0 ? 'warn' : 'neutral'" />
-          @if (r.valuedCost != null) {
+          @if (r.valuedCost !== null) {
             <ams-metric label="التكلفة الفعلية" [value]="money(r.valuedCost)" />
           }
-          @if (r.estimatedFullCost != null) {
+          @if (r.estimatedFullCost !== null) {
             <ams-metric label="التكلفة الكاملة التقديرية" [value]="money(r.estimatedFullCost)" />
           }
-          @if (r.moneyEstimated != null) {
+          @if (r.moneyEstimated !== null) {
             <ams-metric label="المال التقديري" [value]="money(r.moneyEstimated)" />
           }
-          @if (r.moneyActual != null) {
+          @if (r.moneyActual !== null) {
             <ams-metric label="المال الفعلي" [value]="money(r.moneyActual)" />
           }
-          @if (r.moneyStillNeeded != null) {
+          @if (r.moneyStillNeeded !== null) {
             <ams-metric label="المال المطلوب بعد" [value]="money(r.moneyStillNeeded)" />
           }
         </div>

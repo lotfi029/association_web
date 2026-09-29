@@ -79,14 +79,14 @@
           <ams-metric label="حصص جماعية" [value]="number(r.summary.servingsDistributedBulk)" [detail]="number(r.summary.bulkEvents) + ' مناسبة'" />
           <ams-metric label="هدر" [value]="number(r.summary.servingsWasted)" detail="حصة" [trend]="r.summary.servingsWasted > 0 ? 'warn' : 'neutral'" />
           <ams-metric label="متبقٍ" [value]="number(r.summary.servingsRemaining)" detail="حصة" />
-          @if (r.summary.actualCost != null) {
+          @if (r.summary.actualCost !== null) {
             <ams-metric
               label="تكلفة فعلية"
               [value]="money(r.summary.actualCost)"
               [detail]="r.summary.editedBatches > 0 ? number(r.summary.editedBatches) + ' دفعة معدَّلة يدويًا' : ''"
             />
           }
-          @if (r.summary.costPerServingActual != null) {
+          @if (r.summary.costPerServingActual !== null) {
             <ams-metric label="تكلفة الحصة" [value]="money(r.summary.costPerServingActual)" detail="الفعلية ÷ المنتج" />
           }
         </div>
@@ -104,29 +104,29 @@
           <dd>{{ number(r.summary.receiptCount) }} ({{ number(r.summary.donatedReceipts) }} تبرع · {{ number(r.summary.purchasedReceipts) }} شراء)</dd>
           <dt>الكمية المستلمة</dt>
           <dd>{{ number(r.summary.receivedQuantity) }}</dd>
-          @if (r.summary.receivedValue != null) {
+          @if (r.summary.receivedValue !== null) {
             <dt>قيمة المستلم</dt>
             <dd>{{ money(r.summary.receivedValue) }}</dd>
           }
           <dt>أوامر الشراء</dt>
           <dd>{{ number(r.summary.purchaseOrderCount) }}</dd>
-          @if (r.summary.purchaseEstimated != null) {
+          @if (r.summary.purchaseEstimated !== null) {
             <dt>الشراء التقديري</dt>
             <dd>{{ money(r.summary.purchaseEstimated) }}</dd>
           }
-          @if (r.summary.purchaseActual != null) {
+          @if (r.summary.purchaseActual !== null) {
             <dt>الشراء الفعلي</dt>
             <dd>{{ money(r.summary.purchaseActual) }}</dd>
           }
-          @if (r.summary.purchaseVariance != null) {
+          @if (r.summary.purchaseVariance !== null) {
             <dt>فرق الشراء</dt>
             <dd>{{ money(r.summary.purchaseVariance) }}</dd>
           }
-          @if (r.summary.estimatedFullCost != null) {
+          @if (r.summary.estimatedFullCost !== null) {
             <dt>التكلفة الكاملة التقديرية</dt>
             <dd>{{ money(r.summary.estimatedFullCost) }}</dd>
           }
-          @if (r.summary.costPerServingFull != null) {
+          @if (r.summary.costPerServingFull !== null) {
             <dt>تكلفة الحصة (كاملة)</dt>
             <dd>{{ money(r.summary.costPerServingFull) }}</dd>
           }
@@ -266,7 +266,7 @@
               </table>
             </div>
           }
-          @if (s.pledgedAmount != null) {
+          @if (s.pledgedAmount !== null) {
             <p class="sub">إجمالي التعهد: {{ money(s.pledgedAmount) }}</p>
           }
 
@@ -276,18 +276,18 @@
             <ams-metric label="حصص منتجة" [value]="number(s.meals.servingsProduced)" />
             <ams-metric label="حصص مصروفة" [value]="number(s.meals.servingsDistributed)" />
             <ams-metric label="مستفيدون" [value]="number(s.meals.beneficiariesReached)" />
-            @if (s.meals.actualCost != null) {
+            @if (s.meals.actualCost !== null) {
               <ams-metric
                 label="تكلفة فعلية"
                 [value]="money(s.meals.actualCost)"
                 [detail]="s.meals.editedBatches > 0 ? number(s.meals.editedBatches) + ' دفعة معدَّلة يدويًا' : ''"
               />
             }
-            @if (s.meals.estimatedFullCost != null) {
+            @if (s.meals.estimatedFullCost !== null) {
               <ams-metric label="التكلفة الكاملة" [value]="money(s.meals.estimatedFullCost)" />
             }
           </div>
-          @if (s.meals.actualCost == null && s.meals.editedBatches > 0) {
+          @if (s.meals.actualCost === null && s.meals.editedBatches > 0) {
             <p class="sub">{{ number(s.meals.editedBatches) }} دفعة معدَّلة يدويًا</p>
           }
           @if (s.meals.perMeal.length > 0) {
@@ -332,7 +332,7 @@
                       @if (anyValue(s.inKind.lines, valueOf)) {
                         <td class="num">
                           {{ money(l.value) }}
-                          @if (l.isEstimated && l.value != null) {
+                          @if (l.isEstimated && l.value !== null) {
                             <ams-pill variant="warning">تقديري</ams-pill>
                           }
                         </td>
@@ -344,7 +344,7 @@
                 </tbody>
               </table>
             </div>
-            @if (s.inKind.totalValue != null) {
+            @if (s.inKind.totalValue !== null) {
               <p class="sub">إجمالي القيمة: {{ money(s.inKind.totalValue) }}</p>
             }
           }
@@ -389,13 +389,13 @@
                 </tbody>
               </table>
             </div>
-            @if (s.purchases.estimatedTotal != null) {
+            @if (s.purchases.estimatedTotal !== null) {
               <p class="sub">
                 الإجمالي التقديري {{ money(s.purchases.estimatedTotal) }}
-                @if (s.purchases.actualTotal != null) {
+                @if (s.purchases.actualTotal !== null) {
                   · الفعلي {{ money(s.purchases.actualTotal) }}
                 }
-                @if (s.purchases.variance != null) {
+                @if (s.purchases.variance !== null) {
                   · الفرق {{ money(s.purchases.variance) }}
                 }
               </p>

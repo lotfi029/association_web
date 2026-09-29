@@ -84,7 +84,7 @@
           <ams-metric
             label="أُنتج"
             [value]="number(r.quantities.servingsProduced)"
-            [detail]="r.quantities.servingsProduced == null ? 'لم يُنتج بعد' : 'حصة'"
+            [detail]="r.quantities.servingsProduced === null ? 'لم يُنتج بعد' : 'حصة'"
           />
           <ams-metric label="صُرف" [value]="number(r.quantities.distributed)" detail="حصة" />
           <ams-metric label="هُدر" [value]="number(r.quantities.wasted)" detail="حصة" [trend]="r.quantities.wasted > 0 ? 'warn' : 'neutral'" />
@@ -144,7 +144,7 @@
                           @if (b.expiryDate) {
                             <span class="sub">(ينتهي {{ formatDateOnly(b.expiryDate) }})</span>
                           }
-                          @if (cols()?.batchValue && b.unitValue != null) {
+                          @if (cols()?.batchValue && b.unitValue !== null) {
                             <span class="sub">@ {{ money(b.unitValue) }}</span>
                           }
                         </div>
@@ -210,25 +210,25 @@
           </div>
         }
         <dl class="deflist" style="margin-top: var(--s4)">
-          @if (r.cost.valuedCost != null) {
+          @if (r.cost.valuedCost !== null) {
             <dt>التكلفة الفعلية</dt>
             <dd>{{ money(r.cost.valuedCost) }}</dd>
           }
           <dt>كمية غير مُقيَّمة</dt>
           <dd>{{ number(r.cost.unvaluedQty) }}</dd>
-          @if (r.cost.estimatedUnvaluedValue != null) {
+          @if (r.cost.estimatedUnvaluedValue !== null) {
             <dt>قيمة غير المُقيَّم (تقديري)</dt>
             <dd>{{ money(r.cost.estimatedUnvaluedValue) }}</dd>
           }
-          @if (r.cost.estimatedFullCost != null) {
+          @if (r.cost.estimatedFullCost !== null) {
             <dt>التكلفة الكاملة التقديرية</dt>
             <dd>{{ money(r.cost.estimatedFullCost) }}</dd>
           }
-          @if (r.cost.costPerServingActual != null) {
+          @if (r.cost.costPerServingActual !== null) {
             <dt>تكلفة الحصة (فعلية)</dt>
             <dd>{{ money(r.cost.costPerServingActual) }}</dd>
           }
-          @if (r.cost.costPerServingFull != null) {
+          @if (r.cost.costPerServingFull !== null) {
             <dt>تكلفة الحصة (كاملة)</dt>
             <dd>{{ money(r.cost.costPerServingFull) }}</dd>
           }
@@ -280,7 +280,7 @@
                     <tr>
                       <td>{{ l.productNameAr }}</td>
                       <td class="num">{{ qty(l.batchQuantity, l.unitNameAr) }}</td>
-                      <td class="num">{{ l.unitValue == null ? '—' : number(l.unitValue) }}</td>
+                      <td class="num">{{ l.unitValue === null ? '—' : number(l.unitValue) }}</td>
                       <td>{{ enumLabel('mealCostValueSource', l.valueSource) }}</td>
                       <td class="num">{{ money(l.batchMoney) }}</td>
                       <td class="num">{{ money(l.moneyPerMeal) }}</td>
@@ -356,21 +356,21 @@
             </table>
           </div>
         }
-        @if (r.money.estimatedTotal != null || r.money.moneyStillNeeded != null) {
+        @if (r.money.estimatedTotal !== null || r.money.moneyStillNeeded !== null) {
           <dl class="deflist" style="margin-top: var(--s4)">
-            @if (r.money.estimatedTotal != null) {
+            @if (r.money.estimatedTotal !== null) {
               <dt>الإجمالي التقديري</dt>
               <dd>{{ money(r.money.estimatedTotal) }}</dd>
             }
-            @if (r.money.actualTotal != null) {
+            @if (r.money.actualTotal !== null) {
               <dt>الإجمالي الفعلي</dt>
               <dd>{{ money(r.money.actualTotal) }}</dd>
             }
-            @if (r.money.difference != null) {
+            @if (r.money.difference !== null) {
               <dt>الفرق</dt>
               <dd>{{ money(r.money.difference) }}</dd>
             }
-            @if (r.money.moneyStillNeeded != null) {
+            @if (r.money.moneyStillNeeded !== null) {
               <dt>المال المطلوب بعد</dt>
               <dd>{{ money(r.money.moneyStillNeeded) }}</dd>
             }

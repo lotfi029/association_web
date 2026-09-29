@@ -1,0 +1,9 @@
+{
+  "name": "association-web-cloud-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Cloud live proofs (Playwright + the preinstalled headless Chromium). Kept out of the app's own package.json so the Angular build never depends on it.",
+  "dependencies": {
+    "playwright": "1.56.1"
+  }
+}

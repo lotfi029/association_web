@@ -11,12 +11,12 @@ API: `../accosiation_api` @ (commit not given).
 |---|---|
 | API routes (method + path, `/api/**`) | 406 |
 | of which Finance (`/api/finance/**`) | 77 |
-| used by the web | 323 |
-| to build (a named session) | 79 |
+| used by the web | 325 |
+| to build (a named session) | 77 |
 | not for the web | 4 |
 | to review | 0 |
 
-To build, per session: W10 15, W11 21, W7 2, W8 24, W9 16, WA 1.
+To build, per session: W10 15, W11 21, W8 24, W9 16, WA 1.
 
 ## HR / Identity (68)
 
@@ -323,9 +323,9 @@ To build, per session: W10 15, W11 21, W7 2, W8 24, W9 16, WA 1.
 | GET | `/api/production-orders` | KitchenPermissions.Production.View | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
 | POST | `/api/production-orders` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
 | GET | `/api/production-orders/{id}` | KitchenPermissions.Production.View | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
-| PUT | `/api/production-orders/{id}/batch-money` | KitchenPermissions.Costing.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Costing/MealCostContracts.cs` | to build (W7) |
+| PUT | `/api/production-orders/{id}/batch-money` | KitchenPermissions.Costing.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Costing/MealCostContracts.cs` | used |
 | PUT | `/api/production-orders/{id}/cancel` | KitchenPermissions.Production.Cancel | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
-| GET | `/api/production-orders/{id}/meal-cost` | KitchenPermissions.Costing.View | `src/Modules/Kitchen/Kitchen.Contracts/Costing/MealCostContracts.cs` | to build (W7) |
+| GET | `/api/production-orders/{id}/meal-cost` | KitchenPermissions.Costing.View | `src/Modules/Kitchen/Kitchen.Contracts/Costing/MealCostContracts.cs` | used |
 | PUT | `/api/production-orders/{id}/produce` | KitchenPermissions.Production.Produce | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
 | POST | `/api/production-orders/{id}/request-materials` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
 | PUT | `/api/production-orders/{id}/sponsor` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |

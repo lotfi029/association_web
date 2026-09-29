@@ -1,7 +1,11 @@
-<ams-drawer [open]="orderId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
+<ams-drawer [open]="orderId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTab" (closed)="onClose()">
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
+    <!-- W7: «تكلفة الوجبة» (Kitchen.Costing.View) -->
+    @if (activeTab() === 'cost') {
+      <app-meal-cost-panel [orderId]="d.id" [kitchenId]="d.kitchenId" [orderStatus]="d.status" (changed)="saved.emit()" />
+    } @else {
     <ams-status-flow [steps]="flowSteps()" [current]="flowCurrent()" />
 
     <dl class="deflist">
@@ -233,6 +237,7 @@
     }
     @if (actionError(); as msg) {
       <p class="inline-error">{{ msg }}</p>
+    }
     }
   }
 </ams-drawer>

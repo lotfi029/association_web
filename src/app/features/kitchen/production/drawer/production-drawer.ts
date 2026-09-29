@@ -20,7 +20,8 @@ import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { MealCostPanel } from './meal-cost-panel';
 import { AmsField } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
@@ -37,7 +38,7 @@ import { quantityError, quantityRules } from '@util/quantity';
  * link and «انتقلت إلى الوجبات الجاهزة». A null `totalCost` (no `Kitchen.Costing.View`) hides the cost row. */
 @Component({
   selector: 'app-production-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow, AmsSupplierLookupPicker],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow, AmsSupplierLookupPicker, MealCostPanel],
   templateUrl: './production-drawer.html',
   styleUrl: './production-drawer.scss',
 })
@@ -56,6 +57,17 @@ export class ProductionDrawer {
   protected readonly number = number;
 
   readonly orderId = input.required<string | null>();
+
+  /** W7: «الأمر» and, with `Kitchen.Costing.View`, «تكلفة الوجبة». */
+  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
+    this.permissions.has(KitchenPermissions.Costing.View)
+      ? [
+          { id: 'order', label: 'الأمر' },
+          { id: 'cost', label: 'تكلفة الوجبة' },
+        ]
+      : [],
+  );
+  protected readonly activeTab = signal('order');
   /** W3: the plan the order came from (the list's plan index — the detail carries only `planLineId`). */
   readonly plan = input<{ readonly id: string; readonly number: string } | null>(null);
   readonly closed = output<void>();
@@ -313,6 +325,7 @@ export class ProductionDrawer {
 
   protected onClose(): void {
     this.editingLineId.set(null);
+    this.activeTab.set('order');
     this.closed.emit();
   }
 }

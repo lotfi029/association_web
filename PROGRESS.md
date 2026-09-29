@@ -3857,3 +3857,45 @@ Own kitchen «KPROOF-مطبخ W6 MUN61T4U» + store `KPR-W6-MUN61T4U`, no season
 ### Deferred to local
 
 - Nothing for W6.
+
+## W7 — meal cost (web chain; replaces MC-W, API FIX-5/FIX-6 web notes)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W7. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. No price list, cost extras, donation
+quotes or cost dashboard (the API returns 404 for them; nothing built).
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Client | `data/kitchen/meal-cost-api.service.ts` (`GET /api/production-orders/{id}/meal-cost`, `PUT …/batch-money`), `models/meal-cost.model.ts` (the R1 `mealCost` shapes under their contract names). |
+| «تكلفة الوجبة» tab | the order drawer gains tabs «الأمر» / «تكلفة الوجبة» with `Kitchen.Costing.View` (`production/drawer/meal-cost-panel.ts`): «تكلفة الوجبة الواحدة» first (the computed one beside it when overridden), then «مال الدفعة» with «المحسوب من المكوّنات» always shown and «معدَّل»; basis «مخطط — تقديري قبل الإنتاج» / «منتج فعلاً»; «طُلب N — يُنتج M»; the `estimatesLive` note; «بلا سعر» count; lines with batch/per-meal quantity and money, unit value at 4 dp (empty for «بلا سعر») and the فعلي / تقديري / بلا سعر flag. |
+| Edit | `Kitchen.Costing.Manage` + writable kitchen, not for a Cancelled order: amount ≤ 2 dp, ≤ 10,000,000, note required with an amount; «إزالة التعديل» sends `amount: null`; the server's 400 field error lands under the amount; `Costing.*` / `Kitchen.Inactive` through `ErrorDisplay`; «عُدّل قبل الإنتاج» for `overrideSetBeforeProduce`. |
+| Recorded actuals | the order's «التكلفة المسجلة» (order tab) and the batch `unitCost` never change with the edit (proved). |
+| Reports | R1 `mealCost`, plan rows `batchMoney` / `moneyPerMeal` / `batchMoneyEdited`, R2 `editedBatches` — shown since W6 (the report pages carry them). |
+| Cost visibility | null money hidden: the order drawer's recorded cost (already), the meal batch drawer (already), and now the meal batches list's «تكلفة الحصة» column only with `Kitchen.Costing.View`. |
+
+### Proof — `e2e/cloud/w7.mjs` (22 steps, **0 failures**)
+
+Fixture `MUN69PHL`: rice at 12.50 → **KPO_000151** produced (30 servings, recorded 75.00); **KPO_000152** open (25 requested).
+1. **KitchenManager** «تكلفة الوجبة» on KPO_000151: per meal first, «منتج فعلاً», the rice line «فعلي» 12.5000.
+2. Client refusals, no request sent: 99.999 (3 dp), 20,000,000 (cap), 150 without a note.
+3. 150 + note → PUT 200 → «مال الدفعة 150.00 معدَّل» beside the computed value; `totalCost` 75 → 75 (unchanged); «التكلفة المسجلة» still 75.00 on the order tab. API: 1.234 → 400.
+4. KPO_000152: «مخطط — تقديري قبل الإنتاج», «طُلب 25 — يُنتج 30»; 80 + note set, then produced → «عُدّل قبل الإنتاج»; «إزالة التعديل» → 200, no override, batch = computed.
+5. **Cook**: no «تكلفة الوجبة» tab, no «التكلفة المسجلة», no «تكلفة الحصة» column.
+- Latin-word check on the tab: none. Zero 403, zero 5xx, zero visible GUIDs. HR regression.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440 of the order drawer's cost tab ✅.
+- Contract inventory: used 325 (+ meal-cost, batch-money), to build 77.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Tabs only with `Costing.View`.** Without it the drawer stays a single view (no empty tab), matching the rule that null money is hidden, never «0».
+- **Client money rules** (2 dp, ≤ 10,000,000, note with an amount) run before the PUT; the 3-dp server 400 is proved through the API since the web never sends it.
+
+### Deferred to local
+
+- Nothing for W7.

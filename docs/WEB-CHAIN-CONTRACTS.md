@@ -11,12 +11,12 @@ API: `../accosiation_api` @ d2d7fa0.
 |---|---|
 | API routes (method + path, `/api/**`) | 406 |
 | of which Finance (`/api/finance/**`) | 77 |
-| used by the web | 285 |
-| to build (a named session) | 117 |
+| used by the web | 287 |
+| to build (a named session) | 115 |
 | not for the web | 4 |
 | to review | 0 |
 
-To build, per session: W10 15, W11 21, W2 2, W3 2, W4 3, W5 14, W6 17, W7 2, W8 24, W9 16, WA 1.
+To build, per session: W10 15, W11 21, W3 2, W4 3, W5 14, W6 17, W7 2, W8 24, W9 16, WA 1.
 
 ## HR / Identity (68)
 
@@ -130,10 +130,10 @@ To build, per session: W10 15, W11 21, W2 2, W3 2, W4 3, W5 14, W6 17, W7 2, W8 
 | POST | `/api/inventory/distributions/{id}/items` | InventoryPermissions.Distributions.Update | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | used |
 | DELETE | `/api/inventory/distributions/{id}/proof` | InventoryPermissions.Distributions.AttachProof | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | used |
 | POST | `/api/inventory/distributions/{id}/proof` | InventoryPermissions.Distributions.AttachProof | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | used |
-| GET | `/api/inventory/distributions/available-stock` | InventoryPermissions.Distributions.View | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | to build (W2) |
+| GET | `/api/inventory/distributions/available-stock` | InventoryPermissions.Distributions.View | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | used |
 | GET | `/api/inventory/distributions/by-beneficiary/{beneficiaryId}` | InventoryPermissions.Distributions.View | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | used |
 | DELETE | `/api/inventory/distributions/items/{itemId}` | InventoryPermissions.Distributions.Update | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | used |
-| GET | `/api/inventory/distributions/sources` | InventoryPermissions.Distributions.View | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | to build (W2) |
+| GET | `/api/inventory/distributions/sources` | InventoryPermissions.Distributions.View | `src/Modules/Inventory/Inventory.Contracts/Distribution/DistributionContracts.cs` | used |
 | GET | `/api/inventory/kitchen-issues` | any of InventoryPermissions.KitchenIssues.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/KitchenIssues/KitchenIssueContracts.cs` | used |
 | POST | `/api/inventory/kitchen-issues` | any of InventoryPermissions.KitchenIssues.Create, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/KitchenIssues/KitchenIssueContracts.cs` | used |
 | GET | `/api/inventory/kitchen-issues/{id}` | any of InventoryPermissions.KitchenIssues.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/KitchenIssues/KitchenIssueContracts.cs` | used |

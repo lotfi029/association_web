@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -7,9 +7,16 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
-import type { CreateDistributionCommand, DistributionSummary } from '@data/inventory/models/distribution.model';
+import type {
+  CreateDistributionCommand,
+  DistributionSource,
+  DistributionSourceItem,
+  DistributionSummary,
+} from '@data/inventory/models/distribution.model';
+import { enumLabel } from '@util/enum-labels';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -24,6 +31,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'distributionNumber', label: 'الرقم' },
   { key: 'beneficiary', label: 'المستفيد' },
   { key: 'warehouse', label: 'المخزن' },
+  { key: 'source', label: 'المصدر' },
   { key: 'distributionDate', label: 'التاريخ' },
   { key: 'proof', label: 'الإثبات' },
   { key: 'status', label: 'الحالة' },
@@ -34,6 +42,19 @@ interface CreateFormModel {
   warehouseId: string;
   distributionDate: string;
   notes: string;
+  /** W2 (DS-W W2). */
+  source: DistributionSource;
+  supplierId: string;
+}
+
+/** W2 (DS-W W5): the list/history «المصدر» cell — the supplier's name (through `ReferenceStore.suppliers`, lookup for
+ * a role without `Suppliers.View`) or the source's Arabic label. */
+export function distributionSourceLabel(
+  row: { readonly source?: DistributionSource | null; readonly sourceSupplierId?: string | null },
+  supplierName: (id: string) => string | undefined,
+): string {
+  if (row.source === 'Supplier' && row.sourceSupplierId) return supplierName(row.sourceSupplierId) ?? '—';
+  return row.source === 'Association' ? 'مخزون الجمعية' : 'أي مصدر';
 }
 
 /** M3 — `/inventory/distributions` (prototype `vDsts`). */
@@ -65,11 +86,11 @@ export class DistributionsListPage {
     [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `${b.fullNameAr} (${b.number})` })),
   );
   /** M9 F2/R2: the caller's own operable warehouses only — see `AdjustmentsListPage`'s identical
-   * comment. */
+   * comment. W2: never a kitchen's own store (`Distribution.WarehouseIsKitchenStore`). */
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
     this.scopeStore
       .warehouseScope()
-      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .warehouses.filter((w) => w.isActive && !w.isKitchenStore && this.scopeStore.canOperateWarehouse(w.id))
       .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
@@ -82,6 +103,8 @@ export class DistributionsListPage {
         return this.referenceStore.beneficiaries().get(row.beneficiaryId)?.fullNameAr ?? '—';
       case 'warehouse':
         return this.referenceStore.warehouses().get(row.warehouseId)?.nameAr ?? '—';
+      case 'source':
+        return distributionSourceLabel(row, (id) => this.referenceStore.suppliers().get(id)?.nameAr);
       case 'distributionDate':
         return row.distributionDate;
       case 'proof':
@@ -95,7 +118,45 @@ export class DistributionsListPage {
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly showCreateForm = signal(false);
-  protected readonly createForm = signal<CreateFormModel>({ beneficiaryId: '', warehouseId: '', distributionDate: todayIso(), notes: '' });
+  protected readonly createForm = signal<CreateFormModel>({
+    beneficiaryId: '',
+    warehouseId: '',
+    distributionDate: todayIso(),
+    notes: '',
+    source: 'Any',
+    supplierId: '',
+  });
+
+  // ─── W2 (DS-W W2): the source — reloaded when the warehouse changes, an invalid choice cleared ────────
+  protected readonly sources = httpResource<readonly DistributionSourceItem[]>(() => {
+    const warehouseId = this.showCreateForm() ? this.createForm().warehouseId || this.warehouseOptions()[0]?.value : null;
+    return warehouseId ? { url: '/api/inventory/distributions/sources', params: { warehouseId } } : undefined;
+  });
+  protected readonly hasAssociationStock = computed(() => (this.sources.value() ?? []).some((s) => s.source === 'Association'));
+  protected readonly supplierSourceOptions = computed<readonly FieldOption[]>(() =>
+    (this.sources.value() ?? [])
+      .filter((s) => s.source === 'Supplier' && s.supplierId)
+      .map((s) => ({
+        value: s.supplierId as string,
+        label: `${s.nameAr} — ${enumLabel('supplierType', s.supplierType)} (المتاح: ${s.availableQuantity})`,
+      })),
+  );
+  protected readonly sourceLabel = (source: DistributionSource) => enumLabel('distributionSource', source);
+
+  constructor() {
+    effect(() => {
+      if (!this.sources.hasValue()) return;
+      const f = this.createForm();
+      if (f.source === 'Association' && !this.hasAssociationStock()) this.createForm.set({ ...f, source: 'Any', supplierId: '' });
+      else if (f.source === 'Supplier' && f.supplierId && !this.supplierSourceOptions().some((o) => o.value === f.supplierId)) {
+        this.createForm.set({ ...f, supplierId: '' });
+      }
+    });
+    useResolvedNames(
+      computed(() => [...new Set(this.items().map((r) => r.sourceSupplierId).filter((id): id is string => !!id))]),
+      'supplier',
+    );
+  }
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
 
@@ -106,6 +167,8 @@ export class DistributionsListPage {
       warehouseId: scopedWarehouseId ?? this.warehouseOptions()[0]?.value ?? '',
       distributionDate: todayIso(),
       notes: '',
+      source: 'Any',
+      supplierId: '',
     });
     this.createError.set(null);
     this.showCreateForm.set(true);
@@ -123,11 +186,17 @@ export class DistributionsListPage {
       this.createError.set('المستفيد والمخزن وتاريخ الصرف حقول مطلوبة.');
       return;
     }
+    if (f.source === 'Supplier' && !f.supplierId) {
+      this.createError.set('اختر المورد / المتبرع الذي يُصرف من دفعاته.');
+      return;
+    }
     const command: CreateDistributionCommand = {
       beneficiaryId,
       warehouseId,
       distributionDate: f.distributionDate,
       notes: f.notes.trim() || null,
+      source: f.source,
+      supplierId: f.source === 'Supplier' ? f.supplierId : null,
     };
     this.creating.set(true);
     this.createError.set(null);

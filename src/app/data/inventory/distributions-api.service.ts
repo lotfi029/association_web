@@ -2,7 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
   AddDistributionItemRequest,
+  AvailableStockRow,
   ConfirmDistributionRequest,
+  DistributionSource,
+  DistributionSourceItem,
   CreateDistributionCommand,
   DistributionDetail,
   DistributionSummary,
@@ -35,6 +38,24 @@ export class DistributionsApiService {
     if (filters.beneficiaryId) params['beneficiaryId'] = filters.beneficiaryId;
     if (filters.status) params['status'] = filters.status;
     return this.http.get<readonly DistributionSummary[]>('/api/inventory/distributions', { params });
+  }
+
+  /** W2 (DS-W W1). `Inventory.Distributions.View` + warehouse scope. The sources with (non-expired) stock here. */
+  sources(warehouseId: string) {
+    return this.http.get<readonly DistributionSourceItem[]>('/api/inventory/distributions/sources', { params: { warehouseId } });
+  }
+
+  /** W2 (DS-W W1). `Inventory.Distributions.View` + warehouse scope. The batch rows the source allows, FEFO. */
+  availableStock(filters: {
+    readonly warehouseId: string;
+    readonly source: DistributionSource;
+    readonly supplierId?: string | null;
+    readonly productId?: string | null;
+  }) {
+    const params: Record<string, string> = { warehouseId: filters.warehouseId, source: filters.source };
+    if (filters.supplierId) params['supplierId'] = filters.supplierId;
+    if (filters.productId) params['productId'] = filters.productId;
+    return this.http.get<readonly AvailableStockRow[]>('/api/inventory/distributions/available-stock', { params });
   }
 
   /** `Inventory.Distributions.View`. */

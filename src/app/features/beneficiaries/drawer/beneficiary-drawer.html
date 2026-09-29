@@ -189,7 +189,7 @@
                     <div class="row">
                       <div>
                         <b>{{ dst.distributionNumber }}</b>
-                        <span class="meta">{{ dst.distributionDate }}</span>
+                        <span class="meta">{{ dst.distributionDate }} · المصدر: {{ sourceOf(dst) }}</span>
                       </div>
                       <div class="end">
                         <ams-pill [variant]="docStatusPill(dst.status).variant">{{ docStatusPill(dst.status).label }}</ams-pill>
@@ -202,7 +202,7 @@
               }
             }
           } @else {
-            <p class="empty-note">يحتاج Inventory.Distributions.View لعرض هذا السجل.</p>
+            <p class="empty-note">لا تملك صلاحية عرض سجل الصرف.</p>
           }
         </div>
       }

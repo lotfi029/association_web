@@ -73,6 +73,20 @@ export const ENUM_LABELS = {
     'Finance.Sponsorships': 'الكفالات',
     'Finance.Transactions': 'الحركات المالية',
   },
+  /** W2 (DS-W): `DistributionSource` — prototype v3.5 `SRCT`. */
+  distributionSource: {
+    Any: 'أي مصدر (الأقدم انتهاءً أولاً)',
+    Supplier: 'مورد / متبرع',
+    Association: 'مخزون الجمعية (بدون مورد)',
+  },
+  /** W2: `Suppliers.Contracts` `SupplierType` (the API's enum names). */
+  supplierType: {
+    DonorIndividual: 'متبرع فرد',
+    DonorOrganisation: 'جهة مانحة',
+    Vendor: 'مورد',
+    Government: 'جهة حكومية',
+    Other: 'أخرى',
+  },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

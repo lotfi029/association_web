@@ -44,6 +44,8 @@ export interface ReferenceBatch {
   readonly productId: string;
   readonly batchNumber: string;
   readonly expiryDate: string | null;
+  /** W2: the batch's supplier/donor — null for the association's own (unattributed) stock. */
+  readonly supplierId?: string | null;
 }
 
 export interface ReferenceBatchPage {
@@ -94,6 +96,9 @@ export interface ScopeItem {
   readonly nameAr: string;
   readonly isActive: boolean;
   readonly canOperate: boolean;
+  /** KS-A1 (warehouses/mine only): the warehouse is a kitchen's own store. W2: never offered as a beneficiary
+   * distribution warehouse (`Distribution.WarehouseIsKitchenStore`). Absent on kitchen scope items. */
+  readonly isKitchenStore?: boolean;
 }
 
 /** `GET /api/inventory/warehouses/mine` — any authenticated caller. */

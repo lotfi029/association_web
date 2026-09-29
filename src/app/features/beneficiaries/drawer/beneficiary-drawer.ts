@@ -243,6 +243,11 @@ export class BeneficiaryDrawer {
   });
 
   // ─── distributions tab (M3) ───────────────────────────────────────────────────────────────
+  /** W2 (DS-W W5): the history's «المصدر» — the supplier's name or the source's Arabic label. */
+  protected sourceOf(row: DistributionSummary): string {
+    if (row.source === 'Supplier' && row.sourceSupplierId) return this.referenceStore.suppliers().get(row.sourceSupplierId)?.nameAr ?? '—';
+    return row.source === 'Association' ? 'مخزون الجمعية' : 'أي مصدر';
+  }
   protected readonly distributionsHistory = signal<readonly DistributionSummary[] | null>(null);
   protected readonly loadingDistributions = signal(false);
 

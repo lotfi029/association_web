@@ -3599,3 +3599,57 @@ plan **KPL_000045**; kitchen issue **KIS_000055**.
 
 - **G10 waste on an *expired* batch, live:** no meal batch expires during a run (the shortest shelf life is 1 h) and `MealExpiryWriteOffJob` writes expired batches off on its next tick; the change (no client-side expiry block, reason defaulting to Expired) is code-verified only.
 - **G12** (spinner only without a value) is a template condition across 24 drawers; not separately observable in a proof beyond "no blank drawer on reload".
+
+## W2 — DS-W, distribute by supplier/donor source (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W2 = `docs/DIST-BY-SOURCE-PLAN.md` §3 W1–W5 (W6: the prototype is v3.5), with the
+FIX-3 C1/C2 delta. Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W1** models + client | `DistributionSource` (`Any`/`Supplier`/`Association`, names), `source` + `sourceSupplierId` on summary/detail, `source` + `supplierId` on create/update, `DistributionSourceItem`, `AvailableStockRow` — read from `Inventory.Contracts/Distribution/DistributionContracts.cs`, shapes confirmed with one live `GET …/sources`. `DistributionsApiService.sources()` / `availableStock()` |
+| **W2** create form | Beneficiary → Warehouse (operable, **never a kitchen store**: `ScopeItem.isKitchenStore`) → **المصدر** radios «أي مصدر (الأقدم انتهاءً أولاً)» (default) / «مورد / متبرع» / «مخزون الجمعية (بدون مورد)» (only when the sources reply has it); «مورد / متبرع» shows the suppliers of `sources(warehouseId)` as «الاسم — النوع (المتاح: N)»; sources reload with the warehouse and an invalid choice is cleared |
+| **W3** drawer header | «المصدر: …» (supplier name via `ReferenceStore.suppliers`, lookup for a role without `Suppliers.View`) + the «مورد / متبرع» pill; Draft header edit changes warehouse and/or source with «سيُعاد توزيع البنود على دفعات المصدر الجديد.», then reloads; the server 409 shown through `ErrorDisplay`; success toast «حُفظ المصدر — أُعيد تخصيص البنود…» |
+| **W4** add-line | products = `availableStock(...)` summed per product, «المنتج (المتاح من المصدر: N وحدة)», quantity rules (W1 G5) and a client check against the available total; override batches = the same rows «الدفعة — ينتهي … — المتاح n», only with `Inventory.Batches.OverrideAllocation`. Lines table gains «الدفعة» and «مصدر الدفعة» (batch number and its supplier / «مخزون الجمعية», from `ReferenceStore.batchesOf`, which now also reloads a warehouse once for an unknown batch id) |
+| **W5** lists/history | «المصدر» column in the distributions list; «المصدر: …» in the beneficiary drawer's «ما صُرف له» |
+| Delta FIX-3 C1/C2 | server-side (expired batches excluded; a header warehouse change re-checks overrides); the codes with a way out: `OverrideBatchNotFromSource` drops the override and refreshes the rows, `InsufficientStockFromSource` refreshes the rows; `WarehouseIsKitchenStore` can't be reached (kitchen stores are never offered) |
+
+Also: the beneficiary drawer said «يحتاج Inventory.Distributions.View لعرض هذا السجل.» (a Latin permission name on
+screen) → «لا تملك صلاحية عرض سجل الصرف.»; the page intro now uses prototype v3.5's text; the supplier picker and the
+source labels use `util/enum-labels.ts` (`distributionSource`, `supplierType`).
+
+### Proof — `e2e/cloud/w2.mjs` (28 steps, **0 failures**), as the **Storekeeper**
+
+Chain (fixture `MUN1YI37`, API): warehouse «KPROOF-مخزن رئيسي MUN1YI37»; tracked product P received from **KPROOF-DON-A**
+(batch `KPROOF-A-…`, 5, expires in 20 days) and **KPROOF-VEN-B** (batch `KPROOF-B-…`, 5, 60 days); association stock =
+an untracked product counted 0 → 4 by an adjustment; a second warehouse with VEN-B stock only.
+
+1. Create (UI): the radios show «مخزون الجمعية (بدون مورد)»; suppliers «KPROOF-DON-A — جهة مانحة (المتاح: 5) | KPROOF-VEN-B — مورد (المتاح: 5)»; source VEN-B → **DST_000021** saved `Supplier`/VEN-B; header «المصدر KPROOF-VEN-B · مورد / متبرع».
+2. Add-line offered «… (المتاح من المصدر: 5 KPROOF-كيلوجرام)» (B only, not 10); 3 added → batch `KPROOF-B-…` / KPROOF-VEN-B, **although A expires first**.
+3. Header → «مخزون الجمعية» (no P there): the note «سيُعاد توزيع البنود على دفعات المصدر الجديد.», PUT **409** «الكمية المتاحة من هذا المصدر في هذا المخزن غير كافية.», header unchanged.
+4. Header VEN-B → DON-A: PUT 204, the line shows `KPROOF-A-…` / KPROOF-DON-A at once.
+5. Confirm → stock: batch A **5 → 2**, batch B **5** (untouched).
+6. Source «أي مصدر» (**DST_000022**): available 7 (A 2 + B 5); the line takes A's batch (FEFO), as before.
+7. The second warehouse (no unattributed stock): the «مخزون الجمعية» radio is absent.
+8. Override batch A under source B (API — the UI only offers the source's own batches): **409 `Distribution.OverrideBatchNotFromSource`** «الدفعة المختارة ليست من المصدر المحدد للصرف.».
+9. InventoryManager, beneficiary drawer «ما صُرف له»: «DST_000021 2026-09-29 · المصدر: KPROOF-DON-A · مؤكد».
+- Zero 403, zero 5xx, zero visible GUIDs. HR regression `/employees`, `/leaves`, `/roles` as Admin.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: distribution drawer (Storekeeper) and distributions list (table) ✅; the 390 drawer screenshot looked at.
+- Contract inventory: used 287 (+ `sources`, `available-stock`), to build 115.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- The source is a radio group in both the create form and the header edit (the prototype's drawer uses two selects; the plan's W2 text asks for radios — radios in both places for one control).
+- The add-line refuses a quantity above the source's available total before sending (the server would 409 the same); the header 409 is proved through the UI instead.
+- The beneficiary history lists confirmed distributions only (the `by-beneficiary` endpoint's own rule), so its «المصدر» proof uses the confirmed one.
+
+### Deferred to local
+
+- Nothing for W2.

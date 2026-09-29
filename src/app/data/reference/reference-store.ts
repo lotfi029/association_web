@@ -381,8 +381,20 @@ export class ReferenceStore {
   batchLabel(warehouseId: string | null, batchId: string | null | undefined): string {
     if (!batchId) return '—';
     const batch = this.batchesOf(warehouseId).get(batchId) ?? this._batchesByWarehouse().get('')?.get(batchId);
-    if (!batch) return '—';
+    if (!batch) {
+      this.reloadBatchesFor(warehouseId ?? '', batchId);
+      return '—';
+    }
     return batch.batchNumber === '(none)' ? 'بدون دفعة' : batch.batchNumber;
+  }
+
+  /** A batch received after the warehouse's batches were loaded: reload that warehouse once per unknown id. */
+  private readonly batchMisses = new Set<string>();
+  private reloadBatchesFor(key: string, batchId: string): void {
+    if (!this._batchesByWarehouse().has(key) || this.batchMisses.has(batchId)) return;
+    this.batchMisses.add(batchId);
+    this.batchLoads.delete(key);
+    void this.loadBatches(key);
   }
 
   private loadBatches(key: string): Promise<void> {
@@ -534,6 +546,7 @@ export class ReferenceStore {
     this.mealBatchCache.clear();
     this._batchesByWarehouse.set(new Map());
     this.batchLoads.clear();
+    this.batchMisses.clear();
     this.productsWholeCache.invalidate();
     this.kitchenProductsBatch.invalidate();
     this.beneficiariesWholeCache.invalidate();

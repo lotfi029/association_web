@@ -1,5 +1,6 @@
 import { Component, computed, input, model, signal } from '@angular/core';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
+import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 
 /** One row of the supplier lookup, as the caller's search returns it (`data/reference` `ReferenceSupplier`). */
 export interface SupplierLookupOption {
@@ -16,12 +17,6 @@ export interface SupplierLookupQuery {
   readonly activeOnly?: boolean;
 }
 
-/** `SupplierType` names → Arabic, for the option's suffix (`Suppliers.Contracts` `SupplierType`). */
-const SUPPLIER_TYPE_AR: Readonly<Record<string, string>> = {
-  DonorIndividual: 'متبرع فرد',
-  DonorOrganisation: 'جهة مانحة',
-  Vendor: 'مورد',
-};
 
 /**
  * W0 (web chain, R1): the sponsor / donor / payee picker every later session uses (meal sponsor W5, season
@@ -71,7 +66,9 @@ export class AmsSupplierLookupPicker {
   protected readonly options = computed<readonly EntityPickerOption[]>(() =>
     this.rows().map((row) => ({
       id: row.id,
-      label: SUPPLIER_TYPE_AR[row.supplierType] ? `${row.nameAr} — ${SUPPLIER_TYPE_AR[row.supplierType]}` : row.nameAr,
+      label: ENUM_LABELS.supplierType[row.supplierType as keyof typeof ENUM_LABELS.supplierType]
+        ? `${row.nameAr} — ${enumLabel('supplierType', row.supplierType)}`
+        : row.nameAr,
       disabled: !row.isActive,
     })),
   );

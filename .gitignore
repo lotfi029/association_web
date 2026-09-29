@@ -47,3 +47,4 @@ Thumbs.db
 e2e/cloud/node_modules/
 e2e/cloud/out/
 e2e/cloud/results/
+e2e/cloud/*.png

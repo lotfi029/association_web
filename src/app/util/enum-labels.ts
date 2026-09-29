@@ -233,6 +233,45 @@ export const ENUM_LABELS = {
     MealBatch: 'وجبات جاهزة',
     MealDistribution: 'صرف وجبات',
   },
+  // ─── W8–W11 Finance (prototype v3.5 `fin` maps; the API sends the enum names, Finance.Domain/Enums) ─────────────
+  fundKind: { General: 'عام', Kitchen: 'المطبخ', Other: 'أخرى' },
+  accountType: { Cash: 'خزينة نقدية', Bank: 'حساب بنكي' },
+  categoryDirection: { Income: 'إيراد', Expense: 'مصروف' },
+  /** prototype `FAPT` */
+  categoryAppliesTo: { AnyFund: 'كل الصناديق', General: 'العام فقط', Kitchen: 'المطبخ فقط' },
+  /** prototype `FTT` */
+  transactionType: { Income: 'إيراد', Expense: 'مصروف', Transfer: 'تحويل', Adjustment: 'تسوية', Reversal: 'عكس' },
+  /** prototype `FST` */
+  transactionStatus: { Draft: 'مسودة', PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمد', Rejected: 'مرفوض', Cancelled: 'ملغي' },
+  /** prototype `PM` */
+  paymentMethod: { Cash: 'نقدًا', BankTransfer: 'تحويل بنكي', Cheque: 'شيك', Card: 'بطاقة', MobileWallet: 'محفظة / إنستاباي' },
+  /** prototype `FLT` */
+  ledgerEntryType: {
+    Opening: 'رصيد افتتاحي',
+    Income: 'إيراد',
+    Expense: 'مصروف',
+    TransferOut: 'تحويل صادر',
+    TransferIn: 'تحويل وارد',
+    AdjustmentIn: 'تسوية بالزيادة',
+    AdjustmentOut: 'تسوية بالعجز',
+    ReversalIn: 'عكس (وارد)',
+    ReversalOut: 'عكس (صادر)',
+  },
+  /** `TransactionHistoryItem.kind` */
+  transactionHistoryKind: { Status: 'تغيير الحالة', Audit: 'تعديل' },
+  /** prototype `PRESET` */
+  sponsorshipPreset: { Weekly: 'أسبوعي', Monthly: 'شهري', Quarterly: 'ربع سنوي', SemiAnnual: 'نصف سنوي', Yearly: 'سنوي', Custom: 'مخصص' },
+  /** prototype `UNITAR` */
+  intervalUnit: { Day: 'يوم', Week: 'أسبوع', Month: 'شهر', Year: 'سنة' },
+  /** prototype `SPST` */
+  sponsorshipStatus: { Draft: 'مسودة', Active: 'نشطة', Suspended: 'موقوفة', Completed: 'مكتملة', Cancelled: 'ملغاة' },
+  /** prototype `INST` */
+  installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
+  /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */
+  installmentPaymentStatus: { Paid: 'مدفوع', PartiallyPaid: 'مدفوع جزئيًا', Unpaid: 'غير مدفوع', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
+  overpaymentPolicy: { Reject: 'رفض الزيادة', Credit: 'رصيد دائن للكافل' },
+  reconciliationKind: { CashCount: 'جرد نقدية', BankStatement: 'كشف حساب بنكي' },
+  reconciliationStatus: { Draft: 'مسودة', PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمدة', Cancelled: 'ملغاة' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

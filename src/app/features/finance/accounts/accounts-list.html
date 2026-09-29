@@ -1,0 +1,81 @@
+<div class="pagehead">
+  <div>
+    <h1>الخزائن والحسابات البنكية</h1>
+    <p>كل حساب (خزينة أو بنك) يتبع صندوقًا واحدًا. الرصيد يُحسب من سجل الحركات ولا يُعدَّل يدويًا، ولا يقل عن صفر.</p>
+  </div>
+  @if (canCreate() && fundOptions().length > 0) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="toggleCreate()">{{ showCreate() ? 'إغلاق' : 'حساب جديد' }}</ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreate()) {
+  <ams-card heading="حساب جديد" subheading="خزينة أو حساب بنكي">
+    <div class="formgrid" data-testid="account-create">
+      <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+      <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="form().type" (valueChange)="setField('type', $any($event))" />
+      <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="form().fundId" (valueChange)="setField('fundId', $any($event) ?? '')" />
+      <ams-field
+        label="الرصيد الافتتاحي"
+        kind="number"
+        hint="يُرحَّل قيدًا افتتاحيًا في السجل، ولا يُعدَّل من هذه الشاشة بعد الإنشاء."
+        [step]="0.01"
+        [minValue]="0"
+        [value]="$any(form().openingBalance)"
+        (valueChange)="setField('openingBalance', $any($event))"
+      />
+      <ams-field label="تاريخ الرصيد الافتتاحي" kind="date" [value]="form().openingDate" (valueChange)="setField('openingDate', $any($event) ?? '')" />
+      @if (form().type === 'Bank') {
+        <ams-field label="البنك" [value]="form().bankName" (valueChange)="setField('bankName', $any($event) ?? '')" />
+        <ams-field label="الفرع" [value]="form().bankBranch" (valueChange)="setField('bankBranch', $any($event) ?? '')" />
+        <ams-field label="رقم الحساب" [value]="form().accountNumber" (valueChange)="setField('accountNumber', $any($event) ?? '')" />
+        <ams-field label="رقم الآيبان" [value]="form().iban" (valueChange)="setField('iban', $any($event) ?? '')" />
+      }
+      <app-finance-employee-picker
+        label="أمين الخزينة (اختياري)"
+        [value]="form().custodian?.id ?? null"
+        [selectedLabel]="form().custodian?.fullNameAr ?? null"
+        (picked)="setField('custodian', $event)"
+      />
+      <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء الحساب</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <div class="filters">
+    <ams-field label="النوع" kind="select" [options]="typeFilterOptions" [value]="typeFilter()" (valueChange)="typeFilter.set($any($event) ?? '')" />
+  </div>
+</ams-card>
+
+@if (accounts.isLoading() && !accounts.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (listError(); as msg) {
+  <ams-empty [message]="msg" />
+} @else {
+  <div class="stack">
+    @for (g of groups(); track g.fundId) {
+      <ams-card [heading]="g.fundNameAr" [subheading]="money(g.total)" [flush]="true">
+        <ams-table [columns]="columns" [rows]="g.rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+          <ng-template amsCellTemplate="type" let-row>
+            <ams-pill [variant]="row.type === 'Cash' ? 'accent' : 'info'">{{ row.type === 'Cash' ? 'خزينة' : 'بنك' }}</ams-pill>
+          </ng-template>
+          <ng-template amsCellTemplate="status" let-row>
+            <ams-pill [variant]="activePill(row.isActive).variant">{{ activePill(row.isActive).label }}</ams-pill>
+          </ng-template>
+        </ams-table>
+      </ams-card>
+    } @empty {
+      <ams-card><ams-empty message="لا حسابات في هذا النطاق." /></ams-card>
+    }
+  </div>
+}
+
+<app-account-drawer [accountId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

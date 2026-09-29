@@ -7,6 +7,7 @@ import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ActiveSeasonStore } from '@data/reference/active-season.store';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { NAV_MODULES, NavModuleConfig } from '@layout/nav.config';
 import { AmsHeader } from '@ui/header/header';
@@ -16,6 +17,8 @@ import { roleLabel } from '@util/enum-labels';
 
 const COLLAPSE_KEY = 'ams.sidebar.collapsed';
 const THEME_KEY = 'ams.theme';
+/** W8: the `/finance` screens without a fund filter (see `showFundScope`). */
+const FUND_SCOPE_HIDDEN = ['/finance/dashboard', '/finance/funds', '/finance/categories', '/finance/settings'] as const;
 
 /**
  * The composed app shell (G4): sidebar (256px, 68px collapsed, state in `localStorage`), header
@@ -114,6 +117,25 @@ const THEME_KEY = 'ams.theme';
               }
             }
           }
+          @if (showFundScope()) {
+            @if (fundScope.error()) {
+              <button type="button" amsHeaderScope class="app-shell__scope-retry" (click)="fundScope.reload()">
+                تعذّر تحميل النطاق — إعادة المحاولة
+              </button>
+            } @else {
+              <label amsHeaderScope class="app-shell__scope" for="app-shell-fund-scope">
+                الصندوق
+                <select id="app-shell-fund-scope" (change)="onFundScopeChange($event)">
+                  @if (fundScope.hasAll()) {
+                    <option value="all" [selected]="fundScope.selectedFundId() === null">كل الصناديق</option>
+                  }
+                  @for (fund of fundScope.funds(); track fund.id) {
+                    <option [value]="fund.id" [selected]="fund.id === fundScope.selectedFundId()">{{ fund.nameAr }}</option>
+                  }
+                </select>
+              </label>
+            }
+          }
           <button type="button" class="app-shell__signout" (click)="signOut()">تسجيل الخروج</button>
         </ams-header>
         <main class="app-shell__content">
@@ -129,6 +151,7 @@ export class Shell {
   protected readonly permissionService = inject(PermissionService);
   protected readonly scopeStore = inject(ScopeStore);
   protected readonly activeSeasons = inject(ActiveSeasonStore);
+  protected readonly fundScope = inject(FundScopeStore);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadgeService = inject(NavBadgeService);
   private readonly authService = inject(AuthService);
@@ -199,6 +222,14 @@ export class Shell {
    * per warehouse), so showing a selector that filters nothing there would be actively misleading. */
   protected readonly showWarehouseScope = computed(() => this.currentUrl().startsWith('/inventory') && !this.currentUrl().startsWith('/inventory/dashboard'));
   protected readonly showKitchenScope = computed(() => this.currentUrl().startsWith('/kitchen'));
+  /** W8 (prototype `fundScopeBox`): under `/finance`, for a `Finance.Funds.View` holder — except the screens whose API
+   * takes no `fundId` (same reasoning as the Inventory dashboard above): the dashboard (already over the caller's whole
+   * scope), the funds and categories lists (not fund-scoped) and the settings. W9–W11 add their own exclusions. */
+  protected readonly showFundScope = computed(() => {
+    const url = this.currentUrl();
+    if (!url.startsWith('/finance/') || !this.fundScope.canRead()) return false;
+    return !FUND_SCOPE_HIDDEN.some((path) => url === path || url.startsWith(`${path}/`) || url.startsWith(`${path}?`));
+  });
 
   constructor() {
     // `ensure*Loaded()` is idempotent (a no-op once loaded, until explicitly invalidated), so
@@ -207,6 +238,7 @@ export class Shell {
     effect(() => {
       if (this.showWarehouseScope()) this.scopeStore.ensureWarehouseScopeLoaded();
       if (this.showKitchenScope()) this.scopeStore.ensureKitchenScopeLoaded();
+      if (this.showFundScope()) this.fundScope.ensureLoaded();
     });
   }
 
@@ -249,6 +281,11 @@ export class Shell {
   protected onKitchenScopeChange(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
     this.scopeStore.selectKitchen(value === 'all' ? null : value);
+  }
+
+  protected onFundScopeChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.fundScope.select(value === 'all' ? null : value);
   }
 
   protected toggleCollapse(): void {

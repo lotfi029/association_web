@@ -1,0 +1,52 @@
+<div class="pagehead">
+  <div>
+    <h1>الصناديق</h1>
+    <p>الصندوق العام وصندوق المطبخ صندوقان نظاميان لا يُعطَّلان. أموال المطبخ منفصلة؛ تمويله يتم بتحويل بين الحسابات.</p>
+  </div>
+  @if (permissions.has(FinancePermissions.Funds.Manage)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="toggleCreate()">{{ showCreate() ? 'إغلاق' : 'صندوق جديد' }}</ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreate()) {
+  <ams-card heading="صندوق جديد">
+    <div class="formgrid" data-testid="fund-create">
+      <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
+      <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+      <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء الصندوق</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  @if (funds.isLoading() && !funds.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (listError(); as msg) {
+    <ams-empty [message]="msg" />
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا صناديق في نطاقك." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="name" let-row>
+        {{ row.nameAr }}
+        @if (row.isSystem) {
+          <ams-pill variant="archived">نظامي</ams-pill>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="activePill(row.isActive).variant">{{ activePill(row.isActive).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+<p class="hint">صلاحية «كل الصناديق» تتجاوز قائمة المصرّح لهم. لمحاسب يرى صندوق المطبخ فقط: اسحب منه «كل الصناديق» وأضفه في «صلاحية الوصول» لصندوق المطبخ.</p>
+
+<app-fund-drawer [fundId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

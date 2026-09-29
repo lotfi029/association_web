@@ -1,0 +1,52 @@
+@use '../../../../styles/breakpoints' as bp;
+
+.fund-grid,
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+
+  @include bp.bp-narrow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.fund-card {
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin-bottom: var(--s2);
+  }
+
+  &__total {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: var(--s2);
+  }
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 2px 0;
+  font-size: 13px;
+  color: var(--text-2);
+
+  &--account {
+    border-top: 1px dashed var(--border);
+    padding-top: var(--s1);
+  }
+
+  span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

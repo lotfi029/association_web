@@ -1,0 +1,108 @@
+<div class="pagehead">
+  <div>
+    <h1>لوحة الحسابات</h1>
+    <p>أرصدة الصناديق والخزائن والبنوك، وما ينتظر الاعتماد، والكفالات المتأخرة. الأرصدة من سجل الحركات المعتمدة فقط.</p>
+  </div>
+</div>
+
+@if (dashboard.isLoading() && !dashboard.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (errorMessage(); as msg) {
+  <ams-empty [message]="msg" />
+} @else if (dashboard.value(); as d) {
+  <div class="fund-grid">
+    @for (f of d.funds; track f.fundId) {
+      <ams-card>
+        <div class="fund-card" [attr.data-fund]="f.fundNameAr">
+          <div class="fund-card__top">
+            <b>{{ f.fundNameAr }}</b>
+            <ams-pill variant="archived">{{ enumLabel('fundKind', f.fundKind) }}</ams-pill>
+          </div>
+          <div class="fund-card__total num">{{ money(f.total) }}</div>
+          <div class="kv"><span>نقدية</span><span class="num">{{ money(f.cash) }}</span></div>
+          <div class="kv"><span>بنوك</span><span class="num">{{ money(f.bank) }}</span></div>
+          @for (a of topAccounts(f); track a.accountId) {
+            <div class="kv kv--account">
+              <span>{{ a.nameAr }}@if (!a.isActive) { <span class="muted"> (معطّل)</span>}</span>
+              <span class="num">{{ money(a.balance) }}</span>
+            </div>
+          }
+          @if (moreAccounts(f) > 0) {
+            <div class="kv kv--account muted">
+              @if (permissions.has(FinancePermissions.Accounts.View)) {
+                <a routerLink="/finance/accounts">و{{ number(moreAccounts(f)) }} حسابات أخرى</a>
+              } @else {
+                <span>و{{ number(moreAccounts(f)) }} حسابات أخرى</span>
+              }
+            </div>
+          }
+        </div>
+      </ams-card>
+    } @empty {
+      <ams-empty message="لا صناديق في نطاقك." />
+    }
+  </div>
+
+  <div class="metrics">
+    <ams-card><ams-metric label="النقدية في الخزائن" [value]="money(d.cashTotal)" detail="كل الخزائن في نطاقك" /></ams-card>
+    <ams-card><ams-metric label="الأرصدة البنكية" [value]="money(d.bankTotal)" detail="كل الحسابات البنكية" /></ams-card>
+    <ams-card>
+      <ams-metric label="بانتظار الاعتماد" [value]="number(d.pendingApprovals)" [detail]="money(d.pendingApprovalsAmount)" [trend]="d.pendingApprovals > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="أقساط كفالات متأخرة" [value]="number(d.overdueInstallments)" [detail]="money(d.overdueAmount)" [trend]="d.overdueInstallments > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+    <ams-card>
+      <ams-metric
+        label="مسودات آلية من المشتريات"
+        [value]="number(d.draftsAwaitingAccount)"
+        [detail]="'تحتاج اختيار الحساب · ' + money(d.draftsAwaitingAccountAmount)"
+        [trend]="d.draftsAwaitingAccount > 0 ? 'warn' : 'neutral'"
+      />
+    </ams-card>
+    <ams-card>
+      <ams-metric label="مستندات تحتاج مراجعة" [value]="number(d.needsReview)" detail="مسودات عليها علامة مراجعة" [trend]="d.needsReview > 0 ? 'warn' : 'neutral'" />
+    </ams-card>
+  </div>
+
+  <ams-card heading="حسابات لم تُسوَّ منذ ٣٠ يومًا" [subheading]="number(d.accountsNotReconciled.length) + ' حساب'" [flush]="true">
+    @if (d.accountsNotReconciled.length === 0) {
+      <ams-empty message="كل الحسابات سُوِّيت خلال آخر ٣٠ يومًا." />
+    } @else {
+      <div class="table-wrap">
+        <table class="lines" data-testid="stale-accounts">
+          <thead>
+            <tr>
+              <th>الرقم</th>
+              <th>الحساب</th>
+              <th>النوع</th>
+              <th>آخر تسوية</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of d.accountsNotReconciled; track a.accountId) {
+              <tr>
+                <td>
+                  @if (permissions.has(FinancePermissions.Accounts.View)) {
+                    <a [routerLink]="['/finance/accounts']" [queryParams]="{ open: a.accountId }">{{ a.number }}</a>
+                  } @else {
+                    {{ a.number }}
+                  }
+                </td>
+                <td>{{ a.nameAr }}</td>
+                <td>{{ enumLabel('accountType', a.type) }}</td>
+                <td>
+                  @if (a.lastReconciled) {
+                    {{ formatDateOnly(a.lastReconciled) }}
+                  } @else {
+                    <ams-pill variant="warning">لم يُسوَّ</ams-pill>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </ams-card>
+}

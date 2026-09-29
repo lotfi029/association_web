@@ -1,0 +1,134 @@
+import { httpResource } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money, number } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
+import { FinancePermissions } from '@core/permissions/permissions';
+import { drawerParam } from '@core/router/drawer-param';
+import { FundsApiService } from '@data/finance/funds-api.service';
+import type { FundSummary } from '@data/finance/models/fund.model';
+import { FinanceNamesStore } from '@data/reference/finance-names.store';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
+import { enumLabel } from '@util/enum-labels';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField } from '@ui/field/field';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { FundDrawer } from './fund-drawer';
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'code', label: 'الكود' },
+  { key: 'name', label: 'الصندوق' },
+  { key: 'kind', label: 'النوع' },
+  { key: 'accounts', label: 'الحسابات', numeric: true },
+  { key: 'cash', label: 'نقدية', numeric: true },
+  { key: 'bank', label: 'بنوك', numeric: true },
+  { key: 'balance', label: 'الرصيد', numeric: true },
+  { key: 'status', label: 'الحالة' },
+];
+
+/**
+ * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, inactive included (`Finance.Funds.View`), «صندوق جديد»
+ * (`…Manage`: code, name, notes — `nameEn: null`, the kind is set by the server) and the fund drawer (`?open=`).
+ */
+@Component({
+  selector: 'app-funds-list-page',
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer],
+  templateUrl: './funds-list.html',
+  styleUrl: '../shared/finance.scss',
+})
+export class FundsListPage {
+  private readonly api = inject(FundsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly fundScope = inject(FundScopeStore);
+  private readonly financeNames = inject(FinanceNamesStore);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly FinancePermissions = FinancePermissions;
+  protected readonly columns = COLUMNS;
+  protected readonly activePill = activePill;
+  protected readonly drawer = drawerParam();
+
+  protected readonly funds = httpResource<readonly FundSummary[]>(() => '/api/finance/funds?includeInactive=true');
+  protected readonly rows = computed(() => safeValue(this.funds) ?? []);
+  protected readonly listError = computed(() => {
+    const error = this.funds.error();
+    return error ? financeErrorMessage(error, this.errorDisplay) : null;
+  });
+
+  protected readonly rowId = (row: FundSummary) => row.id;
+  protected readonly cellText = (row: FundSummary, key: string): string => {
+    switch (key) {
+      case 'code':
+        return row.code;
+      case 'name':
+        return row.nameAr;
+      case 'kind':
+        return enumLabel('fundKind', row.kind);
+      case 'accounts':
+        return number(row.accountCount);
+      case 'cash':
+        return money(row.cashBalance);
+      case 'bank':
+        return money(row.bankBalance);
+      case 'balance':
+        return money(row.balance);
+      case 'status':
+        return activePill(row.isActive).label;
+      default:
+        return '';
+    }
+  };
+
+  // ─── new fund ─────────────────────────────────────────────────────────────────────────────
+  protected readonly showCreate = signal(false);
+  protected readonly form = signal({ code: '', nameAr: '', notes: '' });
+  protected readonly creating = signal(false);
+  protected readonly createError = signal<string | null>(null);
+
+  protected toggleCreate(): void {
+    if (this.showCreate()) {
+      this.showCreate.set(false);
+      return;
+    }
+    this.form.set({ code: '', nameAr: '', notes: '' });
+    this.createError.set(null);
+    this.showCreate.set(true);
+  }
+
+  protected setField(key: 'code' | 'nameAr' | 'notes', value: string): void {
+    this.form.update((f) => ({ ...f, [key]: value }));
+  }
+
+  protected async create(): Promise<void> {
+    const f = this.form();
+    if (!f.code.trim() || !f.nameAr.trim()) {
+      this.createError.set('الكود والاسم مطلوبان.');
+      return;
+    }
+    this.creating.set(true);
+    this.createError.set(null);
+    try {
+      const { id } = await firstValueFrom(this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: null, notes: f.notes.trim() || null }));
+      this.toast.show('أُنشئ الصندوق.', 'success');
+      this.showCreate.set(false);
+      this.onChanged();
+      this.drawer.open(id);
+    } catch (error: unknown) {
+      this.createError.set(financeErrorMessage(error, this.errorDisplay));
+    } finally {
+      this.creating.set(false);
+    }
+  }
+
+  protected onChanged(): void {
+    this.funds.reload();
+    this.fundScope.reload();
+    this.financeNames.invalidate();
+  }
+}

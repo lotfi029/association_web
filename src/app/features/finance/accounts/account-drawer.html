@@ -1,0 +1,88 @@
+<ams-drawer [open]="accountId() !== null" [title]="title()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+  @if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detailError(); as msg) {
+    <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
+  } @else if (detail.value(); as d) {
+    @if (!editing()) {
+      <dl class="deflist" data-testid="account-detail">
+        <dt>الرقم</dt>
+        <dd>{{ d.number }}</dd>
+        <dt>النوع</dt>
+        <dd>{{ enumLabel('accountType', d.type) }}</dd>
+        <dt>الصندوق</dt>
+        <dd>
+          {{ d.fundNameAr }}
+          @if (d.hasMovements) {
+            <span class="muted">(لا يتغير بعد وجود حركات)</span>
+          }
+        </dd>
+        @if (d.type === 'Bank') {
+          <dt>البنك</dt>
+          <dd>{{ d.bankName || '—' }}{{ d.bankBranch ? ' — ' + d.bankBranch : '' }}</dd>
+          <dt>رقم الحساب</dt>
+          <dd><span dir="ltr">{{ d.accountNumber || '—' }}</span></dd>
+          <dt>رقم الآيبان</dt>
+          <dd><span dir="ltr">{{ d.iban || '—' }}</span></dd>
+        }
+        <dt>أمين الخزينة</dt>
+        <dd>{{ d.custodianNameAr || '—' }}</dd>
+        <dt>الرصيد الافتتاحي</dt>
+        <dd>{{ money(d.openingBalance) }} في {{ formatDateOnly(d.openingDate) }}</dd>
+        <dt>الرصيد الحالي</dt>
+        <dd class="num" data-testid="account-balance"><b>{{ money(d.balance) }}</b></dd>
+        <dt>ملاحظات</dt>
+        <dd>{{ d.notes || '—' }}</dd>
+        <dt>أُنشئ في</dt>
+        <dd>{{ formatInstantCairo(d.createdAtUtc) }}</dd>
+        <dt>الحالة</dt>
+        <dd><ams-pill [variant]="activePill(d.isActive).variant">{{ activePill(d.isActive).label }}</ams-pill></dd>
+      </dl>
+      @if (canManage()) {
+        <div class="doc-actions">
+          <ams-button variant="secondary" size="sm" (click)="startEdit()">تعديل</ams-button>
+          <ams-button [variant]="d.isActive ? 'danger' : 'primary'" size="sm" [disabled]="busy()" (click)="toggleActive()">
+            {{ d.isActive ? 'تعطيل الحساب' : 'تفعيل الحساب' }}
+          </ams-button>
+        </div>
+        @if (d.isActive) {
+          <p class="hint">لا يُعطَّل حساب رصيده غير صفر أو عليه مستندات مفتوحة.</p>
+        }
+      }
+    } @else {
+      <div class="formgrid">
+        <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+        <ams-field
+          label="الصندوق"
+          kind="select"
+          [options]="fundOptions()"
+          [disabled]="d.hasMovements"
+          [hint]="d.hasMovements ? 'لا يتغير بعد وجود حركات.' : ''"
+          [value]="form().fundId"
+          (valueChange)="setField('fundId', $any($event) ?? '')"
+        />
+        @if (d.type === 'Bank') {
+          <ams-field label="البنك" [value]="form().bankName" (valueChange)="setField('bankName', $any($event) ?? '')" />
+          <ams-field label="الفرع" [value]="form().bankBranch" (valueChange)="setField('bankBranch', $any($event) ?? '')" />
+          <ams-field label="رقم الحساب" [value]="form().accountNumber" (valueChange)="setField('accountNumber', $any($event) ?? '')" />
+          <ams-field label="رقم الآيبان" [value]="form().iban" (valueChange)="setField('iban', $any($event) ?? '')" />
+        }
+        <app-finance-employee-picker
+          label="أمين الخزينة (اختياري)"
+          [value]="form().custodianId"
+          [selectedLabel]="form().custodianNameAr"
+          (picked)="setCustodian($event)"
+        />
+        <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+      </div>
+      <p class="hint">الرصيد الافتتاحي وتاريخه يُحدَّدان عند الإنشاء فقط.</p>
+      <div class="doc-actions">
+        <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save()">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="editing.set(false)">إلغاء</ams-button>
+      </div>
+    }
+    @if (error(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>

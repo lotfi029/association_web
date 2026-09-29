@@ -27,6 +27,8 @@ import type {
   WarehouseLookupItem,
 } from './models/reference.model';
 import { ActiveSeasonStore } from './active-season.store';
+import { FinanceNamesStore } from './finance-names.store';
+import { FundScopeStore } from './fund-scope.store';
 import { MealBatchCache } from './meal-batch-cache';
 import { MasterDataApiService } from './services/master-data-api.service';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
@@ -232,6 +234,9 @@ const SUPPLIER_LOOKUP_PERMISSIONS = [
 export class ReferenceStore {
   private readonly permissions = inject(PermissionService);
   private readonly activeSeasons = inject(ActiveSeasonStore);
+  /** W8: the header fund pick and the finance names — reset with everything else below. */
+  private readonly fundScope = inject(FundScopeStore);
+  private readonly financeNames = inject(FinanceNamesStore);
   private readonly masterData = inject(MasterDataApiService);
   private readonly lookups = inject(ReferenceLookupsApiService);
   private readonly mealBatchCache = inject(MealBatchCache);
@@ -546,6 +551,8 @@ export class ReferenceStore {
    * anything in M0 — there are no master-data writes yet. */
   invalidateAll(): void {
     this.activeSeasons.reset();
+    this.fundScope.reset();
+    this.financeNames.reset();
     this.categoriesCache.invalidate();
     this.unitsCache.invalidate();
     this.warehousesWholeCache.invalidate();

@@ -1,0 +1,132 @@
+<div class="pagehead">
+  <div>
+    <h1>بنود الإيرادات والمصروفات</h1>
+    <p>تصنيف كل إيراد ومصروف. البند النظامي لا يُعطَّل (كفالات، مشتريات المطبخ، مشتريات المخزن، فروق التسوية).</p>
+  </div>
+  @if (canManage()) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="toggleCreate()">{{ showCreate() ? 'إغلاق' : 'بند جديد' }}</ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreate()) {
+  <ams-card heading="بند جديد">
+    <div class="formgrid" data-testid="category-create">
+      <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
+      <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+      <ams-field label="النوع" kind="select" [options]="directionOptions" [value]="form().direction" (valueChange)="setField('direction', $any($event))" />
+      <ams-field label="ينطبق على" kind="select" [options]="appliesToOptions" [value]="form().appliesTo" (valueChange)="setField('appliesTo', $any($event))" />
+      <ams-field
+        label="البند الأب (اختياري)"
+        kind="select"
+        [optional]="true"
+        emptyLabel="بدون"
+        [options]="parentOptions(form().direction)"
+        [value]="form().parentId"
+        (valueChange)="setField('parentId', $any($event) ?? '')"
+      />
+    </div>
+    <p class="hint">النوع (إيراد / مصروف) لا يتغير بعد الإنشاء.</p>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء البند</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <div class="filters">
+    <ams-field label="النوع" kind="select" [options]="directionFilterOptions" [value]="directionFilter()" (valueChange)="directionFilter.set($any($event) ?? '')" />
+    <ams-field label="ينطبق على" kind="select" [options]="appliesToFilterOptions" [value]="appliesToFilter()" (valueChange)="appliesToFilter.set($any($event) ?? '')" />
+  </div>
+</ams-card>
+
+@if (categories.isLoading() && !categories.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (listError(); as msg) {
+  <ams-empty [message]="msg" />
+} @else {
+  <div class="half">
+    @for (g of groups(); track g.direction) {
+      <ams-card [heading]="g.heading" [flush]="true">
+        @if (g.rows.length === 0) {
+          <ams-empty message="لا بنود." />
+        } @else {
+          <ams-table [columns]="columns" [rows]="g.rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+            <ng-template amsCellTemplate="name" let-row>
+              {{ row.nameAr }}
+              @if (row.isSystem) {
+                <ams-pill variant="archived">نظامي</ams-pill>
+              }
+            </ng-template>
+            <ng-template amsCellTemplate="status" let-row>
+              <ams-pill [variant]="activePill(row.isActive).variant">{{ activePill(row.isActive).label }}</ams-pill>
+            </ng-template>
+          </ams-table>
+        }
+      </ams-card>
+    }
+  </div>
+}
+
+<ams-drawer [open]="drawer.id() !== null" [title]="drawerTitle()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="drawer.close()">
+  @if (selected(); as c) {
+    @if (!editing()) {
+      <dl class="deflist" data-testid="category-detail">
+        <dt>الكود</dt>
+        <dd>{{ c.code }}</dd>
+        <dt>النوع</dt>
+        <dd>{{ enumLabel('categoryDirection', c.direction) }}</dd>
+        <dt>ينطبق على</dt>
+        <dd>{{ enumLabel('categoryAppliesTo', c.appliesTo) }}</dd>
+        <dt>البند الأب</dt>
+        <dd>{{ parentName(c.parentId) }}</dd>
+        <dt>الحالة</dt>
+        <dd>
+          <ams-pill [variant]="activePill(c.isActive).variant">{{ activePill(c.isActive).label }}</ams-pill>
+          @if (c.isSystem) {
+            <ams-pill variant="archived">نظامي — لا يُعطَّل</ams-pill>
+          }
+        </dd>
+      </dl>
+      @if (canManage()) {
+        <div class="doc-actions">
+          <ams-button variant="secondary" size="sm" (click)="startEdit(c)">تعديل</ams-button>
+          @if (!c.isSystem) {
+            <ams-button [variant]="c.isActive ? 'danger' : 'primary'" size="sm" [disabled]="busy()" (click)="toggleActive(c)">
+              {{ c.isActive ? 'تعطيل البند' : 'تفعيل البند' }}
+            </ams-button>
+          }
+        </div>
+      }
+    } @else {
+      <div class="formgrid">
+        <ams-field label="الاسم" [value]="editForm().nameAr" (valueChange)="setEditField('nameAr', $any($event) ?? '')" />
+        <ams-field label="ينطبق على" kind="select" [options]="appliesToOptions" [value]="editForm().appliesTo" (valueChange)="setEditField('appliesTo', $any($event))" />
+        <ams-field
+          label="البند الأب (اختياري)"
+          kind="select"
+          [optional]="true"
+          emptyLabel="بدون"
+          [options]="parentOptions(c.direction, c.id)"
+          [value]="editForm().parentId"
+          (valueChange)="setEditField('parentId', $any($event) ?? '')"
+        />
+      </div>
+      <div class="doc-actions">
+        <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save(c)">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="editing.set(false)">إلغاء</ams-button>
+      </div>
+    }
+    @if (error(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  } @else if (all.isLoading()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else {
+    <p class="note note--danger" data-testid="not-in-scope">غير موجود.</p>
+  }
+</ams-drawer>

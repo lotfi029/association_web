@@ -5,16 +5,16 @@ import { permissionGuard } from '@core/permissions/permission.guard';
 const placeholder = () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage);
 
 /**
- * W0 (web chain): the Finance route tree, one route per prototype v3.5 `fin` nav item. Every leaf is a
- * placeholder page until the session that builds it (docs/WEB-CHAIN-PLAN.md): W8 dashboard, funds, accounts,
- * categories, settings; W9 transactions, approvals; W10 sponsorships; W11 reconciliations, reports.
+ * W0 (web chain): the Finance route tree, one route per prototype v3.5 `fin` nav item. W8 built dashboard, funds,
+ * accounts, categories and settings; the rest stay placeholder pages until their session (docs/WEB-CHAIN-PLAN.md): W9
+ * transactions, approvals; W10 sponsorships; W11 reconciliations, reports.
  */
 export const FINANCE_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   {
     path: 'dashboard',
     canMatch: [permissionGuard(FinancePermissions.Dashboard.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./dashboard/finance-dashboard-page').then((m) => m.FinanceDashboardPage),
     data: { title: 'لوحة الحسابات' },
   },
   {
@@ -38,7 +38,7 @@ export const FINANCE_ROUTES: Routes = [
   {
     path: 'accounts',
     canMatch: [permissionGuard(FinancePermissions.Accounts.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./accounts/accounts-list').then((m) => m.AccountsListPage),
     data: { title: 'الخزائن والحسابات' },
   },
   {
@@ -56,19 +56,19 @@ export const FINANCE_ROUTES: Routes = [
   {
     path: 'funds',
     canMatch: [permissionGuard(FinancePermissions.Funds.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./funds/funds-list').then((m) => m.FundsListPage),
     data: { title: 'الصناديق' },
   },
   {
     path: 'categories',
     canMatch: [permissionGuard(FinancePermissions.Categories.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./categories/categories-list').then((m) => m.CategoriesListPage),
     data: { title: 'بنود الإيرادات والمصروفات' },
   },
   {
     path: 'settings',
     canMatch: [permissionGuard(SettingsPermissions.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
     data: { title: 'إعدادات الحسابات' },
   },
 ];

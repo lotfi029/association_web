@@ -1,0 +1,196 @@
+import { httpResource } from '@angular/common/http';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { formatDateOnly, formatInstantCairo } from '@core/date/date';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
+import { FinancePermissions } from '@core/permissions/permissions';
+import { AccountsApiService } from '@data/finance/accounts-api.service';
+import type { AccountDetail } from '@data/finance/models/account.model';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
+import { enumLabel } from '@util/enum-labels';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsPill } from '@ui/pill/pill';
+import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
+import { NOT_IN_SCOPE, activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+
+const TABS: readonly DrawerTab[] = [{ id: 'info', label: 'الحساب' }];
+
+interface EditForm {
+  nameAr: string;
+  fundId: string;
+  bankName: string;
+  bankBranch: string;
+  accountNumber: string;
+  iban: string;
+  custodianId: string | null;
+  custodianNameAr: string | null;
+  notes: string;
+}
+
+/**
+ * W8 (prototype v3.5 `facc` drawer) — one account: `GET /accounts/{id}` (`Finance.Accounts.View`); a 404 (another fund,
+ * `Finance.AccountNotFound`) reads «غير موجود أو خارج صناديقك», never a raw error. Edit (`…Manage`): name, bank fields,
+ * custodian, notes, and the fund while the account has no movements; the opening balance and date are create-only here —
+ * the `PUT` resends the loaded values (the server treats them as unchanged). «تعطيل الحساب» needs a zero balance
+ * (409 `Finance.AccountNotEmpty`, shown in Arabic).
+ */
+@Component({
+  selector: 'app-account-drawer',
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, FinanceEmployeePicker],
+  templateUrl: './account-drawer.html',
+  styleUrl: '../shared/finance.scss',
+})
+export class AccountDrawer {
+  private readonly api = inject(AccountsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly fundScope = inject(FundScopeStore);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly tabs = TABS;
+  protected readonly money = money;
+  protected readonly enumLabel = enumLabel;
+  protected readonly activePill = activePill;
+  protected readonly formatDateOnly = formatDateOnly;
+  protected readonly formatInstantCairo = formatInstantCairo;
+
+  readonly accountId = input<string | null>(null);
+  readonly closed = output<void>();
+  readonly changed = output<void>();
+
+  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Accounts.Manage));
+  protected readonly activeTabId = signal('info');
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly detail = httpResource<AccountDetail>(() => {
+    const id = this.accountId();
+    return id ? `/api/finance/accounts/${id}` : undefined;
+  });
+  protected readonly detailError = computed(() => {
+    const error = this.detail.error();
+    return error ? financeErrorMessage(error, this.errorDisplay) : null;
+  });
+  protected readonly title = computed(() => safeValue(this.detail)?.nameAr ?? (this.detail.error() ? NOT_IN_SCOPE : ''));
+
+  constructor() {
+    effect(() => {
+      this.accountId();
+      untracked(() => {
+        this.activeTabId.set('info');
+        this.error.set(null);
+        this.editing.set(false);
+      });
+    });
+  }
+
+  // ─── edit + status ────────────────────────────────────────────────────────────────────────
+  protected readonly editing = signal(false);
+  protected readonly form = signal<EditForm>({
+    nameAr: '',
+    fundId: '',
+    bankName: '',
+    bankBranch: '',
+    accountNumber: '',
+    iban: '',
+    custodianId: null,
+    custodianNameAr: null,
+    notes: '',
+  });
+  protected readonly fundOptions = computed<readonly FieldOption[]>(() => {
+    const d = safeValue(this.detail);
+    const options = this.fundScope
+      .funds()
+      .filter((f) => f.isActive)
+      .map((f) => ({ value: f.id, label: f.nameAr }));
+    if (d && !options.some((o) => o.value === d.fundId)) options.unshift({ value: d.fundId, label: d.fundNameAr });
+    return options;
+  });
+
+  protected startEdit(): void {
+    const d = safeValue(this.detail);
+    if (!d) return;
+    this.fundScope.ensureLoaded();
+    this.form.set({
+      nameAr: d.nameAr,
+      fundId: d.fundId,
+      bankName: d.bankName ?? '',
+      bankBranch: d.bankBranch ?? '',
+      accountNumber: d.accountNumber ?? '',
+      iban: d.iban ?? '',
+      custodianId: d.custodianEmployeeId,
+      custodianNameAr: d.custodianNameAr,
+      notes: d.notes ?? '',
+    });
+    this.error.set(null);
+    this.editing.set(true);
+  }
+
+  protected setField<K extends keyof EditForm>(key: K, value: EditForm[K]): void {
+    this.form.update((f) => ({ ...f, [key]: value }));
+  }
+
+  protected setCustodian(employee: { readonly id: string; readonly fullNameAr: string } | null): void {
+    this.form.update((f) => ({ ...f, custodianId: employee?.id ?? null, custodianNameAr: employee?.fullNameAr ?? null }));
+  }
+
+  protected async save(): Promise<void> {
+    const d = safeValue(this.detail);
+    const f = this.form();
+    if (!d) return;
+    const bank = d.type === 'Bank';
+    if (!f.nameAr.trim() || !f.fundId) {
+      this.error.set('الاسم والصندوق مطلوبان.');
+      return;
+    }
+    if (bank && (!f.bankName.trim() || !f.accountNumber.trim())) {
+      this.error.set('اسم البنك ورقم الحساب مطلوبان للحساب البنكي.');
+      return;
+    }
+    await this.run(async () => {
+      await firstValueFrom(
+        this.api.update(d.id, {
+          nameAr: f.nameAr.trim(),
+          fundId: f.fundId,
+          bankName: bank ? f.bankName.trim() : null,
+          bankBranch: bank ? f.bankBranch.trim() || null : null,
+          accountNumber: bank ? f.accountNumber.trim() : null,
+          iban: bank ? f.iban.trim() || null : null,
+          custodianEmployeeId: f.custodianId,
+          openingBalance: d.openingBalance,
+          openingDate: d.openingDate,
+          notes: f.notes.trim() || null,
+        }),
+      );
+      this.toast.show('حُفظ الحساب.', 'success');
+      this.editing.set(false);
+    });
+  }
+
+  protected async toggleActive(): Promise<void> {
+    const d = safeValue(this.detail);
+    if (!d) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.setActive(d.id, !d.isActive));
+      this.toast.show(d.isActive ? 'عُطّل الحساب.' : 'فُعّل الحساب.', 'success');
+    });
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await action();
+      this.detail.reload();
+      this.changed.emit();
+    } catch (error: unknown) {
+      this.error.set(financeErrorMessage(error, this.errorDisplay));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

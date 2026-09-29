@@ -3999,3 +3999,51 @@ Fixture `MUN8QKTB`. `Finance.RequireDifferentApprover` was `false`, set `true` f
 
 - Nothing for W9.
 
+## W10 — Finance 3, sponsorships (web chain; prototype `fspn` + the beneficiary and supplier tabs)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W10. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Built by a subagent in parallel (files in the
+checkpoints above); this commit adds the `ui/paged-table` cell-template fix and closes the session.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Client | `data/finance/sponsorships-api.service.ts` + `models/sponsorship.model.ts` (list, detail, create/edit Draft, activate, amend, suspend, resume, cancel, complete, record payment, beneficiary/sponsor lists, sponsor settings). |
+| List «الكفالات» | status, sponsor, beneficiary, `overdueOnly`; page metric tiles; server paging (`ams-paged-table`). |
+| Drawer | schedule with derived status and overdue flag, payments with allocations, totals expected/received/remaining/overdue, credit, grace and policy; actions by permission and state; record payment → a PendingApproval income linked to approvals / the register. |
+| Beneficiary tab | «الكفالات» in the beneficiary drawer (`/beneficiaries/{id}/sponsorships`), `Finance.Sponsorships.View` only. |
+| Supplier tabs | «الكفالات» + «إعدادات الكافل» (`graceDays`, `overpaymentPolicy`, `isDefault` → «الافتراضي العام» / «مخصص»), not on a vendor; settings need `…Manage`. |
+| Codes | `Sponsorship.Overpaid`, `HasCredit`, `HasPendingPayments`, `InvalidTransition` (+ `HasUnpaid`, `AccountFundMismatch`, `SponsorNotDonor`). |
+| `ui/paged-table` | W10 fix (found by W9): custom `amsCellTemplate`s given to `ams-paged-table` never reached the inner `ams-table` (a content query doesn't see templates re-projected through `<ng-content>`), so the status/overdue pills rendered as plain text. The wrapper now collects them (`contentChildren`) and passes them through `ams-table`'s new `forwardedTemplates` input. |
+
+### Proof — `e2e/cloud/w10.mjs` (72 steps, **0 failures**; re-run on the full tree with the fix)
+
+Fixture `MUN8SVT9`.
+1. **Accountant** creates monthly **SPN_000033** in the UI → activate (3 installments) → pays 1.5 periods **INC_000055** (PendingApproval, linked) → **FinanceManager** approves → schedule «مدفوع» / «مدفوع جزئيًا».
+2. Suspend from today (204, Suspended) and resume (204, Active).
+3. Overpay under Reject → 409 `Sponsorship.Overpaid` in Arabic; sponsor policy set to Credit in the UI → **INC_000056** approved → «رصيد دائن على الكفالة: 100.00».
+4. **KitchenAccountant** (FIN-FIX-1 C2 is in the API target): a sponsor with a General sponsorship → settings 404 `Sponsorship.NotFound` (never 403), the tab explains it; a General sponsorship by URL → «غير موجود أو خارج صناديقك».
+5. **Admin**: the beneficiary and supplier tabs list the sponsorship; a vendor has no «الكفالات» tab.
+- Latin-word check: none. Zero 403 / 5xx / GUIDs. Sweeps 390/768/1440 ✅ (390 screenshots looked at). HR regression.
+
+### Gates
+
+- As W9 (whole tree): lint, production build, 17 tests clean. Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Metric tiles sum the page shown** («في الصفحة المعروضة») — the list is paged and there is no totals endpoint.
+- **The list ignores the header fund:** `GET /sponsorships` takes no `fundId`; the API scopes it to the caller's funds.
+- **Payment account search** («ابحث عن حساب») for the same 50-row lookup limit as W9.
+- **Payment methods filtered by account type** (Cash: cash, wallet; Bank: transfer, cheque, card, wallet), mirroring `CheckPaymentMethod`.
+- **Payment link:** `/finance/approvals` with `Transactions.Approve`, else `/finance/transactions?open=<id>` with `…View`, else the number without a link.
+- **«إعدادات الكافل» only with `…Manage`** (the API's GET requires it).
+- **Complete** offers «التنازل عن المتبقي» (`waiveRemaining`).
+- **Client validation** (amount > 0, ≤ 2 dp, ≤ 100,000,000; Custom interval 1–366 + unit; end ≥ start) — the server's messages for these carry Latin enum names, so they never reach the screen.
+- **Schedule pills** per the prototype's `instStatus`: overdue beats partly paid; unpaid not yet due «قادم», due «مستحق».
+- **Payments approved through the API** as FinanceManager in the proof (the approvals UI is W9's, proved there).
+
+### Deferred to local
+
+- A totals-for-all-pages endpoint for the sponsorship list tiles (API; the tiles say what they sum).
+

@@ -60,6 +60,7 @@
       [version]="version()"
       (receive)="openReceipt($event)"
       (count)="openCount($event)"
+      (purchase)="openPurchase($event)"
       (issue)="openIssue($event)"
       (openDoc)="openDoc(store, $event)"
     />
@@ -97,4 +98,15 @@
   [canOperate]="adjustmentDrawer() ? canOperate(adjustmentDrawer()!.store) : false"
   (closed)="drawer.set(null)"
   (changed)="refresh()"
+/>
+<app-purchase-order-drawer
+  [open]="purchaseDrawer() !== null"
+  [poId]="purchaseDrawer()?.id ?? null"
+  [side]="side()"
+  [overview]="overview.value() ?? null"
+  [storeOptions]="purchaseDrawer() ? [{ id: purchaseDrawer()!.store.warehouseId, nameAr: purchaseDrawer()!.store.nameAr }] : []"
+  [initialStoreId]="purchaseDrawer()?.store?.warehouseId ?? null"
+  (closed)="drawer.set(null)"
+  (changed)="refresh()"
+  (created)="onPurchaseCreated($event)"
 />

@@ -17,6 +17,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import { StoreAdjustmentDrawer } from './drawers/store-adjustment-drawer';
 import { StoreIssueDrawer } from './drawers/store-issue-drawer';
 import { StoreReceiptDrawer } from './drawers/store-receipt-drawer';
@@ -25,7 +26,8 @@ import { StoreDocOpen, StoreSection, StoreSide } from './store-section';
 type Drawer =
   | { readonly kind: 'receipt'; readonly store: KitchenStoreOverviewItem; readonly id: string | null }
   | { readonly kind: 'issue'; readonly store: KitchenStoreOverviewItem; readonly request: OpenKitchenRequestItem | null; readonly id: string | null }
-  | { readonly kind: 'adjustment'; readonly store: KitchenStoreOverviewItem; readonly id: string | null };
+  | { readonly kind: 'adjustment'; readonly store: KitchenStoreOverviewItem; readonly id: string | null }
+  | { readonly kind: 'purchase'; readonly store: KitchenStoreOverviewItem; readonly id: string | null };
 
 const MODES: readonly KitchenStoreManagedFrom[] = ['Kitchen', 'Inventory', 'Both'];
 
@@ -40,7 +42,7 @@ const MODES: readonly KitchenStoreManagedFrom[] = ['Kitchen', 'Inventory', 'Both
  */
 @Component({
   selector: 'app-kitchen-store-page',
-  imports: [AmsButton, AmsCard, AmsField, AmsPill, StoreAdjustmentDrawer, StoreIssueDrawer, StoreReceiptDrawer, StoreSection],
+  imports: [AmsButton, AmsCard, AmsField, AmsPill, PurchaseOrderDrawer, StoreAdjustmentDrawer, StoreIssueDrawer, StoreReceiptDrawer, StoreSection],
   templateUrl: './kitchen-store-page.html',
   styleUrl: './kitchen-store-page.scss',
 })
@@ -107,6 +109,20 @@ export class KitchenStorePage {
 
   protected openReceipt(store: KitchenStoreOverviewItem): void {
     this.drawer.set({ kind: 'receipt', store, id: null });
+  }
+
+  protected openPurchase(store: KitchenStoreOverviewItem): void {
+    this.drawer.set({ kind: 'purchase', store, id: null });
+  }
+
+  protected readonly purchaseDrawer = computed(() => {
+    const d = this.drawer();
+    return d?.kind === 'purchase' ? d : null;
+  });
+
+  protected onPurchaseCreated(id: string): void {
+    const d = this.purchaseDrawer();
+    if (d) this.drawer.set({ ...d, id });
   }
 
   protected openCount(store: KitchenStoreOverviewItem): void {

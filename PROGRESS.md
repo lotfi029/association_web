@@ -3760,3 +3760,52 @@ Chain (fixture `MUN3U9Q7`, API): store **KPR-S-MUN3U9Q7** «KPROOF-مخزن ال
 ### Deferred to local
 
 - Nothing for W4.
+
+## W5 — KS-W2, meal sponsor, availability check, purchase orders (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W5 = `docs/KITCHEN-SEPARATION-PLAN.md` §3.2 W6–W9 (W10: the prototype is v3.5), with the
+SE-A2 / FIX-1 / FIX-3 / FIX-4 delta. Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W6** meal sponsor | Meals list: «الراعي» column, a sponsor filter (`?sponsorId=`), the sponsor picker on create; meal drawer: «الراعي» row and the picker on edit; production orders (column + drawer, overridable on an open order via `PUT /{id}/sponsor`), meal batches (column + drawer), meal distributions (line «الراعي»). All pickers are `ams-supplier-lookup-picker` over `/api/suppliers/lookup` (Kitchen roles hold no `Suppliers.View`). |
+| **W7** availability + request | `features/kitchen/production/request/meal-request-drawer.ts`: «إنتاج هذه الوجبة» (meal drawer) and «طلب إنتاج وجبة» (production page) — servings (whole), date, kitchen, sponsor (the meal's by default); «فحص توفر المكوّنات» → P6 table (المطلوب، في المطبخ، في الطريق، في مخزن المطبخ، العجز، في المخزن الرئيسي «للعلم») + banner by status; ONE action: «إنتاج مباشرة» / «إرسال طلب للمخزن» / «إنشاء أمر شراء بالنواقص» → `POST /api/kitchen/production-requests`, toast with the order, request and PO, then the order's drawer. |
+| **W8** purchase orders | `features/kitchen-store/purchase-orders-page.ts` mounted at `/inventory/purchase-orders` (kind All) and `/kitchen/purchase-orders` (the header kitchen): number, store, kitchen, supplier, source (يدوي / فحص وجبة / خطة إنتاج), received / ordered, date, status; status filter; «أمر شراء يدوي». Drawer (`drawers/purchase-order-drawer.ts`, also opened from the store dashboard's new «أمر شراء»): header edit with the catalogue's preferred suppliers first (when the caller may read the catalogue), lines add/remove, «إرسال للمورد», «استلام في المخزن» with «استلام الآن» per line (one confirmed receipt with `purchaseOrderId`), «إغلاق بما استُلم» (FIX-1 → «أُغلق بالمستلم»), «إلغاء» with a reason, «طباعة التقرير» (A4 via `ams-print-page`). Estimates shown only when non-null. `openPo` badge on both «أوامر الشراء» items. |
+| **W9** production orders | «بانتظار الشراء» status and metric, «أمر الشراء» and «الراعي» columns; the drawer for AwaitingPurchase shows the PO link, the live availability (P6) and «إرسال طلب للمخزن» (P14 `request-materials`), enabled when nothing is missing. |
+| Delta | split release shown in every toast (request **and** PO); `ClosedShort` = «أُغلق بالمستلم» + «إغلاق بما استُلم»; the codes (`PurchaseOrder.*`, `Receipt.PurchaseOrderMismatch`, `Production.NotAwaitingPurchase`, `Production.MaterialsStillMissing`, `Meal.SponsorNotFound`) through `ErrorDisplay`. |
+
+### Proof — `e2e/cloud/w5.mjs` (59 steps, **0 failures**)
+
+Chain (fixture `MUN4LTNM`, API): the store holds rice 100 and salt 20 (no oil); the kitchen holds salt 5.
+
+1. **KitchenManager** creates «KPROOF-وجبة W5 برعاية …» with «الراعي» = the fixture donor (201; the list shows it), ingredients rice 1 + oil 1 per 10.
+2. «إنتاج هذه الوجبة» × 10: check → PurchaseNeeded («بعض المكوّنات ناقصة…», oil missing 1), the sponsor defaulted to the meal's; «إنشاء أمر شراء بالنواقص» → **KPO_000109** «بانتظار الشراء» from plan **KPL_000068**, **PO_000024** (oil) **and** request **KMR_000106** (rice — the split), sponsor copied; the drawer shows the PO, the sponsor and the availability, «إرسال طلب للمخزن» disabled.
+3. «طلب إنتاج وجبة»: «إنتاج مباشرة» → **KPO_000110** Ready (no request); «إرسال طلب للمخزن» → **KPO_000111** AwaitingMaterials + **KMR_000107**.
+4. PO_000024: supplier set, «إرسال للمورد» 204, print view (header shown, shell hidden), «استلام في المخزن» → **RCV_000161**, PO Received → the order got the automatic TopUp **KMR_000108** and «بانتظار المواد» by itself (SE-A2 F3).
+5. Manual PO **PO_000025**: rice 5, send, receive 2 → PartiallyReceived → «إغلاق بما استُلم» → ClosedShort «أُغلق بالمستلم»; the list row «يدوي · 2 / 5»; the `kpos` badge = the API's open POs.
+6. Manual fallback: **KPO_000112** «بانتظار الشراء», oil then received by another receipt → «إرسال طلب للمخزن» → 200, **KMR_000110**, «بانتظار المواد».
+7. KPO_000109's requests issued from the store (UI, W4) and received → Ready → produce → the meal batch drawer shows «الراعي» = the donor.
+8. **Storekeeper** (mode Kitchen): PO_000025 reads in `/inventory/purchase-orders` with no write action. **Cook**: the order reads with no cost.
+- Latin-word check on meals, the request drawer, production, the PO drawer and list, the batch drawer, Inventory POs: none. Zero 403, zero 5xx, zero visible GUIDs. HR regression.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: meals list, the request drawer, production list, the order drawer, the PO drawer and both PO lists ✅; the 390 screenshots and the print render looked at.
+- Contract inventory: used 306 (+ purchase orders ×10, availability, production-requests, request-materials, sponsor), to build 96.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Receiving in the PO drawer.** The plan says «استلام» opens the receipt form; prototype v3.5 (the W10 UI target) receives inside the PO drawer with «استلام الآن» per line and one confirmed receipt — built as the prototype.
+- **The automatic top-up is the server's.** A fully received release PO moves its orders on by itself (SE-A2 F3), so «إرسال طلب للمخزن» is the manual path for an order whose store is covered otherwise; the proof shows both.
+- **No `awaitPurchase` nav badge.** Prototype v3.5's nav has none (the W0 nav proof pins it to the prototype); the count is the production page's fourth metric «بانتظار الشراء» instead.
+- **No «طلب سريع» tag.** The plan list DTO carries no plan kind (`ProductionPlanSummary` has none), so a QuickRequest plan can't be told apart; recorded here, no API change.
+- **PO drawer's write flags** come from the unfiltered kitchen-store overview (a PO opened by `?open=` may belong to any kitchen in scope).
+- **Sponsor filter** lists the sponsors present in the loaded meals (the API has no "no sponsor" filter).
+
+### Deferred to local
+
+- Nothing for W5.

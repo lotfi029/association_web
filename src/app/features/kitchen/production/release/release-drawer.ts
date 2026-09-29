@@ -229,11 +229,12 @@ export class ReleaseDrawer {
     try {
       const result = await firstValueFrom(this.api.release(plan.id));
       const count = result.orderIds.length;
-      const tail = result.materialRequestNumber
-        ? ` — طلب المواد ${result.materialRequestNumber} أُرسل للمخزن`
-        : result.purchaseOrderId
-          ? ' — ونواقص بأمر شراء'
-          : ' — لا عجز، الأوامر «جاهز للإنتاج»';
+      // W5 (split release, SE-A2): a release can raise both a request (what the store holds) and a PO (the rest).
+      const parts = [
+        result.materialRequestNumber ? `طلب المواد ${result.materialRequestNumber} أُرسل للمخزن` : '',
+        result.purchaseOrderId ? 'والنواقص بأمر شراء' : '',
+      ].filter(Boolean);
+      const tail = parts.length ? ` — ${parts.join('، ')}` : ' — لا عجز، الأوامر «جاهز للإنتاج»';
       this.toast.show(`أُنشئ ${count} أمر إنتاج من ${plan.number}${tail}.`, 'success');
       this.released.emit();
       void this.load(this.kitchenId());

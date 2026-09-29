@@ -12,6 +12,8 @@
     <dl class="deflist">
       <dt>المطبخ</dt>
       <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
+      <dt>الراعي</dt>
+      <dd>{{ d.sponsorNameAr || '—' }}</dd>
       <dt>أُنتِجت في</dt>
       <dd>{{ formatInstantCairo(d.producedAtUtc) }}</dd>
       <dt>صالحة حتى</dt>

@@ -17,13 +17,16 @@
   @if (denied(); as msg) {
     <p class="banner banner--info" data-testid="store-readonly">{{ msg }}</p>
   }
-  @if (canReceive() || canCount()) {
+  @if (canReceive() || canCount() || canPurchase()) {
     <div class="actions">
       @if (canReceive()) {
         <ams-button variant="primary" (click)="receive.emit(store())">استلام في المخزن</ams-button>
       }
       @if (canCount()) {
         <ams-button variant="secondary" (click)="count.emit(store())">تسوية جرد</ams-button>
+      }
+      @if (canPurchase()) {
+        <ams-button variant="secondary" (click)="purchase.emit(store())">أمر شراء</ams-button>
       }
     </div>
   }

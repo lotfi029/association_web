@@ -6,6 +6,8 @@
       <dl class="deflist">
         <dt>الكود</dt>
         <dd>{{ d.code }}</dd>
+        <dt>الراعي</dt>
+        <dd>{{ d.sponsorNameAr || '—' }}</dd>
         <dt>عدد الحصص</dt>
         <dd>{{ d.yieldServings }}</dd>
         <dt>صلاحية العرض</dt>
@@ -14,6 +16,9 @@
         <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
       </dl>
       <div class="form-actions">
+        @if (d.isActive && d.ingredients.length > 0 && permissions.has(KitchenPermissions.Production.Create)) {
+          <ams-button variant="primary" size="sm" (click)="produceOpen.set(true)">إنتاج هذه الوجبة</ams-button>
+        }
         @if (permissions.has(KitchenPermissions.Meals.Update)) {
           <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
         }
@@ -41,6 +46,14 @@
           [minValue]="1"
           [value]="infoForm().shelfLifeHours"
           (valueChange)="updateInfoField('shelfLifeHours', $any($event))"
+        />
+        <ams-supplier-lookup-picker
+          label="الراعي (اختياري)"
+          hint="المتبرع أو المورد الذي يرعى هذه الوجبة"
+          [search]="searchSuppliers"
+          [selectedLabel]="infoSponsorLabel()"
+          [value]="infoForm().sponsorSupplierId"
+          (valueChange)="updateInfoField('sponsorSupplierId', $event)"
         />
       </div>
       @if (infoError(); as msg) {
@@ -138,3 +151,5 @@
     }
   }
 </ams-drawer>
+
+<app-meal-request-drawer [open]="produceOpen()" [mealId]="mealId()" (closed)="produceOpen.set(false)" />

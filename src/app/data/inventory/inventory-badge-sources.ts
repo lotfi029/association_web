@@ -1,11 +1,13 @@
 import { inject } from '@angular/core';
 import { map } from 'rxjs';
-import { InventoryPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 import { AdjustmentsApiService } from './adjustments-api.service';
 import { DistributionsApiService } from './distributions-api.service';
 import { KitchenReturnReceiptsApiService } from './kitchen-return-receipts-api.service';
 import { KitchenRequestsApiService } from './kitchen-requests-api.service';
+import { OPEN_PURCHASE_ORDER_STATUSES } from './models/purchase-order.model';
+import { PurchaseOrdersApiService } from './purchase-orders-api.service';
 import { ReceiptsApiService } from './receipts-api.service';
 import { TransfersApiService } from './transfers-api.service';
 
@@ -17,6 +19,7 @@ import { TransfersApiService } from './transfers-api.service';
  * (`OpenKitchenRequestPage.totalCount`), so that one alone uses `pageSize: 1`. */
 export function inventoryBadgeSources(): readonly NavBadgeSource[] {
   const receiptsApi = inject(ReceiptsApiService);
+  const purchaseOrdersApi = inject(PurchaseOrdersApiService);
   const distributionsApi = inject(DistributionsApiService);
   const transfersApi = inject(TransfersApiService);
   const adjustmentsApi = inject(AdjustmentsApiService);
@@ -45,6 +48,14 @@ export function inventoryBadgeSources(): readonly NavBadgeSource[] {
       key: 'openReq',
       permission: InventoryPermissions.KitchenIssues.View,
       load: () => kitchenRequestsApi.list({ pageSize: 1 }).pipe(map((page) => page.totalCount)),
+    },
+    // W5 (KS-W2 W8): open purchase orders (Draft / Sent / PartiallyReceived) in the caller's scope, on «أوامر الشراء» in
+    // both modules — the list page's own read (`kind=All`), `PurchaseOrders.View` OR `Kitchen.Store.View`.
+    {
+      key: 'openPo',
+      permission: [InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Store.View],
+      load: () =>
+        purchaseOrdersApi.list({ kind: 'All' }).pipe(map((rows) => rows.filter((r) => OPEN_PURCHASE_ORDER_STATUSES.includes(r.status)).length)),
     },
   ];
 }

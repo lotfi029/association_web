@@ -65,6 +65,8 @@ export class StoreSection {
   readonly version = input(0);
   readonly receive = output<KitchenStoreOverviewItem>();
   readonly count = output<KitchenStoreOverviewItem>();
+  /** W5: «أمر شراء» — a manual PO for this store. */
+  readonly purchase = output<KitchenStoreOverviewItem>();
   readonly issue = output<{ readonly store: KitchenStoreOverviewItem; readonly request: OpenKitchenRequestItem }>();
   readonly openDoc = output<StoreDocOpen>();
 
@@ -76,7 +78,8 @@ export class StoreSection {
   protected readonly canReceive = computed(() => this.can(InventoryPermissions.Receipts.Create));
   protected readonly canCount = computed(() => this.can(InventoryPermissions.Adjustments.Create));
   protected readonly canIssue = computed(() => this.can(InventoryPermissions.KitchenIssues.Create));
-  protected readonly canAny = computed(() => this.canReceive() || this.canCount() || this.canIssue());
+  protected readonly canPurchase = computed(() => this.can(InventoryPermissions.PurchaseOrders.Manage));
+  protected readonly canAny = computed(() => this.canReceive() || this.canCount() || this.canIssue() || this.canPurchase());
 
   /** prototype `storeDenied`: why this side can't operate the store. */
   protected readonly denied = computed(() => {

@@ -8,7 +8,8 @@ import { Observable } from 'rxjs';
  * length of a filtered, unpaged list; never a raw row array the service re-counts itself). */
 export interface NavBadgeSource {
   readonly key: string;
-  readonly permission: string;
+  /** One permission, or several (any of — W5: `openPo` reads with `Inventory.PurchaseOrders.View` OR `Kitchen.Store.View`). */
+  readonly permission: string | readonly string[];
   load(): Observable<number>;
 }
 

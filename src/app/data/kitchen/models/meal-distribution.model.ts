@@ -25,6 +25,8 @@ export interface MealDistributionLineDetail {
   readonly mealId: string;
   readonly qty: number;
   readonly beneficiaryId: string | null;
+  /** KS-A2 (P2): the sponsor(s) of the batches this line was allocated from. */
+  readonly sponsorNameAr?: string | null;
 }
 
 export interface MealDistributionDetail extends MealDistributionSummary {

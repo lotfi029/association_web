@@ -5,13 +5,14 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
-import { formatDateOnly } from '@core/date/date';
+import { formatDateOnly, todayCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
 import { ProductionOrdersApiService } from '@data/kitchen/production-orders-api.service';
 import type { ProductionOrderDetail, ProductionOrderLineDetail } from '@data/kitchen/models/production-order.model';
 import { OPEN_ORDER_STATUSES } from '@data/kitchen/models/production-order.model';
 import type { KitchenDeliverySummary } from '@data/kitchen/models/kitchen-delivery.model';
 import type { MaterialRequestDetail } from '@data/kitchen/models/material-request.model';
+import type { MealAvailability } from '@data/kitchen/models/meal-availability.model';
 import { errorCode } from '@core/errors/api-error';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -21,6 +22,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { quantityError, quantityRules } from '@util/quantity';
 
 /** M7 — the production-order drawer (K7). Planned vs actual quantity per line, a cost panel once Produced
@@ -34,7 +36,7 @@ import { quantityError, quantityRules } from '@util/quantity';
  * link and «انتقلت إلى الوجبات الجاهزة». A null `totalCost` (no `Kitchen.Costing.View`) hides the cost row. */
 @Component({
   selector: 'app-production-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow, AmsSupplierLookupPicker],
   templateUrl: './production-drawer.html',
   styleUrl: './production-drawer.scss',
 })
@@ -124,6 +126,75 @@ export class ProductionDrawer {
       this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {
       this.reRequesting.set(false);
+    }
+  }
+
+  // ─── W5 (KS-W2 W9): AwaitingPurchase — live availability, «إرسال طلب للمخزن» ─────────────────────────
+  /** P6 for this order (meal × servings in its kitchen, today), only while it waits on a purchase. */
+  protected readonly availability = httpResource<MealAvailability>(() => {
+    const d = this.detail.value();
+    if (!d || d.status !== 'AwaitingPurchase' || !this.permissions.has(KitchenPermissions.Meals.View)) return undefined;
+    return { url: `/api/kitchen/meals/${d.mealId}/availability`, params: { kitchenId: d.kitchenId, servings: d.servings, date: todayCairo() } };
+  });
+  protected readonly nothingMissing = computed(() => {
+    const a = this.availability.value();
+    return !!a && a.lines.every((l) => l.missing <= 0);
+  });
+  protected readonly requestingMaterials = signal(false);
+
+  protected async requestMaterials(): Promise<void> {
+    const d = this.detail.value();
+    if (!d) return;
+    this.requestingMaterials.set(true);
+    this.actionError.set(null);
+    try {
+      const result = await firstValueFrom(this.api.requestMaterials(d.id));
+      this.toast.show(
+        result.materialRequestNumber ? `أُرسل طلب المواد ${result.materialRequestNumber} للمخزن.` : 'المواد في المطبخ — الأمر «جاهز للإنتاج».',
+        'success',
+      );
+      this.detail.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.availability.reload();
+    } finally {
+      this.requestingMaterials.set(false);
+    }
+  }
+
+  protected openPurchaseOrder(id: string): void {
+    void this.router.navigate(['/kitchen/purchase-orders'], { queryParams: { open: id } });
+  }
+
+  // ─── W5 (KS-W2 W6): sponsor, overridable on an open order ───────────────────────────────────
+  protected readonly editingSponsor = signal(false);
+  protected readonly sponsorDraft = signal<string | null>(null);
+  protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
+  protected readonly sponsorDraftLabel = computed(() => {
+    const id = this.sponsorDraft();
+    if (!id) return null;
+    const d = this.detail.value();
+    return id === d?.sponsorSupplierId ? (d.sponsorNameAr ?? null) : (this.referenceStore.suppliers().get(id)?.nameAr ?? null);
+  });
+
+  protected startEditSponsor(): void {
+    this.sponsorDraft.set(this.detail.value()?.sponsorSupplierId ?? null);
+    this.editingSponsor.set(true);
+  }
+
+  protected async saveSponsor(): Promise<void> {
+    const d = this.detail.value();
+    if (!d) return;
+    this.actionError.set(null);
+    try {
+      await firstValueFrom(this.api.setSponsor(d.id, this.sponsorDraft()));
+      this.toast.show('حُفظ راعي الأمر.', 'success');
+      this.editingSponsor.set(false);
+      this.detail.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     }
   }
 

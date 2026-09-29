@@ -1,0 +1,78 @@
+<ams-drawer [open]="open()" [title]="mealId() ? 'إنتاج هذه الوجبة' : 'طلب إنتاج وجبة'" [tabs]="[]" (closed)="closed.emit()">
+  <div class="formgrid">
+    @if (!mealId()) {
+      <ams-field label="الوجبة" kind="select" [options]="mealOptions()" [value]="chosenMealId()" (valueChange)="change(() => chosenMealId.set($any($event) ?? ''))" />
+    } @else {
+      <div class="fixed">
+        <span class="fixed__label">الوجبة</span>
+        <b>{{ meal()?.nameAr ?? '—' }}</b>
+      </div>
+    }
+    <ams-field
+      label="عدد الحصص"
+      kind="number"
+      [step]="1"
+      [minValue]="1"
+      hint="حصص كاملة؛ الكميات = الدفعات × الوصفة."
+      [value]="servings()"
+      (valueChange)="change(() => servings.set($any($event)))"
+    />
+    <ams-field label="تاريخ الإنتاج" kind="date" [value]="date()" (valueChange)="change(() => date.set($any($event)))" />
+    <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="change(() => kitchenId.set($any($event) ?? ''))" />
+    <ams-supplier-lookup-picker
+      label="الراعي"
+      hint="افتراضيًا راعي الوجبة، ويمكن تغييره لهذا الأمر."
+      [search]="searchSuppliers"
+      [selectedLabel]="sponsorLabel()"
+      [value]="sponsorId()"
+      (valueChange)="setSponsor($event)"
+    />
+  </div>
+  <div class="doc-actions">
+    <ams-button [variant]="result() ? 'secondary' : 'primary'" [disabled]="checking()" (click)="check()">فحص توفر المكوّنات</ams-button>
+  </div>
+
+  @if (result(); as r) {
+    <h3 class="sechead">نتيجة الفحص — {{ r.servings }} حصة</h3>
+    <p class="banner" [class.banner--ok]="r.status === 'Ready'" [class.banner--warn]="r.status === 'RequestNeeded'" [class.banner--danger]="r.status === 'PurchaseNeeded'">
+      {{ enumLabel('mealAvailabilityStatus', r.status) }}
+      @if (!r.kitchenHasStore) {
+        لا يوجد مخزن لهذا المطبخ — تُطلب المواد من المخازن الرئيسية.
+      }
+    </p>
+    <div class="table-wrap">
+      <table class="lines">
+        <thead>
+          <tr>
+            <th>المكوّن</th>
+            <th class="num">المطلوب</th>
+            <th class="num">في المطبخ</th>
+            <th class="num">في الطريق</th>
+            <th class="num">في مخزن المطبخ</th>
+            <th class="num">العجز</th>
+            <th class="num">في المخزن الرئيسي «للعلم»</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of r.lines; track l.productId) {
+            <tr>
+              <td>{{ l.productNameAr }}</td>
+              <td class="num">{{ number(l.required) }}</td>
+              <td class="num">{{ number(l.inKitchen) }}</td>
+              <td class="num">{{ number(l.inTransit) }}</td>
+              <td class="num">{{ number(l.inKitchenStore) }}</td>
+              <td class="num" [class.warn]="l.missing > 0">{{ number(l.missing) }}</td>
+              <td class="num muted">{{ number(l.inMainInventory) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="doc-actions">
+      <ams-button variant="primary" [disabled]="creating()" (click)="submit()">{{ actionLabel[r.status] }}</ams-button>
+    </div>
+  }
+  @if (error(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-drawer>

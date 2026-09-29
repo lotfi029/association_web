@@ -42,7 +42,75 @@
         <dt>المصدر</dt>
         <dd>أمر يدوي</dd>
       }
+      @if (d.purchaseOrderNumber) {
+        <dt>أمر الشراء</dt>
+        <dd>
+          @if (d.purchaseOrderId && permissions.has(KitchenPermissions.Store.View)) {
+            <button type="button" class="linklike" (click)="openPurchaseOrder(d.purchaseOrderId)">{{ d.purchaseOrderNumber }}</button>
+          } @else {
+            {{ d.purchaseOrderNumber }}
+          }
+        </dd>
+      }
+      <dt>الراعي</dt>
+      <dd>
+        @if (!editingSponsor()) {
+          {{ d.sponsorNameAr ?? 'بدون راعٍ' }}
+          @if (isOpen() && permissions.has(KitchenPermissions.Production.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
+            <button type="button" class="linklike" (click)="startEditSponsor()">تغيير</button>
+          }
+        } @else {
+          <ams-supplier-lookup-picker
+            [search]="searchSuppliers"
+            [selectedLabel]="sponsorDraftLabel()"
+            [value]="sponsorDraft()"
+            (valueChange)="sponsorDraft.set($event)"
+          />
+          <ams-button variant="primary" size="sm" (click)="saveSponsor()">حفظ</ams-button>
+          <ams-button variant="ghost" size="sm" (click)="editingSponsor.set(false)">إلغاء</ams-button>
+        }
+      </dd>
     </dl>
+
+    @if (d.status === 'AwaitingPurchase') {
+      <p class="note note--warn">
+        بانتظار الشراء: بعض المكوّنات ناقصة في مخزن المطبخ وصدر بها {{ d.purchaseOrderNumber ?? 'أمر شراء' }}. متى استُلم الشراء في المخزن أرسل
+        طلب المواد.
+      </p>
+      @if (availability.value(); as a) {
+        <table class="lines availability">
+          <thead>
+            <tr>
+              <th>المكوّن</th>
+              <th class="num">المطلوب</th>
+              <th class="num">في المطبخ</th>
+              <th class="num">في الطريق</th>
+              <th class="num">في مخزن المطبخ</th>
+              <th class="num">العجز</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of a.lines; track l.productId) {
+              <tr>
+                <td>{{ l.productNameAr }}</td>
+                <td class="num">{{ number(l.required) }}</td>
+                <td class="num">{{ number(l.inKitchen) }}</td>
+                <td class="num">{{ number(l.inTransit) }}</td>
+                <td class="num">{{ number(l.inKitchenStore) }}</td>
+                <td class="num" [class.warn]="l.missing > 0">{{ number(l.missing) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      @if (permissions.has(KitchenPermissions.Production.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
+        <span [title]="nothingMissing() ? '' : 'ما زالت مكوّنات ناقصة — يُتاح عند استلام الشراء'">
+          <ams-button variant="primary" size="sm" [disabled]="!nothingMissing() || requestingMaterials()" (click)="requestMaterials()">
+            إرسال طلب للمخزن
+          </ams-button>
+        </span>
+      }
+    }
 
     @if (d.status === 'AwaitingMaterials') {
       <p class="note note--warn">

@@ -64,4 +64,6 @@ export interface CreateProductionOrderCommand {
   readonly kitchenId: string;
   readonly mealId: string;
   readonly servings: number;
+  /** KS-A2 (P2): defaults to the meal's sponsor server-side when omitted. */
+  readonly sponsorSupplierId?: string | null;
 }

@@ -51,4 +51,15 @@ export class ProductionOrdersApiService {
   cancel(id: string) {
     return this.http.put<void>(`/api/production-orders/${id}/cancel`, {});
   }
+
+  /** KS-A2 (P2): an open order's sponsor (null clears it). `Kitchen.Production.Create`. */
+  setSponsor(id: string, sponsorSupplierId: string | null) {
+    return this.http.put<void>(`/api/production-orders/${id}/sponsor`, { sponsorSupplierId });
+  }
+
+  /** KS-A2 (P14): AwaitingPurchase only — request the materials once the purchase is in (409
+   * `Production.MaterialsStillMissing` / `Production.NotAwaitingPurchase` otherwise). `Kitchen.Production.Create`. */
+  requestMaterials(id: string) {
+    return this.http.post<ReleasePlanResult>(`/api/production-orders/${id}/request-materials`, {});
+  }
 }

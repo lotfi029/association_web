@@ -13,6 +13,7 @@ import type { ProductionPlanDetail } from '@data/kitchen/models/production-plan.
 import { KitchenPlanIndex } from '@data/kitchen/kitchen-plan-index';
 import { AmsMetric } from '@ui/metric/metric';
 import { ReleaseDrawer } from '../release/release-drawer';
+import { MealRequestDrawer } from '../request/meal-request-drawer';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
@@ -32,6 +33,8 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'servings', label: 'الحصص المطلوبة', numeric: true },
   { key: 'plan', label: 'الخطة' },
   { key: 'request', label: 'طلب المواد' },
+  { key: 'purchase', label: 'أمر الشراء' },
+  { key: 'sponsor', label: 'الراعي' },
   { key: 'productionDate', label: 'تاريخ الإنتاج' },
   { key: 'status', label: 'الحالة' },
 ];
@@ -53,7 +56,7 @@ interface CreateFormModel {
  * detail read per row would be an N+1 the list doesn't need). */
 @Component({
   selector: 'app-production-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsTable, ProductionDrawer, ReleaseDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsTable, MealRequestDrawer, ProductionDrawer, ReleaseDrawer],
   templateUrl: './production-list.html',
   styleUrl: './production-list.scss',
 })
@@ -92,6 +95,7 @@ export class ProductionListPage {
       awaiting: rows.filter((o) => o.status === 'AwaitingMaterials').length,
       ready: rows.filter((o) => o.status === 'Ready' || o.status === 'Draft').length,
       rejected: rows.filter((o) => o.status === 'MaterialsRejected').length,
+      purchase: rows.filter((o) => o.status === 'AwaitingPurchase').length,
     };
   });
 
@@ -115,6 +119,8 @@ export class ProductionListPage {
 
   // ─── W3 (KW-W W3): «من خطة إنتاج» ───────────────────────────────────────────────────────────
   protected readonly releaseOpen = signal(false);
+  /** W5 (KS-W2 W7): «طلب إنتاج وجبة». */
+  protected readonly mealRequestOpen = signal(false);
 
   constructor() {
     effect(() => {
@@ -154,6 +160,10 @@ export class ProductionListPage {
         return row.materialRequestNumber
           ? `${row.materialRequestNumber} · ${docStatusPill(this.requestStatus().get(row.materialRequestId ?? '') ?? '').label}`
           : '—';
+      case 'purchase':
+        return row.purchaseOrderNumber ?? '—';
+      case 'sponsor':
+        return row.sponsorNameAr ?? '—';
       case 'meal':
         return this.referenceStore.meals().get(row.mealId)?.nameAr ?? '—';
       case 'servings':

@@ -17,6 +17,8 @@ export interface StockReceiptSummary {
   readonly status: ReceiptStatus;
   readonly receivedByEmployeeId: string;
   readonly notes: string | null;
+  /** KS-A2 (P9): the purchase order this receipt receives against. */
+  readonly purchaseOrderId?: string | null;
 }
 
 export interface StockReceiptItemDetail {
@@ -43,6 +45,9 @@ export interface CreateStockReceiptCommand {
   readonly receiptDate: string;
   readonly referenceNumber?: string | null;
   readonly notes?: string | null;
+  /** KS-A2 (P9): receive against a Sent / PartiallyReceived purchase order of the same store
+   * (400 `Receipt.PurchaseOrderMismatch` otherwise — also when the PO is no longer open). */
+  readonly purchaseOrderId?: string | null;
 }
 
 export type UpdateReceiptHeaderRequest = CreateStockReceiptCommand;

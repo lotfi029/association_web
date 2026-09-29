@@ -111,6 +111,19 @@ export const routes: Routes = [
         loadComponent: () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
         data: { context: 'kitchen' },
       },
+      // W5 (KS-W2 W8): purchase orders, the same page in both modules.
+      {
+        path: 'inventory/purchase-orders',
+        canMatch: [permissionGuard([InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Store.View])],
+        loadComponent: () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+        data: { context: 'inventory' },
+      },
+      {
+        path: 'kitchen/purchase-orders',
+        canMatch: [permissionGuard(KitchenPermissions.Store.View)],
+        loadComponent: () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+        data: { context: 'kitchen' },
+      },
       {
         path: 'kitchen/staff',
         canMatch: [permissionGuard(KitchenPermissions.Kitchens.View)],

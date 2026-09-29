@@ -32,6 +32,14 @@
         [value]="createForm().shelfLifeHours"
         (valueChange)="updateCreateField('shelfLifeHours', $any($event))"
       />
+      <ams-supplier-lookup-picker
+        label="الراعي (اختياري)"
+        hint="المتبرع أو المورد الذي يرعى هذه الوجبة"
+        [search]="searchSuppliers"
+        [selectedLabel]="createSponsorLabel()"
+        [value]="createForm().sponsorSupplierId"
+        (valueChange)="updateCreateField('sponsorSupplierId', $event)"
+      />
     </div>
     @if (createError(); as msg) {
       <p class="inline-error">{{ msg }}</p>
@@ -44,14 +52,17 @@
 }
 
 <ams-card [flush]="true">
-  <label class="checkbox-row toolbar-check">
-    <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
-    عرض غير النشط أيضًا
-  </label>
+  <div class="toolbar">
+    <ams-field label="الراعي" kind="select" [options]="sponsorOptions()" [value]="sponsorFilter()" (valueChange)="sponsorFilter.set($any($event) ?? '')" />
+    <label class="checkbox-row toolbar-check">
+      <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+      عرض غير النشط أيضًا
+    </label>
+  </div>
   @if (meals.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (items().length === 0) {
-    <ams-empty message="لا توجد وجبات." />
+    <ams-empty [message]="sponsorFilter() ? 'لا توجد وجبات لهذا الراعي.' : 'لا توجد وجبات.'" />
   } @else {
     <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="isActive" let-row>

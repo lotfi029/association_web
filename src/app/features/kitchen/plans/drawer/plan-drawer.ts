@@ -383,11 +383,12 @@ export class PlanDrawer {
     this.generateError.set(null);
     try {
       const result = await firstValueFrom(this.api.release(id));
-      const tail = result.materialRequestNumber
-        ? ` — طلب المواد ${result.materialRequestNumber} أُرسل للمخزن`
-        : result.purchaseOrderId
-          ? ' — ونواقص بأمر شراء'
-          : ' — لا عجز، الأوامر «جاهز للإنتاج»';
+      // W5 (split release, SE-A2): a release can raise both a request (what the store holds) and a PO (the rest).
+      const parts = [
+        result.materialRequestNumber ? `طلب المواد ${result.materialRequestNumber} أُرسل للمخزن` : '',
+        result.purchaseOrderId ? 'والنواقص بأمر شراء' : '',
+      ].filter(Boolean);
+      const tail = parts.length ? ` — ${parts.join('، ')}` : ' — لا عجز، الأوامر «جاهز للإنتاج»';
       this.toast.show(`أُنشئ ${result.orderIds.length} أمر إنتاج${tail}.`, 'success');
       this.outputsFor = null;
       this.detail.reload();

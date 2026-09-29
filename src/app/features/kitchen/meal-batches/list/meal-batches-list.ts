@@ -15,6 +15,7 @@ import { MealBatchDrawer } from '../drawer/meal-batch-drawer';
 const COLUMNS: readonly TableColumn[] = [
   { key: 'meal', label: 'الوجبة' },
   { key: 'kitchen', label: 'المطبخ' },
+  { key: 'sponsor', label: 'الراعي' },
   { key: 'remaining', label: 'المتبقي' },
   { key: 'unitCost', label: 'تكلفة الحصة' },
   { key: 'useBy', label: 'صالحة حتى' },
@@ -93,6 +94,8 @@ export class MealBatchesListPage {
         return this.referenceStore.meals().get(row.mealId)?.nameAr ?? '—';
       case 'kitchen':
         return this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—';
+      case 'sponsor':
+        return row.sponsorNameAr || '—';
       case 'remaining':
         return `${number(row.remainingQty)} / ${number(row.producedQty)}`;
       case 'unitCost':

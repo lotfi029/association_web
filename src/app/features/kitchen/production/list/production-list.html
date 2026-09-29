@@ -11,6 +11,7 @@
       <ams-button variant="primary" (click)="releaseOpen.set(true)">من خطة إنتاج</ams-button>
     }
     @if (permissions.has(KitchenPermissions.Production.Create)) {
+      <ams-button variant="secondary" (click)="mealRequestOpen.set(true)">طلب إنتاج وجبة</ams-button>
       <ams-button variant="secondary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
         {{ showCreateForm() ? 'إغلاق' : 'أمر يدوي' }}
       </ams-button>
@@ -22,6 +23,7 @@
   <ams-metric label="بانتظار المواد" [value]="metrics().awaiting" detail="طلب مواد مفتوح" />
   <ams-metric label="جاهز للإنتاج" [value]="metrics().ready" detail="زر «إنتاج» مفعّل" />
   <ams-metric label="المواد مرفوضة" [value]="metrics().rejected" detail="أعد الطلب أو ألغِ" />
+  <ams-metric label="بانتظار الشراء" [value]="metrics().purchase" detail="أمر شراء مفتوح" />
 </div>
 
 @if (showCreateForm()) {
@@ -74,4 +76,5 @@
 </ams-card>
 
 <app-production-drawer [orderId]="drawer.id()" [plan]="openPlan()" (closed)="drawer.close()" (saved)="onOrderSaved()" />
+<app-meal-request-drawer [open]="mealRequestOpen()" (closed)="mealRequestOpen.set(false)" (created)="onReleased()" />
 <app-release-drawer [open]="releaseOpen()" [kitchenId]="scopeStore.selectedKitchenId()" (closed)="releaseOpen.set(false)" (released)="onReleased()" />

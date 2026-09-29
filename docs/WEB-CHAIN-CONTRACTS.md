@@ -11,12 +11,12 @@ API: `../accosiation_api` @ (commit not given).
 |---|---|
 | API routes (method + path, `/api/**`) | 406 |
 | of which Finance (`/api/finance/**`) | 77 |
-| used by the web | 292 |
-| to build (a named session) | 110 |
+| used by the web | 306 |
+| to build (a named session) | 96 |
 | not for the web | 4 |
 | to review | 0 |
 
-To build, per session: W10 15, W11 21, W5 14, W6 17, W7 2, W8 24, W9 16, WA 1.
+To build, per session: W10 15, W11 21, W6 17, W7 2, W8 24, W9 16, WA 1.
 
 ## HR / Identity (68)
 
@@ -154,16 +154,16 @@ To build, per session: W10 15, W11 21, W5 14, W6 17, W7 2, W8 24, W9 16, WA 1.
 | PUT | `/api/inventory/products/{id}/active` | InventoryPermissions.Products.ChangeStatus | `src/Modules/Inventory/Inventory.Contracts/Products/ProductContracts.cs` | used |
 | GET | `/api/inventory/products/{id}/minimum-stock-levels` | InventoryPermissions.Products.View | `src/Modules/Inventory/Inventory.Contracts/Products/ProductContracts.cs` | used |
 | PUT | `/api/inventory/products/{id}/minimum-stock-levels/{warehouseId}` | InventoryPermissions.Products.SetStockLevel | `src/Modules/Inventory/Inventory.Contracts/Products/ProductContracts.cs` | used |
-| GET | `/api/inventory/purchase-orders` | any of InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| POST | `/api/inventory/purchase-orders` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| GET | `/api/inventory/purchase-orders/{id}` | any of InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| PUT | `/api/inventory/purchase-orders/{id}` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| PUT | `/api/inventory/purchase-orders/{id}/cancel` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| POST | `/api/inventory/purchase-orders/{id}/close-short` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| POST | `/api/inventory/purchase-orders/{id}/lines` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| PUT | `/api/inventory/purchase-orders/{id}/send` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| DELETE | `/api/inventory/purchase-orders/lines/{lineId}` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
-| PUT | `/api/inventory/purchase-orders/lines/{lineId}` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | to build (W5) |
+| GET | `/api/inventory/purchase-orders` | any of InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| POST | `/api/inventory/purchase-orders` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| GET | `/api/inventory/purchase-orders/{id}` | any of InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| PUT | `/api/inventory/purchase-orders/{id}` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| PUT | `/api/inventory/purchase-orders/{id}/cancel` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| POST | `/api/inventory/purchase-orders/{id}/close-short` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| POST | `/api/inventory/purchase-orders/{id}/lines` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| PUT | `/api/inventory/purchase-orders/{id}/send` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| DELETE | `/api/inventory/purchase-orders/lines/{lineId}` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
+| PUT | `/api/inventory/purchase-orders/lines/{lineId}` | any of InventoryPermissions.PurchaseOrders.Manage, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` | used |
 | GET | `/api/inventory/receipts` | any of InventoryPermissions.Receipts.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Receiving/ReceivingContracts.cs` | used |
 | POST | `/api/inventory/receipts` | any of InventoryPermissions.Receipts.Create, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/Receiving/ReceivingContracts.cs` | used |
 | GET | `/api/inventory/receipts/{id}` | any of InventoryPermissions.Receipts.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Receiving/ReceivingContracts.cs` | used |
@@ -235,8 +235,8 @@ To build, per session: W10 15, W11 21, W5 14, W6 17, W7 2, W8 24, W9 16, WA 1.
 | GET | `/api/kitchen/lookups/employees` | KitchenPermissions.Kitchens.View | `src/Modules/Kitchen/Kitchen.Contracts/Lookups/EmployeeLookupContracts.cs` | used |
 | GET | `/api/kitchen/lookups/products` | KitchenPermissions.Kitchens.View | `src/Modules/Kitchen/Kitchen.Contracts/Lookups/KitchenLookupContracts.cs` | used |
 | GET | `/api/kitchen/lookups/warehouses` | KitchenPermissions.Kitchens.View | `src/Modules/Kitchen/Kitchen.Contracts/Lookups/KitchenLookupContracts.cs` | used |
-| GET | `/api/kitchen/meals/{id}/availability` | KitchenPermissions.Meals.View | `src/Modules/Kitchen/Kitchen.Contracts/Meals/MealAvailabilityContracts.cs` | to build (W5) |
-| POST | `/api/kitchen/production-requests` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionRequestContracts.cs` | to build (W5) |
+| GET | `/api/kitchen/meals/{id}/availability` | KitchenPermissions.Meals.View | `src/Modules/Kitchen/Kitchen.Contracts/Meals/MealAvailabilityContracts.cs` | used |
+| POST | `/api/kitchen/production-requests` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionRequestContracts.cs` | used |
 | GET | `/api/kitchen/reports/meals-by-sponsor` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ReportContracts.cs` | to build (W6) |
 | GET | `/api/kitchen/reports/production-plan/{planId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ProductionReportContracts.cs` | to build (W6) |
 | GET | `/api/kitchen/reports/production/{orderId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ProductionReportContracts.cs` | to build (W6) |
@@ -327,8 +327,8 @@ To build, per session: W10 15, W11 21, W5 14, W6 17, W7 2, W8 24, W9 16, WA 1.
 | PUT | `/api/production-orders/{id}/cancel` | KitchenPermissions.Production.Cancel | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
 | GET | `/api/production-orders/{id}/meal-cost` | KitchenPermissions.Costing.View | `src/Modules/Kitchen/Kitchen.Contracts/Costing/MealCostContracts.cs` | to build (W7) |
 | PUT | `/api/production-orders/{id}/produce` | KitchenPermissions.Production.Produce | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
-| POST | `/api/production-orders/{id}/request-materials` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | to build (W5) |
-| PUT | `/api/production-orders/{id}/sponsor` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | to build (W5) |
+| POST | `/api/production-orders/{id}/request-materials` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
+| PUT | `/api/production-orders/{id}/sponsor` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
 | PUT | `/api/production-orders/lines/{lineId}` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
 | POST | `/api/production-orders/re-request` | KitchenPermissions.Plans.Approve | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionOrderContracts.cs` | used |
 | GET | `/api/production-plans` | KitchenPermissions.Plans.View | `src/Modules/Kitchen/Kitchen.Contracts/Planning/ProductionPlanContracts.cs` | used |

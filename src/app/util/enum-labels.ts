@@ -125,6 +125,18 @@ export const ENUM_LABELS = {
     TransitLoss: 'خسارة نقل (تلقائي)',
     Other: 'غير ذلك',
   },
+  /** W5 (KS-A2 P7): `PurchaseOrderSource` — prototype v3.5 `POSRC`. */
+  purchaseOrderSource: {
+    Manual: 'يدوي',
+    KitchenMealCheck: 'فحص وجبة',
+    KitchenPlanRelease: 'خطة إنتاج',
+  },
+  /** W5 (KS-A2 P6): `MealAvailability.status` — the check's banner. */
+  mealAvailabilityStatus: {
+    Ready: 'كل المكوّنات في المطبخ — يمكن الإنتاج مباشرة.',
+    RequestNeeded: 'المكوّنات متوفرة في مخزن المطبخ — يُرسل طلب مواد للمخزن.',
+    PurchaseNeeded: 'بعض المكوّنات ناقصة — يُنشأ أمر شراء بالنواقص.',
+  },
   /** W4 (KS-A1 S6): `KitchenStoreManagedFrom` — prototype v3.5 `KMFT`. */
   managedFrom: {
     Kitchen: 'وحدة المطبخ',

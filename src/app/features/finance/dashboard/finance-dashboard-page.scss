@@ -1,5 +1,9 @@
 @use '../../../../styles/breakpoints' as bp;
 
+.fund-grid {
+  margin-top: var(--s5);
+}
+
 .fund-grid,
 .metrics {
   display: grid;
@@ -43,6 +47,10 @@
   &--account {
     border-top: 1px dashed var(--border);
     padding-top: var(--s1);
+  }
+
+  .num {
+    white-space: nowrap;
   }
 
   span:first-child {

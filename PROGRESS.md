@@ -3899,3 +3899,52 @@ Fixture `MUN69PHL`: rice at 12.50 → **KPO_000151** produced (30 servings, reco
 ### Deferred to local
 
 - Nothing for W7.
+
+## W8 — Finance 1, foundation and setup (web chain; prototype `fdash`, `ffund`, `facc`, `fcat`, `fset`)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W8. Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Data layer | `data/finance/`: funds (+ access), accounts, categories, lookups (incl. WA's `/api/finance/lookups/employees`), settings, dashboard clients + models; enums as names, money 2 dp, `DateOnly` strings, `page`/`size` + `totalCount`. Finance enum labels in `util/enum-labels.ts` (17 keys). |
+| Fund scope | `data/reference/fund-scope.store.ts`: header select «الصندوق» (`#app-shell-fund-scope`) from `GET /api/finance/funds`; «كل الصناديق» only with `Finance.Funds.AllFunds`; pick stored per employee (`ams.scope.fund.<employeeId>`), like the warehouse scope; lists pass `fundId`; a 404 on a fund-scoped item reads «غير موجود أو خارج صناديقك». 3 unit tests. |
+| Names | `data/reference/finance-names.store.ts`: kitchens/seasons through the lookups' `?ids=`; accounts/categories/funds through their lists (the lookups take no `ids`). Reset in `invalidateAll()`. |
+| Dashboard «لوحة الحسابات» | balances per fund with cash/bank and the largest accounts, pending approvals, overdue installments, drafts awaiting an account, needs review, accounts not reconciled > 30 days. |
+| Funds | list, create/edit, activate/deactivate (system funds never), tab «صلاحية الوصول» with the finance employee picker (G-A1). |
+| Accounts | Cash/Bank grouped by fund; opening balance + date on create only; bank fields for Bank; custodian; status; drawer `?open=`. |
+| Categories | direction, applies-to, parent, status, filters, drawer. |
+| Settings «إعدادات الحسابات» | `GET /settings`, `PUT /settings/{key}` under the borrowed `Settings.View` / `Settings.Update`; every key with an Arabic label, `Finance.RequireDifferentApprover` among them. |
+| Routes | `/finance/{dashboard,funds,accounts,categories,settings}` built; transactions/approvals/sponsorships/reconciliations/reports point at stub pages until W9–W11. |
+
+### Proof — `e2e/cloud/w8.mjs` (50 steps, **0 failures**)
+
+Fixture `MUN7V04U`.
+1. **FinanceManager** dashboard (both funds listed); creates fund **KPMUN7V04U** «KPROOF-صندوق W8 MUN7V04U» in the UI (POST 201), then «صلاحية الوصول» adds the Accountant (PUT 204, listed by name and `EMP_0009`).
+2. Creates cash account **FAC_000067** in that fund with opening balance 150.50 (drawer shows «150.50»), and expense category **KCMUN7V04U**.
+3. **KitchenAccountant** (Kitchen-only, scoped idempotently — N1): the header fund selector offers only «صندوق المطبخ», no «كل الصناديق»; a General account opened by `?open=` → 404 → «غير موجود أو خارج صناديقك».
+4. **Accountant** sees the fund they were granted.
+5. **Admin** settings: the `Finance.RequireDifferentApprover` row with its Arabic label.
+- Latin-word check on every touched page: none (the API proofs' bank name «KPROOF Bank» is data and allowed by name). Zero 403, zero 5xx, zero visible GUIDs. Sweeps 390/768/1440 of the dashboard, funds, fund access, account drawer, categories, not-in-scope drawer and settings ✅ (390 screenshots looked at). HR regression `/employees`, `/leaves`, `/roles`.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 6 files / 17 tests.
+- Contract inventory: used 350, to build 52 (W9 16, W10 15, W11 21), not for web 4.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **`safeValue` / not-in-scope.** A 404 on a fund-scoped item is shown as «غير موجود أو خارج صناديقك» in the drawer (`data-testid="not-in-scope"`), never a toast or a blank drawer.
+- **Fund selector visibility.** Hidden on the dashboard, funds, categories and settings (they are not fund-scoped lists); shown on the fund-scoped pages.
+- **Names via lists.** The accounts/categories lookups have no `ids` parameter, so inactive rows are resolved through `GET /accounts` / `GET /categories?includeInactive=true` (with View), else the lookups.
+- **Access saved per action.** Each «إضافة» / «إزالة» saves at once, as one PUT of the whole list (the API replaces the list).
+- **Account edit.** The opening balance and date are resent as loaded (never editable after create); the fund changes only while the account has no movements.
+- **Attachment types** in settings are four checkboxes with Arabic names (no extension text on screen).
+- **No `GET /categories/{id}`**: the category drawer is built from the list row; an unknown id reads «غير موجود.».
+- **Proof isolation.** While the W9–W11 screens were being built in the working tree, W8's gates and proof ran from a snapshot worktree with its own `ng serve` (:4300), so an in-progress file couldn't break them.
+
+### Deferred to local
+
+- Nothing for W8.

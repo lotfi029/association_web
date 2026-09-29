@@ -120,3 +120,13 @@
   flex-direction: column;
   gap: var(--s4);
 }
+
+// Vertical rhythm between the page's stacked blocks (a filter card, the list, a group of cards).
+ams-card + ams-card,
+ams-card + .stack,
+ams-card + .half,
+ams-card + .loading,
+ams-card + ams-empty {
+  display: block;
+  margin-top: var(--s4);
+}

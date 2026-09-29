@@ -44,25 +44,17 @@
   </div>
 
   <div class="metrics">
-    <ams-card><ams-metric label="النقدية في الخزائن" [value]="money(d.cashTotal)" detail="كل الخزائن في نطاقك" /></ams-card>
-    <ams-card><ams-metric label="الأرصدة البنكية" [value]="money(d.bankTotal)" detail="كل الحسابات البنكية" /></ams-card>
-    <ams-card>
-      <ams-metric label="بانتظار الاعتماد" [value]="number(d.pendingApprovals)" [detail]="money(d.pendingApprovalsAmount)" [trend]="d.pendingApprovals > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="أقساط كفالات متأخرة" [value]="number(d.overdueInstallments)" [detail]="money(d.overdueAmount)" [trend]="d.overdueInstallments > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
-    <ams-card>
-      <ams-metric
-        label="مسودات آلية من المشتريات"
-        [value]="number(d.draftsAwaitingAccount)"
-        [detail]="'تحتاج اختيار الحساب · ' + money(d.draftsAwaitingAccountAmount)"
-        [trend]="d.draftsAwaitingAccount > 0 ? 'warn' : 'neutral'"
-      />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="مستندات تحتاج مراجعة" [value]="number(d.needsReview)" detail="مسودات عليها علامة مراجعة" [trend]="d.needsReview > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
+    <ams-metric label="النقدية في الخزائن" [value]="money(d.cashTotal)" detail="كل الخزائن في نطاقك" />
+    <ams-metric label="الأرصدة البنكية" [value]="money(d.bankTotal)" detail="كل الحسابات البنكية" />
+    <ams-metric label="بانتظار الاعتماد" [value]="number(d.pendingApprovals)" [detail]="money(d.pendingApprovalsAmount)" [trend]="d.pendingApprovals > 0 ? 'warn' : 'neutral'" />
+    <ams-metric label="أقساط كفالات متأخرة" [value]="number(d.overdueInstallments)" [detail]="money(d.overdueAmount)" [trend]="d.overdueInstallments > 0 ? 'warn' : 'neutral'" />
+    <ams-metric
+      label="مسودات آلية من المشتريات"
+      [value]="number(d.draftsAwaitingAccount)"
+      [detail]="'تحتاج اختيار الحساب · ' + money(d.draftsAwaitingAccountAmount)"
+      [trend]="d.draftsAwaitingAccount > 0 ? 'warn' : 'neutral'"
+    />
+    <ams-metric label="مستندات تحتاج مراجعة" [value]="number(d.needsReview)" detail="مسودات عليها علامة مراجعة" [trend]="d.needsReview > 0 ? 'warn' : 'neutral'" />
   </div>
 
   <ams-card heading="حسابات لم تُسوَّ منذ ٣٠ يومًا" [subheading]="number(d.accountsNotReconciled.length) + ' حساب'" [flush]="true">

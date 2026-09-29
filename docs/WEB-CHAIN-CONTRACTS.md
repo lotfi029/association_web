@@ -11,12 +11,12 @@ API: `../accosiation_api` @ (commit not given).
 |---|---|
 | API routes (method + path, `/api/**`) | 406 |
 | of which Finance (`/api/finance/**`) | 77 |
-| used by the web | 325 |
-| to build (a named session) | 77 |
+| used by the web | 350 |
+| to build (a named session) | 52 |
 | not for the web | 4 |
 | to review | 0 |
 
-To build, per session: W10 15, W11 21, W8 24, W9 16, WA 1.
+To build, per session: W10 15, W11 21, W9 16.
 
 ## HR / Identity (68)
 
@@ -361,33 +361,33 @@ To build, per session: W10 15, W11 21, W8 24, W9 16, WA 1.
 
 | Method | Route | Permission | Contract | Web status |
 |---|---|---|---|---|
-| GET | `/api/finance/accounts` | FinancePermissions.Accounts.View | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | to build (W8) |
-| POST | `/api/finance/accounts` | FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | to build (W8) |
-| GET | `/api/finance/accounts/{id}` | FinancePermissions.Accounts.View | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | to build (W8) |
-| PUT | `/api/finance/accounts/{id}` | FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | to build (W8) |
-| POST | `/api/finance/accounts/{id}/status` | FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | to build (W8) |
+| GET | `/api/finance/accounts` | FinancePermissions.Accounts.View | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | used |
+| POST | `/api/finance/accounts` | FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | used |
+| GET | `/api/finance/accounts/{id}` | FinancePermissions.Accounts.View | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | used |
+| PUT | `/api/finance/accounts/{id}` | FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | used |
+| POST | `/api/finance/accounts/{id}/status` | FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | used |
 | GET | `/api/finance/approvals` | FinancePermissions.Transactions.Approve | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | to build (W9) |
 | GET | `/api/finance/beneficiaries/{beneficiaryId}/sponsorships` | FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Sponsorships/SponsorshipContracts.cs` | to build (W10) |
-| GET | `/api/finance/categories` | FinancePermissions.Categories.View | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | to build (W8) |
-| POST | `/api/finance/categories` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | to build (W8) |
-| PUT | `/api/finance/categories/{id}` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | to build (W8) |
-| POST | `/api/finance/categories/{id}/status` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | to build (W8) |
-| GET | `/api/finance/dashboard` | FinancePermissions.Dashboard.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | to build (W8) |
+| GET | `/api/finance/categories` | FinancePermissions.Categories.View | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | used |
+| POST | `/api/finance/categories` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | used |
+| PUT | `/api/finance/categories/{id}` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | used |
+| POST | `/api/finance/categories/{id}/status` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | used |
+| GET | `/api/finance/dashboard` | FinancePermissions.Dashboard.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | used |
 | POST | `/api/finance/expenses` | FinancePermissions.Transactions.Create | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | to build (W9) |
-| GET | `/api/finance/funds` | FinancePermissions.Funds.View | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | to build (W8) |
-| POST | `/api/finance/funds` | FinancePermissions.Funds.Manage | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | to build (W8) |
-| GET | `/api/finance/funds/{id}` | FinancePermissions.Funds.View | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | to build (W8) |
-| PUT | `/api/finance/funds/{id}` | FinancePermissions.Funds.Manage | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | to build (W8) |
-| GET | `/api/finance/funds/{id}/access` | FinancePermissions.Funds.AssignAccess | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | to build (W8) |
-| PUT | `/api/finance/funds/{id}/access` | FinancePermissions.Funds.AssignAccess | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | to build (W8) |
-| POST | `/api/finance/funds/{id}/status` | FinancePermissions.Funds.Manage | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | to build (W8) |
+| GET | `/api/finance/funds` | FinancePermissions.Funds.View | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
+| POST | `/api/finance/funds` | FinancePermissions.Funds.Manage | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
+| GET | `/api/finance/funds/{id}` | FinancePermissions.Funds.View | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
+| PUT | `/api/finance/funds/{id}` | FinancePermissions.Funds.Manage | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
+| GET | `/api/finance/funds/{id}/access` | FinancePermissions.Funds.AssignAccess | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
+| PUT | `/api/finance/funds/{id}/access` | FinancePermissions.Funds.AssignAccess | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
+| POST | `/api/finance/funds/{id}/status` | FinancePermissions.Funds.Manage | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
 | POST | `/api/finance/incomes` | FinancePermissions.Transactions.Create | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | to build (W9) |
-| GET | `/api/finance/lookups/accounts` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | to build (W8) |
-| GET | `/api/finance/lookups/beneficiaries` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | to build (W8) |
-| GET | `/api/finance/lookups/categories` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | to build (W8) |
-| GET | `/api/finance/lookups/employees` | any of FinancePermissions.Funds.AssignAccess, FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Lookups/EmployeeLookupContracts.cs` | to build (WA) |
-| GET | `/api/finance/lookups/kitchens` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | to build (W8) |
-| GET | `/api/finance/lookups/seasons` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | to build (W8) |
+| GET | `/api/finance/lookups/accounts` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
+| GET | `/api/finance/lookups/beneficiaries` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
+| GET | `/api/finance/lookups/categories` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
+| GET | `/api/finance/lookups/employees` | any of FinancePermissions.Funds.AssignAccess, FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Lookups/EmployeeLookupContracts.cs` | used |
+| GET | `/api/finance/lookups/kitchens` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
+| GET | `/api/finance/lookups/seasons` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
 | GET | `/api/finance/reconciliations` | FinancePermissions.Reconciliation.View | `src/Modules/Finance/Finance.Contracts/Reconciliations/ReconciliationContracts.cs` | to build (W11) |
 | POST | `/api/finance/reconciliations` | FinancePermissions.Reconciliation.Prepare | `src/Modules/Finance/Finance.Contracts/Reconciliations/ReconciliationContracts.cs` | to build (W11) |
 | GET | `/api/finance/reconciliations/{id}` | FinancePermissions.Reconciliation.View | `src/Modules/Finance/Finance.Contracts/Reconciliations/ReconciliationContracts.cs` | to build (W11) |
@@ -409,8 +409,8 @@ To build, per session: W10 15, W11 21, W8 24, W9 16, WA 1.
 | GET | `/api/finance/reports/overdue-aging` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | to build (W11) |
 | GET | `/api/finance/reports/register` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | to build (W11) |
 | GET | `/api/finance/reports/sponsorships` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | to build (W11) |
-| GET | `/api/finance/settings` | BorrowedSettingsPermissions.View | `src/Modules/Finance/Finance.Contracts/Settings/FinanceSettingContracts.cs` | to build (W8) |
-| PUT | `/api/finance/settings/{key}` | BorrowedSettingsPermissions.Update | `src/Modules/Finance/Finance.Contracts/Settings/FinanceSettingContracts.cs` | to build (W8) |
+| GET | `/api/finance/settings` | BorrowedSettingsPermissions.View | `src/Modules/Finance/Finance.Contracts/Settings/FinanceSettingContracts.cs` | used |
+| PUT | `/api/finance/settings/{key}` | BorrowedSettingsPermissions.Update | `src/Modules/Finance/Finance.Contracts/Settings/FinanceSettingContracts.cs` | used |
 | GET | `/api/finance/sponsors/{supplierId}/settings` | FinancePermissions.Sponsorships.Manage | `src/Modules/Finance/Finance.Contracts/Sponsorships/SponsorshipContracts.cs` | to build (W10) |
 | PUT | `/api/finance/sponsors/{supplierId}/settings` | FinancePermissions.Sponsorships.Manage | `src/Modules/Finance/Finance.Contracts/Sponsorships/SponsorshipContracts.cs` | to build (W10) |
 | GET | `/api/finance/sponsors/{supplierId}/sponsorships` | FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Sponsorships/SponsorshipContracts.cs` | to build (W10) |

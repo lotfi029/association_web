@@ -2,12 +2,10 @@ import { Routes } from '@angular/router';
 import { FinancePermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { permissionGuard } from '@core/permissions/permission.guard';
 
-const placeholder = () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage);
-
 /**
  * W0 (web chain): the Finance route tree, one route per prototype v3.5 `fin` nav item. W8 built dashboard, funds,
- * accounts, categories and settings; the rest stay placeholder pages until their session (docs/WEB-CHAIN-PLAN.md): W9
- * transactions, approvals; W10 sponsorships; W11 reconciliations, reports.
+ * accounts, categories and settings; W9 transactions and approvals; W10 sponsorships; W11 reconciliations and reports
+ * (docs/WEB-CHAIN-PLAN.md).
  */
 export const FINANCE_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -20,19 +18,19 @@ export const FINANCE_ROUTES: Routes = [
   {
     path: 'transactions',
     canMatch: [permissionGuard(FinancePermissions.Transactions.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./transactions/transactions-page').then((m) => m.TransactionsPage),
     data: { title: 'الحركات المالية' },
   },
   {
     path: 'approvals',
     canMatch: [permissionGuard(FinancePermissions.Transactions.Approve)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./approvals/approvals-page').then((m) => m.ApprovalsPage),
     data: { title: 'الاعتمادات' },
   },
   {
     path: 'sponsorships',
     canMatch: [permissionGuard(FinancePermissions.Sponsorships.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage),
     data: { title: 'الكفالات' },
   },
   {
@@ -44,13 +42,13 @@ export const FINANCE_ROUTES: Routes = [
   {
     path: 'reconciliations',
     canMatch: [permissionGuard(FinancePermissions.Reconciliation.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./reconciliations/reconciliations-page').then((m) => m.ReconciliationsPage),
     data: { title: 'التسويات والجرد' },
   },
   {
     path: 'reports',
     canMatch: [permissionGuard(FinancePermissions.Reports.View)],
-    loadComponent: placeholder,
+    loadComponent: () => import('./reports/finance-reports-page').then((m) => m.FinanceReportsPage),
     data: { title: 'التقارير المالية' },
   },
   {

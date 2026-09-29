@@ -2,6 +2,8 @@ import { Observable } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { money, number } from '@core/format/format';
 import type { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
+import type { KitchenSeasonReportsApiService } from '@data/kitchen/kitchen-season-reports-api.service';
+import type { MealsBySponsorReportRow } from '@data/kitchen/models/kitchen-season-report.model';
 import type {
   ConsumptionReportRow,
   KitchenReportPage,
@@ -49,7 +51,9 @@ export interface KitchenReportDef {
   readonly description: string;
   readonly filters: readonly KitchenReportFilterDef[];
   readonly columns: readonly KitchenReportColumnDef<unknown>[];
-  fetch(api: KitchenReportsApiService, params: Record<string, unknown>): Observable<KitchenReportPage<unknown>>;
+  /** `seasonApi`: W6 (SE-W) — the reports under `/api/kitchen/reports/*` (e.g. «الوجبات حسب الراعي») live on
+   * `KitchenSeasonReportsApiService`; the older `/api/kitchen-reports/*` ones ignore it. */
+  fetch(api: KitchenReportsApiService, params: Record<string, unknown>, seasonApi: KitchenSeasonReportsApiService): Observable<KitchenReportPage<unknown>>;
 }
 
 function productName(ctx: KitchenReportCtx, id: string): string {
@@ -239,6 +243,33 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'status', label: 'الحالة', value: (r: MaterialReturnReportRow) => docStatusPill(r.status).label },
     ],
     fetch: (api, p) => api.materialReturns(p),
+  },
+  {
+    // W6 (SE-W, KS-A2 P3): `GET /api/kitchen/reports/meals-by-sponsor` — its date params are `from` / `to`.
+    key: 'meals-by-sponsor',
+    label: 'الوجبات حسب الراعي',
+    description: 'أوامر الإنتاج المنفذة وحصصها لكل راعٍ — المنتج والمصروف والهدر.',
+    filters: [
+      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
+      { param: 'from', label: 'من تاريخ', kind: 'date' },
+      { param: 'to', label: 'إلى تاريخ', kind: 'date' },
+    ],
+    columns: [
+      { key: 'sponsor', label: 'الراعي', value: (r: MealsBySponsorReportRow) => r.sponsorNameAr },
+      { key: 'orders', label: 'أوامر منفذة', value: (r: MealsBySponsorReportRow) => number(r.ordersProduced), csvValue: (r: MealsBySponsorReportRow) => r.ordersProduced },
+      { key: 'produced', label: 'حصص منتجة', value: (r: MealsBySponsorReportRow) => number(r.servingsProduced), csvValue: (r: MealsBySponsorReportRow) => r.servingsProduced },
+      { key: 'distributed', label: 'حصص مصروفة', value: (r: MealsBySponsorReportRow) => number(r.servingsDistributed), csvValue: (r: MealsBySponsorReportRow) => r.servingsDistributed },
+      { key: 'wasted', label: 'حصص مهدرة', value: (r: MealsBySponsorReportRow) => number(r.servingsWasted), csvValue: (r: MealsBySponsorReportRow) => r.servingsWasted },
+    ],
+    fetch: (_api, p, seasonApi) =>
+      seasonApi.mealsBySponsor({
+        kitchenId: p['kitchenId'] as string | undefined,
+        from: p['from'] as string | undefined,
+        to: p['to'] as string | undefined,
+        page: p['page'] as number | undefined,
+        pageSize: p['pageSize'] as number | undefined,
+        export: p['export'] as boolean | undefined,
+      }),
   },
 ];
 

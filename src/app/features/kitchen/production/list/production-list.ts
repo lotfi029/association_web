@@ -54,9 +54,12 @@ interface CreateFormModel {
  * request + its status** (`/api/material-requests?kitchenId`), production date, status; a status filter; the kitchen
  * from the header scope. The cost column of the prototype is left to the drawer (a summary carries no cost; one
  * detail read per row would be an N+1 the list doesn't need). */
+import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
+import { SeasonBanner } from '../../shared/season-banner';
+
 @Component({
   selector: 'app-production-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsTable, MealRequestDrawer, ProductionDrawer, ReleaseDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsTable, MealRequestDrawer, ProductionDrawer, ReleaseDrawer],
   templateUrl: './production-list.html',
   styleUrl: './production-list.scss',
 })
@@ -65,6 +68,8 @@ export class ProductionListPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** W6 (SE-W): create buttons only while the kitchen is active and has an Active season. */
+  protected readonly gate = inject(KitchenWriteGate);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);

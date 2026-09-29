@@ -1,0 +1,183 @@
+<div class="pagehead">
+  <div>
+    <h1>تقرير الخطة</h1>
+    <p>أوامر الخطة وكمياتها ومالها — حصة كل أمر من أوامر الشراء، وإجمالي الخطة يحسب كل أمر شراء مرة واحدة.</p>
+  </div>
+  @if (data()) {
+    <div class="pagehead__actions">
+      <ams-button variant="secondary" (click)="print()">طباعة</ams-button>
+    </div>
+  }
+</div>
+
+@if (report.isLoading() && !data()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (loadError(); as msg) {
+  <ams-empty [message]="msg" />
+} @else if (data(); as r) {
+  <ams-print-page title="تقرير الخطة" [subtitle]="r.planNumber + ' · ' + r.kitchenNameAr + ' · ' + formatDateOnly(r.planDate)">
+    <div class="rep">
+      <ams-card heading="الخطة" [subheading]="r.planNumber">
+        <dl class="deflist">
+          <dt>المطبخ</dt>
+          <dd>{{ r.kitchenNameAr }}</dd>
+          <dt>الموسم</dt>
+          <dd>{{ r.seasonNameAr ?? '—' }}</dd>
+          <dt>تاريخ الخطة</dt>
+          <dd>{{ formatDateOnly(r.planDate) }}</dd>
+          <dt>الحالة</dt>
+          <dd>
+            <span class="badges">
+              <ams-pill [variant]="docStatusPill(r.status).variant">{{ docStatusPill(r.status).label }}</ams-pill>
+              @if (r.isFinal) {
+                <ams-pill variant="success">نهائي</ams-pill>
+              } @else {
+                <ams-pill variant="warning">مؤقت</ams-pill>
+              }
+            </span>
+          </dd>
+        </dl>
+      </ams-card>
+
+      <ams-card heading="الإجماليات">
+        <div class="metrics">
+          <ams-metric label="طُلب" [value]="number(r.servingsRequested)" detail="حصة" />
+          <ams-metric label="أُنتج" [value]="number(r.servingsProduced)" detail="حصة" />
+          <ams-metric label="صُرف" [value]="number(r.distributed)" detail="حصة" />
+          <ams-metric label="هُدر" [value]="number(r.wasted)" detail="حصة" [trend]="r.wasted > 0 ? 'warn' : 'neutral'" />
+          @if (r.valuedCost != null) {
+            <ams-metric label="التكلفة الفعلية" [value]="money(r.valuedCost)" />
+          }
+          @if (r.estimatedFullCost != null) {
+            <ams-metric label="التكلفة الكاملة التقديرية" [value]="money(r.estimatedFullCost)" />
+          }
+          @if (r.moneyEstimated != null) {
+            <ams-metric label="المال التقديري" [value]="money(r.moneyEstimated)" />
+          }
+          @if (r.moneyActual != null) {
+            <ams-metric label="المال الفعلي" [value]="money(r.moneyActual)" />
+          }
+          @if (r.moneyStillNeeded != null) {
+            <ams-metric label="المال المطلوب بعد" [value]="money(r.moneyStillNeeded)" />
+          }
+        </div>
+      </ams-card>
+
+      <ams-card heading="أوامر الإنتاج" [flush]="true">
+        @if (r.orders.length === 0) {
+          <ams-empty message="لا أوامر لهذه الخطة بعد." />
+        } @else {
+          <div class="table-wrap">
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>الأمر</th>
+                  <th>الوجبة</th>
+                  <th>الحالة</th>
+                  <th class="num">طُلب</th>
+                  <th class="num">أُنتج</th>
+                  @if (cols().valuedCost) {
+                    <th class="num">التكلفة الفعلية</th>
+                  }
+                  @if (cols().fullCost) {
+                    <th class="num">التكلفة الكاملة</th>
+                  }
+                  @if (cols().moneyEstimated) {
+                    <th class="num">المال التقديري</th>
+                  }
+                  @if (cols().moneyActual) {
+                    <th class="num">المال الفعلي</th>
+                  }
+                  @if (cols().stillNeeded) {
+                    <th class="num">المطلوب بعد</th>
+                  }
+                  @if (cols().batchMoney) {
+                    <th class="num">مال الدفعة</th>
+                  }
+                  @if (cols().perMeal) {
+                    <th class="num">تكلفة الوجبة</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (o of r.orders; track o.orderId) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/kitchen/production', o.orderId, 'report']" dir="ltr">{{ o.orderNumber }}</a>
+                      @if (o.wholePurchaseOrder) {
+                        <div class="sub">أمر الشراء كاملًا</div>
+                      }
+                    </td>
+                    <td>{{ o.mealNameAr }}</td>
+                    <td>
+                      <ams-pill [variant]="docStatusPill(o.status).variant">{{ docStatusPill(o.status).label }}</ams-pill>
+                    </td>
+                    <td class="num">{{ number(o.servingsRequested) }}</td>
+                    <td class="num">{{ number(o.servingsProduced) }}</td>
+                    @if (cols().valuedCost) {
+                      <td class="num">{{ money(o.valuedCost) }}</td>
+                    }
+                    @if (cols().fullCost) {
+                      <td class="num">{{ money(o.estimatedFullCost) }}</td>
+                    }
+                    @if (cols().moneyEstimated) {
+                      <td class="num">{{ money(o.moneyEstimated) }}</td>
+                    }
+                    @if (cols().moneyActual) {
+                      <td class="num">{{ money(o.moneyActual) }}</td>
+                    }
+                    @if (cols().stillNeeded) {
+                      <td class="num">{{ money(o.moneyStillNeeded) }}</td>
+                    }
+                    @if (cols().batchMoney) {
+                      <td class="num">
+                        {{ money(o.batchMoney) }}
+                        @if (o.batchMoneyEdited) {
+                          <ams-pill variant="warning">معدَّل</ams-pill>
+                        }
+                      </td>
+                    }
+                    @if (cols().perMeal) {
+                      <td class="num">{{ money(o.moneyPerMeal) }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3">إجمالي الخطة</td>
+                  <td class="num">{{ number(r.servingsRequested) }}</td>
+                  <td class="num">{{ number(r.servingsProduced) }}</td>
+                  @if (cols().valuedCost) {
+                    <td class="num">{{ money(r.valuedCost) }}</td>
+                  }
+                  @if (cols().fullCost) {
+                    <td class="num">{{ money(r.estimatedFullCost) }}</td>
+                  }
+                  @if (cols().moneyEstimated) {
+                    <td class="num">{{ money(r.moneyEstimated) }}</td>
+                  }
+                  @if (cols().moneyActual) {
+                    <td class="num">{{ money(r.moneyActual) }}</td>
+                  }
+                  @if (cols().stillNeeded) {
+                    <td class="num">{{ money(r.moneyStillNeeded) }}</td>
+                  }
+                  @if (cols().batchMoney) {
+                    <td></td>
+                  }
+                  @if (cols().perMeal) {
+                    <td></td>
+                  }
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        }
+      </ams-card>
+      @if (!r.isFinal) {
+        <p class="note">الأرقام قبل الإنتاج «تقديري قبل الإنتاج» — تُحسب بعائد الوجبة الحالي.</p>
+      }
+    </div>
+  </ams-print-page>
+}

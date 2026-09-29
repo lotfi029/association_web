@@ -73,6 +73,47 @@ export const ENUM_LABELS = {
     'Finance.Sponsorships': 'الكفالات',
     'Finance.Transactions': 'الحركات المالية',
   },
+  /** W6 (SE-W W3): `LinkedRequestItem.purpose` (SE-A2 F2). */
+  requestPurpose: {
+    Manual: 'يدوي',
+    Initial: 'أولي',
+    TopUp: 'تكميلي',
+    ReRequest: 'إعادة طلب',
+  },
+  /** W6 (SE-W): `SeasonSponsorRole` — prototype v3.5 `SROLE`. */
+  seasonSponsorRole: {
+    Main: 'راعٍ رئيسي',
+    Meals: 'راعي وجبات',
+    InKind: 'دعم عيني',
+    Cash: 'دعم نقدي',
+    Other: 'أخرى',
+  },
+  /** W6 (SE-W W1): `SeasonCloseBlocker.kind` — prototype v3.5 `SCK` (+ FIX-4 `ApprovedPlan`). */
+  seasonCloseBlocker: {
+    OpenProductionOrder: 'أمر إنتاج مفتوح',
+    ApprovedPlan: 'خطة معتمدة لم تُغلق',
+    OpenMaterialRequest: 'طلب مواد مفتوح',
+    PendingDelivery: 'استلام معلّق',
+    DraftWriteOff: 'إتلاف مسودة',
+    DraftMaterialReturn: 'مرتجع مسودة',
+    DraftMealDistribution: 'صرف وجبات مسودة',
+    OpenPurchaseOrder: 'أمر شراء مفتوح',
+    PendingReturnReceipt: 'استلام مرتجع معلّق في المخزن',
+    KitchenStock: 'رصيد في المطبخ',
+    KitchenStoreStock: 'رصيد في مخزن المطبخ',
+    MealBatchRemaining: 'وجبات جاهزة متبقية',
+  },
+  /** W6 (SE-W W1): `SeasonCloseBlocker.action` — prototype v3.5 `SCA`. */
+  seasonCloseAction: {
+    Cancel: 'إلغاء',
+    Close: 'إغلاق',
+    Receive: 'استلام',
+    ConfirmOrCancel: 'تأكيد أو إلغاء',
+    ReturnToWarehouse: 'إرجاع للمخزن',
+    TransferToMainWarehouse: 'تحويل للمخزن الرئيسي',
+    DistributeOrWaste: 'صرف أو هدر',
+    CloseShort: 'إغلاق بما استُلم',
+  },
   /** W2 (DS-W): `DistributionSource` — prototype v3.5 `SRCT`. */
   distributionSource: {
     Any: 'أي مصدر (الأقدم انتهاءً أولاً)',
@@ -142,6 +183,55 @@ export const ENUM_LABELS = {
     Kitchen: 'وحدة المطبخ',
     Inventory: 'وحدة المخازن',
     Both: 'الوحدتين معًا',
+  },
+  /** W6 (SE-W W4/W5): `Kitchen.Domain/Enums/MealWasteReason.cs` — R1/R2 «الهالك حسب السبب». */
+  mealWasteReason: {
+    Expired: 'منتهي الصلاحية',
+    Spoiled: 'فاسد',
+    Leftover: 'فائض غير مستهلك',
+    Other: 'غير ذلك',
+  },
+  /** W6 (SE-W W4): R1 `ProductionReportCostLine.estimateSource`. */
+  costEstimateSource: {
+    Catalogue: 'كتالوج المورد',
+    LastReceipt: 'آخر استلام',
+    None: 'بلا سعر',
+  },
+  /** W6 (SE-W W4): R1 `mealCost.lines[].valueSource` — prototype v3.5 `VSRC`. */
+  mealCostValueSource: {
+    Actual: 'فعلي',
+    Estimate: 'تقديري',
+    None: 'بلا سعر',
+  },
+  /** W6 (SE-W W4): R1 `mealCost.basis`. */
+  mealCostBasis: {
+    Planned: 'مخطط — تقديري قبل الإنتاج',
+    Produced: 'منتج فعلاً',
+  },
+  /** W6 (SE-W W4): R1 `ProductionTimelineEvent.kind`. */
+  productionTimelineKind: {
+    Status: 'تغيير الحالة',
+    RequestSubmitted: 'طلب مواد',
+    DeliveryIssued: 'صرف من المخزن',
+    DeliveryReceived: 'استلام في المطبخ',
+    PurchaseSent: 'إرسال أمر الشراء',
+    PurchaseReceived: 'استلام أمر الشراء',
+  },
+  /** W6 (SE-W W4): `Kitchen.Domain/Enums/MaterialRequestPurpose.cs` (R1 timeline / documents). */
+  materialRequestPurpose: {
+    Manual: 'يدوي',
+    Initial: 'أولي',
+    TopUp: 'استكمال',
+    ReRequest: 'إعادة طلب',
+  },
+  /** W6 (SE-W W4): R1 `DocumentRef.kind` (a material request's kind is `MaterialRequest:{Purpose}`). */
+  productionDocumentKind: {
+    MaterialRequest: 'طلب مواد',
+    KitchenDelivery: 'استلام من المخزن',
+    PurchaseOrder: 'أمر شراء',
+    StockReceipt: 'استلام في المخزن',
+    MealBatch: 'وجبات جاهزة',
+    MealDistribution: 'صرف وجبات',
   },
 } as const satisfies Record<string, Record<string, string>>;
 

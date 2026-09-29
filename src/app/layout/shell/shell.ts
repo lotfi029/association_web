@@ -6,6 +6,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ActiveSeasonStore } from '@data/reference/active-season.store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { NAV_MODULES, NavModuleConfig } from '@layout/nav.config';
 import { AmsHeader } from '@ui/header/header';
@@ -105,6 +106,12 @@ const THEME_KEY = 'ams.theme';
                   }
                 </select>
               </label>
+              <!-- W6 (SE-W W1): the header kitchen's active season, next to the selector -->
+              @if (activeSeasons.selected(); as season) {
+                <span amsHeaderScope class="app-shell__season" data-testid="active-season">الموسم: {{ season.nameAr }}</span>
+              } @else if (activeSeasons.selected() === null) {
+                <span amsHeaderScope class="app-shell__season app-shell__season--none" data-testid="active-season">لا يوجد موسم نشط</span>
+              }
             }
           }
           <button type="button" class="app-shell__signout" (click)="signOut()">تسجيل الخروج</button>
@@ -121,6 +128,7 @@ const THEME_KEY = 'ams.theme';
 export class Shell {
   protected readonly permissionService = inject(PermissionService);
   protected readonly scopeStore = inject(ScopeStore);
+  protected readonly activeSeasons = inject(ActiveSeasonStore);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadgeService = inject(NavBadgeService);
   private readonly authService = inject(AuthService);

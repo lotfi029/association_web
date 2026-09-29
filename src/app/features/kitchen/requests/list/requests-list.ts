@@ -34,9 +34,12 @@ interface CreateFormModel {
 
 /** M6 — `/kitchen/requests` (prototype `vKreq`, K4). The Kitchen-side counterpart to M5's read-only
  * `/inventory/kitchen-requests` — this screen creates and manages the exact rows that screen reads. */
+import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
+import { SeasonBanner } from '../../shared/season-banner';
+
 @Component({
   selector: 'app-requests-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, RequestDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, RequestDrawer],
   templateUrl: './requests-list.html',
   styleUrl: './requests-list.scss',
 })
@@ -45,6 +48,8 @@ export class RequestsListPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** W6 (SE-W): create buttons only while the kitchen is active and has an Active season. */
+  protected readonly gate = inject(KitchenWriteGate);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);

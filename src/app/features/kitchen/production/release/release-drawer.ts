@@ -5,7 +5,9 @@ import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { KitchenPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { KitchenStoresApiService } from '@data/inventory/kitchen-stores-api.service';
+import { StockApiService } from '@data/inventory/stock-api.service';
 import { KitchenPlanIndex } from '@data/kitchen/kitchen-plan-index';
 import type { ProductionPlanDetail, ProductionPlanRequirementItem } from '@data/kitchen/models/production-plan.model';
 import { ProductionPlansApiService } from '@data/kitchen/production-plans-api.service';
@@ -62,7 +64,11 @@ interface ReleasablePlan {
                 <thead>
                   <tr>
                     <th>الصنف</th>
-                    <th class="num">العجز الذي سيُطلب</th>
+                    <th class="num">العجز</th>
+                    @if (storeOf(row.plan.kitchenId); as store) {
+                      <th class="num">يُطلب من مخزن المطبخ الآن</th>
+                      <th class="num">يُشترى (أمر شراء)</th>
+                    }
                   </tr>
                 </thead>
                 <tbody>
@@ -70,10 +76,17 @@ interface ReleasablePlan {
                     <tr>
                       <td>{{ productName(s.productId) }}</td>
                       <td class="num">{{ number(s.shortfallQty) }}</td>
+                      @if (storeOf(row.plan.kitchenId); as store) {
+                        <td class="num">{{ number(split(store, s).request) }}</td>
+                        <td class="num" [class.buy]="split(store, s).buy > 0">{{ number(split(store, s).buy) }}</td>
+                      }
                     </tr>
                   }
                 </tbody>
               </table>
+              @if (storeOf(row.plan.kitchenId)) {
+                <p class="hint">تقدير من رصيد مخزن المطبخ الآن؛ الخادم يحسب القسمة عند التحويل (ما في الطريق والمحجوز). الأسعار تظهر على أمر الشراء بعد إنشائه.</p>
+              }
             } @else {
               <p class="note note--ok">لا عجز — ستكون الأوامر «جاهز للإنتاج» مباشرة.</p>
             }
@@ -139,6 +152,10 @@ interface ReleasablePlan {
         text-align: end;
       }
     }
+    .buy {
+      color: var(--danger);
+      font-weight: 600;
+    }
     .hint,
     .empty {
       color: var(--text-3);
@@ -153,6 +170,8 @@ interface ReleasablePlan {
 })
 export class ReleaseDrawer {
   private readonly api = inject(ProductionPlansApiService);
+  private readonly storesApi = inject(KitchenStoresApiService);
+  private readonly stockApi = inject(StockApiService);
   private readonly planIndex = inject(KitchenPlanIndex);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -188,6 +207,37 @@ export class ReleaseDrawer {
     });
   }
 
+  // ─── W6 (SE-W W3): the split — what the kitchen's store covers now vs what will be bought ─────────────
+  /** kitchenId → its store's balance per product (null: no single active store, or no store read permission). */
+  private readonly storeBalance = signal<ReadonlyMap<string, ReadonlyMap<string, number> | null>>(new Map());
+
+  protected storeOf(kitchenId: string): ReadonlyMap<string, number> | null {
+    return this.storeBalance().get(kitchenId) ?? null;
+  }
+
+  protected split(store: ReadonlyMap<string, number>, s: ProductionPlanRequirementItem): { request: number; buy: number } {
+    const request = Math.min(s.shortfallQty, store.get(s.productId) ?? 0);
+    return { request, buy: Math.max(0, Math.round((s.shortfallQty - request) * 1000) / 1000) };
+  }
+
+  private async loadStore(kitchenId: string): Promise<void> {
+    if (this.storeBalance().has(kitchenId)) return;
+    if (!this.permissions.has(KitchenPermissions.Store.View) && !this.permissions.has(InventoryPermissions.Stock.View)) return;
+    let balance: Map<string, number> | null = null;
+    try {
+      const overview = await firstValueFrom(this.storesApi.overview(kitchenId));
+      const stores = overview.stores.filter((st) => st.isActive);
+      if (stores.length === 1) {
+        const page = await firstValueFrom(this.stockApi.list({ warehouseId: stores[0].warehouseId, page: 0, pageSize: 200 }));
+        balance = new Map();
+        for (const r of page.items) balance.set(r.productId, (balance.get(r.productId) ?? 0) + r.quantity);
+      }
+    } catch {
+      balance = null;
+    }
+    this.storeBalance.update((m) => new Map(m).set(kitchenId, balance));
+  }
+
   protected mealName(id: string): string {
     return this.referenceStore.meals().get(id)?.nameAr ?? '—';
   }
@@ -210,6 +260,8 @@ export class ReleaseDrawer {
       this.loading.set(false);
     }
     const releasable = KitchenPlanIndex.releasable(this.plans());
+    this.storeBalance.set(new Map());
+    for (const k of new Set(releasable.map((p) => p.kitchenId))) void this.loadStore(k);
     await Promise.all(
       releasable.map(async (plan) => {
         const items = await firstValueFrom(this.api.requirements(plan.id)).catch(() => [] as readonly ProductionPlanRequirementItem[]);

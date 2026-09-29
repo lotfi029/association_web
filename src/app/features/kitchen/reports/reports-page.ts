@@ -8,6 +8,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { downloadCsv, toCsv } from '@core/csv/csv';
 import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
+import { KitchenSeasonReportsApiService } from '@data/kitchen/kitchen-season-reports-api.service';
 import type { KitchenReportPage } from '@data/kitchen/models/kitchen-report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
@@ -23,7 +24,7 @@ const MODE_OPTIONS: readonly FieldOption[] = [
   { value: 'Bulk', label: 'جماعي' },
 ];
 
-/** M8 — `/kitchen/reports/:key` (K10). One generic page drives every one of the 9 Kitchen reports
+/** M8 — `/kitchen/reports/:key` (K10). One generic page drives every Kitchen report (W6: + «الوجبات حسب الراعي»)
  * from `report-registry.ts`'s own config, mirroring `InventoryReportsPage`'s own shape exactly. */
 @Component({
   selector: 'app-kitchen-reports-page',
@@ -33,6 +34,7 @@ const MODE_OPTIONS: readonly FieldOption[] = [
 })
 export class KitchenReportsPage {
   private readonly api = inject(KitchenReportsApiService);
+  private readonly seasonApi = inject(KitchenSeasonReportsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -115,7 +117,7 @@ export class KitchenReportsPage {
       if (!def) return undefined;
       return { def, params: this.buildRequestParams(def) };
     },
-    stream: ({ params }) => params.def.fetch(this.api, params.params),
+    stream: ({ params }) => params.def.fetch(this.api, params.params, this.seasonApi),
   });
 
   /** M9 F10/R11: see `InventoryReportsPage`'s identical comment — `.value()` throws in the error
@@ -162,7 +164,7 @@ export class KitchenReportsPage {
       let total = Infinity;
       while (rows.length < total) {
         const params = { ...this.buildRequestParams(def), page, pageSize: 5000, export: true };
-        const data = await firstValueFrom(def.fetch(this.api, params));
+        const data = await firstValueFrom(def.fetch(this.api, params, this.seasonApi));
         total = data.totalCount;
         rows.push(...data.items);
         this.exportProgress.set({ loaded: rows.length, total });

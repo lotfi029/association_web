@@ -26,6 +26,7 @@ import type {
   SupplierLookupItem,
   WarehouseLookupItem,
 } from './models/reference.model';
+import { ActiveSeasonStore } from './active-season.store';
 import { MealBatchCache } from './meal-batch-cache';
 import { MasterDataApiService } from './services/master-data-api.service';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
@@ -230,6 +231,7 @@ const SUPPLIER_LOOKUP_PERMISSIONS = [
 @Injectable({ providedIn: 'root' })
 export class ReferenceStore {
   private readonly permissions = inject(PermissionService);
+  private readonly activeSeasons = inject(ActiveSeasonStore);
   private readonly masterData = inject(MasterDataApiService);
   private readonly lookups = inject(ReferenceLookupsApiService);
   private readonly mealBatchCache = inject(MealBatchCache);
@@ -543,6 +545,7 @@ export class ReferenceStore {
    * change, so the next read reflects it rather than serving a stale cached list. Not called by
    * anything in M0 — there are no master-data writes yet. */
   invalidateAll(): void {
+    this.activeSeasons.reset();
     this.categoriesCache.invalidate();
     this.unitsCache.invalidate();
     this.warehousesWholeCache.invalidate();

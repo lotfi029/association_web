@@ -7,10 +7,10 @@
     </p>
   </div>
   <div class="pagehead__actions">
-    @if (permissions.has(KitchenPermissions.Plans.Approve)) {
+    @if (permissions.has(KitchenPermissions.Plans.Approve) && gate.canCreate()) {
       <ams-button variant="primary" (click)="releaseOpen.set(true)">من خطة إنتاج</ams-button>
     }
-    @if (permissions.has(KitchenPermissions.Production.Create)) {
+    @if (permissions.has(KitchenPermissions.Production.Create) && gate.canCreate()) {
       <ams-button variant="secondary" (click)="mealRequestOpen.set(true)">طلب إنتاج وجبة</ams-button>
       <ams-button variant="secondary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
         {{ showCreateForm() ? 'إغلاق' : 'أمر يدوي' }}
@@ -18,6 +18,8 @@
     }
   </div>
 </div>
+
+<app-season-banner />
 
 <div class="metrics">
   <ams-metric label="بانتظار المواد" [value]="metrics().awaiting" detail="طلب مواد مفتوح" />

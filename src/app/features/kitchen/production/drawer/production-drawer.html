@@ -20,9 +20,12 @@
         <dd>{{ plan()?.number ?? 'من خطة إنتاج' }}</dd>
         <dt>طلب المواد</dt>
         <dd>
-          @for (r of activeRequests(); track r.id) {
-            <button type="button" class="linklike" (click)="openRequest(r.id)">{{ r.number }}</button>
-            <span class="pill-inline">{{ docStatusPill(r.status).label }}</span>
+          <!-- W6 (SE-W W3): every linked request (Initial / TopUp / re-request), a superseded one dimmed -->
+          @for (r of d.requests ?? []; track r.id) {
+            <span class="req" [class.req--inactive]="!r.isActive">
+              <button type="button" class="linklike" (click)="openRequest(r.id)">{{ r.number }}</button>
+              <span class="pill-inline">{{ enumLabel('requestPurpose', r.purpose) }} · {{ docStatusPill(r.status).label }}</span>
+            </span>
           } @empty {
             لا يلزم — مخزون المطبخ يكفي
           }
@@ -207,6 +210,13 @@
     </table>
     @if (lineError(); as msg) {
       <p class="inline-error">{{ msg }}</p>
+    }
+
+    <!-- W6 (SE-W W4): R1 «تقرير الإنتاج» -->
+    @if (permissions.has(KitchenPermissions.Reports.View)) {
+      <div class="doc-actions">
+        <ams-button variant="secondary" size="sm" (click)="openReport(d.id)">تقرير الإنتاج</ams-button>
+      </div>
     }
 
     @if (isOpen()) {

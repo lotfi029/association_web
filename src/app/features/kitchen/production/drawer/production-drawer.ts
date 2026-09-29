@@ -17,6 +17,7 @@ import { errorCode } from '@core/errors/api-error';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
+import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -66,6 +67,7 @@ export class ProductionDrawer {
   });
 
   // ─── W3 (KW-W W4): request + deliveries of a plan order ────────────────────────────────────────
+  protected readonly enumLabel = enumLabel;
   protected readonly isOpen = computed(() => OPEN_ORDER_STATUSES.includes(this.detail.value()?.status ?? 'Produced'));
   protected readonly canProduceNow = computed(() => ['Draft', 'Ready'].includes(this.detail.value()?.status ?? ''));
   protected readonly flowSteps = computed(() => {
@@ -196,6 +198,10 @@ export class ProductionDrawer {
     } catch (error: unknown) {
       this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     }
+  }
+
+  protected openReport(id: string): void {
+    void this.router.navigate(['/kitchen/production', id, 'report']);
   }
 
   protected openRequest(id: string): void {

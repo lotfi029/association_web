@@ -409,4 +409,8 @@ export class PlanDrawer {
     this.showLineForm.set(false);
     this.closed.emit();
   }
+
+  protected openReport(id: string): void {
+    void this.router.navigate(['/kitchen/plans', id, 'report']);
+  }
 }

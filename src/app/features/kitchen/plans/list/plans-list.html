@@ -3,7 +3,7 @@
     <h1>خطط الإنتاج</h1>
     <p>مسودة ← معتمدة ← مغلقة. «تحويل إلى أوامر إنتاج» (هنا أو من شاشة أوامر الإنتاج) يُنشئ الأوامر ويُرسل طلب المواد بالعجز تلقائيًا؛ تُغلق الخطة آليًا عند إنتاج أو إلغاء كل أوامرها.</p>
   </div>
-  @if (permissions.has(KitchenPermissions.Plans.Create)) {
+  @if (permissions.has(KitchenPermissions.Plans.Create) && gate.canCreate()) {
     <div class="pagehead__actions">
       <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
         {{ showCreateForm() ? 'إغلاق' : 'خطة جديدة' }}
@@ -11,6 +11,8 @@
     </div>
   }
 </div>
+
+<app-season-banner />
 
 @if (showCreateForm()) {
   <ams-card heading="خطة جديدة">

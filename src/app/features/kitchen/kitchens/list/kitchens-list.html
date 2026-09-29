@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>المطابخ والطاقم</h1>
-    <p>طاقم المطبخ يرى ويعمل على مطبخه المسند فقط، إلا بصلاحية OperateAll.</p>
+    <p>طاقم المطبخ يرى ويعمل على مطبخه المسند فقط، إلا بصلاحية العمل على كل المطابخ.</p>
   </div>
   @if (permissions.has(KitchenPermissions.Kitchens.Create)) {
     <div class="pagehead__actions">
@@ -16,7 +16,6 @@
   <ams-card heading="مطبخ جديد">
     <div class="formgrid">
       <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
       <ams-field label="الموقع (اختياري)" [value]="createForm().location" (valueChange)="updateCreateField('location', $any($event))" />
     </div>
     @if (createError(); as msg) {

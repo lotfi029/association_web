@@ -28,12 +28,11 @@ const COLUMNS: readonly TableColumn[] = [
 
 interface CreateFormModel {
   nameAr: string;
-  nameEn: string;
   yieldServings: number | null;
   shelfLifeHours: number | null;
 }
 
-const EMPTY_FORM: CreateFormModel = { nameAr: '', nameEn: '', yieldServings: null, shelfLifeHours: null };
+const EMPTY_FORM: CreateFormModel = { nameAr: '', yieldServings: null, shelfLifeHours: null };
 
 /** M6 — `/kitchen/meals` (prototype `vMeals`, K3). Meal CRUD plus recipe ingredients, unscoped like
  * the kitchen catalogue itself. */
@@ -103,7 +102,7 @@ export class MealsListPage {
     }
     const command: CreateMealCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: null,
       yieldServings: f.yieldServings,
       shelfLifeHours: f.shelfLifeHours,
     };

@@ -17,8 +17,6 @@
             <dl class="deflist">
               <dt>الاسم بالعربية</dt>
               <dd>{{ d.nameAr }}</dd>
-              <dt>الاسم بالإنجليزية</dt>
-              <dd>{{ d.nameEn || '—' }}</dd>
               <dt>الموقع</dt>
               <dd>{{ d.location || '—' }}</dd>
               <dt>الحالة</dt>
@@ -37,7 +35,6 @@
           } @else {
             <div class="formgrid">
               <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
               <ams-field label="الموقع" [value]="infoForm().location" (valueChange)="updateInfoField('location', $any($event))" />
             </div>
             @if (infoError(); as msg) {

@@ -59,6 +59,10 @@ export interface WarehouseSummary {
   readonly address: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
+  /** KS-A1 (S2): a kitchen store (مخزن المطبخ) is a warehouse linked to a kitchen. */
+  readonly kitchenId?: string | null;
+  readonly kitchenNameAr?: string | null;
+  readonly isKitchenStore?: boolean;
 }
 
 export interface KitchenSummary {

@@ -1,0 +1,100 @@
+<div class="pagehead">
+  <div>
+    @if (side() === 'kitchen') {
+      <h1>مخزن المطبخ</h1>
+      <p>
+        مخزن مستقل عن المخزون الرئيسي: الاستلام من الموردين وأوامر الشراء، والصرف لطلبات المطبخ، والتسويات. نفس اللوحة تظهر في وحدة المخازن («مخازن
+        المطابخ»).
+      </p>
+    } @else {
+      <h1>مخازن المطابخ</h1>
+      <p>مخازن المطابخ منفصلة عن المخزون الرئيسي (لا تظهر في الأرصدة والصرف للمستفيدين). نفس اللوحة تظهر في وحدة المطبخ («مخزن المطبخ»).</p>
+    }
+  </div>
+</div>
+
+@if (overview.value(); as o) {
+  <ams-card>
+    <div class="mode">
+      <b>مكان إدارة مخزن المطبخ</b>
+      @if (canEditMode()) {
+        <div class="mode__buttons" role="group" aria-label="مكان الإدارة">
+          @for (m of modes; track m) {
+            <ams-button size="sm" [variant]="o.managedFrom === m ? 'primary' : 'secondary'" [disabled]="savingMode()" (click)="setMode(m)">
+              {{ enumLabel('managedFrom', m) }}
+            </ams-button>
+          }
+        </div>
+      } @else {
+        <ams-pill variant="info">{{ enumLabel('managedFrom', o.managedFrom) }}</ams-pill>
+      }
+      <span class="mode__hint">
+        اللوحة تظهر في وحدتي المطبخ والمخازن دائمًا؛ هذا الاختيار يحدد أين تُتاح عمليات الاستلام والصرف والتسوية وأوامر الشراء، والخادم يفرضه.
+        @if (!canEditMode()) {
+          التغيير لمدير النظام.
+        }
+      </span>
+      @if (modeError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+    </div>
+  </ams-card>
+}
+
+@if (side() === 'inventory') {
+  <ams-card>
+    <div class="filters">
+      <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="filterKitchenId()" (valueChange)="filterKitchenId.set($any($event) ?? '')" />
+    </div>
+  </ams-card>
+}
+
+@if (overview.isLoading() && !overview.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (overview.value(); as o) {
+  @for (store of stores(); track store.warehouseId) {
+    <app-store-section
+      [store]="store"
+      [side]="side()"
+      [managedFrom]="o.managedFrom"
+      [version]="version()"
+      (receive)="openReceipt($event)"
+      (count)="openCount($event)"
+      (issue)="openIssue($event)"
+      (openDoc)="openDoc(store, $event)"
+    />
+  } @empty {
+    <p class="banner">
+      {{ side() === 'kitchen' ? 'لا يوجد مخزن لهذا المطبخ — تُصرف طلباته من المخازن الرئيسية (الوضع الانتقالي).' : 'لا توجد مخازن مطابخ في نطاقك.' }}
+    </p>
+  }
+}
+
+<app-store-receipt-drawer
+  [open]="receiptDrawer() !== null"
+  [storeId]="receiptDrawer()?.store?.warehouseId ?? null"
+  [storeName]="receiptDrawer()?.store?.nameAr ?? ''"
+  [receiptId]="receiptDrawer()?.id ?? null"
+  [canOperate]="receiptDrawer() ? canOperate(receiptDrawer()!.store) : false"
+  (closed)="drawer.set(null)"
+  (changed)="refresh()"
+/>
+<app-store-issue-drawer
+  [open]="issueDrawer() !== null"
+  [storeId]="issueDrawer()?.store?.warehouseId ?? null"
+  [storeName]="issueDrawer()?.store?.nameAr ?? ''"
+  [request]="issueDrawer()?.request ?? null"
+  [issueId]="issueDrawer()?.id ?? null"
+  [canOperate]="issueDrawer() ? canOperate(issueDrawer()!.store) : false"
+  (closed)="drawer.set(null)"
+  (changed)="refresh()"
+/>
+<app-store-adjustment-drawer
+  [open]="adjustmentDrawer() !== null"
+  [storeId]="adjustmentDrawer()?.store?.warehouseId ?? null"
+  [storeName]="adjustmentDrawer()?.store?.nameAr ?? ''"
+  [adjustmentId]="adjustmentDrawer()?.id ?? null"
+  [canOperate]="adjustmentDrawer() ? canOperate(adjustmentDrawer()!.store) : false"
+  (closed)="drawer.set(null)"
+  (changed)="refresh()"
+/>

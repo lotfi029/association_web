@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { CreateWarehouseCommand, UpdateWarehouseRequest, WarehouseKeeperItem, WarehouseSummary } from './models/inventory.model';
+import type { CreateWarehouseCommand, UpdateWarehouseRequest, WarehouseKeeperItem, WarehouseKind, WarehouseSummary } from './models/inventory.model';
 
 /**
  * M1. `/api/inventory/warehouses` (master-data + keeper CRUD) — read verbatim from
@@ -13,9 +13,11 @@ import type { CreateWarehouseCommand, UpdateWarehouseRequest, WarehouseKeeperIte
 export class WarehousesApiService {
   private readonly http = inject(HttpClient);
 
-  /** `Inventory.Warehouses.View`. */
-  list(includeInactive = false) {
-    return this.http.get<readonly WarehouseSummary[]>('/api/inventory/warehouses', { params: { includeInactive } });
+  /** `Inventory.Warehouses.View`. KS-A1 (S2): `kind` Main (default) | Kitchen | All; `kitchenId` narrows to one kitchen's stores. */
+  list(includeInactive = false, kind?: WarehouseKind, kitchenId?: string) {
+    return this.http.get<readonly WarehouseSummary[]>('/api/inventory/warehouses', {
+      params: { includeInactive, ...(kind ? { kind } : {}), ...(kitchenId ? { kitchenId } : {}) },
+    });
   }
 
   /** `Inventory.Warehouses.Create`. `code` must be unique (`WarehouseErrors.CodeTaken`). */

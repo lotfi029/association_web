@@ -21,7 +21,6 @@
     <div class="formgrid">
       <ams-field label="الرمز" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
       <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
     </div>
     @if (createError(); as msg) {
       <p class="inline-error">{{ msg }}</p>
@@ -77,7 +76,6 @@
             <div class="formgrid">
               <ams-field label="الرمز" [value]="editForm().code" (valueChange)="updateEditField('code', $any($event))" />
               <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
-              <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="editForm().nameEn" (valueChange)="updateEditField('nameEn', $any($event))" />
             </div>
             @if (editError(); as msg) {
               <p class="inline-error">{{ msg }}</p>

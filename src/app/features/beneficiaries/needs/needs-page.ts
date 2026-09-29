@@ -8,6 +8,7 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import type { NeedListItem } from '@data/beneficiaries/models/beneficiary.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -25,13 +26,6 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'period', label: 'من — إلى' },
   { key: 'status', label: 'الحالة' },
 ];
-
-const FREQUENCY_LABELS: Record<string, string> = {
-  OneTime: 'مرة واحدة',
-  Weekly: 'أسبوعي',
-  Monthly: 'شهري',
-  Quarterly: 'ربع سنوي',
-};
 
 /**
  * M2/M9 — `/beneficiaries/needs` (prototype `vNeeds`), the global cross-beneficiary table. M9
@@ -84,11 +78,11 @@ export class NeedsPage {
       case 'beneficiary':
         return `${row.beneficiaryFullNameAr} (${row.beneficiaryNumber})`;
       case 'product':
-        return this.referenceStore.products().get(row.productId)?.nameAr ?? row.productId;
+        return this.referenceStore.products().get(row.productId)?.nameAr ?? '—';
       case 'requiredQuantity':
         return String(row.requiredQuantity);
       case 'frequency':
-        return FREQUENCY_LABELS[row.frequency] ?? row.frequency;
+        return enumLabel('needFrequency', row.frequency);
       case 'period':
         return `${row.startDate} — ${row.endDate ?? 'مفتوح'}`;
       case 'status':

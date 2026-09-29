@@ -19,7 +19,6 @@ import { quantityError, quantityRules, wholeNumberError } from '@util/quantity';
 
 interface InfoFormModel {
   nameAr: string;
-  nameEn: string;
   yieldServings: number | null;
   shelfLifeHours: number | null;
 }
@@ -68,20 +67,24 @@ export class MealDrawer {
    * ingredient has the same empty-picker gap the request add-line form had. */
   protected readonly hasProductsView = computed(() => this.permissions.has(InventoryPermissions.Products.View));
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
   }
 
   // ─── info ─────────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({ nameAr: '', nameEn: '', yieldServings: null, shelfLifeHours: null });
+  protected readonly infoForm = signal<InfoFormModel>({ nameAr: '', yieldServings: null, shelfLifeHours: null });
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedNameEn: string | null = null;
+
   protected startEditInfo(): void {
     const d = this.detail.value();
     if (!d) return;
-    this.infoForm.set({ nameAr: d.nameAr, nameEn: d.nameEn ?? '', yieldServings: d.yieldServings, shelfLifeHours: d.shelfLifeHours });
+    this.loadedNameEn = d.nameEn ?? null;
+    this.infoForm.set({ nameAr: d.nameAr, yieldServings: d.yieldServings, shelfLifeHours: d.shelfLifeHours });
     this.infoError.set(null);
     this.editingInfo.set(true);
   }
@@ -104,7 +107,7 @@ export class MealDrawer {
       this.infoError.set(wholeError);
       return;
     }
-    const request: UpdateMealRequest = { nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null, yieldServings: f.yieldServings, shelfLifeHours: f.shelfLifeHours };
+    const request: UpdateMealRequest = { nameAr: f.nameAr.trim(), nameEn: this.loadedNameEn, yieldServings: f.yieldServings, shelfLifeHours: f.shelfLifeHours };
     this.savingInfo.set(true);
     this.infoError.set(null);
     try {

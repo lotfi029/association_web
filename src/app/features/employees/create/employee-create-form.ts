@@ -13,8 +13,6 @@ import { EmployeeApiService } from '../services/employee-api.service';
 interface CreateFormModel {
   firstNameAr: string;
   lastNameAr: string;
-  firstNameEn: string;
-  lastNameEn: string;
   nationalId: string;
   jobTitleId: string;
   departmentId: string;
@@ -64,8 +62,6 @@ export class EmployeeCreateForm {
   protected readonly form = signal<CreateFormModel>({
     firstNameAr: '',
     lastNameAr: '',
-    firstNameEn: '',
-    lastNameEn: '',
     nationalId: '',
     jobTitleId: '',
     departmentId: '',
@@ -105,8 +101,8 @@ export class EmployeeCreateForm {
     const body: CreateEmployeeRequest = {
       firstNameAr: f.firstNameAr,
       lastNameAr: f.lastNameAr,
-      firstNameEn: f.firstNameEn || null,
-      lastNameEn: f.lastNameEn || null,
+      firstNameEn: null,
+      lastNameEn: null,
       nationalId: f.nationalId,
       jobTitleId: Number(f.jobTitleId),
       departmentId: f.departmentId,

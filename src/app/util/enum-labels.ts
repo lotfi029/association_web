@@ -87,6 +87,50 @@ export const ENUM_LABELS = {
     Government: 'جهة حكومية',
     Other: 'أخرى',
   },
+  /** KS-W1 (D8): Beneficiaries `NeedFrequency` (a beneficiary need's `frequency`). */
+  needFrequency: {
+    OneTime: 'مرة واحدة',
+    Weekly: 'أسبوعي',
+    Monthly: 'شهري',
+    Quarterly: 'ربع سنوي',
+  },
+  /** KS-W1 (D8): the seeded roles' Latin `name` → Arabic. Used only when the API sends no `nameAr`
+   * (see `roleLabel`); a custom role with no entry here shows its stored name. */
+  roleName: {
+    Admin: 'مدير النظام',
+    HR: 'الموارد البشرية',
+    InventoryManager: 'مدير المخازن',
+    Storekeeper: 'أمين المخزن',
+    KitchenManager: 'مدير المطبخ',
+    Cook: 'طاهٍ',
+    Manager: 'مدير',
+    Employee: 'موظف',
+    Accountant: 'محاسب',
+    FinanceManager: 'مدير مالي',
+  },
+  /** KS-W1 (D8): HR `EmploymentStatus` as sent in `RoleMember.employmentStatus`. */
+  employmentStatus: {
+    Active: 'نشط',
+    Inactive: 'غير نشط',
+    Suspended: 'موقوف',
+    Terminated: 'منتهي الخدمة',
+  },
+  /** W4 (KS-W1): `Inventory.Domain/Enums/AdjustmentReason.cs` (the inventory adjustments screen's own labels). */
+  adjustmentReason: {
+    Damaged: 'تالف',
+    Lost: 'مفقود',
+    Expired: 'منتهي الصلاحية',
+    PhysicalCountDifference: 'فرق جرد فعلي',
+    DataEntryError: 'خطأ إدخال بيانات',
+    TransitLoss: 'خسارة نقل (تلقائي)',
+    Other: 'غير ذلك',
+  },
+  /** W4 (KS-A1 S6): `KitchenStoreManagedFrom` — prototype v3.5 `KMFT`. */
+  managedFrom: {
+    Kitchen: 'وحدة المطبخ',
+    Inventory: 'وحدة المخازن',
+    Both: 'الوحدتين معًا',
+  },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;
@@ -95,6 +139,16 @@ export type EnumKind = keyof typeof ENUM_LABELS;
 export function enumLabel(kind: EnumKind, value: string | null | undefined): string {
   if (value == null) return '—';
   return (ENUM_LABELS[kind] as Record<string, string>)[value] ?? '—';
+}
+
+/**
+ * KS-W1 (D8): a role's display name — its `nameAr` when the API sends one, else the Arabic
+ * `roleName` entry for a seeded role, else (a custom role with no mapping) its stored name.
+ */
+export function roleLabel(name: string, nameAr?: string | null): string {
+  const ar = nameAr?.trim();
+  if (ar) return ar;
+  return (ENUM_LABELS.roleName as Record<string, string>)[name] ?? name;
 }
 
 /** The `{ value, label }` options of a registry, in declaration order — for filter `<select>`s. */

@@ -25,10 +25,9 @@ import { DepartmentApiService } from '../services/department-api.service';
 interface DepartmentFormModel {
   code: string;
   nameAr: string;
-  nameEn: string;
 }
 
-const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '', nameEn: '' };
+const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '' };
 
 /**
  * H2 — one flat list (`.rows.tree`, matching the prototype's own `vDepts()` almost exactly, not
@@ -79,7 +78,7 @@ export class DepartmentsPage {
       this.createError.set('الرمز والاسم بالعربية مطلوبان.');
       return;
     }
-    const body: CreateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null };
+    const body: CreateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: null };
     this.creating.set(true);
     this.createError.set(null);
     try {
@@ -97,15 +96,19 @@ export class DepartmentsPage {
     }
   }
 
-  // ─── edit (code/nameAr/nameEn) ────────────────────────────────────────────────────────────
+  // ─── edit (code/nameAr) ───────────────────────────────────────────────────────────────────
   protected readonly editingId = signal<string | null>(null);
   protected readonly editForm = signal<DepartmentFormModel>(EMPTY_FORM);
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedNameEn: string | null = null;
+
   protected openEdit(dept: DepartmentSummary): void {
     this.editingId.set(dept.id);
-    this.editForm.set({ code: dept.code, nameAr: dept.nameAr, nameEn: dept.nameEn ?? '' });
+    this.loadedNameEn = dept.nameEn ?? null;
+    this.editForm.set({ code: dept.code, nameAr: dept.nameAr });
     this.editError.set(null);
     // Editing and manager-assignment are two different inline panels on the same row — only one
     // open at a time keeps the row from growing to hold both at once.
@@ -124,7 +127,7 @@ export class DepartmentsPage {
       this.editError.set('الرمز والاسم بالعربية مطلوبان.');
       return;
     }
-    const body: UpdateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null };
+    const body: UpdateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: this.loadedNameEn };
     this.saving.set(true);
     this.editError.set(null);
     try {

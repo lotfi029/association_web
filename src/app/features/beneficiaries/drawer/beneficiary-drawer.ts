@@ -20,6 +20,7 @@ import type {
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
 import type { DistributionSummary } from '@data/inventory/models/distribution.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { enumLabel, enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
@@ -34,21 +35,10 @@ const TABS: readonly DrawerTab[] = [
   { id: 'dst', label: 'ما صُرف له' },
 ];
 
-const FREQUENCY_LABELS: Record<string, string> = {
-  OneTime: 'مرة واحدة',
-  Weekly: 'أسبوعي',
-  Monthly: 'شهري',
-  Quarterly: 'ربع سنوي',
-};
-
-const FREQUENCY_OPTIONS: readonly FieldOption[] = Object.keys(FREQUENCY_LABELS).map((value) => ({
-  value,
-  label: FREQUENCY_LABELS[value],
-}));
+const FREQUENCY_OPTIONS: readonly FieldOption[] = enumOptions('needFrequency');
 
 interface InfoFormModel {
   fullNameAr: string;
-  fullNameEn: string;
   nationalId: string;
   phone: string;
   socialStatusId: string;
@@ -122,10 +112,10 @@ export class BeneficiaryDrawer {
     return this.caseTypes.value()?.find((c) => c.id === id)?.nameAr ?? '—';
   }
   protected frequencyLabel(frequency: string): string {
-    return FREQUENCY_LABELS[frequency] ?? frequency;
+    return enumLabel('needFrequency', frequency);
   }
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
   }
 
   protected productOptions = computed<readonly FieldOption[]>(() =>
@@ -143,7 +133,6 @@ export class BeneficiaryDrawer {
   protected readonly editingInfo = signal(false);
   protected readonly infoForm = signal<InfoFormModel>({
     fullNameAr: '',
-    fullNameEn: '',
     nationalId: '',
     phone: '',
     socialStatusId: '',
@@ -157,12 +146,15 @@ export class BeneficiaryDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedFullNameEn: string | null = null;
+
   protected startEditInfo(): void {
     const d = this.beneficiary();
     if (!d) return;
+    this.loadedFullNameEn = d.fullNameEn ?? null;
     this.infoForm.set({
       fullNameAr: d.fullNameAr,
-      fullNameEn: d.fullNameEn ?? '',
       nationalId: d.nationalId ?? '',
       phone: d.phone ?? '',
       socialStatusId: d.socialStatusId,
@@ -190,7 +182,7 @@ export class BeneficiaryDrawer {
     }
     const request: UpdateBeneficiaryRequest = {
       fullNameAr: f.fullNameAr.trim(),
-      fullNameEn: f.fullNameEn.trim() || null,
+      fullNameEn: this.loadedFullNameEn,
       nationalId: f.nationalId.trim() || null,
       phone: f.phone.trim() || null,
       socialStatusId: f.socialStatusId,

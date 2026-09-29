@@ -19,7 +19,6 @@ const STAFF_TAB: DrawerTab = { id: 'staff', label: 'الطاقم' };
 
 interface InfoFormModel {
   nameAr: string;
-  nameEn: string;
   location: string;
 }
 
@@ -60,15 +59,19 @@ export class KitchenDrawer {
 
   // ─── info tab ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({ nameAr: '', nameEn: '', location: '' });
+  protected readonly infoForm = signal<InfoFormModel>({ nameAr: '', location: '' });
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedNameEn: string | null = null;
+
   protected startEditInfo(): void {
     const d = this.detail();
     if (!d) return;
-    this.infoForm.set({ nameAr: d.nameAr, nameEn: d.nameEn ?? '', location: d.location ?? '' });
+    this.loadedNameEn = d.nameEn ?? null;
+    this.infoForm.set({ nameAr: d.nameAr, location: d.location ?? '' });
     this.infoError.set(null);
     this.editingInfo.set(true);
   }
@@ -85,7 +88,7 @@ export class KitchenDrawer {
       this.infoError.set('الاسم بالعربية حقل مطلوب.');
       return;
     }
-    const request: UpdateKitchenRequest = { nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null, location: f.location.trim() || null };
+    const request: UpdateKitchenRequest = { nameAr: f.nameAr.trim(), nameEn: this.loadedNameEn, location: f.location.trim() || null };
     this.savingInfo.set(true);
     this.infoError.set(null);
     try {

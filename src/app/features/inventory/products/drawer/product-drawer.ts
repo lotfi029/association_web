@@ -21,7 +21,6 @@ const TABS: readonly DrawerTab[] = [
 
 interface InfoFormModel {
   nameAr: string;
-  nameEn: string;
   categoryId: string;
   unitOfMeasureId: string;
   shelfLifeDays: number | null;
@@ -78,7 +77,6 @@ export class ProductDrawer {
   protected readonly editingInfo = signal(false);
   protected readonly infoForm = signal<InfoFormModel>({
     nameAr: '',
-    nameEn: '',
     categoryId: '',
     unitOfMeasureId: '',
     shelfLifeDays: null,
@@ -88,12 +86,15 @@ export class ProductDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedNameEn: string | null = null;
+
   protected startEditInfo(): void {
     const d = this.detail();
     if (!d) return;
+    this.loadedNameEn = d.nameEn ?? null;
     this.infoForm.set({
       nameAr: d.nameAr,
-      nameEn: d.nameEn ?? '',
       categoryId: d.categoryId,
       unitOfMeasureId: d.unitOfMeasureId,
       shelfLifeDays: d.shelfLifeDays,
@@ -122,7 +123,7 @@ export class ProductDrawer {
     }
     const request: UpdateProductRequest = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: this.loadedNameEn,
       categoryId: f.categoryId,
       unitOfMeasureId: f.unitOfMeasureId,
       shelfLifeDays: f.shelfLifeDays,

@@ -1,7 +1,7 @@
 <ams-drawer
   [open]="employeeId() !== null"
   [title]="detail.value()?.firstNameAr ?? ''"
-  [tabs]="tabs"
+  [tabs]="tabs()"
   [(activeTabId)]="activeTabId"
   (closed)="onClose()"
 >
@@ -17,8 +17,6 @@
             <dl class="deflist">
               <dt>الاسم بالعربية</dt>
               <dd>{{ d.firstNameAr }} {{ d.lastNameAr }}</dd>
-              <dt>الاسم بالإنجليزية</dt>
-              <dd>{{ d.firstNameEn }} {{ d.lastNameEn }}</dd>
               <dt>البريد الإلكتروني</dt>
               <dd>{{ d.email || '—' }}</dd>
               <dt>الهاتف</dt>
@@ -269,6 +267,38 @@
               }
             </div>
           }
+        </div>
+      }
+
+      @case ('kitchens') {
+        <div class="tab-kitchens">
+          @if (kitchens.isLoading() && !kitchens.hasValue()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else if (kitchens.error()) {
+            <div class="drawer-error">تعذّر تحميل المطابخ.</div>
+          } @else if ((kitchens.value() ?? []).length === 0) {
+            <ams-empty message="لا يعمل في أي مطبخ." />
+          } @else {
+            <table class="kitchens">
+              <thead>
+                <tr>
+                  <th>المطبخ</th>
+                  <th>مُسند منذ</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (k of kitchens.value() ?? []; track k.kitchenId) {
+                  <tr>
+                    <td>{{ k.kitchenNameAr }}</td>
+                    <td>{{ formatDateOnly(k.assignedFrom) }}</td>
+                    <td><ams-pill [variant]="k.isActive ? 'success' : 'archived'">{{ k.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+          <p class="roles-note">إسناد الموظفين للمطابخ يتم من وحدة المطبخ.</p>
         </div>
       }
 

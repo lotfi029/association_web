@@ -12,7 +12,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
 
-type SettingEditorKind = 'bool' | 'enum-anchor' | 'warehouse' | 'number';
+type SettingEditorKind = 'bool' | 'enum-anchor' | 'warehouse' | 'number' | 'managed-from';
 
 const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: 'bool',
@@ -22,7 +22,63 @@ const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: 'number',
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: 'number',
   [INVENTORY_SETTING_KEYS.TransactionRetentionYears]: 'number',
+  [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: 'managed-from',
 };
+
+/**
+ * W4 (KS-W1 W1/W4, prototype v3.5 `SETAR` + `SETTINGS`): the Arabic name, group and description of each key — the API's
+ * own `description` is English, and the raw key is never shown (Arabic-only). A key the server adds later falls back to
+ * «إعداد آخر» and no description, never to its Latin text.
+ */
+const SETTING_TEXT: Record<string, { readonly label: string; readonly group: string; readonly description: string }> = {
+  [INVENTORY_SETTING_KEYS.NeedPeriodAnchor]: {
+    label: 'بداية فترة الاستحقاق',
+    group: 'الاحتياجات',
+    description: 'بداية فترة الاستحقاق: تقويمية (بداية الشهر/الأسبوع) أو متحركة (من تاريخ بدء الاحتياج).',
+  },
+  [INVENTORY_SETTING_KEYS.ExpiryWarningDays]: {
+    label: 'أيام التنبيه قبل الانتهاء',
+    group: 'المخزون',
+    description: 'عدد الأيام قبل الانتهاء التي تُعدّ فيها الدفعة «قريبة الانتهاء».',
+  },
+  [INVENTORY_SETTING_KEYS.RequireDistributionProof]: {
+    label: 'إلزام إثبات الاستلام',
+    group: 'الصرف',
+    description: 'يمنع تأكيد الصرف للمستفيد قبل رفع إثبات الاستلام.',
+  },
+  [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: {
+    label: 'حد اعتماد التسويات',
+    group: 'التسويات',
+    description: 'إذا تجاوز إجمالي فروق التسوية هذا الحد لا يؤكّدها منشئها بنفسه. صفر = معطّل.',
+  },
+  [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: {
+    label: 'دورية فحص الحد الأدنى (دقيقة)',
+    group: 'المهام الآلية',
+    description: 'دورية فحص الأصناف تحت الحد الأدنى.',
+  },
+  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: {
+    label: 'المخزن الافتراضي',
+    group: 'المخزون',
+    description: 'المخزن الافتراضي في المستندات الجديدة.',
+  },
+  [INVENTORY_SETTING_KEYS.TransactionRetentionYears]: {
+    label: 'مدة الاحتفاظ بالحركات (سنة)',
+    group: 'الاحتفاظ',
+    description: 'مدة الاحتفاظ بسجل الحركات.',
+  },
+  [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: {
+    label: 'مكان إدارة مخزن المطبخ',
+    group: 'المطبخ',
+    description: 'من أين يُدار مخزن المطبخ (الاستلام، الصرف، التسوية): من وحدة المطبخ، أو من وحدة المخازن، أو من الاثنين. الخادم يفرضه.',
+  },
+};
+
+/** KS-W1 W4: the three `KitchenStoreManagedFrom` values as a radio group (prototype `KMFT`). */
+export const MANAGED_FROM_OPTIONS: readonly FieldOption[] = [
+  { value: 'Kitchen', label: 'المطبخ' },
+  { value: 'Inventory', label: 'المخازن' },
+  { value: 'Both', label: 'كلاهما' },
+];
 
 /** M9 F5/C5/R8: the server stores/returns bools as `"True"`/`"False"` (`InvariantCulture`), so the
  * options — and everything compared against `item.value` — use that exact casing; the displayed
@@ -33,8 +89,8 @@ const BOOL_OPTIONS: readonly FieldOption[] = [
 ];
 
 const ANCHOR_OPTIONS: readonly FieldOption[] = [
-  { value: 'Calendar', label: 'Calendar' },
-  { value: 'Rolling', label: 'Rolling' },
+  { value: 'Calendar', label: 'تقويمية' },
+  { value: 'Rolling', label: 'متحركة' },
 ];
 
 /** M1 — `/inventory/settings` (prototype `vInvSettings`). Edited key-by-key: each row keeps its
@@ -55,7 +111,15 @@ export class InventorySettingsPage {
   protected readonly referenceStore = inject(ReferenceStore);
 
   protected readonly settings = httpResource<readonly InventorySettingItem[]>(() => '/api/inventory/settings');
-  protected readonly items = computed(() => this.settings.value() ?? []);
+  /** Kitchen-group keys last (prototype order: the kitchen setting sits under «المطبخ»). */
+  protected readonly items = computed(() =>
+    [...(this.settings.value() ?? [])].sort((a, b) => Number(a.category === 'Kitchen') - Number(b.category === 'Kitchen')),
+  );
+  protected readonly managedFromOptions = MANAGED_FROM_OPTIONS;
+
+  protected textFor(key: string): { readonly label: string; readonly group: string; readonly description: string } {
+    return SETTING_TEXT[key] ?? { label: 'إعداد آخر', group: '—', description: '' };
+  }
 
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: NO_DEFAULT_WAREHOUSE, label: 'بلا افتراضي' },
@@ -108,7 +172,12 @@ export class InventorySettingsPage {
     this.rowError.set(errors);
     try {
       await firstValueFrom(this.api.update(item.key, value));
-      this.toast.show('تم الحفظ.', 'success');
+      if (item.key === INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom) {
+        const where = { Kitchen: 'وحدة المطبخ', Inventory: 'وحدة المخازن', Both: 'الوحدتين معًا' }[value] ?? '—';
+        this.toast.show(`مخزن المطبخ يُدار الآن من ${where} — الخادم يرفض العمليات من الوحدة الأخرى.`, 'success');
+      } else {
+        this.toast.show('تم الحفظ.', 'success');
+      }
       this.settings.reload();
       if (item.key === INVENTORY_SETTING_KEYS.DefaultWarehouseId) {
         this.referenceStore.invalidateAll();

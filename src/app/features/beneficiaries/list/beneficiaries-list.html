@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>المستفيدون</h1>
-    <p>الرقم يُولَّد تلقائيًا (BEN_xxxx). البحث بالاسم أو الرقم أو الرقم القومي.</p>
+    <p>الرقم يُولَّد تلقائيًا. البحث بالاسم أو الرقم أو الرقم القومي.</p>
   </div>
   @if (permissions.has(BeneficiariesPermissions.Beneficiaries.Create)) {
     <div class="pagehead__actions">
@@ -16,7 +16,6 @@
   <ams-card heading="تسجيل مستفيد">
     <div class="formgrid">
       <ams-field label="الاسم بالعربية" [value]="createForm().fullNameAr" (valueChange)="updateCreateField('fullNameAr', $any($event))" />
-      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().fullNameEn" (valueChange)="updateCreateField('fullNameEn', $any($event))" />
       <ams-field label="الرقم القومي (اختياري)" [value]="createForm().nationalId" (valueChange)="updateCreateField('nationalId', $any($event))" />
       <ams-field label="الهاتف (اختياري)" [value]="createForm().phone" (valueChange)="updateCreateField('phone', $any($event))" />
       <ams-field

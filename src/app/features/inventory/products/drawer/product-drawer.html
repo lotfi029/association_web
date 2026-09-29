@@ -11,8 +11,6 @@
               <dd>{{ d.sku }}</dd>
               <dt>الاسم بالعربية</dt>
               <dd>{{ d.nameAr }}</dd>
-              <dt>الاسم بالإنجليزية</dt>
-              <dd>{{ d.nameEn || '—' }}</dd>
               <dt>التصنيف</dt>
               <dd>{{ referenceStore.categories().get(d.categoryId)?.nameAr ?? '—' }}</dd>
               <dt>الوحدة</dt>
@@ -39,7 +37,6 @@
           } @else {
             <div class="formgrid">
               <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
               <ams-field
                 label="التصنيف"
                 kind="select"

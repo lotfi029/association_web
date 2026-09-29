@@ -78,7 +78,7 @@
           @if (canOverride()) {
             <label class="checkbox-row">
               <input type="checkbox" [checked]="lineForm().overrideEnabled" (change)="updateLineField('overrideEnabled', $any($event.target).checked)" />
-              تجاوز التخصيص التلقائي (FEFO) واختيار دفعة محددة
+              تجاوز التخصيص التلقائي (الأقرب انتهاءً أولًا) واختيار دفعة محددة
             </label>
             @if (lineForm().overrideEnabled) {
               <ams-field
@@ -90,7 +90,7 @@
               />
             }
           }
-          <p class="hint">بدون تجاوز، تُخصَّص الدفعة تلقائيًا FEFO — تُعاد المطابقة عند التأكيد وفق الرصيد الحالي.</p>
+          <p class="hint">بدون تجاوز، تُخصَّص الدفعة تلقائيًا بقاعدة الأقرب انتهاءً أولًا — تُعاد المطابقة عند التأكيد وفق الرصيد الحالي.</p>
           @if (lineError(); as msg) {
             <p class="inline-error">{{ msg }}</p>
           }

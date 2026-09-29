@@ -6,9 +6,7 @@
       <dl class="deflist">
         <dt>الكود</dt>
         <dd>{{ d.code }}</dd>
-        <dt>الاسم بالإنجليزية</dt>
-        <dd>{{ d.nameEn || '—' }}</dd>
-        <dt>عدد الحصص (Yield)</dt>
+        <dt>عدد الحصص</dt>
         <dd>{{ d.yieldServings }}</dd>
         <dt>صلاحية العرض</dt>
         <dd>{{ d.shelfLifeHours }} ساعة</dd>
@@ -28,7 +26,6 @@
     } @else {
       <div class="formgrid">
         <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-        <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
         <ams-field
           label="عدد الحصص"
           kind="number"

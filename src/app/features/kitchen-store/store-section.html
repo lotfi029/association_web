@@ -1,0 +1,125 @@
+<section class="store" [attr.data-store-id]="store().code">
+  <h2 class="store__head">
+    {{ store().nameAr }} <span class="faint">· {{ store().kitchenNameAr ?? '—' }}</span>
+  </h2>
+
+  <div class="metrics">
+    <ams-metric label="أصناف بها رصيد" [value]="store().productsInStock" [detail]="store().nameAr" />
+    <ams-metric label="تحت الحد الأدنى" [value]="store().lowStockCount" detail="من حدود هذا المخزن" />
+    <ams-metric label="قريبة الانتهاء" [value]="store().expiringSoonCount" detail="خلال أيام التنبيه" />
+    <ams-metric label="طلبات مواد مفتوحة" [value]="store().openMaterialRequests" [detail]="'من ' + (store().kitchenNameAr ?? 'المطبخ')" />
+    <ams-metric label="أوامر شراء مفتوحة" [value]="store().openPurchaseOrders" detail="مسودة أو مُرسلة" />
+    <ams-metric label="أوامر بانتظار الشراء" [value]="store().ordersAwaitingPurchase" detail="أوامر إنتاج" />
+  </div>
+  @if (store().expiredCount > 0) {
+    <p class="banner banner--warn">{{ store().expiredCount }} سطر منتهي الصلاحية في هذا المخزن — سوِّه بتسوية «منتهي الصلاحية».</p>
+  }
+  @if (denied(); as msg) {
+    <p class="banner banner--info" data-testid="store-readonly">{{ msg }}</p>
+  }
+  @if (canReceive() || canCount()) {
+    <div class="actions">
+      @if (canReceive()) {
+        <ams-button variant="primary" (click)="receive.emit(store())">استلام في المخزن</ams-button>
+      }
+      @if (canCount()) {
+        <ams-button variant="secondary" (click)="count.emit(store())">تسوية جرد</ams-button>
+      }
+    </div>
+  }
+
+  <div class="half">
+    <ams-card [heading]="'الأرصدة · ' + stockRows().length + ' سطر'" [flush]="true">
+      <div class="table-wrap">
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>الصنف</th>
+              <th>الدفعة</th>
+              <th>الانتهاء</th>
+              <th class="num">الكمية</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of stockRows(); track row.batchId) {
+              <tr>
+                <td><b>{{ productName(row.productId) }}</b></td>
+                <td>{{ referenceStore.batchLabel(row.warehouseId, row.batchId) }}</td>
+                <td>{{ expiryText(row.batchId) }}</td>
+                <td class="num">{{ number(row.quantity) }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="empty">لا رصيد.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ams-card>
+
+    <ams-card [heading]="'طلبات المواد من ' + (store().kitchenNameAr ?? 'المطبخ')" [flush]="true">
+      <div class="table-wrap">
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>الطلب</th>
+              <th>مطلوب قبل</th>
+              <th>المتبقي</th>
+              <th>الحالة</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of requests.value()?.items ?? []; track r.id) {
+              <tr>
+                <td>{{ r.number }}</td>
+                <td>{{ formatDateOnly(r.neededBy) }}</td>
+                <td class="muted">{{ remainingText(r) }}</td>
+                <td><ams-pill [variant]="docStatusPill(r.status).variant">{{ docStatusPill(r.status).label }}</ams-pill></td>
+                <td>
+                  @if (canIssue()) {
+                    <ams-button variant="primary" size="sm" (click)="issue.emit({ store: store(), request: r })">صرف من المخزن</ams-button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">لا طلبات مفتوحة.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ams-card>
+  </div>
+
+  <ams-card heading="مستندات المخزن" [flush]="true">
+    <div class="table-wrap">
+      <table class="lines docs">
+        <thead>
+          <tr>
+            <th>النوع</th>
+            <th>الرقم</th>
+            <th>التاريخ</th>
+            <th>الحالة</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (doc of docs(); track doc.kind + doc.id) {
+            <tr class="clickable" tabindex="0" (click)="openDoc.emit({ kind: doc.kind, id: doc.id })" (keydown.enter)="openDoc.emit({ kind: doc.kind, id: doc.id })">
+              <td>{{ docKindLabel[doc.kind] }}</td>
+              <td>{{ doc.number }}</td>
+              <td>{{ doc.date ? formatDateOnly(doc.date) : '—' }}</td>
+              <td><ams-pill [variant]="docStatusPill(doc.status).variant">{{ docStatusPill(doc.status).label }}</ams-pill></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty">لا مستندات بعد.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </ams-card>
+</section>

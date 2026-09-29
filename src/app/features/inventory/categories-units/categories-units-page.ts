@@ -21,20 +21,18 @@ import { AmsPill } from '@ui/pill/pill';
 
 interface CategoryFormModel {
   nameAr: string;
-  nameEn: string;
   parentCategoryId: string;
 }
 
-const EMPTY_CATEGORY_FORM: CategoryFormModel = { nameAr: '', nameEn: '', parentCategoryId: '' };
+const EMPTY_CATEGORY_FORM: CategoryFormModel = { nameAr: '', parentCategoryId: '' };
 
 interface UnitFormModel {
   nameAr: string;
-  nameEn: string;
   symbol: string;
   allowsFractions: boolean;
 }
 
-const EMPTY_UNIT_FORM: UnitFormModel = { nameAr: '', nameEn: '', symbol: '', allowsFractions: false };
+const EMPTY_UNIT_FORM: UnitFormModel = { nameAr: '', symbol: '', allowsFractions: false };
 
 /** M1 — `/inventory/categories-units` (prototype `vCatsUnits`): two half-cards, categories and
  * units of measure, each with an inline add-form and a per-row activate/deactivate toggle.
@@ -99,7 +97,7 @@ export class CategoriesUnitsPage {
     }
     const command: CreateCategoryCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: null,
       parentCategoryId: f.parentCategoryId || null,
     };
     this.savingCategory.set(true);
@@ -150,7 +148,7 @@ export class CategoriesUnitsPage {
     }
     const command: CreateUnitOfMeasureCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: null,
       symbol: f.symbol.trim() || null,
       allowsFractions: f.allowsFractions,
     };

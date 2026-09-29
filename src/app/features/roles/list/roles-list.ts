@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { IdentityPermissions } from '@core/permissions/permissions';
+import { roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -17,7 +18,7 @@ import { RoleApiService } from '../services/role-api.service';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'name', label: 'الدور' },
-  { key: 'nameAr', label: 'الاسم بالعربية' },
+  { key: 'description', label: 'الوصف' },
   { key: 'isSystemRole', label: 'نظامي' },
 ];
 
@@ -56,9 +57,9 @@ export class RolesListPage {
   protected readonly cellText = (row: RoleSummary, key: string): string => {
     switch (key) {
       case 'name':
-        return row.name;
-      case 'nameAr':
-        return row.nameAr ?? '—';
+        return roleLabel(row.name, row.nameAr);
+      case 'description':
+        return row.description ?? '—';
       case 'isSystemRole':
         return row.isSystemRole ? 'نعم' : 'لا';
       default:
@@ -79,7 +80,7 @@ export class RolesListPage {
   protected async submitCreate(): Promise<void> {
     const f = this.createForm();
     if (!f.name.trim()) {
-      this.createError.set('اسم الدور مطلوب.');
+      this.createError.set('رمز الدور مطلوب.');
       return;
     }
     const body: CreateRoleBody = {

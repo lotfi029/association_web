@@ -30,7 +30,6 @@ const COLUMNS: readonly TableColumn[] = [
 
 interface CreateFormModel {
   nameAr: string;
-  nameEn: string;
   categoryId: string;
   unitOfMeasureId: string;
   isBatchTracked: boolean;
@@ -40,7 +39,6 @@ interface CreateFormModel {
 
 const EMPTY_FORM: CreateFormModel = {
   nameAr: '',
-  nameEn: '',
   categoryId: '',
   unitOfMeasureId: '',
   isBatchTracked: false,
@@ -158,7 +156,7 @@ export class ProductsListPage {
     }
     const command: CreateProductCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: null,
       categoryId,
       unitOfMeasureId,
       isBatchTracked: f.isBatchTracked,

@@ -101,6 +101,33 @@ export async function visibleGuids(page) {
   return [...new Set(text.match(GUID) ?? [])];
 }
 
+/**
+ * KS-W1 W1 Latin sweep: Latin words in the page's visible text, outside `dir="ltr"` elements, inputs and e-mails. A word
+ * with no lowercase letter (a code or tag: KPR-S-…, EMP_0005, KPROOF, a run tag) or with a digit is allowed — the
+ * plan's exemptions for codes, SKUs and batch numbers; KPROOF test data carries such tags in its Arabic names.
+ * `allow` names data words a caller knows are stored content, not UI text (e.g. a seeded employee's English note).
+ */
+export async function latinWords(page, root = 'body', { allow = [] } = {}) {
+  const text = await page.evaluate((sel) => {
+    const out = [];
+    const rootEl = document.querySelector(sel);
+    if (!rootEl) return '';
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement;
+      if (!el || el.closest('[dir="ltr"], script, style, code.dev, [hidden]')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      out.push(n.textContent);
+    }
+    return out.join(' ');
+  }, root);
+  const words = (text.replace(/\S+@\S+/g, ' ').match(/[A-Za-z][A-Za-z0-9_.-]*/g) ?? []).filter((w) => /[a-z]/.test(w) && !/\d/.test(w) && w.length >= 2);
+  return [...new Set(words)].filter((w) => !allow.includes(w));
+}
+
 /** Navigates within the SPA and waits for the network to settle. */
 export async function visit(page, path) {
   await page.goto(`${WEB_URL}${path}`);

@@ -77,25 +77,13 @@ export const KITCHEN_ROUTES: Routes = [
     canMatch: [permissionGuard(KitchenPermissions.Kitchens.View)],
     loadComponent: () => import('./kitchens/list/kitchens-list').then((m) => m.KitchensListPage),
   },
-  // W0 (web chain): prototype v3.5 items, placeholders until their session — W4 staff dashboard + kitchen store
-  // (KS-W1), W5 purchase orders (KS-W2), W6 seasons (SE-W).
-  {
-    path: 'staff',
-    canMatch: [permissionGuard(KitchenPermissions.Kitchens.View)],
-    loadComponent: () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage),
-    data: { title: 'لوحة طاقم المطبخ' },
-  },
+  // W0 (web chain): prototype v3.5 items, placeholders until their session — W5 (the W4 staff dashboard and kitchen
+  // store are mounted from app.routes.ts: shared features, KS-W1) purchase orders (KS-W2), W6 seasons (SE-W).
   {
     path: 'seasons',
     canMatch: [permissionGuard(KitchenPermissions.Seasons.View)],
     loadComponent: () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage),
     data: { title: 'مواسم المطبخ' },
-  },
-  {
-    path: 'store',
-    canMatch: [permissionGuard(KitchenPermissions.Store.View)],
-    loadComponent: () => import('@ui/route-shell-page/route-shell-page').then((m) => m.AmsRouteShellPage),
-    data: { title: 'مخزن المطبخ' },
   },
   {
     path: 'purchase-orders',

@@ -9,8 +9,6 @@
             <dl class="deflist">
               <dt>رقم المستفيد</dt>
               <dd>{{ d.beneficiaryNumber }}</dd>
-              <dt>الاسم بالإنجليزية</dt>
-              <dd>{{ d.fullNameEn || '—' }}</dd>
               <dt>الرقم القومي</dt>
               <dd dir="ltr">{{ d.nationalId || '—' }}</dd>
               <dt>تاريخ الميلاد</dt>
@@ -43,7 +41,6 @@
           } @else {
             <div class="formgrid">
               <ams-field label="الاسم بالعربية" [value]="infoForm().fullNameAr" (valueChange)="updateInfoField('fullNameAr', $any($event))" />
-              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().fullNameEn" (valueChange)="updateInfoField('fullNameEn', $any($event))" />
               <ams-field label="الرقم القومي" [value]="infoForm().nationalId" (valueChange)="updateInfoField('nationalId', $any($event))" />
               <ams-field label="الهاتف" [value]="infoForm().phone" (valueChange)="updateInfoField('phone', $any($event))" />
               <ams-field

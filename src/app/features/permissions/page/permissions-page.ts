@@ -6,6 +6,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { IdentityPermissions } from '@core/permissions/permissions';
+import { roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -268,7 +269,7 @@ export class PermissionsPage {
 
       const note =
         !dirty && state === 'inherited' && (src?.grantingRoles.length ?? 0) > 0
-          ? `عبر: ${src!.grantingRoles.join('، ')}`
+          ? `عبر: ${src!.grantingRoles.map((r) => roleLabel(r)).join('، ')}`
           : undefined;
 
       const lacksPermission = !bypass && !this.permissions.has(entry.permission);
@@ -325,7 +326,7 @@ export class PermissionsPage {
     const explanation = this.explanationResource.value();
     if (!explanation) return null;
     return this.i18n.t(`permissions.explain.${explanation.explanationKey}`, {
-      roles: explanation.grantingRoles.join('، ') || '—',
+      roles: explanation.grantingRoles.map((r) => roleLabel(r)).join('، ') || '—',
     });
   });
 

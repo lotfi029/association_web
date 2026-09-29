@@ -30,3 +30,20 @@
   color: var(--text-3);
   font-size: 14px;
 }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3) var(--s5);
+  padding: var(--s3) var(--s5) 0;
+
+  ams-field {
+    min-width: 180px;
+  }
+
+  .toolbar-check {
+    padding: 0;
+    margin: 0 0 var(--s2);
+  }
+}

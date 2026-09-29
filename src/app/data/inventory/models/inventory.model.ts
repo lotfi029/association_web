@@ -18,6 +18,9 @@ export type {
  * never a numeric code. */
 export type WarehouseType = 'Main' | 'Branch' | 'ColdStorage' | 'Other';
 
+/** KS-A1 (S2): `GET /api/inventory/warehouses?kind=` — Main (the API's default) | Kitchen | All. */
+export type WarehouseKind = 'Main' | 'Kitchen' | 'All';
+
 /** `NeedPeriodAnchor` (`Inventory.Domain/Enums/NeedPeriodAnchor.cs`) — the `Inventory.NeedPeriodAnchor`
  * setting's enum value. */
 export type NeedPeriodAnchor = 'Calendar' | 'Rolling';
@@ -84,6 +87,9 @@ export interface CreateWarehouseCommand {
   readonly warehouseType: WarehouseType;
   readonly address?: string | null;
   readonly notes?: string | null;
+  /** KS-A1 (S1): makes the warehouse a kitchen store; changes only while it holds no stock and no open document
+   * (409 `Warehouse.KitchenLinkLocked`). */
+  readonly kitchenId?: string | null;
 }
 
 export interface UpdateWarehouseRequest {
@@ -93,6 +99,9 @@ export interface UpdateWarehouseRequest {
   readonly warehouseType: WarehouseType;
   readonly address?: string | null;
   readonly notes?: string | null;
+  /** KS-A1 (S1): makes the warehouse a kitchen store; changes only while it holds no stock and no open document
+   * (409 `Warehouse.KitchenLinkLocked`). */
+  readonly kitchenId?: string | null;
 }
 
 /** `WarehouseKeeperItem` — `EmployeeNumber`/`FullNameAr` are resolved server-side via
@@ -154,6 +163,11 @@ export const INVENTORY_SETTING_KEYS = {
   LowStockCheckIntervalMinutes: 'Inventory.LowStockCheckIntervalMinutes',
   DefaultWarehouseId: 'Inventory.DefaultWarehouseId',
   TransactionRetentionYears: 'Inventory.TransactionRetentionYears',
+  /** KS-A1 (S6/D2): `Kitchen` (default) | `Inventory` | `Both` — which module operates the kitchen stores. */
+  KitchenStoreManagedFrom: 'Inventory.KitchenStoreManagedFrom',
 } as const;
+
+/** KS-A1 (S6): the `KitchenStoreManagedFrom` values. */
+export type KitchenStoreManagedFrom = 'Kitchen' | 'Inventory' | 'Both';
 
 export const NO_DEFAULT_WAREHOUSE = '(none)';

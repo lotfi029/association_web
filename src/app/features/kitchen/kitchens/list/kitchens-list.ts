@@ -25,11 +25,10 @@ const COLUMNS: readonly TableColumn[] = [
 
 interface CreateFormModel {
   nameAr: string;
-  nameEn: string;
   location: string;
 }
 
-const EMPTY_FORM: CreateFormModel = { nameAr: '', nameEn: '', location: '' };
+const EMPTY_FORM: CreateFormModel = { nameAr: '', location: '' };
 
 /** M6 — `/kitchen/kitchens` (prototype `vKitchens`). Kitchen CRUD plus staff assign/remove,
  * deliberately unscoped (K0 disagreement 6), mirroring Inventory's own warehouses screen exactly. */
@@ -92,7 +91,7 @@ export class KitchensListPage {
       this.createError.set('الاسم بالعربية حقل مطلوب.');
       return;
     }
-    const command: CreateKitchenCommand = { nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null, location: f.location.trim() || null };
+    const command: CreateKitchenCommand = { nameAr: f.nameAr.trim(), nameEn: null, location: f.location.trim() || null };
     this.creating.set(true);
     this.createError.set(null);
     try {

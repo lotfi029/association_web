@@ -31,11 +31,6 @@
       } @else {
         <div class="inline-form">
           <ams-field label="الاسم بالعربية" [value]="socialStatusForm().nameAr" (valueChange)="updateSocialStatusField('nameAr', $any($event))" />
-          <ams-field
-            label="الاسم بالإنجليزية (اختياري)"
-            [value]="socialStatusForm().nameEn"
-            (valueChange)="updateSocialStatusField('nameEn', $any($event))"
-          />
           @if (socialStatusError(); as msg) {
             <p class="inline-error">{{ msg }}</p>
           }
@@ -73,11 +68,6 @@
       } @else {
         <div class="inline-form">
           <ams-field label="الاسم بالعربية" [value]="caseTypeForm().nameAr" (valueChange)="updateCaseTypeField('nameAr', $any($event))" />
-          <ams-field
-            label="الاسم بالإنجليزية (اختياري)"
-            [value]="caseTypeForm().nameEn"
-            (valueChange)="updateCaseTypeField('nameEn', $any($event))"
-          />
           @if (caseTypeError(); as msg) {
             <p class="inline-error">{{ msg }}</p>
           }

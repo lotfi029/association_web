@@ -11,12 +11,12 @@ API: `../accosiation_api` @ (commit not given).
 |---|---|
 | API routes (method + path, `/api/**`) | 406 |
 | of which Finance (`/api/finance/**`) | 77 |
-| used by the web | 289 |
-| to build (a named session) | 113 |
+| used by the web | 292 |
+| to build (a named session) | 110 |
 | not for the web | 4 |
 | to review | 0 |
 
-To build, per session: W10 15, W11 21, W4 3, W5 14, W6 17, W7 2, W8 24, W9 16, WA 1.
+To build, per session: W10 15, W11 21, W5 14, W6 17, W7 2, W8 24, W9 16, WA 1.
 
 ## HR / Identity (68)
 
@@ -145,7 +145,7 @@ To build, per session: W10 15, W11 21, W4 3, W5 14, W6 17, W7 2, W8 24, W9 16, W
 | GET | `/api/inventory/kitchen-return-receipts` | InventoryPermissions.KitchenReturns.View | `src/Modules/Inventory/Inventory.Contracts/KitchenReturns/KitchenReturnReceiptContracts.cs` | used |
 | GET | `/api/inventory/kitchen-return-receipts/{id}` | InventoryPermissions.KitchenReturns.View | `src/Modules/Inventory/Inventory.Contracts/KitchenReturns/KitchenReturnReceiptContracts.cs` | used |
 | PUT | `/api/inventory/kitchen-return-receipts/{id}/receive` | any of InventoryPermissions.KitchenReturns.Receive, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/KitchenReturns/KitchenReturnReceiptContracts.cs` | used |
-| GET | `/api/inventory/kitchen-stores/overview` | any of InventoryPermissions.Stock.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Warehouses/KitchenStoreContracts.cs` | to build (W4) |
+| GET | `/api/inventory/kitchen-stores/overview` | any of InventoryPermissions.Stock.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Warehouses/KitchenStoreContracts.cs` | used |
 | GET | `/api/inventory/lookups/contribution-kinds` | any of InventoryPermissions.Receipts.View, KitchenPermissions.Store.Operate | `src/Modules/Inventory/Inventory.Contracts/ContributionKinds/ContributionKindContracts.cs` | used |
 | GET | `/api/inventory/lookups/employees` | InventoryPermissions.Warehouses.View | `src/Modules/Inventory/Inventory.Contracts/Lookups/EmployeeLookupContracts.cs` | used |
 | GET | `/api/inventory/products` | any of InventoryPermissions.Products.View, KitchenPermissions.Store.View | `src/Modules/Inventory/Inventory.Contracts/Products/ProductContracts.cs` | used |
@@ -254,8 +254,8 @@ To build, per session: W10 15, W11 21, W4 3, W5 14, W6 17, W7 2, W8 24, W9 16, W
 | POST | `/api/kitchen/seasons/{id}/sponsors` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
 | PUT | `/api/kitchen/seasons/sponsors/{sponsorId}` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
 | PUT | `/api/kitchen/seasons/sponsors/{sponsorId}/active` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/staff-dashboard` | any of KitchenPermissions.Kitchens.View, HrPermissions.Employees.View | `src/Modules/Kitchen/Kitchen.Contracts/Kitchens/KitchenStaffDashboardContracts.cs` | to build (W4) |
-| GET | `/api/kitchen/staff/by-employee/{employeeId}` | any of KitchenPermissions.Kitchens.View, HrPermissions.Employees.View | `src/Modules/Kitchen/Kitchen.Contracts/Kitchens/KitchenStaffDashboardContracts.cs` | to build (W4) |
+| GET | `/api/kitchen/staff-dashboard` | any of KitchenPermissions.Kitchens.View, HrPermissions.Employees.View | `src/Modules/Kitchen/Kitchen.Contracts/Kitchens/KitchenStaffDashboardContracts.cs` | used |
+| GET | `/api/kitchen/staff/by-employee/{employeeId}` | any of KitchenPermissions.Kitchens.View, HrPermissions.Employees.View | `src/Modules/Kitchen/Kitchen.Contracts/Kitchens/KitchenStaffDashboardContracts.cs` | used |
 | GET | `/api/kitchen/stock` | KitchenPermissions.Stock.View | `src/Modules/Kitchen/Kitchen.Contracts/Stock/KitchenStockContracts.cs` | used |
 | GET | `/api/kitchens` | KitchenPermissions.Kitchens.View | `src/Modules/Kitchen/Kitchen.Contracts/Kitchens/KitchenContracts.cs` | used |
 | POST | `/api/kitchens` | KitchenPermissions.Kitchens.Create | `src/Modules/Kitchen/Kitchen.Contracts/Kitchens/KitchenContracts.cs` | used |

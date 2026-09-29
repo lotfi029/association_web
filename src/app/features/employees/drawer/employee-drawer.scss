@@ -209,3 +209,21 @@
     }
   }
 }
+
+.kitchens {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: var(--s2) var(--s3);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+  }
+
+  th {
+    color: var(--text-2);
+    font-weight: 600;
+  }
+}

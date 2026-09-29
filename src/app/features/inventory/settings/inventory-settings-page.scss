@@ -26,11 +26,10 @@
   }
 
   &__key {
-    code {
-      font-size: 13px;
-      background: var(--subsurface);
-      padding: 2px 6px;
-      border-radius: var(--r-input);
+    .group {
+      margin-inline-start: var(--s2);
+      font-size: 12px;
+      color: var(--text-3);
     }
 
     .meta {
@@ -50,4 +49,29 @@
   margin: 0 0 var(--s3);
   font-size: 13px;
   color: var(--danger);
+}
+
+.radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.radio-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 14px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

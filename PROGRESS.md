@@ -3710,3 +3710,53 @@ meal B (rice 1 / 10); Draft plan **KPL_000052** (A × 20, B × 10) and **KPL_000
 ### Deferred to local
 
 - Nothing for W3.
+
+## W4 — KS-W1, kitchen store in both modules, staff dashboard, Arabic-only (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W4 = `docs/KITCHEN-SEPARATION-PLAN.md` §3.1 W1–W5, with the FIX-1 A6 / FIX-3 C3 delta.
+Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W1** Arabic-only | English-name inputs, rows and columns removed from beneficiaries (drawer, list, lookups), departments, employee create + drawer, inventory categories/units, contribution kinds, products (drawer, list), warehouses (drawer, list), kitchens (drawer, list), meals (drawer, list), lookups panel, suppliers (drawer, list). Creates send `null`; **every update and toggle resends the loaded English value unseen**, so a save never wipes stored data (D8/BR-007). Role names through `roleLabel()` (`nameAr` first, then the new `roleName` map, then a custom role's stored name) in the roles list and drawer, the permissions page and the shell header. New registry keys `needFrequency`, `roleName`, `employmentStatus`, `adjustmentReason`, `managedFrom`. Latin text fixed: «FEFO» → «الأقرب انتهاءً أولًا», «OperateAll», «Settings.View», «(Yield)», a unit symbol now `dir="ltr"`. `Accept-Language: ar` was already sent by the auth interceptor. |
+| **W2** kitchen store in Inventory | Warehouses: «المطبخ المرتبط» column, field (create/edit) and a رئيسي / مخازن المطابخ / الكل filter (`kind`); the main list stays `kind=Main`. «لوحة مخازن المطابخ» (`/inventory/kitchen-stores`) = the shared dashboard with a kitchen filter; write buttons only with `canOperateFromInventory` (+ the inventory permission of the action). |
+| **W3** kitchen store in Kitchen | «مخزن المطبخ» (`/kitchen/store`, the header kitchen). One `features/kitchen-store` mounted twice from `app.routes.ts` by `data.context`: the managed-from card, per store the six S9 numbers, the expired and read-only banners, «استلام في المخزن» / «تسوية جرد», balances, the kitchen's open requests with «صرف من المخزن», and the store's documents (receipts, issues, counts; a row opens its drawer). Three drawers in the feature: receipt (supplier via the supplier lookup, contribution kind, lines, confirm, cancel with reason), issue from a request (remaining vs balance, create, allocate, confirm), count (per batch, an untracked product counted as a whole; create + items + confirm). |
+| **W4** setting | Inventory settings page: Arabic name, group and description per key (the API's own descriptions are English; the raw key is no longer shown), `KitchenStoreManagedFrom` as a radio group المطبخ / المخازن / كلاهما; the same switch on the dashboard for `Settings.Update`. |
+| **W5** staff dashboard | `features/kitchen-staff-dashboard`, mounted at HR «موظفو المطبخ» (`/kitchen-staff`) and Kitchen «لوحة طاقم المطبخ» (`/kitchen/staff`): six KPIs, the table (kitchen, number, name, title, department, since, status, today حاضر / في إجازة: النوع), a kitchen filter; in HR «إدارة الإسناد من وحدة المطبخ» with `Kitchen.Kitchens.View`. Employee drawer tab «المطابخ» (`staff/by-employee`); the employees list now opens its drawer from `?open=`. |
+| Delta FIX-1 A6 / FIX-3 C3 | scope is the server's (the KitchenManager sees only its kitchens — proved); `Warehouse.KitchenLinkLocked` 409 shown inline in the warehouse drawer; `ManagedFromOtherModule` never reached — the side that may not operate gets the read-only banner and no buttons. |
+
+Also found by the proof: the count drawer first sent the `(none)` batch of an untracked product (400 «لا يمكن تحديد دفعة لمنتج لا يخضع لتتبع الدفعات.») and then counted per stock row, while the server takes an untracked count as the product's whole balance — fixed to one line per untracked product.
+
+### Proof — `e2e/cloud/w4.mjs` (86 steps, **0 failures**)
+
+Chain (fixture `MUN3U9Q7`, API): store **KPR-S-MUN3U9Q7** «KPROOF-مخزن المطبخ …» linked to «KPROOF-مطبخ …», rice 20 in it; request **KMR_000088** (rice 3) submitted.
+
+1. **Admin** settings: the radio group المطبخ / المخازن / كلاهما (Kitchen checked), no Latin. Warehouses: the store absent from «رئيسي», listed under «مخازن المطابخ» with its kitchen; unlinking it → **409 `Warehouse.KitchenLinkLocked`** «لا يمكن تغيير ربط المخزن بالمطبخ إلا إذا لم يكن فيه رصيد ولا مستندات مفتوحة.» inline. Roles in Arabic.
+2. Mode **Kitchen**: `/kitchen/store` (KitchenManager) and `/inventory/kitchen-stores` (Storekeeper, keeper of the store) show the same six numbers; the manager has 3 write buttons, the Storekeeper none and «يُدار مخزن المطبخ من وحدة المطبخ حاليًا — …».
+3. **KitchenManager** in the UI: receipt **RCV_000150** (+5, 20 → 25); «صرف من المخزن» → **KIS_000066**, confirm 204, KMR_000088 **Issued**, 25 → 22; «تسوية جرد» **ADJ_000015**, 22 → 21.
+4. **Admin** switches the mode on the dashboard: Inventory (manager read-only with «يُدار مخزن المطبخ من وحدة المخازن — العرض فقط.», Storekeeper operates) → Both (both) → Kitchen (manager only); PUT 204 each; the proof leaves the setting at Kitchen.
+5. **HR** «موظفو المطبخ»: the fixture kitchen's manager and cook, «حاضر»; the employee drawer «المطابخ» lists the manager's kitchens. **KitchenManager** «لوحة طاقم المطبخ»: every row in the manager's own kitchens.
+- Latin-word check (no lowercase Latin word outside `dir="ltr"`, codes and e-mails) on settings, warehouses, roles, products, suppliers, departments, beneficiaries, meals, kitchens, categories/units, both dashboards, the receipt drawer and the employee drawer: none (the seeded manager's English note «CLOUD-0A test login» is data, allowed by name).
+- Zero 403, zero 5xx, zero visible GUIDs. HR regression `/employees`, `/leaves`, `/roles`.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: settings, warehouses (table + drawer), both store dashboards, receipt and issue drawers, both staff dashboards, the employee drawer ✅ (the store grid first overflowed at 390, fixed with `minmax(0, 1fr)`); the 390 screenshots looked at.
+- Contract inventory: used 292 (+ overview, staff-dashboard, staff/by-employee), to build 110.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **One kitchen-store feature with its own drawers.** The inventory receipt/issue/adjustment screens list main warehouses only (KS-A1 S3) and a feature may not import another; the store's receipt, issue and count drawers live in `features/kitchen-store` and call the same `/api/inventory/*` endpoints, in both modules.
+- **Routes from `app.routes.ts`.** `/inventory/kitchen-stores`, `/kitchen/store`, `/kitchen/staff` and `/kitchen-staff` are declared before their module's `loadChildren` (a module route file can't import another feature).
+- **English data kept.** Creates send `null`; updates resend the stored value without rendering it (the agent's first pass sent `null` on updates, which would have wiped stored English names).
+- **Settings text.** The API's descriptions are English, so the page uses prototype v3.5's Arabic name/group/description per key; an unknown future key shows «إعداد آخر».
+- **Unit symbols** (`kg`, `pc`) are code-like data: shown `dir="ltr"`, exempt from the sweep like codes.
+- **Latin check rule.** A word counts only with a lowercase letter and no digit (codes, tags and KPROOF run tags are uppercase/digits); W12 reuses `latinWords()`.
+
+### Deferred to local
+
+- Nothing for W4.

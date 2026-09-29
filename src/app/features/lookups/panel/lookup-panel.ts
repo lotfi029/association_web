@@ -15,10 +15,9 @@ import { LookupApiService } from '../services/lookup-api.service';
 
 interface LookupFormModel {
   nameAr: string;
-  nameEn: string;
 }
 
-const EMPTY_FORM: LookupFormModel = { nameAr: '', nameEn: '' };
+const EMPTY_FORM: LookupFormModel = { nameAr: '' };
 
 /**
  * H3 — the two lookup screens (المسميات الوظيفية / أنواع التعاقد) are structurally identical CRUD
@@ -61,7 +60,7 @@ export class LookupPanel {
       this.createError.set('الاسم بالعربية مطلوب.');
       return;
     }
-    const body: CreateLookupBody = { nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null };
+    const body: CreateLookupBody = { nameAr: f.nameAr.trim(), nameEn: null };
     this.creating.set(true);
     this.createError.set(null);
     try {
@@ -77,7 +76,7 @@ export class LookupPanel {
     }
   }
 
-  // ─── edit (nameAr/nameEn) ─────────────────────────────────────────────────────────────────
+  // ─── edit (nameAr) ────────────────────────────────────────────────────────────────────────
   protected readonly editingId = signal<number | null>(null);
   protected readonly editForm = signal<LookupFormModel>(EMPTY_FORM);
   protected readonly saving = signal(false);
@@ -85,7 +84,7 @@ export class LookupPanel {
 
   protected openEdit(row: LookupItem): void {
     this.editingId.set(row.id);
-    this.editForm.set({ nameAr: row.nameAr, nameEn: row.nameEn ?? '' });
+    this.editForm.set({ nameAr: row.nameAr });
     this.editError.set(null);
   }
 
@@ -101,7 +100,7 @@ export class LookupPanel {
     }
     // PUT carries IsActive too — there is no separate activate/deactivate route. Resend the
     // row's own current status unchanged; this form only edits the names.
-    const body: UpdateLookupBody = { nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null, isActive: row.isActive };
+    const body: UpdateLookupBody = { nameAr: f.nameAr.trim(), nameEn: row.nameEn, isActive: row.isActive }; // D8/BR-007: stored English name kept, never shown
     this.saving.set(true);
     this.editError.set(null);
     try {

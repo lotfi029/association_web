@@ -11,6 +11,7 @@ import { NAV_MODULES, NavModuleConfig } from '@layout/nav.config';
 import { AmsHeader } from '@ui/header/header';
 import { AmsSidebar, SidebarModule, SidebarNavItem, SidebarNavSection } from '@ui/sidebar/sidebar';
 import { AmsToast } from '@ui/toast/toast';
+import { roleLabel } from '@util/enum-labels';
 
 const COLLAPSE_KEY = 'ams.sidebar.collapsed';
 const THEME_KEY = 'ams.theme';
@@ -128,7 +129,11 @@ export class Shell {
   protected readonly collapsed = signal(readBoolean(COLLAPSE_KEY));
   protected readonly theme = signal(readTheme());
 
-  protected readonly primaryRole = computed(() => this.permissionService.roles()[0] ?? '');
+  protected readonly primaryRole = computed(() => {
+    // KS-W1 (D8): the token carries the role's Latin name — show it in Arabic.
+    const role = this.permissionService.roles()[0];
+    return role ? roleLabel(role) : '';
+  });
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(

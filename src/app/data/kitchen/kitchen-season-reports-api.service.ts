@@ -26,7 +26,11 @@ export class KitchenSeasonReportsApiService {
   }
 
   /** F8: one section as a UTF-8 (BOM) CSV, saved under the server's `{orderNumber}-{section}.csv`. */
-  downloadProductionCsv(orderId: string, section: ProductionReportCsvSection, orderNumber: string): Promise<void> {
+  downloadProductionCsv(
+    orderId: string,
+    section: ProductionReportCsvSection,
+    orderNumber: string,
+  ): Promise<void> {
     return downloadFile(this.http, `/api/kitchen/reports/production/${orderId}/csv`, {
       params: { section },
       fallbackName: `${orderNumber}-${section}.csv`,
@@ -44,7 +48,10 @@ export class KitchenSeasonReportsApiService {
 
   seasonSponsor(seasonId: string, supplierId: string, live = false) {
     const params: Record<string, string> = live ? { live: 'true' } : {};
-    return this.http.get<SeasonSponsorReport>(`/api/kitchen/reports/season/${seasonId}/sponsor/${supplierId}`, { params });
+    return this.http.get<SeasonSponsorReport>(
+      `/api/kitchen/reports/season/${seasonId}/sponsor/${supplierId}`,
+      { params },
+    );
   }
 
   /** The endpoint's own query names are `from` / `to` (not `fromDate` / `toDate`). */
@@ -58,8 +65,11 @@ export class KitchenSeasonReportsApiService {
   }) {
     const query: Record<string, string | number | boolean> = {};
     for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined && value !== null && value !== '') query[key] = value as string | number | boolean;
+      if (value !== undefined && value !== null && value !== '')
+        query[key] = value as string | number | boolean;
     }
-    return this.http.get<MealsBySponsorReportPage>('/api/kitchen/reports/meals-by-sponsor', { params: query });
+    return this.http.get<MealsBySponsorReportPage>('/api/kitchen/reports/meals-by-sponsor', {
+      params: query,
+    });
   }
 }

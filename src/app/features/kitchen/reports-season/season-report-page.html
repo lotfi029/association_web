@@ -7,12 +7,16 @@
   </div>
   <div class="pagehead__actions">
     @if (canLive()) {
-      <ams-button [variant]="live() ? 'primary' : 'secondary'" (click)="toggleLive()">{{ live() ? 'عرض المجمَّد' : 'مباشر' }}</ams-button>
+      <ams-button [variant]="live() ? 'primary' : 'secondary'" (click)="toggleLive()">{{
+        live() ? 'عرض المجمَّد' : 'مباشر'
+      }}</ams-button>
     }
     @if (data()) {
       <ams-button variant="secondary" (click)="print()">طباعة</ams-button>
       @if (lettersCount() > 0) {
-        <ams-button variant="secondary" (click)="printAllLetters()">طباعة الكل ({{ lettersCount() }} خطاب)</ams-button>
+        <ams-button variant="secondary" (click)="printAllLetters()"
+          >طباعة الكل ({{ lettersCount() }} خطاب)</ams-button
+        >
       }
     }
   </div>
@@ -24,7 +28,10 @@
   <ams-empty [message]="msg" />
 } @else if (data(); as r) {
   @if (lettersToPrint().length === 0) {
-    <ams-print-page title="تقرير الموسم للرعاة" [subtitle]="r.summary.nameAr + ' · ' + r.summary.kitchenNameAr">
+    <ams-print-page
+      title="تقرير الموسم للرعاة"
+      [subtitle]="r.summary.nameAr + ' · ' + r.summary.kitchenNameAr"
+    >
       <ng-container *ngTemplateOutlet="body" />
     </ams-print-page>
   } @else {
@@ -54,7 +61,9 @@
   @if (data(); as r) {
     <div class="rep">
       <div class="badges">
-        <ams-pill [variant]="docStatusPill(r.summary.status).variant">{{ docStatusPill(r.summary.status).label }}</ams-pill>
+        <ams-pill [variant]="docStatusPill(r.summary.status).variant">{{
+          docStatusPill(r.summary.status).label
+        }}</ams-pill>
         @if (r.isFrozen) {
           <ams-pill variant="info">مجمَّد {{ formatInstantCairo(r.frozenAtUtc) }}</ams-pill>
         } @else if (live()) {
@@ -62,7 +71,9 @@
         }
       </div>
       @if (r.isFrozen) {
-        <p class="note">تقرير مجمَّد عند الإغلاق في {{ formatDateOnly(r.summary.closedOn) }} — لا يتغير.</p>
+        <p class="note">
+          تقرير مجمَّد عند الإغلاق في {{ formatDateOnly(r.summary.closedOn) }} — لا يتغير.
+        </p>
       } @else {
         <p class="note">تقرير حي — يتغير مع كل عملية حتى إغلاق الموسم ثم يُجمَّد.</p>
       }
@@ -70,30 +81,53 @@
       <!-- summary -->
       <ams-card heading="ملخص الموسم" [subheading]="r.summary.code">
         <div class="metrics">
-          <ams-metric label="حصص منتجة" [value]="number(r.summary.servingsProduced)" [detail]="number(r.summary.daysActive) + ' يوم تشغيل'" />
+          <ams-metric
+            label="حصص منتجة"
+            [value]="number(r.summary.servingsProduced)"
+            [detail]="number(r.summary.daysActive) + ' يوم تشغيل'"
+          />
           <ams-metric
             label="حصص للمستفيدين"
             [value]="number(r.summary.servingsDistributedToBeneficiaries)"
             [detail]="number(r.summary.uniqueBeneficiaries) + ' مستفيد'"
           />
-          <ams-metric label="حصص جماعية" [value]="number(r.summary.servingsDistributedBulk)" [detail]="number(r.summary.bulkEvents) + ' مناسبة'" />
-          <ams-metric label="هدر" [value]="number(r.summary.servingsWasted)" detail="حصة" [trend]="r.summary.servingsWasted > 0 ? 'warn' : 'neutral'" />
+          <ams-metric
+            label="حصص جماعية"
+            [value]="number(r.summary.servingsDistributedBulk)"
+            [detail]="number(r.summary.bulkEvents) + ' مناسبة'"
+          />
+          <ams-metric
+            label="هدر"
+            [value]="number(r.summary.servingsWasted)"
+            detail="حصة"
+            [trend]="r.summary.servingsWasted > 0 ? 'warn' : 'neutral'"
+          />
           <ams-metric label="متبقٍ" [value]="number(r.summary.servingsRemaining)" detail="حصة" />
           @if (r.summary.actualCost !== null) {
             <ams-metric
               label="تكلفة فعلية"
               [value]="money(r.summary.actualCost)"
-              [detail]="r.summary.editedBatches > 0 ? number(r.summary.editedBatches) + ' دفعة معدَّلة يدويًا' : ''"
+              [detail]="
+                r.summary.editedBatches > 0
+                  ? number(r.summary.editedBatches) + ' دفعة معدَّلة يدويًا'
+                  : ''
+              "
             />
           }
           @if (r.summary.costPerServingActual !== null) {
-            <ams-metric label="تكلفة الحصة" [value]="money(r.summary.costPerServingActual)" detail="الفعلية ÷ المنتج" />
+            <ams-metric
+              label="تكلفة الحصة"
+              [value]="money(r.summary.costPerServingActual)"
+              detail="الفعلية ÷ المنتج"
+            />
           }
         </div>
 
         <dl class="deflist" style="margin-top: var(--s4)">
           <dt>الفترة</dt>
-          <dd>{{ formatDateOnly(r.summary.startDate) }} — {{ formatDateOnly(r.summary.endDate) }}</dd>
+          <dd>
+            {{ formatDateOnly(r.summary.startDate) }} — {{ formatDateOnly(r.summary.endDate) }}
+          </dd>
           @if (r.summary.closedOn) {
             <dt>أُغلق في</dt>
             <dd>{{ formatDateOnly(r.summary.closedOn) }}</dd>
@@ -101,7 +135,10 @@
           <dt>الطاقم</dt>
           <dd>{{ number(r.summary.staffCount) }}</dd>
           <dt>الاستلامات</dt>
-          <dd>{{ number(r.summary.receiptCount) }} ({{ number(r.summary.donatedReceipts) }} تبرع · {{ number(r.summary.purchasedReceipts) }} شراء)</dd>
+          <dd>
+            {{ number(r.summary.receiptCount) }} ({{ number(r.summary.donatedReceipts) }} تبرع ·
+            {{ number(r.summary.purchasedReceipts) }} شراء)
+          </dd>
           <dt>الكمية المستلمة</dt>
           <dd>{{ number(r.summary.receivedQuantity) }}</dd>
           @if (r.summary.receivedValue !== null) {
@@ -137,7 +174,10 @@
           <div class="table-wrap">
             <table class="lines">
               <thead>
-                <tr><th>السبب</th><th class="num">الكمية</th></tr>
+                <tr>
+                  <th>السبب</th>
+                  <th class="num">الكمية</th>
+                </tr>
               </thead>
               <tbody>
                 @for (w of r.summary.wastedByReason; track w.reason) {
@@ -156,7 +196,11 @@
           <div class="table-wrap">
             <table class="lines">
               <thead>
-                <tr><th>الوجبة</th><th class="num">أوامر</th><th class="num">حصص</th></tr>
+                <tr>
+                  <th>الوجبة</th>
+                  <th class="num">أوامر</th>
+                  <th class="num">حصص</th>
+                </tr>
               </thead>
               <tbody>
                 @for (m of r.summary.meals; track m.mealId) {
@@ -189,19 +233,52 @@
               role="img"
               aria-label="الحصص اليومية: المنتج مقابل المصروف"
             >
-              <line class="chart__grid" x1="0" [attr.x2]="c.width" [attr.y1]="c.topY" [attr.y2]="c.topY" />
+              <line
+                class="chart__grid"
+                x1="0"
+                [attr.x2]="c.width"
+                [attr.y1]="c.topY"
+                [attr.y2]="c.topY"
+              />
               @for (d of c.days; track d.key) {
-                <rect class="chart__produced" [attr.x]="d.produced.x" [attr.y]="d.produced.y" width="9" [attr.height]="d.produced.h" rx="2">
+                <rect
+                  class="chart__produced"
+                  [attr.x]="d.produced.x"
+                  [attr.y]="d.produced.y"
+                  width="9"
+                  [attr.height]="d.produced.h"
+                  rx="2"
+                >
                   <title>{{ d.produced.title }}</title>
                 </rect>
-                <rect class="chart__distributed" [attr.x]="d.distributed.x" [attr.y]="d.distributed.y" width="9" [attr.height]="d.distributed.h" rx="2">
+                <rect
+                  class="chart__distributed"
+                  [attr.x]="d.distributed.x"
+                  [attr.y]="d.distributed.y"
+                  width="9"
+                  [attr.height]="d.distributed.h"
+                  rx="2"
+                >
                   <title>{{ d.distributed.title }}</title>
                 </rect>
                 @if (d.label) {
-                  <text class="chart__label" [attr.x]="d.labelX" [attr.y]="c.baseY + 16" text-anchor="middle">{{ d.label }}</text>
+                  <text
+                    class="chart__label"
+                    [attr.x]="d.labelX"
+                    [attr.y]="c.baseY + 16"
+                    text-anchor="middle"
+                  >
+                    {{ d.label }}
+                  </text>
                 }
               }
-              <line class="chart__axis" x1="0" [attr.x2]="c.width" [attr.y1]="c.baseY" [attr.y2]="c.baseY" />
+              <line
+                class="chart__axis"
+                x1="0"
+                [attr.x2]="c.width"
+                [attr.y1]="c.baseY"
+                [attr.y2]="c.baseY"
+              />
             </svg>
           </div>
           <details class="no-print">
@@ -209,7 +286,11 @@
             <div class="table-wrap">
               <table class="lines">
                 <thead>
-                  <tr><th>اليوم</th><th class="num">أُنتج</th><th class="num">صُرف</th></tr>
+                  <tr>
+                    <th>اليوم</th>
+                    <th class="num">أُنتج</th>
+                    <th class="num">صُرف</th>
+                  </tr>
                 </thead>
                 <tbody>
                   @for (d of r.summary.daily; track d.date) {
@@ -230,10 +311,15 @@
 
       <!-- sponsors -->
       @for (s of r.sponsors; track s.supplierId) {
-        <ams-card [heading]="s.nameAr" [subheading]="s.supplierType ? enumLabel('supplierType', s.supplierType) : ''">
+        <ams-card
+          [heading]="s.nameAr"
+          [subheading]="s.supplierType ? enumLabel('supplierType', s.supplierType) : ''"
+        >
           @if (s.letter) {
             <div amsCardActions class="no-print">
-              <ams-button size="sm" variant="secondary" (click)="printLetter(s)">طباعة خطاب الشكر</ams-button>
+              <ams-button size="sm" variant="secondary" (click)="printLetter(s)"
+                >طباعة خطاب الشكر</ams-button
+              >
             </div>
           }
 
@@ -280,7 +366,11 @@
               <ams-metric
                 label="تكلفة فعلية"
                 [value]="money(s.meals.actualCost)"
-                [detail]="s.meals.editedBatches > 0 ? number(s.meals.editedBatches) + ' دفعة معدَّلة يدويًا' : ''"
+                [detail]="
+                  s.meals.editedBatches > 0
+                    ? number(s.meals.editedBatches) + ' دفعة معدَّلة يدويًا'
+                    : ''
+                "
               />
             }
             @if (s.meals.estimatedFullCost !== null) {
@@ -294,7 +384,11 @@
             <div class="table-wrap">
               <table class="lines">
                 <thead>
-                  <tr><th>الوجبة</th><th class="num">أوامر</th><th class="num">حصص</th></tr>
+                  <tr>
+                    <th>الوجبة</th>
+                    <th class="num">أوامر</th>
+                    <th class="num">حصص</th>
+                  </tr>
                 </thead>
                 <tbody>
                   @for (m of s.meals.perMeal; track m.mealId) {

@@ -38,7 +38,9 @@ export class PlanReportPage {
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly docStatusPill = docStatusPill;
 
-  private readonly paramMap = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  private readonly paramMap = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
   protected readonly planId = computed(() => this.paramMap().get('planId') ?? '');
 
   protected readonly report = rxResource<ProductionPlanReport, string | undefined>({
@@ -49,7 +51,9 @@ export class PlanReportPage {
   protected readonly loadError = computed(() => {
     const error = this.report.error();
     if (!error) return null;
-    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل التقرير.';
+    return error instanceof HttpErrorResponse
+      ? this.errorDisplay.messageFor(error)
+      : 'حدث خطأ أثناء تحميل التقرير.';
   });
 
   protected readonly cols = computed(() => {

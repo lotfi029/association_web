@@ -1,7 +1,9 @@
 <div class="pagehead">
   <div>
     <h1>تقرير الإنتاج</h1>
-    <p>كل ما يخص أمر الإنتاج: الكميات، المكوّنات، التكلفة، المال، الخط الزمني، الأشخاص والمستندات.</p>
+    <p>
+      كل ما يخص أمر الإنتاج: الكميات، المكوّنات، التكلفة، المال، الخط الزمني، الأشخاص والمستندات.
+    </p>
   </div>
   @if (data()) {
     <div class="pagehead__actions">
@@ -18,8 +20,16 @@
   @if (canExport()) {
     <ams-card>
       <div class="csv-row">
-        <ams-field label="قسم التصدير" kind="select" [options]="csvSections" [value]="csvSection()" (valueChange)="csvSection.set($any($event))" />
-        <ams-button variant="secondary" [disabled]="exporting()" (click)="exportCsv()">تصدير CSV</ams-button>
+        <ams-field
+          label="قسم التصدير"
+          kind="select"
+          [options]="csvSections"
+          [value]="csvSection()"
+          (valueChange)="csvSection.set($any($event))"
+        />
+        <ams-button variant="secondary" [disabled]="exporting()" (click)="exportCsv()"
+          >تصدير CSV</ams-button
+        >
         @if (exportError(); as msg) {
           <span class="inline-error">{{ msg }}</span>
         }
@@ -27,7 +37,10 @@
     </ams-card>
   }
 
-  <ams-print-page title="تقرير الإنتاج" [subtitle]="r.header.orderNumber + ' · ' + r.header.kitchenNameAr">
+  <ams-print-page
+    title="تقرير الإنتاج"
+    [subtitle]="r.header.orderNumber + ' · ' + r.header.kitchenNameAr"
+  >
     <div class="rep">
       <!-- 1. header -->
       <ams-card heading="الأمر" [subheading]="r.header.orderNumber">
@@ -38,7 +51,9 @@
           <dd>
             @if (r.header.planId) {
               {{ r.header.planNumber }}
-              <a class="no-print" [routerLink]="['/kitchen/plans', r.header.planId, 'report']">تقرير الخطة</a>
+              <a class="no-print" [routerLink]="['/kitchen/plans', r.header.planId, 'report']"
+                >تقرير الخطة</a
+              >
             } @else {
               —
             }
@@ -51,7 +66,9 @@
           <dd>
             @if (r.header.seasonId) {
               {{ r.header.seasonNameAr }}
-              <a class="no-print" [routerLink]="['/kitchen/seasons', r.header.seasonId, 'report']">تقرير الموسم</a>
+              <a class="no-print" [routerLink]="['/kitchen/seasons', r.header.seasonId, 'report']"
+                >تقرير الموسم</a
+              >
             } @else {
               —
             }
@@ -65,7 +82,9 @@
           <dt>الحالة</dt>
           <dd>
             <span class="badges">
-              <ams-pill [variant]="docStatusPill(r.header.status).variant">{{ docStatusPill(r.header.status).label }}</ams-pill>
+              <ams-pill [variant]="docStatusPill(r.header.status).variant">{{
+                docStatusPill(r.header.status).label
+              }}</ams-pill>
               @if (r.header.isFinal) {
                 <ams-pill variant="success">نهائي</ams-pill>
               } @else {
@@ -80,14 +99,23 @@
       <ams-card heading="الكميات">
         <div class="metrics">
           <ams-metric label="طُلب" [value]="number(r.quantities.servingsRequested)" detail="حصة" />
-          <ams-metric label="الدفعات" [value]="number(r.quantities.batches)" [detail]="'× ' + number(r.quantities.yieldServings) + ' حصة للدفعة'" />
+          <ams-metric
+            label="الدفعات"
+            [value]="number(r.quantities.batches)"
+            [detail]="'× ' + number(r.quantities.yieldServings) + ' حصة للدفعة'"
+          />
           <ams-metric
             label="أُنتج"
             [value]="number(r.quantities.servingsProduced)"
             [detail]="r.quantities.servingsProduced === null ? 'لم يُنتج بعد' : 'حصة'"
           />
           <ams-metric label="صُرف" [value]="number(r.quantities.distributed)" detail="حصة" />
-          <ams-metric label="هُدر" [value]="number(r.quantities.wasted)" detail="حصة" [trend]="r.quantities.wasted > 0 ? 'warn' : 'neutral'" />
+          <ams-metric
+            label="هُدر"
+            [value]="number(r.quantities.wasted)"
+            detail="حصة"
+            [trend]="r.quantities.wasted > 0 ? 'warn' : 'neutral'"
+          />
           <ams-metric label="متبقٍ" [value]="number(r.quantities.remaining)" detail="حصة" />
         </div>
         @if (r.quantities.wastedByReason.length > 0) {
@@ -95,7 +123,10 @@
           <div class="table-wrap">
             <table class="lines">
               <thead>
-                <tr><th>السبب</th><th class="num">الكمية</th></tr>
+                <tr>
+                  <th>السبب</th>
+                  <th class="num">الكمية</th>
+                </tr>
               </thead>
               <tbody>
                 @for (w of r.quantities.wastedByReason; track w.reason) {
@@ -111,7 +142,10 @@
       </ams-card>
 
       <!-- 3. ingredients -->
-      <ams-card heading="المكوّنات" subheading="المخطط مقابل الفعلي، والتشغيلات المستهلكة (الأقرب انتهاءً أولاً)">
+      <ams-card
+        heading="المكوّنات"
+        subheading="المخطط مقابل الفعلي، والتشغيلات المستهلكة (الأقرب انتهاءً أولاً)"
+      >
         @if (r.ingredients.length === 0) {
           <ams-empty message="لا مكوّنات لهذا الأمر." />
         } @else {
@@ -140,7 +174,8 @@
                     <td>
                       @for (b of i.batches; track b.batchId) {
                         <div>
-                          {{ batchLabel(b.batchNumber) }} · {{ b.supplierNameAr ?? 'مخزون الجمعية' }} · {{ number(b.quantity) }}
+                          {{ batchLabel(b.batchNumber) }} ·
+                          {{ b.supplierNameAr ?? 'مخزون الجمعية' }} · {{ number(b.quantity) }}
                           @if (b.expiryDate) {
                             <span class="sub">(ينتهي {{ formatDateOnly(b.expiryDate) }})</span>
                           }
@@ -161,7 +196,12 @@
       </ams-card>
 
       <!-- 4. cost -->
-      <ams-card heading="التكلفة" [subheading]="r.cost.isSnapshot ? 'القيم مأخوذة عند الإنتاج' : 'محسوبة الآن — تتغير حتى الإنتاج'">
+      <ams-card
+        heading="التكلفة"
+        [subheading]="
+          r.cost.isSnapshot ? 'القيم مأخوذة عند الإنتاج' : 'محسوبة الآن — تتغير حتى الإنتاج'
+        "
+      >
         @if (r.cost.lines.length > 0) {
           <div class="table-wrap">
             <table class="lines">
@@ -245,7 +285,9 @@
             <dd>
               {{ number(mc.servings) }}
               @if (mc.basis === 'Planned' && mc.servings !== mc.requestedServings) {
-                <span class="sub">طُلب {{ number(mc.requestedServings) }} — يُنتج {{ number(mc.servings) }}</span>
+                <span class="sub"
+                  >طُلب {{ number(mc.requestedServings) }} — يُنتج {{ number(mc.servings) }}</span
+                >
               }
             </dd>
             <dt>مال الدفعة</dt>
@@ -299,7 +341,9 @@
           <ams-empty message="لا أوامر شراء لهذا الأمر." />
         } @else {
           @if (r.money.wholePurchaseOrder) {
-            <p class="note note--warn">أمر الشراء بلا حصص للأوامر (بيانات قديمة) — يُعرض أمر الشراء كاملًا.</p>
+            <p class="note note--warn">
+              أمر الشراء بلا حصص للأوامر (بيانات قديمة) — يُعرض أمر الشراء كاملًا.
+            </p>
           }
           <div class="table-wrap">
             <table class="lines">
@@ -334,7 +378,11 @@
                     <td>{{ l.productNameAr }}</td>
                     <td class="num">{{ number(l.quantity) }}</td>
                     <td class="num">{{ number(l.received) }}</td>
-                    <td class="num">{{ r.money.wholePurchaseOrder ? 'أمر الشراء كاملًا' : number(l.shareQuantity) }}</td>
+                    <td class="num">
+                      {{
+                        r.money.wholePurchaseOrder ? 'أمر الشراء كاملًا' : number(l.shareQuantity)
+                      }}
+                    </td>
                     @if (cols()?.moneyEstUnit) {
                       <td class="num">{{ money(l.estimatedUnitCost) }}</td>
                     }
@@ -384,11 +432,27 @@
           <p class="note note--warn">سجل الأمر ناقص (أمر سابق للمواسم) — لا تُحسب المدد.</p>
         }
         <div class="metrics">
-          <ams-metric label="مهلة المواد" [value]="r.time.timelineIncomplete ? '—' : hours(r.time.materialsLeadTimeHours)" />
-          <ams-metric label="مهلة الشراء" [value]="r.time.timelineIncomplete ? '—' : hours(r.time.purchaseLeadTimeHours)" />
-          <ams-metric label="انتظار الطهي" [value]="r.time.timelineIncomplete ? '—' : hours(r.time.waitToCookHours)" />
-          <ams-metric label="الإجمالي" [value]="r.time.timelineIncomplete ? '—' : hours(r.time.totalHours)" />
-          <ams-metric label="مدة الصلاحية" [value]="hours(r.time.shelfLifeHours)" [detail]="r.time.useByUtc ? 'حتى ' + formatInstantCairo(r.time.useByUtc) : ''" />
+          <ams-metric
+            label="مهلة المواد"
+            [value]="r.time.timelineIncomplete ? '—' : hours(r.time.materialsLeadTimeHours)"
+          />
+          <ams-metric
+            label="مهلة الشراء"
+            [value]="r.time.timelineIncomplete ? '—' : hours(r.time.purchaseLeadTimeHours)"
+          />
+          <ams-metric
+            label="انتظار الطهي"
+            [value]="r.time.timelineIncomplete ? '—' : hours(r.time.waitToCookHours)"
+          />
+          <ams-metric
+            label="الإجمالي"
+            [value]="r.time.timelineIncomplete ? '—' : hours(r.time.totalHours)"
+          />
+          <ams-metric
+            label="مدة الصلاحية"
+            [value]="hours(r.time.shelfLifeHours)"
+            [detail]="r.time.useByUtc ? 'حتى ' + formatInstantCairo(r.time.useByUtc) : ''"
+          />
         </div>
         @if (r.time.events.length > 0) {
           <div class="table-wrap" style="margin-top: var(--s4)">
@@ -446,7 +510,11 @@
           <div class="table-wrap">
             <table class="lines">
               <thead>
-                <tr><th>النوع</th><th>الرقم</th><th>الحالة</th></tr>
+                <tr>
+                  <th>النوع</th>
+                  <th>الرقم</th>
+                  <th>الحالة</th>
+                </tr>
               </thead>
               <tbody>
                 @for (d of documents(); track d.kind + d.id) {

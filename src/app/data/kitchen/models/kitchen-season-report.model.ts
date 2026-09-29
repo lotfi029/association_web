@@ -247,7 +247,8 @@ export interface ProductionReport {
 }
 
 /** `GET …/production/{orderId}/csv?section=` — the F8 sections. */
-export type ProductionReportCsvSection = 'quantities' | 'ingredients' | 'cost' | 'money' | 'timeline' | 'people' | 'documents';
+export type ProductionReportCsvSection =
+  'quantities' | 'ingredients' | 'cost' | 'money' | 'timeline' | 'people' | 'documents';
 
 // ─── R1 plan-level: GET /api/kitchen/reports/production-plan/{planId} ─────────────────────────────
 

@@ -5,7 +5,10 @@ import { enumLabel } from '@util/enum-labels';
 
 /** True when at least one row carries a value — a money column whose every cell is `null` (no
  * `Kitchen.Costing.View`) is hidden, never shown as «0». */
-export function anyValue<T>(rows: readonly T[], pick: (row: T) => number | null | undefined): boolean {
+export function anyValue<T>(
+  rows: readonly T[],
+  pick: (row: T) => number | null | undefined,
+): boolean {
   return rows.some((r) => pick(r) != null);
 }
 

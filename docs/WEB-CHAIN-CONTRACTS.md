@@ -11,12 +11,12 @@ API: `../accosiation_api` @ (commit not given).
 |---|---|
 | API routes (method + path, `/api/**`) | 406 |
 | of which Finance (`/api/finance/**`) | 77 |
-| used by the web | 306 |
-| to build (a named session) | 96 |
+| used by the web | 323 |
+| to build (a named session) | 79 |
 | not for the web | 4 |
 | to review | 0 |
 
-To build, per session: W10 15, W11 21, W6 17, W7 2, W8 24, W9 16, WA 1.
+To build, per session: W10 15, W11 21, W7 2, W8 24, W9 16, WA 1.
 
 ## HR / Identity (68)
 
@@ -237,23 +237,23 @@ To build, per session: W10 15, W11 21, W6 17, W7 2, W8 24, W9 16, WA 1.
 | GET | `/api/kitchen/lookups/warehouses` | KitchenPermissions.Kitchens.View | `src/Modules/Kitchen/Kitchen.Contracts/Lookups/KitchenLookupContracts.cs` | used |
 | GET | `/api/kitchen/meals/{id}/availability` | KitchenPermissions.Meals.View | `src/Modules/Kitchen/Kitchen.Contracts/Meals/MealAvailabilityContracts.cs` | used |
 | POST | `/api/kitchen/production-requests` | KitchenPermissions.Production.Create | `src/Modules/Kitchen/Kitchen.Contracts/Production/ProductionRequestContracts.cs` | used |
-| GET | `/api/kitchen/reports/meals-by-sponsor` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ReportContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/reports/production-plan/{planId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ProductionReportContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/reports/production/{orderId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ProductionReportContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/reports/production/{orderId}/csv` | KitchenPermissions.Reports.Export | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ProductionReportContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/reports/season/{seasonId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/SeasonReportContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/reports/season/{seasonId}/sponsor/{supplierId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/SeasonReportContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/seasons` | KitchenPermissions.Seasons.View | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| POST | `/api/kitchen/seasons` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/seasons/{id}` | KitchenPermissions.Seasons.View | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| PUT | `/api/kitchen/seasons/{id}` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| POST | `/api/kitchen/seasons/{id}/activate` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| POST | `/api/kitchen/seasons/{id}/close` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/seasons/{id}/close-check` | KitchenPermissions.Seasons.View | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| GET | `/api/kitchen/seasons/{id}/sponsors` | KitchenPermissions.Seasons.View | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| POST | `/api/kitchen/seasons/{id}/sponsors` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| PUT | `/api/kitchen/seasons/sponsors/{sponsorId}` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
-| PUT | `/api/kitchen/seasons/sponsors/{sponsorId}/active` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | to build (W6) |
+| GET | `/api/kitchen/reports/meals-by-sponsor` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ReportContracts.cs` | used |
+| GET | `/api/kitchen/reports/production-plan/{planId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ProductionReportContracts.cs` | used |
+| GET | `/api/kitchen/reports/production/{orderId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ProductionReportContracts.cs` | used |
+| GET | `/api/kitchen/reports/production/{orderId}/csv` | KitchenPermissions.Reports.Export | `src/Modules/Kitchen/Kitchen.Contracts/Reports/ProductionReportContracts.cs` | used |
+| GET | `/api/kitchen/reports/season/{seasonId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/SeasonReportContracts.cs` | used |
+| GET | `/api/kitchen/reports/season/{seasonId}/sponsor/{supplierId}` | KitchenPermissions.Reports.View | `src/Modules/Kitchen/Kitchen.Contracts/Reports/SeasonReportContracts.cs` | used |
+| GET | `/api/kitchen/seasons` | KitchenPermissions.Seasons.View | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| POST | `/api/kitchen/seasons` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| GET | `/api/kitchen/seasons/{id}` | KitchenPermissions.Seasons.View | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| PUT | `/api/kitchen/seasons/{id}` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| POST | `/api/kitchen/seasons/{id}/activate` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| POST | `/api/kitchen/seasons/{id}/close` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| GET | `/api/kitchen/seasons/{id}/close-check` | KitchenPermissions.Seasons.View | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| GET | `/api/kitchen/seasons/{id}/sponsors` | KitchenPermissions.Seasons.View | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| POST | `/api/kitchen/seasons/{id}/sponsors` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| PUT | `/api/kitchen/seasons/sponsors/{sponsorId}` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
+| PUT | `/api/kitchen/seasons/sponsors/{sponsorId}/active` | KitchenPermissions.Seasons.Manage | `src/Modules/Kitchen/Kitchen.Contracts/Seasons/SeasonContracts.cs` | used |
 | GET | `/api/kitchen/staff-dashboard` | any of KitchenPermissions.Kitchens.View, HrPermissions.Employees.View | `src/Modules/Kitchen/Kitchen.Contracts/Kitchens/KitchenStaffDashboardContracts.cs` | used |
 | GET | `/api/kitchen/staff/by-employee/{employeeId}` | any of KitchenPermissions.Kitchens.View, HrPermissions.Employees.View | `src/Modules/Kitchen/Kitchen.Contracts/Kitchens/KitchenStaffDashboardContracts.cs` | used |
 | GET | `/api/kitchen/stock` | KitchenPermissions.Stock.View | `src/Modules/Kitchen/Kitchen.Contracts/Stock/KitchenStockContracts.cs` | used |

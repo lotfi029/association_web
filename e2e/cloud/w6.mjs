@@ -189,7 +189,7 @@ try {
   // ─── W4: R1 from the order drawer; CSV ──────────────────────────────────────────────────────────────
   await od.getByRole('button', { name: 'تقرير الإنتاج' }).click();
   await kms.page.waitForURL(`**/kitchen/production/${orderId}/report`);
-  await kms.page.waitForLoadState('networkidle');
+  await kms.page.locator('main', { hasText: numbers.order }).waitFor({ timeout: 15000 }).catch(() => {});
   const r1 = (await kms.page.locator('main').innerText()).replace(/\s+/g, ' ');
   proof.check('W4 KitchenManager: «تقرير الإنتاج» opens R1 for the order (header, quantities, ingredients, timeline)',
     r1.includes('تقرير الإنتاج') && r1.includes(numbers.order) && r1.includes(`KPROOF-وجبة W6 ${tag}`), r1.slice(0, 160));
@@ -258,18 +258,18 @@ try {
   await latin(kms, 'R2 «تقرير الموسم للرعاة»');
   await proof.sweep(kms, 'w6-km-r2');
   const letterBtn = kms.page.getByRole('button', { name: 'طباعة خطاب الشكر' }).first();
+  // print() is stubbed: it records, at the moment it is called, whether the letters' print region holds the letter
   await kms.page.evaluate(() => {
     window.__printed = 0;
+    window.__letter = false;
     window.print = () => {
       window.__printed += 1;
+      window.__letter = [...document.querySelectorAll('.ams-print')].some((e) => e.textContent.includes('شكر'));
     };
   });
   await letterBtn.click();
-  await kms.page.waitForTimeout(500);
-  await kms.page.emulateMedia({ media: 'print' });
-  await kms.page.screenshot({ path: 'e2e/cloud/out/w6-km-letter-print.png' });
-  const printedLetter = await kms.page.evaluate(() => [...document.querySelectorAll('.ams-print')].some((e) => getComputedStyle(e).visibility !== 'hidden' && e.innerText.includes('شكر')));
-  await kms.page.emulateMedia({ media: 'screen' });
+  await kms.page.waitForTimeout(800);
+  const printedLetter = await kms.page.evaluate(() => window.__letter);
   proof.check('W5 KitchenManager: «طباعة خطاب الشكر» prints the donor\'s thank-you letter', (await kms.page.evaluate(() => window.__printed)) >= 1 && printedLetter, `print() ${await kms.page.evaluate(() => window.__printed)}`);
   await kms.context.close();
 

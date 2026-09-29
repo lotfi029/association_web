@@ -23,7 +23,14 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { enumLabel } from '@util/enum-labels';
-import { anyValue, arabicNote, batchLabel, documentKindLabel, hours, percent } from './report-format';
+import {
+  anyValue,
+  arabicNote,
+  batchLabel,
+  documentKindLabel,
+  hours,
+  percent,
+} from './report-format';
 
 const CSV_SECTIONS: readonly FieldOption[] = [
   { value: 'quantities', label: 'الكميات' },
@@ -69,7 +76,9 @@ export class ProductionReportPage {
   protected readonly enumLabel = enumLabel;
   protected readonly csvSections = CSV_SECTIONS;
 
-  private readonly paramMap = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  private readonly paramMap = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
   protected readonly orderId = computed(() => this.paramMap().get('orderId') ?? '');
 
   protected readonly report = rxResource<ProductionReport, string | undefined>({
@@ -80,7 +89,9 @@ export class ProductionReportPage {
   protected readonly loadError = computed(() => {
     const error = this.report.error();
     if (!error) return null;
-    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل التقرير.';
+    return error instanceof HttpErrorResponse
+      ? this.errorDisplay.messageFor(error)
+      : 'حدث خطأ أثناء تحميل التقرير.';
   });
 
   // ─── hidden-when-null money columns ────────────────────────────────────────────────────────────
@@ -105,7 +116,14 @@ export class ProductionReportPage {
   protected readonly documents = computed<readonly DocumentRef[]>(() => {
     const d = this.data()?.documents;
     if (!d) return [];
-    return [...d.requests, ...d.deliveries, ...d.purchaseOrders, ...d.receipts, ...(d.mealBatch ? [d.mealBatch] : []), ...d.distributions];
+    return [
+      ...d.requests,
+      ...d.deliveries,
+      ...d.purchaseOrders,
+      ...d.receipts,
+      ...(d.mealBatch ? [d.mealBatch] : []),
+      ...d.distributions,
+    ];
   });
 
   protected namesOf(people: readonly { readonly nameAr: string }[]): string {
@@ -118,7 +136,8 @@ export class ProductionReportPage {
       const to = docStatusPill(e.toStatus ?? '').label;
       return e.fromStatus ? `${docStatusPill(e.fromStatus).label} ← ${to}` : to;
     }
-    if (e.kind === 'RequestSubmitted' && e.toStatus) return enumLabel('materialRequestPurpose', e.toStatus);
+    if (e.kind === 'RequestSubmitted' && e.toStatus)
+      return enumLabel('materialRequestPurpose', e.toStatus);
     return '';
   }
 
@@ -127,7 +146,9 @@ export class ProductionReportPage {
     window.print();
   }
 
-  protected readonly canExport = computed(() => this.permissions.has(KitchenPermissions.Reports.Export));
+  protected readonly canExport = computed(() =>
+    this.permissions.has(KitchenPermissions.Reports.Export),
+  );
   protected readonly csvSection = signal<ProductionReportCsvSection>('quantities');
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
@@ -138,9 +159,17 @@ export class ProductionReportPage {
     this.exporting.set(true);
     this.exportError.set(null);
     try {
-      await this.api.downloadProductionCsv(r.header.orderId, this.csvSection(), r.header.orderNumber);
+      await this.api.downloadProductionCsv(
+        r.header.orderId,
+        this.csvSection(),
+        r.header.orderNumber,
+      );
     } catch (error: unknown) {
-      this.exportError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء التصدير.');
+      this.exportError.set(
+        error instanceof HttpErrorResponse
+          ? this.errorDisplay.messageFor(error)
+          : 'حدث خطأ أثناء التصدير.',
+      );
     } finally {
       this.exporting.set(false);
     }

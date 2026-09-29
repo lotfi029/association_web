@@ -3809,3 +3809,51 @@ Chain (fixture `MUN4LTNM`, API): the store holds rice 100 and salt 20 (no oil); 
 ### Deferred to local
 
 - Nothing for W5.
+
+## W6 — SE-W, kitchen seasons, sponsors, split release display, R1/R2 reports (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W6 = `docs/KITCHEN-SEASONS-PLAN.md` §7 W1–W5 (W6: the prototype is v3.5), with the
+FIX-1/2/4 delta. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Two checkpoint commits (`6270e6b`, `1b2a83e`, marked in
+progress) precede this one — pushed only to keep the work safe while the report pages were still being written.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W1** seasons | `features/kitchen/seasons`: «مواسم المطبخ» (code, name, kitchen, period, status; header kitchen or all), «موسم جديد» (starts «مخطط»), the season drawer (`?open=`): flow مخطط ← نشط ← مغلق, edit + «تفعيل الموسم» for a Planned season, closed-by/at/notes; «فحص الإغلاق»: every blocker (prototype `SCK`/`SCA` labels) with its way out as a button to the document (`?open=`) or the screen that clears it, «إعادة الفحص», «إغلاق الموسم وتجميد التقرير» with optional notes. Header: «الموسم: …» / «لا يوجد موسم نشط» next to the kitchen selector (`data/reference/active-season.store.ts`, reset on login/sign-out). Banner on the kitchen document pages (plans, production, requests, distributions, returns, write-offs): «لا يوجد موسم نشط — أنشئ موسمًا أو فعّله» / «المطبخ غير نشط…», and their create buttons hidden (`features/kitchen/shared/kitchen-write-gate.ts`). |
+| **W2** sponsors | drawer tab «الرعاة»: supplier lookup, role (راعٍ رئيسي / راعي وجبات / دعم عيني / دعم نقدي / أخرى), contribution text, optional pledge (2 dp); enable/disable, never delete. |
+| **W3** split | release preview: per shortfall line «يُطلب من مخزن المطبخ الآن» and «يُشترى (أمر شراء)» (from the kitchen store's balance); the release toast names the request and the PO; the order drawer lists every linked request with its purpose (أولي / تكميلي / إعادة طلب / يدوي), superseded ones dimmed, and the PO. |
+| **W4** R1 | `/kitchen/production/:id/report` «تقرير الإنتاج» (from the order drawer) — header, quantities, ingredients with variance and consumed batches, cost («تقديري» on frozen estimates), money («أمر الشراء كاملًا» rows, still needed), timeline with durations («—» when `timelineIncomplete`), people, documents; print (A4) and CSV per section (the endpoint takes `?section=`). Plan level `/kitchen/plans/:id/report` («تقرير الخطة» in the plan drawer) with `batchMoney`, `moneyPerMeal`, «معدَّل». |
+| **W5** R2 | `/kitchen/seasons/:id/report` «تقرير الموسم للرعاة» (from the season drawer): summary cards, a daily produced/distributed SVG chart (with a table view), one section per sponsor, «طباعة خطاب الشكر» per sponsor and «طباعة الكل», «مجمَّد» + date after close; «مباشر» (`?live=true`) offered to a `Settings.Update` holder only. «الوجبات حسب الراعي» in the kitchen report registry. |
+| Delta | ApprovedPlan blocker → «إغلاق الخطة»; inactive kitchen banner + hidden writes; money null → hidden (Cook); R2 frozen badge. |
+
+### Proof — `e2e/cloud/w6.mjs` (53 steps, **0 failures**), as KitchenManager and Cook
+
+Own kitchen «KPROOF-مطبخ W6 MUN61T4U» + store `KPR-W6-MUN61T4U`, no season.
+1. No season: banner «لا يوجد موسم نشط…», no «خطة جديدة», header «لا يوجد موسم نشط».
+2. «موسم جديد» 201 → drawer → «تفعيل الموسم» 204 → **SEA_0050** Active, header «الموسم: KPROOF-موسم W6 …»; «الرعاة»: the donor as «راعٍ رئيسي», pledge 1,500.00; «خطة جديدة» back.
+3. Donated goods in the store; plan **KPL_000107** (meal × 100): the preview splits the oil line (need 4: 2 from the store, 2 to buy); release 200 → request **KMR_000148** and **PO_000062**, the toast names both.
+4. PO sent and received (API) → TopUp **KMR_000149**; issued + received → **KPO_000148** Ready; the drawer shows أولي + تكميلي + the PO; produced in the UI.
+5. «تقرير الإنتاج» → R1 for KPO_000148; CSV downloads; the plan R1 lists the order.
+6. «فحص الإغلاق»: «وجبات جاهزة متبقية» with «صرف أو هدر» (close disabled) → the button opens the meal batch → leftovers wasted (API) → clear → «إغلاق الموسم وتجميد التقرير» 204 → «المطبخ غير نشط…», no create buttons.
+7. R2: «مجمَّد», the donor's section; «طباعة خطاب الشكر» prints the letter. **Cook**: R1 with every money field null and none shown.
+- Latin-word check on the season drawer and tabs, close check, R1, plan R1, R2: none. Zero 403, zero 5xx, zero visible GUIDs. HR regression.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: season drawer, release split, close check, R1, R2 ✅ (R1/R2 first overflowed at 390/768 — the report grid now uses `minmax(0, 1fr)`); the 390 screenshots looked at.
+- Contract inventory: used 323 (+ seasons ×11, reports ×6), to build 79.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Write gate.** Create buttons hide when the header kitchen is inactive or has no Active season; «كل المطابخ» or a not-yet-loaded season state leaves them on (the server still answers 409).
+- **Split preview** comes from the kitchen store's current balance (one active store); in-transit and reservations are the server's at release time, and prices only exist on the PO once created — the preview shows quantities, not money.
+- **Blocker actions** are buttons to the screen that clears them; the ones on Inventory screens (return receipts, store transfers) show only to a caller holding that screen's permission, otherwise the action is shown as a label.
+- **Reports** (built by a delegated agent in this session): the CSV takes the API's `?section=` select; meals-by-sponsor filters are `from`/`to`; a money column hides when all its values are null; English system timeline notes show «—»; letters print from their own print region (one header per letter, page break); the chart is inline SVG with a table view.
+- **Environment restart.** The container restarted during this session (API and Postgres down); the bring-up script stops on the misconfigured `AMS_API_REPO` by design (N3), so the API steps ran directly from the existing clone (`cloud-setup.sh`, `cloud-seed-users.sh`, `cloud-kproof-data.sh`, the accountant scope — all idempotent, data kept) and `ng serve` was restarted.
+
+### Deferred to local
+
+- Nothing for W6.

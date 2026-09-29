@@ -1,7 +1,10 @@
 <div class="pagehead">
   <div>
     <h1>تقرير الخطة</h1>
-    <p>أوامر الخطة وكمياتها ومالها — حصة كل أمر من أوامر الشراء، وإجمالي الخطة يحسب كل أمر شراء مرة واحدة.</p>
+    <p>
+      أوامر الخطة وكمياتها ومالها — حصة كل أمر من أوامر الشراء، وإجمالي الخطة يحسب كل أمر شراء مرة
+      واحدة.
+    </p>
   </div>
   @if (data()) {
     <div class="pagehead__actions">
@@ -15,7 +18,10 @@
 } @else if (loadError(); as msg) {
   <ams-empty [message]="msg" />
 } @else if (data(); as r) {
-  <ams-print-page title="تقرير الخطة" [subtitle]="r.planNumber + ' · ' + r.kitchenNameAr + ' · ' + formatDateOnly(r.planDate)">
+  <ams-print-page
+    title="تقرير الخطة"
+    [subtitle]="r.planNumber + ' · ' + r.kitchenNameAr + ' · ' + formatDateOnly(r.planDate)"
+  >
     <div class="rep">
       <ams-card heading="الخطة" [subheading]="r.planNumber">
         <dl class="deflist">
@@ -28,7 +34,9 @@
           <dt>الحالة</dt>
           <dd>
             <span class="badges">
-              <ams-pill [variant]="docStatusPill(r.status).variant">{{ docStatusPill(r.status).label }}</ams-pill>
+              <ams-pill [variant]="docStatusPill(r.status).variant">{{
+                docStatusPill(r.status).label
+              }}</ams-pill>
               @if (r.isFinal) {
                 <ams-pill variant="success">نهائي</ams-pill>
               } @else {
@@ -44,7 +52,12 @@
           <ams-metric label="طُلب" [value]="number(r.servingsRequested)" detail="حصة" />
           <ams-metric label="أُنتج" [value]="number(r.servingsProduced)" detail="حصة" />
           <ams-metric label="صُرف" [value]="number(r.distributed)" detail="حصة" />
-          <ams-metric label="هُدر" [value]="number(r.wasted)" detail="حصة" [trend]="r.wasted > 0 ? 'warn' : 'neutral'" />
+          <ams-metric
+            label="هُدر"
+            [value]="number(r.wasted)"
+            detail="حصة"
+            [trend]="r.wasted > 0 ? 'warn' : 'neutral'"
+          />
           @if (r.valuedCost !== null) {
             <ams-metric label="التكلفة الفعلية" [value]="money(r.valuedCost)" />
           }
@@ -103,14 +116,18 @@
                 @for (o of r.orders; track o.orderId) {
                   <tr>
                     <td>
-                      <a [routerLink]="['/kitchen/production', o.orderId, 'report']" dir="ltr">{{ o.orderNumber }}</a>
+                      <a [routerLink]="['/kitchen/production', o.orderId, 'report']" dir="ltr">{{
+                        o.orderNumber
+                      }}</a>
                       @if (o.wholePurchaseOrder) {
                         <div class="sub">أمر الشراء كاملًا</div>
                       }
                     </td>
                     <td>{{ o.mealNameAr }}</td>
                     <td>
-                      <ams-pill [variant]="docStatusPill(o.status).variant">{{ docStatusPill(o.status).label }}</ams-pill>
+                      <ams-pill [variant]="docStatusPill(o.status).variant">{{
+                        docStatusPill(o.status).label
+                      }}</ams-pill>
                     </td>
                     <td class="num">{{ number(o.servingsRequested) }}</td>
                     <td class="num">{{ number(o.servingsProduced) }}</td>

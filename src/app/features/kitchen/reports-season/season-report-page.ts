@@ -84,7 +84,9 @@ export class SeasonReportPage {
   protected readonly actOf = (l: SeasonPurchaseLine) => l.actualValue;
   protected readonly varOf = (l: SeasonPurchaseLine) => l.variance;
 
-  private readonly paramMap = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  private readonly paramMap = toSignal(this.route.paramMap, {
+    initialValue: this.route.snapshot.paramMap,
+  });
   protected readonly seasonId = computed(() => this.paramMap().get('seasonId') ?? '');
   protected readonly live = signal(false);
 
@@ -96,19 +98,24 @@ export class SeasonReportPage {
   protected readonly loadError = computed(() => {
     const error = this.report.error();
     if (!error) return null;
-    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل التقرير.';
+    return error instanceof HttpErrorResponse
+      ? this.errorDisplay.messageFor(error)
+      : 'حدث خطأ أثناء تحميل التقرير.';
   });
 
   /** A frozen report — or the live copy of one (it reads `isFrozen: false`), so the toggle stays to switch back. */
   protected readonly canLive = computed(
-    () => (this.live() || !!this.data()?.isFrozen) && this.permissions.has(SettingsPermissions.Update),
+    () =>
+      (this.live() || !!this.data()?.isFrozen) && this.permissions.has(SettingsPermissions.Update),
   );
 
   protected toggleLive(): void {
     this.live.update((v) => !v);
   }
 
-  protected readonly lettersCount = computed(() => (this.data()?.sponsors ?? []).filter((s) => s.letter).length);
+  protected readonly lettersCount = computed(
+    () => (this.data()?.sponsors ?? []).filter((s) => s.letter).length,
+  );
 
   // ─── daily servings chart (right-to-left: the first day at the right) ─────────────────────────
   protected readonly chart = computed(() => {
@@ -125,8 +132,18 @@ export class SeasonReportPage {
       const hd = scale(d.distributed);
       return {
         key: d.date,
-        produced: { x: groupRight - 4 - BAR_W, y: BASE_Y - hp, h: hp, title: `${label} — أُنتج ${number(d.produced)}` },
-        distributed: { x: groupRight - 6 - 2 * BAR_W, y: BASE_Y - hd, h: hd, title: `${label} — صُرف ${number(d.distributed)}` },
+        produced: {
+          x: groupRight - 4 - BAR_W,
+          y: BASE_Y - hp,
+          h: hp,
+          title: `${label} — أُنتج ${number(d.produced)}`,
+        },
+        distributed: {
+          x: groupRight - 6 - 2 * BAR_W,
+          y: BASE_Y - hd,
+          h: hd,
+          title: `${label} — صُرف ${number(d.distributed)}`,
+        },
         labelX: groupRight - 5 - BAR_W,
         label: i % every === 0 ? label : null,
       };

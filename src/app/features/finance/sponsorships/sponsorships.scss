@@ -64,3 +64,9 @@
   align-items: end;
   gap: var(--s2);
 }
+
+.spn-metrics {
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

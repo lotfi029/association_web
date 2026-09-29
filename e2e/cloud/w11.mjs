@@ -26,6 +26,19 @@ const badge = async (page, navId) => {
   return (await loc.count()) ? Number((await loc.first().innerText()).trim()) : null;
 };
 const OUT = join(import.meta.dirname, 'out');
+/** login() once more when the shared dev server reloaded the page mid-login (another agent's rebuild) or the shared
+ * /api/auth rate limit swallowed the click — the proof's own logins stay at three. */
+const signIn = async (role) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await login(browser, role);
+    } catch (error) {
+      if (attempt >= 3) throw error;
+      log(`${role}: login attempt ${attempt} failed (${String(error?.message ?? error).split('\n')[0]}); retrying`);
+      await new Promise((r) => setTimeout(r, 15000));
+    }
+  }
+};
 
 try {
   // ─── data: the finance users, and this run's own KPROOF cash account (opening 500, ten days ago) ────────────────────
@@ -42,7 +55,7 @@ try {
   log(`data ${tag}: account ${numbers.account} «${accountName}» opening 500, as-of ${asOf}`);
 
   // ─── Accountant: a cash count with a shortage, prepared in the UI ─────────────────────────────────────────────────
-  const as = await login(browser, 'Accountant');
+  const as = await signIn('Accountant');
   await visit(as.page, '/finance/reconciliations');
   await as.page.getByRole('button', { name: 'جرد خزينة' }).click();
   const form = as.page.locator('[data-testid="reconciliation-create"]');
@@ -104,7 +117,7 @@ try {
   log(`moved: ${numbers.lateIncome} +20 dated ${lib.dayOffset(-3)} approved → balance ${(await lib.api('GET', `/api/finance/accounts/${accountId}`, fm)).balance}`);
 
   // ─── FinanceManager: approve → 409 SnapshotChanged → the banner → «إعادة إلى المسودة» ────────────────────────────────
-  const fms = await login(browser, 'FinanceManager');
+  const fms = await signIn('FinanceManager');
   await visit(fms.page, `/finance/reconciliations?open=${recId}`);
   const fd = drawer(fms.page);
   await fd.locator('[data-testid="reconciliation-detail"]').waitFor();
@@ -234,7 +247,7 @@ try {
   await as.context.close();
 
   // ─── HR regression ──────────────────────────────────────────────────────────────────────────────────────────────
-  const adm = await login(browser, 'Admin');
+  const adm = await signIn('Admin');
   for (const path of ['/employees', '/leaves', '/roles']) {
     await visit(adm.page, path);
     await proof.step(adm, `HR regression ${path}`, { expectUrl: path });

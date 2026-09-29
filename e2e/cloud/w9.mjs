@@ -29,7 +29,7 @@ const statusOf = async (page) => text(drawer(page).locator('[data-testid="transa
 /** «مصروف / تحويل» in the UI: fills the new-document drawer and creates the Draft; returns { id, number }. */
 async function createInUi(session, kind, fill) {
   const { page } = session;
-  await page.getByRole('button', { name: kind === 'Expense' ? 'مصروف' : kind === 'Income' ? 'إيراد' : 'تحويل', exact: true }).click();
+  await page.locator('.pagehead__actions').getByRole('button', { name: kind === 'Expense' ? 'مصروف' : kind === 'Income' ? 'إيراد' : 'تحويل', exact: true }).click();
   const form = drawer(page).locator('[data-testid="transaction-form"]');
   await form.waitFor({ timeout: 8000 });
   await fill(form);

@@ -1,0 +1,214 @@
+/**
+ * W9 (Finance 2). `/api/finance/transactions`, `/incomes`, `/expenses`, `/transfers`, `/approvals` — read verbatim from
+ * `Finance.Contracts/Transactions/TransactionContracts.cs` and `Finance.Infrastructure/Endpoints/TransactionEndpoints.cs`.
+ * Enums travel as names; `date` is a `DateOnly` string (`yyyy-MM-dd`); timestamps are UTC ISO strings; money has at most
+ * 2 decimals. Fund-scoped: a document outside the caller's funds is 404 `Finance.TransactionNotFound`.
+ */
+export type TransactionType = 'Income' | 'Expense' | 'Transfer' | 'Adjustment' | 'Reversal';
+export type TransactionStatus = 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' | 'Cancelled';
+export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Cheque' | 'Card' | 'MobileWallet';
+
+/** `TransactionSummary` — one row of the register (`GET /transactions`) and of the approvals queue (`GET /approvals`). */
+export interface TransactionSummary {
+  readonly id: string;
+  readonly number: string;
+  readonly type: TransactionType;
+  readonly status: TransactionStatus;
+  readonly date: string;
+  readonly amount: number;
+  readonly fundId: string;
+  readonly fundNameAr: string;
+  readonly toFundId: string | null;
+  readonly isInterFund: boolean;
+  readonly accountId: string | null;
+  readonly accountNameAr: string | null;
+  readonly fromAccountId: string | null;
+  readonly fromAccountNameAr: string | null;
+  readonly toAccountId: string | null;
+  readonly toAccountNameAr: string | null;
+  readonly categoryId: string | null;
+  readonly categoryNameAr: string | null;
+  readonly kitchenId: string | null;
+  readonly seasonId: string | null;
+  readonly sponsorshipId: string | null;
+  readonly isSystemGenerated: boolean;
+  readonly needsReview: boolean;
+  readonly reversesTransactionId: string | null;
+  readonly reversedByTransactionId: string | null;
+  readonly createdBy: string | null;
+  readonly createdAtUtc: string;
+  readonly approvedBy: string | null;
+  readonly approvedAtUtc: string | null;
+}
+
+/** `TransactionPage` — `page` is 1-based; `size` ≤ 200. */
+export interface TransactionPage {
+  readonly items: readonly TransactionSummary[];
+  readonly totalCount: number;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+/** `TransactionDetail` — every field with the names resolved server-side; `hasAttachment` downloads at
+ * `GET /transactions/{id}/attachment`; `reversesNumber` / `reversedByNumber` are the reversal links. */
+export interface TransactionDetail {
+  readonly id: string;
+  readonly number: string;
+  readonly type: TransactionType;
+  readonly status: TransactionStatus;
+  readonly date: string;
+  readonly amount: number;
+  readonly fundId: string;
+  readonly fundNameAr: string;
+  readonly fundKind: string;
+  readonly toFundId: string | null;
+  readonly toFundNameAr: string | null;
+  readonly isInterFund: boolean;
+  readonly accountId: string | null;
+  readonly accountNameAr: string | null;
+  readonly fromAccountId: string | null;
+  readonly fromAccountNameAr: string | null;
+  readonly toAccountId: string | null;
+  readonly toAccountNameAr: string | null;
+  readonly categoryId: string | null;
+  readonly categoryNameAr: string | null;
+  readonly adjustmentSign: number | null;
+  readonly paymentMethod: PaymentMethod | null;
+  readonly sourceSupplierId: string | null;
+  readonly sourceSupplierNameAr: string | null;
+  readonly sourceText: string | null;
+  readonly payeeSupplierId: string | null;
+  readonly payeeSupplierNameAr: string | null;
+  readonly payeeBeneficiaryId: string | null;
+  readonly payeeBeneficiaryNameAr: string | null;
+  readonly payeeText: string | null;
+  readonly reference: string | null;
+  readonly notes: string | null;
+  readonly kitchenId: string | null;
+  readonly kitchenNameAr: string | null;
+  readonly seasonId: string | null;
+  readonly seasonNameAr: string | null;
+  readonly sponsorshipId: string | null;
+  readonly sourceReceiptId: string | null;
+  readonly sourcePurchaseOrderId: string | null;
+  readonly productionOrderId: string | null;
+  readonly reconciliationId: string | null;
+  readonly reversesTransactionId: string | null;
+  readonly reversesNumber: string | null;
+  readonly reversedByTransactionId: string | null;
+  readonly reversedByNumber: string | null;
+  readonly reversalReason: string | null;
+  readonly isSystemGenerated: boolean;
+  readonly needsReview: boolean;
+  readonly needsReviewReason: string | null;
+  readonly hasAttachment: boolean;
+  readonly attachmentFileName: string | null;
+  readonly createdBy: string | null;
+  readonly createdByNameAr: string | null;
+  readonly createdAtUtc: string;
+  readonly submittedBy: string | null;
+  readonly submittedAtUtc: string | null;
+  readonly approvedBy: string | null;
+  readonly approvedByNameAr: string | null;
+  readonly approvedAtUtc: string | null;
+  readonly rejectedBy: string | null;
+  readonly rejectedAtUtc: string | null;
+  readonly rejectReason: string | null;
+  readonly cancelledBy: string | null;
+  readonly cancelledAtUtc: string | null;
+  readonly cancelReason: string | null;
+}
+
+/** `GET /transactions` filters — all optional; `type`/`status` by name; `from`/`to` bound the document date, inclusive. */
+export interface TransactionFilters {
+  readonly type?: string | null;
+  readonly status?: string | null;
+  readonly fundId?: string | null;
+  readonly accountId?: string | null;
+  readonly categoryId?: string | null;
+  readonly kitchenId?: string | null;
+  readonly seasonId?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly needsReview?: boolean | null;
+  readonly search?: string | null;
+  readonly page?: number;
+  readonly size?: number;
+}
+
+/** `CreateIncomeCommand` (`POST /incomes`, Draft). */
+export interface CreateIncomeCommand {
+  readonly date: string;
+  readonly amount: number;
+  readonly accountId: string;
+  readonly categoryId: string;
+  readonly paymentMethod: PaymentMethod | null;
+  readonly sourceSupplierId: string | null;
+  readonly sourceText: string | null;
+  readonly reference: string | null;
+  readonly notes: string | null;
+  readonly kitchenId: string | null;
+  readonly seasonId: string | null;
+}
+
+/** `CreateExpenseCommand` (`POST /expenses`, Draft). */
+export interface CreateExpenseCommand {
+  readonly date: string;
+  readonly amount: number;
+  readonly accountId: string;
+  readonly categoryId: string;
+  readonly paymentMethod: PaymentMethod | null;
+  readonly payeeSupplierId: string | null;
+  readonly payeeBeneficiaryId: string | null;
+  readonly payeeText: string | null;
+  readonly reference: string | null;
+  readonly notes: string | null;
+  readonly kitchenId: string | null;
+  readonly seasonId: string | null;
+  readonly productionOrderId: string | null;
+}
+
+/** `CreateTransferCommand` (`POST /transfers`, Draft) — no category, no payment-method rule (D-FIN-14). */
+export interface CreateTransferCommand {
+  readonly date: string;
+  readonly amount: number;
+  readonly fromAccountId: string;
+  readonly toAccountId: string;
+  readonly paymentMethod: PaymentMethod | null;
+  readonly reference: string | null;
+  readonly notes: string | null;
+}
+
+/** The endpoint's `UpdateRequest` (`PUT /transactions/{id}`, Draft only). Fields that do not apply to the document's type
+ * are ignored by the server (a transfer uses `fromAccountId` / `toAccountId`). */
+export interface UpdateTransactionRequest {
+  readonly date: string;
+  readonly amount: number;
+  readonly accountId: string | null;
+  readonly categoryId: string | null;
+  readonly paymentMethod: PaymentMethod | null;
+  readonly sourceSupplierId: string | null;
+  readonly sourceText: string | null;
+  readonly payeeSupplierId: string | null;
+  readonly payeeBeneficiaryId: string | null;
+  readonly payeeText: string | null;
+  readonly reference: string | null;
+  readonly notes: string | null;
+  readonly kitchenId: string | null;
+  readonly seasonId: string | null;
+  readonly fromAccountId: string | null;
+  readonly toAccountId: string | null;
+}
+
+/** `TransactionHistoryItem` — `kind` `Status` (a status change) or `Audit` (a `shared.audit_logs` row of the document). */
+export interface TransactionHistoryItem {
+  readonly atUtc: string;
+  readonly kind: string;
+  readonly fromStatus: string | null;
+  readonly toStatus: string | null;
+  readonly employeeId: string | null;
+  readonly employeeNameAr: string | null;
+  readonly reason: string | null;
+  readonly auditAction: string | null;
+  readonly changedColumns: string | null;
+}

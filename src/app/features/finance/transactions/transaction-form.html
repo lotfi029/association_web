@@ -1,0 +1,105 @@
+<div class="formgrid" data-testid="transaction-form">
+  @if (type() === 'Transfer') {
+    <ams-field
+      label="من حساب"
+      kind="select"
+      [options]="accountOptions()"
+      [value]="value().fromAccountId ?? ''"
+      (valueChange)="set('fromAccountId', $any($event))"
+    />
+    <ams-field
+      label="إلى حساب"
+      kind="select"
+      hint="خزينة↔بنك، بنك↔بنك، خزينة↔خزينة؛ بين صندوقين = تمويل."
+      [options]="accountOptions()"
+      [value]="value().toAccountId ?? ''"
+      (valueChange)="set('toAccountId', $any($event))"
+    />
+  } @else {
+    <ams-field
+      label="الحساب"
+      kind="select"
+      [options]="accountOptions()"
+      [value]="value().accountId ?? ''"
+      (valueChange)="set('accountId', $any($event))"
+    />
+    <ams-field
+      label="البند"
+      kind="select"
+      [options]="categoryOptions()"
+      [value]="value().categoryId ?? ''"
+      (valueChange)="set('categoryId', $any($event))"
+    />
+  }
+  <ams-field
+    label="المبلغ"
+    kind="number"
+    [step]="0.01"
+    [minValue]="0"
+    [value]="$any(value().amount)"
+    (valueChange)="set('amount', $any($event))"
+  />
+  <ams-field label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $any($event) ?? '')" />
+  <ams-field
+    label="طريقة الدفع"
+    kind="select"
+    hint="نقدًا ← خزينة؛ تحويل أو شيك أو بطاقة ← بنك."
+    [options]="methodOptions()"
+    [value]="value().paymentMethod ?? ''"
+    (valueChange)="set('paymentMethod', $any($event))"
+  />
+  @if (type() === 'Income') {
+    <ams-supplier-lookup-picker
+      label="المصدر (متبرع، اختياري)"
+      type="Donor"
+      [search]="searchSuppliers"
+      [selectedLabel]="value().supplierLabel"
+      [value]="value().supplierId"
+      (valueChange)="setSupplier($event)"
+    />
+    <ams-field label="أو مصدر غير مسجل" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
+  }
+  @if (type() === 'Expense') {
+    <ams-supplier-lookup-picker
+      label="المستفيد من الصرف (مورد، اختياري)"
+      [search]="searchSuppliers"
+      [selectedLabel]="value().supplierLabel"
+      [value]="value().supplierId"
+      (valueChange)="setSupplier($event)"
+    />
+    <ams-entity-picker
+      label="صرف لمستفيد (اختياري)"
+      placeholder="ابحث باسم المستفيد أو رقمه…"
+      [loading]="beneficiaryLoading()"
+      [options]="beneficiaryOptions()"
+      [selectedLabel]="value().beneficiaryLabel"
+      [value]="value().beneficiaryId"
+      (valueChange)="setBeneficiary($event)"
+      (searchChanged)="searchBeneficiaries($event)"
+    />
+    <ams-field label="أو جهة غير مسجلة" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
+  }
+  @if (type() !== 'Transfer' && kitchenFund()) {
+    <ams-field
+      label="المطبخ (لصندوق المطبخ)"
+      kind="select"
+      [options]="kitchenOptions()"
+      [value]="value().kitchenId ?? ''"
+      (valueChange)="setKitchen($any($event))"
+    />
+    @if (value().kitchenId) {
+      <ams-field
+        label="الموسم"
+        kind="select"
+        [options]="seasonOptions()"
+        [value]="value().seasonId ?? ''"
+        (valueChange)="set('seasonId', $any($event))"
+      />
+    }
+  }
+  <ams-field label="مرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
+  <ams-field label="ملاحظات" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+</div>
+@if (type() !== 'Transfer' && selectedAccount(); as a) {
+  <p class="hint">رصيد الحساب المختار: <span class="num">{{ money(a.balance) }}</span></p>
+}

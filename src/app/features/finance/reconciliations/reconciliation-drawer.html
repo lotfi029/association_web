@@ -1,0 +1,226 @@
+<ams-drawer [open]="reconciliationId() !== null" [title]="title()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+  @if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detailError(); as msg) {
+    <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
+  } @else if (d(); as rec) {
+    <div data-testid="reconciliation-detail">
+      <ams-status-flow [steps]="flowSteps" [current]="rec.status" />
+      <p class="hint">
+        {{ rec.accountNameAr }} ({{ rec.accountNumber }}) · {{ enumLabel('accountType', rec.accountType) }} · حتى {{ formatDateOnly(rec.asOfDate) }} ·
+        <ams-pill [variant]="pill(rec.status).variant">{{ pill(rec.status).label }}</ams-pill>
+      </p>
+
+      @if (showBanner()) {
+        <div class="banner" data-testid="snapshot-changed" role="alert">
+          <p>تغيّرت حركات الحساب منذ إرسال التسوية، فلا تُعتمد بلقطتها الحالية. أعدها إلى المسودة وراجع العد ثم أرسلها من جديد.</p>
+          @if (canPrepare()) {
+            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="returnToDraft()">إعادة إلى المسودة</ams-button>
+          }
+        </div>
+      }
+
+      @if (snapshotFigures().length > 0) {
+        <h3 class="sechead">لقطة الإرسال</h3>
+        <div class="statgrid" data-testid="snapshot-figures">
+          @for (f of snapshotFigures(); track f.label) {
+            <div class="stat" [class.stat--danger]="f.danger">
+              <div class="stat__label">{{ f.label }}</div>
+              <div class="stat__value">{{ money(f.value) }}</div>
+            </div>
+          }
+        </div>
+      }
+      @if (rec.status === 'Draft' || rec.status === 'PendingApproval') {
+        <h3 class="sechead">{{ rec.status === 'Draft' ? 'الأرقام الآن' : 'المعاينة الحية الآن' }}</h3>
+        <div class="statgrid" data-testid="preview-figures">
+          @for (f of previewFigures(); track f.label) {
+            <div class="stat" [class.stat--danger]="f.danger">
+              <div class="stat__label">{{ f.label }}</div>
+              <div class="stat__value">{{ money(f.value) }}</div>
+            </div>
+          }
+        </div>
+      }
+
+      @if (isCash()) {
+        <h3 class="sechead">العد بالفئات</h3>
+        <div class="table-wrap">
+          <table class="lines" data-testid="cash-count">
+            <thead>
+              <tr>
+                <th>الفئة</th>
+                <th class="num">العدد</th>
+                <th class="num">القيمة</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (editable()) {
+                @for (den of denominations(); track den) {
+                  <tr [attr.data-denomination]="den">
+                    <td class="num">{{ money(den) }}</td>
+                    <td class="num">
+                      <input
+                        class="count-input"
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputmode="numeric"
+                        [attr.aria-label]="'عدد فئة ' + money(den)"
+                        [value]="countOf(den)"
+                        (input)="setCount(den, $any($event.target).value)"
+                      />
+                    </td>
+                    <td class="num">{{ money(den * countOf(den)) }}</td>
+                  </tr>
+                }
+              } @else {
+                @for (line of rec.cashCount; track line.denomination) {
+                  <tr>
+                    <td class="num">{{ money(line.denomination) }}</td>
+                    <td class="num">{{ number(line.count) }}</td>
+                    <td class="num">{{ money(line.total) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td class="empty" colspan="3">لم يُدخل عد.</td></tr>
+                }
+              }
+            </tbody>
+            @if (editable()) {
+              <tfoot>
+                <tr>
+                  <td>الإجمالي</td>
+                  <td></td>
+                  <td class="num" data-testid="count-total">{{ money(countTotal()) }}</td>
+                </tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+      } @else {
+        <h3 class="sechead">حركات الحساب حتى التاريخ — علّم ما ظهر في الكشف</h3>
+        @if (editable()) {
+          <div class="formgrid">
+            <ams-field
+              label="رصيد الكشف"
+              kind="number"
+              [step]="0.01"
+              [value]="$any(statement())"
+              (valueChange)="setStatement($any($event))"
+            />
+          </div>
+        }
+        <div class="table-wrap">
+          <table class="lines" data-testid="candidates">
+            <thead>
+              <tr>
+                <th class="check-cell">ظهر في الكشف</th>
+                <th>التاريخ</th>
+                <th>المستند</th>
+                <th>النوع</th>
+                <th class="num">المبلغ</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of candidateRows(); track c.ledgerEntryId) {
+                <tr>
+                  <td class="check-cell">
+                    @if (editable()) {
+                      <input
+                        type="checkbox"
+                        [attr.aria-label]="'ظهر في الكشف: ' + (c.transactionNumber ?? formatDateOnly(c.date))"
+                        [checked]="cleared().has(c.ledgerEntryId)"
+                        (change)="toggleCleared(c.ledgerEntryId)"
+                      />
+                    } @else if (cleared().has(c.ledgerEntryId)) {
+                      <span aria-label="ظهر في الكشف">✓</span>
+                    }
+                  </td>
+                  <td>{{ formatDateOnly(c.date) }}</td>
+                  <td>{{ c.transactionNumber ?? '—' }}</td>
+                  <td>{{ enumLabel('ledgerEntryType', c.entryType) }}</td>
+                  <td class="num">{{ money(c.amount) }}</td>
+                </tr>
+              } @empty {
+                <tr><td class="empty" colspan="5">لا حركات قابلة للمطابقة حتى هذا التاريخ.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (editable()) {
+        <div class="doc-actions">
+          <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="save()">{{ isCash() ? 'حفظ العد' : 'حفظ' }}</ams-button>
+        </div>
+        <div class="formgrid reason">
+          <ams-field
+            label="سبب الفرق"
+            hint="مطلوب إذا كان الفرق غير صفر."
+            [value]="reason()"
+            (valueChange)="setReason($any($event) ?? '')"
+          />
+        </div>
+        @if (reasonError(); as msg) {
+          <p class="inline-error" data-testid="reason-error">{{ msg }}</p>
+        }
+        <div class="doc-actions">
+          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="submit()">إرسال للاعتماد</ams-button>
+          <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
+        </div>
+      } @else if (rec.status === 'PendingApproval') {
+        <dl class="deflist">
+          <dt>السبب</dt>
+          <dd>{{ rec.reason || '—' }}</dd>
+          <dt>أُرسلت في</dt>
+          <dd>{{ formatInstantCairo(rec.submittedAtUtc) }}</dd>
+        </dl>
+        <div class="doc-actions">
+          @if (canApprove()) {
+            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="approve()">اعتماد وترحيل الفرق</ams-button>
+          }
+          @if (canPrepare()) {
+            <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="returnToDraft()">إعادة إلى المسودة</ams-button>
+            <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
+          }
+        </div>
+      } @else if (rec.status === 'Approved') {
+        <dl class="deflist" data-testid="approved-detail">
+          <dt>السبب</dt>
+          <dd>{{ rec.reason || '—' }}</dd>
+          <dt>التسوية المرحّلة</dt>
+          <dd data-testid="adjustment-number">
+            @if (rec.adjustmentNumber) {
+              @if (canOpenTransactions() && rec.adjustmentTransactionId) {
+                <a [routerLink]="['/finance/transactions']" [queryParams]="{ open: rec.adjustmentTransactionId }">{{ rec.adjustmentNumber }}</a>
+              } @else {
+                {{ rec.adjustmentNumber }}
+              }
+            } @else {
+              لا فرق
+            }
+          </dd>
+          <dt>اعتُمدت في</dt>
+          <dd>{{ formatInstantCairo(rec.approvedAtUtc) }}</dd>
+        </dl>
+        <p class="note" data-testid="period-locked">الفترة حتى {{ formatDateOnly(rec.asOfDate) }} مقفلة لهذا الحساب: لا يُعتمد مستند بتاريخ سابق عليه.</p>
+      } @else if (rec.status === 'Cancelled') {
+        <dl class="deflist">
+          <dt>سبب الإلغاء</dt>
+          <dd>{{ rec.cancelReason || '—' }}</dd>
+          <dt>أُلغيت في</dt>
+          <dd>{{ formatInstantCairo(rec.cancelledAtUtc) }}</dd>
+        </dl>
+      }
+      @if (rec.notes) {
+        <p class="hint">ملاحظات: {{ rec.notes }}</p>
+      }
+      @if (error(); as msg) {
+        <p class="inline-error" data-testid="reconciliation-error">{{ msg }}</p>
+      }
+      <p class="hint">الاعتماد يعيد حساب رصيد السجل؛ إن تغيّر منذ الإرسال يلزم إعادتها إلى المسودة. الإلغاء يحرر الحركات المعلَّمة.</p>
+    </div>
+  }
+</ams-drawer>
+
+<ams-reason-dialog #cancelDialog title="إلغاء التسوية" fieldLabel="سبب الإلغاء" confirmLabel="إلغاء التسوية" />

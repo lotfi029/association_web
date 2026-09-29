@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
@@ -129,6 +129,19 @@ export class KitchenReportsPage {
   });
   protected readonly items = computed<readonly unknown[]>(() => (this.result.hasValue() ? this.result.value().items : []));
   protected readonly totalCount = computed(() => (this.result.hasValue() ? this.result.value().totalCount : 0));
+
+  /** W12: a caller without the whole product / beneficiary / employee lists (e.g. Cook, no `Inventory.Products.View`)
+   * gets the names of the rows on screen through the ReferenceStore's `?ids=` lookups — never a raw id in a cell. */
+  private readonly resolveRowNames = effect(() => {
+    const ids = { productId: new Set<string>(), beneficiaryId: new Set<string>(), employeeId: new Set<string>() };
+    for (const row of this.items()) {
+      const r = row as Record<string, unknown>;
+      for (const key of Object.keys(ids) as (keyof typeof ids)[]) if (typeof r[key] === 'string') ids[key].add(r[key]);
+    }
+    if (ids.productId.size) this.referenceStore.resolveProducts([...ids.productId]);
+    if (ids.beneficiaryId.size) this.referenceStore.resolveBeneficiaries([...ids.beneficiaryId]);
+    if (ids.employeeId.size) this.referenceStore.resolveEmployeeNames([...ids.employeeId]);
+  });
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
 
   protected readonly columns = computed<readonly TableColumn[]>(() => (this.report()?.columns ?? []).map((c) => ({ key: c.key, label: c.label })));

@@ -1,4 +1,4 @@
-<ams-drawer [open]="beneficiaryId() !== null" [title]="beneficiary()?.fullNameAr ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
+<ams-drawer [open]="beneficiaryId() !== null" [title]="beneficiary()?.fullNameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
   @if (!beneficiary()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (beneficiary(); as d) {
@@ -202,6 +202,12 @@
             <p class="empty-note">لا تملك صلاحية عرض سجل الصرف.</p>
           }
         </div>
+      }
+
+      @case ('fin') {
+        @if (canSeeSponsorships()) {
+          <app-beneficiary-sponsorships [beneficiaryId]="d.id" />
+        }
       }
     }
   }

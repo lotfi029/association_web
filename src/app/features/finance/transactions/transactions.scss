@@ -1,0 +1,84 @@
+// W9: the transaction register, drawers and the approvals inbox — on top of `../shared/finance.scss`. Grids are
+// `minmax(0, 1fr)`; nothing here widens the page at 390px.
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4) 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+
+  &--on {
+    border-color: var(--warning-bd);
+    background: var(--warning-bg);
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+.note--warning {
+  color: var(--text);
+  background: var(--warning-bg);
+  border-inline-start: 3px solid var(--warning);
+}
+
+.banner {
+  margin: 0 0 var(--s3);
+}
+
+.linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sechead {
+  margin: var(--s4) 0 var(--s2);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cellpills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.sub {
+  display: block;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.attach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filters-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: 0 var(--s4) var(--s3);
+}

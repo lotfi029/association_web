@@ -1,4 +1,4 @@
-<ams-drawer [open]="supplierId() !== null" [title]="supplier()?.nameAr ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
+<ams-drawer [open]="supplierId() !== null" [title]="supplier()?.nameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
   @if (!supplier()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (supplier(); as d) {
@@ -120,6 +120,12 @@
             }
           }
         </div>
+      }
+
+      @case ('spn') {
+        @if (canSeeSponsorships()) {
+          <app-supplier-sponsorships [supplierId]="d.id" />
+        }
       }
     }
   }

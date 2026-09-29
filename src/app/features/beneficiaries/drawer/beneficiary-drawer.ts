@@ -5,7 +5,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
@@ -28,12 +28,15 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { BeneficiarySponsorships } from './beneficiary-sponsorships';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
   { id: 'needs', label: 'الاحتياجات' },
   { id: 'dst', label: 'ما صُرف له' },
 ];
+/** W10: «الكفالات» — only with `Finance.Sponsorships.View` (prototype v3.5 `ben` drawer). */
+const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
 
 const FREQUENCY_OPTIONS: readonly FieldOption[] = enumOptions('needFrequency');
 
@@ -66,7 +69,7 @@ const EMPTY_NEED_FORM: NeedFormModel = { productId: '', requiredQuantity: null, 
  * see `NeedSummary`'s own doc comment for why that data isn't available from this module. */
 @Component({
   selector: 'app-beneficiary-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, BeneficiarySponsorships],
   templateUrl: './beneficiary-drawer.html',
   styleUrl: './beneficiary-drawer.scss',
 })
@@ -89,7 +92,8 @@ export class BeneficiaryDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly tabs = TABS;
+  protected readonly canSeeSponsorships = computed(() => this.permissions.has(FinancePermissions.Sponsorships.View));
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canSeeSponsorships() ? [...TABS, SPONSORSHIPS_TAB] : TABS));
   protected readonly activeTabId = signal('info');
 
   /** M9 F5/R7 (B1.2-2): the role-safe lookups — see `BeneficiariesListPage`'s identical comment. */

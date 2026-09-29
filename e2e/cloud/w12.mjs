@@ -1,0 +1,99 @@
+// W12 live sweep (docs/WEB-CHAIN-PLAN.md W12): as every role of the chain, through the real /login — the landing route,
+// every nav item the sidebar offers (module by module, `data-mod-id` / `data-nav-id`), the first row's drawer on each
+// list page, and a forbidden-URL check. Every page and drawer gets the Latin-word check (KS-W1 gate); every step records
+// /api/ statuses (zero 403, zero 5xx) and visible GUIDs. Writes the per-role walkthrough table to results/w12-roles.json.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { latinWords, launch, log, login, Proof, ROLES, visit } from './login.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+// Stored data, not interface text: the API finance proofs' bank name «KPROOF Bank»; the seeded admin's note «test login».
+const ALLOW = ['Bank', 'test', 'login'];
+// One URL per role that its permissions don't reach (the guard sends it to /not-authorized).
+const FORBIDDEN = {
+  Admin: null,
+  HR: '/finance/settings',
+  InventoryManager: '/employees',
+  Storekeeper: '/inventory/settings',
+  KitchenManager: '/employees',
+  Cook: '/finance/dashboard',
+  Accountant: '/employees',
+  KitchenAccountant: '/inventory/receipts',
+  FinanceManager: '/employees',
+};
+
+const roles = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ROLES);
+const proof = new Proof('w12');
+const browser = await launch();
+const table = [];
+const latinHits = [];
+
+const latin = async (session, label) => {
+  const words = await latinWords(session.page, 'body', { allow: ALLOW });
+  if (words.length) latinHits.push({ role: session.role, where: label, words });
+  proof.check(`Arabic-only: ${label} (${session.role})`, words.length === 0, words.join(', ') || 'none');
+};
+
+/** The nav links per module: clicks each module and reads each item's id and href. */
+async function navLinks(page) {
+  const modules = await page.$$eval('[data-mod-id]', (els) => els.map((e) => e.getAttribute('data-mod-id')));
+  const links = [];
+  for (const mod of modules) {
+    await page.click(`[data-mod-id="${mod}"]`);
+    await page.waitForTimeout(250);
+    const items = await page.$$eval('[data-nav-id]', (els) => els.map((e) => ({ id: e.getAttribute('data-nav-id'), href: e.getAttribute('href') ?? e.querySelector('a')?.getAttribute('href') })));
+    for (const it of items) if (it.href && !links.some((l) => l.href === it.href)) links.push({ mod, ...it });
+  }
+  return links;
+}
+
+try {
+  for (const role of roles) {
+    const s = await login(browser, role);
+    const row = { role, landing: s.landing, pages: 0, drawers: 0, forbidden: null, r403: 0, guids: 0 };
+    const before = proof.failures.length;
+    await proof.step(s, `landing ${s.landing}`);
+    const links = await navLinks(s.page);
+    for (const link of links) {
+      await visit(s.page, link.href);
+      const r = await proof.step(s, `nav ${link.mod}/${link.id}`);
+      row.pages++;
+      row.r403 += r.forbidden.length;
+      row.guids += r.guids.length;
+      await latin(s, `page ${link.href}`);
+      // the first row's drawer, when the page lists rows that open one
+      const first = s.page.locator('ams-table tbody tr').first();
+      if (await first.count()) {
+        await first.click().catch(() => {});
+        const drawer = s.page.locator('.ams-drawer').first();
+        if (await drawer.isVisible({ timeout: 2500 }).catch(() => false)) {
+          await s.page.waitForLoadState('networkidle');
+          await s.page.waitForTimeout(300);
+          const d = await proof.step(s, `drawer on ${link.href}`);
+          row.drawers++;
+          row.r403 += d.forbidden.length;
+          row.guids += d.guids.length;
+          await latin(s, `drawer on ${link.href}`);
+        }
+      }
+    }
+    if (FORBIDDEN[role]) {
+      const landed = await visit(s.page, FORBIDDEN[role]);
+      row.forbidden = `${FORBIDDEN[role]} → ${landed}`;
+      proof.check(`${role}: ${FORBIDDEN[role]} is refused (→ /not-authorized)`, landed.startsWith('/not-authorized'), landed);
+      await proof.step(s, `forbidden ${FORBIDDEN[role]}`);
+    }
+    row.failures = proof.failures.length - before;
+    table.push(row);
+    log(`${role}: landing ${row.landing}, ${row.pages} pages, ${row.drawers} drawers, 403 ${row.r403}, GUIDs ${row.guids}, failures ${row.failures}`);
+    await s.context.close();
+  }
+} catch (error) {
+  proof.fail(`aborted: ${error?.stack ?? error}`);
+} finally {
+  await browser.close();
+  mkdirSync(join(HERE, 'results'), { recursive: true });
+  writeFileSync(join(HERE, 'results', 'w12-roles.json'), JSON.stringify({ table, latinHits }, null, 2));
+  proof.finish();
+}

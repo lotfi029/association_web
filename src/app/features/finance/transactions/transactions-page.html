@@ -1,0 +1,102 @@
+<div class="pagehead">
+  <div>
+    <h1>الحركات المالية</h1>
+    <p>
+      كل مستند مالي: مسودة ← بانتظار الاعتماد ← معتمد (أو مرفوض / ملغي). المعتمد لا يُعدَّل — التصحيح بالعكس ثم قيد جديد.
+      التحويلات ليست إيرادًا ولا مصروفًا.
+    </p>
+  </div>
+  @if (canCreate()) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="openNew('Income')">إيراد</ams-button>
+      <ams-button variant="secondary" (click)="openNew('Expense')">مصروف</ams-button>
+      <ams-button variant="secondary" (click)="openNew('Transfer')">تحويل</ams-button>
+    </div>
+  }
+</div>
+
+<ams-card [flush]="true">
+  <div class="chips" data-testid="transaction-type-chips">
+    <button type="button" class="chip" [class.chip--on]="type() === ''" (click)="setFilter(type, '')">الكل</button>
+    @for (t of types; track t) {
+      <button type="button" class="chip" [class.chip--on]="type() === t" (click)="setFilter(type, t)">{{ enumLabel('transactionType', t) }}</button>
+    }
+    <button type="button" class="chip" data-testid="needs-review-chip" [class.chip--on]="needsReview()" (click)="toggleNeedsReview()">
+      تحتاج مراجعة
+      @if (needsReviewCount() !== null) {
+        <span class="num">({{ needsReviewCount() }})</span>
+      }
+    </button>
+  </div>
+  <div class="filters">
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="setFilter(status, $any($event))" />
+    @if (headerAll() && fundScope.funds().length > 1) {
+      <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundFilter()" (valueChange)="setFund($any($event))" />
+    }
+    <ams-field label="الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="setFilter(accountId, $any($event))" />
+    <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="setFilter(categoryId, $any($event))" />
+    <ams-field label="من تاريخ" kind="date" [value]="from()" (valueChange)="setFilter(from, $any($event))" />
+    <ams-field label="إلى تاريخ" kind="date" [value]="to()" (valueChange)="setFilter(to, $any($event))" />
+    <ams-field label="بحث" placeholder="رقم المستند أو مرجع أو ملاحظة" [value]="searchText()" (valueChange)="onSearch($any($event))" />
+  </div>
+  <div class="filters-foot">
+    <ams-button variant="ghost" size="sm" (click)="clearFilters()">مسح التصفية</ams-button>
+  </div>
+</ams-card>
+
+@if (register.isLoading() && !register.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (listError(); as msg) {
+  <ams-empty [message]="msg" />
+} @else {
+  <ams-card [flush]="true">
+    @if (rows().length === 0) {
+      <ams-empty message="لا حركات بهذه التصفية." />
+    } @else {
+      <ams-paged-table
+        data-testid="transactions-table"
+        [columns]="columns"
+        [rows]="rows()"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [page]="page()"
+        [pageSize]="pageSize()"
+        [totalCount]="totalCount()"
+        (pageChanged)="onPage($event)"
+        (rowClicked)="drawer.open($event.id)"
+      >
+        <ng-template amsCellTemplate="number" let-row>
+          <span class="cellpills">
+            <span dir="ltr">{{ row.number }}</span>
+            @if (row.isSystemGenerated) {
+              <ams-pill variant="info">آلي</ams-pill>
+            }
+            @if (row.needsReview) {
+              <ams-pill variant="warning">مراجعة</ams-pill>
+            }
+          </span>
+        </ng-template>
+        <ng-template amsCellTemplate="type" let-row>
+          <ams-pill [variant]="typePill(row.type).variant">{{ typePill(row.type).label }}</ams-pill>
+        </ng-template>
+        <ng-template amsCellTemplate="account" let-row>
+          <span [class.muted]="!row.accountNameAr && row.type !== 'Transfer'">{{ accountCell(row) }}</span>
+          <span class="sub">{{ fundCell(row, toFundName(row)) }}</span>
+        </ng-template>
+        <ng-template amsCellTemplate="amount" let-row>
+          @if (row.amount > 0) {
+            <span class="num">{{ money(row.amount) }}</span>
+          } @else {
+            <ams-pill variant="danger">بلا سعر</ams-pill>
+          }
+        </ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    }
+  </ams-card>
+}
+
+<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" (closed)="newType.set(null)" (created)="onCreated($event)" />
+<app-transaction-drawer [transactionId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" (openOther)="drawer.open($event)" />

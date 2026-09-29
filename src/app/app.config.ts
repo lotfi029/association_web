@@ -6,6 +6,7 @@ import { badgeInvalidationInterceptor } from '@core/nav/badge-invalidation.inter
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
 import { inventoryBadgeSources } from '@data/inventory/inventory-badge-sources';
 import { kitchenBadgeSources } from '@data/kitchen/kitchen-badge-sources';
+import { financeBadgeSources } from '@data/finance/finance-badge-sources';
 
 import { routes } from './app.routes';
 import { leaveBadgeSource } from './features/leaves/services/leave-badge-source';
@@ -20,7 +21,7 @@ export const appConfig: ApplicationConfig = {
     // `core/nav/nav-badge.service.ts`'s own doc comment explains why this can't live in `core`.
     {
       provide: NAV_BADGE_SOURCES,
-      useFactory: () => [...inventoryBadgeSources(), ...kitchenBadgeSources(), leaveBadgeSource()],
+      useFactory: () => [...inventoryBadgeSources(), ...kitchenBadgeSources(), ...financeBadgeSources(), leaveBadgeSource()],
     },
   ],
 };

@@ -1,0 +1,142 @@
+<div class="pagehead">
+  <div>
+    <h1>التقارير المالية</h1>
+    <p>كل التقارير من سجل الحركات المعتمدة، مقصورة على صناديق نطاقك. سجل المستندات يعرض كل الحالات.</p>
+  </div>
+</div>
+
+<div class="repgrid">
+  <nav class="replist" aria-label="التقارير المالية" data-testid="report-list">
+    @for (r of reports; track r.key) {
+      <button type="button" class="replist__item" [attr.data-report]="r.key" [attr.aria-current]="r.key === report().key ? 'true' : null" (click)="selectReport(r.key)">
+        {{ r.label }}
+      </button>
+    }
+  </nav>
+
+  <div class="repbody">
+    <ams-card [heading]="report().label" [subheading]="report().description">
+      @if (canExport()) {
+        <div amsCardActions>
+          <ams-button size="sm" [disabled]="exporting() || !request()" (click)="exportCsv()">
+            <span data-testid="report-csv">تصدير CSV</span>
+          </ams-button>
+        </div>
+      }
+      <div class="filters" data-testid="report-filters">
+        @for (f of report().filters; track f.param) {
+          @switch (f.kind) {
+            @case ('date') {
+              <ams-field [label]="f.label" kind="date" [value]="valueOf(f)" (valueChange)="setFilter(f.param, $any($event))" />
+            }
+            @case ('sponsor') {
+              @if (canLookupSuppliers()) {
+                <ams-supplier-lookup-picker
+                  [label]="f.label"
+                  [search]="searchSuppliers"
+                  [selectedLabel]="sponsorLabel()"
+                  [value]="valueOf(f) || null"
+                  (valueChange)="setFilter(f.param, $event)"
+                />
+              }
+            }
+            @case ('beneficiary') {
+              @if (canLookupBeneficiaries()) {
+                <ams-entity-picker
+                  [label]="f.label"
+                  placeholder="ابحث عن مستفيد…"
+                  [options]="beneficiaryOptions()"
+                  [loading]="beneficiaryLoading()"
+                  [selectedLabel]="beneficiaryLabel()"
+                  [value]="valueOf(f) || null"
+                  (valueChange)="setFilter(f.param, $event)"
+                  (searchChanged)="onBeneficiarySearch($event)"
+                  (cleared)="setFilter(f.param, null)"
+                />
+              }
+            }
+            @default {
+              <ams-field
+                [label]="f.label"
+                kind="select"
+                [options]="optionsFor(f)"
+                [value]="valueOf(f)"
+                (valueChange)="setFilter(f.param, $any($event))"
+              />
+            }
+          }
+        }
+      </div>
+      @if (exportError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+    </ams-card>
+
+    @if (missing().length > 0) {
+      <ams-card><ams-empty [message]="'اختر ' + missing().join(' و') + ' لعرض التقرير.'" /></ams-card>
+    } @else if (result.isLoading() && !result.hasValue()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (resultError(); as msg) {
+      <ams-card><ams-empty [message]="msg" /></ams-card>
+    } @else if (view(); as v) {
+      <div class="report" data-testid="report-view" [attr.data-report-view]="report().key">
+        @if (v.metrics.length > 0) {
+          <div class="metrics">
+            @for (m of v.metrics; track m.label) {
+              <ams-metric [label]="m.label" [value]="m.value" [detail]="m.detail ?? ''" />
+            }
+          </div>
+        }
+        @for (t of v.tables; track $index) {
+          <ams-card [heading]="t.title ?? ''" [flush]="true">
+            <div class="table-wrap">
+              <table class="lines report-table">
+                <thead>
+                  <tr>
+                    @for (c of t.columns; track c.key) {
+                      <th [class.num]="c.numeric">{{ c.label }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of t.rows; track $index) {
+                    <tr>
+                      @for (c of t.columns; track c.key) {
+                        <td [class.num]="c.numeric">{{ row[c.key] ?? '' }}</td>
+                      }
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td class="empty" [attr.colspan]="t.columns.length">{{ t.empty ?? 'لا بيانات.' }}</td>
+                    </tr>
+                  }
+                </tbody>
+                @if (t.footer; as foot) {
+                  <tfoot>
+                    <tr>
+                      @for (c of t.columns; track c.key) {
+                        <td [class.num]="c.numeric">{{ foot[c.key] ?? '' }}</td>
+                      }
+                    </tr>
+                  </tfoot>
+                }
+              </table>
+            </div>
+          </ams-card>
+        }
+        @if (report().paged && totalCount() > pageSize) {
+          <div class="pager">
+            <span>صفحة {{ page() }} من {{ pageCount() }}</span>
+            <div class="pager__actions">
+              <ams-button size="sm" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">السابق</ams-button>
+              <ams-button size="sm" [disabled]="page() >= pageCount()" (click)="goToPage(page() + 1)">التالي</ams-button>
+            </div>
+          </div>
+        }
+        @for (n of v.notes ?? []; track $index) {
+          <p class="hint">{{ n }}</p>
+        }
+      </div>
+    }
+  </div>
+</div>

@@ -27,7 +27,8 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/api\/kitchen\/production-requests(\/|$)/, ['readyPo', 'openReq', 'openPo']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyPo']],
   [/^\/api\/leaves(\/|$)/, ['leave']],
-  [/^\/api\/finance\/(transactions|incomes|expenses|transfers)(\/|$)/, ['fAppr', 'fRev']],
+  // W11: approving / rejecting / cancelling / reversing a sponsorship payment also moves `fOver`.
+  [/^\/api\/finance\/(transactions|incomes|expenses|transfers)(\/|$)/, ['fAppr', 'fRev', 'fOver']],
   [/^\/api\/finance\/sponsorships(\/|$)/, ['fOver', 'fAppr']],
 ];
 

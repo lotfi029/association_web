@@ -1,0 +1,91 @@
+<div class="pagehead">
+  <div>
+    <h1>التسويات والجرد</h1>
+    <p>جرد نقدي للخزينة بالفئات، أو مطابقة كشف البنك. الفرق يحتاج سببًا ويُرحَّل تسوية عند الاعتماد، ثم تُقفل الفترة: لا يُعتمد مستند بتاريخ سابق على الحساب.</p>
+  </div>
+  @if (canPrepare()) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="startCreate('CashCount')">جرد خزينة</ams-button>
+      <ams-button variant="secondary" (click)="startCreate('BankStatement')">مطابقة بنك</ams-button>
+    </div>
+  }
+</div>
+
+@if (showCreate()) {
+  <ams-card [heading]="form().kind === 'CashCount' ? 'جرد خزينة جديد' : 'مطابقة كشف بنك جديدة'" subheading="تُنشأ مسودة ثم تُدخل العد أو رصيد الكشف">
+    <div class="formgrid" data-testid="reconciliation-create">
+      <ams-field
+        [label]="form().kind === 'CashCount' ? 'الخزينة' : 'الحساب البنكي'"
+        kind="select"
+        [options]="createAccountOptions()"
+        [value]="form().accountId"
+        (valueChange)="setField('accountId', $any($event) ?? '')"
+      />
+      <ams-field
+        label="حتى تاريخ"
+        kind="date"
+        hint="لا يكون بعد اليوم، ولا قبل آخر تسوية معتمدة للحساب."
+        [value]="form().asOfDate"
+        (valueChange)="setField('asOfDate', $any($event) ?? '')"
+      />
+      <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+    </div>
+    @if (createAccountOptions().length === 0) {
+      <p class="hint">لا {{ form().kind === 'CashCount' ? 'خزائن' : 'حسابات بنكية' }} نشطة في هذا النطاق.</p>
+    }
+    @if (createError(); as msg) {
+      <p class="inline-error" data-testid="create-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء التسوية</ams-button>
+      @if (openExistingId()) {
+        <ams-button variant="secondary" size="sm" (click)="openExisting()">فتح التسوية المفتوحة</ams-button>
+      }
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <div class="filters">
+    <ams-field label="الحساب" kind="select" [options]="accountFilterOptions()" [value]="accountFilter()" (valueChange)="setAccountFilter($any($event) ?? '')" />
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter()" (valueChange)="setStatusFilter($any($event) ?? '')" />
+  </div>
+</ams-card>
+
+@if (list.isLoading() && !list.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (listError(); as msg) {
+  <ams-empty [message]="msg" />
+} @else {
+  <ams-card [flush]="true">
+    @if (rows().length > 0) {
+      <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+        <ng-template amsCellTemplate="difference" let-row>
+          @if (row.difference === null) {
+            <span class="muted">—</span>
+          } @else if (row.difference === 0) {
+            <span class="muted num">{{ money(0) }}</span>
+          } @else {
+            <ams-pill [variant]="diffVariant(row.difference)">{{ money(row.difference) }}</ams-pill>
+          }
+        </ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+        </ng-template>
+      </ams-table>
+    } @else {
+      <ams-empty message="لا تسويات." />
+    }
+    @if (totalCount() > pageSize) {
+      <div class="pager">
+        <span>صفحة {{ page() }} من {{ pageCount() }}</span>
+        <div class="pager__actions">
+          <ams-button size="sm" [disabled]="page() <= 1" (click)="page.set(page() - 1)">السابق</ams-button>
+          <ams-button size="sm" [disabled]="page() >= pageCount()" (click)="page.set(page() + 1)">التالي</ams-button>
+        </div>
+      </div>
+    }
+  </ams-card>
+}
+
+<app-reconciliation-drawer [reconciliationId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

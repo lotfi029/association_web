@@ -1,9 +1,9 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { SuppliersPermissions } from '@core/permissions/permissions';
+import { FinancePermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { SupplierProductsApiService } from '@data/suppliers/supplier-products-api.service';
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import type { SupplierProductItem, SupplierSummary, SupplierType, UpdateSupplierRequest } from '@data/suppliers/models/supplier.model';
@@ -14,11 +14,14 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { SupplierSponsorships } from './supplier-sponsorships';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
   { id: 'cat', label: 'أصناف الكتالوج' },
 ];
+/** W10: «الكفالات» (+ «إعدادات الكافل») — a donor only, and only with `Finance.Sponsorships.View`. */
+const SPONSORSHIPS_TAB: DrawerTab = { id: 'spn', label: 'الكفالات' };
 
 const SUPPLIER_TYPE_INFO: Record<SupplierType, { readonly variant: PillVariant; readonly label: string }> = {
   Vendor: { variant: 'accent', label: 'مورد' },
@@ -49,7 +52,7 @@ interface InfoFormModel {
  * duplicate-fetch-staleness lesson) rather than a second fetch here. */
 @Component({
   selector: 'app-supplier-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, SupplierSponsorships],
   templateUrl: './supplier-drawer.html',
   styleUrl: './supplier-drawer.scss',
 })
@@ -68,7 +71,10 @@ export class SupplierDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly tabs = TABS;
+  protected readonly canSeeSponsorships = computed(
+    () => this.permissions.has(FinancePermissions.Sponsorships.View) && !!this.supplier() && this.supplier()?.supplierType !== 'Vendor',
+  );
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canSeeSponsorships() ? [...TABS, SPONSORSHIPS_TAB] : TABS));
   protected readonly activeTabId = signal('info');
 
   protected supplierTypeLabel(type: string): string {

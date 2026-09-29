@@ -12,6 +12,7 @@ import type {
 } from '@data/finance/models/finance-lookup.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';
+import { AccountPicker } from './account-picker';
 import { fundParam } from './transaction-labels';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -71,9 +72,9 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
 /**
  * W9 (prototype v3.5 `ftxnew` + the `ftx` drawer's «تعديل المسودة»): the income / expense / transfer fields.
  *
- * - Accounts from `GET /lookups/accounts?fundId` (the active, in-scope ones with their balance): `fundId` is the header
- *   fund on «جديد» and the document's own fund on an edit; a transfer lists every in-scope account (between two funds =
- *   funding).
+ * - Accounts through `AccountPicker` (`GET /lookups/accounts?fundId&search`, the active, in-scope ones with their
+ *   balance; the lookup caps at 50 rows, hence a search-select): `fundId` is the header fund on «جديد» and the document's
+ *   own fund on an edit; a transfer searches every in-scope account (between two funds = funding).
  * - Categories from `GET /lookups/categories?direction&fundId`, by the document's direction and the chosen account's fund.
  * - The payment method is offered by the account type (D-FIN-22).
  * - Source / payee through the `SupplierLookupPicker` (`/api/suppliers/lookup`; donors for an income); a beneficiary
@@ -86,7 +87,7 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
  */
 @Component({
   selector: 'app-transaction-form',
-  imports: [AmsField, AmsEntityPicker, AmsSupplierLookupPicker],
+  imports: [AmsField, AmsEntityPicker, AmsSupplierLookupPicker, AccountPicker],
   templateUrl: './transaction-form.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
@@ -107,22 +108,40 @@ export class TransactionForm {
   protected readonly today = todayCairo();
   protected readonly money = money;
 
-  // ─── lookups ─────────────────────────────────────────────────────────────────────────────
-  protected readonly accounts = httpResource<readonly AccountLookupItem[]>(() => {
-    const fundId = this.type() === 'Transfer' ? null : this.fundId();
-    return { url: '/api/finance/lookups/accounts', params: fundParam(fundId) };
-  });
-  private readonly accountRows = computed(() => (this.accounts.hasValue() ? this.accounts.value() : []));
-  protected readonly selectedAccount = computed(() => this.accountRows().find((a) => a.id === this.value().accountId) ?? null);
+  // ─── accounts ────────────────────────────────────────────────────────────────────────────
+  /** The chosen income/expense account's lookup row (fund, fund kind, type, balance) — from the picker, or resolved once
+   * by name for a Draft being edited. */
+  protected readonly selectedAccount = signal<AccountLookupItem | null>(null);
+  protected readonly accountFundId = computed(() => (this.type() === 'Transfer' ? null : this.fundId()));
 
-  protected readonly accountOptions = computed<readonly FieldOption[]>(() => {
-    const options = this.accountRows().map((a) => ({ value: a.id, label: `${a.nameAr} — ${a.fundNameAr} (${money(a.balance)})` }));
-    const labels = this.accountLabels();
-    for (const id of [this.value().accountId, this.value().fromAccountId, this.value().toAccountId]) {
-      if (id && !options.some((o) => o.value === id) && labels[id]) options.unshift({ value: id, label: labels[id] });
+  protected accountLabel(id: string | null): string | null {
+    return id ? (this.accountLabels()[id] ?? null) : null;
+  }
+
+  protected pickAccount(row: AccountLookupItem | null): void {
+    // A category belongs to a fund: keep it while the fund stays (the Draft's own fund when no account was known yet).
+    const previousFund = this.selectedAccountFund ?? this.fundId();
+    this.selectedAccount.set(row);
+    this.value.update((f) => ({ ...f, accountId: row?.id ?? null, categoryId: row && previousFund && row.fundId !== previousFund ? null : f.categoryId }));
+    this.selectedAccountFund = row?.fundId ?? null;
+  }
+  private selectedAccountFund: string | null = null;
+
+  private async resolveCurrentAccount(): Promise<void> {
+    const v = untracked(this.value);
+    const name = v.accountId ? this.accountLabels()[v.accountId] : undefined;
+    if (!v.accountId || !name) return;
+    try {
+      const rows = await firstValueFrom(this.lookups.accounts({ fundId: this.fundId(), search: name }));
+      const row = rows.find((r) => r.id === v.accountId) ?? null;
+      if (row && untracked(this.value).accountId === row.id) {
+        this.selectedAccount.set(row);
+        this.selectedAccountFund = row.fundId;
+      }
+    } catch {
+      // Not fatal: the kitchen dimension then follows the Draft's own kitchen.
     }
-    return options;
-  });
+  }
 
   protected readonly direction = computed(() => (this.type() === 'Income' ? 'Income' : 'Expense'));
   protected readonly categories = httpResource<readonly CategoryLookupItem[]>(() => {
@@ -167,6 +186,7 @@ export class TransactionForm {
   });
 
   constructor() {
+    queueMicrotask(() => void this.resolveCurrentAccount());
     // An account outside the Kitchen fund drops the kitchen and the season; a method the account type refuses is cleared.
     effect(() => {
       const account = this.selectedAccount();

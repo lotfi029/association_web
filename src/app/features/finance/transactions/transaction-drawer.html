@@ -174,8 +174,8 @@
 
         @if (canEdit() && !d.hasAttachment) {
           <h3 class="sechead">المرفق (فاتورة / إيصال)</h3>
-          <ams-file-drop label="اسحب الفاتورة أو الإيصال هنا أو اضغط للاختيار" [disabled]="busy()" (fileSelected)="upload($event)" />
-          <p class="hint">صيغة مستند أو صورة — يُتحقق من نوع الملف الفعلي. التغيير في المسودة فقط.</p>
+          <ams-file-drop class="attach-drop" label="اسحب الفاتورة أو الإيصال هنا أو اضغط للاختيار" [disabled]="busy()" (fileSelected)="upload($event)" />
+          <p class="hint">مستند أو صورة (<span dir="ltr">pdf · jpg · png</span>) حتى ١٠ ميجابايت — يُتحقق من نوع الملف الفعلي. التغيير في المسودة فقط.</p>
         }
       } @else {
         <h3 class="sechead">تعديل المسودة</h3>

@@ -1,27 +1,25 @@
 <div class="formgrid" data-testid="transaction-form">
   @if (type() === 'Transfer') {
-    <ams-field
+    <app-account-picker
       label="من حساب"
-      kind="select"
-      [options]="accountOptions()"
-      [value]="value().fromAccountId ?? ''"
-      (valueChange)="set('fromAccountId', $any($event))"
+      [selectedLabel]="accountLabel(value().fromAccountId)"
+      [value]="value().fromAccountId"
+      (valueChange)="set('fromAccountId', $event)"
     />
-    <ams-field
+    <app-account-picker
       label="إلى حساب"
-      kind="select"
       hint="خزينة↔بنك، بنك↔بنك، خزينة↔خزينة؛ بين صندوقين = تمويل."
-      [options]="accountOptions()"
-      [value]="value().toAccountId ?? ''"
-      (valueChange)="set('toAccountId', $any($event))"
+      [selectedLabel]="accountLabel(value().toAccountId)"
+      [value]="value().toAccountId"
+      (valueChange)="set('toAccountId', $event)"
     />
   } @else {
-    <ams-field
+    <app-account-picker
       label="الحساب"
-      kind="select"
-      [options]="accountOptions()"
-      [value]="value().accountId ?? ''"
-      (valueChange)="set('accountId', $any($event))"
+      [fundId]="accountFundId()"
+      [selectedLabel]="accountLabel(value().accountId)"
+      [value]="value().accountId"
+      (picked)="pickAccount($event)"
     />
     <ams-field
       label="البند"

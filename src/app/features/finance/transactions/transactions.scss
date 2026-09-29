@@ -82,3 +82,9 @@
   gap: var(--s2);
   padding: 0 var(--s4) var(--s3);
 }
+
+// The shared file drop's own hint lists the extensions in Latin outside a `dir="ltr"` span; the drawer states them
+// itself (Arabic, with the codes in an ltr span) — reported for W12 (`ui/file-drop`).
+.attach-drop ::ng-deep .ams-file-drop__hint {
+  display: none;
+}

@@ -7,7 +7,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
-import type { AccountLookupItem, CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
+import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
@@ -21,6 +21,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { AccountPicker } from './account-picker';
 import { TransactionCreateDrawer } from './transaction-create-drawer';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType } from './transaction-form';
@@ -42,14 +43,14 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
 /**
  * W9 (prototype v3.5 `vFTx`) — «الحركات المالية»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
  * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with
- * «كل الصناديق» a fund filter is offered. The account and category filters come from the finance lookups. The chip
+ * «كل الصناديق» a fund filter is offered. The account filter searches the accounts lookup (capped at 50, hence a search-select); the category filter lists the categories lookup. The chip
  * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-paged-table`). Rows open the drawer
  * (`?open=`, deep-linkable); «إيراد / مصروف / تحويل» (`…Create`) open the new-document drawer. Initial filters may come
  * from the URL (`?type=&status=&needsReview=true&accountId=&categoryId=`) for the dashboard's links.
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, TransactionCreateDrawer, TransactionDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, TransactionCreateDrawer, TransactionDrawer, AccountPicker],
   templateUrl: './transactions-page.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
@@ -106,15 +107,6 @@ export class TransactionsPage {
     ...this.fundScope.funds().map((f) => ({ value: f.id, label: f.nameAr })),
   ]);
 
-  private readonly accountLookup = httpResource<readonly AccountLookupItem[]>(() => {
-    if (!this.fundScope.ready()) return undefined;
-    const fundId = this.fundId();
-    return { url: '/api/finance/lookups/accounts', params: fundParam(fundId) };
-  });
-  protected readonly accountOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الحسابات' },
-    ...(safeValue(this.accountLookup) ?? []).map((a) => ({ value: a.id, label: a.nameAr })),
-  ]);
   private readonly categoryLookup = httpResource<readonly CategoryLookupItem[]>(() => {
     if (!this.fundScope.ready()) return undefined;
     const fundId = this.fundId();

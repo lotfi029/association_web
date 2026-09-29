@@ -33,7 +33,7 @@
     @if (headerAll() && fundScope.funds().length > 1) {
       <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundFilter()" (valueChange)="setFund($any($event))" />
     }
-    <ams-field label="الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="setFilter(accountId, $any($event))" />
+    <app-account-picker label="الحساب" [fundId]="fundId()" [value]="accountId() || null" (valueChange)="setFilter(accountId, $event)" />
     <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="setFilter(categoryId, $any($event))" />
     <ams-field label="من تاريخ" kind="date" [value]="from()" (valueChange)="setFilter(from, $any($event))" />
     <ams-field label="إلى تاريخ" kind="date" [value]="to()" (valueChange)="setFilter(to, $any($event))" />

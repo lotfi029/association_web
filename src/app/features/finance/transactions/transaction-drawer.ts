@@ -372,7 +372,8 @@ export class TransactionDrawer {
     const accountId = d?.type === 'Transfer' ? d.fromAccountId : d?.accountId;
     if (!accountId || transactionErrorMessage(error, this.errorDisplay).code !== 'Finance.InsufficientBalance') return null;
     try {
-      const rows = await firstValueFrom(this.lookups.accounts({ fundId: d?.fundId }));
+      const name = d?.type === 'Transfer' ? d.fromAccountNameAr : d?.accountNameAr;
+      const rows = await firstValueFrom(this.lookups.accounts({ fundId: d?.fundId, search: name ?? null }));
       const row = rows.find((a) => a.id === accountId);
       return row ? `${money(row.balance)} (${row.nameAr})` : null;
     } catch {

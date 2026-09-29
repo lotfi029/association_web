@@ -40,7 +40,7 @@ const COLUMNS: readonly TableColumn[] = [
  * the route's gate): PendingApproval documents in my funds, oldest first, my own excluded when
  * `Finance.RequireDifferentApprover` is on. «اعتماد» per row (`POST /transactions/{id}/approve`); reject, cancel and the
  * detail in the shared transaction drawer (`?open=`). «الرصيد المتاح» is the paying account's balance from the accounts
- * lookup (red when the amount exceeds it — `Finance.InsufficientBalance` would refuse). «أنشأه» resolves through the
+ * lookup (searched by the account's name) (red when the amount exceeds it — `Finance.InsufficientBalance` would refuse). «أنشأه» resolves through the
  * finance employee lookup when the caller may use it (`Funds.AssignAccess` or `Accounts.Manage`), else «—»; a system
  * document reads «النظام». The setting note reads `GET /settings` only with `Settings.View` (never a 403).
  */
@@ -74,8 +74,28 @@ export class ApprovalsPage {
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
 
-  private readonly accounts = httpResource<readonly AccountLookupItem[]>(() => '/api/finance/lookups/accounts');
-  private readonly balances = computed(() => new Map((safeValue(this.accounts) ?? []).map((a) => [a.id, a.balance])));
+  /** Paying-account balances, looked up by the account's name (the accounts lookup caps at 50 rows, so no bulk list). */
+  private readonly balances = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly balanceRequested = new Set<string>();
+
+  private payingAccount(row: TransactionSummary): { readonly id: string; readonly name: string | null } | null {
+    if (row.type === 'Transfer') return row.fromAccountId ? { id: row.fromAccountId, name: row.fromAccountNameAr } : null;
+    if (row.type === 'Expense' || row.type === 'Reversal') return row.accountId ? { id: row.accountId, name: row.accountNameAr } : null;
+    return null;
+  }
+
+  private loadBalances(rows: readonly TransactionSummary[]): void {
+    for (const row of rows) {
+      const account = this.payingAccount(row);
+      if (!account?.name || this.balanceRequested.has(account.id)) continue;
+      this.balanceRequested.add(account.id);
+      firstValueFrom(this.lookups.accounts({ search: account.name }))
+        .then((found: readonly AccountLookupItem[]) =>
+          this.balances.update((m) => new Map([...m, ...found.map((a) => [a.id, a.balance] as const)])),
+        )
+        .catch(() => this.balanceRequested.delete(account.id));
+    }
+  }
 
   private readonly settings = httpResource<readonly FinanceSettingItem[]>(() =>
     this.permissions.has(SettingsPermissions.View) ? '/api/finance/settings' : undefined,
@@ -93,6 +113,7 @@ export class ApprovalsPage {
   private readonly employeeNames = signal<ReadonlyMap<string, string>>(new Map());
 
   constructor() {
+    effect(() => this.loadBalances(this.rows()));
     effect(() => {
       const ids = [...new Set(this.rows().map((r) => r.createdBy).filter((id): id is string => !!id))];
       const known = this.employeeNames();
@@ -109,7 +130,7 @@ export class ApprovalsPage {
 
   /** The account the approval takes money from: an expense's, a transfer's source, a reversal's (of an income). */
   protected readonly available = (row: TransactionSummary): { readonly balance: number; readonly short: boolean } | null => {
-    const out = row.type === 'Transfer' ? row.fromAccountId : row.type === 'Expense' || row.type === 'Reversal' ? row.accountId : null;
+    const out = this.payingAccount(row)?.id;
     const balance = out ? this.balances().get(out) : undefined;
     return balance === undefined ? null : { balance, short: balance < row.amount };
   };
@@ -165,7 +186,8 @@ export class ApprovalsPage {
   }
 
   protected onChanged(): void {
+    this.balanceRequested.clear();
+    this.balances.set(new Map());
     this.queue.reload();
-    this.accounts.reload();
   }
 }

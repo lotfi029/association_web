@@ -17,6 +17,14 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0
 const drawer = (page) => page.locator('.ams-drawer').last();
 /** The `ams-field` whose label is exactly `label`. */
 const field = (scope, label) => scope.locator('ams-field').filter({ has: scope.page().locator('label', { hasText: new RegExp(`^\\s*${label}\\s*$`) }) }).first();
+/** An `app-account-picker` by its label: types the account's name and clicks the matching option. */
+const pickAccount = async (scope, label, name) => {
+  const picker = scope.locator('app-account-picker').filter({ has: scope.page().locator('label', { hasText: new RegExp(`^\\s*${label}\\s*$`) }) }).first();
+  await picker.locator('.ams-entity-picker__input').fill(name);
+  const option = picker.locator('[role="option"]', { hasText: name }).first();
+  await option.waitFor({ timeout: 10000 });
+  await option.click();
+};
 const text = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim();
 const latin = async (session, label) => {
   const words = await latinWords(session.page);
@@ -67,8 +75,10 @@ try {
   await fin.setSetting(admin, SETTING, 'true');
   log(`${SETTING}: was ${previous}, set to true for the run`);
 
-  const genCash = await fin.createAccount(fm, { nameAr: `KPROOF-W9 خزينة عامة ${tag}`, fundId: GEN, opening: 1000 });
-  const kitCash = await fin.createAccount(fm, { nameAr: `KPROOF-W9 خزينة المطبخ ${tag}`, fundId: KIT, opening: 500 });
+  const genName = `KPROOF-W9 خزينة عامة ${tag}`;
+  const kitName = `KPROOF-W9 خزينة المطبخ ${tag}`;
+  const genCash = await fin.createAccount(fm, { nameAr: genName, fundId: GEN, opening: 1000 });
+  const kitCash = await fin.createAccount(fm, { nameAr: kitName, fundId: KIT, opening: 500 });
   const generalExp = fin.categoryId('GENERAL-EXP');
   const kitchenPurch = fin.categoryId('KITCHEN-PURCH');
 
@@ -109,7 +119,7 @@ try {
   await chip.click();
 
   const exp1 = await createInUi(as, 'Expense', async (form) => {
-    await field(form, 'الحساب').locator('select').selectOption(genCash);
+    await pickAccount(form, 'الحساب', genName);
     await field(form, 'البند').locator('select').selectOption(generalExp);
     await field(form, 'المبلغ').locator('input').fill('120.50');
     await field(form, 'مرجع').locator('input').fill(`KPROOF-W9 ${tag}`);
@@ -140,7 +150,7 @@ try {
   await visit(as.page, '/finance/transactions');
 
   const exp2 = await createInUi(as, 'Expense', async (form) => {
-    await field(form, 'الحساب').locator('select').selectOption(genCash);
+    await pickAccount(form, 'الحساب', genName);
     await field(form, 'البند').locator('select').selectOption(generalExp);
     await field(form, 'المبلغ').locator('input').fill('33');
   });
@@ -153,8 +163,8 @@ try {
   await visit(as.page, '/finance/transactions');
 
   const trf = await createInUi(as, 'Transfer', async (form) => {
-    await field(form, 'من حساب').locator('select').selectOption(genCash);
-    await field(form, 'إلى حساب').locator('select').selectOption(kitCash);
+    await pickAccount(form, 'من حساب', genName);
+    await pickAccount(form, 'إلى حساب', kitName);
     await field(form, 'المبلغ').locator('input').fill('200');
   });
   numbers.transfer = trf.number;
@@ -178,7 +188,7 @@ try {
   await proof.sweep(as, 'w9-acc-vendor-draft', { drawer: '.ams-drawer' });
   await drawer(as.page).getByRole('button', { name: 'تعديل المسودة', exact: true }).click();
   const vform = drawer(as.page).locator('[data-testid="transaction-form"]');
-  await field(vform, 'الحساب').locator('select').selectOption(genCash);
+  await pickAccount(vform, 'الحساب', genName);
   await field(vform, 'المبلغ').locator('input').fill('75.25');
   const [vPut, vSub] = await Promise.all([
     res(as.page, 'PUT', `/api/finance/transactions/${vendorDraft}`),

@@ -109,6 +109,40 @@ try {
   await latin(as, 'the reconciliations list');
   await proof.sweep(as, 'w11-acc-reconciliations', { table: true });
 
+  // ─── Accountant: a bank statement — statement balance + cleared items from the candidates, difference 0 ──────────────
+  const bankId = await fin.createAccount(fm, {
+    nameAr: `KPROOF-بنك W11 ${tag}`, type: 'Bank', fundId: fin.FUND.general(), opening: 1000, date: lib.dayOffset(-10), bankName: 'KPROOF Bank', accountNumber: `KP-W11-${tag}`,
+  });
+  const deposit = await fin.income(acc, { accountId: bankId, amount: 300, date: lib.dayOffset(-5), method: 'BankTransfer' });
+  await fin.submit(acc, deposit);
+  await fin.approve(fm, deposit);
+  numbers.deposit = (await fin.txn(acc, deposit)).number;
+  await visit(as.page, '/finance/reconciliations');
+  await as.page.getByRole('button', { name: 'مطابقة بنك' }).click();
+  await field(form, 'الحساب البنكي').locator('select').selectOption(bankId);
+  await field(form, 'حتى تاريخ').locator('input').fill(asOf);
+  const [bankCreated] = await Promise.all([as.page.waitForResponse(onPath('POST', R)), as.page.getByRole('button', { name: 'إنشاء التسوية' }).click()]);
+  const bankRecId = (await bankCreated.json()).id;
+  numbers.bankReconciliation = (await lib.api('GET', `${R}/${bankRecId}`, acc)).number;
+  const candidates = d.locator('[data-testid="candidates"]');
+  await candidates.locator('td', { hasText: numbers.deposit }).waitFor({ timeout: 10000 });
+  await field(d, 'رصيد الكشف').locator('input').fill('1300');
+  await as.page.waitForTimeout(400);
+  const beforeTick = await text(d.locator('[data-testid="preview-figures"]'));
+  await candidates.locator('tr', { hasText: numbers.deposit }).locator('input[type="checkbox"]').check();
+  await as.page.waitForTimeout(400);
+  const afterTick = await text(d.locator('[data-testid="preview-figures"]'));
+  proof.check(`W11 Accountant: bank statement 1300 with ${numbers.deposit} unticked → a deposit in transit 300.00, difference 300.00; ticked → difference 0.00`,
+    beforeTick.includes('300.00') && /الفرق 300\.00/.test(beforeTick) && /الفرق 0\.00/.test(afterTick), `${beforeTick} | ${afterTick}`);
+  const [bankSubmit] = await Promise.all([as.page.waitForResponse(onPath('POST', `${bankRecId}/submit`)), d.getByRole('button', { name: 'إرسال للاعتماد' }).click()]);
+  const bankAfter = await lib.api('GET', `${R}/${bankRecId}`, acc);
+  proof.check('W11 Accountant: «إرسال للاعتماد» saves the statement balance and the cleared item, submits with no reason → PendingApproval, difference 0',
+    bankSubmit.status() === 204 && bankAfter.status === 'PendingApproval' && bankAfter.statementBalance === 1300 && bankAfter.difference === 0 && bankAfter.clearedLedgerEntryIds.length === 1,
+    `${bankAfter.status} statement ${bankAfter.statementBalance} difference ${bankAfter.difference} cleared ${bankAfter.clearedLedgerEntryIds.length}`);
+  await proof.step(as, `W11 bank statement ${numbers.bankReconciliation} submitted`);
+  await latin(as, 'the bank statement drawer');
+  await proof.sweep(as, 'w11-acc-bank', { drawer: '.ams-drawer' });
+
   // ─── the balance moves after submit (API): an income dated before the as-of date, approved ─────────────────────────
   const late = await fin.income(acc, { accountId, amount: 20, date: lib.dayOffset(-3) });
   await fin.submit(acc, late);
@@ -166,6 +200,16 @@ try {
   await proof.step(fms, `W11 approved ${numbers.reconciliation} → ${numbers.adjustment}`);
   await latin(fms, 'the approved reconciliation');
   await proof.sweep(fms, 'w11-fm-approved', { drawer: '.ams-drawer' });
+
+  // the bank statement: approved with no difference → no adjustment
+  await visit(fms.page, `/finance/reconciliations?open=${bankRecId}`);
+  await fd.locator('[data-testid="reconciliation-detail"]').waitFor();
+  const [bankApproved] = await Promise.all([fms.page.waitForResponse(onPath('POST', `${bankRecId}/approve`)), fd.getByRole('button', { name: 'اعتماد وترحيل الفرق' }).click()]);
+  const bankApprovedBody = await bankApproved.json();
+  await fd.locator('[data-testid="adjustment-number"]').waitFor({ timeout: 8000 });
+  proof.check(`W11 FinanceManager: the bank statement ${numbers.bankReconciliation} approved with no difference → no adjustment, «لا فرق»`,
+    bankApproved.status() === 200 && bankApprovedBody.adjustmentNumber === null && (await text(fd.locator('[data-testid="adjustment-number"]'))).includes('لا فرق'), JSON.stringify(bankApprovedBody.difference));
+  await proof.step(fms, `W11 approved ${numbers.bankReconciliation}`);
 
   // ─── the period lock: a document dated in the reconciled period → Finance.PeriodReconciled ───────────────────────────
   const inPeriod = await fin.expense(acc, { accountId, amount: 10, date: lib.dayOffset(-2) });

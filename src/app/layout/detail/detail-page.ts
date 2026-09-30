@@ -19,6 +19,8 @@ export interface DetailRouteData {
   readonly numberKey: string;
   readonly drawer: () => Promise<Type<unknown>>;
   readonly idInput: string;
+  /** The 404 text (R3: a fund-scoped record reads «غير موجود أو خارج صناديقك»). */
+  readonly missingText?: string;
 }
 
 /**
@@ -38,7 +40,7 @@ export interface DetailRouteData {
       </nav>
     }
     @if (notFound()) {
-      <div class="missing" role="status">غير موجود أو خارج نطاقك.</div>
+      <div class="missing" role="status">{{ data.missingText ?? 'غير موجود أو خارج نطاقك.' }}</div>
     } @else {
       <header class="head" data-testid="detail-page">
         <h1>{{ data.title }}</h1>

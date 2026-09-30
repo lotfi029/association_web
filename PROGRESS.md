@@ -4954,3 +4954,85 @@ them. It now waits (10 s) for the wanted option; re-run 28 / 0. A step fails on 
 - The API accepts 200 `ids` per lookup but its host rejects the request line past 8 KB: either lower the validator to
   150 or raise `Kestrel:Limits:MaxRequestLineSize` in the API — an API decision, left to the owner; the web no longer
   depends on it.
+
+## D7 — design v2: Finance (overview, «تسجيل حركة», the sponsorship page)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D7 with R3. Branch `design-v2` @ D6 `397918d`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| FinOverview `/finance` | «الحسابات»: two stat cards (cash in the safes, bank balances — the dashboard read, over the caller's funds), one card per fund, «تحتاج انتباهك» (pending approvals — linking to the approvals tab only with `Finance.Transactions.Approve` —, overdue installments, drafts awaiting an account, needs review; only the non-zero counts), the stale-account list, and the header menu «تسجيل حركة» (with `Finance.Transactions.Create`). Same read (`GET /api/finance/dashboard`); money suffixed once |
+| «تسجيل حركة» | IA `actions` on the transactions page — إيراد / مصروف / تحويل — each opening the register's own «… جديد» drawer through `?new=1&kind=<Kind>` (an action may now carry extra query, `IaAction.query`); `new` / `kind` are dropped after |
+| FinSponsorship `/finance/sponsorships/:id` | The generic detail page (D6) over the sponsorship drawer: header «كفالة» + number, then الكفالة, جدول الاستحقاقات, المدفوعات, sponsor settings and every action inline. Fund-scoped: a sponsorship outside the caller's funds is the API's 404 and reads **«غير موجود أو خارج صناديقك»** (R3; `DetailRouteData.missingText`). The list's rows open the page; `?open=` keeps the drawer; the drawer gained «فتح كصفحة» |
+| FinTx, FinSponsorships, FinAccounts | Unchanged screens in their v2 hub pages (D1): register + approvals, vendor-receipt drafts, the FU-1 totals, accounts + reconciliation (cash count / bank match) |
+
+### Proof — e2e/cloud/d7.mjs (39 steps, **0 failures**)
+
+1. FinanceManager, Accountant, KitchenAccountant — «الحسابات»: the cash / bank cards = the dashboard read for each
+   (the KitchenAccountant's = its kitchen fund only); every fund in scope has its card; «تحتاج انتباهك» = exactly the
+   non-zero counts; the approvals row links only with `Finance.Transactions.Approve`; «تسجيل حركة» iff
+   `Finance.Transactions.Create`; Arabic only.
+2. Accountant «تسجيل حركة › مصروف» → the register's «مصروف جديد» drawer, `new` / `kind` dropped.
+3. Accountant: the sponsorships row `SPN_000063` opens its page — the drawer inline with its schedule; `?open=` still
+   opens the drawer. KitchenAccountant (kitchen fund only) opening that General-fund sponsorship's page: the API's 404
+   → «غير موجود أو خارج صناديقك» (R3), no toast, no empty drawer.
+4. Axe 0 serious and sweep 390/768/1440 on the overview and the sponsorship page; screenshots
+   `e2e/cloud/out/d7-*-1440.png` next to FinOverview / FinSponsorship.
+
+The plan row's scenarios — W9 (SelfApproval), W10, W11 (PeriodReconciled, SnapshotChanged) — run unchanged on the v2 pages
+through the redirects (`w9`, `w10`, `w11` below).
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 527 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| d7 | 39 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 568 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+Run in two parts (d0–d7, w0–w4; then d4, w1, w5–fu1). The dev database now holds 52 open kitchen requests, past the
+Inventory queue's first page (50, oldest first), so a request created by a proof is no longer on page 1: `d4` (3d)
+and `w1` (G4) timed out looking for theirs. Both now pick their kitchen in the queue's own «المطبخ» filter first (as
+`w3` already did) — and `w1` waits for that filtered read before it starts counting request-list fetches (its G4 check
+is «no request-list fetch on the issue page»; the first retry counted the filter's own read, now excluded). Re-runs:
+d4 50 / 0, w1 39 / 0 (the rows above). A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 170 tests (`ia.spec.ts`: the pages with actions now include `ftx`).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **«تسجيل حركة» opens the register's existing drawers** (`?new=1&kind=`), not a new form: the kinds' rules
+  (accounts, funds, categories, attachments, SelfApproval downstream) stay today's.
+- **The overview's approvals row is a link only with `Finance.Transactions.Approve`**; otherwise it is a count (no path to
+  a screen the role cannot act on).
+- **The sponsorship page's 404 text is R3's**, set per route (`missingText`), so the generic detail page keeps
+  «غير موجود أو خارج نطاقك» for the non-fund pages.
+
+### Deferred to local
+
+- Nothing new.

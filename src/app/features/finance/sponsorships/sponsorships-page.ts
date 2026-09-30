@@ -1,5 +1,6 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -73,6 +74,13 @@ export class SponsorshipsPage {
   private readonly toast = inject(ToastBus);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly fundScope = inject(FundScopeStore);
+  private readonly router = inject(Router);
+
+  /** D7 (artboard FinSponsorships → FinSponsorship): a row opens the sponsorship page; `?open=` keeps the drawer. */
+  protected openPage(id: string): void {
+    void this.router.navigate(['/finance/sponsorships', id]);
+  }
+
   protected readonly permissions = inject(PermissionService);
   protected readonly columns = COLUMNS;
   protected readonly money = money;

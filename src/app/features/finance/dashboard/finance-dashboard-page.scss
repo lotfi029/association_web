@@ -58,3 +58,37 @@
     overflow-wrap: anywhere;
   }
 }
+
+// D7 (artboard FinOverview).
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.att-head {
+  padding: 20px var(--s6) var(--s3);
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+}
+
+.att-empty {
+  padding: var(--s5) var(--s6);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}

@@ -282,6 +282,17 @@ export function detailRoutes(): Route[] {
       idInput: 'planId',
       drawer: () => import('@features/kitchen/plans/drawer/plan-drawer').then((m) => m.PlanDrawer),
     }),
+    // D7 (FinSponsorship): the sponsorship as a page (fund-scoped — R3's 404 text).
+    detail('finance/sponsorships', {
+      title: 'كفالة',
+      pageId: 'fspn',
+      tabId: 'sponsorships',
+      read: (id) => `/api/finance/sponsorships/${id}`,
+      numberKey: 'number',
+      idInput: 'sponsorshipId',
+      missingText: 'غير موجود أو خارج صناديقك.',
+      drawer: () => import('@features/finance/sponsorships/sponsorship-drawer').then((m) => m.SponsorshipDrawer),
+    }),
     // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
     {
       path: 'inventory/documents/new',

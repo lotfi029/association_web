@@ -139,7 +139,7 @@ export class HubPage {
     if (!page?.actions) return [];
     return page.actions
       .filter((a) => this.has(a.permission) && page.tabs.some((t) => t.id === a.tab && tabAllowed(t, this.has)))
-      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: page.path, query: { [page.tabParam]: a.tab, new: '1' } }));
+      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: page.path, query: { [page.tabParam]: a.tab, new: '1', ...(a.query ?? {}) } }));
   });
 
   protected readonly component = signal<Type<unknown> | null>(null);

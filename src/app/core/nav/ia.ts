@@ -58,6 +58,8 @@ export interface IaAction {
   readonly detail?: string;
   readonly tab: string;
   readonly permission: Permission;
+  /** Extra query the form reads (e.g. the finance document kind). */
+  readonly query?: Readonly<Record<string, string>>;
 }
 
 export interface IaPage {
@@ -380,6 +382,13 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'repeat',
         path: '/finance/transactions',
         tabParam: 'tab',
+        // D7 (FinOverview «تسجيل حركة»): the register's three «جديد» buttons.
+        actionsLabel: 'تسجيل حركة',
+        actions: [
+          { id: 'income', label: 'إيراد', detail: 'تبرع أو إيراد يدخل حسابًا', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Income' } },
+          { id: 'expense', label: 'مصروف', detail: 'صرف من حساب', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Expense' } },
+          { id: 'transfer', label: 'تحويل', detail: 'بين حسابين أو صندوقين', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Transfer' } },
+        ],
         tabs: [
           tab('register', 'الحركات المالية', ['Finance.Transactions.View'], 'fund', { badgeKeys: ['fRev'] }),
           tab('approvals', 'الاعتمادات', ['Finance.Transactions.Approve'], 'fund', { badgeKeys: ['fAppr'] }),

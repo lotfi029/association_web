@@ -124,7 +124,13 @@ try {
   // G4: issue from the request — the kitchen is locked from the URL, no request-list fetch on the issue page
   await visit(adm.page, '/inventory/kitchen-requests');
   await proof.sweep(skSession, 'w1-sk-kitchen-requests');
+  // the open queue can hold more than a page (50): filter to the fixture kitchen, as w3 does
+  await Promise.all([
+    adm.page.waitForResponse((r) => r.url().includes('/api/inventory/kitchen-requests?') && r.url().includes(`kitchenId=${f.ids.kitchen}`)),
+    adm.page.locator('.filters select').first().selectOption(f.ids.kitchen),
+  ]);
   const row = adm.page.locator('.row', { hasText: numbers.request });
+  await row.waitFor({ timeout: 10000 });
   const mark = skSession.net.length;
   await row.getByRole('button', { name: 'صرف من هذا الطلب' }).click();
   await adm.page.waitForURL(atLegacy('/inventory/kitchen-issues')); // D1: → /inventory/kitchen-requests?tab=issues
@@ -134,7 +140,7 @@ try {
   const reqFetches = skSession.net.slice(mark).filter((c) => c.path.startsWith('/api/inventory/kitchen-requests'));
   const pageText = await adm.page.locator('main').innerText();
   proof.check('G4 Storekeeper: issue form opens with the kitchen locked to the request, without fetching the request list',
-    locked && reqFetches.length === 0 && pageText.includes(numbers.request), `kitchen disabled=${locked}, request-list fetches ${reqFetches.length}, shows ${numbers.request}: ${pageText.includes(numbers.request)}`);
+    locked && reqFetches.length === 0 && pageText.includes(numbers.request), `kitchen disabled=${locked}, request-list fetches ${reqFetches.length} ${reqFetches.map((c) => c.path).join(" ")}, shows ${numbers.request}: ${pageText.includes(numbers.request)}`);
   await proof.step(skSession, `G4 issue from ${numbers.request}`);
   await adm.context.close();
 

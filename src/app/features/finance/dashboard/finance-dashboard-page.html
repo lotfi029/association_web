@@ -1,8 +1,13 @@
 <div class="pagehead">
   <div>
-    <h1>لوحة الحسابات</h1>
-    <p>أرصدة الصناديق والخزائن والبنوك، وما ينتظر الاعتماد، والكفالات المتأخرة. الأرصدة من سجل الحركات المعتمدة فقط.</p>
+    <h1>الحسابات</h1>
+    <p>الأرصدة من الحركات المعتمدة فقط · {{ today }}</p>
   </div>
+  @if (create().length) {
+    <div class="pagehead__actions">
+      <ams-menu-button label="تسجيل حركة" [items]="create()" />
+    </div>
+  }
 </div>
 
 @if (dashboard.isLoading() && !dashboard.hasValue()) {
@@ -43,19 +48,22 @@
     }
   </div>
 
-  <div class="metrics">
-    <ams-metric label="النقدية في الخزائن" [value]="money(d.cashTotal)" detail="كل الخزائن في نطاقك" />
-    <ams-metric label="الأرصدة البنكية" [value]="money(d.bankTotal)" detail="كل الحسابات البنكية" />
-    <ams-metric label="بانتظار الاعتماد" [value]="number(d.pendingApprovals)" [detail]="money(d.pendingApprovalsAmount)" [trend]="d.pendingApprovals > 0 ? 'warn' : 'neutral'" />
-    <ams-metric label="أقساط كفالات متأخرة" [value]="number(d.overdueInstallments)" [detail]="money(d.overdueAmount)" [trend]="d.overdueInstallments > 0 ? 'warn' : 'neutral'" />
-    <ams-metric
-      label="مسودات آلية من المشتريات"
-      [value]="number(d.draftsAwaitingAccount)"
-      [detail]="'تحتاج اختيار الحساب · ' + money(d.draftsAwaitingAccountAmount)"
-      [trend]="d.draftsAwaitingAccount > 0 ? 'warn' : 'neutral'"
-    />
-    <ams-metric label="مستندات تحتاج مراجعة" [value]="number(d.needsReview)" detail="مسودات عليها علامة مراجعة" [trend]="d.needsReview > 0 ? 'warn' : 'neutral'" />
+  <!-- D7 (artboard FinOverview): cash and bank as stat cards, then «تحتاج انتباهك» (every other dashboard count). -->
+  <div class="stats">
+    <ams-stat-card label="النقدية في الخزائن" [value]="money(d.cashTotal)" icon="banknote" caption="كل الخزائن في نطاقك" />
+    <ams-stat-card label="الأرصدة البنكية" [value]="money(d.bankTotal)" icon="landmark" caption="كل الحسابات البنكية" />
   </div>
+
+  <section class="panel panel--flush" aria-labelledby="fin-att-h" data-testid="fin-attention">
+    <div class="att-head">
+      <h2 id="fin-att-h">تحتاج انتباهك</h2>
+    </div>
+    @if (attention().length) {
+      <ams-attention-list [items]="attention()" />
+    } @else {
+      <p class="att-empty">لا شيء يحتاج انتباهك الآن.</p>
+    }
+  </section>
 
   <ams-card heading="حسابات لم تُسوَّ منذ ٣٠ يومًا" [subheading]="number(d.accountsNotReconciled.length) + ' حساب'" [flush]="true">
     @if (d.accountsNotReconciled.length === 0) {

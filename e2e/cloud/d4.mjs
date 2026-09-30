@@ -170,6 +170,11 @@ try {
   const reqNumber = (await lib.api('GET', `/api/material-requests/${reqId}`, f.tokens.km)).number;
   numbers.request = reqNumber;
   await visit(s.page, '/inventory/kitchen-requests');
+  // the open queue can hold more than a page (50) of requests: filter to this kitchen, as a storekeeper would
+  const k2Name = lib.sql1(`select "NameAr" from kit."Kitchens" where "Id"='${k2}'`);
+  const kSel = s.page.getByLabel('المطبخ', { exact: true }).first();
+  await kSel.locator('option', { hasText: k2Name }).first().waitFor({ state: 'attached', timeout: 10000 });
+  await kSel.selectOption({ label: k2Name });
   const reqRow = s.page.locator('.row, tr', { hasText: reqNumber }).first();
   await reqRow.waitFor({ timeout: 15000 });
   await reqRow.getByRole('button', { name: 'صرف من هذا الطلب' }).click();

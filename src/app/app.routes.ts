@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, permissionGuard } from '@core/permissions/permission.guard';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { LEGACY_ROUTES } from '@core/router/legacy-routes';
-import { hubRoutes } from './app.pages';
+import { detailRoutes, hubRoutes } from './app.pages';
 import { Shell } from '@layout/shell/shell';
 
 // auth.routes.ts owns /login, /change-password, /not-authorized directly (mounted at '', not wrapped in a path
@@ -42,6 +42,7 @@ export const routes: Routes = [
         loadComponent: () => import('@features/home/home-page').then((m) => m.HomePage),
       },
       ...hubRoutes(),
+      ...detailRoutes(),
       // The report pages R1 / plan / R2 (W6), reached from their drawers and the Reports hub — URLs unchanged.
       {
         path: 'kitchen/production/:orderId/report',

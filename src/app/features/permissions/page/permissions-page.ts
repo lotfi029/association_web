@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { cairoEndOfDayInstant, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -149,6 +149,13 @@ export class PermissionsPage {
 
   // ─── selected employee ────────────────────────────────────────────────────────────────────
   protected readonly selectedEmployeeId = signal<string | null>(null);
+
+  /** D3 (design v2): the employee profile's «الصلاحيات الخاصة» tab opens this screen on its employee (D-4). */
+  readonly employee = input<string | null>(null);
+  private readonly preselect = effect(() => {
+    const id = this.employee();
+    if (id) untracked(() => this.selectEmployee(id));
+  });
 
   protected readonly isSelf = computed(() => {
     const id = this.selectedEmployeeId();

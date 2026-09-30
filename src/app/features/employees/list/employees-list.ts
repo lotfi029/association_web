@@ -1,6 +1,8 @@
 import { drawerParam } from '@core/router/drawer-param';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { AmsDrawer } from '@ui/drawer/drawer';
 import { HrPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsButton } from '@ui/button/button';
@@ -22,11 +24,10 @@ import {
   EmploymentStatus,
 } from '../models/employee.model';
 
+// D3 (artboard HrEmployees): «الموظف» = initials + name + number, «القسم والمسمى» = title over department.
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'fullNameAr', label: 'الاسم' },
-  { key: 'employeeNumber', label: 'الرقم الوظيفي' },
-  { key: 'departmentNameAr', label: 'القسم' },
-  { key: 'jobTitleNameAr', label: 'المسمى الوظيفي' },
+  { key: 'fullNameAr', label: 'الموظف' },
+  { key: 'departmentNameAr', label: 'القسم والمسمى' },
   { key: 'employmentStatus', label: 'الحالة' },
   { key: 'hasSystemAccess', label: 'صلاحية الدخول' },
 ];
@@ -50,6 +51,7 @@ const COLUMNS: readonly TableColumn[] = [
     AmsPill,
     AmsTable,
     AmsCellTemplateDirective,
+    AmsDrawer,
     EmployeeCreateForm,
     EmployeeDrawer,
   ],
@@ -105,8 +107,20 @@ export class EmployeesListPage {
     this.page.set(0);
   }
 
+  private readonly router = inject(Router);
+
+  /** D3: a row opens «ملف الموظف» (`/employees/:id`); `?open=<id>` deep links keep opening the drawer. */
   protected openDrawer(row: EmployeeListItem): void {
-    this.drawer.open(row.id);
+    void this.router.navigate(['/employees', row.id]);
+  }
+
+  protected initials(name: string): string {
+    return name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w.charAt(0))
+      .join(' ');
   }
 
   protected closeDrawer(): void {
@@ -150,6 +164,10 @@ export class EmployeesListPage {
     switch (key) {
       case 'employmentStatus':
         return this.statusLabel(row.employmentStatus);
+      case 'fullNameAr':
+        return `${row.fullNameAr} ${row.employeeNumber}`;
+      case 'departmentNameAr':
+        return `${row.jobTitleNameAr} — ${row.departmentNameAr}`;
       case 'hasSystemAccess':
         return row.hasSystemAccess ? 'مفعّلة' : 'بلا صلاحية';
       default:

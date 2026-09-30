@@ -4601,3 +4601,85 @@ A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
 ### Deferred to local
 
 - Nothing new.
+
+## D3 — design v2: HR (employees, profile, leaves, departments, roles)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D3 with D-4 (overrides in the profile). Branch `design-v2` @ D2 `ae71a3a`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Drawer as a page | `ui/drawer`: a wrapper carrying the `amsDrawerPage` directive renders the first `ams-drawer` inside it **inline** — no scrim, no header (the page has its own), its tabs as the v2 `ams-tabs` strip, the body in a card; `extraTabs` / `extra` add the page's own tabs. A drawer opened from inside it stays an overlay (the drawer re-provides the token as null). `drawer.spec.ts` (2) |
+| HrEmployees `/employees` | The «الموظف» cell = initials avatar + name + number, «القسم والمسمى» = title over department; «موظف جديد» opens the create form in a drawer «إضافة موظف»; a row opens the profile; `?open=<id>` keeps opening the drawer (old deep links). The create form no longer requests the two `Settings.View` lookups without that permission — it shows its notice at once (zero 403; the calls used to 403 first) |
+| HrEmployee `/employees/:id` | `features/employees/profile/`: breadcrumb, initials, name, status, department · title · number; every tab of today's employee drawer inline (البيانات with edit and identity edit, صلاحية الدخول, الملفات, الإجازات, المطابخ) + «الصلاحيات الخاصة» (D-4: the overrides screen on this employee — `PermissionsPage` gained an `employee` input) for `HR.Employees.AssignPermissions`. An employee outside the caller's scope reads «غير موجود أو خارج نطاقك». Only a GUID matches (`idMatcher`) |
+| HrLeave `/leaves` | «بانتظار قرارك» (the pending requests with inline «اعتماد» / «رفض» — reason dialog — never on one's own request), the request form in a drawer «طلب إجازة أو إذن», the requests list and balances unchanged; the policy card moved to **Settings › «سياسة الإجازات»** (`features/leaves/policy/`, same read / edit gates), the leaves page keeps a one-line policy summary linking there |
+| HrOrg `/departments` | The root card and one card per department (icon, name, code, status, manager with «تعيين مدير», edit, activate/deactivate); create / edit in a drawer; the manager picker unchanged (incl. the self-session warning) |
+| HrRoles `/roles` | Two panes: the roles list (name, «نظامي», description) and the chosen role (the first by default) — today's role drawer inline (البيانات, الصلاحيات matrix, الأعضاء); «دور جديد» in a drawer, the new role lands in the pane |
+
+### Proof — e2e/cloud/d3.mjs (66 steps, **0 failures**)
+
+1. HR «موظف جديد» → the «إضافة موظف» drawer shows the lookups notice (HR lacks `Settings.View` — the pre-existing rule),
+   with zero 403; Admin creates `EMP_0015` (KPROOF-D3, a well-formed national id) in the drawer (201, the drawer closes).
+2. HR: the list row (avatar cell) opens `/employees/:id`; header = name · «نشط» · department · title · number; tabs
+   البيانات | صلاحية الدخول | الملفات | الإجازات | المطابخ | الصلاحيات الخاصة, no scrim; each tab opened (0 403); the
+   address edited on the page = the API; the KitchenManager's «المطابخ» lists the fixture kitchen; `/employees?open=`
+   still opens the drawer; Admin's «الصلاحيات الخاصة» opens the matrix on this employee.
+3. Admin requests an unpaid leave in the drawer; HR approves it in «بانتظار قرارك» (204 → Approved, the row leaves);
+   HR approves another (API) leave on Home (→ Approved); the policy line opens Settings › «سياسة الإجازات».
+4. HR creates `KPROOF-D3-…` in the department drawer (201) and sets `EMP_0015` its manager from the card (204 = the API).
+5. Admin: roles in two panes; `KPROOF_D3_…` created in the drawer lands in the pane; one **HR** permission granted in its
+   matrix (0 → 1 = the API). The first two runs granted the matrix's first box, `Finance.Accounts.Manage`, which the
+   API's `fin1` forbids on any other role — both KPROOF roles were corrected by `PUT …/permissions` (BR-007) and the
+   proof now picks a box in the HR module and asserts no Finance claim.
+6. Axe 0 serious and sweep 390/768/1440 clean on `/employees`, the profile, `/leaves`, `/departments`, `/roles`.
+   Screenshots `e2e/cloud/out/d3-*-1440.png` next to HrEmployees / HrEmployee / HrLeave / HrOrg / HrRoles.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 521 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 66 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 556 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+(Run after a container restart: bring-up retry 2 of 3 succeeded; the suite was restarted from d0.) A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+`w0`: `/roles` is no longer a table — its sweep drops the table assertion and the role editor opens from the first
+`.roles-list__item` (the `.ams-drawer` sweep unchanged).
+
+### Gates
+
+- `ng lint` clean; `ng test` 10 files / 166 tests (+ `drawer.spec.ts` 2).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **Detail pages reuse the drawers** (`amsDrawerPage`), so every tab, form and action is today's; the list keeps its
+  drawer for `?open=` (old links and proofs) while a row click opens the page (the artboards' flow).
+- **The create-employee form stays in a drawer and keeps its fields** (first / last name, national id, department, title,
+  contract, dates, contacts) — the artboard's single "full name" and access fields are not API fields.
+- **HR's create form shows the lookups notice** (unchanged rule: job titles / contract types need `Settings.View`); only
+  the premature 403 calls were removed.
+- **The leave policy moved to Settings** (plan §1.2), grouped under «الموارد البشرية».
+- **No member counts on the department cards** — `DepartmentSummary` has none (H2's standing decision; an N+1 per card).
+
+### Deferred to local
+
+- Nothing new.

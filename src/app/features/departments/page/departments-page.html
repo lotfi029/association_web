@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>الأقسام</h1>
-    <p>الهيكل التنظيمي. مدير القسم هو ما يحدد نطاق رؤية الموظفين في كل الشاشات.</p>
+    <p>مدير القسم يرى موظفي قسمه ويعتمد إجازاتهم.</p>
   </div>
   <div class="pagehead__actions">
     <label class="includeinactive">
@@ -9,123 +9,129 @@
       إظهار الأقسام غير النشطة
     </label>
     @if (permissions.has(HrPermissions.Departments.Create)) {
-      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'قسم جديد' }}
-      </ams-button>
+      <ams-button variant="primary" (click)="editingId.set(null); showCreateForm.set(true)">قسم جديد</ams-button>
     }
   </div>
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="قسم جديد">
-    <div class="formgrid">
+<!-- D3 (artboard HrOrg): create / edit in a drawer. -->
+<ams-drawer
+  [open]="showCreateForm() || editingId() !== null"
+  [title]="editingId() !== null ? 'تعديل القسم' : 'قسم جديد'"
+  (closed)="showCreateForm.set(false); editingId.set(null)"
+>
+  @if (editingId() !== null) {
+    <div class="drawer-form">
+      <ams-field label="الرمز" [value]="editForm().code" (valueChange)="updateEditField('code', $any($event))" />
+      <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
+      @if (editError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+      <div class="form-actions">
+        <ams-button variant="primary" size="sm" [disabled]="saving()" (click)="submitEdit()">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="editingId.set(null)">إلغاء</ams-button>
+      </div>
+    </div>
+  } @else if (showCreateForm()) {
+    <div class="drawer-form">
       <ams-field label="الرمز" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
       <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+      @if (createError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+      <div class="form-actions">
+        <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+      </div>
     </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+  }
+</ams-drawer>
 
-<ams-card [flush]="true">
-  @if (departments.isLoading()) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else if (items().length === 0) {
+@if (departments.isLoading()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else {
+  <section class="panel org-root" aria-label="الجذر التنظيمي">
+    <span class="org-icon" aria-hidden="true"><ams-icon name="building" [size]="20" /></span>
+    <div>
+      <b>جمعية الأمل الخيرية</b>
+      <span class="meta">الجذر التنظيمي · <span class="num">{{ items().length }}</span> أقسام</span>
+    </div>
+  </section>
+
+  <h2 class="org-heading">الأقسام التابعة</h2>
+  @if (items().length === 0) {
     <ams-empty message="لا توجد أقسام." />
   } @else {
-    <div class="rows tree">
-      <div class="row">
-        <div>
-          <b>جمعية الأمل الخيرية</b>
-          <span class="meta">الجذر التنظيمي</span>
-        </div>
-      </div>
+    <div class="org-grid">
       @for (dept of items(); track dept.id) {
-        <div class="row lvl1">
-          <span class="dot"></span>
-          <div>
-            <b>{{ dept.nameAr }}</b>
-            <span class="meta">{{ dept.code }} — المدير: {{ dept.managerName ?? 'بدون مدير' }}</span>
-          </div>
-          <div class="end">
+        <article class="panel org-card" [attr.data-dept-id]="dept.code" [class.org-card--inactive]="!dept.isActive">
+          <div class="org-card__head">
+            <span class="org-icon" aria-hidden="true"><ams-icon name="users" [size]="18" /></span>
+            <div class="org-card__title">
+              <b>{{ dept.nameAr }}</b>
+              <span class="meta num" dir="ltr">{{ dept.code }}</span>
+            </div>
             <ams-pill [variant]="dept.isActive ? 'success' : 'archived'">{{ dept.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
             @if (permissions.has(HrPermissions.Departments.Update)) {
-              <ams-button
-                variant="ghost"
-                size="sm"
-                [disabled]="togglingActiveId() === dept.id"
-                (click)="toggleActive(dept)"
-              >
-                {{ dept.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
-              </ams-button>
-              <ams-button variant="ghost" size="sm" (click)="openEdit(dept)">تعديل</ams-button>
+              <ams-button variant="secondary" size="sm" (click)="openEdit(dept)">تعديل</ams-button>
+            }
+          </div>
+          <div class="org-card__manager">
+            <span class="meta">المدير</span>
+            @if (dept.managerName) {
+              <span class="org-avatar" aria-hidden="true">{{ dept.managerName.charAt(0) }}</span>
+              <b>{{ dept.managerName }}</b>
+            } @else {
+              <ams-pill variant="warning">بلا مدير</ams-pill>
             }
             @if (permissions.has(HrPermissions.Departments.AssignManager)) {
-              <ams-button variant="ghost" size="sm" (click)="openManagerPicker(dept)">تعيين مدير</ams-button>
+              <button type="button" class="linkbtn" (click)="openManagerPicker(dept)">تعيين مدير</button>
             }
           </div>
-        </div>
 
-        @if (editingId() === dept.id) {
-          <div class="edit-box">
-            <div class="formgrid">
-              <ams-field label="الرمز" [value]="editForm().code" (valueChange)="updateEditField('code', $any($event))" />
-              <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
+          @if (managerPickerId() === dept.id) {
+            <div class="edit-box">
+              @if (managerCandidates.isLoading()) {
+                <p class="loading-note">جارٍ تحميل قائمة المرشحين…</p>
+              } @else {
+                <!--
+                  Gated on the candidates resource having resolved, not rendered eagerly: a native `<select>`'s `[value]`
+                  binding only re-applies when the BOUND VALUE changes, not when new `<option>`s are added later (H2's
+                  live finding — the picker opened on a managed department showing «بدون مدير»).
+                -->
+                <ams-field
+                  label="مدير القسم"
+                  kind="select"
+                  [options]="managerOptions()"
+                  [value]="selectedManagerId()"
+                  (valueChange)="selectedManagerId.set($any($event) ?? '')"
+                />
+              }
+              @if (managerChangeAffectsSelf()) {
+                <p class="warning-note">
+                  هذا التغيير يشمل حسابك الخاص، وسيُبطل جلستك الحالية فورًا بعد الحفظ — سيتم تسجيل خروجك تلقائيًا
+                  وستحتاج لتسجيل الدخول من جديد.
+                </p>
+              }
+              @if (managerError(); as msg) {
+                <p class="inline-error">{{ msg }}</p>
+              }
+              <div class="form-actions">
+                <ams-button variant="primary" size="sm" [disabled]="assigningManager()" (click)="submitManager()">حفظ</ams-button>
+                <ams-button variant="ghost" size="sm" (click)="managerPickerId.set(null)">إلغاء</ams-button>
+              </div>
             </div>
-            @if (editError(); as msg) {
-              <p class="inline-error">{{ msg }}</p>
-            }
-            <div class="form-actions">
-              <ams-button variant="primary" size="sm" [disabled]="saving()" (click)="submitEdit()">حفظ</ams-button>
-              <ams-button variant="ghost" size="sm" (click)="editingId.set(null)">إلغاء</ams-button>
-            </div>
-          </div>
-        }
+          }
 
-        @if (managerPickerId() === dept.id) {
-          <div class="edit-box">
-            @if (managerCandidates.isLoading()) {
-              <p class="loading-note">جارٍ تحميل قائمة المرشحين…</p>
-            } @else {
-              <!--
-                Gated on the candidates resource having resolved, not rendered eagerly: a native
-                `<select>`'s `[value]` binding only re-applies when the BOUND VALUE changes, not
-                when new `<option>`s are added later. Rendering this before the real candidate
-                list loaded meant `[value]` fired once against a list holding only "بدون مدير",
-                found no matching option for the department's actual manager, and silently fell
-                back to the first option — the picker opened on an already-managed department and
-                showed "بدون مدير" selected. Confirmed live. Waiting for the real option list to
-                exist before the first bind fixes it at the root, not just for this one field.
-              -->
-              <ams-field
-                label="مدير القسم"
-                kind="select"
-                [options]="managerOptions()"
-                [value]="selectedManagerId()"
-                (valueChange)="selectedManagerId.set($any($event) ?? '')"
-              />
-            }
-            @if (managerChangeAffectsSelf()) {
-              <p class="warning-note">
-                هذا التغيير يشمل حسابك الخاص، وسيُبطل جلستك الحالية فورًا بعد الحفظ — سيتم تسجيل خروجك تلقائيًا
-                وستحتاج لتسجيل الدخول من جديد.
-              </p>
-            }
-            @if (managerError(); as msg) {
-              <p class="inline-error">{{ msg }}</p>
-            }
-            <div class="form-actions">
-              <ams-button variant="primary" size="sm" [disabled]="assigningManager()" (click)="submitManager()">حفظ</ams-button>
-              <ams-button variant="ghost" size="sm" (click)="managerPickerId.set(null)">إلغاء</ams-button>
+          @if (permissions.has(HrPermissions.Departments.Update)) {
+            <div class="org-card__foot">
+              <ams-button variant="ghost" size="sm" [disabled]="togglingActiveId() === dept.id" (click)="toggleActive(dept)">
+                {{ dept.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+              </ams-button>
             </div>
-          </div>
-        }
+          }
+        </article>
       }
     </div>
   }
-</ams-card>
+}

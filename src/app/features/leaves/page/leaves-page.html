@@ -1,29 +1,31 @@
 <div class="pagehead">
-  <h1>الإجازات والأذونات</h1>
-  <p>طلب الإجازات ومراجعتها واعتمادها.</p>
+  <div>
+    <h1>الإجازات والأذونات</h1>
+    <p>راجع طلبات الإجازة والإذن، وتابع أرصدة الموظفين مقابل السياسة.</p>
+  </div>
   <div class="pagehead__actions">
     @if (canRequest()) {
-      <ams-button variant="primary" (click)="showRequestForm.set(!showRequestForm())">
-        {{ showRequestForm() ? 'إغلاق' : 'طلب إجازة' }}
-      </ams-button>
+      <ams-button variant="primary" (click)="showRequestForm.set(true)">طلب إجازة</ams-button>
     }
   </div>
 </div>
 
-@if (showRequestForm()) {
-  <ams-card heading="طلب إجازة جديد">
+<!-- D3 (artboard HrLeave): the request form in a drawer «طلب إجازة أو إذن». -->
+<ams-drawer [open]="showRequestForm()" title="طلب إجازة أو إذن" (closed)="showRequestForm.set(false)">
+  @if (showRequestForm()) {
     <app-leave-request-form (submitted)="onRequestSubmitted()" (cancelled)="showRequestForm.set(false)" />
-  </ams-card>
-}
+  }
+</ams-drawer>
 
 @if (canViewAll()) {
-  @if (canViewPolicy() && policy.value(); as p) {
-    <div class="metrics">
-      <ams-metric label="الحد الأقصى للإذن الواحد" [value]="p.maxHoursPerRequest" detail="ساعات" />
-      <ams-metric label="الحد الشهري للأذونات" [value]="p.maxHoursPerMonth" detail="ساعة لكل موظف" />
-      <ams-metric label="الرصيد السنوي الافتراضي" [value]="p.defaultAnnualDays" detail="يوم في السنة" />
-      <ams-metric label="عدد الطلبات المعروضة" [value]="listItems().length" detail="في هذه الصفحة" />
-    </div>
+  @if (pendingItems().length) {
+    <section class="panel panel--flush pending" aria-labelledby="leave-pending-h" data-testid="leave-pending">
+      <div class="pending__head">
+        <h2 id="leave-pending-h">بانتظار قرارك</h2>
+        <span class="num">{{ pendingItems().length }}</span>
+      </div>
+      <ams-attention-list [items]="pendingItems()" [busy]="actionBusyId()" (acted)="onPendingAction($event)" />
+    </section>
   }
 
   <ams-card heading="طلبات الإجازة">
@@ -145,53 +147,14 @@
     }
   </ams-card>
 
-  @if (canViewPolicy()) {
-    <ams-card heading="سياسة الإجازات">
-      @if (!editingPolicy()) {
-        @if (policy.value(); as p) {
-          <dl class="deflist">
-            <dt>الحد الأقصى للإذن الواحد</dt>
-            <dd class="num">{{ p.maxHoursPerRequest }} ساعات</dd>
-            <dt>الحد الشهري للأذونات</dt>
-            <dd class="num">{{ p.maxHoursPerMonth }} ساعة</dd>
-            <dt>الرصيد السنوي الافتراضي</dt>
-            <dd class="num">{{ p.defaultAnnualDays }} يوم</dd>
-          </dl>
-          @if (canEditPolicy()) {
-            <ams-button variant="secondary" size="sm" (click)="startEditPolicy()">تعديل</ams-button>
-          }
-        }
-      } @else {
-        <form class="edit-form" (submit)="$event.preventDefault(); savePolicy()">
-          <ams-field
-            label="الحد الأقصى للإذن الواحد (1-24)"
-            kind="number"
-            [value]="policyForm().maxHoursPerRequest"
-            (valueChange)="policyForm.set({ ...policyForm(), maxHoursPerRequest: $any($event) })"
-          />
-          <ams-field
-            label="الحد الشهري للأذونات"
-            kind="number"
-            [value]="policyForm().maxHoursPerMonth"
-            (valueChange)="policyForm.set({ ...policyForm(), maxHoursPerMonth: $any($event) })"
-          />
-          <ams-field
-            label="الرصيد السنوي الافتراضي (0-365)"
-            kind="number"
-            [value]="policyForm().defaultAnnualDays"
-            (valueChange)="policyForm.set({ ...policyForm(), defaultAnnualDays: $any($event) })"
-          />
-          @if (policyError(); as msg) {
-            <p class="inline-error">{{ msg }}</p>
-          }
-          <div class="edit-form__actions">
-            <ams-button type="submit" variant="primary" size="sm" [disabled]="savingPolicy()">حفظ</ams-button>
-            <ams-button variant="ghost" size="sm" (click)="editingPolicy.set(false)">إلغاء</ams-button>
-          </div>
-        </form>
-      }
-    </ams-card>
+  @if (canViewPolicy() && policy.value(); as p) {
+    <p class="policy-line" data-testid="leave-policy-line">
+      الرصيد الافتراضي <span class="num">{{ p.defaultAnnualDays }}</span> يومًا في السنة · الإذن الواحد حتى
+      <span class="num">{{ p.maxHoursPerRequest }}</span> ساعات · الأذونات حتى <span class="num">{{ p.maxHoursPerMonth }}</span> ساعة في
+      الشهر · <a routerLink="/settings" [queryParams]="{ s: 'leave-policy' }">تعديل السياسة من الإعدادات</a>
+    </p>
   }
+
 } @else {
   <ams-card heading="طلباتي">
     @if (mine.isLoading()) {

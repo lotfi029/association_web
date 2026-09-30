@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { currentYearCairo, formatDateOnly, formatTimeOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -11,13 +11,15 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsMeter } from '@ui/meter/meter';
-import { AmsMetric } from '@ui/metric/metric';
+import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
+import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { RouterLink } from '@angular/router';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { LeaveRequestForm } from '../request-form/leave-request-form';
 import {
   LEAVES_DEFAULT_PAGE_SIZE,
   LEAVE_KIND_LABELS_AR,
-  LEAVE_POLICY_BOUNDS,
   LEAVE_STATUS_LABELS_AR,
   LeaveKind,
   LeavePolicySettings,
@@ -31,14 +33,14 @@ import { LeaveApiService } from '../services/leave-api.service';
 /**
  * G7's single page, shaped after the prototype's own `vLeave()` — metrics, a filterable request
  * table with approve/reject/cancel, a per-employee balances table, and (for `Settings.View`)
- * the policy numbers, editable if `Settings.Update` is also present. Content is split by
+ * the policy numbers (D3: a read-only line here; edited in Settings › «سياسة الإجازات»). Content is split by
  * permission rather than by route: `Leaves.View` gets the manager/HR surface, a plain Employee
  * with only `Leaves.ViewOwn` gets "my requests" plus the request form — matching the route
  * guard's own either/or (`leaves.routes.ts`).
  */
 @Component({
   selector: 'app-leaves-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsMeter, AmsMetric, AmsPill, LeaveRequestForm],
+  imports: [AmsAttentionList, AmsButton, AmsCard, AmsDrawer, AmsEmpty, AmsField, AmsMeter, AmsPill, AmsReasonDialog, LeaveRequestForm, RouterLink],
   templateUrl: './leaves-page.html',
   styleUrl: './leaves-page.scss',
 })
@@ -51,7 +53,6 @@ export class LeavesPage {
   protected readonly SettingsPermissions = SettingsPermissions;
   protected readonly kindLabels = LEAVE_KIND_LABELS_AR;
   protected readonly statusLabels = LEAVE_STATUS_LABELS_AR;
-  protected readonly policyBounds = LEAVE_POLICY_BOUNDS;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly formatTimeOnly = formatTimeOnly;
 
@@ -62,7 +63,6 @@ export class LeavesPage {
   protected readonly canRequest = computed(() => this.permissions.has(HrPermissions.Leaves.Request));
   protected readonly canSetEntitlement = computed(() => this.permissions.has(HrPermissions.Leaves.SetEntitlement));
   protected readonly canViewPolicy = computed(() => this.permissions.has(SettingsPermissions.View));
-  protected readonly canEditPolicy = computed(() => this.permissions.has(SettingsPermissions.Update));
 
   // ---- request form toggle ----
   protected readonly showRequestForm = signal(false);
@@ -106,34 +106,46 @@ export class LeavesPage {
 
   // ---- policy ----
   protected readonly policy = httpResource<LeavePolicySettings>(() => (this.canViewPolicy() ? '/api/leaves/policy' : undefined));
-  protected readonly editingPolicy = signal(false);
-  protected readonly policyForm = signal<LeavePolicySettings>({
-    maxHoursPerRequest: 4,
-    maxHoursPerMonth: 12,
-    defaultAnnualDays: 21,
+  // ---- D3 (artboard HrLeave): «بانتظار قرارك» — the pending requests with the same approve / reject ----
+  private readonly rejectDialog = viewChild<AmsReasonDialog>('rejectDialog');
+
+  protected readonly pending = httpResource<LeaveRequestListPage>(() =>
+    this.canViewAll() ? { url: '/api/leaves/requests', params: { status: 'Pending', page: 0, pageSize: 50 } } : undefined,
+  );
+
+  protected readonly pendingItems = computed<AttentionItem[]>(() => {
+    const me = this.permissions.employeeId();
+    return (this.pending.value()?.items ?? []).map((r) => {
+      const own = !!me && r.employeeId === me;
+      const actions: { id: string; label: string; variant: 'primary' | 'danger' }[] = [];
+      if (!own && this.canReject()) actions.push({ id: 'reject', label: 'رفض', variant: 'danger' });
+      if (!own && this.canApprove()) actions.push({ id: 'approve', label: 'اعتماد', variant: 'primary' });
+      const when =
+        r.kind === 'HourlyPermission'
+          ? `${formatDateOnly(r.startDate)} ${formatTimeOnly(r.startTime)}–${formatTimeOnly(r.endTime)}`
+          : `${formatDateOnly(r.startDate)} – ${formatDateOnly(r.endDate)}`;
+      return {
+        id: r.id,
+        icon: 'calendar' as const,
+        title: r.employeeName,
+        meta: [this.kindLabel(r.kind), when, r.reason].filter(Boolean).join(' · '),
+        tag: this.kindLabel(r.kind),
+        tagTone: r.kind === 'HourlyPermission' ? ('info' as const) : ('accent' as const),
+        actions,
+      };
+    });
   });
-  protected readonly policyError = signal<string | null>(null);
-  protected readonly savingPolicy = signal(false);
 
-  protected startEditPolicy(): void {
-    const p = this.policy.value();
-    if (p) this.policyForm.set(p);
-    this.editingPolicy.set(true);
-  }
-
-  protected async savePolicy(): Promise<void> {
-    this.savingPolicy.set(true);
-    this.policyError.set(null);
-    try {
-      await firstValueFrom(this.api.updatePolicy(this.policyForm()));
-      this.editingPolicy.set(false);
-      this.policy.reload();
-      this.toast.show('تم حفظ سياسة الإجازات.', 'success');
-    } catch (error: unknown) {
-      this.policyError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.savingPolicy.set(false);
+  protected async onPendingAction(event: { item: AttentionItem; action: string }): Promise<void> {
+    if (event.action === 'approve') {
+      await this.approve(event.item.id);
+    } else if (event.action === 'reject') {
+      const reason = await this.rejectDialog()?.request();
+      if (!reason) return;
+      this.rejectReason.set(reason);
+      await this.confirmReject(event.item.id);
     }
+    this.pending.reload();
   }
 
   // ---- pending queue actions ----
@@ -148,6 +160,7 @@ export class LeavesPage {
     try {
       await firstValueFrom(this.api.approve(id));
       this.list.reload();
+      this.pending.reload();
       this.summary.reload();
       this.toast.show('تم اعتماد الطلب.', 'success');
     } catch (error: unknown) {
@@ -174,6 +187,7 @@ export class LeavesPage {
       await firstValueFrom(this.api.reject(id, this.rejectReason()));
       this.rejectingId.set(null);
       this.list.reload();
+      this.pending.reload();
       this.summary.reload();
       this.toast.show('تم رفض الطلب.', 'success');
     } catch (error: unknown) {
@@ -189,6 +203,7 @@ export class LeavesPage {
     try {
       await firstValueFrom(this.api.cancel(id, null));
       this.list.reload();
+      this.pending.reload();
       this.mine.reload();
       this.summary.reload();
       this.toast.show('تم إلغاء الطلب.', 'success');

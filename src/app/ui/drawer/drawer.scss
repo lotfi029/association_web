@@ -95,3 +95,33 @@
     padding: var(--s5);
   }
 }
+
+// D3: the drawer rendered as a page section (`AMS_DRAWER_PAGE`) — a card, no scrim, no header; the body grows with the
+// page instead of scrolling inside.
+.ams-drawer--page {
+  width: auto;
+  height: auto;
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  overflow: visible;
+  padding-bottom: 0;
+
+  @include bp.bp-phone {
+    width: auto;
+    border-radius: var(--r-card);
+  }
+
+  ams-tabs {
+    padding-inline: var(--s5);
+  }
+
+  .ams-drawer__body {
+    overflow: visible;
+    padding: var(--s5) var(--s6);
+
+    @include bp.bp-phone {
+      padding: var(--s4);
+    }
+  }
+}

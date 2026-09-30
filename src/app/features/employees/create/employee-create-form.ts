@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { SettingsPermissions } from '@core/permissions/permissions';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
@@ -52,11 +54,14 @@ export class EmployeeCreateForm {
   readonly cancelled = output<void>();
 
   protected readonly departments = httpResource<readonly DepartmentSummary[]>(() => '/api/departments/lookup');
-  protected readonly jobTitles = httpResource<readonly JobTitleSummary[]>(() => '/api/job-titles');
-  protected readonly contractTypes = httpResource<readonly ContractTypeSummary[]>(() => '/api/contract-types');
+  /** D3 (R2, zero 403): the two `Settings.View` lookups are only requested by a caller holding it; without it the
+   * form shows its notice straight away instead of letting the calls 403 first. */
+  private readonly canReadLookups = inject(PermissionService).has(SettingsPermissions.View);
+  protected readonly jobTitles = httpResource<readonly JobTitleSummary[]>(() => (this.canReadLookups ? '/api/job-titles' : undefined));
+  protected readonly contractTypes = httpResource<readonly ContractTypeSummary[]>(() => (this.canReadLookups ? '/api/contract-types' : undefined));
 
   protected readonly lookupsFailed = computed(
-    () => !!this.jobTitles.error() || !!this.contractTypes.error(),
+    () => !this.canReadLookups || !!this.jobTitles.error() || !!this.contractTypes.error(),
   );
 
   protected readonly form = signal<CreateFormModel>({

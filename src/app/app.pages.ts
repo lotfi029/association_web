@@ -111,6 +111,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   settings: {
     password: () => import('@features/settings/page/settings-page').then((m) => m.SettingsPage),
     'hr-lookups': () => import('@features/lookups/page/lookups-page').then((m) => m.LookupsPage),
+    'leave-policy': () => import('@features/leaves/policy/leave-policy-page').then((m) => m.LeavePolicyPage),
     warehouses: () => import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
     'contribution-kinds': () => import('@features/inventory/contribution-kinds/contribution-kinds-page').then((m) => m.ContributionKindsPage),
     inventory: () => import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
@@ -205,4 +206,19 @@ export function missingLoaders(): string[] {
     }
   }
   return missing;
+}
+
+/**
+ * D3–D7 (design v2): the detail pages — each renders one of today's drawers as a page (`AMS_DRAWER_PAGE`), guarded like
+ * that drawer's list. The list's `?open=` deep links keep opening the drawer itself.
+ */
+export function detailRoutes(): Route[] {
+  return [
+    {
+      path: 'employees/:id',
+      canMatch: [permissionGuard('HR.Employees.View')],
+      loadComponent: () => import('@features/employees/profile/employee-profile-page').then((m) => m.EmployeeProfilePage),
+      data: { overrides: LOADERS['emps']['permissions'] },
+    },
+  ];
 }

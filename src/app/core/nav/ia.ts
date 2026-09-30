@@ -408,6 +408,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [
           tab('password', 'سياسة كلمة المرور', ['Identity.PasswordPolicy.View'], null, { group: 'عام' }),
           tab('hr-lookups', 'البيانات الأساسية للموارد البشرية', ['Settings.View'], null, { group: 'الموارد البشرية' }),
+          // D3: the leave policy, moved here from the leaves page (plan §1.2).
+          tab('leave-policy', 'سياسة الإجازات', ['Settings.View'], null, { group: 'الموارد البشرية' }),
           tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
           tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null, { group: 'المخزون' }),
           tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),

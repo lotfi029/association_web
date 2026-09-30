@@ -1,0 +1,82 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+
+  a {
+    color: var(--text-2);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent-fg);
+    }
+  }
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+
+  &__avatar {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--r-pill);
+    display: grid;
+    place-items: center;
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    color: var(--accent-fg);
+    font-weight: 700;
+    font-size: var(--fs-card);
+  }
+
+  &__text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+
+    p {
+      color: var(--text-2);
+      font-size: var(--fs-sm);
+    }
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s3);
+
+    h1 {
+      font-size: var(--fs-page);
+      font-weight: 700;
+      color: var(--heading);
+    }
+  }
+
+  @include bp.bp-phone {
+    align-items: flex-start;
+  }
+}
+
+.profile-missing {
+  padding: var(--s6);
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  color: var(--text-2);
+  text-align: center;
+}

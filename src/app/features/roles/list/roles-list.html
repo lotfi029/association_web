@@ -1,55 +1,78 @@
 <div class="pagehead">
   <div>
     <h1>الأدوار والصلاحيات</h1>
-    <p>الصلاحية تحدد ماذا يفعل المستخدم — كل دور يحمل مجموعته الكاملة من الصلاحيات.</p>
+    <p>الدور يحدد ماذا يفعل المستخدم، والنطاق (القسم أو المخزن أو المطبخ أو الصندوق) يحدد على أي سجلات.</p>
   </div>
   @if (permissions.has(IdentityPermissions.Roles.Create)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'دور جديد' }}
-      </ams-button>
+      <ams-button variant="primary" (click)="showCreateForm.set(true)">دور جديد</ams-button>
     </div>
   }
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="دور جديد">
-    <div class="formgrid">
+<!-- D3 (artboard HrRoles): «دور جديد» in a drawer. -->
+<ams-drawer [open]="showCreateForm()" title="دور جديد" (closed)="showCreateForm.set(false)">
+  @if (showCreateForm()) {
+    <div class="drawer-form">
       <ams-field label="رمز الدور (معرّف فريد)" [value]="createForm().name" (valueChange)="updateCreateField('name', $any($event))" />
       <ams-field label="اسم الدور (اختياري)" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
       <ams-field label="الوصف (اختياري)" [value]="createForm().description" (valueChange)="updateCreateField('description', $any($event))" />
+      <p class="hint">تستطيع تعديل الصلاحيات بعد الإنشاء، ثم إسناد الدور للموظفين من ملفاتهم.</p>
+      @if (createError(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+      <div class="form-actions">
+        <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">إنشاء الدور</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
+      </div>
     </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
-
-<ams-card [flush]="true">
-  @if (roles.isLoading()) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else if (items().length === 0) {
-    <ams-empty message="لا توجد أدوار." />
-  } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openRoleId.set($event.id)">
-      <ng-template amsCellTemplate="isSystemRole" let-row>
-        @if (row.isSystemRole) {
-          <ams-pill variant="archived">نظامي</ams-pill>
-        } @else {
-          <span>—</span>
-        }
-      </ng-template>
-    </ams-table>
   }
-</ams-card>
+</ams-drawer>
 
-<app-role-drawer
-  [roleId]="openRoleId()"
-  (closed)="openRoleId.set(null)"
-  (saved)="onRoleSaved()"
-  (deleted)="onRoleDeleted()"
-/>
+@if (roles.isLoading()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (items().length === 0) {
+  <ams-empty message="لا توجد أدوار." />
+} @else {
+  <div class="roles-split">
+    <nav class="panel panel--flush roles-list" aria-labelledby="roles-list-h">
+      <div class="roles-list__head">
+        <h2 id="roles-list-h">الأدوار</h2>
+        <span class="num">{{ items().length }}</span>
+      </div>
+      @for (r of items(); track r.id) {
+        <button
+          type="button"
+          class="roles-list__item"
+          [attr.data-role-id]="r.name"
+          [attr.aria-current]="r.id === selectedId() ? 'true' : null"
+          (click)="openRoleId.set(r.id)"
+        >
+          <span class="roles-list__name">
+            <b>{{ label(r) }}</b>
+            @if (r.isSystemRole) {
+              <ams-pill variant="archived">نظامي</ams-pill>
+            }
+          </span>
+          @if (r.description) {
+            <small>{{ r.description }}</small>
+          }
+        </button>
+      }
+    </nav>
+
+    <section class="roles-pane" aria-labelledby="roles-pane-h">
+      @if (selected(); as r) {
+        <div class="roles-pane__head">
+          <h2 id="roles-pane-h">{{ label(r) }}</h2>
+          @if (r.isSystemRole) {
+            <ams-pill variant="archived">نظامي</ams-pill>
+          }
+        </div>
+      }
+      <div amsDrawerPage>
+        <app-role-drawer [roleId]="selectedId()" (closed)="openRoleId.set(null)" (saved)="onRoleSaved()" (deleted)="onRoleDeleted()" />
+      </div>
+    </section>
+  </div>
+}

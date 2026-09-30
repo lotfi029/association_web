@@ -4195,3 +4195,9 @@ first); the poll now waits for both.
 All sessions W0–W12 are committed on `web-chain` with their proofs passing live in the cloud container; WA is on the
 API's `web-gaps` (draft PR lotfi029/association_api#12). The earlier M-series «Still genuinely open» list above is
 unchanged by the chain except where a session says otherwise. Nothing is merged.
+
+## W13 — release (web chain)
+
+- `git remote -v`: `origin` = `github.com/lotfi029/association_web`. `web-chain` pushed (never `master`).
+- Draft PR **lotfi029/association_web#2** `web-chain` → `master`, noting the API target `web-gaps` @ `d2d7fa0` (draft PR
+  lotfi029/association_api#12, which must land with or before it). Watched for activity; nothing merged.

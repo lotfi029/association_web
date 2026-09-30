@@ -11,8 +11,6 @@
               <dd>{{ d.sku }}</dd>
               <dt>الاسم بالعربية</dt>
               <dd>{{ d.nameAr }}</dd>
-              <dt>الاسم بالإنجليزية</dt>
-              <dd>{{ d.nameEn || '—' }}</dd>
               <dt>التصنيف</dt>
               <dd>{{ referenceStore.categories().get(d.categoryId)?.nameAr ?? '—' }}</dd>
               <dt>الوحدة</dt>
@@ -39,7 +37,6 @@
           } @else {
             <div class="formgrid">
               <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
               <ams-field
                 label="التصنيف"
                 kind="select"
@@ -57,6 +54,8 @@
               <ams-field
                 label="مدة الصلاحية (أيام)"
                 kind="number"
+                [step]="1"
+                [minValue]="1"
                 [value]="infoForm().shelfLifeDays"
                 (valueChange)="updateInfoField('shelfLifeDays', $any($event))"
               />
@@ -76,7 +75,7 @@
       @case ('stock') {
         <div class="tab-stock">
           <p class="hint">الحد الأدنى لكل مخزن نشط — القيمة تُحفظ لكل مخزن على حدة.</p>
-          @if (minimumLevels.isLoading()) {
+          @if (minimumLevels.isLoading() && !minimumLevels.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <div class="rows">
@@ -87,8 +86,9 @@
                     class="ams-field row__qty"
                     type="number"
                     min="0"
+                    [step]="minimumStep()"
                     [value]="quantityFor(row)"
-                    (input)="setQuantity(row.warehouseId, $any($event.target).valueAsNumber || 0)"
+                    (input)="setQuantity(row.warehouseId, $any($event.target).valueAsNumber)"
                   />
                   @if (permissions.has(InventoryPermissions.Products.SetStockLevel)) {
                     <ams-button

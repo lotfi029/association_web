@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -8,18 +8,22 @@ import { drawerParam } from '@core/router/drawer-param';
 import { MealsApiService } from '@data/kitchen/meals-api.service';
 import type { CreateMealCommand, MealSummary } from '@data/kitchen/models/meal.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField } from '@ui/field/field';
+import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { MealDrawer } from '../drawer/meal-drawer';
+import { wholeNumberError } from '@util/quantity';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
   { key: 'nameAr', label: 'الاسم' },
+  { key: 'sponsor', label: 'الراعي' },
   { key: 'yieldServings', label: 'عدد الحصص' },
   { key: 'shelfLifeHours', label: 'صلاحية العرض (ساعة)' },
   { key: 'isActive', label: 'الحالة' },
@@ -27,18 +31,19 @@ const COLUMNS: readonly TableColumn[] = [
 
 interface CreateFormModel {
   nameAr: string;
-  nameEn: string;
   yieldServings: number | null;
   shelfLifeHours: number | null;
+  /** KS-W2 W6: optional — a supplier or donor record (any type). */
+  sponsorSupplierId: string | null;
 }
 
-const EMPTY_FORM: CreateFormModel = { nameAr: '', nameEn: '', yieldServings: null, shelfLifeHours: null };
+const EMPTY_FORM: CreateFormModel = { nameAr: '', yieldServings: null, shelfLifeHours: null, sponsorSupplierId: null };
 
 /** M6 — `/kitchen/meals` (prototype `vMeals`, K3). Meal CRUD plus recipe ingredients, unscoped like
  * the kitchen catalogue itself. */
 @Component({
   selector: 'app-meals-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, MealDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsSupplierLookupPicker, AmsTable, AmsCellTemplateDirective, MealDrawer],
   templateUrl: './meals-list.html',
   styleUrl: './meals-list.scss',
 })
@@ -53,12 +58,50 @@ export class MealsListPage {
   protected readonly drawer = drawerParam();
 
   protected readonly includeInactive = signal(false);
+  /** KS-W2 W6: '' = every sponsor; otherwise `GET /api/meals?sponsorId=` narrows server-side. */
+  protected readonly sponsorFilter = signal('');
 
-  protected readonly meals = httpResource<readonly MealSummary[]>(() => ({
-    url: '/api/meals',
-    params: { includeInactive: this.includeInactive() },
-  }));
+  protected readonly meals = httpResource<readonly MealSummary[]>(() => {
+    const params: Record<string, string | boolean> = { includeInactive: this.includeInactive() };
+    if (this.sponsorFilter()) params['sponsorId'] = this.sponsorFilter();
+    return { url: '/api/meals', params };
+  });
   protected readonly items = computed(() => this.meals.value() ?? []);
+
+  /** KS-W2 W6: the sponsors seen on any loaded page of meals (accumulated, so narrowing to one sponsor
+   * keeps the others selectable). Names come resolved server-side (`sponsorNameAr`). */
+  private readonly knownSponsors = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly sponsorOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل الرعاة' },
+    ...[...this.knownSponsors().entries()]
+      .sort((a, b) => a[1].localeCompare(b[1], 'ar'))
+      .map(([value, label]) => ({ value, label })),
+  ]);
+
+  constructor() {
+    effect(() => {
+      const rows = this.meals.value() ?? [];
+      untracked(() => {
+        const next = new Map(this.knownSponsors());
+        let changed = false;
+        for (const row of rows) {
+          if (row.sponsorSupplierId && row.sponsorNameAr && next.get(row.sponsorSupplierId) !== row.sponsorNameAr) {
+            next.set(row.sponsorSupplierId, row.sponsorNameAr);
+            changed = true;
+          }
+        }
+        if (changed) this.knownSponsors.set(next);
+      });
+    });
+    // The picked sponsor's name for the create form's chip (the lookup's `ids` mode for Kitchen roles).
+    useResolvedNames(
+      computed(() => {
+        const id = this.createForm().sponsorSupplierId;
+        return id ? [id] : [];
+      }),
+      'supplier',
+    );
+  }
 
   protected readonly rowId = (row: MealSummary) => row.id;
   protected readonly cellText = (row: MealSummary, key: string): string => {
@@ -67,6 +110,8 @@ export class MealsListPage {
         return row.code;
       case 'nameAr':
         return row.nameAr;
+      case 'sponsor':
+        return row.sponsorNameAr || '—';
       case 'yieldServings':
         return String(row.yieldServings);
       case 'shelfLifeHours':
@@ -83,6 +128,11 @@ export class MealsListPage {
   protected readonly createForm = signal<CreateFormModel>(EMPTY_FORM);
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+  protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
+  protected readonly createSponsorLabel = computed(() => {
+    const id = this.createForm().sponsorSupplierId;
+    return id ? (this.referenceStore.suppliers().get(id)?.nameAr ?? null) : null;
+  });
 
   protected updateCreateField<K extends keyof CreateFormModel>(key: K, value: CreateFormModel[K]): void {
     this.createForm.set({ ...this.createForm(), [key]: value });
@@ -94,11 +144,18 @@ export class MealsListPage {
       this.createError.set('الاسم بالعربية وعدد الحصص وصلاحية العرض حقول مطلوبة.');
       return;
     }
+    // W1 (M9.5 G5): yield and shelf life are whole numbers.
+    const wholeError = wholeNumberError(f.yieldServings, { label: 'عدد الحصص' }) ?? wholeNumberError(f.shelfLifeHours, { label: 'صلاحية العرض' });
+    if (wholeError) {
+      this.createError.set(wholeError);
+      return;
+    }
     const command: CreateMealCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: null,
       yieldServings: f.yieldServings,
       shelfLifeHours: f.shelfLifeHours,
+      sponsorSupplierId: f.sponsorSupplierId,
     };
     this.creating.set(true);
     this.createError.set(null);

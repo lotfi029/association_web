@@ -1,0 +1,63 @@
+// W0 (web chain, docs/WEB-CHAIN-PLAN.md rule 6): the one A4 print stylesheet. Ported from prototype v3.5's own
+// `.po-print` / `.print-only` rules: on paper, only the `.ams-print` region (an `ams-print-page`) shows — the shell,
+// drawers' chrome and buttons disappear — and `.print-only` blocks (the association header, signature lines) appear.
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .ams-print,
+  .ams-print * {
+    visibility: visible !important;
+  }
+
+  .ams-print {
+    position: absolute;
+    inset: 0 0 auto 0;
+    padding: 0;
+    background: #fff;
+    color: #000;
+    font-size: 12px;
+  }
+
+  .ams-print .print-only {
+    display: block;
+  }
+
+  .ams-print .no-print,
+  .ams-print button {
+    display: none !important;
+  }
+
+  .ams-print table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .ams-print th,
+  .ams-print td {
+    border: 1px solid #999;
+    padding: 4px 6px;
+  }
+
+  .ams-print tr,
+  .ams-print section {
+    break-inside: avoid;
+  }
+}

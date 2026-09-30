@@ -16,7 +16,6 @@
   <ams-card heading="إضافة مورد أو متبرع">
     <div class="formgrid">
       <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
       <ams-field
         label="النوع"
         kind="select"

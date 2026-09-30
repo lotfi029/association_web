@@ -38,7 +38,7 @@
       <p class="inline-error">{{ msg }}</p>
     }
     <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
+      <ams-button variant="primary" size="sm" [disabled]="creating() || resolvingRequest()" (click)="submitCreate()">حفظ</ams-button>
       <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
     </div>
   </ams-card>

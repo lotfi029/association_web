@@ -13,6 +13,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { quantityError, quantityRules } from '@util/quantity';
 
 interface LineFormModel {
   productId: string;
@@ -70,12 +71,24 @@ export class TransferDrawer {
     this.lineForm.set({ ...this.lineForm(), [key]: value });
   }
 
+  /** W1 (M9.5 G5): the quantity field's step follows the chosen product's unit. */
+  protected readonly lineQtyRules = computed(() => {
+    const productId = this.lineForm().productId || this.productOptions()[0]?.value;
+    return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
+  });
+
   protected async submitLine(): Promise<void> {
     const transferId = this.transferId();
     const f = this.lineForm();
     const productId = f.productId || this.productOptions()[0]?.value;
     if (!transferId || !productId || !f.quantity) {
       this.lineError.set('الصنف والكمية حقلان مطلوبان.');
+      return;
+    }
+    // W1 (M9.5 G5): the unit's AllowsFractions decides whether a fraction is accepted.
+    const qtyError = quantityError(f.quantity, this.referenceStore.products().get(productId)?.allowsFractions);
+    if (qtyError) {
+      this.lineError.set(qtyError);
       return;
     }
     this.addingLine.set(true);
@@ -129,7 +142,7 @@ export class TransferDrawer {
 
   // ─── receive (Dispatched only) ───────────────────────────────────────────────────────────
   protected readonly receivingMode = signal(false);
-  protected readonly receivedQuantities = signal<Record<string, number>>({});
+  protected readonly receivedQuantities = signal<Record<string, number | null>>({});
   protected readonly discrepancyReason = signal('');
   protected readonly receiving = signal(false);
 
@@ -143,8 +156,14 @@ export class TransferDrawer {
     this.receivingMode.set(true);
   }
 
+  /** W1 (M9.5 G5): a cleared input reads as NaN through `valueAsNumber` — kept as null (never sent). */
   protected updateReceivedQuantity(itemId: string, value: number): void {
-    this.receivedQuantities.set({ ...this.receivedQuantities(), [itemId]: value });
+    this.receivedQuantities.set({ ...this.receivedQuantities(), [itemId]: Number.isNaN(value) ? null : value });
+  }
+
+  /** W1 (M9.5 G5): the received-quantity step follows the product's unit. */
+  protected receivedStep(productId: string): number {
+    return quantityRules(this.referenceStore.products().get(productId)?.allowsFractions).step;
   }
 
   protected async submitReceive(): Promise<void> {
@@ -152,9 +171,20 @@ export class TransferDrawer {
     const detail = this.detail.value();
     if (!id || !detail) return;
     const quantities = this.receivedQuantities();
+    // W1 (M9.5 G5): every received quantity is 0..sent, whole on a whole unit, never empty.
+    for (const item of detail.items) {
+      const received = item.id in quantities ? quantities[item.id] : item.dispatchedQuantity;
+      const qtyError =
+        quantityError(received, this.referenceStore.products().get(item.productId)?.allowsFractions, { allowZero: true, label: 'الكمية المستلمة' }) ??
+        ((received ?? 0) > item.dispatchedQuantity ? `الكمية المستلمة لـ«${this.productName(item.productId)}» أكبر من المُرسلة.` : null);
+      if (qtyError) {
+        this.actionError.set(qtyError);
+        return;
+      }
+    }
     const items: ReceiveTransferItem[] = detail.items.map((item) => ({
       transferItemId: item.id,
-      receivedQuantity: quantities[item.id] ?? item.dispatchedQuantity,
+      receivedQuantity: quantities[item.id] ?? item.dispatchedQuantity, // validated above: never null here
     }));
     this.receiving.set(true);
     this.actionError.set(null);

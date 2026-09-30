@@ -5,7 +5,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
@@ -20,6 +20,7 @@ import type {
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
 import type { DistributionSummary } from '@data/inventory/models/distribution.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { enumLabel, enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
@@ -27,28 +28,20 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { BeneficiarySponsorships } from './beneficiary-sponsorships';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
   { id: 'needs', label: 'الاحتياجات' },
   { id: 'dst', label: 'ما صُرف له' },
 ];
+/** W10: «الكفالات» — only with `Finance.Sponsorships.View` (prototype v3.5 `ben` drawer). */
+const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
 
-const FREQUENCY_LABELS: Record<string, string> = {
-  OneTime: 'مرة واحدة',
-  Weekly: 'أسبوعي',
-  Monthly: 'شهري',
-  Quarterly: 'ربع سنوي',
-};
-
-const FREQUENCY_OPTIONS: readonly FieldOption[] = Object.keys(FREQUENCY_LABELS).map((value) => ({
-  value,
-  label: FREQUENCY_LABELS[value],
-}));
+const FREQUENCY_OPTIONS: readonly FieldOption[] = enumOptions('needFrequency');
 
 interface InfoFormModel {
   fullNameAr: string;
-  fullNameEn: string;
   nationalId: string;
   phone: string;
   socialStatusId: string;
@@ -76,7 +69,7 @@ const EMPTY_NEED_FORM: NeedFormModel = { productId: '', requiredQuantity: null, 
  * see `NeedSummary`'s own doc comment for why that data isn't available from this module. */
 @Component({
   selector: 'app-beneficiary-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, BeneficiarySponsorships],
   templateUrl: './beneficiary-drawer.html',
   styleUrl: './beneficiary-drawer.scss',
 })
@@ -99,7 +92,8 @@ export class BeneficiaryDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly tabs = TABS;
+  protected readonly canSeeSponsorships = computed(() => this.permissions.has(FinancePermissions.Sponsorships.View));
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canSeeSponsorships() ? [...TABS, SPONSORSHIPS_TAB] : TABS));
   protected readonly activeTabId = signal('info');
 
   /** M9 F5/R7 (B1.2-2): the role-safe lookups — see `BeneficiariesListPage`'s identical comment. */
@@ -122,10 +116,10 @@ export class BeneficiaryDrawer {
     return this.caseTypes.value()?.find((c) => c.id === id)?.nameAr ?? '—';
   }
   protected frequencyLabel(frequency: string): string {
-    return FREQUENCY_LABELS[frequency] ?? frequency;
+    return enumLabel('needFrequency', frequency);
   }
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
   }
 
   protected productOptions = computed<readonly FieldOption[]>(() =>
@@ -143,7 +137,6 @@ export class BeneficiaryDrawer {
   protected readonly editingInfo = signal(false);
   protected readonly infoForm = signal<InfoFormModel>({
     fullNameAr: '',
-    fullNameEn: '',
     nationalId: '',
     phone: '',
     socialStatusId: '',
@@ -157,12 +150,15 @@ export class BeneficiaryDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedFullNameEn: string | null = null;
+
   protected startEditInfo(): void {
     const d = this.beneficiary();
     if (!d) return;
+    this.loadedFullNameEn = d.fullNameEn ?? null;
     this.infoForm.set({
       fullNameAr: d.fullNameAr,
-      fullNameEn: d.fullNameEn ?? '',
       nationalId: d.nationalId ?? '',
       phone: d.phone ?? '',
       socialStatusId: d.socialStatusId,
@@ -190,7 +186,7 @@ export class BeneficiaryDrawer {
     }
     const request: UpdateBeneficiaryRequest = {
       fullNameAr: f.fullNameAr.trim(),
-      fullNameEn: f.fullNameEn.trim() || null,
+      fullNameEn: this.loadedFullNameEn,
       nationalId: f.nationalId.trim() || null,
       phone: f.phone.trim() || null,
       socialStatusId: f.socialStatusId,
@@ -243,6 +239,11 @@ export class BeneficiaryDrawer {
   });
 
   // ─── distributions tab (M3) ───────────────────────────────────────────────────────────────
+  /** W2 (DS-W W5): the history's «المصدر» — the supplier's name or the source's Arabic label. */
+  protected sourceOf(row: DistributionSummary): string {
+    if (row.source === 'Supplier' && row.sourceSupplierId) return this.referenceStore.suppliers().get(row.sourceSupplierId)?.nameAr ?? '—';
+    return row.source === 'Association' ? 'مخزون الجمعية' : 'أي مصدر';
+  }
   protected readonly distributionsHistory = signal<readonly DistributionSummary[] | null>(null);
   protected readonly loadingDistributions = signal(false);
 

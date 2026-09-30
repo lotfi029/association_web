@@ -1,23 +1,27 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { SuppliersPermissions } from '@core/permissions/permissions';
+import { FinancePermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { SupplierProductsApiService } from '@data/suppliers/supplier-products-api.service';
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import type { SupplierProductItem, SupplierSummary, SupplierType, UpdateSupplierRequest } from '@data/suppliers/models/supplier.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { SupplierSponsorships } from './supplier-sponsorships';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
   { id: 'cat', label: 'أصناف الكتالوج' },
 ];
+/** W10: «الكفالات» (+ «إعدادات الكافل») — a donor only, and only with `Finance.Sponsorships.View`. */
+const SPONSORSHIPS_TAB: DrawerTab = { id: 'spn', label: 'الكفالات' };
 
 const SUPPLIER_TYPE_INFO: Record<SupplierType, { readonly variant: PillVariant; readonly label: string }> = {
   Vendor: { variant: 'accent', label: 'مورد' },
@@ -34,7 +38,6 @@ const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = (Object.keys(SUPPLIER_TYPE
 
 interface InfoFormModel {
   nameAr: string;
-  nameEn: string;
   supplierType: SupplierType;
   phone: string;
   email: string;
@@ -49,7 +52,7 @@ interface InfoFormModel {
  * duplicate-fetch-staleness lesson) rather than a second fetch here. */
 @Component({
   selector: 'app-supplier-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, SupplierSponsorships],
   templateUrl: './supplier-drawer.html',
   styleUrl: './supplier-drawer.scss',
 })
@@ -68,11 +71,14 @@ export class SupplierDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly tabs = TABS;
+  protected readonly canSeeSponsorships = computed(
+    () => this.permissions.has(FinancePermissions.Sponsorships.View) && !!this.supplier() && this.supplier()?.supplierType !== 'Vendor',
+  );
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canSeeSponsorships() ? [...TABS, SPONSORSHIPS_TAB] : TABS));
   protected readonly activeTabId = signal('info');
 
   protected supplierTypeLabel(type: string): string {
-    return SUPPLIER_TYPE_INFO[type as SupplierType]?.label ?? type;
+    return SUPPLIER_TYPE_INFO[type as SupplierType]?.label ?? enumLabel('supplierType', type);
   }
 
   protected supplierTypeVariant(type: string): PillVariant {
@@ -83,7 +89,6 @@ export class SupplierDrawer {
   protected readonly editingInfo = signal(false);
   protected readonly infoForm = signal<InfoFormModel>({
     nameAr: '',
-    nameEn: '',
     supplierType: 'Vendor',
     phone: '',
     email: '',
@@ -96,12 +101,15 @@ export class SupplierDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedNameEn: string | null = null;
+
   protected startEditInfo(): void {
     const d = this.supplier();
     if (!d) return;
+    this.loadedNameEn = d.nameEn ?? null;
     this.infoForm.set({
       nameAr: d.nameAr,
-      nameEn: d.nameEn ?? '',
       supplierType: d.supplierType as SupplierType,
       phone: d.phone ?? '',
       email: d.email ?? '',
@@ -128,7 +136,7 @@ export class SupplierDrawer {
     }
     const request: UpdateSupplierRequest = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: this.loadedNameEn,
       supplierType: f.supplierType,
       phone: f.phone.trim() || null,
       email: f.email.trim() || null,
@@ -174,7 +182,7 @@ export class SupplierDrawer {
   });
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
   }
 
   protected readonly unlinkingId = signal<string | null>(null);

@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -8,6 +8,12 @@ import { drawerParam } from '@core/router/drawer-param';
 import { formatDateOnly } from '@core/date/date';
 import { ProductionOrdersApiService } from '@data/kitchen/production-orders-api.service';
 import type { CreateProductionOrderCommand, ProductionOrderSummary } from '@data/kitchen/models/production-order.model';
+import type { MaterialRequestSummary } from '@data/kitchen/models/material-request.model';
+import type { ProductionPlanDetail } from '@data/kitchen/models/production-plan.model';
+import { KitchenPlanIndex } from '@data/kitchen/kitchen-plan-index';
+import { AmsMetric } from '@ui/metric/metric';
+import { ReleaseDrawer } from '../release/release-drawer';
+import { MealRequestDrawer } from '../request/meal-request-drawer';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
@@ -19,15 +25,22 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { ProductionDrawer } from '../drawer/production-drawer';
+import { wholeNumberError } from '@util/quantity';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
-  { key: 'kitchen', label: 'المطبخ' },
   { key: 'meal', label: 'الوجبة' },
-  { key: 'servings', label: 'الحصص' },
+  { key: 'servings', label: 'الحصص المطلوبة', numeric: true },
+  { key: 'plan', label: 'الخطة' },
+  { key: 'request', label: 'طلب المواد' },
+  { key: 'purchase', label: 'أمر الشراء' },
+  { key: 'sponsor', label: 'الراعي' },
   { key: 'productionDate', label: 'تاريخ الإنتاج' },
   { key: 'status', label: 'الحالة' },
 ];
+
+/** W3 (KW-W W2): the status filter (prototype v3.5 order). */
+const STATUS_FILTER = ['', 'AwaitingMaterials', 'Ready', 'MaterialsRejected', 'Draft', 'Produced', 'Cancelled'] as const;
 
 interface CreateFormModel {
   kitchenId: string;
@@ -35,13 +48,18 @@ interface CreateFormModel {
   servings: number | null;
 }
 
-/** M7 — `/kitchen/production` (K7). Draft order (lines auto-generated from the meal's own active
- * recipe), then Produce (consumes ingredients FEFO, creates a `MealBatch`) or Cancel — Cancelled is
- * reachable only from Draft; once Produced, never cancelled or reversed. No create-time date (R3) —
- * `productionDate` is set only at Produce. */
+/** M7 — `/kitchen/production` (K7). W3 (KW-W W2, prototype v3.5 `kpo`): «من خطة إنتاج» (`Kitchen.Plans.Approve`,
+ * the release drawer) and «أمر يدوي» (`Production.Create`); three metrics (بانتظار المواد / جاهز للإنتاج / المواد
+ * مرفوضة); columns number, meal, servings, **plan** (from `KitchenPlanIndex` — a summary carries no plan), **material
+ * request + its status** (`/api/material-requests?kitchenId`), production date, status; a status filter; the kitchen
+ * from the header scope. The cost column of the prototype is left to the drawer (a summary carries no cost; one
+ * detail read per row would be an N+1 the list doesn't need). */
+import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
+import { SeasonBanner } from '../../shared/season-banner';
+
 @Component({
   selector: 'app-production-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, ProductionDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsTable, MealRequestDrawer, ProductionDrawer, ReleaseDrawer],
   templateUrl: './production-list.html',
   styleUrl: './production-list.scss',
 })
@@ -50,6 +68,8 @@ export class ProductionListPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** W6 (SE-W): create buttons only while the kitchen is active and has an Active season. */
+  protected readonly gate = inject(KitchenWriteGate);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);
@@ -58,11 +78,69 @@ export class ProductionListPage {
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatDateOnly = formatDateOnly;
 
+  protected readonly statusFilter = signal('');
+  protected readonly statusOptions: readonly FieldOption[] = STATUS_FILTER.map((s) => ({
+    value: s,
+    label: s ? docStatusPill(s).label : 'كل الحالات',
+  }));
+
+  /** Every order in scope (the metrics count from it); the table shows the filtered rows. */
   protected readonly orders = httpResource<readonly ProductionOrderSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return kitchenId ? `/api/production-orders?kitchenId=${kitchenId}` : '/api/production-orders';
   });
-  protected readonly items = computed(() => this.orders.value() ?? []);
+  protected readonly allOrders = computed(() => this.orders.value() ?? []);
+  protected readonly items = computed(() => {
+    const status = this.statusFilter();
+    return status ? this.allOrders().filter((o) => o.status === status) : this.allOrders();
+  });
+  protected readonly metrics = computed(() => {
+    const rows = this.allOrders();
+    return {
+      awaiting: rows.filter((o) => o.status === 'AwaitingMaterials').length,
+      ready: rows.filter((o) => o.status === 'Ready' || o.status === 'Draft').length,
+      rejected: rows.filter((o) => o.status === 'MaterialsRejected').length,
+      purchase: rows.filter((o) => o.status === 'AwaitingPurchase').length,
+    };
+  });
+
+  // ─── W3: plan + request columns ────────────────────────────────────────────────────────────
+  private readonly planIndex = inject(KitchenPlanIndex);
+  private readonly plans = signal<readonly ProductionPlanDetail[]>([]);
+  protected readonly planOfOrder = computed(() => KitchenPlanIndex.planOfOrder(this.plans()));
+  protected readonly requests = httpResource<readonly MaterialRequestSummary[]>(() => {
+    if (!this.permissions.has(KitchenPermissions.MaterialRequests.View)) return undefined;
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    return kitchenId ? `/api/material-requests?kitchenId=${kitchenId}` : '/api/material-requests';
+  });
+  private readonly requestStatus = computed(() => new Map((this.requests.value() ?? []).map((r) => [r.id, r.status])));
+
+  /** The open drawer's order's plan ({ id, number }). */
+  protected readonly openPlan = computed(() => {
+    const id = this.drawer.id();
+    const plan = id ? this.planOfOrder().get(id) : undefined;
+    return plan ? { id: plan.id, number: plan.number } : null;
+  });
+
+  // ─── W3 (KW-W W3): «من خطة إنتاج» ───────────────────────────────────────────────────────────
+  protected readonly releaseOpen = signal(false);
+  /** W5 (KS-W2 W7): «طلب إنتاج وجبة». */
+  protected readonly mealRequestOpen = signal(false);
+
+  constructor() {
+    effect(() => {
+      const kitchenId = this.scopeStore.selectedKitchenId();
+      this.orders.value(); // reload the plan index with the orders (a release adds lines' orders)
+      if (this.permissions.has(KitchenPermissions.Plans.View)) {
+        void this.planIndex.load(kitchenId).then((plans) => this.plans.set(plans), () => this.plans.set([]));
+      }
+    });
+  }
+
+  protected onReleased(): void {
+    this.orders.reload();
+    this.requests.reload();
+  }
 
   /** M9 F2/R2: the caller's own operable kitchens only — see `AdjustmentsListPage`'s identical
    * comment (Inventory side). */
@@ -81,8 +159,16 @@ export class ProductionListPage {
     switch (key) {
       case 'number':
         return row.number;
-      case 'kitchen':
-        return this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—';
+      case 'plan':
+        return this.planOfOrder().get(row.id)?.number ?? 'يدوي';
+      case 'request':
+        return row.materialRequestNumber
+          ? `${row.materialRequestNumber} · ${docStatusPill(this.requestStatus().get(row.materialRequestId ?? '') ?? '').label}`
+          : '—';
+      case 'purchase':
+        return row.purchaseOrderNumber ?? '—';
+      case 'sponsor':
+        return row.sponsorNameAr ?? '—';
       case 'meal':
         return this.referenceStore.meals().get(row.mealId)?.nameAr ?? '—';
       case 'servings':
@@ -118,6 +204,11 @@ export class ProductionListPage {
     const kitchenId = f.kitchenId || this.kitchenOptions()[0]?.value;
     if (!kitchenId || !f.mealId || !f.servings) {
       this.createError.set('المطبخ والوجبة وعدد الحصص حقول مطلوبة.');
+      return;
+    }
+    const servingsError = wholeNumberError(f.servings, { label: 'عدد الحصص' }); // W1 (M9.5 G5)
+    if (servingsError) {
+      this.createError.set(servingsError);
       return;
     }
     const command: CreateProductionOrderCommand = { kitchenId, mealId: f.mealId, servings: f.servings };

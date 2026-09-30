@@ -15,8 +15,8 @@
 @if (showCreateForm()) {
   <ams-card heading="دور جديد">
     <div class="formgrid">
-      <ams-field label="الاسم (بالإنجليزية، معرّف فريد)" [value]="createForm().name" (valueChange)="updateCreateField('name', $any($event))" />
-      <ams-field label="الاسم بالعربية (اختياري)" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+      <ams-field label="رمز الدور (معرّف فريد)" [value]="createForm().name" (valueChange)="updateCreateField('name', $any($event))" />
+      <ams-field label="اسم الدور (اختياري)" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
       <ams-field label="الوصف (اختياري)" [value]="createForm().description" (valueChange)="updateCreateField('description', $any($event))" />
     </div>
     @if (createError(); as msg) {

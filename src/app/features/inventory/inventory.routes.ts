@@ -96,4 +96,5 @@ export const INVENTORY_ROUTES: Routes = [
     canMatch: [permissionGuard(SettingsPermissions.View)],
     loadComponent: () => import('./settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
   },
+  // «مخازن المطابخ» (kitchen-stores overview, W4; purchase orders, W5) are shared features mounted from app.routes.ts.
 ];

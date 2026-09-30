@@ -19,9 +19,20 @@
   margin: 0 var(--s5) var(--s4);
 }
 
-.toolbar-check {
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s4);
   padding: var(--s3) var(--s5) 0;
-  margin-bottom: 0;
+
+  ams-field {
+    min-width: 200px;
+  }
+}
+
+.toolbar-check {
+  margin: 0 0 var(--s2);
 }
 
 .loading {

@@ -10,6 +10,7 @@ import type {
   UnitOfMeasureSummary,
   WarehouseSummary,
 } from '../models/master-data.model';
+import type { ReferenceBatchPage } from '../models/reference.model';
 
 /**
  * M0. The already-live "whole list" endpoints `reference-store.ts` reads when the caller holds
@@ -24,6 +25,14 @@ export class MasterDataApiService {
   private readonly http = inject(HttpClient);
 
   /** `Inventory.Products.View`. */
+  /** W1 (M9.5 G7). `Inventory.Batches.View` or `Kitchen.Store.View`. One page (≤ 200) of the batches that moved through
+   * `warehouseId` (every warehouse in scope when omitted). No product/ids filter exists — the caller pages through. */
+  batchesPage(warehouseId: string | null, page: number, pageSize = 200) {
+    const params: Record<string, string | number> = { page, pageSize };
+    if (warehouseId) params['warehouseId'] = warehouseId;
+    return this.http.get<ReferenceBatchPage>('/api/inventory/batches', { params });
+  }
+
   products(includeInactive = false) {
     return this.http.get<readonly ProductSummary[]>('/api/inventory/products', { params: { includeInactive } });
   }

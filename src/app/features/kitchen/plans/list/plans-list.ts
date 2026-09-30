@@ -36,9 +36,12 @@ interface CreateFormModel {
 /** M7 — `/kitchen/plans` (K9). Draft, then Approve, then a manual Close. Approved-only: generate a
  * shortage request against current shortfall, or generate Draft production orders for lines that
  * don't have a live one yet. */
+import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
+import { SeasonBanner } from '../../shared/season-banner';
+
 @Component({
   selector: 'app-plans-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, PlanDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, PlanDrawer],
   templateUrl: './plans-list.html',
   styleUrl: './plans-list.scss',
 })
@@ -47,6 +50,8 @@ export class PlansListPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** W6 (SE-W): create buttons only while the kitchen is active and has an Active season. */
+  protected readonly gate = inject(KitchenWriteGate);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);

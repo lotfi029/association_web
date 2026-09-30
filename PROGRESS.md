@@ -1922,7 +1922,7 @@ this screen, deferred to M8.
 |---|---|---|
 | `GET/POST/PUT /api/suppliers`, `PUT .../active` | ✅ except `.../active` | Create + edit tested; deactivate not independently re-clicked (same `setActive` pattern proven repeatedly in M1) |
 | `GET /api/suppliers/{id}/products` | ✅ | List row catalogue-count + drawer catalogue tab |
-| `GET /api/supplier-products/by-product/{id}`, `POST`, `DELETE`, `PUT .../preferred` | ⚠️ **correction (M9.4, F28)**: was claimed ✅ here — wrong. `POST`/`DELETE`/`PUT .../preferred` are exercised from the *supplier's own* catalogue tab (`GET /api/suppliers/{id}/products`), not from a by-product view; no client screen calls `GET .../by-product/{id}` at all, and no product-picker/link-from-product-side UI exists. This is the catalogue half of F22 (M9.3: "the M2-scope work never actually built despite the old route-coverage table claiming ✅") — still not built as of M9.4. |
+| `GET /api/supplier-products/by-product/{id}`, `POST`, `DELETE`, `PUT .../preferred` | ⚠️ **correction (M9.4, F28)**: was claimed ✅ here — wrong. `POST`/`DELETE`/`PUT .../preferred` are exercised from the *supplier's own* catalogue tab (`GET /api/suppliers/{id}/products`), not from a by-product view; no client screen calls `GET .../by-product/{id}` at all, and no product-picker/link-from-product-side UI exists. This is the catalogue half of F22 (M9.3: "the M2-scope work never actually built despite the old route-coverage table claiming ✅") — still not built as of M9.4. **✅ W1 (M9.5 G11):** `/suppliers/catalogue` product picker → `GET by-product` 200; link `POST` 201 / 409 `SupplierProduct.AlreadyLinked`; `PUT .../preferred` 204; `DELETE` (soft deactivate) 204 after an inline confirmation; the list reloads after each write. Live as InventoryManager with KPROOF-P01 / KPROOF-DON-A / KPROOF-VEN-B (see `## W1`). |
 | `GET/POST/PUT /api/beneficiaries`, `PUT .../active` | ✅ | Create, edit, deactivate, reactivate all live-tested |
 | `GET /api/beneficiaries/{id}/needs`, `GET/POST/PUT /api/needs`, pause/resume/complete/cancel | ✅ except `complete` | Create/pause/resume/cancel live-tested; `complete` not independently re-clicked (identical no-body-PUT pattern to pause/resume) |
 | `GET/POST/PUT /api/social-statuses`, `/api/case-types` | ✅ social-statuses, case-types not re-tested | Same shared component/pattern for both; only social-statuses' create was live-clicked |
@@ -3451,3 +3451,753 @@ blocked by the auto-mode classifier's "Modify Shared Resources" denial.
 
 `M9.4: per-role walkthrough, M0.1 exit proofs, PROGRESS honesty pass (F26-F28)` on top of the M9.3
 commit. Not pushed.
+
+## W0 — baseline and shared foundations (web chain, cloud run)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` §3 W0, with the cloud overrides of the run prompt and the plan review's notes N1–N6.
+Mode **CLOUD** (Linux container, Docker Postgres 17.11, .NET SDK 10.0.401, Node 24.21.0 LTS, Playwright 1.56.1 +
+the preinstalled Chromium 1194). **Branch actually used: `web-chain`** (created from `master` @ `ef4ba7f`, pushed;
+the proxy accepted it, so the session's designated `claude/…` branch was not needed — `WEB_CHAIN_BRANCH=web-chain`
+in `scripts/cloud-setup-web.sh`).
+
+### Bring-up
+
+| Step | Result |
+|---|---|
+| API clone | `lotfi029/association_api` → `../accosiation_api`, target `AMS_API_TARGET_BRANCH` = `master` @ **`1206103`** (Merge PR #11 `finance-fix1`). PROGRESS has `## KITCHEN FIX-6` ✅, `## FINANCE F9` ✅, `## FINANCE FIX-1` ✅ (present) |
+| `cloud-setup.sh` | SDK 10.0.401 installed, Postgres via docker compose (17.11), build `-warnaserror` clean, 7 migration sets, API healthy on :5280 |
+| `cloud-seed-users.sh` | 11 `kproof.<role>` users (EMP_0001–EMP_0011) |
+| `cloud-kproof-data.sh` | `KPROOF-MAIN`, the KPROOF kitchen, `KPROOF-DON-A` / `KPROOF-VEN-B`, 2 categories, 3 units, `KPROOF-P01..P06`, meal Koshari + 4 ingredients, keeper/staff scopes |
+| `cloud-verify.sh` | **ALL CLOUD-0A CHECKS PASSED**: 11 logins 200; catalog **184**; Admin 184, FinanceManager 23, Accountant 17, KitchenManager 45, Cook 25, InventoryManager 78, Storekeeper 39, HR 27 (+ Manager 7, Employee 3); `kit` **31**, `inv` 28, `fin` 15; fresh-DB bring-up 184 |
+| N1 kitchen accountant | `e2e/cloud/scope-kitchen-accountant.mjs`: deny `Finance.Funds.AllFunds` (checked through `GET /api/employees/{id}/permissions/map`, `overrideState == "Denied"`) + the Kitchen fund's `/access` (only if missing). Then a fresh login: `kproof.kitchenaccountant GET /api/finance/funds -> 1 fund(s): KIT (Kitchen)`. Second run: `exists … exists …` (idempotent) |
+| Web | `npm ci`; `ng serve` on :4200 with `proxy.conf.json` (proxy check: `/api/permissions/catalog` → 401 unauthenticated) |
+| Login helper | `node e2e/cloud/login.mjs`: 9 logins, 0 failures; one 429 waited out through `Retry-After` (61 s) |
+
+### Coverage
+
+| Plan item | Result |
+|---|---|
+| W0.1 preconditions | done (above) |
+| W0.2 branch | `web-chain` from `master`; the plan and prototype v3.5 were already in `docs/` / `design/` on `master` |
+| W0.3 contract inventory | `scripts/contract-inventory.mjs` → `docs/WEB-CHAIN-CONTRACTS.md`: routes from the live OpenAPI document, permission + contract file from the endpoint source (receiver → `MapGroup` prefix), web usage from the `/api/...` literals. **405 routes, 76 Finance** (the plan's regex count of 60 reconciled: the OpenAPI document is authoritative). Used 284, to build 117 (**41 non-Finance + 76 Finance**; the 42nd of §1.1, `GET /api/suppliers/lookup`, is now used — W0), not for the web 4, to review 0. Per session: W1 1, W2 2, W3 2, W4 3, W5 14, W6 17, W7 2, W8 24, W9 16, W10 15, W11 21 |
+| W0.4 permissions | `core/permissions/permissions.ts`: + `Inventory.PurchaseOrders.*`, `Kitchen.Store.*`, `Kitchen.Seasons.*`, `Kitchen.Costing.*`, and `FinancePermissions` (23), read from the API `*Permissions.cs`. Web mirror = **184** = the live catalog (diff: 0 missing, 0 extra) |
+| W0.5 navigation | `layout/nav.config.ts` = prototype v3.5 `MODS`: + `hrkstaff`, `ikstore`, `ipos`, `kstaff`, `kseasons`, `kstore`, `kpos` (7) and module `fin` (10 items); `kstock` label «مواد في المطبخ»; `kpo` badge `readyPo`. Every new item has a real route: placeholder pages (`ui/route-shell-page`) under `/kitchen-staff`, `/inventory/{kitchen-stores,purchase-orders}`, `/kitchen/{staff,seasons,store,purchase-orders}` and the new `features/finance/finance.routes.ts` (10 routes). Icons `wallet`, `repeat`, `scale`, `check`, `alert`, `info`, `printer` added |
+| W0.6 R1 | `ReferenceStore.suppliers()` = the whole list for `Suppliers.View` holders, else a `BatchIdCache` over `GET /api/suppliers/lookup?ids=` (chunked ≤ 200, `activeOnly=false`); `resolveSuppliers()`, `canLookupSuppliers`, `searchSuppliers()`; `useResolvedNames(…, 'supplier' \| 'employee')`. `ui/supplier-lookup-picker` (search, `type`, `activeOnly`) |
+| W0.7 helpers | `core/http/download.ts` (blob + `Content-Disposition`, RFC 6266 `filename*` first), `styles/_print.scss` + `ui/print-page` (A4, association header, signature lines), `core/errors` `hasCode()` / `errorCode()`, `util/enum-labels.ts` (registry; first entries: the permission matrix's module/entity captions, now Arabic) |
+| W0.8 proof | below |
+| N6 test hooks | `data-mod-id` / `data-nav-id` on the sidebar only; README «Testing hooks» |
+
+### Proof — `e2e/cloud/w0.mjs` (225 steps, **0 failures**)
+
+Each role logged in through the real `/login`; the nav was read module by module through the test hooks and
+compared with prototype v3.5's `MODS` filtered by the role's own token permissions (minus HR `dash`); then **every**
+nav route was opened, recording the `/api/` statuses and the visible-GUID check.
+
+| Role | Permissions | Landing | Modules | Nav items = prototype | Routes opened | 403 | GUIDs |
+|---|---|---|---|---|---|---|---|
+| Admin | 184 | `/employees` | 6 | 60 ✅ | 60 | 0 | 0 |
+| HR | 27 | `/employees` | 1 | 4 ✅ | 4 | 0 | 0 |
+| InventoryManager | 78 | `/inventory/dashboard` | 4 | 26 ✅ | 26 | 0 | 0 |
+| Storekeeper | 39 | `/inventory/receipts` | 4 | 21 ✅ | 21 | 0 | 0 |
+| KitchenManager | 45 | `/kitchen/dashboard` | 1 | 18 ✅ | 18 | 0 | 0 |
+| Cook | 25 | `/kitchen/dashboard` | 1 | 18 ✅ | 18 | 0 | 0 |
+| Accountant | 17 | `/finance/dashboard` | 1 | 8 ✅ | 8 | 0 | 0 |
+| Kitchen-only accountant | 16 (AllFunds denied) | `/finance/dashboard` | 1 | 8 ✅ | 8 | 0 | 0 |
+| FinanceManager | 23 | `/finance/dashboard` | 1 | 9 ✅ | 9 | 0 | 0 |
+
+Before W0 the three finance roles landed on `/not-authorized` (login smoke above). Also:
+- Admin `/permissions`, an employee picked: **184** matrix rows; module headings «الحسابات / الموارد البشرية / الهوية والدخول / المخزون / المطبخ / الإعدادات» (Arabic).
+- R1: KitchenManager `GET /api/suppliers` → **403** (the call the web must not make); `GET /api/suppliers/lookup?ids=…` → 200 «KPROOF-DON-A, KPROOF-VEN-B»; FinanceManager the same lookup → 200.
+- **Live-caught bug fixed:** InventoryManager opening «التقارير» got **403 on `GET /api/case-types`** (`Settings.View`-gated). `features/inventory/reports/reports-page.ts` now reads the role-safe `/api/beneficiaries/lookups/case-types` (`Inventory.Beneficiaries.View`) and only when the caller holds it. Re-run: 0 × 403.
+
+### Gates
+
+- `ng lint`: All files pass linting. (`lintFilePatterns` is `src/**` only, so `e2e/` and `scripts/` are outside it.)
+- `ng build --configuration production`: clean.
+- `ng test --watch=false`: 4 files, **11 tests** passed (new: `core/http/download.spec.ts`, `core/errors/api-error.spec.ts`, `util/enum-labels.spec.ts`).
+- Responsive sweep (N5, 390/768/1440, `scrollWidth <= innerWidth` + table/drawer visible): `/employees`, `/leaves`, `/roles`, `/finance/dashboard`, the role drawer — all ✅; the 390 screenshots were looked at.
+- HR regression: `/employees`, `/leaves`, `/roles` as Admin — 200s, no 403, tables render.
+- Secret gate (`scripts/secret-grep.sh`, staged diff + untracked files): 0 / 0.
+
+### Decisions taken
+
+- **`AMS_API_REPO` points to another project** (`lotfi029/african_api`; checked by comparison, never printed). This session attached and used `lotfi029/association_api`, the plan's API. `cloud-setup-web.sh` reads `AMS_API_REPO` and fails clearly unless it names `association_api` (N3); the owner is fixing the value.
+- **Node 24 LTS** in `$HOME/.node`: Angular CLI 22 refuses the image's Node 22.22.2 (needs ≥ 22.22.3). The setup script installs it when needed.
+- **Playwright in its own `e2e/cloud/package.json`** (pinned 1.56.1 = the preinstalled Chromium 1194), so the app's `package.json` is unchanged.
+- **The inventory reads routes from OpenAPI**, not a regex over the endpoint files; permission/contract come from the source. `GET /api/me`, `GET /api/employees/me` and the lookups' `GET {id}` are «not for the web» (reasons in the file).
+- **HR `dash` stays out of the nav** (M0.1-7: still no HR dashboard route); the nav proof excludes it explicitly.
+- **`SupplierLookupPicker` is presentational** (`ui/` may not import `data/`): the caller passes `ReferenceStore.searchSuppliers` as `search`.
+- **`util/enum-labels.ts` starts with the permission matrix captions**; older screens keep their local label maps until a session touches them.
+- The role drawer's title shows the role's Latin `name` («Accountant»): recorded for W4's Arabic-only sweep (KS-W1 W1), not fixed here.
+
+### Deferred to local
+
+- Nothing for W0.
+
+## W1 — M9.5 as written (G1–G13), web chain
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W1 = `docs/M9.5-PLAN.md` §2 G1–G13. Mode CLOUD. API: `web-gaps` @ `d2d7fa0`
+(= `master` @ `1206103` + WA). M9.5's G14–G16 (the M9.5c proof-upload/smoke/status rows) are not W1's scope — W12's
+walkthrough and the W2 distribution proofs cover their intent.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **G1** allocations | `MealDistributionsApiService.allocations()` + `MealDistributionAllocationItem`; the kitchen distribution drawer shows «التخصيص من الدفعات (الأقرب انتهاءً أولًا)» on a Confirmed distribution: line (meal, beneficiary) → batch «دفعة n — إنتاج … — صالحة حتى …» (dates through the new `data/reference/meal-batch-cache.ts`, `GET /api/meal-batches/{id}` once per id, needs `Kitchen.Stock.View`; else «دفعة n», never an id) → quantity. M7's static "not available" text deleted |
+| **G2** badges | `NavBadgeService.reset()` (sign-out, login, change-password re-login); `count(key)` = null without the source's permission; **one** `core/nav/badge-invalidation.interceptor.ts` instead of ~20 `invalidate()` calls: every successful write under a route invalidates its keys (`dRcv` receipts, `dDst`, `dTrf`, `dAdj`, `openReq` issues/requests/material-requests, `pendKrr` kitchen-return receipts/material returns, `pendDel` deliveries/issues, `draftKmd` + `expMeals` meal distributions, `expMeals` waste/production, `readyPo` production/plans/POs, `openPo`, `leave`, and the Finance keys for W9–W11) |
+| **G3** | receipt + inventory distribution drawers: header-edit warehouses = the caller's operable scope items (the list pages' own filter) |
+| **G4** | «صرف من هذا الطلب» navigates with `fromRequestId`, `kitchenId`, `requestNumber`; the issue page opens its form by itself and locks the kitchen synchronously; a bare id falls back to the list fetch with Save disabled; all three params cleared once read |
+| **G5** | `util/quantity.ts` (`quantityRules`, `quantityError`, `wholeNumberError`, + spec). Product quantities (step 0.001 or 1 by the unit's `AllowsFractions`, fraction on a whole unit refused before the request): receipt line, inventory distribution line, transfer line, **transfer receive**, adjustment counted (0 allowed), return line, kitchen-issue line, **kitchen-return-receipt receive**, **delivery receive**, kitchen material return line, write-off line, meal ingredient add **and edit**, production-order actual qty, product minimum stock (0 allowed). Receipt unit value: step 0.01. Integer-only: meal yield + shelf life (create and edit), production servings, planned servings, meal-distribution qty, waste, product shelf life (optional). The three receive tables read `valueAsNumber` — a cleared cell is now `null` and refused, never `NaN`; the minimum-stock input no longer turns a cleared value into `0` |
+| **G6** | `ams-field` select: a disabled «— اختر —» while nothing is chosen, a selectable «بدون» for `[optional]="true"`, and the only option auto-picked (model, not only the view). Callers that already supply a `''` option keep theirs |
+| **G7** | kitchen-requests page paged (50, prev/next); `ReferenceStore.batchesOf()` / `batchLabel()` page through `/api/inventory/batches` 200 at a time (the API has no `ids`/product filter) — stock list and adjustment batch picker use it; stock `rowId` = warehouse:product:batch. The inventory distribution drawer has no batch picker until W2 (DS source overrides use `available-stock`, which filters by product and warehouse) |
+| **G8** | kitchen-issue override options = every page of `/api/inventory/stock?warehouseId` (no product filter exists) with quantity > 0, labelled «الدفعة — متاح n — ينتهي …»; the batch column no longer falls back to the raw id |
+| **G9** | plan drawer: outputs load lazily (only on «المخرجات» / «الاحتياج»), once per plan id, results for another plan dropped, inline error; inactive-meal lines flagged «وجبة غير نشطة» and «إنشاء أوامر الإنتاج» asks first; Draft plan date edit (`PUT /api/production-plans/{id}`, `Plans.Update`) |
+| **G10** | waste allowed on an expired batch (the API has no expiry rule) with the reason defaulting to «منتهي الصلاحية»; ingredient quantity edit; kitchen drawer «غير موجود» for an unknown `?open` id; the meal batch's cost row hidden when `unitCost` is null (Cook) and relabelled «التكلفة المسجلة للحصة» |
+| **G11** | supplier catalogue page (done by a sub-agent, reviewed): product picker → `GET /api/supplier-products/by-product/{id}`; link (`POST`, `Inventory.SupplierProducts.Link`), set preferred, unlink after an inline confirmation (a server-side soft deactivate); the M2 overview kept; route-coverage row updated (M2 table) |
+| **G12** | every drawer's spinner: `isLoading() && !hasValue()` (24 conditions) |
+| **G13** | `expMeals` = the dashboard's **`expiredMealsNotWrittenOff`** (`RemainingQty > 0 && UseByUtc <= now`, the expiry job's own candidate query) — the prototype's `rem > 0 && mbExpired`. M9 read `mealsExpiringSoon` (use-by within 2 h), the wrong meaning. One dashboard read, no whole-list cost |
+
+Also fixed while proving: the kitchen-requests page overflowed at 390 px (417 px) — rows now wrap; the meals list label «(Yield)» (Latin) → «عدد الحصص في الدفعة».
+
+### Proof — `e2e/cloud/w1.mjs` (39 steps, **0 failures**)
+
+Chain data (fixture `MUN1DO9K`, through the API): production orders **KPO_000082** (7) and **KPO_000083** (10) produced;
+meal distribution **KMD_000008** (Bulk, 3 lines × 5); Draft receipt **RCV_000103**; material request **KMR_000072**;
+plan **KPL_000045**; kitchen issue **KIS_000055**.
+
+- **G1 Cook:** confirmed KMD_000008 in the drawer → 4 allocation rows «دفعة 1 … 5 | دفعة 1 … 2 | دفعة 2 … 3 | دفعة 2 … 5», each «إنتاج 29/09/2026 21:55 — صالحة حتى 01/10/2026 21:55».
+- **G2:** Admin (dRcv 8) → sign out → Storekeeper in the same tab: first paint showed no Admin count, then dRcv 3 = its own drafts; confirming RCV_000103 in the drawer → **dRcv 3 → 2** without a navigation.
+- **G3 Storekeeper:** header-edit warehouses = exactly its operable `/mine` items.
+- **G5 Storekeeper:** 2.5 of «KPROOF-صنف بالقطعة» → step 1, «وحدة هذا الصنف لا تقبل الكسور — أدخل الكمية عددًا صحيحًا.», 0 POSTs; 2 accepted.
+- **G4 Storekeeper:** from KMR_000072 → kitchen select disabled, 0 request-list fetches on the issue page, «مرتبط بالطلب KMR_000072».
+- **G8 InventoryManager:** KIS_000055 (KPROOF-MAIN → «KPROOF-مطبخ») override options «بدون دفعة — متاح 6».
+- **G9 KitchenManager:** KPL_000045: 0 output calls before «المخرجات», 2 after; plan date → PUT 204, `planDate` 2026-10-02.
+- **G10 KitchenManager:** ingredient 0.2 → 0.25 (PUT 204); `/kitchen/kitchens?open=<unknown>` → «المطبخ غير موجود أو خارج نطاقك.»
+- **G13:** the `kmb` badge = `expiredMealsNotWrittenOff` (0), not `mealsExpiringSoon`.
+- **G11** (sub-agent, InventoryManager, live): link KPROOF-P01 ↔ KPROOF-VEN-B `POST` 201, again → 409 AlreadyLinked; link KPROOF-DON-A 201 (code KPROOF-SKU-02, 18.50), preferred `PUT` 204, unlink VEN-B `DELETE` 204 after the confirmation.
+- Zero 403, zero 5xx, zero visible GUIDs in every step. HR regression `/employees`, `/leaves`, `/roles` as Admin.
+
+### Gates
+
+- `ng lint`: All files pass linting. `ng build --configuration production`: clean. `ng test --watch=false`: 5 files, 14 tests.
+- Responsive sweep (390/768/1440): kitchen distribution drawer, stock list (table), kitchen requests, catalogue, plan drawer — all ✅ after the requests-page fix; 390 screenshots looked at.
+- Contract inventory: 406 routes (77 Finance, + WA's), used 285, to build 117.
+- Secret gate: 0 / 0.
+
+### Decisions taken
+
+- **G2 through one interceptor** (URL → badge keys) rather than per-drawer calls.
+- **G6 centrally in `ams-field`** (placeholder / «بدون» / single option).
+- **G7/G8 page through** batches and stock (200 per page): the API has neither an `ids` nor a product filter on those reads.
+- **G13 uses `expiredMealsNotWrittenOff`** instead of counting `/api/meal-batches` — same meaning, one call.
+- **`MealBatchCache` lives in `data/reference`** so the shell's sign-out reset (layout → data/reference only) clears it.
+- **G8 proved on the seeded kitchen**: the fixture's kitchen has its own store, and its store is managed from the Kitchen module here (the API answered 403 `Warehouse.ManagedFromOtherModule` from Inventory — the rule W4 surfaces as a banner).
+- W1's chain data comes from the API repo's own proof fixture (`e2e/cloud/chain.mjs` → `scripts/kproof/proofs/lib.mjs`), through the API, KPROOF-named.
+
+### Deferred to local
+
+- **G10 waste on an *expired* batch, live:** no meal batch expires during a run (the shortest shelf life is 1 h) and `MealExpiryWriteOffJob` writes expired batches off on its next tick; the change (no client-side expiry block, reason defaulting to Expired) is code-verified only.
+- **G12** (spinner only without a value) is a template condition across 24 drawers; not separately observable in a proof beyond "no blank drawer on reload".
+
+## W2 — DS-W, distribute by supplier/donor source (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W2 = `docs/DIST-BY-SOURCE-PLAN.md` §3 W1–W5 (W6: the prototype is v3.5), with the
+FIX-3 C1/C2 delta. Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W1** models + client | `DistributionSource` (`Any`/`Supplier`/`Association`, names), `source` + `sourceSupplierId` on summary/detail, `source` + `supplierId` on create/update, `DistributionSourceItem`, `AvailableStockRow` — read from `Inventory.Contracts/Distribution/DistributionContracts.cs`, shapes confirmed with one live `GET …/sources`. `DistributionsApiService.sources()` / `availableStock()` |
+| **W2** create form | Beneficiary → Warehouse (operable, **never a kitchen store**: `ScopeItem.isKitchenStore`) → **المصدر** radios «أي مصدر (الأقدم انتهاءً أولاً)» (default) / «مورد / متبرع» / «مخزون الجمعية (بدون مورد)» (only when the sources reply has it); «مورد / متبرع» shows the suppliers of `sources(warehouseId)` as «الاسم — النوع (المتاح: N)»; sources reload with the warehouse and an invalid choice is cleared |
+| **W3** drawer header | «المصدر: …» (supplier name via `ReferenceStore.suppliers`, lookup for a role without `Suppliers.View`) + the «مورد / متبرع» pill; Draft header edit changes warehouse and/or source with «سيُعاد توزيع البنود على دفعات المصدر الجديد.», then reloads; the server 409 shown through `ErrorDisplay`; success toast «حُفظ المصدر — أُعيد تخصيص البنود…» |
+| **W4** add-line | products = `availableStock(...)` summed per product, «المنتج (المتاح من المصدر: N وحدة)», quantity rules (W1 G5) and a client check against the available total; override batches = the same rows «الدفعة — ينتهي … — المتاح n», only with `Inventory.Batches.OverrideAllocation`. Lines table gains «الدفعة» and «مصدر الدفعة» (batch number and its supplier / «مخزون الجمعية», from `ReferenceStore.batchesOf`, which now also reloads a warehouse once for an unknown batch id) |
+| **W5** lists/history | «المصدر» column in the distributions list; «المصدر: …» in the beneficiary drawer's «ما صُرف له» |
+| Delta FIX-3 C1/C2 | server-side (expired batches excluded; a header warehouse change re-checks overrides); the codes with a way out: `OverrideBatchNotFromSource` drops the override and refreshes the rows, `InsufficientStockFromSource` refreshes the rows; `WarehouseIsKitchenStore` can't be reached (kitchen stores are never offered) |
+
+Also: the beneficiary drawer said «يحتاج Inventory.Distributions.View لعرض هذا السجل.» (a Latin permission name on
+screen) → «لا تملك صلاحية عرض سجل الصرف.»; the page intro now uses prototype v3.5's text; the supplier picker and the
+source labels use `util/enum-labels.ts` (`distributionSource`, `supplierType`).
+
+### Proof — `e2e/cloud/w2.mjs` (28 steps, **0 failures**), as the **Storekeeper**
+
+Chain (fixture `MUN1YI37`, API): warehouse «KPROOF-مخزن رئيسي MUN1YI37»; tracked product P received from **KPROOF-DON-A**
+(batch `KPROOF-A-…`, 5, expires in 20 days) and **KPROOF-VEN-B** (batch `KPROOF-B-…`, 5, 60 days); association stock =
+an untracked product counted 0 → 4 by an adjustment; a second warehouse with VEN-B stock only.
+
+1. Create (UI): the radios show «مخزون الجمعية (بدون مورد)»; suppliers «KPROOF-DON-A — جهة مانحة (المتاح: 5) | KPROOF-VEN-B — مورد (المتاح: 5)»; source VEN-B → **DST_000021** saved `Supplier`/VEN-B; header «المصدر KPROOF-VEN-B · مورد / متبرع».
+2. Add-line offered «… (المتاح من المصدر: 5 KPROOF-كيلوجرام)» (B only, not 10); 3 added → batch `KPROOF-B-…` / KPROOF-VEN-B, **although A expires first**.
+3. Header → «مخزون الجمعية» (no P there): the note «سيُعاد توزيع البنود على دفعات المصدر الجديد.», PUT **409** «الكمية المتاحة من هذا المصدر في هذا المخزن غير كافية.», header unchanged.
+4. Header VEN-B → DON-A: PUT 204, the line shows `KPROOF-A-…` / KPROOF-DON-A at once.
+5. Confirm → stock: batch A **5 → 2**, batch B **5** (untouched).
+6. Source «أي مصدر» (**DST_000022**): available 7 (A 2 + B 5); the line takes A's batch (FEFO), as before.
+7. The second warehouse (no unattributed stock): the «مخزون الجمعية» radio is absent.
+8. Override batch A under source B (API — the UI only offers the source's own batches): **409 `Distribution.OverrideBatchNotFromSource`** «الدفعة المختارة ليست من المصدر المحدد للصرف.».
+9. InventoryManager, beneficiary drawer «ما صُرف له»: «DST_000021 2026-09-29 · المصدر: KPROOF-DON-A · مؤكد».
+- Zero 403, zero 5xx, zero visible GUIDs. HR regression `/employees`, `/leaves`, `/roles` as Admin.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: distribution drawer (Storekeeper) and distributions list (table) ✅; the 390 drawer screenshot looked at.
+- Contract inventory: used 287 (+ `sources`, `available-stock`), to build 115.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- The source is a radio group in both the create form and the header edit (the prototype's drawer uses two selects; the plan's W2 text asks for radios — radios in both places for one control).
+- The add-line refuses a quantity above the source's available total before sending (the server would 409 the same); the header 409 is proved through the UI instead.
+- The beneficiary history lists confirmed distributions only (the `by-beneficiary` endpoint's own rule), so its «المصدر» proof uses the confirmed one.
+
+### Deferred to local
+
+- Nothing for W2.
+
+## W3 — KW-W, plan release workflow on production orders (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W3 = `docs/KITCHEN-WORKFLOW-PLAN.md` §3 W1–W7, with the FIX-1/FIX-4/FIX-6 delta.
+Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W1** models + client | `ProductionOrderStatus` gains `AwaitingMaterials`/`Ready`/`MaterialsRejected`/`AwaitingPurchase`; summary/detail gain `materialRequestId`/`materialRequestNumber` (+ `requests: LinkedRequestItem[]`), `totalCost` nullable; plan lines gain `orderId`/`orderNumber`/`orderStatus`, the plan `canClose`; `ReleasePlanResult`, `ClosePlanResult` — read from `Kitchen.Contracts/Production/ProductionOrderContracts.cs` and `Planning/ProductionPlanContracts.cs`. `ProductionPlansApiService.release(id)`, `close()` → `ClosePlanResult`; `ProductionOrdersApiService.reRequest({materialRequestId} \| {planId})`. `docStatusPill`/`STATUS_MAP`: «بانتظار المواد» (warning), «جاهز للإنتاج» (info), «المواد مرفوضة» (danger), «بانتظار الشراء», and the PO/plan statuses later sessions use (`Sent`, `PartiallyReceived`, `ClosedShort` «أُغلق بالمستلم», `Planned`, `PendingApproval`); an unknown status shows «—», never the Latin name |
+| **W2** production orders page | «من خطة إنتاج» (`Kitchen.Plans.Approve`, primary) and «أمر يدوي» (`Production.Create`); three `AmsMetric`s (بانتظار المواد / جاهز للإنتاج / المواد مرفوضة); columns number, meal, servings, **plan** (from `KitchenPlanIndex`: plan lines carry the live order), **request · its status**, date, status; a status filter; the kitchen from the header scope |
+| **W3** «من خطة إنتاج» drawer | new `features/kitchen/production/release/release-drawer.ts`: the kitchen's plans that are Approved (or Draft with lines) with a line without a live order; each with its meals and the shortfall to be requested (`GET /{id}/requirements`, `shortfallQty > 0`) or «لا عجز — ستكون الأوامر «جاهز للإنتاج» مباشرة»; «تحويل إلى أوامر إنتاج» / «اعتماد وتحويل إلى أوامر إنتاج» → `POST /{id}/release`; toast «أُنشئ n أمر إنتاج من KPL_… — طلب المواد KMR_… أُرسل للمخزن.» (or the PO), list refreshed |
+| **W4** order drawer | flow AwaitingMaterials → Ready → Produced for plan orders, Draft → Produced for manual ones; plan / request (with status) / deliveries rows; the «بانتظار المواد» note; FIX-6 `issuedButWaiting` note («دفعة تنتهي قبل تاريخ الخطة» case) with «إعادة طلب المواد» by plan; MaterialsRejected: the rejection reason + «إعادة طلب المواد» by `materialRequestId`; «إنتاج» enabled only for Draft/Ready (disabled with a title otherwise); line edits in the open states; after produce the «الوجبات الناتجة — عرض الدفعة» link and the toast «تم الإنتاج — انتقلت إلى الوجبات الجاهزة.»; the recorded cost is «التكلفة المسجلة» and hidden when `null` (Cook) |
+| **W5** plan drawer | outputs come from the plan lines (no per-order reads); «تحويل إلى أوامر إنتاج» calls `release`; the plan-list description is the prototype's |
+| **W6** badges | new `readyPo` source (Ready orders in scope, `Production.View`) on «أوامر الإنتاج»; invalidated after a delivery receive, request close/reject, produce and release (+ a second, late invalidation after 2.5 s for the integration-event transitions); `openReq` after release |
+| **W7** refresh | after a receive the delivery drawer compares the kitchen's Ready orders before and after (4 × 1.25 s) and toasts «أصبحت KPO_… «جاهز للإنتاج».» |
+| Delta FIX-1/FIX-4 | plan «إغلاق الخطة» only when `canClose`; `PUT /close` 200 `ClosePlanResult`: open POs listed with links, toast names the cancelled Draft/Submitted requests; codes `Production.MaterialsNotReceived`, `Production.NotRejected`, `Plan.Closed` shown through `ErrorDisplay` |
+
+Also, found by the proof:
+- **Inventory «رفض الطلب»** (prototype v3.5 `oreq` drawer): the reject step of the plan had no Inventory-side button — `/inventory/kitchen-requests` gains «رفض الطلب» on a Submitted request (`Kitchen.MaterialRequests.Reject`, unscoped by kitchen as the API's handler is) with the reason dialog.
+- **Request loop fixed:** the Kitchen warehouse lookup lists Main warehouses unless `kind=Kitchen` (KS-A1), so a kitchen's own store never resolved for a Kitchen role, and `BatchIdCache` re-asked for it on every write of `resolved` (the caller's effect read it) — **161 calls in 10 s** on a delivery drawer. The store now asks for both kinds; `request()` reads `resolved` untracked and remembers ids a fetch came back without (cleared on `invalidate()`).
+
+### Proof — `e2e/cloud/w3.mjs` (42 steps, **0 failures**)
+
+Chain (fixture `MUN2QABR`, API): the kitchen's own store stocked with rice/oil 500 each; meal A (rice 2 + oil 1 / 10) and
+meal B (rice 1 / 10); Draft plan **KPL_000052** (A × 20, B × 10) and **KPL_000053** (B × 30).
+
+1. **KitchenManager** «من خطة إنتاج»: KPL_000052 listed with the shortfall «أرز 5 | زيت 2»; «اعتماد وتحويل إلى أوامر إنتاج» → release **200**: **KPO_000091**, **KPO_000092** «بانتظار المواد», **KMR_000078** Submitted; toast «أُنشئ 2 أمر إنتاج من KPL_… — طلب المواد KMR_… أُرسل للمخزن.».
+2. List row «KPO_000091 … KPL_000052 KMR_000078 · مُرسل للمخزن — بانتظار المواد»; metrics 2 / 0 / 0; the order drawer's «إنتاج» disabled.
+3. Issue + confirm from the kitchen's own store (API, as the KitchenManager — see Decisions) → delivery **KDL_000055**.
+4. **KitchenManager** receives KDL_000055 in the UI: PUT **204**, both orders Ready, toast «أصبحت KPO_…، KPO_… «جاهز للإنتاج».»; the `kpo` badge **12 → 14** = the API's Ready count over the manager's kitchens.
+5. Produce KPO_000091 in the UI: **204**, toast «تم الإنتاج — انتقلت إلى الوجبات الجاهزة.», «الوجبات الناتجة — عرض الدفعة» → `/kitchen/meal-batches?open=…`.
+6. **Cook**: no «من خطة إنتاج» button; produces the Ready KPO_000092 (**204**); no cost on the drawer. KPL_000052 → **Closed** by itself.
+7. KPL_000053 released (API) → **KMR_000079**; **InventoryManager** «رفض الطلب» on `/inventory/kitchen-requests` → **204**, **KPO_000093** «المواد مرفوضة».
+8. **KitchenManager**: the drawer shows the reason; «إعادة طلب المواد» → **200**, new request **KMR_000080**, the order back to «بانتظار المواد»; the KPL_000053 drawer has no «إغلاق الخطة» (`canClose` false).
+- Zero 403, zero 5xx, zero visible GUIDs. HR regression `/employees`, `/leaves`, `/roles` (Admin).
+- W1 proof G9 now waits on `/api/material-requests?` (the outputs tab no longer lists orders).
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: release drawer, production list (table), order drawer, delivery drawer (KitchenManager), kitchen requests (InventoryManager) ✅; the 390 screenshots looked at.
+- Contract inventory: used 289 (+ `release`, `re-request`), to build 113.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Issue step.** The plan's proof has the Storekeeper issue and confirm; the global setting `Inventory.KitchenStoreManagedFrom` is `Kitchen` and the fixture kitchen has its own store, so the issue belongs to the kitchen side (403 `ManagedFromOtherModule` for Inventory). The issue runs through the API as the KitchenManager; its UI (the kitchen-store screen) is W4's (KS-W1).
+- **Reject from Inventory.** The prototype puts «رفض الطلب» in Inventory's request drawer; the web list has no drawer, so the button sits on the request row next to «صرف من هذا الطلب».
+- **Shortfall estimate.** The release drawer shows the requirements' `shortfallQty` (the API computes in-transit at release time), as the plan allows.
+- **Ready toast.** Readiness follows the receipt through an integration event, so the delivery drawer polls the Ready list four times over ~5 s and toasts only what became Ready.
+- **Plan column.** An order summary has no plan id; the column comes from the kitchen's plans with their lines (`KitchenPlanIndex`, newest 60).
+
+### Deferred to local
+
+- Nothing for W3.
+
+## W4 — KS-W1, kitchen store in both modules, staff dashboard, Arabic-only (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W4 = `docs/KITCHEN-SEPARATION-PLAN.md` §3.1 W1–W5, with the FIX-1 A6 / FIX-3 C3 delta.
+Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W1** Arabic-only | English-name inputs, rows and columns removed from beneficiaries (drawer, list, lookups), departments, employee create + drawer, inventory categories/units, contribution kinds, products (drawer, list), warehouses (drawer, list), kitchens (drawer, list), meals (drawer, list), lookups panel, suppliers (drawer, list). Creates send `null`; **every update and toggle resends the loaded English value unseen**, so a save never wipes stored data (D8/BR-007). Role names through `roleLabel()` (`nameAr` first, then the new `roleName` map, then a custom role's stored name) in the roles list and drawer, the permissions page and the shell header. New registry keys `needFrequency`, `roleName`, `employmentStatus`, `adjustmentReason`, `managedFrom`. Latin text fixed: «FEFO» → «الأقرب انتهاءً أولًا», «OperateAll», «Settings.View», «(Yield)», a unit symbol now `dir="ltr"`. `Accept-Language: ar` was already sent by the auth interceptor. |
+| **W2** kitchen store in Inventory | Warehouses: «المطبخ المرتبط» column, field (create/edit) and a رئيسي / مخازن المطابخ / الكل filter (`kind`); the main list stays `kind=Main`. «لوحة مخازن المطابخ» (`/inventory/kitchen-stores`) = the shared dashboard with a kitchen filter; write buttons only with `canOperateFromInventory` (+ the inventory permission of the action). |
+| **W3** kitchen store in Kitchen | «مخزن المطبخ» (`/kitchen/store`, the header kitchen). One `features/kitchen-store` mounted twice from `app.routes.ts` by `data.context`: the managed-from card, per store the six S9 numbers, the expired and read-only banners, «استلام في المخزن» / «تسوية جرد», balances, the kitchen's open requests with «صرف من المخزن», and the store's documents (receipts, issues, counts; a row opens its drawer). Three drawers in the feature: receipt (supplier via the supplier lookup, contribution kind, lines, confirm, cancel with reason), issue from a request (remaining vs balance, create, allocate, confirm), count (per batch, an untracked product counted as a whole; create + items + confirm). |
+| **W4** setting | Inventory settings page: Arabic name, group and description per key (the API's own descriptions are English; the raw key is no longer shown), `KitchenStoreManagedFrom` as a radio group المطبخ / المخازن / كلاهما; the same switch on the dashboard for `Settings.Update`. |
+| **W5** staff dashboard | `features/kitchen-staff-dashboard`, mounted at HR «موظفو المطبخ» (`/kitchen-staff`) and Kitchen «لوحة طاقم المطبخ» (`/kitchen/staff`): six KPIs, the table (kitchen, number, name, title, department, since, status, today حاضر / في إجازة: النوع), a kitchen filter; in HR «إدارة الإسناد من وحدة المطبخ» with `Kitchen.Kitchens.View`. Employee drawer tab «المطابخ» (`staff/by-employee`); the employees list now opens its drawer from `?open=`. |
+| Delta FIX-1 A6 / FIX-3 C3 | scope is the server's (the KitchenManager sees only its kitchens — proved); `Warehouse.KitchenLinkLocked` 409 shown inline in the warehouse drawer; `ManagedFromOtherModule` never reached — the side that may not operate gets the read-only banner and no buttons. |
+
+Also found by the proof: the count drawer first sent the `(none)` batch of an untracked product (400 «لا يمكن تحديد دفعة لمنتج لا يخضع لتتبع الدفعات.») and then counted per stock row, while the server takes an untracked count as the product's whole balance — fixed to one line per untracked product.
+
+### Proof — `e2e/cloud/w4.mjs` (86 steps, **0 failures**)
+
+Chain (fixture `MUN3U9Q7`, API): store **KPR-S-MUN3U9Q7** «KPROOF-مخزن المطبخ …» linked to «KPROOF-مطبخ …», rice 20 in it; request **KMR_000088** (rice 3) submitted.
+
+1. **Admin** settings: the radio group المطبخ / المخازن / كلاهما (Kitchen checked), no Latin. Warehouses: the store absent from «رئيسي», listed under «مخازن المطابخ» with its kitchen; unlinking it → **409 `Warehouse.KitchenLinkLocked`** «لا يمكن تغيير ربط المخزن بالمطبخ إلا إذا لم يكن فيه رصيد ولا مستندات مفتوحة.» inline. Roles in Arabic.
+2. Mode **Kitchen**: `/kitchen/store` (KitchenManager) and `/inventory/kitchen-stores` (Storekeeper, keeper of the store) show the same six numbers; the manager has 3 write buttons, the Storekeeper none and «يُدار مخزن المطبخ من وحدة المطبخ حاليًا — …».
+3. **KitchenManager** in the UI: receipt **RCV_000150** (+5, 20 → 25); «صرف من المخزن» → **KIS_000066**, confirm 204, KMR_000088 **Issued**, 25 → 22; «تسوية جرد» **ADJ_000015**, 22 → 21.
+4. **Admin** switches the mode on the dashboard: Inventory (manager read-only with «يُدار مخزن المطبخ من وحدة المخازن — العرض فقط.», Storekeeper operates) → Both (both) → Kitchen (manager only); PUT 204 each; the proof leaves the setting at Kitchen.
+5. **HR** «موظفو المطبخ»: the fixture kitchen's manager and cook, «حاضر»; the employee drawer «المطابخ» lists the manager's kitchens. **KitchenManager** «لوحة طاقم المطبخ»: every row in the manager's own kitchens.
+- Latin-word check (no lowercase Latin word outside `dir="ltr"`, codes and e-mails) on settings, warehouses, roles, products, suppliers, departments, beneficiaries, meals, kitchens, categories/units, both dashboards, the receipt drawer and the employee drawer: none (the seeded manager's English note «CLOUD-0A test login» is data, allowed by name).
+- Zero 403, zero 5xx, zero visible GUIDs. HR regression `/employees`, `/leaves`, `/roles`.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: settings, warehouses (table + drawer), both store dashboards, receipt and issue drawers, both staff dashboards, the employee drawer ✅ (the store grid first overflowed at 390, fixed with `minmax(0, 1fr)`); the 390 screenshots looked at.
+- Contract inventory: used 292 (+ overview, staff-dashboard, staff/by-employee), to build 110.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **One kitchen-store feature with its own drawers.** The inventory receipt/issue/adjustment screens list main warehouses only (KS-A1 S3) and a feature may not import another; the store's receipt, issue and count drawers live in `features/kitchen-store` and call the same `/api/inventory/*` endpoints, in both modules.
+- **Routes from `app.routes.ts`.** `/inventory/kitchen-stores`, `/kitchen/store`, `/kitchen/staff` and `/kitchen-staff` are declared before their module's `loadChildren` (a module route file can't import another feature).
+- **English data kept.** Creates send `null`; updates resend the stored value without rendering it (the agent's first pass sent `null` on updates, which would have wiped stored English names).
+- **Settings text.** The API's descriptions are English, so the page uses prototype v3.5's Arabic name/group/description per key; an unknown future key shows «إعداد آخر».
+- **Unit symbols** (`kg`, `pc`) are code-like data: shown `dir="ltr"`, exempt from the sweep like codes.
+- **Latin check rule.** A word counts only with a lowercase letter and no digit (codes, tags and KPROOF run tags are uppercase/digits); W12 reuses `latinWords()`.
+
+### Deferred to local
+
+- Nothing for W4.
+
+## W5 — KS-W2, meal sponsor, availability check, purchase orders (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W5 = `docs/KITCHEN-SEPARATION-PLAN.md` §3.2 W6–W9 (W10: the prototype is v3.5), with the
+SE-A2 / FIX-1 / FIX-3 / FIX-4 delta. Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W6** meal sponsor | Meals list: «الراعي» column, a sponsor filter (`?sponsorId=`), the sponsor picker on create; meal drawer: «الراعي» row and the picker on edit; production orders (column + drawer, overridable on an open order via `PUT /{id}/sponsor`), meal batches (column + drawer), meal distributions (line «الراعي»). All pickers are `ams-supplier-lookup-picker` over `/api/suppliers/lookup` (Kitchen roles hold no `Suppliers.View`). |
+| **W7** availability + request | `features/kitchen/production/request/meal-request-drawer.ts`: «إنتاج هذه الوجبة» (meal drawer) and «طلب إنتاج وجبة» (production page) — servings (whole), date, kitchen, sponsor (the meal's by default); «فحص توفر المكوّنات» → P6 table (المطلوب، في المطبخ، في الطريق، في مخزن المطبخ، العجز، في المخزن الرئيسي «للعلم») + banner by status; ONE action: «إنتاج مباشرة» / «إرسال طلب للمخزن» / «إنشاء أمر شراء بالنواقص» → `POST /api/kitchen/production-requests`, toast with the order, request and PO, then the order's drawer. |
+| **W8** purchase orders | `features/kitchen-store/purchase-orders-page.ts` mounted at `/inventory/purchase-orders` (kind All) and `/kitchen/purchase-orders` (the header kitchen): number, store, kitchen, supplier, source (يدوي / فحص وجبة / خطة إنتاج), received / ordered, date, status; status filter; «أمر شراء يدوي». Drawer (`drawers/purchase-order-drawer.ts`, also opened from the store dashboard's new «أمر شراء»): header edit with the catalogue's preferred suppliers first (when the caller may read the catalogue), lines add/remove, «إرسال للمورد», «استلام في المخزن» with «استلام الآن» per line (one confirmed receipt with `purchaseOrderId`), «إغلاق بما استُلم» (FIX-1 → «أُغلق بالمستلم»), «إلغاء» with a reason, «طباعة التقرير» (A4 via `ams-print-page`). Estimates shown only when non-null. `openPo` badge on both «أوامر الشراء» items. |
+| **W9** production orders | «بانتظار الشراء» status and metric, «أمر الشراء» and «الراعي» columns; the drawer for AwaitingPurchase shows the PO link, the live availability (P6) and «إرسال طلب للمخزن» (P14 `request-materials`), enabled when nothing is missing. |
+| Delta | split release shown in every toast (request **and** PO); `ClosedShort` = «أُغلق بالمستلم» + «إغلاق بما استُلم»; the codes (`PurchaseOrder.*`, `Receipt.PurchaseOrderMismatch`, `Production.NotAwaitingPurchase`, `Production.MaterialsStillMissing`, `Meal.SponsorNotFound`) through `ErrorDisplay`. |
+
+### Proof — `e2e/cloud/w5.mjs` (59 steps, **0 failures**)
+
+Chain (fixture `MUN4LTNM`, API): the store holds rice 100 and salt 20 (no oil); the kitchen holds salt 5.
+
+1. **KitchenManager** creates «KPROOF-وجبة W5 برعاية …» with «الراعي» = the fixture donor (201; the list shows it), ingredients rice 1 + oil 1 per 10.
+2. «إنتاج هذه الوجبة» × 10: check → PurchaseNeeded («بعض المكوّنات ناقصة…», oil missing 1), the sponsor defaulted to the meal's; «إنشاء أمر شراء بالنواقص» → **KPO_000109** «بانتظار الشراء» from plan **KPL_000068**, **PO_000024** (oil) **and** request **KMR_000106** (rice — the split), sponsor copied; the drawer shows the PO, the sponsor and the availability, «إرسال طلب للمخزن» disabled.
+3. «طلب إنتاج وجبة»: «إنتاج مباشرة» → **KPO_000110** Ready (no request); «إرسال طلب للمخزن» → **KPO_000111** AwaitingMaterials + **KMR_000107**.
+4. PO_000024: supplier set, «إرسال للمورد» 204, print view (header shown, shell hidden), «استلام في المخزن» → **RCV_000161**, PO Received → the order got the automatic TopUp **KMR_000108** and «بانتظار المواد» by itself (SE-A2 F3).
+5. Manual PO **PO_000025**: rice 5, send, receive 2 → PartiallyReceived → «إغلاق بما استُلم» → ClosedShort «أُغلق بالمستلم»; the list row «يدوي · 2 / 5»; the `kpos` badge = the API's open POs.
+6. Manual fallback: **KPO_000112** «بانتظار الشراء», oil then received by another receipt → «إرسال طلب للمخزن» → 200, **KMR_000110**, «بانتظار المواد».
+7. KPO_000109's requests issued from the store (UI, W4) and received → Ready → produce → the meal batch drawer shows «الراعي» = the donor.
+8. **Storekeeper** (mode Kitchen): PO_000025 reads in `/inventory/purchase-orders` with no write action. **Cook**: the order reads with no cost.
+- Latin-word check on meals, the request drawer, production, the PO drawer and list, the batch drawer, Inventory POs: none. Zero 403, zero 5xx, zero visible GUIDs. HR regression.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: meals list, the request drawer, production list, the order drawer, the PO drawer and both PO lists ✅; the 390 screenshots and the print render looked at.
+- Contract inventory: used 306 (+ purchase orders ×10, availability, production-requests, request-materials, sponsor), to build 96.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Receiving in the PO drawer.** The plan says «استلام» opens the receipt form; prototype v3.5 (the W10 UI target) receives inside the PO drawer with «استلام الآن» per line and one confirmed receipt — built as the prototype.
+- **The automatic top-up is the server's.** A fully received release PO moves its orders on by itself (SE-A2 F3), so «إرسال طلب للمخزن» is the manual path for an order whose store is covered otherwise; the proof shows both.
+- **No `awaitPurchase` nav badge.** Prototype v3.5's nav has none (the W0 nav proof pins it to the prototype); the count is the production page's fourth metric «بانتظار الشراء» instead.
+- **No «طلب سريع» tag.** The plan list DTO carries no plan kind (`ProductionPlanSummary` has none), so a QuickRequest plan can't be told apart; recorded here, no API change.
+- **PO drawer's write flags** come from the unfiltered kitchen-store overview (a PO opened by `?open=` may belong to any kitchen in scope).
+- **Sponsor filter** lists the sponsors present in the loaded meals (the API has no "no sponsor" filter).
+
+### Deferred to local
+
+- Nothing for W5.
+
+## W6 — SE-W, kitchen seasons, sponsors, split release display, R1/R2 reports (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W6 = `docs/KITCHEN-SEASONS-PLAN.md` §7 W1–W5 (W6: the prototype is v3.5), with the
+FIX-1/2/4 delta. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Two checkpoint commits (`6270e6b`, `1b2a83e`, marked in
+progress) precede this one — pushed only to keep the work safe while the report pages were still being written.
+
+### Coverage
+
+| Row | Result |
+|---|---|
+| **W1** seasons | `features/kitchen/seasons`: «مواسم المطبخ» (code, name, kitchen, period, status; header kitchen or all), «موسم جديد» (starts «مخطط»), the season drawer (`?open=`): flow مخطط ← نشط ← مغلق, edit + «تفعيل الموسم» for a Planned season, closed-by/at/notes; «فحص الإغلاق»: every blocker (prototype `SCK`/`SCA` labels) with its way out as a button to the document (`?open=`) or the screen that clears it, «إعادة الفحص», «إغلاق الموسم وتجميد التقرير» with optional notes. Header: «الموسم: …» / «لا يوجد موسم نشط» next to the kitchen selector (`data/reference/active-season.store.ts`, reset on login/sign-out). Banner on the kitchen document pages (plans, production, requests, distributions, returns, write-offs): «لا يوجد موسم نشط — أنشئ موسمًا أو فعّله» / «المطبخ غير نشط…», and their create buttons hidden (`features/kitchen/shared/kitchen-write-gate.ts`). |
+| **W2** sponsors | drawer tab «الرعاة»: supplier lookup, role (راعٍ رئيسي / راعي وجبات / دعم عيني / دعم نقدي / أخرى), contribution text, optional pledge (2 dp); enable/disable, never delete. |
+| **W3** split | release preview: per shortfall line «يُطلب من مخزن المطبخ الآن» and «يُشترى (أمر شراء)» (from the kitchen store's balance); the release toast names the request and the PO; the order drawer lists every linked request with its purpose (أولي / تكميلي / إعادة طلب / يدوي), superseded ones dimmed, and the PO. |
+| **W4** R1 | `/kitchen/production/:id/report` «تقرير الإنتاج» (from the order drawer) — header, quantities, ingredients with variance and consumed batches, cost («تقديري» on frozen estimates), money («أمر الشراء كاملًا» rows, still needed), timeline with durations («—» when `timelineIncomplete`), people, documents; print (A4) and CSV per section (the endpoint takes `?section=`). Plan level `/kitchen/plans/:id/report` («تقرير الخطة» in the plan drawer) with `batchMoney`, `moneyPerMeal`, «معدَّل». |
+| **W5** R2 | `/kitchen/seasons/:id/report` «تقرير الموسم للرعاة» (from the season drawer): summary cards, a daily produced/distributed SVG chart (with a table view), one section per sponsor, «طباعة خطاب الشكر» per sponsor and «طباعة الكل», «مجمَّد» + date after close; «مباشر» (`?live=true`) offered to a `Settings.Update` holder only. «الوجبات حسب الراعي» in the kitchen report registry. |
+| Delta | ApprovedPlan blocker → «إغلاق الخطة»; inactive kitchen banner + hidden writes; money null → hidden (Cook); R2 frozen badge. |
+
+### Proof — `e2e/cloud/w6.mjs` (53 steps, **0 failures**), as KitchenManager and Cook
+
+Own kitchen «KPROOF-مطبخ W6 MUN61T4U» + store `KPR-W6-MUN61T4U`, no season.
+1. No season: banner «لا يوجد موسم نشط…», no «خطة جديدة», header «لا يوجد موسم نشط».
+2. «موسم جديد» 201 → drawer → «تفعيل الموسم» 204 → **SEA_0050** Active, header «الموسم: KPROOF-موسم W6 …»; «الرعاة»: the donor as «راعٍ رئيسي», pledge 1,500.00; «خطة جديدة» back.
+3. Donated goods in the store; plan **KPL_000107** (meal × 100): the preview splits the oil line (need 4: 2 from the store, 2 to buy); release 200 → request **KMR_000148** and **PO_000062**, the toast names both.
+4. PO sent and received (API) → TopUp **KMR_000149**; issued + received → **KPO_000148** Ready; the drawer shows أولي + تكميلي + the PO; produced in the UI.
+5. «تقرير الإنتاج» → R1 for KPO_000148; CSV downloads; the plan R1 lists the order.
+6. «فحص الإغلاق»: «وجبات جاهزة متبقية» with «صرف أو هدر» (close disabled) → the button opens the meal batch → leftovers wasted (API) → clear → «إغلاق الموسم وتجميد التقرير» 204 → «المطبخ غير نشط…», no create buttons.
+7. R2: «مجمَّد», the donor's section; «طباعة خطاب الشكر» prints the letter. **Cook**: R1 with every money field null and none shown.
+- Latin-word check on the season drawer and tabs, close check, R1, plan R1, R2: none. Zero 403, zero 5xx, zero visible GUIDs. HR regression.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440: season drawer, release split, close check, R1, R2 ✅ (R1/R2 first overflowed at 390/768 — the report grid now uses `minmax(0, 1fr)`); the 390 screenshots looked at.
+- Contract inventory: used 323 (+ seasons ×11, reports ×6), to build 79.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Write gate.** Create buttons hide when the header kitchen is inactive or has no Active season; «كل المطابخ» or a not-yet-loaded season state leaves them on (the server still answers 409).
+- **Split preview** comes from the kitchen store's current balance (one active store); in-transit and reservations are the server's at release time, and prices only exist on the PO once created — the preview shows quantities, not money.
+- **Blocker actions** are buttons to the screen that clears them; the ones on Inventory screens (return receipts, store transfers) show only to a caller holding that screen's permission, otherwise the action is shown as a label.
+- **Reports** (built by a delegated agent in this session): the CSV takes the API's `?section=` select; meals-by-sponsor filters are `from`/`to`; a money column hides when all its values are null; English system timeline notes show «—»; letters print from their own print region (one header per letter, page break); the chart is inline SVG with a table view.
+- **Environment restart.** The container restarted during this session (API and Postgres down); the bring-up script stops on the misconfigured `AMS_API_REPO` by design (N3), so the API steps ran directly from the existing clone (`cloud-setup.sh`, `cloud-seed-users.sh`, `cloud-kproof-data.sh`, the accountant scope — all idempotent, data kept) and `ng serve` was restarted.
+
+### Deferred to local
+
+- Nothing for W6.
+
+## W7 — meal cost (web chain; replaces MC-W, API FIX-5/FIX-6 web notes)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W7. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. No price list, cost extras, donation
+quotes or cost dashboard (the API returns 404 for them; nothing built).
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Client | `data/kitchen/meal-cost-api.service.ts` (`GET /api/production-orders/{id}/meal-cost`, `PUT …/batch-money`), `models/meal-cost.model.ts` (the R1 `mealCost` shapes under their contract names). |
+| «تكلفة الوجبة» tab | the order drawer gains tabs «الأمر» / «تكلفة الوجبة» with `Kitchen.Costing.View` (`production/drawer/meal-cost-panel.ts`): «تكلفة الوجبة الواحدة» first (the computed one beside it when overridden), then «مال الدفعة» with «المحسوب من المكوّنات» always shown and «معدَّل»; basis «مخطط — تقديري قبل الإنتاج» / «منتج فعلاً»; «طُلب N — يُنتج M»; the `estimatesLive` note; «بلا سعر» count; lines with batch/per-meal quantity and money, unit value at 4 dp (empty for «بلا سعر») and the فعلي / تقديري / بلا سعر flag. |
+| Edit | `Kitchen.Costing.Manage` + writable kitchen, not for a Cancelled order: amount ≤ 2 dp, ≤ 10,000,000, note required with an amount; «إزالة التعديل» sends `amount: null`; the server's 400 field error lands under the amount; `Costing.*` / `Kitchen.Inactive` through `ErrorDisplay`; «عُدّل قبل الإنتاج» for `overrideSetBeforeProduce`. |
+| Recorded actuals | the order's «التكلفة المسجلة» (order tab) and the batch `unitCost` never change with the edit (proved). |
+| Reports | R1 `mealCost`, plan rows `batchMoney` / `moneyPerMeal` / `batchMoneyEdited`, R2 `editedBatches` — shown since W6 (the report pages carry them). |
+| Cost visibility | null money hidden: the order drawer's recorded cost (already), the meal batch drawer (already), and now the meal batches list's «تكلفة الحصة» column only with `Kitchen.Costing.View`. |
+
+### Proof — `e2e/cloud/w7.mjs` (22 steps, **0 failures**)
+
+Fixture `MUN69PHL`: rice at 12.50 → **KPO_000151** produced (30 servings, recorded 75.00); **KPO_000152** open (25 requested).
+1. **KitchenManager** «تكلفة الوجبة» on KPO_000151: per meal first, «منتج فعلاً», the rice line «فعلي» 12.5000.
+2. Client refusals, no request sent: 99.999 (3 dp), 20,000,000 (cap), 150 without a note.
+3. 150 + note → PUT 200 → «مال الدفعة 150.00 معدَّل» beside the computed value; `totalCost` 75 → 75 (unchanged); «التكلفة المسجلة» still 75.00 on the order tab. API: 1.234 → 400.
+4. KPO_000152: «مخطط — تقديري قبل الإنتاج», «طُلب 25 — يُنتج 30»; 80 + note set, then produced → «عُدّل قبل الإنتاج»; «إزالة التعديل» → 200, no override, batch = computed.
+5. **Cook**: no «تكلفة الوجبة» tab, no «التكلفة المسجلة», no «تكلفة الحصة» column.
+- Latin-word check on the tab: none. Zero 403, zero 5xx, zero visible GUIDs. HR regression.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 5 files / 14 tests.
+- Sweep 390/768/1440 of the order drawer's cost tab ✅.
+- Contract inventory: used 325 (+ meal-cost, batch-money), to build 77.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Tabs only with `Costing.View`.** Without it the drawer stays a single view (no empty tab), matching the rule that null money is hidden, never «0».
+- **Client money rules** (2 dp, ≤ 10,000,000, note with an amount) run before the PUT; the 3-dp server 400 is proved through the API since the web never sends it.
+
+### Deferred to local
+
+- Nothing for W7.
+
+## W8 — Finance 1, foundation and setup (web chain; prototype `fdash`, `ffund`, `facc`, `fcat`, `fset`)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W8. Mode CLOUD. API `web-gaps` @ `d2d7fa0`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Data layer | `data/finance/`: funds (+ access), accounts, categories, lookups (incl. WA's `/api/finance/lookups/employees`), settings, dashboard clients + models; enums as names, money 2 dp, `DateOnly` strings, `page`/`size` + `totalCount`. Finance enum labels in `util/enum-labels.ts` (17 keys). |
+| Fund scope | `data/reference/fund-scope.store.ts`: header select «الصندوق» (`#app-shell-fund-scope`) from `GET /api/finance/funds`; «كل الصناديق» only with `Finance.Funds.AllFunds`; pick stored per employee (`ams.scope.fund.<employeeId>`), like the warehouse scope; lists pass `fundId`; a 404 on a fund-scoped item reads «غير موجود أو خارج صناديقك». 3 unit tests. |
+| Names | `data/reference/finance-names.store.ts`: kitchens/seasons through the lookups' `?ids=`; accounts/categories/funds through their lists (the lookups take no `ids`). Reset in `invalidateAll()`. |
+| Dashboard «لوحة الحسابات» | balances per fund with cash/bank and the largest accounts, pending approvals, overdue installments, drafts awaiting an account, needs review, accounts not reconciled > 30 days. |
+| Funds | list, create/edit, activate/deactivate (system funds never), tab «صلاحية الوصول» with the finance employee picker (G-A1). |
+| Accounts | Cash/Bank grouped by fund; opening balance + date on create only; bank fields for Bank; custodian; status; drawer `?open=`. |
+| Categories | direction, applies-to, parent, status, filters, drawer. |
+| Settings «إعدادات الحسابات» | `GET /settings`, `PUT /settings/{key}` under the borrowed `Settings.View` / `Settings.Update`; every key with an Arabic label, `Finance.RequireDifferentApprover` among them. |
+| Routes | `/finance/{dashboard,funds,accounts,categories,settings}` built; transactions/approvals/sponsorships/reconciliations/reports point at stub pages until W9–W11. |
+
+### Proof — `e2e/cloud/w8.mjs` (50 steps, **0 failures**)
+
+Fixture `MUN7V04U`.
+1. **FinanceManager** dashboard (both funds listed); creates fund **KPMUN7V04U** «KPROOF-صندوق W8 MUN7V04U» in the UI (POST 201), then «صلاحية الوصول» adds the Accountant (PUT 204, listed by name and `EMP_0009`).
+2. Creates cash account **FAC_000067** in that fund with opening balance 150.50 (drawer shows «150.50»), and expense category **KCMUN7V04U**.
+3. **KitchenAccountant** (Kitchen-only, scoped idempotently — N1): the header fund selector offers only «صندوق المطبخ», no «كل الصناديق»; a General account opened by `?open=` → 404 → «غير موجود أو خارج صناديقك».
+4. **Accountant** sees the fund they were granted.
+5. **Admin** settings: the `Finance.RequireDifferentApprover` row with its Arabic label.
+- Latin-word check on every touched page: none (the API proofs' bank name «KPROOF Bank» is data and allowed by name). Zero 403, zero 5xx, zero visible GUIDs. Sweeps 390/768/1440 of the dashboard, funds, fund access, account drawer, categories, not-in-scope drawer and settings ✅ (390 screenshots looked at). HR regression `/employees`, `/leaves`, `/roles`.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 6 files / 17 tests.
+- Contract inventory: used 350, to build 52 (W9 16, W10 15, W11 21), not for web 4.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **`safeValue` / not-in-scope.** A 404 on a fund-scoped item is shown as «غير موجود أو خارج صناديقك» in the drawer (`data-testid="not-in-scope"`), never a toast or a blank drawer.
+- **Fund selector visibility.** Hidden on the dashboard, funds, categories and settings (they are not fund-scoped lists); shown on the fund-scoped pages.
+- **Names via lists.** The accounts/categories lookups have no `ids` parameter, so inactive rows are resolved through `GET /accounts` / `GET /categories?includeInactive=true` (with View), else the lookups.
+- **Access saved per action.** Each «إضافة» / «إزالة» saves at once, as one PUT of the whole list (the API replaces the list).
+- **Account edit.** The opening balance and date are resent as loaded (never editable after create); the fund changes only while the account has no movements.
+- **Attachment types** in settings are four checkboxes with Arabic names (no extension text on screen).
+- **No `GET /categories/{id}`**: the category drawer is built from the list row; an unknown id reads «غير موجود.».
+- **Proof isolation.** While the W9–W11 screens were being built in the working tree, W8's gates and proof ran from a snapshot worktree with its own `ng serve` (:4300), so an in-progress file couldn't break them.
+
+### Deferred to local
+
+- Nothing for W8.
+
+## W9 — Finance 2, transactions and approvals (web chain; prototype `ftx`, `fappr`)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W9. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Built by a subagent in parallel with W10/W11 on
+disjoint folders; its files first landed in the checkpoints `58b7bc4` / `7def172` / `4e5af72` (marked in progress), and
+this commit closes the session after the proof re-ran on the whole tree.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Client | `data/finance/transactions-api.service.ts` + `models/transaction.model.ts`: register, detail, history, income/expense/transfer create + update (Draft), attachments (upload/download/remove while Draft), submit, approve, reject, cancel, reverse, approvals inbox. |
+| Register «الحركات المالية» | filters type, status, fund (only when the header is «كل الصناديق»), account, category, from/to, `needsReview`, search; «تحتاج مراجعة» chip; paging (`ListPager`); initial filters from the URL for the dashboard links. |
+| New income / expense / transfer | `transaction-create-drawer` + `transaction-form`: account pickers (search-select), categories by direction and fund, payee through `SupplierLookupPicker` (income: donors) or a beneficiary, kitchen + season (`seasons?kitchenId`) only on a Kitchen-fund account, payment method by account type. |
+| Drawer | detail, reversal links («عُكس بـ …» / «يعكس …»), `hasAttachment`, attachments while Draft, history tab (Arabic action/field names); workflow buttons by permission and state, each call gated. |
+| Vendor-receipt drafts | `isSystemGenerated` draft with no account / amount 0 opens in the edit form; review reason as a red banner; «إرسال للاعتماد» disabled until account + amount; «حفظ وإرسال للاعتماد». |
+| Approvals «الاعتمادات» | `Transactions.Approve`; approve in place, reject/cancel in the drawer; account balance column. |
+| Error way-outs | `shared/finance-errors.ts` `transactionErrorMessage`: `Finance.InsufficientBalance` (+ the account balance), `PeriodReconciled` («الفترة مسوّاة — استخدم عكس الحركة»), `SelfApproval`, `AlreadyReversed`, `AccountRequired` / `AmountRequired` / `CategoryRequired`, `KitchenOnlyOnKitchenFund`, `SeasonNotOfKitchen`. |
+
+### Proof — `e2e/cloud/w9.mjs` (71 steps, **0 failures**; re-run on the full tree after W10/W11 landed)
+
+Fixture `MUN8QKTB`. `Finance.RequireDifferentApprover` was `false`, set `true` for the run, restored in `finally`.
+1. **Accountant** creates **EXP_000211** in the UI, attaches a file, submits → **FinanceManager** approves; creates **EXP_000212** and cancels it with a reason.
+2. **KitchenAccountant**'s own **EXP_000209**: not in their inbox; approving → 409 `Finance.SelfApproval` with the Arabic message.
+3. Reverse the approved **EXP_000208** in the UI → **REV_000021**, approved; the original reads «عُكس بـ REV_000021»; a second reverse → 409 `Finance.AlreadyReversed`.
+4. Transfer General → Kitchen **TRF_000028**, submitted and approved.
+5. **Storekeeper** confirms a vendor receipt → system draft **EXP_000210** (amount 0, no account) → Accountant sets account + amount → save and submit → FinanceManager approves.
+- Latin-word check: none. Zero 403 / 5xx / visible GUIDs. Sweeps 390/768/1440 of the register, the draft drawer and the inbox ✅ (390 screenshots looked at). HR regression.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 6 files / 17 tests (whole tree, W9–W11 together).
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **SelfApproval shown by the KitchenAccountant.** The seeded Accountant role has no `Transactions.Approve` (its Approve button is hidden, the call never made); the KitchenAccountant holds a per-user Approve grant, so the SelfApproval way-out is proved on their own document, and FinanceManager approves the Accountant's.
+- **Account pickers are search-selects.** `GET /lookups/accounts` returns at most 50 rows and the dev database has more; the picker shows the first 50 on focus and searches by name/number.
+- **`ams-table` + a local `ListPager`** rather than `ams-paged-table` (its custom cells didn't reach the inner table — fixed in `ui` in W10, see there).
+- **Header fund wins;** the register's own fund filter shows only under «كل الصناديق».
+- **Edit rights:** the creator (or a system draft) with `Transactions.Create` (the API's `NotCreator` rule).
+- **Kitchen/season fields only on a Kitchen-fund account;** changing fund clears kitchen, season and category; a payment method that doesn't fit the account type is cleared.
+- **Cancel asks for a reason** like reject and reverse (the API allows empty). After a reverse the drawer opens the new REV.
+- **Approvals «أنشأه»** from the finance employee lookup only with `Funds.AssignAccess` / `Accounts.Manage`; else «—» (or «النظام»).
+- **History tab:** audit actions and column names through a local Arabic map; unknown columns counted («N حقل آخر»), never shown.
+- **Attachment hint:** the shared file-drop's Latin extension hint is hidden here; the drawer shows an Arabic hint with the extensions in `dir="ltr"` (the shared component is fixed in W12).
+
+### Deferred to local
+
+- Nothing for W9.
+
+## W10 — Finance 3, sponsorships (web chain; prototype `fspn` + the beneficiary and supplier tabs)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W10. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Built by a subagent in parallel (files in the
+checkpoints above); this commit adds the `ui/paged-table` cell-template fix and closes the session.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Client | `data/finance/sponsorships-api.service.ts` + `models/sponsorship.model.ts` (list, detail, create/edit Draft, activate, amend, suspend, resume, cancel, complete, record payment, beneficiary/sponsor lists, sponsor settings). |
+| List «الكفالات» | status, sponsor, beneficiary, `overdueOnly`; page metric tiles; server paging (`ams-paged-table`). |
+| Drawer | schedule with derived status and overdue flag, payments with allocations, totals expected/received/remaining/overdue, credit, grace and policy; actions by permission and state; record payment → a PendingApproval income linked to approvals / the register. |
+| Beneficiary tab | «الكفالات» in the beneficiary drawer (`/beneficiaries/{id}/sponsorships`), `Finance.Sponsorships.View` only. |
+| Supplier tabs | «الكفالات» + «إعدادات الكافل» (`graceDays`, `overpaymentPolicy`, `isDefault` → «الافتراضي العام» / «مخصص»), not on a vendor; settings need `…Manage`. |
+| Codes | `Sponsorship.Overpaid`, `HasCredit`, `HasPendingPayments`, `InvalidTransition` (+ `HasUnpaid`, `AccountFundMismatch`, `SponsorNotDonor`). |
+| `ui/paged-table` | W10 fix (found by W9): custom `amsCellTemplate`s given to `ams-paged-table` never reached the inner `ams-table` (a content query doesn't see templates re-projected through `<ng-content>`), so the status/overdue pills rendered as plain text. The wrapper now collects them (`contentChildren`) and passes them through `ams-table`'s new `forwardedTemplates` input. |
+
+### Proof — `e2e/cloud/w10.mjs` (72 steps, **0 failures**; re-run on the full tree with the fix)
+
+Fixture `MUN8SVT9`.
+1. **Accountant** creates monthly **SPN_000033** in the UI → activate (3 installments) → pays 1.5 periods **INC_000055** (PendingApproval, linked) → **FinanceManager** approves → schedule «مدفوع» / «مدفوع جزئيًا».
+2. Suspend from today (204, Suspended) and resume (204, Active).
+3. Overpay under Reject → 409 `Sponsorship.Overpaid` in Arabic; sponsor policy set to Credit in the UI → **INC_000056** approved → «رصيد دائن على الكفالة: 100.00».
+4. **KitchenAccountant** (FIN-FIX-1 C2 is in the API target): a sponsor with a General sponsorship → settings 404 `Sponsorship.NotFound` (never 403), the tab explains it; a General sponsorship by URL → «غير موجود أو خارج صناديقك».
+5. **Admin**: the beneficiary and supplier tabs list the sponsorship; a vendor has no «الكفالات» tab.
+- Latin-word check: none. Zero 403 / 5xx / GUIDs. Sweeps 390/768/1440 ✅ (390 screenshots looked at). HR regression.
+
+### Gates
+
+- As W9 (whole tree): lint, production build, 17 tests clean. Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Metric tiles sum the page shown** («في الصفحة المعروضة») — the list is paged and there is no totals endpoint.
+- **The list ignores the header fund:** `GET /sponsorships` takes no `fundId`; the API scopes it to the caller's funds.
+- **Payment account search** («ابحث عن حساب») for the same 50-row lookup limit as W9.
+- **Payment methods filtered by account type** (Cash: cash, wallet; Bank: transfer, cheque, card, wallet), mirroring `CheckPaymentMethod`.
+- **Payment link:** `/finance/approvals` with `Transactions.Approve`, else `/finance/transactions?open=<id>` with `…View`, else the number without a link.
+- **«إعدادات الكافل» only with `…Manage`** (the API's GET requires it).
+- **Complete** offers «التنازل عن المتبقي» (`waiveRemaining`).
+- **Client validation** (amount > 0, ≤ 2 dp, ≤ 100,000,000; Custom interval 1–366 + unit; end ≥ start) — the server's messages for these carry Latin enum names, so they never reach the screen.
+- **Schedule pills** per the prototype's `instStatus`: overdue beats partly paid; unpaid not yet due «قادم», due «مستحق».
+- **Payments approved through the API** as FinanceManager in the proof (the approvals UI is W9's, proved there).
+
+### Deferred to local
+
+- A totals-for-all-pages endpoint for the sponsorship list tiles (API; the tiles say what they sum).
+
+## W11 — Finance 4, reconciliation, reports and badges (web chain; prototype `frec`, `frep`)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W11. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Built by a subagent in parallel (files in the
+checkpoints above); this commit closes the session.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Clients | `data/finance/reconciliations-api.service.ts`, `finance-reports-api.service.ts` (+ models), `finance-badge-sources.ts`. |
+| Reconciliation | list (account, status); create {account, CashCount/BankStatement, asOfDate}; cash-count editor (denomination × count, live total vs system); bank statement (statement balance + cleared items from `candidates`, in-transit); submit {reason on a difference}, return-to-draft, approve, cancel {reason}; snapshot + live preview; `SnapshotChanged` banner with «إعادة إلى المسودة»; `OpenExists` → «فتح التسوية المفتوحة»; `ReasonRequired`; `InsufficientBalance`. |
+| Reports «التقارير المالية» | one Finance registry (`finance-report-registry.ts`), the 10 reports (fund statement, account statement, balances, cash movement, bank movement, income/expense, kitchen, sponsorships with `groupBy`, overdue aging, register), per-report filters, CSV via `?format=csv` only with `Reports.Export`. |
+| Badges | `fAppr` (approvals total), `fRev` (Draft + `needsReview`), `fOver` (overdue installments) registered in `app.config.ts`; `badge-invalidation.interceptor.ts` refreshes them after the transaction and sponsorship writes that change them. |
+| Contract inventory | `scripts/contract-inventory.mjs` now resolves a client's `${this.base}/…` and a registry-driven `/api/finance/reports/${path}`; **used 402, to build 0, not for web 4** (406 total, Finance 77). |
+
+### Proof — `e2e/cloud/w11.mjs` (92 steps, **0 failures**; re-run on the full tree)
+
+Own cash account **FAC_000090** (opening 500).
+1. **Accountant** creates cash count **REC_000025**: 200×2 + 50×1 = 450 → live difference −50.00; submit without a reason refused on screen (no request); with a reason, submitted. A second count on the account → 409 `OpenExists` → «فتح التسوية المفتوحة».
+2. **SnapshotChanged:** **INC_000057** (+20, in the period) approved after the submit → FinanceManager's approve → 409 «تغيّرت حركات الحساب منذ التقديم…» + banner → «إعادة إلى المسودة» (204, count kept) → re-submitted against 520 (−70).
+3. **FinanceManager** approves → **ADJ_000008** posted (70); **EXP_000213** dated in the reconciled period → 409 `Finance.PeriodReconciled` (then cancelled, never deleted).
+4. Bank statement **REC_000026**: statement balance with **INC_000058** unticked shows it in transit; ticked → difference 0.00 → approved («لا فرق»).
+5. Badges: FinanceManager's `fAppr` / `fRev` / `fOver` equal the API counts; the Accountant has no `fAppr` item and no `/approvals` call.
+6. All 10 reports open as the Accountant; each CSV downloads with a UTF-8 BOM, decodes as strict UTF-8 and contains Arabic.
+- Latin-word check: none. Zero 403 / 5xx / GUIDs. Sweeps 390/768/1440 ✅ (390 screenshots looked at). HR regression.
+
+### Gates
+
+- As W9 (whole tree): lint, production build, 17 tests clean. Contract inventory 402 / 0 / 4. Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Reports on one route:** the report and its filters live in the query string (`?r=…&…&page=`), no new routes.
+- **Statement-shaped replies:** each Finance report maps to metric tiles plus tables (plain `<table>`s scrolling in their own container), not a flat `ams-table` page.
+- **Report filters load only for the open report,** each behind its own read permission (accounts/categories lists else lookups; kitchens/seasons via finance lookups; sponsor via the supplier lookup; beneficiary via the finance lookup).
+- **Badge definitions:** `fRev` = `/transactions?status=Draft&needsReview=true` (the API has no system-generated filter); `fOver` = sum of `totals.overdueCount` over `/sponsorships?overdueOnly=true` (200 per page, ≤ 10 pages); `fAppr` = the `/approvals` total.
+- **Reconciliation list and the header fund:** no `fundId` parameter, so rows are filtered on screen (paging follows the server total).
+- **Denominations** from `Finance.CashDenominations` only with `Settings.View`; otherwise the server default merged with saved lines.
+- **No preparer/approver names** in the reconciliation drawer (the finance employee lookup isn't open to the Accountant) — times only.
+- **Submit** saves pending count / statement / cleared items first; a non-zero difference without a reason is refused on screen.
+- **Cancel asks for a reason** (optional in the API). **Kitchen report 404** reads «صندوق المطبخ خارج نطاقك.».
+- **Aging buckets and the sponsorship `groupBy` values** keep local Arabic labels in the registry.
+
+### Deferred to local
+
+- **API CSVs carry Latin words** (`FinanceReportCsv`: `Cash`/`Bank`, direction, register types/statuses, `True`/`False`) and `MM/dd/yyyy` dates — for the API's owner; the web downloads the server's file unchanged.
+
+## W12 — consistency and close-out (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W12. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Code in checkpoint `96ff9a9` (marked in
+progress) plus this commit.
+
+### Latin sweep and per-role walkthrough — `e2e/cloud/w12.mjs` (513 steps, **0 failures**)
+
+As every role of the chain through the real `/login`: the landing route, every nav item the sidebar offers (module by
+module through `data-mod-id` / `data-nav-id`), the first row's drawer on each list page, and one forbidden URL; the
+Latin-word check on every page and drawer; zero 403, zero 5xx, zero visible GUIDs on every step. Result file
+`e2e/cloud/results/w12-roles.json` (git-ignored); Latin hits: **none**.
+
+| Role | Landing | Nav pages | Drawers | Forbidden URL | 403 | GUIDs |
+|---|---|---|---|---|---|---|
+| Admin | `/employees` | 60 | 28 | — (holds all 184) | 0 | 0 |
+| HR | `/employees` | 4 | 1 | `/finance/settings` → `/not-authorized` | 0 | 0 |
+| InventoryManager | `/inventory/dashboard` | 26 | 10 | `/employees` → `/not-authorized` | 0 | 0 |
+| Storekeeper | `/inventory/receipts` | 21 | 9 | `/inventory/settings` → `/not-authorized` | 0 | 0 |
+| KitchenManager | `/kitchen/dashboard` | 18 | 2 | `/employees` → `/not-authorized` | 0 | 0 |
+| Cook | `/kitchen/dashboard` | 18 | 2 | `/finance/dashboard` → `/not-authorized` | 0 | 0 |
+| Accountant | `/finance/dashboard` | 8 | 6 | `/employees` → `/not-authorized` | 0 | 0 |
+| KitchenAccountant (Kitchen fund only) | `/finance/dashboard` | 9 | 6 | `/inventory/receipts` → `/not-authorized` | 0 | 0 |
+| FinanceManager | `/finance/dashboard` | 9 | 7 | `/employees` → `/not-authorized` | 0 | 0 |
+
+Each role's main tasks are the session proofs below, run as that role.
+
+**What the sweep found and fixed:**
+- `/kitchen/stock` subtitle carried English («K2's own minimal slice») → Arabic.
+- Kitchen reports showed raw product ids to roles without `Inventory.Products.View` (Cook) → `KitchenReportsPage`
+  resolves the product / beneficiary / employee ids of the rows on screen through `ReferenceStore.resolve*`.
+- `/settings` password rules showed «(a-z)» / «(A-Z)» outside `dir="ltr"` → wrapped.
+- `ui/file-drop` listed Latin extensions in its hint and error → inside `dir="ltr"` spans.
+- `ui/paged-table` dropped custom cell templates (found by W9, fixed with W10).
+- `docStatusPill` / `transactionStatus` wording checked: kept as is (see Decisions).
+
+### Full chain, once, live (every session proof in order, 2026-09-29 22:43–23:14 UTC)
+
+| Proof | Result |
+|---|---|
+| w0 | 226 steps, 0 failures |
+| w1 | 39 / 0 |
+| w2 | 28 / 0 |
+| w3 | 42 / 0 |
+| w4 | 86 / 0 |
+| w5 | 59 / 1 → fixed, re-run 59 / 0 (2026-09-30: KPO_000165, PO_000067, KMR_000168) |
+| w6 | 53 / 0 |
+| w7 | 22 / 0 |
+| w8 | 50 / 0 |
+| w9 | 71 / 0 |
+| w10 | 72 / 0 |
+| w11 | 92 / 0 |
+| w12 | 513 / 0 (re-run after the container restart: 513 / 0) |
+
+This covers the plan's three chains: season → plan → split release → PO → receive → top-up → produce → meal cost → R1
+(w3, w5, w6, w7); vendor receipt → finance draft → approve (w9); close check → close → R2 letters (w6).
+The w5 failure was the proof reading the order's `purchaseOrderNumber` before the outbox filled it (the id lands
+first); the poll now waits for both.
+
+### Counts (plan §4)
+
+- Permission catalog **184** (W0; `/permissions` and the role editor).
+- Nav: **60** items in 6 modules; **17 new** — HR 1 (`hrkstaff`), Inventory 2 (`ikstore`, `ipos`), Kitchen 4 (`kpos`,
+  `kseasons`, `kstaff`, `kstore`), Finance 10 (`fdash`, `ffund`, `facc`, `fcat`, `ftx`, `fappr`, `fspn`, `frec`, `frep`, `fset`).
+- Contracts (`docs/WEB-CHAIN-CONTRACTS.md`): **406** API routes — **402 used**, **0 to build**, 4 not for the web; Finance 77
+  (76 + WA's `lookups/employees`).
+
+### Docs
+
+- README: the seven areas, the Kitchen and Finance routes, the Finance report registry.
+- `CLAUDE.md`: the web-chain rules R1 (names, never ids), R2 (one permission catalog, 184), R3 (Finance pickers and
+  fund scope) and the enforced Arabic-only sweep.
+- `scripts/contract-inventory.mjs` (W11) resolves `${this.base}/…` and registry-driven report paths.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 6 files / 17 tests.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Stored data words allowed by name** in the sweep: «KPROOF Bank» (API finance proofs), «test login» (seeded admin
+  note), «CLOUD-0A test product» (API cloud seed), «KPROOF W2 association stock» (the reason text of W2's earlier runs —
+  confirmed documents are never edited, BR-007; W2 now writes Arabic). Interface text never gets an exemption.
+- **One drawer per list page** (the first row) is the sweep's drawer coverage; kitchen lists that were empty for the
+  kitchen in scope open none (KitchenManager / Cook: 2 each) — their drawers are covered by w1–w7.
+- **Status wording kept:** transactions read «معتمد» (`transactionStatus`), document pills «معتمدة» (`docStatusPill`) —
+  each matches its own noun in the prototype; not unified.
+- **Admin has no forbidden-URL row:** it holds the whole catalog.
+
+### Deferred to local
+
+- **API:** the Finance CSVs carry Latin enum names and `MM/dd/yyyy` dates (`FinanceReportCsv`, W11); a totals endpoint
+  for the sponsorship list tiles (W10).
+- The corrupted `Storekeeper` role name on `/roles` from earlier phases is unchanged (local database only; not present in
+  the cloud dev database).
+
+### Current honest status — web chain (W0 → W12)
+
+All sessions W0–W12 are committed on `web-chain` with their proofs passing live in the cloud container; WA is on the
+API's `web-gaps` (draft PR lotfi029/association_api#12). The earlier M-series «Still genuinely open» list above is
+unchanged by the chain except where a session says otherwise. Nothing is merged.
+
+## W13 — release (web chain)
+
+- `git remote -v`: `origin` = `github.com/lotfi029/association_web`. `web-chain` pushed (never `master`).
+- Draft PR **lotfi029/association_web#2** `web-chain` → `master`, noting the API target `web-gaps` @ `d2d7fa0` (draft PR
+  lotfi029/association_api#12, which must land with or before it). Watched for activity; nothing merged.

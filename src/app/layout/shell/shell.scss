@@ -52,6 +52,27 @@
     }
   }
 
+  // W6 (SE-W W1) — the selected kitchen's active season, next to the kitchen selector.
+  &__season {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 var(--s2);
+    border-radius: 999px;
+    background: var(--info-bg, var(--subsurface));
+    color: var(--info, var(--text-2));
+    font-size: 12px;
+    white-space: nowrap;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &--none {
+      background: var(--warning-bg, var(--subsurface));
+      color: var(--warning, var(--danger));
+    }
+  }
+
   // M0.1-2 — shown instead of `__scope` when the scope load failed; re-issues the same load on click.
   &__scope-retry {
     font-size: 12px;

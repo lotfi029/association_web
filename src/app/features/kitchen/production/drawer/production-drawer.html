@@ -1,8 +1,12 @@
-<ams-drawer [open]="orderId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+<ams-drawer [open]="orderId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTab" (closed)="onClose()">
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
-    <ams-status-flow [steps]="['Draft', 'Produced']" [current]="d.status" />
+    <!-- W7: «تكلفة الوجبة» (Kitchen.Costing.View) -->
+    @if (activeTab() === 'cost') {
+      <app-meal-cost-panel [orderId]="d.id" [kitchenId]="d.kitchenId" [orderStatus]="d.status" (changed)="saved.emit()" />
+    } @else {
+    <ams-status-flow [steps]="flowSteps()" [current]="flowCurrent()" />
 
     <dl class="deflist">
       <dt>المطبخ</dt>
@@ -15,13 +19,137 @@
         <dt>تاريخ الإنتاج</dt>
         <dd>{{ formatDateOnly(d.productionDate) }}</dd>
       }
+      @if (d.planLineId) {
+        <dt>الخطة</dt>
+        <dd>{{ plan()?.number ?? 'من خطة إنتاج' }}</dd>
+        <dt>طلب المواد</dt>
+        <dd>
+          <!-- W6 (SE-W W3): every linked request (Initial / TopUp / re-request), a superseded one dimmed -->
+          @for (r of d.requests ?? []; track r.id) {
+            <span class="req" [class.req--inactive]="!r.isActive">
+              <button type="button" class="linklike" (click)="openRequest(r.id)">{{ r.number }}</button>
+              <span class="pill-inline">{{ enumLabel('requestPurpose', r.purpose) }} · {{ docStatusPill(r.status).label }}</span>
+            </span>
+          } @empty {
+            لا يلزم — مخزون المطبخ يكفي
+          }
+        </dd>
+        @if (activeRequests().length > 0) {
+          <dt>الاستلامات</dt>
+          <dd>
+            @for (dl of requestDeliveries(); track dl.id) {
+              <button type="button" class="linklike" (click)="openDelivery(dl.id)">{{ dl.number }}</button>
+              <span class="pill-inline">{{ docStatusPill(dl.status).label }}</span>
+            } @empty {
+              لم يُصرف بعد
+            }
+          </dd>
+        }
+      } @else {
+        <dt>المصدر</dt>
+        <dd>أمر يدوي</dd>
+      }
+      @if (d.purchaseOrderNumber) {
+        <dt>أمر الشراء</dt>
+        <dd>
+          @if (d.purchaseOrderId && permissions.has(KitchenPermissions.Store.View)) {
+            <button type="button" class="linklike" (click)="openPurchaseOrder(d.purchaseOrderId)">{{ d.purchaseOrderNumber }}</button>
+          } @else {
+            {{ d.purchaseOrderNumber }}
+          }
+        </dd>
+      }
+      <dt>الراعي</dt>
+      <dd>
+        @if (!editingSponsor()) {
+          {{ d.sponsorNameAr ?? 'بدون راعٍ' }}
+          @if (isOpen() && permissions.has(KitchenPermissions.Production.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
+            <button type="button" class="linklike" (click)="startEditSponsor()">تغيير</button>
+          }
+        } @else {
+          <ams-supplier-lookup-picker
+            [search]="searchSuppliers"
+            [selectedLabel]="sponsorDraftLabel()"
+            [value]="sponsorDraft()"
+            (valueChange)="sponsorDraft.set($event)"
+          />
+          <ams-button variant="primary" size="sm" (click)="saveSponsor()">حفظ</ams-button>
+          <ams-button variant="ghost" size="sm" (click)="editingSponsor.set(false)">إلغاء</ams-button>
+        }
+      </dd>
     </dl>
+
+    @if (d.status === 'AwaitingPurchase') {
+      <p class="note note--warn">
+        بانتظار الشراء: بعض المكوّنات ناقصة في مخزن المطبخ وصدر بها {{ d.purchaseOrderNumber ?? 'أمر شراء' }}. متى استُلم الشراء في المخزن أرسل
+        طلب المواد.
+      </p>
+      @if (availability.value(); as a) {
+        <table class="lines availability">
+          <thead>
+            <tr>
+              <th>المكوّن</th>
+              <th class="num">المطلوب</th>
+              <th class="num">في المطبخ</th>
+              <th class="num">في الطريق</th>
+              <th class="num">في مخزن المطبخ</th>
+              <th class="num">العجز</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of a.lines; track l.productId) {
+              <tr>
+                <td>{{ l.productNameAr }}</td>
+                <td class="num">{{ number(l.required) }}</td>
+                <td class="num">{{ number(l.inKitchen) }}</td>
+                <td class="num">{{ number(l.inTransit) }}</td>
+                <td class="num">{{ number(l.inKitchenStore) }}</td>
+                <td class="num" [class.warn]="l.missing > 0">{{ number(l.missing) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      @if (permissions.has(KitchenPermissions.Production.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
+        <span [title]="nothingMissing() ? '' : 'ما زالت مكوّنات ناقصة — يُتاح عند استلام الشراء'">
+          <ams-button variant="primary" size="sm" [disabled]="!nothingMissing() || requestingMaterials()" (click)="requestMaterials()">
+            إرسال طلب للمخزن
+          </ams-button>
+        </span>
+      }
+    }
+
+    @if (d.status === 'AwaitingMaterials') {
+      <p class="note note--warn">
+        بانتظار أن يصرف المخزن {{ d.materialRequestNumber ?? '' }} ويستلمه المطبخ بالكامل — يصبح الأمر «جاهز للإنتاج» تلقائيًا عند الاستلام
+        (أو عند إغلاق الطلب بما صُرف) متى غطّى مخزون المطبخ مكوّناته.
+      </p>
+      @if (issuedButWaiting()) {
+        <p class="note note--warn">
+          اكتمل صرف الطلب لكن الأمر ما زال بانتظار المواد — غالبًا صُرفت دفعة تنتهي قبل تاريخ الخطة. الحل: «إعادة طلب المواد».
+        </p>
+        @if (plan() && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
+          <ams-button variant="secondary" size="sm" [disabled]="reRequesting()" (click)="reRequest()">إعادة طلب المواد</ams-button>
+        }
+      }
+    }
+    @if (d.status === 'MaterialsRejected') {
+      <p class="note note--danger">
+        رفض المخزن طلب المواد@if (request.value()?.rejectReason; as reason) {: {{ reason }}}. أعد طلب المواد أو ألغِ الأمر.
+      </p>
+      @if (permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
+        <ams-button variant="primary" size="sm" [disabled]="reRequesting()" (click)="reRequest()">إعادة طلب المواد</ams-button>
+      }
+    }
 
     @if (d.status === 'Produced') {
       <h3 class="sechead">التكلفة</h3>
       <dl class="deflist">
-        <dt>إجمالي التكلفة</dt>
-        <dd>{{ money(d.totalCost) }}</dd>
+        <!-- null = not permitted (no Kitchen.Costing.View): the row is hidden, never «0» (plan rule 3). -->
+        @if (d.totalCost !== null) {
+          <dt>التكلفة المسجلة</dt>
+          <dd>{{ money(d.totalCost) }}</dd>
+        }
         <dt>كمية مُقيَّمة</dt>
         <dd>{{ number(d.valuedQty) }}</dd>
         @if (d.unvaluedQty > 0) {
@@ -30,7 +158,7 @@
         }
       </dl>
       @if (d.mealBatchId) {
-        <ams-button variant="secondary" size="sm" (click)="openMealBatch(d.mealBatchId)">عرض دفعة الوجبات الجاهزة</ams-button>
+        <ams-button variant="secondary" size="sm" (click)="openMealBatch(d.mealBatchId)">الوجبات الناتجة — عرض الدفعة</ams-button>
       }
     }
 
@@ -41,7 +169,7 @@
           <th>الصنف</th>
           <th class="num">المخطط</th>
           <th class="num">الفعلي</th>
-          @if (d.status === 'Draft') {
+          @if (isOpen()) {
             <th></th>
           }
         </tr>
@@ -53,12 +181,18 @@
             <td class="num">{{ number(line.plannedQty) }}</td>
             <td class="num">
               @if (editingLineId() === line.id) {
-                <ams-field kind="number" [value]="editingQty()" (valueChange)="editingQty.set($any($event))" />
+                <ams-field
+                  kind="number"
+                  [step]="lineStep(line.productId)"
+                  [minValue]="0"
+                  [value]="editingQty()"
+                  (valueChange)="editingQty.set($any($event))"
+                />
               } @else {
                 {{ number(line.actualQty) }}
               }
             </td>
-            @if (d.status === 'Draft') {
+            @if (isOpen()) {
               <td>
                 @if (permissions.has(KitchenPermissions.Production.Create) && scopeStore.canOperateKitchen(d.kitchenId)) {
                   @if (editingLineId() === line.id) {
@@ -82,10 +216,19 @@
       <p class="inline-error">{{ msg }}</p>
     }
 
-    @if (d.status === 'Draft') {
+    <!-- W6 (SE-W W4): R1 «تقرير الإنتاج» -->
+    @if (permissions.has(KitchenPermissions.Reports.View)) {
+      <div class="doc-actions">
+        <ams-button variant="secondary" size="sm" (click)="openReport(d.id)">تقرير الإنتاج</ams-button>
+      </div>
+    }
+
+    @if (isOpen()) {
       <div class="doc-actions">
         @if (permissions.has(KitchenPermissions.Production.Produce) && scopeStore.canOperateKitchen(d.kitchenId)) {
-          <ams-button variant="primary" [disabled]="producing() || d.lines.length === 0" (click)="produce()">إنتاج</ams-button>
+          <span [title]="canProduceNow() ? '' : 'بانتظار استلام المواد — يُتاح «إنتاج» عند «جاهز للإنتاج»'">
+            <ams-button variant="primary" [disabled]="!canProduceNow() || producing() || d.lines.length === 0" (click)="produce()">إنتاج</ams-button>
+          </span>
         }
         @if (permissions.has(KitchenPermissions.Production.Cancel) && scopeStore.canOperateKitchen(d.kitchenId)) {
           <ams-button variant="danger" [disabled]="cancelling()" (click)="cancelOrder()">إلغاء الأمر</ams-button>
@@ -94,6 +237,7 @@
     }
     @if (actionError(); as msg) {
       <p class="inline-error">{{ msg }}</p>
+    }
     }
   }
 </ams-drawer>

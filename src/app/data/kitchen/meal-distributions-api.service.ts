@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import type {
   AddMealDistributionLineRequest,
   CreateMealDistributionCommand,
+  MealDistributionAllocationItem,
   MealDistributionDetail,
   MealDistributionSummary,
 } from './models/meal-distribution.model';
@@ -25,6 +26,11 @@ export class MealDistributionsApiService {
   /** `Kitchen.MealDistributions.View`. */
   get(id: string) {
     return this.http.get<MealDistributionDetail>(`/api/meal-distributions/${id}`);
+  }
+
+  /** W1 (G1). `Kitchen.MealDistributions.View`. The FEFO allocation rows of a Confirmed distribution (empty before). */
+  allocations(id: string) {
+    return this.http.get<readonly MealDistributionAllocationItem[]>(`/api/meal-distributions/${id}/allocations`);
   }
 
   /** `Kitchen.MealDistributions.Create`. Header only, Draft — lines are added separately. */

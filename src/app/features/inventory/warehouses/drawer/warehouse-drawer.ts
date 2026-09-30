@@ -35,8 +35,11 @@ const WAREHOUSE_TYPE_OPTIONS: readonly FieldOption[] = (Object.keys(WAREHOUSE_TY
 interface InfoFormModel {
   code: string;
   nameAr: string;
+  /** Never shown (Arabic-only, KS-W1 W1) — resent unchanged so an edit keeps the stored value (D8). */
   nameEn: string;
   warehouseType: WarehouseType;
+  /** W4 (KS-W1 W2): '' = a main warehouse. Locked server-side once the store holds stock or an open document. */
+  kitchenId: string;
   address: string;
   notes: string;
 }
@@ -82,9 +85,25 @@ export class WarehouseDrawer {
 
   protected readonly detail = computed(() => this.warehouse());
 
+  /** W4 (KS-W1 W2): the kitchen a store can be linked to (active kitchens, plus the current link if it's inactive). */
+  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => {
+    const current = this.detail()?.kitchenId;
+    return [
+      { value: '', label: 'بلا مطبخ (مخزن رئيسي)' },
+      ...[...this.referenceStore.kitchens().values()]
+        .filter((k) => k.isActive || k.id === current)
+        .map((k) => ({ value: k.id, label: k.nameAr })),
+    ];
+  });
+
+  protected kitchenName(d: WarehouseSummary): string {
+    if (!d.kitchenId) return 'بلا مطبخ (مخزن رئيسي)';
+    return d.kitchenNameAr ?? this.referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—';
+  }
+
   // ─── info tab ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', nameEn: '', warehouseType: 'Main', address: '', notes: '' });
+  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', nameEn: '', warehouseType: 'Main', kitchenId: '', address: '', notes: '' });
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
@@ -97,6 +116,7 @@ export class WarehouseDrawer {
       nameAr: d.nameAr,
       nameEn: d.nameEn ?? '',
       warehouseType: d.warehouseType as WarehouseType,
+      kitchenId: d.kitchenId ?? '',
       address: d.address ?? '',
       notes: d.notes ?? '',
     });
@@ -113,7 +133,7 @@ export class WarehouseDrawer {
     if (!id) return;
     const f = this.infoForm();
     if (!f.code.trim() || !f.nameAr.trim()) {
-      this.infoError.set('الكود والاسم بالعربية حقلان مطلوبان.');
+      this.infoError.set('الكود والاسم حقلان مطلوبان.');
       return;
     }
     const request: UpdateWarehouseRequest = {
@@ -121,6 +141,7 @@ export class WarehouseDrawer {
       nameAr: f.nameAr.trim(),
       nameEn: f.nameEn.trim() || null,
       warehouseType: f.warehouseType,
+      kitchenId: f.kitchenId || null,
       address: f.address.trim() || null,
       notes: f.notes.trim() || null,
     };

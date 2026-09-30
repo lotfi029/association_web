@@ -15,12 +15,15 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { quantityError, quantityRules, wholeNumberError } from '@util/quantity';
 
 interface InfoFormModel {
   nameAr: string;
-  nameEn: string;
   yieldServings: number | null;
   shelfLifeHours: number | null;
+  /** KS-W2 W6: optional — a supplier or donor record (any type). */
+  sponsorSupplierId: string | null;
 }
 
 interface IngredientFormModel {
@@ -32,9 +35,10 @@ interface IngredientFormModel {
  * ingredients list, matching the prototype's own single-pane meal detail. A separate `GET
  * /api/meals/{id}` fetch is legitimate here (not the drawer-staleness anti-pattern) since the
  * parent list's own `MealSummary` carries no ingredients to provide. */
+import { MealRequestDrawer } from '../../production/request/meal-request-drawer';
 @Component({
   selector: 'app-meal-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, MealRequestDrawer],
   templateUrl: './meal-drawer.html',
   styleUrl: './meal-drawer.scss',
 })
@@ -48,6 +52,8 @@ export class MealDrawer {
   protected readonly referenceStore = inject(ReferenceStore);
 
   readonly mealId = input.required<string | null>();
+  /** W5 (KS-W2 W7): «إنتاج هذه الوجبة». */
+  protected readonly produceOpen = signal(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
 
@@ -61,26 +67,52 @@ export class MealDrawer {
       computed(() => [...new Set((this.detail.value()?.ingredients ?? []).map((i) => i.productId))]),
       'product',
     );
+    // KS-W2 W6: the edit form's picked sponsor chip label (the lookup's `ids` mode for Kitchen roles).
+    useResolvedNames(
+      computed(() => {
+        const id = this.editingInfo() ? this.infoForm().sponsorSupplierId : null;
+        return id ? [id] : [];
+      }),
+      'supplier',
+    );
   }
 
   /** M9 F1/R1: see `RequestDrawer`'s identical comment — a KitchenManager/Cook adding a recipe
    * ingredient has the same empty-picker gap the request add-line form had. */
   protected readonly hasProductsView = computed(() => this.permissions.has(InventoryPermissions.Products.View));
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
   }
 
   // ─── info ─────────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({ nameAr: '', nameEn: '', yieldServings: null, shelfLifeHours: null });
+  protected readonly infoForm = signal<InfoFormModel>({ nameAr: '', yieldServings: null, shelfLifeHours: null, sponsorSupplierId: null });
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
+  protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
+  /** The picked sponsor's chip label — the loaded `sponsorNameAr` while unchanged, else the resolved name. */
+  protected readonly infoSponsorLabel = computed(() => {
+    const id = this.infoForm().sponsorSupplierId;
+    if (!id) return null;
+    const d = this.detail.value();
+    if (d?.sponsorSupplierId === id && d.sponsorNameAr) return d.sponsorNameAr;
+    return this.referenceStore.suppliers().get(id)?.nameAr ?? null;
+  });
+
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedNameEn: string | null = null;
 
   protected startEditInfo(): void {
     const d = this.detail.value();
     if (!d) return;
-    this.infoForm.set({ nameAr: d.nameAr, nameEn: d.nameEn ?? '', yieldServings: d.yieldServings, shelfLifeHours: d.shelfLifeHours });
+    this.loadedNameEn = d.nameEn ?? null;
+    this.infoForm.set({
+      nameAr: d.nameAr,
+      yieldServings: d.yieldServings,
+      shelfLifeHours: d.shelfLifeHours,
+      sponsorSupplierId: d.sponsorSupplierId ?? null,
+    });
     this.infoError.set(null);
     this.editingInfo.set(true);
   }
@@ -97,7 +129,20 @@ export class MealDrawer {
       this.infoError.set('الاسم بالعربية وعدد الحصص وصلاحية العرض حقول مطلوبة.');
       return;
     }
-    const request: UpdateMealRequest = { nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null, yieldServings: f.yieldServings, shelfLifeHours: f.shelfLifeHours };
+    // W1 (M9.5 G5): yield and shelf life are whole numbers.
+    const wholeError = wholeNumberError(f.yieldServings, { label: 'عدد الحصص' }) ?? wholeNumberError(f.shelfLifeHours, { label: 'صلاحية العرض' });
+    if (wholeError) {
+      this.infoError.set(wholeError);
+      return;
+    }
+    // KS-W2 W6: an unknown/inactive sponsor comes back as 400 `Meal.SponsorNotFound`, shown below via ErrorDisplay.
+    const request: UpdateMealRequest = {
+      nameAr: f.nameAr.trim(),
+      nameEn: this.loadedNameEn,
+      yieldServings: f.yieldServings,
+      shelfLifeHours: f.shelfLifeHours,
+      sponsorSupplierId: f.sponsorSupplierId,
+    };
     this.savingInfo.set(true);
     this.infoError.set(null);
     try {
@@ -164,12 +209,24 @@ export class MealDrawer {
     }
     firstValueFrom(this.lookups.searchProducts(search)).then(
       (rows) => {
+        for (const r of rows) this.productAllowsFractionsById.set(r.id, r.allowsFractions);
         this.ingredientProductOptions.set(rows.map((r) => ({ id: r.id, label: r.nameAr, disabled: !r.isActive })));
         this.ingredientProductSearching.set(false);
       },
       () => this.ingredientProductSearching.set(false),
     );
   }
+
+  /** W1 (M9.5 G5): `allowsFractions` per product id — from the lookup rows for a caller without
+   * `Inventory.Products.View`, else from `ReferenceStore.products()`. Unknown → permissive. */
+  private readonly productAllowsFractionsById = new Map<string, boolean>();
+
+  protected allowsFractionsOf(productId: string | null | undefined): boolean | undefined {
+    if (!productId) return undefined;
+    return this.productAllowsFractionsById.get(productId) ?? this.referenceStore.products().get(productId)?.allowsFractions;
+  }
+
+  protected readonly ingredientQtyRules = computed(() => quantityRules(this.allowsFractionsOf(this.ingredientForm().productId)));
 
   protected onIngredientProductPicked(id: string | null): void {
     const label = id ? (this.ingredientProductOptions().find((o) => o.id === id)?.label ?? null) : null;
@@ -183,6 +240,12 @@ export class MealDrawer {
     const productId = f.productId;
     if (!mealId || !productId || !f.quantityPerYield) {
       this.ingredientError.set('الصنف والكمية لكل حصة حقلان مطلوبان.');
+      return;
+    }
+    // W1 (M9.5 G5): the ingredient quantity follows the product's unit.
+    const qtyError = quantityError(f.quantityPerYield, this.allowsFractionsOf(productId), { label: 'الكمية لكل حصة' });
+    if (qtyError) {
+      this.ingredientError.set(qtyError);
       return;
     }
     this.addingIngredient.set(true);
@@ -213,7 +276,44 @@ export class MealDrawer {
     }
   }
 
+  // ─── W1 (M9.5 G10): edit an ingredient's quantity (`PUT /api/meals/ingredients/{id}`, `Kitchen.Meals.Update`) ──
+  protected readonly editingIngredientId = signal<string | null>(null);
+  protected readonly editingIngredientQty = signal<number | null>(null);
+  protected readonly savingIngredient = signal(false);
+
+  protected startIngredientEdit(ingredient: RecipeIngredientItem): void {
+    this.editingIngredientId.set(ingredient.id);
+    this.editingIngredientQty.set(ingredient.quantityPerYield);
+    this.ingredientError.set(null);
+  }
+
+  protected ingredientStep(productId: string): number {
+    return quantityRules(this.allowsFractionsOf(productId)).step;
+  }
+
+  protected async saveIngredientQty(ingredient: RecipeIngredientItem): Promise<void> {
+    const qty = this.editingIngredientQty();
+    const qtyError = quantityError(qty, this.allowsFractionsOf(ingredient.productId), { label: 'الكمية لكل حصة' });
+    if (qtyError || qty === null) {
+      this.ingredientError.set(qtyError ?? 'الكمية لكل حصة مطلوبة.');
+      return;
+    }
+    this.savingIngredient.set(true);
+    this.ingredientError.set(null);
+    try {
+      await firstValueFrom(this.api.updateIngredient(ingredient.id, qty));
+      this.toast.show('تم تعديل كمية المكوّن.', 'success');
+      this.editingIngredientId.set(null);
+      this.detail.reload();
+    } catch (error: unknown) {
+      this.ingredientError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingIngredient.set(false);
+    }
+  }
+
   protected onClose(): void {
+    this.editingIngredientId.set(null);
     this.editingInfo.set(false);
     this.showIngredientForm.set(false);
     this.closed.emit();

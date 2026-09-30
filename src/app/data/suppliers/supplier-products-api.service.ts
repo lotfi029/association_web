@@ -15,12 +15,15 @@ export class SupplierProductsApiService {
     return this.http.get<readonly SupplierProductItem[]>(`/api/supplier-products/by-product/${productId}`);
   }
 
-  /** `Inventory.SupplierProducts.Link`. */
+  /** `Inventory.SupplierProducts.Link`. `201 Created` with `{ id }`; never preferred on creation;
+   * `409 SupplierProduct.AlreadyLinked` when an active link for the same pair already exists. */
   link(command: LinkSupplierProductCommand) {
     return this.http.post<{ id: string }>('/api/supplier-products', command);
   }
 
-  /** `Inventory.SupplierProducts.Unlink`. */
+  /** `Inventory.SupplierProducts.Unlink`. A soft delete server-side (BR-007): the link is
+   * deactivated and un-preferred, never removed (`Suppliers.Application/Features/UnlinkSupplierProduct.cs`),
+   * so it drops out of both catalogue reads, which filter on `IsActive`. `204 No Content`. */
   unlink(id: string) {
     return this.http.delete<void>(`/api/supplier-products/${id}`);
   }

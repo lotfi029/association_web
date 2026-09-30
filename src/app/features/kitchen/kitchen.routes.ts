@@ -77,4 +77,27 @@ export const KITCHEN_ROUTES: Routes = [
     canMatch: [permissionGuard(KitchenPermissions.Kitchens.View)],
     loadComponent: () => import('./kitchens/list/kitchens-list').then((m) => m.KitchensListPage),
   },
+  // The staff dashboard, kitchen store and purchase orders (W4/W5) are shared features mounted from app.routes.ts.
+  // W6 (SE-W W1/W2): seasons.
+  {
+    path: 'seasons',
+    canMatch: [permissionGuard(KitchenPermissions.Seasons.View)],
+    loadComponent: () => import('./seasons/seasons-list').then((m) => m.SeasonsListPage),
+  },
+  // W6 (SE-W W4/W5): R1 «تقرير الإنتاج» (order and plan level) and R2 «تقرير الموسم للرعاة».
+  {
+    path: 'production/:orderId/report',
+    canMatch: [permissionGuard(KitchenPermissions.Reports.View)],
+    loadComponent: () => import('./reports-production/production-report-page').then((m) => m.ProductionReportPage),
+  },
+  {
+    path: 'plans/:planId/report',
+    canMatch: [permissionGuard(KitchenPermissions.Reports.View)],
+    loadComponent: () => import('./reports-production/plan-report-page').then((m) => m.PlanReportPage),
+  },
+  {
+    path: 'seasons/:seasonId/report',
+    canMatch: [permissionGuard(KitchenPermissions.Reports.View)],
+    loadComponent: () => import('./reports-season/season-report-page').then((m) => m.SeasonReportPage),
+  },
 ];

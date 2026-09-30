@@ -9,10 +9,8 @@ import { formatDateOnly } from '@core/date/date';
 import { number } from '@core/format/format';
 import { MaterialRequestsApiService } from '@data/kitchen/material-requests-api.service';
 import type { MaterialRequestStatus } from '@data/kitchen/models/material-request.model';
-import { ProductionOrdersApiService } from '@data/kitchen/production-orders-api.service';
 import { ProductionPlansApiService } from '@data/kitchen/production-plans-api.service';
-import type { ProductionPlanDetail, ProductionPlanRequirementItem } from '@data/kitchen/models/production-plan.model';
-import type { ProductionOrderSummary } from '@data/kitchen/models/production-order.model';
+import type { ClosePlanResult, ProductionPlanDetail, ProductionPlanRequirementItem } from '@data/kitchen/models/production-plan.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
@@ -21,6 +19,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { wholeNumberError } from '@util/quantity';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'plan', label: 'الخطة' },
@@ -67,7 +66,6 @@ interface OutputOrderRow {
 export class PlanDrawer {
   private readonly api = inject(ProductionPlansApiService);
   private readonly requestsApi = inject(MaterialRequestsApiService);
-  private readonly ordersApi = inject(ProductionOrdersApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly router = inject(Router);
@@ -134,6 +132,11 @@ export class PlanDrawer {
       this.lineError.set('الوجبة وعدد الحصص المخطط حقلان مطلوبان.');
       return;
     }
+    const servingsError = wholeNumberError(f.plannedServings, { label: 'عدد الحصص المخطط' }); // W1 (M9.5 G5)
+    if (servingsError) {
+      this.lineError.set(servingsError);
+      return;
+    }
     this.addingLine.set(true);
     this.lineError.set(null);
     try {
@@ -167,6 +170,12 @@ export class PlanDrawer {
   // ─── plan tab: approve / close ────────────────────────────────────────────────────────────
   protected readonly approving = signal(false);
   protected readonly closing = signal(false);
+  /** W3 (FIX-1 A5): the last close's result — its open purchase orders are listed with links. */
+  protected readonly closeResult = signal<ClosePlanResult | null>(null);
+
+  protected openPurchaseOrder(id: string): void {
+    void this.router.navigate(['/kitchen/purchase-orders'], { queryParams: { open: id } });
+  }
   protected readonly actionError = signal<string | null>(null);
 
   protected async approvePlan(): Promise<void> {
@@ -192,8 +201,15 @@ export class PlanDrawer {
     this.closing.set(true);
     this.actionError.set(null);
     try {
-      await firstValueFrom(this.api.close(id));
-      this.toast.show('تم إغلاق الخطة.', 'success');
+      const result = await firstValueFrom(this.api.close(id));
+      // FIX-1 (A5): the plan's Draft/Submitted requests were cancelled; its open POs are only listed.
+      this.closeResult.set(result);
+      this.toast.show(
+        result.cancelledRequestIds.length > 0
+          ? `أُغلقت الخطة — أُلغي ${result.cancelledRequestIds.length} طلب مواد مسودة/مُرسل.`
+          : 'أُغلقت الخطة.',
+        'success',
+      );
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
@@ -205,14 +221,24 @@ export class PlanDrawer {
 
   // ─── outputs: generated requests/orders, resolved client-side (see class doc) ───────────────
   protected readonly outputsLoading = signal(false);
+  protected readonly outputsError = signal<string | null>(null);
   protected readonly outputRequests = signal<readonly OutputRequestRow[]>([]);
   protected readonly outputOrders = signal<readonly OutputOrderRow[]>([]);
   protected readonly hasLiveRequest = computed(() => this.outputRequests().some((r) => LIVE_REQUEST_STATUSES.includes(r.status)));
+  /** W1 (M9.5 G9): the plan id the outputs were (or are being) loaded for — a result for another plan is dropped. */
+  private outputsFor: string | null = null;
 
   constructor() {
+    // W1 (M9.5 G9): the N+1 outputs read runs lazily — only when «المخرجات» (or «الاحتياج», whose shortage button
+    // needs `hasLiveRequest`) is opened, once per plan — not on every drawer open.
     effect(() => {
       const d = this.detail.value();
-      if (d) void this.loadOutputs(d);
+      const tab = this.activeTabId();
+      if (d && (tab === 'outputs' || tab === 'requirements') && this.outputsFor !== d.id) void this.loadOutputs(d);
+    });
+    effect(() => {
+      const d = this.detail.value();
+      if (d) this.planDateDraft.set(d.planDate);
     });
     useResolvedNames(
       computed(() => [...new Set((this.requirements.value() ?? []).map((r) => r.productId))]),
@@ -225,7 +251,10 @@ export class PlanDrawer {
    * loads if the caller actually holds the permission its own read requires, instead of both
    * 403ing together (or one silently dragging the other down inside the same `Promise.all`). */
   private async loadOutputs(plan: ProductionPlanDetail): Promise<void> {
+    this.outputsFor = plan.id;
     this.outputsLoading.set(true);
+    this.outputsError.set(null);
+    const stale = () => this.outputsFor !== plan.id || this.planId() !== plan.id;
     try {
       const canViewRequests = this.permissions.has(KitchenPermissions.MaterialRequests.View);
       const canViewOrders = this.permissions.has(KitchenPermissions.Production.View);
@@ -233,6 +262,7 @@ export class PlanDrawer {
       if (canViewRequests) {
         const requestSummaries = await firstValueFrom(this.requestsApi.list(plan.kitchenId));
         const requestDetails = await Promise.all(requestSummaries.map((r) => firstValueFrom(this.requestsApi.get(r.id))));
+        if (stale()) return;
         this.outputRequests.set(
           requestDetails.filter((r) => r.sourcePlanId === plan.id).map((r) => ({ id: r.id, number: r.number, status: r.status })),
         );
@@ -241,21 +271,58 @@ export class PlanDrawer {
       }
 
       if (canViewOrders) {
-        const orderSummaries = await firstValueFrom(this.ordersApi.list(plan.kitchenId));
-        const lineIds = new Set(plan.lines.map((l) => l.id));
-        const orderDetails = await Promise.all(
-          (orderSummaries as readonly ProductionOrderSummary[]).map((o) => firstValueFrom(this.ordersApi.get(o.id))),
-        );
+        // W3 (KW-A K8): each plan line carries its live order — no order list / detail reads any more.
         this.outputOrders.set(
-          orderDetails
-            .filter((o) => o.planLineId !== null && lineIds.has(o.planLineId))
-            .map((o) => ({ id: o.id, number: o.number, mealId: o.mealId, status: o.status })),
+          plan.lines
+            .filter((l) => l.orderId && l.orderNumber)
+            .map((l) => ({ id: l.orderId as string, number: l.orderNumber as string, mealId: l.mealId, status: l.orderStatus ?? 'Draft' })),
         );
       } else {
         this.outputOrders.set([]);
       }
+    } catch (error: unknown) {
+      if (!stale()) {
+        this.outputsFor = null; // a later tab switch retries
+        this.outputsError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'تعذّر تحميل المخرجات.');
+      }
     } finally {
-      this.outputsLoading.set(false);
+      if (!stale() || this.outputsFor === null) this.outputsLoading.set(false);
+    }
+  }
+
+  // ─── W1 (M9.5 G9): inactive meals on a plan, and the Draft plan date ─────────────────────────
+  /** A plan line whose meal was deactivated after it was added: flagged in the list, and «إنشاء أوامر الإنتاج» asks first. */
+  protected isInactiveMeal(mealId: string): boolean {
+    return this.referenceStore.meals().get(mealId)?.isActive === false;
+  }
+
+  protected readonly inactiveMealLines = computed(() => (this.detail.value()?.lines ?? []).filter((l) => this.isInactiveMeal(l.mealId)));
+  protected readonly confirmInactiveGenerate = signal(false);
+
+  protected readonly editingDate = signal(false);
+  protected readonly planDateDraft = signal('');
+  protected readonly savingDate = signal(false);
+
+  protected async savePlanDate(): Promise<void> {
+    const id = this.planId();
+    const date = this.planDateDraft();
+    if (!id || !date) {
+      this.actionError.set('تاريخ الخطة مطلوب.');
+      return;
+    }
+    this.savingDate.set(true);
+    this.actionError.set(null);
+    try {
+      await firstValueFrom(this.api.updateHeader(id, date));
+      this.toast.show('تم تعديل تاريخ الخطة.', 'success');
+      this.editingDate.set(false);
+      this.detail.reload();
+      this.requirements.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.savingDate.set(false);
     }
   }
 
@@ -290,16 +357,42 @@ export class PlanDrawer {
     }
   }
 
+  /** W3 (KW-W W5): «تحويل إلى أوامر إنتاج» — the release call (approve a Draft first, orders for lines without one,
+   * the shortfall request or PO) replaces M7's «توليد أوامر الإنتاج». */
+  protected readonly canRelease = computed(() => {
+    const d = this.detail.value();
+    return (
+      !!d &&
+      (d.status === 'Approved' || (d.status === 'Draft' && d.lines.length > 0)) &&
+      d.lines.some((l) => !l.orderId) &&
+      this.permissions.has(KitchenPermissions.Plans.Approve) &&
+      this.scopeStore.canOperateKitchen(d.kitchenId)
+    );
+  });
+
   protected async generateOrders(): Promise<void> {
     const id = this.planId();
     if (!id) return;
+    // W1 (G9): a plan with a deactivated meal asks once before generating.
+    if (this.inactiveMealLines().length > 0 && !this.confirmInactiveGenerate()) {
+      this.confirmInactiveGenerate.set(true);
+      return;
+    }
+    this.confirmInactiveGenerate.set(false);
     this.generatingOrders.set(true);
     this.generateError.set(null);
     try {
-      await firstValueFrom(this.api.generateOrders(id));
-      this.toast.show('تم إنشاء أوامر الإنتاج.', 'success');
-      const d = this.detail.value();
-      if (d) void this.loadOutputs(d);
+      const result = await firstValueFrom(this.api.release(id));
+      // W5 (split release, SE-A2): a release can raise both a request (what the store holds) and a PO (the rest).
+      const parts = [
+        result.materialRequestNumber ? `طلب المواد ${result.materialRequestNumber} أُرسل للمخزن` : '',
+        result.purchaseOrderId ? 'والنواقص بأمر شراء' : '',
+      ].filter(Boolean);
+      const tail = parts.length ? ` — ${parts.join('، ')}` : ' — لا عجز، الأوامر «جاهز للإنتاج»';
+      this.toast.show(`أُنشئ ${result.orderIds.length} أمر إنتاج${tail}.`, 'success');
+      this.outputsFor = null;
+      this.detail.reload();
+      this.saved.emit();
     } catch (error: unknown) {
       this.generateError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {
@@ -309,7 +402,15 @@ export class PlanDrawer {
 
   protected onClose(): void {
     this.activeTabId.set('plan');
+    this.outputsFor = null;
+    this.closeResult.set(null);
+    this.editingDate.set(false);
+    this.confirmInactiveGenerate.set(false);
     this.showLineForm.set(false);
     this.closed.emit();
+  }
+
+  protected openReport(id: string): void {
+    void this.router.navigate(['/kitchen/plans', id, 'report']);
   }
 }

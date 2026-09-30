@@ -30,3 +30,17 @@ build plan (single source of truth for M0.1 → M8), and `PROGRESS.md` for the s
 `README.md`'s Linting section. New per-module API clients (Inventory/Suppliers/Beneficiaries/
 Kitchen) live in `src/app/data/<module>/`, not `features/<module>/services/` (the existing HR
 pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
+
+## Web-chain rules (`docs/WEB-CHAIN-PLAN.md` §1 R1–R3, kept after the chain)
+
+- **R1 — names, never ids.** Every id on screen resolves through `ReferenceStore` (or the endpoint's own `*NameAr`).
+  A role without a module's whole list (`Suppliers.View`, `Inventory.Products.View`, …) resolves through the
+  lookups' `?ids=` (`resolveSuppliers` / `resolveProducts` / … — chunked ≤ 200); a page showing rows calls the
+  matching `resolve*` for the ids it renders. Proofs fail on any visible GUID.
+- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**184**); a new API
+  permission is added there before any screen gates on it, and every call is gated like its button (zero 403).
+- **R3 — Finance pickers and scope.** Employees for Finance come from `GET /api/finance/lookups/employees` (never
+  `/api/employees`); fund-scoped lists pass the header fund (`data/reference/fund-scope.store.ts`), and a 404 on a
+  fund-scoped item reads «غير موجود أو خارج صناديقك», never a toast or an empty drawer.
+- **Arabic only**, enforced live: `e2e/cloud/w12.mjs` sweeps every nav page and a drawer per list as every role with
+  `latinWords()`; Latin is allowed only inside `dir="ltr"` (codes, units, file extensions) and in named stored data.

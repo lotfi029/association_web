@@ -12,6 +12,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { quantityError, quantityRules, wholeNumberError } from '@util/quantity';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
@@ -20,7 +21,6 @@ const TABS: readonly DrawerTab[] = [
 
 interface InfoFormModel {
   nameAr: string;
-  nameEn: string;
   categoryId: string;
   unitOfMeasureId: string;
   shelfLifeDays: number | null;
@@ -77,7 +77,6 @@ export class ProductDrawer {
   protected readonly editingInfo = signal(false);
   protected readonly infoForm = signal<InfoFormModel>({
     nameAr: '',
-    nameEn: '',
     categoryId: '',
     unitOfMeasureId: '',
     shelfLifeDays: null,
@@ -87,12 +86,15 @@ export class ProductDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedNameEn: string | null = null;
+
   protected startEditInfo(): void {
     const d = this.detail();
     if (!d) return;
+    this.loadedNameEn = d.nameEn ?? null;
     this.infoForm.set({
       nameAr: d.nameAr,
-      nameEn: d.nameEn ?? '',
       categoryId: d.categoryId,
       unitOfMeasureId: d.unitOfMeasureId,
       shelfLifeDays: d.shelfLifeDays,
@@ -114,9 +116,14 @@ export class ProductDrawer {
       this.infoError.set('الاسم بالعربية والتصنيف والوحدة حقول مطلوبة.');
       return;
     }
+    const shelfError = f.shelfLifeDays === null ? null : wholeNumberError(f.shelfLifeDays, { label: 'مدة الصلاحية' }); // W1 (M9.5 G5)
+    if (shelfError) {
+      this.infoError.set(shelfError);
+      return;
+    }
     const request: UpdateProductRequest = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: this.loadedNameEn,
       categoryId: f.categoryId,
       unitOfMeasureId: f.unitOfMeasureId,
       shelfLifeDays: f.shelfLifeDays,
@@ -168,17 +175,24 @@ export class ProductDrawer {
     }));
   });
 
-  protected readonly editedQuantities = signal<ReadonlyMap<string, number>>(new Map());
+  protected readonly editedQuantities = signal<ReadonlyMap<string, number | null>>(new Map());
+
+  /** W1 (M9.5 G5): the minimum-stock step follows this product's own unit. */
+  protected readonly minimumStep = computed(() => {
+    const unitId = this.detail()?.unitOfMeasureId;
+    return quantityRules(unitId ? this.referenceStore.units().get(unitId)?.allowsFractions : undefined).step;
+  });
   protected readonly savingWarehouseId = signal<string | null>(null);
   protected readonly stockError = signal<string | null>(null);
 
-  protected quantityFor(row: StockLevelRow): number {
-    return this.editedQuantities().get(row.warehouseId) ?? row.minimumQuantity;
+  protected quantityFor(row: StockLevelRow): number | null {
+    const edited = this.editedQuantities();
+    return edited.has(row.warehouseId) ? (edited.get(row.warehouseId) ?? null) : row.minimumQuantity;
   }
 
   protected setQuantity(warehouseId: string, value: number): void {
     const next = new Map(this.editedQuantities());
-    next.set(warehouseId, value);
+    next.set(warehouseId, Number.isNaN(value) ? null : value); // W1 (G5): a cleared input is null, never NaN
     this.editedQuantities.set(next);
   }
 
@@ -186,6 +200,15 @@ export class ProductDrawer {
     const id = this.productId();
     if (!id) return;
     const quantity = this.quantityFor(row);
+    const unitId = this.detail()?.unitOfMeasureId;
+    const qtyError = quantityError(quantity, unitId ? this.referenceStore.units().get(unitId)?.allowsFractions : undefined, {
+      allowZero: true,
+      label: 'الحد الأدنى',
+    });
+    if (qtyError || quantity === null) {
+      this.stockError.set(qtyError ?? 'الحد الأدنى مطلوب.');
+      return;
+    }
     this.savingWarehouseId.set(row.warehouseId);
     this.stockError.set(null);
     try {

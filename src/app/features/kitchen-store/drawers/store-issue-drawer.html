@@ -1,0 +1,101 @@
+<ams-drawer [open]="open()" [title]="detail.value()?.number ?? 'صرف من المخزن'" [tabs]="[]" (closed)="closed.emit()">
+  @if (!currentId()) {
+    @if (request(); as r) {
+      <p class="note">
+        صرف الطلب {{ r.number }} من «{{ storeName() }}» — لهذا المطبخ مخزن خاص، والصرف منه فقط. تُخصَّص الدفعات تلقائيًا بالأقرب انتهاءً أولًا.
+      </p>
+      <div class="table-wrap">
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>الصنف</th>
+              <th class="num">مطلوب</th>
+              <th class="num">مصروف</th>
+              <th class="num">متبقٍ</th>
+              <th class="num">رصيد المخزن</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of remaining(); track l.productId) {
+              <tr>
+                <td>{{ productName(l.productId) }}</td>
+                <td class="num">{{ number(l.requested) }}</td>
+                <td class="num">{{ number(l.issued) }}</td>
+                <td class="num">{{ number(l.remaining) }}</td>
+                <td class="num" [class.warn]="(balance().get(l.productId) ?? 0) < l.remaining">{{ number(balance().get(l.productId) ?? 0) }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">لا متبقٍ في هذا الطلب.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (short()) {
+        <p class="hint hint--warn">الرصيد لا يغطي كل المتبقي — يُصرف المتاح، ويبقى الباقي في الطلب.</p>
+      }
+      @if (error(); as msg) {
+        <p class="inline-error">{{ msg }}</p>
+      }
+      @if (canOperate()) {
+        <div class="doc-actions">
+          <ams-button variant="primary" [disabled]="busy() || remaining().length === 0" (click)="createIssue()">إنشاء إذن صرف</ams-button>
+        </div>
+      }
+    }
+  } @else if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.value(); as d) {
+    <ams-status-flow [steps]="['Draft', 'Confirmed']" [current]="d.status" />
+    <dl class="deflist">
+      <dt>المخزن</dt>
+      <dd>{{ storeName() || '—' }}</dd>
+      <dt>المطبخ</dt>
+      <dd>{{ kitchenName(d.kitchenId) }}</dd>
+      <dt>طلب المواد</dt>
+      <dd>{{ request()?.number ?? (d.requestId ? 'مرتبط' : 'بدون طلب') }}</dd>
+      <dt>الحالة</dt>
+      <dd>{{ docStatusPill(d.status).label }}</dd>
+    </dl>
+    <h3 class="sechead">البنود</h3>
+    <div class="table-wrap">
+      <table class="lines">
+        <thead>
+          <tr>
+            <th>الصنف</th>
+            <th>الدفعة</th>
+            <th class="num">الكمية</th>
+            @if (d.status === 'Draft' && canOperate()) {
+              <th></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of d.items; track item.id) {
+            <tr>
+              <td>{{ productName(item.productId) }}</td>
+              <td>{{ referenceStore.batchLabel(d.warehouseId, item.batchId) }}</td>
+              <td class="num">{{ number(item.quantity) }}</td>
+              @if (d.status === 'Draft' && canOperate()) {
+                <td><ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeItem(item.id)">حذف</ams-button></td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="empty">لا توجد بنود.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (error(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    @if (d.status === 'Draft' && canOperate()) {
+      <div class="doc-actions">
+        <ams-button variant="primary" [disabled]="busy() || d.items.length === 0" (click)="confirm()">تأكيد الصرف</ams-button>
+      </div>
+    }
+  }
+</ams-drawer>

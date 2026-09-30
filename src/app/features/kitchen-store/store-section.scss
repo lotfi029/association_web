@@ -1,0 +1,117 @@
+@use '../../../styles/breakpoints' as bp;
+
+.store {
+  min-width: 0;
+  margin-bottom: var(--s8);
+}
+
+.store__head {
+  margin: var(--s5) 0 var(--s3);
+  font-size: 17px;
+
+  .faint {
+    color: var(--text-3);
+    font-weight: 400;
+  }
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+
+  @include bp.bp-narrow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.banner {
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-input);
+  font-size: 13px;
+  line-height: 1.7;
+
+  &--warn {
+    background: var(--warning-bg, var(--subsurface));
+    color: var(--warning, var(--text-2));
+  }
+
+  &--info {
+    background: var(--info-bg, var(--subsurface));
+    color: var(--info, var(--text-2));
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s4);
+}
+
+.half {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+ams-card {
+  display: block;
+  min-width: 0;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: var(--s2) var(--s4);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+  }
+
+  th {
+    color: var(--text-2);
+    font-weight: 600;
+  }
+
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .muted {
+    color: var(--text-2);
+  }
+
+  .empty {
+    text-align: center;
+    color: var(--text-3);
+    padding: var(--s5);
+  }
+
+  .clickable {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--hover);
+    }
+  }
+}

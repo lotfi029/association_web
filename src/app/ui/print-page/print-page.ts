@@ -1,0 +1,68 @@
+import { Component, input } from '@angular/core';
+
+/**
+ * W0 (web chain, rule 6): the printable region of a document or report. On screen it renders its content as-is;
+ * on paper (`styles/_print.scss`) it is the only thing printed, on A4, under the association header
+ * («جمعية الأمل» + the document title + its number/date line) and above optional signature lines.
+ *
+ * Usage: wrap the part of a drawer or report that should print, then call `window.print()` from a «طباعة»
+ * button outside it.
+ */
+@Component({
+  selector: 'ams-print-page',
+  template: `
+    <div class="ams-print">
+      <header class="print-only ams-print__head">
+        <b class="ams-print__org">جمعية الأمل</b>
+        @if (title()) {
+          <div class="ams-print__title">{{ title() }}</div>
+        }
+        @if (subtitle()) {
+          <div class="ams-print__sub">{{ subtitle() }}</div>
+        }
+      </header>
+      <ng-content />
+      @if (signatures().length > 0) {
+        <footer class="print-only ams-print__signs">
+          @for (who of signatures(); track who) {
+            <span>{{ who }}: ____________</span>
+          }
+        </footer>
+      }
+    </div>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .ams-print__head {
+      text-align: center;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #999;
+      padding-bottom: 8px;
+    }
+    .ams-print__org {
+      font-size: 18px;
+    }
+    .ams-print__title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .ams-print__sub {
+      font-size: 12px;
+    }
+    .ams-print__signs {
+      margin-top: 28px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+  `,
+})
+export class AmsPrintPage {
+  readonly title = input<string>('');
+  readonly subtitle = input<string>('');
+  /** Signature lines under the content (e.g. `['توقيع المسؤول', 'توقيع المورد']`). */
+  readonly signatures = input<readonly string[]>([]);
+}

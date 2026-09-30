@@ -1,0 +1,66 @@
+<div class="pagehead">
+  <div>
+    <h1>إعدادات الحسابات</h1>
+    <p>القيم الافتراضية لوحدة الحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة الكفالة. التعديل إعدادًا إعدادًا.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  @if (settings.isLoading() && !settings.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (listError(); as msg) {
+    <ams-empty [message]="msg" />
+  } @else {
+    <div class="rows">
+      @for (item of items(); track item.key) {
+        <div class="row" [attr.data-setting]="item.key">
+          <div class="row__key">
+            <b>{{ textFor(item.key).label }}</b>
+            <span class="group">{{ textFor(item.key).group }}</span>
+            @if (textFor(item.key).description) {
+              <span class="meta">{{ textFor(item.key).description }}</span>
+            }
+          </div>
+          <div class="row__value">
+            @switch (textFor(item.key).editor) {
+              @case ('bool') {
+                <ams-field kind="select" [options]="boolOptions" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+              }
+              @case ('policy') {
+                <ams-field kind="select" [options]="policyOptions" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+              }
+              @case ('number') {
+                <ams-field kind="number" [step]="1" [minValue]="0" [disabled]="!canUpdate()" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) === null ? '' : $any($event) + '')" />
+              }
+              @case ('extensions') {
+                <fieldset class="checks" [disabled]="!canUpdate()">
+                  <legend class="sr-only">{{ textFor(item.key).label }}</legend>
+                  @for (ext of extensions; track ext.value) {
+                    <label class="check-row">
+                      <input type="checkbox" [checked]="hasExtension(item, ext.value)" (change)="toggleExtension(item, ext.value, $any($event.target).checked)" />
+                      {{ ext.label }}
+                    </label>
+                  }
+                </fieldset>
+              }
+              @default {
+                <ams-field [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+              }
+            }
+          </div>
+          <div class="row__actions">
+            @if (canUpdate()) {
+              <ams-button variant="secondary" size="sm" [disabled]="!isDirty(item) || savingKey() === item.key" (click)="save(item)">حفظ</ams-button>
+            }
+          </div>
+        </div>
+        @if (rowError().get(item.key); as msg) {
+          <p class="inline-error">{{ msg }}</p>
+        }
+      }
+    </div>
+  }
+</ams-card>
+@if (!canUpdate()) {
+  <p class="hint">تعديل الإعدادات لمدير النظام.</p>
+}

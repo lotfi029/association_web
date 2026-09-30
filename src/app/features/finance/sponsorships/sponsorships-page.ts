@@ -1,0 +1,240 @@
+import { httpResource } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { formatDateOnly, todayCairo } from '@core/date/date';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
+import { FinancePermissions } from '@core/permissions/permissions';
+import { drawerParam } from '@core/router/drawer-param';
+import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
+import type { SponsorshipPage, SponsorshipRequest, SponsorshipSummary } from '@data/finance/models/sponsorship.model';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { enumOptions } from '@util/enum-labels';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsMetric } from '@ui/metric/metric';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { safeValue } from '../shared/finance-errors';
+import { FinanceBeneficiaryPicker } from './finance-beneficiary-picker';
+import { SponsorshipDrawer } from './sponsorship-drawer';
+import { sponsorshipErrorMessage } from './sponsorship-errors';
+import { SponsorshipForm, SponsorshipFormValue } from './sponsorship-form';
+import { periodicityLabel, round2, sponsorshipStatusPill } from './sponsorship-view';
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'number', label: 'الرقم' },
+  { key: 'sponsor', label: 'الكافل' },
+  { key: 'beneficiary', label: 'المستفيد' },
+  { key: 'amount', label: 'المبلغ / الفترة', numeric: true },
+  { key: 'preset', label: 'الدورية' },
+  { key: 'period', label: 'الفترة' },
+  { key: 'received', label: 'المحصَّل', numeric: true },
+  { key: 'overdue', label: 'المتأخر', numeric: true },
+  { key: 'status', label: 'الحالة' },
+];
+
+/**
+ * W10 (prototype v3.5 `vFSpn`) — «الكفالات»: `GET /api/finance/sponsorships?status&sponsorId&beneficiaryId&overdueOnly&page&size`
+ * (`Finance.Sponsorships.View`; the API scopes the list to the caller's funds by itself — the list takes no `fundId`). The
+ * metric tiles sum the page shown (the list pages; there is no totals endpoint). «كفالة جديدة» (`…Manage`) opens
+ * `SponsorshipForm`; the new Draft opens in the drawer (`?open=`).
+ */
+@Component({
+  selector: 'app-sponsorships-page',
+  imports: [
+    AmsButton,
+    AmsCard,
+    AmsEmpty,
+    AmsField,
+    AmsMetric,
+    AmsPagedTable,
+    AmsPill,
+    AmsSupplierLookupPicker,
+    AmsCellTemplateDirective,
+    FinanceBeneficiaryPicker,
+    SponsorshipDrawer,
+    SponsorshipForm,
+  ],
+  templateUrl: './sponsorships-page.html',
+  styleUrls: ['../shared/finance.scss', './sponsorships.scss'],
+})
+export class SponsorshipsPage {
+  private readonly api = inject(SponsorshipsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly referenceStore = inject(ReferenceStore);
+  private readonly fundScope = inject(FundScopeStore);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly columns = COLUMNS;
+  protected readonly money = money;
+  protected readonly statusPill = sponsorshipStatusPill;
+  protected readonly drawer = drawerParam();
+  protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
+  protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('sponsorshipStatus')];
+
+  // ─── filters ──────────────────────────────────────────────────────────────────────────────
+  protected readonly statusFilter = signal('');
+  protected readonly sponsorFilter = signal<string | null>(null);
+  protected readonly beneficiaryFilter = signal<{ readonly id: string; readonly label: string } | null>(null);
+  protected readonly overdueOnly = signal(false);
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(50);
+
+  protected readonly sponsorFilterLabel = computed(() => {
+    const id = this.sponsorFilter();
+    return id ? (this.referenceStore.suppliers().get(id)?.nameAr ?? 'جارٍ التحميل…') : null;
+  });
+
+  constructor() {
+    this.fundScope.ensureLoaded();
+  }
+
+  protected readonly list = httpResource<SponsorshipPage>(() => {
+    const params: Record<string, string | number | boolean> = { page: this.page(), size: this.pageSize() };
+    if (this.statusFilter()) params['status'] = this.statusFilter();
+    if (this.sponsorFilter()) params['sponsorId'] = this.sponsorFilter()!;
+    if (this.beneficiaryFilter()) params['beneficiaryId'] = this.beneficiaryFilter()!.id;
+    if (this.overdueOnly()) params['overdueOnly'] = true;
+    return { url: '/api/finance/sponsorships', params };
+  });
+  protected readonly listError = computed(() => {
+    const error = this.list.error();
+    return error ? sponsorshipErrorMessage(error, this.errorDisplay) : null;
+  });
+  protected readonly rows = computed(() => safeValue(this.list)?.items ?? []);
+  protected readonly totalCount = computed(() => safeValue(this.list)?.totalCount ?? 0);
+
+  protected readonly metrics = computed(() => {
+    const rows = this.rows();
+    const sum = (pick: (r: SponsorshipSummary) => number) => round2(rows.reduce((a, r) => a + pick(r), 0));
+    return {
+      active: rows.filter((r) => r.status === 'Active').length,
+      count: rows.length,
+      received: sum((r) => r.totals.received),
+      remaining: sum((r) => r.totals.remaining),
+      overdue: sum((r) => r.totals.overdue),
+      overdueCount: rows.filter((r) => r.totals.overdueCount > 0).length,
+    };
+  });
+
+  protected setStatus(value: string): void {
+    this.statusFilter.set(value);
+    this.page.set(1);
+  }
+
+  protected setSponsor(id: string | null): void {
+    this.sponsorFilter.set(id);
+    if (id) this.referenceStore.resolveSuppliers([id]);
+    this.page.set(1);
+  }
+
+  protected setBeneficiary(row: { readonly id: string; readonly fullNameAr: string } | null): void {
+    this.beneficiaryFilter.set(row ? { id: row.id, label: row.fullNameAr } : null);
+    this.page.set(1);
+  }
+
+  protected setOverdueOnly(event: Event): void {
+    this.overdueOnly.set((event.target as HTMLInputElement).checked);
+    this.page.set(1);
+  }
+
+  protected onPage(event: { readonly page: number; readonly pageSize: number }): void {
+    this.page.set(event.page);
+    this.pageSize.set(event.pageSize);
+  }
+
+  protected readonly rowId = (row: SponsorshipSummary) => row.id;
+  protected readonly cellText = (row: SponsorshipSummary, key: string): string => {
+    switch (key) {
+      case 'number':
+        return row.number;
+      case 'sponsor':
+        return row.sponsorNameAr;
+      case 'beneficiary':
+        return row.beneficiaryNameAr;
+      case 'amount':
+        return money(row.amount);
+      case 'preset':
+        return periodicityLabel(row);
+      case 'period':
+        return `${formatDateOnly(row.startDate)} — ${formatDateOnly(row.endDate)}`;
+      case 'received':
+        return money(row.totals.received);
+      case 'overdue':
+        return row.totals.overdue > 0 ? money(row.totals.overdue) : '—';
+      case 'status':
+        return sponsorshipStatusPill(row.status).label;
+      default:
+        return '';
+    }
+  };
+
+  // ─── new sponsorship ──────────────────────────────────────────────────────────────────────
+  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Sponsorships.Manage));
+  protected readonly showCreate = signal(false);
+  protected readonly createInitial = signal<SponsorshipFormValue>(emptyForm());
+  protected readonly creating = signal(false);
+  protected readonly createError = signal<string | null>(null);
+
+  protected toggleCreate(): void {
+    if (this.showCreate()) {
+      this.showCreate.set(false);
+      return;
+    }
+    this.createInitial.set(emptyForm());
+    this.createError.set(null);
+    this.showCreate.set(true);
+  }
+
+  protected async create(request: SponsorshipRequest): Promise<void> {
+    if (!this.canManage()) return;
+    this.creating.set(true);
+    this.createError.set(null);
+    try {
+      const { id } = await firstValueFrom(this.api.create(request));
+      this.toast.show('أُنشئت الكفالة مسودة. فعّلها لتوليد جدول الاستحقاقات.', 'success');
+      this.showCreate.set(false);
+      this.list.reload();
+      this.drawer.open(id);
+    } catch (error: unknown) {
+      this.createError.set(sponsorshipErrorMessage(error, this.errorDisplay));
+    } finally {
+      this.creating.set(false);
+    }
+  }
+
+  protected onChanged(): void {
+    this.list.reload();
+  }
+}
+
+function emptyForm(): SponsorshipFormValue {
+  const today = todayCairo();
+  const [y, m, d] = today.split('-').map(Number);
+  // A year from today, the day before (a 12-installment monthly sponsorship by default).
+  const end = new Date(Date.UTC(y + 1, m - 1, d - 1)).toISOString().slice(0, 10);
+  return {
+    sponsorId: null,
+    sponsorLabel: null,
+    beneficiaryId: null,
+    beneficiaryLabel: null,
+    fundId: '',
+    categoryId: '',
+    amount: null,
+    preset: 'Monthly',
+    intervalUnit: 'Month',
+    intervalCount: 1,
+    startDate: today,
+    endDate: end,
+    purpose: '',
+    notes: '',
+  };
+}

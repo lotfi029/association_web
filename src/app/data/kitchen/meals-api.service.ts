@@ -8,9 +8,11 @@ import type { AddIngredientRequest, CreateMealCommand, MealDetail, MealSummary, 
 export class MealsApiService {
   private readonly http = inject(HttpClient);
 
-  /** `Kitchen.Meals.View`. */
-  list(includeInactive = false) {
-    return this.http.get<readonly MealSummary[]>('/api/meals', { params: { includeInactive } });
+  /** `Kitchen.Meals.View`. KS-W2 W6: `sponsorId` narrows to one sponsor's meals. */
+  list(includeInactive = false, sponsorId?: string | null) {
+    const params: Record<string, string | boolean> = { includeInactive };
+    if (sponsorId) params['sponsorId'] = sponsorId;
+    return this.http.get<readonly MealSummary[]>('/api/meals', { params });
   }
 
   /** `Kitchen.Meals.View`. */

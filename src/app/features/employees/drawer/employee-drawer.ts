@@ -1,7 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
+import { HrPermissions, IdentityPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { formatDateOnly, formatTimeOnly } from '@core/date/date';
@@ -13,6 +13,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsMeter } from '@ui/meter/meter';
 import { AmsPill } from '@ui/pill/pill';
 import { EmployeeApiService } from '../services/employee-api.service';
+import type { EmployeeKitchenItem } from '@data/kitchen/models/kitchen-staff.model';
 import type {
   EmployeeDetail,
   EmployeeFileItem,
@@ -30,6 +31,8 @@ const TABS: readonly DrawerTab[] = [
   { id: 'files', label: 'الملفات' },
   { id: 'leaves', label: 'الإجازات' },
 ];
+/** W4 (KS-W1 W5): the kitchens this employee works in (`GET /api/kitchen/staff/by-employee/{id}`). */
+const KITCHENS_TAB: DrawerTab = { id: 'kitchens', label: 'المطابخ' };
 
 /**
  * G6's employee drawer, all four tabs. EmployeeNumber/NationalId are a separate sub-form behind
@@ -56,7 +59,10 @@ export class EmployeeDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly tabs = TABS;
+  /** `staff/by-employee` is `Kitchen.Kitchens.View` OR `HR.Employees.View` — the tab only for a caller holding one. */
+  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
+    this.permissions.hasAny([HrPermissions.Employees.View, KitchenPermissions.Kitchens.View]) ? [...TABS, KITCHENS_TAB] : TABS,
+  );
   protected readonly activeTabId = signal('info');
 
   protected readonly detail = httpResource<EmployeeDetail>(() => {
@@ -67,6 +73,11 @@ export class EmployeeDrawer {
   protected readonly files = httpResource<readonly EmployeeFileItem[]>(() => {
     const id = this.employeeId();
     return this.activeTabId() === 'files' && id ? `/api/employees/${id}/files` : undefined;
+  });
+
+  protected readonly kitchens = httpResource<readonly EmployeeKitchenItem[]>(() => {
+    const id = this.employeeId();
+    return this.activeTabId() === 'kitchens' && id ? `/api/kitchen/staff/by-employee/${id}` : undefined;
   });
 
   protected readonly leaveSummary = httpResource<EmployeeLeaveSummaryDetail>(() => {

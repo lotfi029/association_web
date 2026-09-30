@@ -1,7 +1,7 @@
-import { Component, computed, input, model, output } from '@angular/core';
+import { Component, computed, contentChildren, input, model, output } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
-import { AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 
 const DEFAULT_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
 
@@ -13,10 +13,10 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
  * feature), and `pageChanged` is the only way this component ever changes them — it never fetches
  * anything itself (`ui` may not import `data`, per the ESLint boundary G1 set up).
  *
- * `<ng-content>` forwards `amsCellTemplate` directives straight through to the wrapped
- * `ams-table`, exactly as if the caller had written `<ams-table>` directly — Angular's content
- * projection re-parents the original template declarations, so `ams-table`'s own
- * `@ContentChildren(AmsCellTemplateDirective)` still finds them.
+ * The caller's `amsCellTemplate` directives are collected here (`contentChildren`) and handed to the wrapped
+ * `ams-table` through `forwardedTemplates` — W12 fix: re-projecting them through `<ng-content>` doesn't work, since
+ * `ams-table`'s own content query never sees templates declared in the wrapper's caller (custom cells rendered as
+ * plain `cellText`).
  */
 @Component({
   selector: 'ams-paged-table',
@@ -30,10 +30,9 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
       [selectable]="selectable()"
       [selectedIds]="selectedIds()"
       (selectedIdsChange)="selectedIds.set($event)"
+      [forwardedTemplates]="cellTemplateDirs()"
       (rowClicked)="rowClicked.emit($event)"
-    >
-      <ng-content />
-    </ams-table>
+    />
 
     <div class="ams-paged-table__bar">
       <label class="ams-paged-table__size">
@@ -76,6 +75,7 @@ export class AmsPagedTable<T> {
   readonly selectable = input(false);
   readonly selectedIds = model<ReadonlySet<string>>(new Set());
   readonly rowClicked = output<T>();
+  protected readonly cellTemplateDirs = contentChildren<AmsCellTemplateDirective<T>>(AmsCellTemplateDirective);
 
   readonly page = input.required<number>();
   readonly pageSize = input.required<number>();

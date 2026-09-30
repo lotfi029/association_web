@@ -7,6 +7,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
+import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
@@ -38,6 +39,7 @@ export class ChangePasswordPage {
   private readonly router = inject(Router);
   private readonly scopeStore = inject(ScopeStore);
   private readonly referenceStore = inject(ReferenceStore);
+  private readonly navBadges = inject(NavBadgeService);
 
   protected readonly t = (key: string) => this.i18n.t(key);
 
@@ -67,6 +69,7 @@ export class ChangePasswordPage {
             await firstValueFrom(this.authService.login(pendingUserNameOrEmail, newPassword));
             this.scopeStore.reset();
             this.referenceStore.invalidateAll();
+            this.navBadges.reset();
             await this.router.navigateByUrl('/');
           } catch {
             // M9 F9/R14: the silent re-login itself failed (e.g. a race with another change), so

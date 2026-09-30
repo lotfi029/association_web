@@ -1,8 +1,9 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom, forkJoin, of, type Observable } from 'rxjs';
+import { Injectable, computed, inject, signal, untracked } from '@angular/core';
+import { firstValueFrom, forkJoin, map, of, type Observable } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import {
   BeneficiariesPermissions,
+  FinancePermissions,
   InventoryPermissions,
   KitchenPermissions,
   SuppliersPermissions,
@@ -17,7 +18,18 @@ import type {
   UnitOfMeasureSummary,
   WarehouseSummary,
 } from './models/master-data.model';
-import type { BeneficiaryLookupItem, EmployeeLookupItem, ProductLookupItem, WarehouseLookupItem } from './models/reference.model';
+import type {
+  BeneficiaryLookupItem,
+  EmployeeLookupItem,
+  ProductLookupItem,
+  ReferenceBatch,
+  SupplierLookupItem,
+  WarehouseLookupItem,
+} from './models/reference.model';
+import { ActiveSeasonStore } from './active-season.store';
+import { FinanceNamesStore } from './finance-names.store';
+import { FundScopeStore } from './fund-scope.store';
+import { MealBatchCache } from './meal-batch-cache';
 import { MasterDataApiService } from './services/master-data-api.service';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
 
@@ -117,6 +129,10 @@ const BATCH_CHUNK_SIZE = 200;
 class BatchIdCache<TRaw, TNormalized> {
   private readonly _resolved = signal<ReadonlyMap<string, TNormalized>>(new Map());
   private readonly pending = new Set<string>();
+  /** W3 (web chain): ids a fetch came back without — never asked again until `invalidate()`. Without it an id the
+   * server doesn't return (a kitchen store missing from a Main-only lookup) looped: each flush wrote `resolved`, the
+   * caller's effect re-ran, the id was still unknown, and it was fetched again (161 calls in 10 s on a delivery). */
+  private readonly missing = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -132,10 +148,11 @@ class BatchIdCache<TRaw, TNormalized> {
    * call repeatedly (e.g. once per rendered row) — it only ever grows the pending set until the
    * debounce timer flushes it. */
   request(ids: readonly string[]): void {
-    const known = this._resolved();
+    // untracked: a caller's effect must not come to depend on `resolved` just by asking (see `missing`).
+    const known = untracked(this._resolved);
     let changed = false;
     for (const id of ids) {
-      if (!id || known.has(id) || this.pending.has(id)) continue;
+      if (!id || known.has(id) || this.pending.has(id) || this.missing.has(id)) continue;
       this.pending.add(id);
       changed = true;
     }
@@ -164,6 +181,7 @@ class BatchIdCache<TRaw, TNormalized> {
           for (const rows of chunkResults) {
             for (const row of rows) next.set(this.idOf(row), this.normalize(row));
           }
+          for (const id of ids) if (!next.has(id)) this.missing.add(id);
           return next;
         });
       })
@@ -175,10 +193,28 @@ class BatchIdCache<TRaw, TNormalized> {
   invalidate(): void {
     this._resolved.set(new Map());
     this.pending.clear();
+    this.missing.clear();
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
   }
 }
+
+/** W0 (R1): a supplier as every screen reads it, from either source (the full `/api/suppliers` list or the slim
+ * `/api/suppliers/lookup`). */
+export interface ReferenceSupplier {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly supplierType: string;
+  readonly isActive: boolean;
+}
+
+/** The permissions `GET /api/suppliers/lookup` accepts (`SupplierEndpoints.cs`, `RequireAnyPermission`). */
+const SUPPLIER_LOOKUP_PERMISSIONS = [
+  SuppliersPermissions.Suppliers.View,
+  KitchenPermissions.Store.View,
+  FinancePermissions.Transactions.Create,
+  FinancePermissions.Sponsorships.View,
+] as const;
 
 /**
  * M0. Signal caches for the reference data every module screen needs to resolve an id into a
@@ -197,8 +233,13 @@ class BatchIdCache<TRaw, TNormalized> {
 @Injectable({ providedIn: 'root' })
 export class ReferenceStore {
   private readonly permissions = inject(PermissionService);
+  private readonly activeSeasons = inject(ActiveSeasonStore);
+  /** W8: the header fund pick and the finance names — reset with everything else below. */
+  private readonly fundScope = inject(FundScopeStore);
+  private readonly financeNames = inject(FinanceNamesStore);
   private readonly masterData = inject(MasterDataApiService);
   private readonly lookups = inject(ReferenceLookupsApiService);
+  private readonly mealBatchCache = inject(MealBatchCache);
 
   // ─── Categories / units — single source (Inventory.*.View); no Kitchen-side lookup exists for
   // either, so a Kitchen-only caller simply gets an empty cache (nothing in M0 needs them yet). ──
@@ -232,7 +273,8 @@ export class ReferenceStore {
   );
 
   private readonly kitchenWarehousesBatch = new BatchIdCache<WarehouseLookupItem, ReferenceWarehouse>(
-    () => this.lookups.kitchenWarehouses(),
+    // W3: Main warehouses and kitchen stores (a delivery or issue from a kitchen's own store names it too).
+    () => forkJoin([this.lookups.kitchenWarehouses(), this.lookups.kitchenWarehouses('Kitchen')]).pipe(map(([main, stores]) => [...main, ...stores])),
     (row) => row.id,
     (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive }),
   );
@@ -249,11 +291,19 @@ export class ReferenceStore {
     (row) => row,
   );
 
-  private readonly suppliersCache = new WholeListCache<SupplierSummary, SupplierSummary>(
+  private readonly suppliersCache = new WholeListCache<SupplierSummary, ReferenceSupplier>(
     () =>
       this.permissions.has(SuppliersPermissions.Suppliers.View) ? this.masterData.suppliers(true) : emptyOf<SupplierSummary>(),
     (row) => row.id,
-    (row) => row,
+    (row) => ({ id: row.id, nameAr: row.nameAr, supplierType: row.supplierType, isActive: row.isActive }),
+  );
+
+  /** W0 (R1): Kitchen and Finance roles don't hold `Suppliers.View` (FIX-3 C8: 403 on `/api/suppliers`), so every
+   * sponsor, donor or payee id they see resolves through `/api/suppliers/lookup?ids=` (chunked ≤ 200). */
+  private readonly suppliersLookupBatch = new BatchIdCache<SupplierLookupItem, ReferenceSupplier>(
+    (ids) => this.lookups.supplierLookup({ ids, activeOnly: false }),
+    (row) => row.id,
+    (row) => ({ id: row.id, nameAr: row.nameAr, supplierType: row.supplierType, isActive: row.isActive }),
   );
 
   // ─── Products / beneficiaries / employees — two sources apiece, picked by permission. ─────────
@@ -318,10 +368,73 @@ export class ReferenceStore {
     return this.mealsCache.byId();
   });
 
-  readonly suppliers = computed(() => {
-    this.suppliersCache.ensureLoaded();
-    return this.suppliersCache.byId();
+  /** W0 (R1): the whole list for `Suppliers.View` holders; otherwise whatever `resolveSuppliers()` has fetched
+   * through the lookup so far. */
+  readonly suppliers = computed<ReadonlyMap<string, ReferenceSupplier>>(() => {
+    if (this.permissions.has(SuppliersPermissions.Suppliers.View)) {
+      this.suppliersCache.ensureLoaded();
+      return this.suppliersCache.byId();
+    }
+    return this.suppliersLookupBatch.resolved();
   });
+
+  // ─── W1 (M9.5 G7): batches, per warehouse, every page ──────────────────────────────────────
+  /** `warehouseId` ('' = every warehouse in scope) → its batches, loaded page by page (200 each) until `totalCount`, so a
+   * batch past the first 200 still resolves. Needs `Inventory.Batches.View` or `Kitchen.Store.View`. */
+  private readonly _batchesByWarehouse = signal<ReadonlyMap<string, ReadonlyMap<string, ReferenceBatch>>>(new Map());
+  private readonly batchLoads = new Map<string, Promise<void>>();
+
+  /** The batches of `warehouseId` (null = all in scope), by batch id; empty until loaded (the call starts here). */
+  batchesOf(warehouseId: string | null): ReadonlyMap<string, ReferenceBatch> {
+    const key = warehouseId ?? '';
+    const loaded = this._batchesByWarehouse().get(key);
+    if (!loaded) void this.loadBatches(key);
+    return loaded ?? new Map();
+  }
+
+  /** The label of a batch: its number, «بدون دفعة» for an untracked product, «—» while unknown. */
+  batchLabel(warehouseId: string | null, batchId: string | null | undefined): string {
+    if (!batchId) return '—';
+    const batch = this.batchesOf(warehouseId).get(batchId) ?? this._batchesByWarehouse().get('')?.get(batchId);
+    if (!batch) {
+      this.reloadBatchesFor(warehouseId ?? '', batchId);
+      return '—';
+    }
+    return batch.batchNumber === '(none)' ? 'بدون دفعة' : batch.batchNumber;
+  }
+
+  /** A batch received after the warehouse's batches were loaded: reload that warehouse once per unknown id. */
+  private readonly batchMisses = new Set<string>();
+  private reloadBatchesFor(key: string, batchId: string): void {
+    if (!this._batchesByWarehouse().has(key) || this.batchMisses.has(batchId)) return;
+    this.batchMisses.add(batchId);
+    this.batchLoads.delete(key);
+    void this.loadBatches(key);
+  }
+
+  private loadBatches(key: string): Promise<void> {
+    const running = this.batchLoads.get(key);
+    if (running) return running;
+    if (!this.permissions.has(InventoryPermissions.Batches.View) && !this.permissions.has(KitchenPermissions.Store.View)) {
+      return Promise.resolve();
+    }
+    const load = (async () => {
+      const rows = new Map<string, ReferenceBatch>();
+      for (let page = 0; ; page++) {
+        const result = await firstValueFrom(this.masterData.batchesPage(key || null, page, 200));
+        for (const row of result.items) rows.set(row.batchId, row);
+        if (result.items.length < 200 || rows.size >= result.totalCount) break;
+      }
+      const next = new Map(this._batchesByWarehouse());
+      next.set(key, rows);
+      this._batchesByWarehouse.set(next);
+    })().catch(() => undefined);
+    this.batchLoads.set(key, load);
+    return load;
+  }
+
+  /** W0 (R1): true when the caller may use `GET /api/suppliers/lookup` at all (the picker's gate). */
+  readonly canLookupSuppliers = computed(() => SUPPLIER_LOOKUP_PERMISSIONS.some((p) => this.permissions.has(p)));
 
   /** Merges the Inventory whole-list branch (if the caller holds `Inventory.Warehouses.View`)
    * with whatever the Kitchen batch branch has resolved so far — a caller with neither
@@ -407,6 +520,24 @@ export class ReferenceStore {
     if (!this.permissions.has(InventoryPermissions.Warehouses.View)) this.kitchenWarehousesBatch.request(ids);
   }
 
+  /** W0 (R1): resolves supplier names for a caller without `Suppliers.View` (a no-op for one who has it — the
+   * whole list already covers every id — and for one who can't use the lookup either). */
+  resolveSuppliers(ids: readonly string[]): void {
+    if (this.permissions.has(SuppliersPermissions.Suppliers.View) || !this.canLookupSuppliers()) return;
+    this.suppliersLookupBatch.request(ids);
+  }
+
+  /** W0 (R1): the `SupplierLookupPicker`'s search — active suppliers matching `search`, optionally one `type`
+   * (`Donor`, `Vendor` or a supplier type). Returns [] for a caller who can't use the lookup (never a 403). */
+  searchSuppliers = (query: { readonly search: string; readonly type?: string; readonly activeOnly?: boolean }): Promise<
+    readonly ReferenceSupplier[]
+  > => {
+    if (!this.canLookupSuppliers()) return Promise.resolve([]);
+    return firstValueFrom(
+      this.lookups.supplierLookup({ search: query.search || undefined, type: query.type, activeOnly: query.activeOnly ?? true }),
+    ).then((rows) => rows.map((row) => ({ id: row.id, nameAr: row.nameAr, supplierType: row.supplierType, isActive: row.isActive })));
+  };
+
   resolveEmployeeNames(ids: readonly string[]): void {
     if (this.permissions.has(InventoryPermissions.Warehouses.View)) {
       this.inventoryEmployeeNamesBatch.request(ids);
@@ -419,6 +550,9 @@ export class ReferenceStore {
    * change, so the next read reflects it rather than serving a stale cached list. Not called by
    * anything in M0 — there are no master-data writes yet. */
   invalidateAll(): void {
+    this.activeSeasons.reset();
+    this.fundScope.reset();
+    this.financeNames.reset();
     this.categoriesCache.invalidate();
     this.unitsCache.invalidate();
     this.warehousesWholeCache.invalidate();
@@ -426,6 +560,11 @@ export class ReferenceStore {
     this.kitchensWholeCache.invalidate();
     this.mealsCache.invalidate();
     this.suppliersCache.invalidate();
+    this.suppliersLookupBatch.invalidate();
+    this.mealBatchCache.clear();
+    this._batchesByWarehouse.set(new Map());
+    this.batchLoads.clear();
+    this.batchMisses.clear();
     this.productsWholeCache.invalidate();
     this.kitchenProductsBatch.invalidate();
     this.beneficiariesWholeCache.invalidate();

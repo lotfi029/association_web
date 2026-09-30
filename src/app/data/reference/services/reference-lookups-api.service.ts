@@ -6,6 +6,8 @@ import type {
   MyKitchenScope,
   MyWarehouseScope,
   ProductLookupItem,
+  ReferenceMealBatch,
+  SupplierLookupItem,
   WarehouseLookupItem,
 } from '../models/reference.model';
 
@@ -71,9 +73,10 @@ export class ReferenceLookupsApiService {
   }
 
   /** `Kitchen.Kitchens.View`. No `search`/`ids`/`take` in the live contract — the Kitchen module's
-   * own warehouse lookup is a short, unfiltered list. */
-  kitchenWarehouses() {
-    return this.http.get<readonly WarehouseLookupItem[]>('/api/kitchen/lookups/warehouses');
+   * own warehouse lookup is a short, unfiltered list. KS-A1 (S2): the API lists Main warehouses by default and the
+   * kitchen stores only with `kind=Kitchen` — W3 (web chain) passes the kind, and the store asks for both. */
+  kitchenWarehouses(kind?: 'Kitchen') {
+    return this.http.get<readonly WarehouseLookupItem[]>('/api/kitchen/lookups/warehouses', kind ? { params: { kind } } : {});
   }
 
   /** `Kitchen.MealDistributions.View` — the one lookup gated on a different permission than the
@@ -82,6 +85,27 @@ export class ReferenceLookupsApiService {
     return this.http.get<readonly BeneficiaryLookupItem[]>('/api/kitchen/lookups/beneficiaries', {
       params: toParams(options),
     });
+  }
+
+  /** W0 (R1). `GET /api/suppliers/lookup` — any of `Inventory.Suppliers.View`, `Kitchen.Store.View`,
+   * `Finance.Transactions.Create`, `Finance.Sponsorships.View`. `ids` resolves exactly those (inactive too);
+   * otherwise `search` / `activeOnly` (default true). `type`: `Donor` (both donor types), `Vendor`, or one
+   * supplier type. At most 200 rows, no paging. */
+  supplierLookup(options: {
+    readonly search?: string;
+    readonly ids?: readonly string[];
+    readonly type?: string;
+    readonly activeOnly?: boolean;
+  }) {
+    let params = toParams({ search: options.search, ids: options.ids });
+    if (options.type) params = params.set('type', options.type);
+    if (options.activeOnly !== undefined) params = params.set('activeOnly', options.activeOnly);
+    return this.http.get<readonly SupplierLookupItem[]>('/api/suppliers/lookup', { params });
+  }
+
+  /** W1 (G1). `Kitchen.Stock.View`. One meal batch, for `MealBatchCache`. */
+  mealBatch(id: string) {
+    return this.http.get<ReferenceMealBatch>(`/api/meal-batches/${id}`);
   }
 
   /** Any authenticated caller — no permission gate. Backs the header's warehouse scope selector

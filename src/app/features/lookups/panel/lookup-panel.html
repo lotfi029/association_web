@@ -14,7 +14,6 @@
   @if (showCreateForm()) {
     <div class="inline-form">
       <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
       @if (createError(); as msg) {
         <p class="inline-error">{{ msg }}</p>
       }
@@ -34,8 +33,7 @@
       <table>
         <thead>
           <tr>
-            <th>الاسم بالعربية</th>
-            <th>بالإنجليزية</th>
+            <th>الاسم</th>
             <th>الحالة</th>
             <th></th>
           </tr>
@@ -44,7 +42,6 @@
           @for (row of rows(); track row.id) {
             <tr>
               <td class="strong">{{ row.nameAr }}</td>
-              <td class="muted">{{ row.nameEn || '—' }}</td>
               <td>
                 <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'مفعّل' : 'غير مفعّل' }}</ams-pill>
               </td>
@@ -61,10 +58,9 @@
             </tr>
             @if (editingId() === row.id) {
               <tr class="edit-row">
-                <td colspan="4">
+                <td colspan="3">
                   <div class="inline-form">
                     <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
-                    <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="editForm().nameEn" (valueChange)="updateEditField('nameEn', $any($event))" />
                     @if (editError(); as msg) {
                       <p class="inline-error">{{ msg }}</p>
                     }

@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>الأصناف</h1>
-    <p>الكود يُولَّد تلقائيًا (SKU_xxxxx). الحد الأدنى يُضبط لكل مخزن.</p>
+    <p>الكود يُولَّد تلقائيًا. الحد الأدنى يُضبط لكل مخزن.</p>
   </div>
   @if (permissions.has(InventoryPermissions.Products.Create)) {
     <div class="pagehead__actions">
@@ -16,7 +16,6 @@
   <ams-card heading="صنف جديد">
     <div class="formgrid">
       <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
       <ams-field
         label="التصنيف"
         kind="select"
@@ -34,6 +33,8 @@
       <ams-field
         label="مدة الصلاحية (أيام، اختياري)"
         kind="number"
+        [step]="1"
+        [minValue]="1"
         [value]="createForm().shelfLifeDays"
         (valueChange)="updateCreateField('shelfLifeDays', $any($event))"
       />

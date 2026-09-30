@@ -8,6 +8,7 @@ import { drawerParam } from '@core/router/drawer-param';
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import type { CreateSupplierCommand, SupplierSummary, SupplierType } from '@data/suppliers/models/supplier.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -43,7 +44,6 @@ const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = (Object.keys(SUPPLIER_TYPE
 
 interface CreateFormModel {
   nameAr: string;
-  nameEn: string;
   supplierType: SupplierType;
   phone: string;
   email: string;
@@ -52,7 +52,6 @@ interface CreateFormModel {
 
 const EMPTY_FORM: CreateFormModel = {
   nameAr: '',
-  nameEn: '',
   supplierType: 'Vendor',
   phone: '',
   email: '',
@@ -108,9 +107,9 @@ export class SuppliersListPage {
   protected readonly cellText = (row: SupplierSummary, key: string): string => {
     switch (key) {
       case 'name':
-        return row.nameEn ? `${row.nameAr} (${row.nameEn})` : row.nameAr;
+        return row.nameAr;
       case 'supplierType':
-        return SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.label ?? row.supplierType;
+        return SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.label ?? enumLabel('supplierType', row.supplierType);
       case 'phone':
         return row.phone ?? '—';
       case 'contactPerson':
@@ -160,7 +159,7 @@ export class SuppliersListPage {
     }
     const command: CreateSupplierCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: null,
       supplierType: f.supplierType,
       phone: f.phone.trim() || null,
       email: f.email.trim() || null,

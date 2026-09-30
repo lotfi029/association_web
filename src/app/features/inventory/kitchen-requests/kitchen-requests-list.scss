@@ -32,10 +32,13 @@
     border-bottom: 0;
   }
 
+  flex-wrap: wrap;
+
   &__main {
     display: flex;
     flex-direction: column;
     gap: var(--s1);
+    min-width: 0;
   }
 
   &__end {
@@ -43,6 +46,16 @@
     align-items: center;
     gap: var(--s3);
     flex-shrink: 0;
+  }
+
+  // W1: at phone width the action wraps under the request instead of pushing the page wider (390px overflow).
+  @media (max-width: 600px) {
+    flex-wrap: wrap;
+
+    &__end {
+      flex-shrink: 1;
+      flex-wrap: wrap;
+    }
   }
 }
 
@@ -64,4 +77,43 @@
   background: var(--subsurface);
   padding: 2px 8px;
   border-radius: var(--r-input);
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-2);
+
+  &__actions {
+    display: flex;
+    gap: var(--s2);
+  }
+}
+
+.page-btn {
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  border-radius: var(--r-btn);
+  font-size: 13px;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &:not(:disabled):hover {
+    background: var(--hover);
+  }
+}
+
+.inline-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
 }

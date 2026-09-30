@@ -106,9 +106,22 @@ export class KitchenIssuesListPage {
    * option, since the server rejects a mismatched kitchen (`RequestKitchenMismatch`). */
   private pendingRequestId: string | null = null;
   protected readonly lockedRequestNumber = signal<string | null>(null);
+  /** W1 (M9.5 G4): true while a bare `fromRequestId` (no kitchen/number in the URL) is still being resolved — Save
+   * stays disabled until then, so an issue is never created against the header-scope kitchen by accident. */
+  protected readonly resolvingRequest = signal(false);
+
+  constructor() {
+    // W1 (G4): arriving from «صرف من هذا الطلب» opens the form straight away.
+    if (this.route.snapshot.queryParamMap.get('fromRequestId') && this.permissions.has(InventoryPermissions.KitchenIssues.Create)) {
+      void this.openCreateForm();
+    }
+  }
 
   protected async openCreateForm(): Promise<void> {
-    const fromRequestId = this.route.snapshot.queryParamMap.get('fromRequestId');
+    const query = this.route.snapshot.queryParamMap;
+    const fromRequestId = query.get('fromRequestId');
+    const fromKitchenId = query.get('kitchenId');
+    const fromRequestNumber = query.get('requestNumber');
     this.pendingRequestId = fromRequestId;
     this.lockedRequestNumber.set(null);
     const scopedWarehouseId = this.scopeStore.selectedWarehouseId();
@@ -119,17 +132,37 @@ export class KitchenIssuesListPage {
     this.createError.set(null);
     this.showCreateForm.set(true);
     if (!fromRequestId) return;
+    // M9 F7/R10 + W1 (G4): clear all three once read, so a later «صرف جديد» from this same page (without a fresh
+    // navigation) isn't silently linked to a stale request.
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { fromRequestId: null, kitchenId: null, requestNumber: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    if (fromKitchenId && fromRequestNumber) {
+      // Synchronous: the kitchen is locked before any network call.
+      this.createForm.set({ ...this.createForm(), kitchenId: fromKitchenId });
+      this.lockedRequestNumber.set(fromRequestNumber);
+      return;
+    }
+    // Fallback for a bare id (an old link): resolve it, Save disabled meanwhile.
+    this.resolvingRequest.set(true);
     try {
       const page = await firstValueFrom(this.requestsApi.list({ pageSize: 200 }));
       const request = page.items.find((r) => r.id === fromRequestId);
       if (request) {
         this.createForm.set({ ...this.createForm(), kitchenId: request.kitchenId });
         this.lockedRequestNumber.set(request.number);
+      } else {
+        this.pendingRequestId = null;
+        this.createError.set('تعذّر العثور على الطلب — أنشئ إذن الصرف دون ربطه بطلب، أو افتحه من صفحة طلبات المطابخ.');
       }
+    } catch {
+      this.pendingRequestId = null;
+      this.createError.set('تعذّر تحميل الطلب — حاول مرة أخرى من صفحة طلبات المطابخ.');
     } finally {
-      // M9 F7/R10: clear once read, so a later "صرف جديد" from this same page (without a fresh
-      // navigation) isn't silently linked to a stale request.
-      void this.router.navigate([], { relativeTo: this.route, queryParams: { fromRequestId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      this.resolvingRequest.set(false);
     }
   }
 

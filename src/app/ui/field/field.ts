@@ -1,4 +1,4 @@
-import { Component, input, model, signal } from '@angular/core';
+import { Component, computed, effect, input, model, signal } from '@angular/core';
 import type { ValidationError } from '@angular/forms/signals';
 
 export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'time' | 'textarea' | 'select';
@@ -56,6 +56,10 @@ export interface FieldOption {
           (change)="onSelectChange($event)"
           (blur)="touched.set(true)"
         >
+          <!-- W1 (M9.5 G6): nothing chosen → a disabled «— اختر —» (or a real «بدون» for an optional select). -->
+          @if (placeholderOption(); as ph) {
+            <option value="" [disabled]="!optional()" [selected]="(value() ?? '') === ''">{{ ph }}</option>
+          }
           @for (opt of options(); track opt.value) {
             <option [value]="opt.value" [selected]="opt.value === (value() ?? '')">{{ opt.label }}</option>
           }
@@ -104,6 +108,10 @@ export class AmsField<TValue extends string | number | null = string> {
    * usage in the app the moment those two names existed here (confirmed live: `ng build` failed
    * on unrelated string fields like the login form's password input). */
   readonly step = input<number | null>(null);
+  /** W1 (M9.5 G6): `kind="select"` only. An optional select offers a selectable «بدون» (→ null); a required one shows a
+   * disabled «— اختر —» until something is picked, and auto-picks the only option when there is just one. */
+  readonly optional = input(false);
+  readonly emptyLabel = input<string | null>(null);
   readonly minValue = input<number | null>(null);
   readonly maxValue = input<number | null>(null);
 
@@ -118,6 +126,24 @@ export class AmsField<TValue extends string | number | null = string> {
    * from `(blur)` and gates display: a pristine field shouldn't greet the user with "required"
    * before they've had a chance to type anything. */
   protected readonly touched = signal(false);
+
+  /** W1 (G6): the placeholder text, or null when the caller already supplies its own `''` option. */
+  protected readonly placeholderOption = computed(() => {
+    if (this.kind() !== 'select' || this.options().some((o) => o.value === '')) return null;
+    if (this.optional()) return this.emptyLabel() ?? 'بدون';
+    return (this.value() ?? '') === '' ? (this.emptyLabel() ?? '— اختر —') : null;
+  });
+
+  constructor() {
+    // W1 (G6): a required select with exactly one option picks it (the model gets the id, not only the view).
+    effect(() => {
+      if (this.kind() !== 'select' || this.optional() || this.disabled()) return;
+      const options = this.options();
+      if (options.length === 1 && options[0].value !== '' && (this.value() ?? '') === '') {
+        this.value.set(options[0].value as TValue);
+      }
+    });
+  }
 
   protected get errorText(): () => string | null {
     return () => {

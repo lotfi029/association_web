@@ -1,9 +1,9 @@
 @for (moduleGroup of groups(); track moduleGroup.module) {
   <section class="ams-pm__module">
-    <h3>{{ moduleGroup.module }}</h3>
+    <h3>{{ moduleGroup.label }}</h3>
     @for (entityGroup of moduleGroup.entities; track entityGroup.entity) {
       <div class="ams-pm__entity">
-        <div class="ams-pm__entity-cap">{{ entityGroup.entity }}</div>
+        <div class="ams-pm__entity-cap">{{ entityGroup.label }}</div>
         @for (entry of entityGroup.entries; track entry.permission) {
           <div class="ams-pm__row" [class.ams-pm__row--dirty]="rowFor(entry.permission).dirty">
             <div class="ams-pm__info">

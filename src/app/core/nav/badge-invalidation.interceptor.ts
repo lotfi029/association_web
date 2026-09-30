@@ -1,0 +1,55 @@
+import { HttpEventType, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { tap } from 'rxjs';
+import { NavBadgeService } from './nav-badge.service';
+
+/**
+ * W1 (M9.5 G2): after every successful write (POST/PUT/PATCH/DELETE, 2xx) under one of these routes, the badges whose
+ * counts that write can change are invalidated at once (`NavBadgeService.invalidate` bypasses the 30 s debounce). One
+ * table instead of an `invalidate()` call in each of ~20 drawers, so a new write screen is covered by its URL alone.
+ * A key whose source the user can't read is a no-op there (the service checks the permission).
+ */
+const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
+  [/^\/api\/inventory\/receipts(\/|$)/, ['dRcv']],
+  [/^\/api\/inventory\/distributions(\/|$)/, ['dDst']],
+  [/^\/api\/inventory\/transfers(\/|$)/, ['dTrf']],
+  [/^\/api\/inventory\/adjustments(\/|$)/, ['dAdj']],
+  [/^\/api\/inventory\/kitchen-issues(\/|$)/, ['openReq', 'pendDel']],
+  [/^\/api\/inventory\/kitchen-requests(\/|$)/, ['openReq', 'readyPo']],
+  [/^\/api\/material-requests(\/|$)/, ['openReq', 'readyPo']],
+  [/^\/api\/inventory\/kitchen-return-receipts(\/|$)/, ['pendKrr']],
+  [/^\/api\/material-returns(\/|$)/, ['pendKrr']],
+  [/^\/api\/kitchen-deliveries(\/|$)/, ['pendDel', 'readyPo']],
+  [/^\/api\/meal-distributions(\/|$)/, ['draftKmd', 'expMeals']],
+  [/^\/api\/meal-waste(\/|$)/, ['expMeals']],
+  [/^\/api\/production-orders(\/|$)/, ['readyPo', 'expMeals']],
+  [/^\/api\/production-plans(\/|$)/, ['readyPo', 'openReq']],
+  [/^\/api\/kitchen\/production-requests(\/|$)/, ['readyPo', 'openReq', 'openPo']],
+  [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyPo']],
+  [/^\/api\/leaves(\/|$)/, ['leave']],
+  // W11: approving / rejecting / cancelling / reversing a sponsorship payment also moves `fOver`.
+  [/^\/api\/finance\/(transactions|incomes|expenses|transfers)(\/|$)/, ['fAppr', 'fRev', 'fOver']],
+  [/^\/api\/finance\/sponsorships(\/|$)/, ['fOver', 'fAppr']],
+];
+
+/** W3 (KW-W W6/W7): order readiness follows a delivery / request change through integration events, a moment after the
+ * write answers — these keys are invalidated once more a little later. */
+const LATE_KEYS = new Set(['readyPo']);
+const LATE_MS = 2500;
+
+export const badgeInvalidationInterceptor: HttpInterceptorFn = (req, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next(req);
+  const path = new URL(req.url, 'http://x').pathname;
+  const keys = [...new Set(WRITE_BADGES.filter(([re]) => re.test(path)).flatMap(([, k]) => k))];
+  if (keys.length === 0) return next(req);
+  const badges = inject(NavBadgeService);
+  return next(req).pipe(
+    tap((event) => {
+      if (event.type === HttpEventType.Response && event.ok) {
+        badges.invalidateMany(keys);
+        const late = keys.filter((k) => LATE_KEYS.has(k));
+        if (late.length) setTimeout(() => badges.invalidateMany(late), LATE_MS);
+      }
+    }),
+  );
+};

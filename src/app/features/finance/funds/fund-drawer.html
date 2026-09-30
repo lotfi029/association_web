@@ -1,0 +1,111 @@
+<ams-drawer [open]="fundId() !== null" [title]="title()" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+  @if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detailError(); as msg) {
+    <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
+  } @else if (detail.value(); as d) {
+    @switch (activeTabId()) {
+      @case ('info') {
+        @if (!editing()) {
+          <dl class="deflist">
+            <dt>الكود</dt>
+            <dd>{{ d.code }}</dd>
+            <dt>النوع</dt>
+            <dd>
+              {{ enumLabel('fundKind', d.kind) }}
+              @if (d.isSystem) {
+                <ams-pill variant="archived">نظامي — لا يُعطَّل</ams-pill>
+              }
+            </dd>
+            <dt>الرصيد</dt>
+            <dd class="num">{{ money(d.balance) }}</dd>
+            <dt>نقدية</dt>
+            <dd class="num">{{ money(d.cashBalance) }}</dd>
+            <dt>بنوك</dt>
+            <dd class="num">{{ money(d.bankBalance) }}</dd>
+            <dt>عدد الحسابات</dt>
+            <dd>{{ number(d.accountCount) }}</dd>
+            <dt>ملاحظات</dt>
+            <dd>{{ d.notes || '—' }}</dd>
+            <dt>الحالة</dt>
+            <dd><ams-pill [variant]="activePill(d.isActive).variant">{{ activePill(d.isActive).label }}</ams-pill></dd>
+          </dl>
+          @if (canManage()) {
+            <div class="doc-actions">
+              <ams-button variant="secondary" size="sm" (click)="startEdit()">تعديل</ams-button>
+              @if (!d.isSystem) {
+                <ams-button [variant]="d.isActive ? 'danger' : 'primary'" size="sm" [disabled]="busy()" (click)="toggleActive()">
+                  {{ d.isActive ? 'تعطيل الصندوق' : 'تفعيل الصندوق' }}
+                </ams-button>
+              }
+            </div>
+          }
+        } @else {
+          <div class="formgrid">
+            <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+            <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+          </div>
+          <div class="doc-actions">
+            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save()">حفظ</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="editing.set(false)">إلغاء</ams-button>
+          </div>
+        }
+      }
+      @case ('access') {
+        <p class="note">المصرّح لهم بهذا الصندوق. صلاحية «كل الصناديق» تتجاوز هذه القائمة؛ الإضافة والإزالة تستبدلان القائمة كاملة.</p>
+        @if (access.isLoading() && !access.hasValue()) {
+          <div class="drawer-loading">جارٍ التحميل…</div>
+        } @else {
+          <div class="table-wrap">
+            <table class="lines" data-testid="fund-access">
+              <thead>
+                <tr>
+                  <th>الموظف</th>
+                  <th>الرقم</th>
+                  <th>أُضيف بواسطة</th>
+                  <th>التاريخ</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of accessRows(); track a.employeeId) {
+                  <tr>
+                    <td>
+                      {{ a.fullNameAr }}
+                      @if (!a.isActive) {
+                        <ams-pill variant="archived">غير نشط</ams-pill>
+                      }
+                    </td>
+                    <td>{{ a.employeeNumber }}</td>
+                    <td class="muted">{{ grantorName(a.grantedBy) }}</td>
+                    <td class="muted">{{ formatInstantCairo(a.grantedAtUtc) }}</td>
+                    <td>
+                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeAccess(a)">إزالة</ams-button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="empty">أصحاب «كل الصناديق» فقط.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="formgrid">
+            <app-finance-employee-picker
+              label="إضافة موظف"
+              [value]="newEmployee()?.id ?? null"
+              [selectedLabel]="newEmployee()?.fullNameAr ?? null"
+              [exclude]="accessIds()"
+              (picked)="newEmployee.set($event)"
+            />
+          </div>
+          <ams-button variant="secondary" size="sm" [disabled]="busy() || !newEmployee()" (click)="addAccess()">إضافة</ams-button>
+        }
+      }
+    }
+    @if (error(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>

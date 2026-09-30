@@ -2,8 +2,8 @@
   <div class="create-form__blocked">
     <p>
       تعذّر تحميل قوائم <a routerLink="/lookups">المسميات الوظيفية وأنواع التعاقد</a>. هذه القوائم
-      تتطلب صلاحية <b>Settings.View</b>، وهي غير متاحة حاليًا لدور الموارد البشرية — يمكن لمدير
-      النظام فقط إنشاء موظف جديد إلى أن يتم حل هذا التعارض في الصلاحيات (راجع PROGRESS.md).
+      تتطلب صلاحية <b>عرض الإعدادات</b>، وهي غير متاحة حاليًا لدور الموارد البشرية — يمكن لمدير
+      النظام فقط إنشاء موظف جديد إلى أن يتم حل هذا التعارض في الصلاحيات.
     </p>
     <ams-button variant="ghost" (click)="cancelled.emit()">إغلاق</ams-button>
   </div>
@@ -12,8 +12,6 @@
     <div class="create-form__grid">
       <ams-field label="الاسم الأول بالعربية" [value]="form().firstNameAr" (valueChange)="updateField('firstNameAr', $event)" />
       <ams-field label="اسم العائلة بالعربية" [value]="form().lastNameAr" (valueChange)="updateField('lastNameAr', $event)" />
-      <ams-field label="الاسم الأول بالإنجليزية" [value]="form().firstNameEn" (valueChange)="updateField('firstNameEn', $event)" />
-      <ams-field label="اسم العائلة بالإنجليزية" [value]="form().lastNameEn" (valueChange)="updateField('lastNameEn', $event)" />
       <ams-field label="الرقم القومي" [value]="form().nationalId" (valueChange)="updateField('nationalId', $event)" />
       <ams-field label="تاريخ التعيين" kind="date" [value]="form().hireDate" (valueChange)="updateField('hireDate', $event)" />
 

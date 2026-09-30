@@ -15,6 +15,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { returnDirectionLabel } from '../list/returns-list';
+import { quantityError, quantityRules } from '@util/quantity';
 
 interface LineFormModel {
   productId: string;
@@ -83,12 +84,24 @@ export class ReturnDrawer {
     this.lineForm.set({ ...this.lineForm(), [key]: value });
   }
 
+  /** W1 (M9.5 G5): the quantity field's step follows the chosen product's unit. */
+  protected readonly lineQtyRules = computed(() => {
+    const productId = this.lineForm().productId || this.productOptions()[0]?.value;
+    return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
+  });
+
   protected async submitLine(): Promise<void> {
     const returnId = this.returnId();
     const f = this.lineForm();
     const productId = f.productId || this.productOptions()[0]?.value;
     if (!returnId || !productId || !f.quantity) {
       this.lineError.set('الصنف والكمية حقلان مطلوبان.');
+      return;
+    }
+    // W1 (M9.5 G5): the unit's AllowsFractions decides whether a fraction is accepted.
+    const qtyError = quantityError(f.quantity, this.referenceStore.products().get(productId)?.allowsFractions);
+    if (qtyError) {
+      this.lineError.set(qtyError);
       return;
     }
     this.addingLine.set(true);

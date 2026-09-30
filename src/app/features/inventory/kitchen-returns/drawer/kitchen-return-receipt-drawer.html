@@ -1,5 +1,5 @@
 <ams-drawer [open]="receiptId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [steps]="['Pending', 'Received']" [current]="d.status" />
@@ -38,6 +38,7 @@
                   class="ams-field ams-field--inline"
                   [value]="receivedQuantities()[item.id] ?? item.returnedQty"
                   [max]="item.returnedQty"
+                  [step]="receivedStep(item.productId)"
                   min="0"
                   (input)="updateReceivedQuantity(item.id, $any($event.target).valueAsNumber)"
                 />

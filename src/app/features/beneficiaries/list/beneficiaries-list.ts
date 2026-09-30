@@ -32,7 +32,6 @@ const COLUMNS: readonly TableColumn[] = [
 
 interface CreateFormModel {
   fullNameAr: string;
-  fullNameEn: string;
   nationalId: string;
   phone: string;
   socialStatusId: string;
@@ -45,7 +44,6 @@ interface CreateFormModel {
 
 const EMPTY_FORM: CreateFormModel = {
   fullNameAr: '',
-  fullNameEn: '',
   nationalId: '',
   phone: '',
   socialStatusId: '',
@@ -172,7 +170,7 @@ export class BeneficiariesListPage {
     }
     const command: CreateBeneficiaryCommand = {
       fullNameAr: f.fullNameAr.trim(),
-      fullNameEn: f.fullNameEn.trim() || null,
+      fullNameEn: null,
       nationalId: f.nationalId.trim() || null,
       phone: f.phone.trim() || null,
       socialStatusId,

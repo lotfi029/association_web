@@ -5,36 +5,144 @@
   </div>
 </div>
 
-@if (suppliers.isLoading() || loadingLinks()) {
-  <div class="loading">جارٍ التحميل…</div>
-} @else if (groups().length === 0) {
-  <p class="empty-note">لا توجد أصناف في أي كتالوج بعد.</p>
-} @else {
-  @for (group of groups(); track group.productId) {
-    <ams-card [heading]="group.productName" [flush]="true">
+@if (canPickProduct()) {
+  <div class="picker">
+    <ams-entity-picker
+      label="الصنف"
+      hint="اكتب جزءًا من اسم الصنف"
+      placeholder="ابحث عن صنف…"
+      [options]="productOptions()"
+      [value]="productId()"
+      [selectedLabel]="productLabel()"
+      (valueChange)="pickProduct($event)"
+      (searchChanged)="onProductSearch($event)"
+    />
+  </div>
+}
+
+@if (productId()) {
+  <ams-card [heading]="productLabel() ?? '—'" subheading="الموردون الذين يورّدون هذا الصنف" [flush]="true">
+    @if (canLink() && !showLinkForm()) {
+      <ams-button amsCardActions variant="secondary" size="sm" (click)="openLinkForm()">+ ربط مورد</ams-button>
+    }
+
+    @if (links.isLoading() && !links.hasValue()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (links.error()) {
+      <p class="empty-note">تعذّر تحميل موردي هذا الصنف.</p>
+    } @else {
       <div class="rows">
-        @for (item of group.items; track item.id) {
+        @for (item of sortedLinks(); track item.id) {
           <div class="row">
-            <div>
-              <b>{{ supplierName(item.supplierId) }}</b>
-              <span class="meta">
-                {{ item.supplierSku ? 'كود المورد ' + item.supplierSku + ' · ' : '' }}
-                {{ item.lastKnownUnitValue !== null ? 'آخر قيمة ' + item.lastKnownUnitValue : '' }}
-                {{ item.notes ? ' · ' + item.notes : '' }}
-              </span>
+            <div class="main">
+              <b>
+                {{ supplierName(item.supplierId) }}
+                @if (supplierInactive(item.supplierId)) {
+                  <ams-pill variant="archived">غير نشط</ams-pill>
+                }
+              </b>
+              @if (meta(item); as m) {
+                <span class="meta">{{ m }}</span>
+              }
             </div>
             <div class="end">
               @if (item.isPreferred) {
                 <ams-pill variant="warning">★ المفضّل</ams-pill>
-              } @else if (permissions.has(SuppliersPermissions.SupplierProducts.SetPreferred)) {
+              } @else if (canSetPreferred()) {
                 <ams-button variant="ghost" size="sm" [disabled]="settingPreferredId() === item.id" (click)="setPreferred(item)">
                   تعيين مفضّل
                 </ams-button>
               }
+              @if (canUnlink() && confirmingUnlinkId() !== item.id) {
+                <ams-button variant="ghost" size="sm" (click)="askUnlink(item)">فك الربط</ams-button>
+              }
             </div>
+            @if (confirmingUnlinkId() === item.id) {
+              <div class="confirm">
+                <span>فك ربط «{{ supplierName(item.supplierId) }}» بهذا الصنف؟ لن يظهر ضمن موردي الصنف بعد ذلك.</span>
+                <div class="actions">
+                  <ams-button variant="danger" size="sm" [disabled]="unlinkingId() === item.id" (click)="confirmUnlink(item)">
+                    تأكيد فك الربط
+                  </ams-button>
+                  <ams-button variant="ghost" size="sm" [disabled]="unlinkingId() === item.id" (click)="confirmingUnlinkId.set(null)">
+                    تراجع
+                  </ams-button>
+                </div>
+              </div>
+            }
           </div>
+        } @empty {
+          <p class="empty-note">لا يوجد مورد مرتبط بهذا الصنف بعد.</p>
         }
       </div>
-    </ams-card>
+    }
+
+    @if (canLink() && showLinkForm()) {
+      <div class="link-form">
+        <ams-entity-picker
+          label="المورد"
+          hint="اكتب جزءًا من اسم المورد"
+          placeholder="ابحث عن مورد أو متبرع…"
+          [options]="supplierOptions()"
+          [value]="linkSupplierId()"
+          [selectedLabel]="linkSupplierLabel()"
+          (valueChange)="linkSupplierId.set($event)"
+          (searchChanged)="onSupplierSearch($event)"
+        />
+        <div class="grid">
+          <ams-field label="كود المورد (اختياري)" [value]="linkSku()" (valueChange)="linkSku.set($any($event) ?? '')" />
+          <ams-field
+            label="آخر قيمة للوحدة (اختياري)"
+            kind="number"
+            [step]="0.01"
+            [minValue]="0"
+            [value]="$any(linkValue())"
+            (valueChange)="linkValue.set($any($event))"
+          />
+        </div>
+        <ams-field label="ملاحظات (اختياري)" kind="textarea" [value]="linkNotes()" (valueChange)="linkNotes.set($any($event) ?? '')" />
+        <div class="actions">
+          <ams-button variant="primary" size="sm" [disabled]="linking() || !linkSupplierId()" (click)="submitLink()">ربط</ams-button>
+          <ams-button variant="ghost" size="sm" [disabled]="linking()" (click)="closeLinkForm()">إلغاء</ams-button>
+        </div>
+      </div>
+    }
+
+    @if (catalogueError(); as msg) {
+      <p class="inline-error" role="alert">{{ msg }}</p>
+    }
+  </ams-card>
+} @else {
+  @if (loadingOverview() && !suppliers.error()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (suppliers.error()) {
+    <p class="empty-note">تعذّر تحميل الكتالوج.</p>
+  } @else if (groups().length === 0) {
+    <p class="empty-note">لا توجد أصناف في أي كتالوج بعد. اختر صنفًا أعلاه لربطه بمورد.</p>
+  } @else {
+    @for (group of groups(); track group.productId) {
+      <ams-card [heading]="group.productName" [subheading]="group.items.length + ' مورد'" [flush]="true">
+        @if (canPickProduct()) {
+          <ams-button amsCardActions variant="ghost" size="sm" (click)="pickProduct(group.productId)">إدارة</ams-button>
+        }
+        <div class="rows">
+          @for (item of group.items; track item.id) {
+            <div class="row">
+              <div class="main">
+                <b>{{ supplierName(item.supplierId) }}</b>
+                @if (meta(item); as m) {
+                  <span class="meta">{{ m }}</span>
+                }
+              </div>
+              @if (item.isPreferred) {
+                <div class="end">
+                  <ams-pill variant="warning">★ المفضّل</ams-pill>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </ams-card>
+    }
   }
 }

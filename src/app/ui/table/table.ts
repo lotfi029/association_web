@@ -87,6 +87,9 @@ export class AmsTable<T> implements AfterContentInit {
   readonly selectable = input(false);
   readonly selectedIds = model<ReadonlySet<string>>(new Set());
   readonly rowClicked = output<T>();
+  /** W12: cell templates a wrapper (`ams-paged-table`) collected from its own content and hands on — Angular's
+   * content queries don't see templates re-projected through a wrapper's `<ng-content>`. Own templates win. */
+  readonly forwardedTemplates = input<readonly AmsCellTemplateDirective<T>[]>([]);
 
   @ContentChildren(AmsCellTemplateDirective)
   private cellTemplateList!: QueryList<AmsCellTemplateDirective<T>>;
@@ -105,7 +108,7 @@ export class AmsTable<T> implements AfterContentInit {
   }
 
   protected templateFor(key: string): TemplateRef<{ $implicit: T; row: T }> | undefined {
-    return this.cellTemplates.get(key);
+    return this.cellTemplates.get(key) ?? this.forwardedTemplates().find((t) => t.columnKey === key)?.templateRef;
   }
 
   protected readonly visibleKeys = signal<Set<string> | null>(null);

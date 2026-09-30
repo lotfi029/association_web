@@ -44,9 +44,12 @@ interface CreateFormModel {
 /** M7 — `/kitchen/distributions` (K8). Draft (header only, lines added separately), then Confirm
  * (FEFO-by-use-by allocation, all-or-nothing) or Cancel — **Draft-only cancel** (D-KIT-19),
  * matching this module's own consistent convention. */
+import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
+import { SeasonBanner } from '../../shared/season-banner';
+
 @Component({
   selector: 'app-distributions-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, DistributionDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, DistributionDrawer],
   templateUrl: './distributions-list.html',
   styleUrl: './distributions-list.scss',
 })
@@ -55,6 +58,8 @@ export class DistributionsListPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** W6 (SE-W): create buttons only while the kitchen is active and has an Active season. */
+  protected readonly gate = inject(KitchenWriteGate);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);

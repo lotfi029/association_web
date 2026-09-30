@@ -32,7 +32,25 @@ export class NavBadgeService {
   /** `key` matches a `NavItemConfig.badgeKey`. `null` means "not loaded yet" (the source's own
    * request hasn't resolved this session), not "loaded, and it's zero". */
   count(key: string): number | null {
+    // W1 (M9.5 G2): a badge whose source the caller can't read is null — never a count left over from the previous
+    // user of this tab, even for the instant before `reset()` runs.
+    const source = this.sources.find((s) => s.key === key);
+    if (source && !this.canRead(source)) return null;
     return this.counts()[key] ?? null;
+  }
+
+  /** W1 (M9.5 G2): forgets every count and refresh time — called with `ScopeStore.reset()` /
+   * `ReferenceStore.invalidateAll()` on sign-out, login and the change-password re-login, then reloads what the new
+   * user may see. */
+  reset(): void {
+    this.counts.set({});
+    this.lastRefreshedAt.clear();
+    this.refreshVisible();
+  }
+
+  /** W1 (M9.5 G2): `invalidate` for several keys (the write interceptor's list). */
+  invalidateMany(keys: readonly string[]): void {
+    for (const key of keys) this.invalidate(key);
   }
 
   /** Called by a write action right after it changes the count a badge tracks (e.g. confirming a
@@ -41,17 +59,21 @@ export class NavBadgeService {
   invalidate(key: string): void {
     this.lastRefreshedAt.delete(key);
     const source = this.sources.find((s) => s.key === key);
-    if (source && this.permissions.has(source.permission)) this.load(source);
+    if (source && this.canRead(source)) this.load(source);
   }
 
   private refreshVisible(): void {
     const now = Date.now();
     for (const source of this.sources) {
-      if (!this.permissions.has(source.permission)) continue;
+      if (!this.canRead(source)) continue;
       const last = this.lastRefreshedAt.get(source.key);
       if (last !== undefined && now - last < REFRESH_DEBOUNCE_MS) continue;
       this.load(source);
     }
+  }
+
+  private canRead(source: NavBadgeSource): boolean {
+    return typeof source.permission === 'string' ? this.permissions.has(source.permission) : this.permissions.hasAny(source.permission);
   }
 
   private load(source: NavBadgeSource): void {

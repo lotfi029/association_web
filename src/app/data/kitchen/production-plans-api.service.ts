@@ -2,10 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
   AddProductionPlanLineRequest,
+  ClosePlanResult,
   CreateProductionPlanCommand,
   ProductionPlanDetail,
   ProductionPlanRequirementItem,
   ProductionPlanSummary,
+  ReleasePlanResult,
 } from './models/production-plan.model';
 
 /** M7. `/api/production-plans` — read verbatim from
@@ -58,9 +60,17 @@ export class ProductionPlansApiService {
     return this.http.put<void>(`/api/production-plans/${id}/approve`, {});
   }
 
-  /** `Kitchen.Plans.Approve`. Approved only — there is no separate Close permission. */
+  /** `Kitchen.Plans.Approve`. Approved only — there is no separate Close permission. FIX-1: 200 + `ClosePlanResult`
+   * (was 204); offered only when the detail's `canClose`. */
   close(id: string) {
-    return this.http.put<void>(`/api/production-plans/${id}/close`, {});
+    return this.http.put<ClosePlanResult>(`/api/production-plans/${id}/close`, {});
+  }
+
+  /** W3 (KW-W W1). `Kitchen.Plans.Approve`. KW-A (K4): approve a Draft plan if needed, create the orders for lines
+   * without a live order, submit the shortfall request (or raise a PO, KS-A2), and move the orders to
+   * AwaitingMaterials — or Ready when the kitchen already holds everything. */
+  release(id: string) {
+    return this.http.post<ReleasePlanResult>(`/api/production-plans/${id}/release`, {});
   }
 
   /** `Kitchen.Plans.Approve`. Approved only. `409 Plan.ShortageRequestExists` when this plan

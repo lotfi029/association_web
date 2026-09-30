@@ -1,0 +1,110 @@
+// W6 (SE-W W5): the daily chart and the thank-you letters (one A4 page each).
+.legend {
+  display: flex;
+  gap: var(--s4);
+  align-items: center;
+  font-size: 13px;
+  margin-bottom: var(--s2);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+  }
+}
+
+.sw {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+
+  &--produced {
+    background: var(--accent);
+  }
+
+  &--distributed {
+    background: var(--info);
+  }
+}
+
+.chart-wrap {
+  overflow-x: auto;
+}
+
+.chart {
+  display: block;
+  max-width: none;
+
+  &__produced {
+    fill: var(--accent);
+  }
+
+  &__distributed {
+    fill: var(--info);
+  }
+
+  &__axis {
+    stroke: var(--border-2);
+  }
+
+  &__grid {
+    stroke: var(--border);
+    stroke-dasharray: 3 3;
+  }
+
+  &__label {
+    fill: var(--text-2);
+    font-size: 10px;
+  }
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 13px;
+  margin-top: var(--s3);
+}
+
+.letters {
+  display: none;
+}
+
+.letter {
+  line-height: 2;
+  font-size: 14px;
+
+  &--break {
+    break-after: page;
+  }
+
+  &__head {
+    text-align: center;
+    border-bottom: 1px solid #999;
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+
+    b {
+      font-size: 18px;
+    }
+  }
+
+  &__title {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 12px;
+  }
+
+  &__date {
+    margin-top: 24px;
+  }
+
+  &__sign {
+    margin-top: 32px;
+  }
+}
+
+@media print {
+  .letters {
+    display: block;
+  }
+}

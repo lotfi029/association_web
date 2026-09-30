@@ -1,0 +1,349 @@
+<ams-drawer [open]="sponsorshipId() !== null" [title]="title()" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+  @if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detailError(); as msg) {
+    <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
+  } @else if (detail.value(); as d) {
+    @switch (activeTabId()) {
+      @case ('info') {
+        <div data-testid="sponsorship-info">
+          <p class="muted">
+            ← {{ d.beneficiaryNameAr }} · {{ money(d.amount) }} {{ periodicityLabel(d) }}
+            <ams-pill [variant]="statusPill(d.status).variant">{{ statusPill(d.status).label }}</ams-pill>
+          </p>
+          <div class="spn-stats" data-testid="sponsorship-totals">
+            <div class="spn-stat">
+              <div class="spn-stat__label">المتوقع</div>
+              <div class="spn-stat__value" data-testid="total-expected">{{ money(d.totals.expected) }}</div>
+            </div>
+            <div class="spn-stat">
+              <div class="spn-stat__label">المحصَّل</div>
+              <div class="spn-stat__value" data-testid="total-received">{{ money(d.totals.received) }}</div>
+            </div>
+            <div class="spn-stat">
+              <div class="spn-stat__label">المتبقي</div>
+              <div class="spn-stat__value" data-testid="total-remaining">{{ money(d.totals.remaining) }}</div>
+            </div>
+            <div class="spn-stat">
+              <div class="spn-stat__label">المتأخر</div>
+              <div class="spn-stat__value" [class.spn-stat__value--danger]="d.totals.overdue > 0" data-testid="total-overdue">
+                {{ money(d.totals.overdue) }}
+              </div>
+            </div>
+          </div>
+          @if (d.totals.pending > 0 || d.totals.credit > 0) {
+            <p class="note" data-testid="sponsorship-pending-credit">
+              @if (d.totals.pending > 0) {
+                <span>بانتظار الاعتماد: {{ money(d.totals.pending) }}. </span>
+              }
+              @if (d.totals.credit > 0) {
+                <span data-testid="sponsorship-credit">رصيد دائن على الكفالة: {{ money(d.totals.credit) }} — يُستخدم عند التعديل أو الاستئناف.</span>
+              }
+            </p>
+          }
+
+          @if (!editing()) {
+            <dl class="deflist">
+              <dt>الكافل</dt>
+              <dd>{{ d.sponsorNameAr }}</dd>
+              <dt>المستفيد</dt>
+              <dd>{{ d.beneficiaryNameAr }}</dd>
+              <dt>الصندوق / البند</dt>
+              <dd>{{ d.fundNameAr }} · {{ d.categoryNameAr }}</dd>
+              <dt>المبلغ</dt>
+              <dd class="num">{{ money(d.amount) }} {{ periodicityLabel(d) }}</dd>
+              <dt>الفترة</dt>
+              <dd>{{ formatDateOnly(d.startDate) }} — {{ formatDateOnly(d.endDate) }}</dd>
+              <dt>مهلة التأخر</dt>
+              <dd data-testid="sponsorship-grace">{{ d.graceDays }} يوم</dd>
+              <dt>الدفع الزائد</dt>
+              <dd data-testid="sponsorship-policy">{{ enumLabel('overpaymentPolicy', d.overpaymentPolicy) }}</dd>
+              @if (d.status !== 'Draft') {
+                <dt>نسبة التحصيل</dt>
+                <dd class="num">{{ d.totals.collectionRate.toFixed(2) }}٪ من المستحق حتى اليوم ({{ money(d.totals.dueToDate) }})</dd>
+              }
+              @if (d.purpose) {
+                <dt>الغرض</dt>
+                <dd>{{ d.purpose }}</dd>
+              }
+              @if (d.notes) {
+                <dt>ملاحظات</dt>
+                <dd>{{ d.notes }}</dd>
+              }
+              @if (d.suspendedFrom) {
+                <dt>موقوفة منذ</dt>
+                <dd>{{ formatDateOnly(d.suspendedFrom) }}</dd>
+              }
+              @if (d.cancelReason) {
+                <dt>سبب الإلغاء</dt>
+                <dd>{{ d.cancelReason }}</dd>
+              }
+              @if (d.completeReason) {
+                <dt>سبب الإنهاء</dt>
+                <dd>{{ d.completeReason }}</dd>
+              }
+            </dl>
+
+            @if (canManage()) {
+              @switch (d.status) {
+                @case ('Draft') {
+                  <div class="doc-actions">
+                    <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="activate()">تفعيل وتوليد الجدول</ams-button>
+                    <ams-button variant="secondary" size="sm" (click)="editing.set(true)">تعديل</ams-button>
+                    <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="cancel()">إلغاء الكفالة</ams-button>
+                  </div>
+                }
+                @case ('Active') {
+                  <h3 class="spn-section">تعديل المبلغ</h3>
+                  <div class="formgrid" data-testid="sponsorship-amend">
+                    <ams-field
+                      label="المبلغ الجديد لكل فترة"
+                      kind="number"
+                      [step]="0.01"
+                      [minValue]="0"
+                      [value]="$any(amend().amount)"
+                      (valueChange)="amend.set({ amount: $any($event), effectiveDate: amend().effectiveDate, endDate: amend().endDate })"
+                    />
+                    <ams-field
+                      label="يسري من"
+                      kind="date"
+                      [value]="amend().effectiveDate"
+                      (valueChange)="amend.set({ amount: amend().amount, effectiveDate: $any($event) ?? '', endDate: amend().endDate })"
+                    />
+                    <ams-field
+                      label="نهاية جديدة (اختياري)"
+                      kind="date"
+                      [value]="amend().endDate"
+                      (valueChange)="amend.set({ amount: amend().amount, effectiveDate: amend().effectiveDate, endDate: $any($event) ?? '' })"
+                    />
+                  </div>
+                  <p class="hint">يتغير المبلغ في الأقساط غير المدفوعة التي تبدأ من تاريخ السريان فقط؛ المدفوع لا يتغير.</p>
+                  <div class="doc-actions">
+                    <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="submitAmend()">تعديل الأقساط القادمة</ams-button>
+                  </div>
+
+                  <h3 class="spn-section">إيقاف مؤقت</h3>
+                  <div class="spn-row-actions" data-testid="sponsorship-suspend">
+                    <ams-field label="موقوفة من" kind="date" [value]="suspendFrom()" (valueChange)="suspendFrom.set($any($event) ?? '')" />
+                    <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="suspend()">إيقاف مؤقت</ams-button>
+                  </div>
+                  <p class="hint">الأقساط المستحقة من هذا التاريخ ولم تُدفع كاملة تُوقف، فلا تُحسب متبقية ولا متأخرة حتى الاستئناف.</p>
+                }
+                @case ('Suspended') {
+                  <div class="doc-actions">
+                    <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="resume()">استئناف</ams-button>
+                  </div>
+                }
+              }
+              @if (d.status === 'Active' || d.status === 'Suspended') {
+                <h3 class="spn-section">إنهاء أو إلغاء</h3>
+                <label class="spn-check">
+                  <input type="checkbox" data-testid="waive-remaining" [checked]="waiveRemaining()" (change)="waiveRemaining.set($any($event.target).checked)" />
+                  التنازل عن المتبقي (الأقساط غير المدفوعة والرصيد الدائن)
+                </label>
+                <div class="doc-actions">
+                  <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="complete()">إنهاء الكفالة</ams-button>
+                  <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="cancel()">إلغاء الكفالة</ams-button>
+                </div>
+                <p class="hint">السبب مطلوب للإلغاء والإنهاء، ولا يتمان وعلى الكفالة دفعة تنتظر الاعتماد.</p>
+              }
+            }
+          } @else if (editInitial(); as initial) {
+            <app-sponsorship-form
+              [initial]="initial"
+              submitLabel="حفظ"
+              [busy]="busy()"
+              [error]="error()"
+              [cancellable]="true"
+              (submitted)="saveEdit($event)"
+              (cancelled)="editing.set(false)"
+            />
+          }
+          @if (!editing() && error()) {
+            <p class="inline-error" data-testid="sponsorship-error">{{ error() }}</p>
+          }
+        </div>
+      }
+
+      @case ('sch') {
+        @if (d.installments.length === 0) {
+          <p class="note">يُولَّد الجدول عند تفعيل الكفالة.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="lines" data-testid="schedule">
+              <thead>
+                <tr>
+                  <th class="num">#</th>
+                  <th>الفترة</th>
+                  <th>الاستحقاق</th>
+                  <th class="num">المتوقع</th>
+                  <th class="num">المدفوع</th>
+                  <th class="num">المتبقي</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (i of d.installments; track i.id) {
+                  <tr data-testid="installment-row">
+                    <td class="num">{{ i.seqNo }}</td>
+                    <td>{{ formatDateOnly(i.periodStart) }} — {{ formatDateOnly(i.periodEnd) }}</td>
+                    <td>{{ formatDateOnly(i.dueDate) }}</td>
+                    <td class="num">{{ money(i.expectedAmount) }}</td>
+                    <td class="num">{{ money(i.paidAmount) }}</td>
+                    <td class="num">{{ money(installmentRemaining(i)) }}</td>
+                    <td><ams-pill [variant]="installmentPill(i).variant">{{ installmentPill(i).label }}</ams-pill></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">المتأخر: قسط لم يُدفع كاملًا بعد تاريخ استحقاقه بأكثر من مهلة الكافل ({{ d.graceDays }} يوم).</p>
+        }
+      }
+
+      @case ('pay') {
+        <div class="table-wrap">
+          <table class="lines" data-testid="payments">
+            <thead>
+              <tr>
+                <th>المستند</th>
+                <th>التاريخ</th>
+                <th class="num">المبلغ</th>
+                <th>التوزيع</th>
+                <th>الحالة</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of d.payments; track p.transactionId) {
+                <tr data-testid="payment-row">
+                  <td>
+                    @if (canViewTransactions()) {
+                      <a class="spn-link" [routerLink]="['/finance/transactions']" [queryParams]="{ open: p.transactionId }">{{ p.number }}</a>
+                    } @else {
+                      {{ p.number }}
+                    }
+                  </td>
+                  <td>{{ formatDateOnly(p.date) }}</td>
+                  <td class="num">{{ money(p.amount) }}</td>
+                  <td class="muted">{{ allocationText(p) }}</td>
+                  <td>
+                    <ams-pill [variant]="paymentPill(p).variant">{{ paymentPill(p).label }}</ams-pill>
+                    @if (p.reversedByTransactionId) {
+                      <ams-pill variant="archived">معكوس</ams-pill>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="empty">لا دفعات.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (lastPayment(); as last) {
+          <p class="note" data-testid="payment-recorded">
+            سُجّلت الدفعة {{ lastPaymentNumber() ?? '' }} بمبلغ {{ money(last.amount) }} إيرادًا بانتظار الاعتماد، وتُوزَّع على الأقساط عند اعتمادها.
+            @if (canApprove()) {
+              <a class="spn-link" data-testid="payment-link" routerLink="/finance/approvals">افتح الاعتمادات</a>
+            } @else if (canViewTransactions()) {
+              <a class="spn-link" data-testid="payment-link" [routerLink]="['/finance/transactions']" [queryParams]="{ open: last.id }">افتح المستند</a>
+            }
+          </p>
+        }
+
+        @if (canPay()) {
+          <h3 class="spn-section">تسجيل دفعة</h3>
+          <div class="formgrid" data-testid="payment-form">
+            <ams-field
+              label="المبلغ"
+              kind="number"
+              [step]="0.01"
+              [minValue]="0"
+              [value]="$any(payment().amount)"
+              (valueChange)="setPayment('amount', $any($event))"
+            />
+            <ams-field
+              label="ابحث عن حساب"
+              placeholder="الاسم أو الرقم"
+              [value]="accountSearch()"
+              (valueChange)="accountSearch.set($any($event) ?? '')"
+            />
+            <ams-field
+              label="حساب الاستلام"
+              kind="select"
+              [options]="accountOptions()"
+              [value]="payment().accountId"
+              (valueChange)="setPayment('accountId', $any($event) ?? '')"
+            />
+            <ams-field label="التاريخ" kind="date" [value]="payment().date" (valueChange)="setPayment('date', $any($event) ?? '')" />
+            <ams-field
+              label="طريقة الدفع"
+              kind="select"
+              [options]="methodOptions()"
+              [value]="payment().method"
+              (valueChange)="setPayment('method', $any($event) ?? '')"
+            />
+            <ams-field label="المرجع (اختياري)" [value]="payment().reference" (valueChange)="setPayment('reference', $any($event) ?? '')" />
+            <ams-field label="ملاحظات (اختياري)" [value]="payment().notes" (valueChange)="setPayment('notes', $any($event) ?? '')" />
+          </div>
+          <p class="hint" data-testid="payable-hint">
+            تُنشأ إيرادًا «بانتظار الاعتماد» (بند {{ d.categoryNameAr }}، المصدر: الكافل). المتبقي القابل للسداد: {{ money(payable()) }} — سياسة الزيادة
+            لهذا الكافل: {{ enumLabel('overpaymentPolicy', d.overpaymentPolicy) }}.
+          </p>
+          @if (paymentError(); as msg) {
+            <p class="inline-error" data-testid="payment-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="paying()" (click)="recordPayment()">تسجيل الدفعة</ams-button>
+          </div>
+        }
+      }
+
+      @case ('sset') {
+        @if (settings.isLoading() && !settings.hasValue()) {
+          <div class="drawer-loading">جارٍ التحميل…</div>
+        } @else if (settingsLoadError(); as msg) {
+          <p class="note note--danger" data-testid="sponsor-settings-denied">{{ msg }}</p>
+        } @else if (settings.value(); as s) {
+          <dl class="deflist" data-testid="sponsor-settings">
+            <dt>الكافل</dt>
+            <dd>{{ d.sponsorNameAr }}</dd>
+            <dt>مهلة التأخر</dt>
+            <dd>{{ s.graceDays }} يوم{{ s.isDefault ? ' (الافتراضي العام)' : ' (مخصص)' }}</dd>
+            <dt>الدفع الزائد</dt>
+            <dd>{{ enumLabel('overpaymentPolicy', s.overpaymentPolicy) }}{{ s.isDefault ? ' (الافتراضي العام)' : ' (مخصص)' }}</dd>
+          </dl>
+          <div class="formgrid">
+            <ams-field
+              label="مهلة التأخر (يوم)"
+              kind="number"
+              [step]="1"
+              [minValue]="0"
+              [maxValue]="365"
+              [value]="$any(settingsForm().graceDays)"
+              (valueChange)="settingsForm.set({ graceDays: $any($event), policy: settingsForm().policy })"
+            />
+            <ams-field
+              label="الدفع الزائد"
+              kind="select"
+              [options]="policyOptions"
+              [value]="settingsForm().policy"
+              (valueChange)="settingsForm.set({ graceDays: settingsForm().graceDays, policy: $any($event) })"
+            />
+          </div>
+          <p class="hint">ينطبق على كل كفالات هذا الكافل. تغيير «رصيد دائن» إلى «رفض الزيادة» يُبقي الرصيد الدائن الموجود.</p>
+          @if (settingsError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          }
+          <div class="form-actions">
+            <ams-button variant="primary" size="sm" [disabled]="savingSettings()" (click)="saveSettings()">حفظ لهذا الكافل</ams-button>
+          </div>
+        }
+      }
+    }
+  }
+</ams-drawer>
+
+<ams-reason-dialog [title]="reasonTitle()" fieldLabel="السبب" [confirmLabel]="reasonConfirm()" />

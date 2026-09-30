@@ -1,3 +1,4 @@
+import { drawerParam } from '@core/router/drawer-param';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { HrPermissions } from '@core/permissions/permissions';
@@ -67,7 +68,9 @@ export class EmployeesListPage {
   protected readonly page = signal(0);
   protected readonly pageSize = signal(EMPLOYEES_DEFAULT_PAGE_SIZE);
   protected readonly selectedIds = signal<ReadonlySet<string>>(new Set());
-  protected readonly openEmployeeId = signal<string | null>(null);
+  /** W4 (web chain): `?open=<id>` like every other list/drawer pair (the HR «المطابخ» proof deep-links here). */
+  private readonly drawer = drawerParam();
+  protected readonly openEmployeeId = this.drawer.id;
   protected readonly showCreateForm = signal(false);
 
   protected onEmployeeCreated(): void {
@@ -103,11 +106,11 @@ export class EmployeesListPage {
   }
 
   protected openDrawer(row: EmployeeListItem): void {
-    this.openEmployeeId.set(row.id);
+    this.drawer.open(row.id);
   }
 
   protected closeDrawer(): void {
-    this.openEmployeeId.set(null);
+    this.drawer.close();
   }
 
   protected onDrawerSaved(): void {

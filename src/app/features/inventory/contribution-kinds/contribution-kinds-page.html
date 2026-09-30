@@ -16,7 +16,6 @@
   <ams-card heading="نوع جديد">
     <div class="formgrid">
       <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field label="الاسم بالإنجليزية (اختياري)" [value]="createForm().nameEn" (valueChange)="updateCreateField('nameEn', $any($event))" />
     </div>
     <label class="checkbox-row">
       <input
@@ -63,7 +62,6 @@
   <ams-card heading="تعديل النوع">
     <div class="formgrid">
       <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
-      <ams-field label="الاسم بالإنجليزية" [value]="editForm().nameEn" (valueChange)="updateEditField('nameEn', $any($event))" />
     </div>
     <label class="checkbox-row">
       <input type="checkbox" [checked]="editForm().isActive" (change)="updateEditField('isActive', $any($event.target).checked)" />

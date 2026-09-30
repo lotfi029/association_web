@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { HrPermissions, IdentityPermissions, SettingsPermissions } from '@core/permissions/permissions';
+import { enumLabel, roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
@@ -79,6 +80,8 @@ export class RoleDrawer {
 
   protected readonly tabs = TABS;
   protected readonly activeTabId = signal('info');
+  protected readonly roleLabel = roleLabel;
+  protected readonly enumLabel = enumLabel;
 
   protected readonly detail = httpResource<RoleDetail>(() => {
     const id = this.roleId();
@@ -87,6 +90,11 @@ export class RoleDrawer {
 
   /** Fetched eagerly whenever a role is open, not only on the members tab — the permissions
    * tab's own-role elevation guard (`isMemberOfThisRole`) needs it too. */
+  protected readonly drawerTitle = computed(() => {
+    const d = this.detail.value();
+    return d ? roleLabel(d.name, d.nameAr) : '';
+  });
+
   protected readonly members = httpResource<readonly RoleMember[]>(() => {
     const id = this.roleId();
     return id ? `/api/roles/${id}/members` : undefined;
@@ -137,7 +145,7 @@ export class RoleDrawer {
     if (!id) return;
     const f = this.infoForm();
     if (!f.name.trim()) {
-      this.infoError.set('اسم الدور مطلوب.');
+      this.infoError.set('رمز الدور مطلوب.');
       return;
     }
     const body: UpdateRoleBody = { name: f.name.trim(), nameAr: f.nameAr.trim() || null, description: f.description.trim() || null };

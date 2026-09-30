@@ -78,11 +78,14 @@ export class MealBatchDrawer {
 
   protected readonly canWaste = computed(() => {
     const d = this.detail.value();
-    return !!d && !d.isExpired && d.remainingQty > 0;
+    // W1 (M9.5 G10): an expired batch can be wasted too (CreateMealWaste has no expiry rule) — that is the usual
+    // reason to waste it; only the remaining quantity matters.
+    return !!d && d.remainingQty > 0;
   });
 
   protected openWasteForm(): void {
-    this.wasteForm.set({ quantity: null, reason: 'Leftover', notes: '' });
+    // W1 (G10): an expired batch defaults the reason to Expired.
+    this.wasteForm.set({ quantity: null, reason: this.detail.value()?.isExpired ? 'Expired' : 'Leftover', notes: '' });
     this.wasteError.set(null);
     this.showWasteForm.set(true);
   }

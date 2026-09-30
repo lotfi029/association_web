@@ -3,6 +3,8 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AmsIcon, IconName } from '@ui/icon/icon';
 
 export interface SidebarNavItem {
+  /** The prototype's nav id (`emps`, `kpo`, `ftx`, …); rendered as the `data-nav-id` test hook (README «Testing hooks»). */
+  readonly id?: string;
   readonly path: string;
   readonly label: string;
   readonly icon: IconName;

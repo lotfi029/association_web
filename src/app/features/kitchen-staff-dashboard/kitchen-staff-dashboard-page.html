@@ -1,0 +1,54 @@
+<div class="pagehead">
+  <div>
+    @if (context() === 'hr') {
+      <h1>موظفو المطبخ</h1>
+      <p>نفس اللوحة في وحدة المطبخ («لوحة طاقم المطبخ»). إسناد الموظفين للمطابخ يتم من وحدة المطبخ. الحضور اليوم من الإجازات والأذونات المعتمدة.</p>
+    } @else {
+      <h1>لوحة طاقم المطبخ</h1>
+      <p>نفس اللوحة في وحدة الموارد البشرية («موظفو المطبخ»). الحضور اليوم من الإجازات والأذونات المعتمدة.</p>
+    }
+  </div>
+  @if (context() === 'hr' && permissions.has(KitchenPermissions.Kitchens.View)) {
+    <div class="pagehead__actions">
+      <a routerLink="/kitchen/kitchens"><ams-button variant="secondary">إدارة الإسناد من وحدة المطبخ</ams-button></a>
+    </div>
+  }
+</div>
+
+@if (kpis(); as k) {
+  <div class="metrics">
+    <ams-metric label="المطابخ النشطة" [value]="k.activeKitchens" [detail]="context() === 'hr' ? 'كل المطابخ' : 'في نطاقك'" />
+    <ams-metric label="إجمالي الطاقم" [value]="k.totalStaff" detail="موظفون مُسندون" />
+    <ams-metric label="في إجازة / إذن اليوم" [value]="k.onLeaveToday" detail="من الإجازات المعتمدة" />
+    <ams-metric label="مطابخ بلا طاقم" [value]="k.kitchensWithNoStaff" detail="نشطة" />
+    <ams-metric label="في أكثر من مطبخ" [value]="k.employeesInMoreThanOneKitchen" detail="موظف" />
+    <ams-metric label="حسابات غير نشطة" [value]="inactiveAssigned()" detail="مُسندون لكن غير نشطين" />
+  </div>
+}
+
+<ams-card>
+  <div class="filters">
+    <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event) ?? '')" />
+  </div>
+</ams-card>
+
+<ams-card [flush]="true">
+  @if (dashboard.isLoading() && !dashboard.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا يوجد طاقم." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="today" let-row>
+        @if (row.onLeaveToday) {
+          <ams-pill variant="warning">في إجازة: {{ row.leaveTypeNameAr ?? '—' }}</ams-pill>
+        } @else {
+          <ams-pill variant="success">حاضر</ams-pill>
+        }
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>

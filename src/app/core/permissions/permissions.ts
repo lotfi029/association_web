@@ -1,6 +1,8 @@
 /**
- * The 153 permission strings the API checks (38 HR/Identity/Settings + 115 Inventory/Suppliers/
- * Beneficiaries/Kitchen, added in M0), mirrored symbol-for-symbol from the backend's own
+ * The 184 permission strings the API checks (38 HR/Identity/Settings + 115 Inventory/Suppliers/
+ * Beneficiaries/Kitchen, added in M0; W0 of the web chain added the 8 Inventory/Kitchen ones the API grew since
+ * (`Inventory.PurchaseOrders.*`, `Kitchen.Store.*`, `Kitchen.Seasons.*`, `Kitchen.Costing.*`) and the 23
+ * `FinancePermissions` — `GET /api/permissions/catalog` = 184 on the API target), mirrored symbol-for-symbol from the backend's own
  * `*Permissions` classes — read verbatim, never retyped from memory:
  * - `HrPermissions`/`IdentityPermissions`/`SettingsPermissions`: `Hr.Contracts` (G3 entry).
  * - `InventoryPermissions`: `Inventory.Contracts/InventoryPermissions.cs` (55 constants).
@@ -14,7 +16,7 @@
  * `BorrowedSettingsPermissions` (contribution kinds, social statuses, case types) — the API's own
  * "on loan" pattern for a small lookup with no dedicated permission group. They are not
  * re-declared here a second time: `SettingsPermissions.View`/`.Update` already cover them, so the
- * mirror stays at exactly 153 rather than 155.
+ * mirror stays at exactly 184 rather than 186.
  *
  * Two things worth writing where the next reader finds them:
  *
@@ -193,6 +195,11 @@ export const InventoryPermissions = {
   Dashboard: {
     View: 'Inventory.Dashboard.View',
   },
+  /** W0 (web chain). KS-A2 purchase orders — `Inventory.Contracts/InventoryPermissions.cs` `PurchaseOrders`. */
+  PurchaseOrders: {
+    View: 'Inventory.PurchaseOrders.View',
+    Manage: 'Inventory.PurchaseOrders.Manage',
+  },
 } as const;
 
 /**
@@ -321,10 +328,77 @@ export const KitchenPermissions = {
   Dashboard: {
     View: 'Kitchen.Dashboard.View',
   },
+  /** W0 (web chain). KS-A1: the kitchen's own store — view its documents, and operate it (receipts, counts,
+   * issues, receiving transfers/returns) when `KitchenStoreManagedFrom` allows the kitchen module. */
+  Store: {
+    View: 'Kitchen.Store.View',
+    Operate: 'Kitchen.Store.Operate',
+  },
+  /** W0 (web chain). SE-A1: seasons — Manage creates, activates and closes them (closing deactivates the kitchen). */
+  Seasons: {
+    View: 'Kitchen.Seasons.View',
+    Manage: 'Kitchen.Seasons.Manage',
+  },
+  /** W0 (web chain). FIX-5: `View` = meal cost, batch money and every money field in Kitchen reads (null without it);
+   * `Manage` = edit a batch's money. The Cook gets none. */
+  Costing: {
+    View: 'Kitchen.Costing.View',
+    Manage: 'Kitchen.Costing.Manage',
+  },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. 153 total: 38
- * HR/Identity/Settings + 55 Inventory + 8 Suppliers + 9 Beneficiaries + 43 Kitchen. */
+/**
+ * W0 (web chain). Mirrored verbatim from `Finance.Contracts/FinancePermissions.cs` — 23 constants
+ * (`FinancePermissionSource.ExpectedCount`). Every non-View action is implied by its group's View;
+ * `Funds.AllFunds` is the only dangerous one: it bypasses fund scope (out-of-scope is 404, never 403).
+ * Finance settings borrow `Settings.View` / `Settings.Update` (`SettingsPermissions`).
+ */
+export const FinancePermissions = {
+  Funds: {
+    View: 'Finance.Funds.View',
+    Manage: 'Finance.Funds.Manage',
+    AssignAccess: 'Finance.Funds.AssignAccess',
+    AllFunds: 'Finance.Funds.AllFunds',
+  },
+  Accounts: {
+    View: 'Finance.Accounts.View',
+    Manage: 'Finance.Accounts.Manage',
+  },
+  Categories: {
+    View: 'Finance.Categories.View',
+    Manage: 'Finance.Categories.Manage',
+  },
+  Transactions: {
+    View: 'Finance.Transactions.View',
+    /** Create and edit own drafts (and any system-generated draft). */
+    Create: 'Finance.Transactions.Create',
+    Submit: 'Finance.Transactions.Submit',
+    /** Approve and reject. */
+    Approve: 'Finance.Transactions.Approve',
+    Cancel: 'Finance.Transactions.Cancel',
+    Reverse: 'Finance.Transactions.Reverse',
+  },
+  Sponsorships: {
+    View: 'Finance.Sponsorships.View',
+    Manage: 'Finance.Sponsorships.Manage',
+    RecordPayment: 'Finance.Sponsorships.RecordPayment',
+  },
+  Reconciliation: {
+    View: 'Finance.Reconciliation.View',
+    Prepare: 'Finance.Reconciliation.Prepare',
+    Approve: 'Finance.Reconciliation.Approve',
+  },
+  Reports: {
+    View: 'Finance.Reports.View',
+    Export: 'Finance.Reports.Export',
+  },
+  Dashboard: {
+    View: 'Finance.Dashboard.View',
+  },
+} as const;
+
+/** Flattened union of every permission string, for the decoded-token type. 184 total: 38
+ * HR/Identity/Settings + 57 Inventory + 8 Suppliers + 9 Beneficiaries + 49 Kitchen + 23 Finance. */
 export type Permission =
   | (typeof HrPermissions.Employees)[keyof typeof HrPermissions.Employees]
   | (typeof HrPermissions.Departments)[keyof typeof HrPermissions.Departments]
@@ -338,4 +412,5 @@ export type Permission =
   | {
       [K in keyof typeof BeneficiariesPermissions]: (typeof BeneficiariesPermissions)[K][keyof (typeof BeneficiariesPermissions)[K]];
     }[keyof typeof BeneficiariesPermissions]
-  | { [K in keyof typeof KitchenPermissions]: (typeof KitchenPermissions)[K][keyof (typeof KitchenPermissions)[K]] }[keyof typeof KitchenPermissions];
+  | { [K in keyof typeof KitchenPermissions]: (typeof KitchenPermissions)[K][keyof (typeof KitchenPermissions)[K]] }[keyof typeof KitchenPermissions]
+  | { [K in keyof typeof FinancePermissions]: (typeof FinancePermissions)[K][keyof (typeof FinancePermissions)[K]] }[keyof typeof FinancePermissions];

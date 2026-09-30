@@ -11,6 +11,9 @@ export interface MealSummary {
   readonly yieldServings: number;
   readonly shelfLifeHours: number;
   readonly isActive: boolean;
+  /** KS-A2 (P1): a supplier or donor record (any type); the name is resolved server-side. */
+  readonly sponsorSupplierId?: string | null;
+  readonly sponsorNameAr?: string | null;
 }
 
 export interface RecipeIngredientItem {
@@ -28,6 +31,8 @@ export interface CreateMealCommand {
   readonly nameEn?: string | null;
   readonly yieldServings: number;
   readonly shelfLifeHours: number;
+  /** KS-A2 (P1): an existing, active supplier or donor; 400 `Meal.SponsorNotFound` otherwise. */
+  readonly sponsorSupplierId?: string | null;
 }
 
 export type UpdateMealRequest = CreateMealCommand;

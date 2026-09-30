@@ -1,5 +1,5 @@
-<ams-drawer [open]="roleId() !== null" [title]="detail.value()?.name ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
-  @if (detail.isLoading()) {
+<ams-drawer [open]="roleId() !== null" [title]="drawerTitle()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.error()) {
     <div class="drawer-error">تعذّر تحميل بيانات الدور.</div>
@@ -10,9 +10,7 @@
           @if (!editingInfo()) {
             <dl class="deflist">
               <dt>الاسم</dt>
-              <dd>{{ d.name }} @if (d.isSystemRole) { <ams-pill variant="archived">نظامي</ams-pill> }</dd>
-              <dt>الاسم بالعربية</dt>
-              <dd>{{ d.nameAr || '—' }}</dd>
+              <dd>{{ roleLabel(d.name, d.nameAr) }} @if (d.isSystemRole) { <ams-pill variant="archived">نظامي</ams-pill> }</dd>
               <dt>الوصف</dt>
               <dd>{{ d.description || '—' }}</dd>
             </dl>
@@ -34,12 +32,12 @@
             -->
             <div class="formgrid">
               <ams-field
-                label="الاسم"
+                label="رمز الدور (معرّف فريد)"
                 [value]="infoForm().name"
                 [disabled]="d.isSystemRole"
                 (valueChange)="updateInfoField('name', $any($event))"
               />
-              <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
+              <ams-field label="اسم الدور" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
               <ams-field label="الوصف" [value]="infoForm().description" (valueChange)="updateInfoField('description', $any($event))" />
             </div>
             @if (infoError(); as msg) {
@@ -57,7 +55,7 @@
         <div class="tab-permissions">
           @if (usingFallbackCatalog()) {
             <p class="fallback-note">
-              تعذّر تحميل كتالوج الصلاحيات الكامل (يتطلب صلاحية HR.Employees.AssignPermissions).
+              تعذّر تحميل كتالوج الصلاحيات الكامل (يتطلب صلاحية إسناد الصلاحيات للموظفين).
               تُعرض أسماء الصلاحيات كما هي دون تسميات عربية.
             </p>
           }
@@ -86,7 +84,7 @@
         <!-- Read-only: roles are assigned from the employee's own file (HR.Employees.AssignRoles),
              not from here — there is no role-scoped membership write endpoint. -->
         <p class="members-note">يُسنَد الدور من ملف الموظف نفسه (تبويب صلاحية الدخول).</p>
-        @if (members.isLoading()) {
+        @if (members.isLoading() && !members.hasValue()) {
           <div class="drawer-loading">جارٍ التحميل…</div>
         } @else if ((members.value() ?? []).length === 0) {
           <ams-empty message="لا يوجد أعضاء لهذا الدور." />
@@ -96,7 +94,7 @@
               <div class="row">
                 <div>
                   <b>{{ m.firstNameAr }} {{ m.lastNameAr }}</b>
-                  <span class="meta">{{ m.employeeNumber }} — {{ m.employmentStatus }}</span>
+                  <span class="meta">{{ m.employeeNumber }} — {{ enumLabel('employmentStatus', m.employmentStatus) }}</span>
                 </div>
                 <div class="end">
                   @if (m.hasSystemAccess) {

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
@@ -8,6 +8,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { downloadCsv, toCsv } from '@core/csv/csv';
 import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
+import { KitchenSeasonReportsApiService } from '@data/kitchen/kitchen-season-reports-api.service';
 import type { KitchenReportPage } from '@data/kitchen/models/kitchen-report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
@@ -23,7 +24,7 @@ const MODE_OPTIONS: readonly FieldOption[] = [
   { value: 'Bulk', label: 'جماعي' },
 ];
 
-/** M8 — `/kitchen/reports/:key` (K10). One generic page drives every one of the 9 Kitchen reports
+/** M8 — `/kitchen/reports/:key` (K10). One generic page drives every Kitchen report (W6: + «الوجبات حسب الراعي»)
  * from `report-registry.ts`'s own config, mirroring `InventoryReportsPage`'s own shape exactly. */
 @Component({
   selector: 'app-kitchen-reports-page',
@@ -33,6 +34,7 @@ const MODE_OPTIONS: readonly FieldOption[] = [
 })
 export class KitchenReportsPage {
   private readonly api = inject(KitchenReportsApiService);
+  private readonly seasonApi = inject(KitchenSeasonReportsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -115,7 +117,7 @@ export class KitchenReportsPage {
       if (!def) return undefined;
       return { def, params: this.buildRequestParams(def) };
     },
-    stream: ({ params }) => params.def.fetch(this.api, params.params),
+    stream: ({ params }) => params.def.fetch(this.api, params.params, this.seasonApi),
   });
 
   /** M9 F10/R11: see `InventoryReportsPage`'s identical comment — `.value()` throws in the error
@@ -127,6 +129,19 @@ export class KitchenReportsPage {
   });
   protected readonly items = computed<readonly unknown[]>(() => (this.result.hasValue() ? this.result.value().items : []));
   protected readonly totalCount = computed(() => (this.result.hasValue() ? this.result.value().totalCount : 0));
+
+  /** W12: a caller without the whole product / beneficiary / employee lists (e.g. Cook, no `Inventory.Products.View`)
+   * gets the names of the rows on screen through the ReferenceStore's `?ids=` lookups — never a raw id in a cell. */
+  private readonly resolveRowNames = effect(() => {
+    const ids = { productId: new Set<string>(), beneficiaryId: new Set<string>(), employeeId: new Set<string>() };
+    for (const row of this.items()) {
+      const r = row as Record<string, unknown>;
+      for (const key of Object.keys(ids) as (keyof typeof ids)[]) if (typeof r[key] === 'string') ids[key].add(r[key]);
+    }
+    if (ids.productId.size) this.referenceStore.resolveProducts([...ids.productId]);
+    if (ids.beneficiaryId.size) this.referenceStore.resolveBeneficiaries([...ids.beneficiaryId]);
+    if (ids.employeeId.size) this.referenceStore.resolveEmployeeNames([...ids.employeeId]);
+  });
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
 
   protected readonly columns = computed<readonly TableColumn[]>(() => (this.report()?.columns ?? []).map((c) => ({ key: c.key, label: c.label })));
@@ -162,7 +177,7 @@ export class KitchenReportsPage {
       let total = Infinity;
       while (rows.length < total) {
         const params = { ...this.buildRequestParams(def), page, pageSize: 5000, export: true };
-        const data = await firstValueFrom(def.fetch(this.api, params));
+        const data = await firstValueFrom(def.fetch(this.api, params, this.seasonApi));
         total = data.totalCount;
         rows.push(...data.items);
         this.exportProgress.set({ loaded: rows.length, total });

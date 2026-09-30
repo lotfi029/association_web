@@ -1,0 +1,95 @@
+.formgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--s3) var(--s4);
+  margin-bottom: var(--s3);
+}
+
+.fixed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+
+  &__label {
+    font-size: 13px;
+    color: var(--text-2);
+  }
+}
+
+.sechead {
+  margin: var(--s5) 0 var(--s2);
+  font-size: 14px;
+}
+
+.banner {
+  margin: 0 0 var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-input);
+  font-size: 13px;
+  line-height: 1.7;
+  background: var(--subsurface);
+
+  &--ok {
+    background: var(--success-bg, var(--subsurface));
+    color: var(--success, var(--text-1));
+  }
+
+  &--warn {
+    background: var(--warning-bg, var(--subsurface));
+    color: var(--warning, var(--text-1));
+  }
+
+  &--danger {
+    background: var(--danger-bg, var(--subsurface));
+    color: var(--danger);
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: var(--s2) var(--s3);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+  }
+
+  th {
+    color: var(--text-2);
+    font-weight: 600;
+  }
+
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .warn {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .muted {
+    color: var(--text-3);
+  }
+}
+
+.doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.inline-error {
+  margin: var(--s3) 0;
+  font-size: 13px;
+  color: var(--danger);
+}

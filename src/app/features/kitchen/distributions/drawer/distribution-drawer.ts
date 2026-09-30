@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -7,7 +7,13 @@ import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { MealDistributionsApiService } from '@data/kitchen/meal-distributions-api.service';
 import type { MealBatchPage } from '@data/kitchen/models/meal-batch.model';
-import type { MealDistributionDetail, MealDistributionLineDetail } from '@data/kitchen/models/meal-distribution.model';
+import type {
+  MealDistributionAllocationItem,
+  MealDistributionDetail,
+  MealDistributionLineDetail,
+} from '@data/kitchen/models/meal-distribution.model';
+import { formatInstantCairo } from '@core/date/date';
+import { MealBatchCache } from '@data/reference/meal-batch-cache';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
@@ -18,6 +24,7 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { distributionModeLabel } from '../list/distributions-list';
+import { wholeNumberError } from '@util/quantity';
 
 interface LineFormModel {
   mealId: string;
@@ -30,9 +37,10 @@ interface LineFormModel {
  * `GET /api/kitchen/lookups/beneficiaries` (a debounced `ams-entity-picker`, mirroring M6's staff
  * picker). Draft-only cancel (D-KIT-19).
  *
- * **No FEFO allocation table** — see `models/meal-distribution.model.ts`'s own doc comment: neither
- * `MealDistributionDetail` nor any other endpoint exposes `MealDistributionAllocation` rows, so a
- * per-batch breakdown cannot be shown after confirm. Recorded under Blocked in PROGRESS.md. */
+ * W1 (M9.5 G1): a Confirmed distribution shows its FEFO allocation table — line (meal and beneficiary) → meal batch
+ * (produced date + use-by, through `MealBatchCache`, since `batchNumber` is always null) → quantity — from
+ * `GET /api/meal-distributions/{id}/allocations`. The batch dates need `Kitchen.Stock.View`; without it the column
+ * reads «دفعة n» (never an id). */
 @Component({
   selector: 'app-distribution-drawer',
   imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsStatusFlow],
@@ -60,7 +68,48 @@ export class DistributionDrawer {
     return id ? `/api/meal-distributions/${id}` : undefined;
   });
 
+  // ─── W1 (G1): FEFO allocation table of a Confirmed distribution ───────────────────────────
+  private readonly batchCache = inject(MealBatchCache);
+
+  protected readonly allocations = httpResource<readonly MealDistributionAllocationItem[]>(() => {
+    const d = this.detail.value();
+    return d && d.status === 'Confirmed' ? `/api/meal-distributions/${d.id}/allocations` : undefined;
+  });
+
+  /** One row per allocation, ordered as the lines are, with the line's meal/beneficiary and the batch's dates. */
+  protected readonly allocationRows = computed(() => {
+    const d = this.detail.value();
+    const rows = this.allocations.value() ?? [];
+    if (!d) return [];
+    const lineIndex = new Map(d.lines.map((l, i) => [l.id, i]));
+    const batchOrder = new Map<string, number>();
+    const batches = this.batchCache.byId();
+    return [...rows]
+      .sort((a, b) => (lineIndex.get(a.lineId) ?? 0) - (lineIndex.get(b.lineId) ?? 0))
+      .map((a) => {
+        if (!batchOrder.has(a.mealBatchId)) batchOrder.set(a.mealBatchId, batchOrder.size + 1);
+        const line = d.lines.find((l) => l.id === a.lineId);
+        const batch = batches.get(a.mealBatchId);
+        return {
+          key: `${a.lineId}:${a.mealBatchId}`,
+          meal: line ? this.mealName(line.mealId) : '—',
+          beneficiary: line ? this.beneficiaryName(line.beneficiaryId) : '—',
+          // «دفعة n» first: two batches produced in the same minute would otherwise read alike.
+          batch: batch
+            ? `دفعة ${batchOrder.get(a.mealBatchId)} — إنتاج ${formatInstantCairo(batch.producedAtUtc)} — صالحة حتى ${formatInstantCairo(batch.useByUtc)}`
+            : (a.batchNumber ?? `دفعة ${batchOrder.get(a.mealBatchId)}`),
+          qty: a.qty,
+        };
+      });
+  });
+
   constructor() {
+    effect(() => {
+      const rows = this.allocations.value() ?? [];
+      if (rows.length && this.permissions.has(KitchenPermissions.Stock.View)) {
+        this.batchCache.resolve(rows.map((r) => r.mealBatchId));
+      }
+    });
     useResolvedNames(
       computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.beneficiaryId).filter((id): id is string => !!id))]),
       'beneficiary',
@@ -156,6 +205,11 @@ export class DistributionDrawer {
     const mealId = f.mealId || this.mealOptions()[0]?.value;
     if (!distributionId || !d || !mealId || !f.qty || f.qty <= 0) {
       this.lineError.set('الوجبة والكمية حقلان مطلوبان.');
+      return;
+    }
+    const qtyError = wholeNumberError(f.qty, { label: 'عدد الوجبات' }); // W1 (M9.5 G5): whole servings
+    if (qtyError) {
+      this.lineError.set(qtyError);
       return;
     }
     if (d.mode === 'Beneficiaries' && !f.beneficiaryId) {

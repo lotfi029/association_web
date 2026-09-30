@@ -1,7 +1,8 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { TokenStore } from '@core/auth/token-store';
-import { authGuard } from '@core/permissions/permission.guard';
+import { authGuard, permissionGuard } from '@core/permissions/permission.guard';
+import { HrPermissions, InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { NAV_MODULES } from '@layout/nav.config';
 import { Shell } from '@layout/shell/shell';
@@ -96,6 +97,39 @@ export const routes: Routes = [
       },
       // M0 — the four new module route trees, placeholder leaves only (see each *.routes.ts for
       // which future session builds its real screen). Same Shell, same authGuard as HR above.
+      // W4 (KS-W1 W3/W5): the two shared features, each mounted twice by route `data.context`. Listed before their
+      // module's `loadChildren` so the two-segment paths match first.
+      {
+        path: 'inventory/kitchen-stores',
+        canMatch: [permissionGuard([InventoryPermissions.Stock.View, KitchenPermissions.Store.View])],
+        loadComponent: () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
+        data: { context: 'inventory' },
+      },
+      {
+        path: 'kitchen/store',
+        canMatch: [permissionGuard(KitchenPermissions.Store.View)],
+        loadComponent: () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
+        data: { context: 'kitchen' },
+      },
+      // W5 (KS-W2 W8): purchase orders, the same page in both modules.
+      {
+        path: 'inventory/purchase-orders',
+        canMatch: [permissionGuard([InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Store.View])],
+        loadComponent: () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+        data: { context: 'inventory' },
+      },
+      {
+        path: 'kitchen/purchase-orders',
+        canMatch: [permissionGuard(KitchenPermissions.Store.View)],
+        loadComponent: () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+        data: { context: 'kitchen' },
+      },
+      {
+        path: 'kitchen/staff',
+        canMatch: [permissionGuard(KitchenPermissions.Kitchens.View)],
+        loadComponent: () => import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then((m) => m.KitchenStaffDashboardPage),
+        data: { context: 'kitchen' },
+      },
       {
         path: 'inventory',
         loadChildren: () => import('@features/inventory/inventory.routes').then((m) => m.INVENTORY_ROUTES),
@@ -111,6 +145,18 @@ export const routes: Routes = [
       {
         path: 'kitchen',
         loadChildren: () => import('@features/kitchen/kitchen.routes').then((m) => m.KITCHEN_ROUTES),
+      },
+      // W4 (KS-W1 W5): HR «موظفو المطبخ» (prototype v3.5 `hrkstaff`) — the same dashboard as Kitchen «لوحة طاقم المطبخ».
+      {
+        path: 'kitchen-staff',
+        canMatch: [permissionGuard(HrPermissions.Employees.View)],
+        loadComponent: () => import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then((m) => m.KitchenStaffDashboardPage),
+        data: { context: 'hr' },
+      },
+      // W0 (web chain): the Finance module (prototype v3.5 `fin`), W8 → W11.
+      {
+        path: 'finance',
+        loadChildren: () => import('@features/finance/finance.routes').then((m) => m.FINANCE_ROUTES),
       },
     ],
   },

@@ -9,7 +9,7 @@
   @if (batches.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-table [columns]="columns()" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <div amsTableToolbar class="filters">
         <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event) ?? ''); onFilterChange()" />
         <ams-field label="الوجبة" kind="select" [options]="mealOptions()" [value]="mealId()" (valueChange)="mealId.set($any($event) ?? ''); onFilterChange()" />

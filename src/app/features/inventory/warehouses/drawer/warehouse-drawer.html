@@ -9,12 +9,17 @@
             <dl class="deflist">
               <dt>الكود</dt>
               <dd>{{ d.code }}</dd>
-              <dt>الاسم بالعربية</dt>
+              <dt>الاسم</dt>
               <dd>{{ d.nameAr }}</dd>
-              <dt>الاسم بالإنجليزية</dt>
-              <dd>{{ d.nameEn || '—' }}</dd>
               <dt>النوع</dt>
               <dd>{{ warehouseTypeLabel(d.warehouseType) }}</dd>
+              <dt>المطبخ المرتبط</dt>
+              <dd>
+                {{ kitchenName(d) }}
+                @if (d.kitchenId) {
+                  <ams-pill variant="info">مخزن مطبخ</ams-pill>
+                }
+              </dd>
               <dt>العنوان</dt>
               <dd>{{ d.address || '—' }}</dd>
               <dt>ملاحظات</dt>
@@ -35,8 +40,7 @@
           } @else {
             <div class="formgrid">
               <ams-field label="الكود" [value]="infoForm().code" (valueChange)="updateInfoField('code', $any($event))" />
-              <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
+              <ams-field label="الاسم" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
               <ams-field
                 label="النوع"
                 kind="select"
@@ -44,9 +48,17 @@
                 [value]="infoForm().warehouseType"
                 (valueChange)="updateInfoField('warehouseType', $any($event))"
               />
+              <ams-field
+                label="المطبخ المرتبط"
+                kind="select"
+                [options]="kitchenOptions()"
+                [value]="infoForm().kitchenId"
+                (valueChange)="updateInfoField('kitchenId', $any($event) ?? '')"
+              />
               <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="updateInfoField('address', $any($event))" />
               <ams-field label="ملاحظات" [value]="infoForm().notes" (valueChange)="updateInfoField('notes', $any($event))" />
             </div>
+            <p class="hint">يتغير ربط المخزن بمطبخ فقط وهو بلا رصيد وبلا مستندات مفتوحة.</p>
             @if (infoError(); as msg) {
               <p class="inline-error">{{ msg }}</p>
             }
@@ -61,7 +73,7 @@
       @case ('keepers') {
         <div class="tab-keepers">
           <p class="hint hint--warn">قد يستغرق ظهور التعيين حتى 15 دقيقة (عند تجديد الجلسة).</p>
-          @if (keepers.isLoading()) {
+          @if (keepers.isLoading() && !keepers.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <div class="rows">

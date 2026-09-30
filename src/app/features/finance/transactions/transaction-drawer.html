@@ -1,0 +1,245 @@
+<ams-drawer [open]="transactionId() !== null" [title]="title()" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+  @if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detailError(); as msg) {
+    <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
+  } @else if (d(); as d) {
+    @if (activeTabId() === 'hist') {
+      <div class="table-wrap" data-testid="transaction-history">
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>النوع</th>
+              <th>التغيير</th>
+              <th>بواسطة</th>
+              <th>السبب</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (h of historyRows(); track $index) {
+              <tr>
+                <td class="num">{{ formatInstantCairo(h.atUtc) }}</td>
+                <td>{{ enumLabel('transactionHistoryKind', h.kind) }}</td>
+                <td>{{ auditLine(h) }}</td>
+                <td>{{ h.employeeNameAr || 'النظام' }}</td>
+                <td class="muted">{{ h.reason || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="empty" colspan="5">{{ history.isLoading() ? 'جارٍ التحميل…' : 'لا سجل.' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      @if (d.status !== 'Rejected' && d.status !== 'Cancelled') {
+        <ams-status-flow [steps]="flow" [current]="d.status" />
+      }
+      @if (d.needsReview) {
+        <p class="note note--danger banner" data-testid="needs-review-banner">يحتاج مراجعة: {{ d.needsReviewReason || 'راجع المستند قبل اعتماده.' }}</p>
+      }
+      @if (d.isSystemGenerated && d.status === 'Draft') {
+        <p class="note note--warning banner" data-testid="system-draft-note">
+          مسودة آلية من استلام مورد في المخزون. اختر الحساب الذي دُفع منه{{ d.amount > 0 ? '' : ' وأدخل المبلغ (الإيصال بلا أسعار)' }} ثم أرسلها للاعتماد.
+        </p>
+      }
+
+      @if (!editing()) {
+        <dl class="deflist" data-testid="transaction-detail">
+          <dt>الرقم</dt>
+          <dd><span dir="ltr">{{ d.number }}</span></dd>
+          <dt>النوع</dt>
+          <dd><ams-pill [variant]="typePill(d.type).variant">{{ typePill(d.type).label }}</ams-pill></dd>
+          <dt>التاريخ</dt>
+          <dd>{{ formatDateOnly(d.date) }}</dd>
+          <dt>المبلغ</dt>
+          <dd data-testid="transaction-amount">
+            @if (d.amount > 0) {
+              <b class="num">{{ money(d.amount) }}</b>
+            } @else {
+              <ams-pill variant="danger">بلا سعر — أدخل المبلغ</ams-pill>
+            }
+          </dd>
+          @if (d.type === 'Transfer') {
+            <dt>من</dt>
+            <dd>{{ d.fromAccountNameAr || '—' }} · {{ d.fundNameAr }}</dd>
+            <dt>إلى</dt>
+            <dd>{{ d.toAccountNameAr || '—' }} · {{ d.toFundNameAr || d.fundNameAr }}</dd>
+            <dt>بين صندوقين</dt>
+            <dd>
+              @if (d.isInterFund) {
+                <ams-pill variant="info">نعم — تمويل</ams-pill>
+              } @else {
+                لا
+              }
+            </dd>
+          } @else {
+            <dt>الحساب</dt>
+            <dd>
+              @if (d.accountNameAr) {
+                {{ d.accountNameAr }} · {{ d.fundNameAr }}
+              } @else {
+                <ams-pill variant="warning">لم يُحدد</ams-pill> <span class="muted">· {{ d.fundNameAr }}</span>
+              }
+            </dd>
+            <dt>البند</dt>
+            <dd>{{ d.categoryNameAr || '—' }}</dd>
+            @if (d.paymentMethod) {
+              <dt>طريقة الدفع</dt>
+              <dd>{{ enumLabel('paymentMethod', d.paymentMethod) }}</dd>
+            }
+          }
+          @if (d.type === 'Reversal' && d.reversesNumber) {
+            <dt>يعكس</dt>
+            <dd>
+              <button type="button" class="linkbtn" data-testid="reverses-link" (click)="openOther.emit(d.reversesTransactionId ?? '')">
+                <span dir="ltr">{{ d.reversesNumber }}</span>
+              </button>
+            </dd>
+          }
+          @if (d.type === 'Income' || d.type === 'Expense') {
+            <dt>{{ partyLabel() }}</dt>
+            <dd>{{ party() || '—' }}</dd>
+          }
+          @if (d.kitchenNameAr) {
+            <dt>المطبخ / الموسم</dt>
+            <dd>{{ d.kitchenNameAr }}{{ d.seasonNameAr ? ' · ' + d.seasonNameAr : '' }}</dd>
+          }
+          @if (d.sourceReceiptId) {
+            <dt>إيصال الاستلام</dt>
+            <dd>{{ d.reference || 'مستند استلام من المخزون' }}</dd>
+          } @else if (d.reference) {
+            <dt>مرجع</dt>
+            <dd>{{ d.reference }}</dd>
+          }
+          @if (d.notes) {
+            <dt>ملاحظات</dt>
+            <dd>{{ d.notes }}</dd>
+          }
+          <dt>أنشأه</dt>
+          <dd>
+            @if (d.createdByNameAr) {
+              {{ d.createdByNameAr }}
+            } @else if (d.isSystemGenerated) {
+              <ams-pill variant="info">آلي — النظام</ams-pill>
+            } @else {
+              —
+            }
+            <span class="sub">{{ formatInstantCairo(d.createdAtUtc) }}</span>
+          </dd>
+          @if (d.approvedAtUtc) {
+            <dt>اعتمده</dt>
+            <dd>{{ d.approvedByNameAr || '—' }} <span class="sub">{{ formatInstantCairo(d.approvedAtUtc) }}</span></dd>
+          }
+          @if (d.rejectReason) {
+            <dt>سبب الرفض</dt>
+            <dd>{{ d.rejectReason }}</dd>
+          }
+          @if (d.cancelReason) {
+            <dt>سبب الإلغاء</dt>
+            <dd>{{ d.cancelReason }}</dd>
+          }
+          @if (d.reversedByNumber) {
+            <dt>عُكس بـ</dt>
+            <dd>
+              <button type="button" class="linkbtn" data-testid="reversed-by-link" (click)="openOther.emit(d.reversedByTransactionId ?? '')">
+                <span dir="ltr">{{ d.reversedByNumber }}</span>
+              </button>
+              <ams-pill variant="archived">معكوس</ams-pill>
+            </dd>
+          }
+          @if (d.reversalReason) {
+            <dt>سبب العكس</dt>
+            <dd>{{ d.reversalReason }}</dd>
+          }
+          <dt>المرفق</dt>
+          <dd class="attach" data-testid="transaction-attachment">
+            @if (d.hasAttachment) {
+              <ams-pill variant="success">{{ d.attachmentFileName || 'مرفق' }}</ams-pill>
+              <ams-button variant="ghost" size="sm" (click)="download()">تنزيل</ams-button>
+              @if (canEdit()) {
+                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeAttachment()">إزالة المرفق</ams-button>
+              }
+            } @else {
+              <span class="muted">لا يوجد</span>
+            }
+          </dd>
+          <dt>الحالة</dt>
+          <dd>
+            <ams-pill [variant]="statusPill(d.status).variant" data-testid="transaction-status">{{ statusPill(d.status).label }}</ams-pill>
+          </dd>
+        </dl>
+
+        @if (canEdit() && !d.hasAttachment) {
+          <h3 class="sechead">المرفق (فاتورة / إيصال)</h3>
+          <ams-file-drop class="attach-drop" label="اسحب الفاتورة أو الإيصال هنا أو اضغط للاختيار" [disabled]="busy()" (fileSelected)="upload($event)" />
+          <p class="hint">مستند أو صورة (<span dir="ltr">pdf · jpg · png</span>) حتى ١٠ ميجابايت — يُتحقق من نوع الملف الفعلي. التغيير في المسودة فقط.</p>
+        }
+      } @else {
+        <h3 class="sechead">تعديل المسودة</h3>
+        <app-transaction-form
+          [type]="editableType() ?? 'Expense'"
+          [fundId]="d.fundId"
+          [kitchenLabel]="d.kitchenNameAr"
+          [seasonLabel]="d.seasonNameAr"
+          [accountLabels]="accountLabels()"
+          [(value)]="form"
+        />
+        <div class="doc-actions">
+          <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="save()">حفظ المسودة</ams-button>
+          @if (canSubmit()) {
+            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save(true)">حفظ وإرسال للاعتماد</ams-button>
+          }
+          <ams-button variant="ghost" size="sm" (click)="editing.set(false)">رجوع</ams-button>
+        </div>
+      }
+
+      @if (!editing()) {
+        @if (d.status === 'Draft' && (canEdit() || canSubmit() || canCancel())) {
+          <div class="doc-actions" data-testid="draft-actions">
+            @if (canEdit()) {
+              <ams-button variant="secondary" size="sm" (click)="startEdit()">تعديل المسودة</ams-button>
+            }
+            @if (canSubmit()) {
+              <ams-button variant="primary" size="sm" [disabled]="busy() || missing().length > 0" (click)="submit()">إرسال للاعتماد</ams-button>
+            }
+            @if (canCancel()) {
+              <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="askReason('cancel')">إلغاء</ams-button>
+            }
+          </div>
+          @if (canSubmit() && missing().length > 0) {
+            <p class="hint" data-testid="submit-blocked">أكمل {{ missing().join(' و') }} قبل الإرسال للاعتماد.</p>
+          }
+        }
+        @if (d.status === 'PendingApproval' && (canApprove() || canCancel())) {
+          <div class="doc-actions" data-testid="pending-actions">
+            @if (canApprove()) {
+              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="approve()">اعتماد</ams-button>
+              <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="askReason('reject')">رفض</ams-button>
+            }
+            @if (canCancel()) {
+              <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="askReason('cancel')">سحب وإلغاء</ams-button>
+            }
+          </div>
+          @if (canApprove()) {
+            <p class="hint">الاعتماد يرحّل الحركة لسجل الحسابات ويتحقق من الرصيد لحظتها؛ الرفض يحتاج سببًا.</p>
+          }
+        }
+        @if (canReverse()) {
+          <div class="doc-actions">
+            <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="askReason('reverse')">عكس المستند</ams-button>
+          </div>
+          <p class="hint">المعتمد لا يُعدَّل — التصحيح بالعكس ثم قيد جديد.</p>
+        }
+      }
+
+      @if (error(); as msg) {
+        <p class="inline-error" data-testid="transaction-error">{{ msg }}</p>
+      }
+    }
+  }
+</ams-drawer>
+
+<ams-reason-dialog [title]="reasonTitle()" [description]="reasonDescription()" [confirmLabel]="reasonConfirm()" />

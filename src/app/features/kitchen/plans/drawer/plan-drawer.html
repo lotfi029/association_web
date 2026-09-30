@@ -1,5 +1,5 @@
 <ams-drawer [open]="planId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     @switch (activeTabId()) {
@@ -9,7 +9,20 @@
             <dt>المطبخ</dt>
             <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
             <dt>تاريخ الخطة</dt>
-            <dd>{{ formatDateOnly(d.planDate) }}</dd>
+            <dd>
+              @if (editingDate()) {
+                <div class="date-edit">
+                  <ams-field kind="date" [value]="planDateDraft()" (valueChange)="planDateDraft.set($any($event) ?? '')" />
+                  <ams-button variant="primary" size="sm" [disabled]="savingDate()" (click)="savePlanDate()">حفظ</ams-button>
+                  <ams-button variant="ghost" size="sm" (click)="editingDate.set(false)">إلغاء</ams-button>
+                </div>
+              } @else {
+                {{ formatDateOnly(d.planDate) }}
+                @if (d.status === 'Draft' && permissions.has(KitchenPermissions.Plans.Update) && scopeStore.canOperateKitchen(d.kitchenId)) {
+                  <ams-button variant="ghost" size="sm" (click)="editingDate.set(true)">تعديل</ams-button>
+                }
+              }
+            </dd>
             <dt>الحالة</dt>
             <dd>{{ docStatusPill(d.status).label }}</dd>
           </dl>
@@ -28,7 +41,12 @@
             <tbody>
               @for (line of d.lines; track line.id) {
                 <tr>
-                  <td>{{ mealName(line.mealId) }}</td>
+                  <td>
+                    {{ mealName(line.mealId) }}
+                    @if (isInactiveMeal(line.mealId)) {
+                      <span class="tag tag--warn">وجبة غير نشطة</span>
+                    }
+                  </td>
                   <td class="num">{{ line.plannedServings }}</td>
                   @if (d.status === 'Draft') {
                     <td>
@@ -62,6 +80,8 @@
                   <ams-field
                     label="الحصص المخططة"
                     kind="number"
+                    [step]="1"
+                    [minValue]="1"
                     [value]="lineForm().plannedServings"
                     (valueChange)="updateLineField('plannedServings', $any($event))"
                   />
@@ -81,12 +101,27 @@
             @if (d.status === 'Draft' && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
               <ams-button variant="primary" [disabled]="approving() || d.lines.length === 0" (click)="approvePlan()">اعتماد</ams-button>
             }
-            @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
+            <!-- FIX-1 (A5/D1): the close button only when the detail says canClose (Approved, ≥ 1 order, none open). -->
+            @if (d.canClose && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
               <ams-button variant="secondary" [disabled]="closing()" (click)="closePlan()">إغلاق الخطة</ams-button>
+            }
+            <!-- W6 (SE-W W4): the plan-level R1 -->
+            @if (d.status !== 'Draft' && permissions.has(KitchenPermissions.Reports.View)) {
+              <ams-button variant="ghost" (click)="openReport(d.id)">تقرير الخطة</ams-button>
             }
           </div>
           @if (actionError(); as msg) {
             <p class="inline-error">{{ msg }}</p>
+          }
+          @if (closeResult(); as r) {
+            @if (r.openPurchaseOrderIds.length > 0) {
+              <p class="hint hint--warn">
+                أوامر شراء ما زالت مفتوحة لهذه الخطة (لم تُلغَ — تُدار من مخزن المطبخ):
+                @for (po of r.openPurchaseOrderIds; track po; let i = $index) {
+                  <button type="button" class="linklike" (click)="openPurchaseOrder(po)">أمر شراء {{ i + 1 }}</button>
+                }
+              </p>
+            }
           }
         </div>
       }
@@ -94,7 +129,7 @@
       @case ('requirements') {
         <div class="tab-requirements">
           <p class="hint">الاحتياج محسوب من وصفات بنود الخطة، ويُقارَن برصيد المطبخ الحالي — متاح مهما كانت حالة الخطة.</p>
-          @if (requirements.isLoading()) {
+          @if (requirements.isLoading() && !requirements.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <table class="lines">
@@ -142,6 +177,8 @@
         <div class="tab-outputs">
           @if (outputsLoading()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else if (outputsError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
           } @else {
             <h3 class="sechead">طلبات النقص المُولَّدة</h3>
             <table class="lines">
@@ -189,9 +226,19 @@
               </tbody>
             </table>
 
-            @if (d.status === 'Approved' && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
+            @if (canRelease()) {
+              @if (confirmInactiveGenerate()) {
+                <p class="hint hint--warn">
+                  في الخطة {{ inactiveMealLines().length }} وجبة غير نشطة — وقد يرفض الخادم إنشاء أوامرها. أعد تفعيل الوجبة أولًا، أو اضغط «تحويل على أي حال» للمتابعة.
+                </p>
+              }
               <div class="doc-actions">
-                <ams-button variant="secondary" size="sm" [disabled]="generatingOrders()" (click)="generateOrders()">إنشاء أوامر الإنتاج</ams-button>
+                <ams-button variant="secondary" size="sm" [disabled]="generatingOrders()" (click)="generateOrders()">
+                  {{ confirmInactiveGenerate() ? 'تحويل على أي حال' : d.status === 'Draft' ? 'اعتماد وتحويل إلى أوامر إنتاج' : 'تحويل إلى أوامر إنتاج' }}
+                </ams-button>
+                @if (confirmInactiveGenerate()) {
+                  <ams-button variant="ghost" size="sm" (click)="confirmInactiveGenerate.set(false)">تراجع</ams-button>
+                }
               </div>
               @if (generateError(); as msg) {
                 <p class="inline-error">{{ msg }}</p>

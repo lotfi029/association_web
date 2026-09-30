@@ -1,0 +1,50 @@
+.mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+
+  &__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  &__hint {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+
+  ams-field {
+    min-width: 220px;
+  }
+}
+
+.banner {
+  margin: var(--s4) 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.loading {
+  padding: var(--s8) var(--s5);
+  text-align: center;
+  color: var(--text-3);
+}
+
+.inline-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+}

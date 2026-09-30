@@ -1,0 +1,88 @@
+/**
+ * W5 (KS-W2 W8). `/api/inventory/purchase-orders` — read verbatim from
+ * `Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` (KS-A2 P7/P8, SE-A3, FIX-1 A1). Quantities only, no prices
+ * (D4); `estimatedUnitCost` is SE-A3's read-only estimate (null = «بلا سعر», hidden). Status and source travel as names.
+ */
+export type PurchaseOrderStatus = 'Draft' | 'Sent' | 'PartiallyReceived' | 'Received' | 'Cancelled' | 'ClosedShort';
+export type PurchaseOrderSource = 'Manual' | 'KitchenMealCheck' | 'KitchenPlanRelease';
+
+/** Draft / Sent / PartiallyReceived — the prototype's `openPo`. */
+export const OPEN_PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = ['Draft', 'Sent', 'PartiallyReceived'];
+
+export interface PurchaseOrderLineDetail {
+  readonly id: string;
+  readonly productId: string;
+  readonly productNameAr: string | null;
+  readonly quantity: number;
+  readonly receivedQuantity: number;
+  readonly notes: string | null;
+  readonly estimatedUnitCost?: number | null;
+}
+
+export interface PurchaseOrderSummary {
+  readonly id: string;
+  readonly number: string;
+  readonly warehouseId: string;
+  readonly warehouseNameAr: string | null;
+  readonly kitchenId: string | null;
+  readonly supplierId: string | null;
+  readonly supplierNameAr: string | null;
+  readonly source: PurchaseOrderSource;
+  readonly status: PurchaseOrderStatus;
+  readonly lineCount: number;
+  readonly orderedQuantity: number;
+  readonly receivedQuantity: number;
+  readonly createdAtUtc: string;
+}
+
+export interface PurchaseOrderDetail {
+  readonly id: string;
+  readonly number: string;
+  readonly warehouseId: string;
+  readonly warehouseNameAr: string | null;
+  readonly kitchenId: string | null;
+  readonly supplierId: string | null;
+  readonly supplierNameAr: string | null;
+  readonly source: PurchaseOrderSource;
+  readonly status: PurchaseOrderStatus;
+  readonly sourceKitchenId: string | null;
+  readonly sourceProductionOrderId: string | null;
+  readonly sourcePlanId: string | null;
+  readonly sourceMealId: string | null;
+  readonly servings: number | null;
+  readonly notes: string | null;
+  readonly cancelReason: string | null;
+  readonly createdAtUtc: string;
+  readonly sentAtUtc: string | null;
+  readonly lines: readonly PurchaseOrderLineDetail[];
+  readonly seasonId?: string | null;
+}
+
+export interface PurchaseOrderFilters {
+  readonly status?: string;
+  readonly warehouseId?: string;
+  /** Main | Kitchen | All — the API's default here is All. */
+  readonly kind?: string;
+  readonly kitchenId?: string;
+  readonly supplierId?: string;
+  readonly source?: string;
+}
+
+export interface CreatePurchaseOrderCommand {
+  readonly warehouseId: string;
+  readonly supplierId?: string | null;
+  readonly notes?: string | null;
+}
+
+export type UpdatePurchaseOrderHeaderRequest = CreatePurchaseOrderCommand;
+
+export interface AddPurchaseOrderLineRequest {
+  readonly productId: string;
+  readonly quantity: number;
+  readonly notes?: string | null;
+}
+
+export interface UpdatePurchaseOrderLineRequest {
+  readonly quantity: number;
+  readonly notes?: string | null;
+}

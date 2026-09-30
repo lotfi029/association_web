@@ -10,10 +10,12 @@ export interface DocStatusInfo {
  * M0. All 16 backend document/entity statuses this repo's new modules use, mapped to a pill visual
  * class + Arabic label — read verbatim from the prototype's own `ST` object
  * (`design/association-prototype.html`'s `var ST=`, search that exact string), not retyped from
- * memory. `docStatusPill('Draft')` -> `{ variant: 'archived', label: 'مسودة' }`, and so on. An
- * unrecognized status string falls back to the `accent` pill with the raw status as its own label
- * rather than throwing — defensive against a status this map hasn't been taught yet, which should
- * show up as a visibly odd pill during a screen's own build, not a runtime error.
+ * memory. `docStatusPill('Draft')` -> `{ variant: 'archived', label: 'مسودة' }`, and so on.
+ *
+ * W3 (web chain): brought up to prototype v3.5's `ST` (+ the Finance `FST` `PendingApproval`): production statuses
+ * 4–7, purchase-order statuses, season `Planned`. `ClosedShort` reads «أُغلق بالمستلم» (docs/WEB-CHAIN-PLAN.md W5,
+ * which outranks the prototype's «أُغلق بما استُلم»). An unrecognized status now falls back to «—» (never the raw
+ * Latin name, plan rule 5); the W12 Latin sweep would catch one.
  */
 const STATUS_MAP: Record<string, DocStatusInfo> = {
   Draft: { variant: 'archived', label: 'مسودة' },
@@ -32,10 +34,19 @@ const STATUS_MAP: Record<string, DocStatusInfo> = {
   Active: { variant: 'success', label: 'نشط' },
   Paused: { variant: 'warning', label: 'موقوف مؤقتًا' },
   Completed: { variant: 'archived', label: 'مكتمل' },
+  AwaitingMaterials: { variant: 'warning', label: 'بانتظار المواد' },
+  Ready: { variant: 'info', label: 'جاهز للإنتاج' },
+  MaterialsRejected: { variant: 'danger', label: 'المواد مرفوضة' },
+  AwaitingPurchase: { variant: 'warning', label: 'بانتظار الشراء' },
+  Sent: { variant: 'info', label: 'أُرسل للمورد' },
+  PartiallyReceived: { variant: 'info', label: 'استُلم جزئيًا' },
+  ClosedShort: { variant: 'archived', label: 'أُغلق بالمستلم' },
+  Planned: { variant: 'info', label: 'مخطط' },
+  PendingApproval: { variant: 'warning', label: 'بانتظار الاعتماد' },
 };
 
 export function docStatusPill(status: string): DocStatusInfo {
-  return STATUS_MAP[status] ?? { variant: 'accent', label: status };
+  return STATUS_MAP[status] ?? { variant: 'accent', label: '—' };
 }
 
 const DEFAULT_STEPS = ['Draft', 'Confirmed'] as const;

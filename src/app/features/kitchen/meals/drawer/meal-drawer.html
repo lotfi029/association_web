@@ -1,14 +1,14 @@
 <ams-drawer [open]="mealId() !== null" [title]="detail.value()?.nameAr ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     @if (!editingInfo()) {
       <dl class="deflist">
         <dt>الكود</dt>
         <dd>{{ d.code }}</dd>
-        <dt>الاسم بالإنجليزية</dt>
-        <dd>{{ d.nameEn || '—' }}</dd>
-        <dt>عدد الحصص (Yield)</dt>
+        <dt>الراعي</dt>
+        <dd>{{ d.sponsorNameAr || '—' }}</dd>
+        <dt>عدد الحصص</dt>
         <dd>{{ d.yieldServings }}</dd>
         <dt>صلاحية العرض</dt>
         <dd>{{ d.shelfLifeHours }} ساعة</dd>
@@ -16,6 +16,9 @@
         <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
       </dl>
       <div class="form-actions">
+        @if (d.isActive && d.ingredients.length > 0 && permissions.has(KitchenPermissions.Production.Create)) {
+          <ams-button variant="primary" size="sm" (click)="produceOpen.set(true)">إنتاج هذه الوجبة</ams-button>
+        }
         @if (permissions.has(KitchenPermissions.Meals.Update)) {
           <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
         }
@@ -28,9 +31,30 @@
     } @else {
       <div class="formgrid">
         <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-        <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
-        <ams-field label="عدد الحصص" kind="number" [value]="infoForm().yieldServings" (valueChange)="updateInfoField('yieldServings', $any($event))" />
-        <ams-field label="صلاحية العرض (ساعة)" kind="number" [value]="infoForm().shelfLifeHours" (valueChange)="updateInfoField('shelfLifeHours', $any($event))" />
+        <ams-field
+          label="عدد الحصص"
+          kind="number"
+          [step]="1"
+          [minValue]="1"
+          [value]="infoForm().yieldServings"
+          (valueChange)="updateInfoField('yieldServings', $any($event))"
+        />
+        <ams-field
+          label="صلاحية العرض (ساعة)"
+          kind="number"
+          [step]="1"
+          [minValue]="1"
+          [value]="infoForm().shelfLifeHours"
+          (valueChange)="updateInfoField('shelfLifeHours', $any($event))"
+        />
+        <ams-supplier-lookup-picker
+          label="الراعي (اختياري)"
+          hint="المتبرع أو المورد الذي يرعى هذه الوجبة"
+          [search]="searchSuppliers"
+          [selectedLabel]="infoSponsorLabel()"
+          [value]="infoForm().sponsorSupplierId"
+          (valueChange)="updateInfoField('sponsorSupplierId', $event)"
+        />
       </div>
       @if (infoError(); as msg) {
         <p class="inline-error">{{ msg }}</p>
@@ -56,10 +80,28 @@
         @for (ing of d.ingredients; track ing.id) {
           <tr>
             <td>{{ productName(ing.productId) }}</td>
-            <td class="num">{{ ing.quantityPerYield }}</td>
+            <td class="num">
+              @if (editingIngredientId() === ing.id) {
+                <ams-field
+                  kind="number"
+                  [step]="ingredientStep(ing.productId)"
+                  [minValue]="0"
+                  [value]="editingIngredientQty()"
+                  (valueChange)="editingIngredientQty.set($any($event))"
+                />
+              } @else {
+                {{ ing.quantityPerYield }}
+              }
+            </td>
             @if (permissions.has(KitchenPermissions.Meals.Update)) {
-              <td>
-                <ams-button variant="ghost" size="sm" [disabled]="removingIngredientId() === ing.id" (click)="removeIngredient(ing)">حذف</ams-button>
+              <td class="row-actions">
+                @if (editingIngredientId() === ing.id) {
+                  <ams-button variant="primary" size="sm" [disabled]="savingIngredient()" (click)="saveIngredientQty(ing)">حفظ</ams-button>
+                  <ams-button variant="ghost" size="sm" (click)="editingIngredientId.set(null)">إلغاء</ams-button>
+                } @else {
+                  <ams-button variant="ghost" size="sm" (click)="startIngredientEdit(ing)">تعديل</ams-button>
+                  <ams-button variant="ghost" size="sm" [disabled]="removingIngredientId() === ing.id" (click)="removeIngredient(ing)">حذف</ams-button>
+                }
               </td>
             }
           </tr>
@@ -91,6 +133,8 @@
             <ams-field
               label="الكمية لكل حصة"
               kind="number"
+              [step]="ingredientQtyRules().step"
+              [minValue]="ingredientQtyRules().minValue"
               [value]="ingredientForm().quantityPerYield"
               (valueChange)="updateIngredientField('quantityPerYield', $any($event))"
             />
@@ -107,3 +151,5 @@
     }
   }
 </ams-drawer>
+
+<app-meal-request-drawer [open]="produceOpen()" [mealId]="mealId()" (closed)="produceOpen.set(false)" />

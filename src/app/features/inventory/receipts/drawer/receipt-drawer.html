@@ -1,5 +1,5 @@
 <ams-drawer [open]="receiptId() !== null" [title]="detail.value()?.receiptNumber ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [steps]="['Draft', 'Confirmed']" [current]="d.status" />
@@ -124,7 +124,14 @@
               [value]="lineForm().productId"
               (valueChange)="updateLineField('productId', $any($event) ?? '')"
             />
-            <ams-field label="الكمية" kind="number" [value]="lineForm().quantity" (valueChange)="updateLineField('quantity', $any($event))" />
+            <ams-field
+              label="الكمية"
+              kind="number"
+              [step]="lineQtyRules().step"
+              [minValue]="lineQtyRules().minValue"
+              [value]="lineForm().quantity"
+              (valueChange)="updateLineField('quantity', $any($event))"
+            />
             <ams-field
               [label]="isBatchTracked(lineForm().productId) ? 'رقم الدفعة (مطلوب)' : 'رقم الدفعة (اختياري)'"
               [value]="lineForm().batchNumber"
@@ -139,6 +146,8 @@
             <ams-field
               label="قيمة الوحدة (اختياري)"
               kind="number"
+              [step]="0.01"
+              [minValue]="0"
               [value]="lineForm().unitValue"
               (valueChange)="updateLineField('unitValue', $any($event))"
             />

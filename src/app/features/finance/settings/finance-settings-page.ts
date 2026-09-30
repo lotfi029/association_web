@@ -1,0 +1,194 @@
+import { httpResource } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { SettingsPermissions } from '@core/permissions/permissions';
+import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
+import { FINANCE_SETTING_KEYS, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
+import { enumOptions } from '@util/enum-labels';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { financeErrorMessage, safeValue } from '../shared/finance-errors';
+
+type EditorKind = 'bool' | 'number' | 'policy' | 'extensions' | 'text';
+
+interface SettingText {
+  readonly label: string;
+  readonly group: string;
+  readonly description: string;
+  readonly editor: EditorKind;
+  readonly order: number;
+}
+
+/**
+ * W8 (prototype v3.5 `vFSet`): the Arabic name, group and description of each key — the API's `description` is English
+ * and the raw key is never rendered. A key the server adds later reads «إعداد آخر» with no description. The server
+ * validates and normalizes each value (`UpdateFinanceSettingHandler`): the bool is stored lower-case `true`/`false`.
+ */
+const SETTING_TEXT: Record<string, SettingText> = {
+  [FINANCE_SETTING_KEYS.RequireDifferentApprover]: {
+    label: 'منع اعتماد المنشئ لمستنده',
+    group: 'الاعتماد',
+    description: 'نعم: لا يعتمد المستند من أنشأه (مراجع آخر إلزامي). لا: يجوز لمن يملك صلاحية الاعتماد اعتماد مستند أنشأه. ينطبق على الحركات والتسويات.',
+    editor: 'bool',
+    order: 1,
+  },
+  [FINANCE_SETTING_KEYS.SponsorshipGraceDays]: {
+    label: 'مهلة التأخر (يوم)',
+    group: 'الكفالات',
+    description: 'بعدها يُعد القسط غير المدفوع متأخرًا (من 0 إلى 365). يمكن تخصيصها لكل كفيل.',
+    editor: 'number',
+    order: 2,
+  },
+  [FINANCE_SETTING_KEYS.SponsorshipOverpaymentPolicy]: {
+    label: 'الدفع بأكثر من المتبقي',
+    group: 'الكفالات',
+    description: 'يُرفض، أو يُسجَّل رصيدًا دائنًا على الكفالة. يُطبَّق عند التسجيل وعند الاعتماد، ويمكن تخصيصه لكل كفيل.',
+    editor: 'policy',
+    order: 3,
+  },
+  [FINANCE_SETTING_KEYS.AttachmentMaxMb]: {
+    label: 'الحد الأقصى لحجم المرفق (م.ب)',
+    group: 'المرفقات',
+    description: 'أكبر حجم لمرفق الحركة المالية (من 1 إلى 50).',
+    editor: 'number',
+    order: 4,
+  },
+  [FINANCE_SETTING_KEYS.AttachmentAllowedExtensions]: {
+    label: 'أنواع المرفقات المسموحة',
+    group: 'المرفقات',
+    description: 'أنواع الملفات التي يُقبل رفعها مرفقًا للحركة.',
+    editor: 'extensions',
+    order: 5,
+  },
+  [FINANCE_SETTING_KEYS.CashDenominations]: {
+    label: 'فئات النقدية في الجرد',
+    group: 'التسويات',
+    description: 'فئات العملة في جرد الخزينة، مفصولة بفاصلة (مثل 200,100,50). تُرتَّب من الأكبر للأصغر.',
+    editor: 'text',
+    order: 6,
+  },
+};
+
+const BOOL_OPTIONS: readonly FieldOption[] = [
+  { value: 'true', label: 'نعم' },
+  { value: 'false', label: 'لا' },
+];
+
+/** The only four types the server accepts (`KnownExtensions`), in Arabic. */
+const EXTENSIONS: readonly { readonly value: string; readonly label: string }[] = [
+  { value: '.pdf', label: 'مستند بي دي إف' },
+  { value: '.jpg', label: 'صورة جيه بي جي' },
+  { value: '.jpeg', label: 'صورة جيه بيه إي جي' },
+  { value: '.png', label: 'صورة بي إن جي' },
+];
+
+/**
+ * W8 — «إعدادات الحسابات» (`/finance/settings`, the borrowed `Settings.View` / `Settings.Update`): `GET /api/finance/settings`
+ * and one `PUT /settings/{key} {value}` per row (no bulk update), mirroring the Inventory settings page. Each row carries
+ * `data-setting="<key>"`; the save button shows only with `Settings.Update`.
+ */
+@Component({
+  selector: 'app-finance-settings-page',
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField],
+  templateUrl: './finance-settings-page.html',
+  styleUrls: ['../shared/finance.scss', './finance-settings-page.scss'],
+})
+export class FinanceSettingsPage {
+  private readonly api = inject(FinanceSettingsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  protected readonly permissions = inject(PermissionService);
+  protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
+  protected readonly boolOptions = BOOL_OPTIONS;
+  protected readonly policyOptions: readonly FieldOption[] = enumOptions('overpaymentPolicy');
+  protected readonly extensions = EXTENSIONS;
+
+  protected readonly settings = httpResource<readonly FinanceSettingItem[]>(() => '/api/finance/settings');
+  protected readonly items = computed(() =>
+    [...(safeValue(this.settings) ?? [])].sort((a, b) => (SETTING_TEXT[a.key]?.order ?? 99) - (SETTING_TEXT[b.key]?.order ?? 99)),
+  );
+  protected readonly listError = computed(() => {
+    const error = this.settings.error();
+    return error ? financeErrorMessage(error, this.errorDisplay) : null;
+  });
+
+  protected textFor(key: string): SettingText {
+    return SETTING_TEXT[key] ?? { label: 'إعداد آخر', group: '—', description: '', editor: 'text', order: 99 };
+  }
+
+  private readonly pendingValues = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly savingKey = signal<string | null>(null);
+  protected readonly rowError = signal<ReadonlyMap<string, string>>(new Map());
+
+  protected valueFor(item: FinanceSettingItem): string {
+    const raw = this.pendingValues().get(item.key) ?? item.value;
+    return this.textFor(item.key).editor === 'bool' ? (raw.toLowerCase() === 'true' ? 'true' : 'false') : raw;
+  }
+
+  protected setValue(key: string, value: string): void {
+    const next = new Map(this.pendingValues());
+    next.set(key, value);
+    this.pendingValues.set(next);
+  }
+
+  protected hasExtension(item: FinanceSettingItem, ext: string): boolean {
+    return this.valueFor(item)
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .includes(ext);
+  }
+
+  protected toggleExtension(item: FinanceSettingItem, ext: string, checked: boolean): void {
+    const current = new Set(
+      this.valueFor(item)
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    );
+    if (checked) current.add(ext);
+    else current.delete(ext);
+    this.setValue(
+      item.key,
+      EXTENSIONS.map((e) => e.value)
+        .filter((e) => current.has(e))
+        .join(','),
+    );
+  }
+
+  protected isDirty(item: FinanceSettingItem): boolean {
+    const pending = this.pendingValues().get(item.key);
+    return pending !== undefined && pending !== item.value;
+  }
+
+  protected async save(item: FinanceSettingItem): Promise<void> {
+    const value = this.valueFor(item).trim();
+    const errors = new Map(this.rowError());
+    errors.delete(item.key);
+    if (!value) {
+      errors.set(item.key, 'القيمة مطلوبة.');
+      this.rowError.set(errors);
+      return;
+    }
+    this.rowError.set(errors);
+    this.savingKey.set(item.key);
+    try {
+      await firstValueFrom(this.api.update(item.key, value));
+      this.toast.show('حُفظ الإعداد.', 'success');
+      const pending = new Map(this.pendingValues());
+      pending.delete(item.key);
+      this.pendingValues.set(pending);
+      this.settings.reload();
+    } catch (error: unknown) {
+      const next = new Map(this.rowError());
+      next.set(item.key, financeErrorMessage(error, this.errorDisplay));
+      this.rowError.set(next);
+    } finally {
+      this.savingKey.set(null);
+    }
+  }
+}

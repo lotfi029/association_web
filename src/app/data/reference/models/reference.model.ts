@@ -14,6 +14,45 @@
 
 /** `EmployeeLookupItem` — the keeper/staff candidate pickers and the two employee-name
  * resolution lookups all return this same shape. */
+/**
+ * W0 (web chain, R1). `GET /api/suppliers/lookup` — `Suppliers.Contracts/Suppliers/SupplierContracts.cs`
+ * `SupplierLookupItem(Guid Id, string NameAr, string SupplierType, bool IsActive)`: the slim picker row (no
+ * contact or tax details). Gated on any of `Inventory.Suppliers.View`, `Kitchen.Store.View`,
+ * `Finance.Transactions.Create`, `Finance.Sponsorships.View`. `ids` mode also returns inactive suppliers.
+ */
+export interface SupplierLookupItem {
+  readonly id: string;
+  readonly nameAr: string;
+  /** `DonorIndividual` | `DonorOrganisation` | `Vendor` | … (the API's enum name). */
+  readonly supplierType: string;
+  readonly isActive: boolean;
+}
+
+/** W1 (G1). The fields of `Kitchen.Contracts` `MealBatchSummary` (`GET /api/meal-batches/{id}`) a batch label needs. */
+export interface ReferenceMealBatch {
+  readonly id: string;
+  readonly mealId: string;
+  readonly producedAtUtc: string;
+  readonly useByUtc: string;
+  readonly remainingQty: number;
+}
+
+/** W1 (M9.5 G7). One row of `GET /api/inventory/batches` (`Inventory.Contracts/Stock/StockContracts.cs` `BatchListRow`),
+ * the fields a batch label needs. `batchNumber` is `(none)` for an untracked product's implicit batch. */
+export interface ReferenceBatch {
+  readonly batchId: string;
+  readonly productId: string;
+  readonly batchNumber: string;
+  readonly expiryDate: string | null;
+  /** W2: the batch's supplier/donor — null for the association's own (unattributed) stock. */
+  readonly supplierId?: string | null;
+}
+
+export interface ReferenceBatchPage {
+  readonly items: readonly ReferenceBatch[];
+  readonly totalCount: number;
+}
+
 export interface EmployeeLookupItem {
   readonly id: string;
   readonly employeeNumber: string;
@@ -57,6 +96,9 @@ export interface ScopeItem {
   readonly nameAr: string;
   readonly isActive: boolean;
   readonly canOperate: boolean;
+  /** KS-A1 (warehouses/mine only): the warehouse is a kitchen's own store. W2: never offered as a beneficiary
+   * distribution warehouse (`Distribution.WarehouseIsKitchenStore`). Absent on kitchen scope items. */
+  readonly isKitchenStore?: boolean;
 }
 
 /** `GET /api/inventory/warehouses/mine` — any authenticated caller. */

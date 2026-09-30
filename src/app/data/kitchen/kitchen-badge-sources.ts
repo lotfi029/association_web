@@ -5,6 +5,7 @@ import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 import { KitchenDeliveriesApiService } from './kitchen-deliveries-api.service';
 import { KitchenReportsApiService } from './kitchen-reports-api.service';
 import { MealDistributionsApiService } from './meal-distributions-api.service';
+import { ProductionOrdersApiService } from './production-orders-api.service';
 
 /** M9 F12/C2 — see `inventoryBadgeSources`'s identical comment (Inventory side). `pendDel` and
  * `draftKmd` hit unpaged, status-filterable list endpoints (count = filtered array length).
@@ -15,6 +16,7 @@ export function kitchenBadgeSources(): readonly NavBadgeSource[] {
   const deliveriesApi = inject(KitchenDeliveriesApiService);
   const mealDistributionsApi = inject(MealDistributionsApiService);
   const kitchenReportsApi = inject(KitchenReportsApiService);
+  const productionOrdersApi = inject(ProductionOrdersApiService);
 
   return [
     {
@@ -27,10 +29,21 @@ export function kitchenBadgeSources(): readonly NavBadgeSource[] {
       permission: KitchenPermissions.MealDistributions.View,
       load: () => mealDistributionsApi.list(undefined, 'Draft').pipe(map((rows) => rows.length)),
     },
+    // W1 (M9.5 G13): the prototype's `expMeals` counts batches with meals left whose use-by has passed
+    // (`rem > 0 && mbExpired`). That is the dashboard's `expiredMealsNotWrittenOff` (the MealExpiryWriteOffJob's own
+    // candidate query: RemainingQty > 0 && UseByUtc <= now), not `mealsExpiringSoon` (use-by within the next 2 hours)
+    // that M9 used. One dashboard read, no whole meal-batch list.
+    // W3 (KW-W W6): Ready orders in scope, on «أوامر الإنتاج» — the same read and permission as its list page. Invalidated
+    // after a delivery receive, request close/reject, produce and release (core/nav/badge-invalidation.interceptor.ts).
+    {
+      key: 'readyPo',
+      permission: KitchenPermissions.Production.View,
+      load: () => productionOrdersApi.list(undefined, 'Ready').pipe(map((rows) => rows.length)),
+    },
     {
       key: 'expMeals',
       permission: KitchenPermissions.Dashboard.View,
-      load: () => kitchenReportsApi.dashboard().pipe(map((d) => d.mealsExpiringSoon)),
+      load: () => kitchenReportsApi.dashboard().pipe(map((d) => d.expiredMealsNotWrittenOff)),
     },
   ];
 }

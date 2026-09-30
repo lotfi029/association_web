@@ -1,0 +1,49 @@
+<div class="pagehead">
+  <div>
+    <h1>مواسم المطبخ</h1>
+    <p>
+      الموسم فترة تشغيل للمطبخ (رمضان، المولد…): مخطط ← نشط ← مغلق. موسم نشط واحد لكل مطبخ؛ تفعيله يعيد تشغيل المطبخ ومخزنه، وإغلاقه لا يتم
+      إلا بعد تصفية كل ما هو مفتوح، ثم يُجمَّد تقرير الموسم.
+    </p>
+  </div>
+  @if (permissions.has(KitchenPermissions.Seasons.Manage) && kitchenOptions().length > 0) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="showCreate() ? showCreate.set(false) : openCreate()">{{ showCreate() ? 'إغلاق' : 'موسم جديد' }}</ams-button>
+    </div>
+  }
+</div>
+
+<app-season-banner [showAlways]="true" />
+
+@if (showCreate()) {
+  <ams-card heading="موسم جديد">
+    <div class="formgrid">
+      <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="form().kitchenId" (valueChange)="setField('kitchenId', $any($event) ?? '')" />
+      <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+      <ams-field label="من" kind="date" [value]="form().startDate" (valueChange)="setField('startDate', $any($event) ?? '')" />
+      <ams-field label="إلى" kind="date" [value]="form().endDate" (valueChange)="setField('endDate', $any($event) ?? '')" />
+    </div>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء الموسم</ams-button>
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  @if (seasons.isLoading() && !seasons.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا مواسم لهذا المطبخ." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-season-drawer [seasonId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

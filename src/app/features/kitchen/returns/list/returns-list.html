@@ -3,7 +3,7 @@
     <h1>مرتجعات للمخزن</h1>
     <p>إعادة مواد من رصيد المطبخ إلى المخزن — التأكيد ينشئ استلامًا لدى المخزون لاستلامه لاحقًا.</p>
   </div>
-  @if (permissions.has(KitchenPermissions.MaterialReturns.Create)) {
+  @if (permissions.has(KitchenPermissions.MaterialReturns.Create) && gate.canCreate()) {
     <div class="pagehead__actions">
       <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
         {{ showCreateForm() ? 'إغلاق' : 'مرتجع جديد' }}
@@ -11,6 +11,8 @@
     </div>
   }
 </div>
+
+<app-season-banner />
 
 @if (showCreateForm()) {
   <ams-card heading="مرتجع جديد">

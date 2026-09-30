@@ -6,7 +6,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
-import type { CreateWarehouseCommand, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
+import type { CreateWarehouseCommand, WarehouseKind, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -21,6 +21,7 @@ const BASE_COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
   { key: 'nameAr', label: 'الاسم' },
   { key: 'warehouseType', label: 'النوع' },
+  { key: 'kitchen', label: 'المطبخ المرتبط' },
   { key: 'address', label: 'العنوان' },
 ];
 const KEEPERS_COLUMN: TableColumn = { key: 'keepers', label: 'أمناء المخزن' };
@@ -41,13 +42,20 @@ const WAREHOUSE_TYPE_OPTIONS: readonly FieldOption[] = (Object.keys(WAREHOUSE_TY
 interface CreateFormModel {
   code: string;
   nameAr: string;
-  nameEn: string;
   warehouseType: WarehouseType;
+  kitchenId: string;
   address: string;
   notes: string;
 }
 
-const EMPTY_FORM: CreateFormModel = { code: '', nameAr: '', nameEn: '', warehouseType: 'Main', address: '', notes: '' };
+const EMPTY_FORM: CreateFormModel = { code: '', nameAr: '', warehouseType: 'Main', kitchenId: '', address: '', notes: '' };
+
+/** W4 (KS-W1 W2): رئيسي / مخازن المطابخ — the API's `kind` (Main is its default). */
+const KIND_OPTIONS: readonly FieldOption[] = [
+  { value: 'Main', label: 'رئيسي' },
+  { value: 'Kitchen', label: 'مخازن المطابخ' },
+  { value: 'All', label: 'الكل' },
+];
 
 /** M1 — `/inventory/warehouses` (prototype `vWhs`). The "أمناء المخزن" column needs employee
  * names per warehouse, which the list endpoint doesn't return (only the drawer's own
@@ -77,16 +85,24 @@ export class WarehousesListPage {
   protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;
 
   protected readonly includeInactive = signal(false);
+  protected readonly kind = signal<WarehouseKind>('Main');
+  protected readonly kindOptions = KIND_OPTIONS;
+
+  /** W4 (KS-W1 W2): the kitchens a store can be linked to (active ones). */
+  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'بلا مطبخ (مخزن رئيسي)' },
+    ...[...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
+  ]);
 
   protected readonly warehouses = httpResource<readonly WarehouseSummary[]>(() => ({
     url: '/api/inventory/warehouses',
-    params: { includeInactive: this.includeInactive() },
+    params: { includeInactive: this.includeInactive(), kind: this.kind() },
   }));
   protected readonly items = computed(() => this.warehouses.value() ?? []);
 
   /** Always `includeInactive: true` — the source for `WarehouseDrawer`'s `warehouse` input, same
    * reasoning as `ProductsListPage.allProducts`. */
-  protected readonly allWarehouses = httpResource<readonly WarehouseSummary[]>(() => '/api/inventory/warehouses?includeInactive=true');
+  protected readonly allWarehouses = httpResource<readonly WarehouseSummary[]>(() => '/api/inventory/warehouses?includeInactive=true&kind=All');
   protected readonly openWarehouse = computed(() => (this.allWarehouses.value() ?? []).find((w) => w.id === this.drawer.id()) ?? null);
 
   /** `warehouseId -> "name, name"` — populated by the `effect()` below, never written from
@@ -110,6 +126,8 @@ export class WarehousesListPage {
         return row.nameAr;
       case 'warehouseType':
         return WAREHOUSE_TYPE_LABELS[row.warehouseType as WarehouseType] ?? row.warehouseType;
+      case 'kitchen':
+        return row.kitchenNameAr ?? (row.kitchenId ? (this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—') : '—');
       case 'address':
         return row.address ?? '—';
       case 'keepers':
@@ -151,14 +169,15 @@ export class WarehousesListPage {
   protected async submitCreate(): Promise<void> {
     const f = this.createForm();
     if (!f.code.trim() || !f.nameAr.trim()) {
-      this.createError.set('الكود والاسم بالعربية حقلان مطلوبان.');
+      this.createError.set('الكود والاسم حقلان مطلوبان.');
       return;
     }
     const command: CreateWarehouseCommand = {
       code: f.code.trim(),
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: null,
       warehouseType: f.warehouseType,
+      kitchenId: f.kitchenId || null,
       address: f.address.trim() || null,
       notes: f.notes.trim() || null,
     };

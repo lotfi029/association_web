@@ -1,0 +1,23 @@
+/**
+ * W8 (Finance 1). `/api/finance/settings` — read verbatim from `Finance.Contracts/Settings/FinanceSettingContracts.cs`
+ * (`FinanceSettingItem`), under the borrowed `Settings.View` / `Settings.Update` (`BorrowedSettingsPermissions.cs`).
+ * `value` is a plain string (bools as `true`/`false`); `description` is English on the wire and is never rendered.
+ */
+export interface FinanceSettingItem {
+  readonly key: string;
+  readonly value: string;
+  readonly category: string;
+  readonly description: string | null;
+  readonly modifiedAt: string | null;
+  readonly modifiedBy: string | null;
+}
+
+/** The keys seeded by the API (read live, W8). */
+export const FINANCE_SETTING_KEYS = {
+  RequireDifferentApprover: 'Finance.RequireDifferentApprover',
+  SponsorshipGraceDays: 'Finance.SponsorshipGraceDays',
+  SponsorshipOverpaymentPolicy: 'Finance.SponsorshipOverpaymentPolicy',
+  AttachmentMaxMb: 'Finance.AttachmentMaxMb',
+  AttachmentAllowedExtensions: 'Finance.AttachmentAllowedExtensions',
+  CashDenominations: 'Finance.CashDenominations',
+} as const;

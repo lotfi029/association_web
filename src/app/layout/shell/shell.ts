@@ -6,14 +6,19 @@ import { AuthService } from '@core/auth/auth.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ActiveSeasonStore } from '@data/reference/active-season.store';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { NAV_MODULES, NavModuleConfig } from '@layout/nav.config';
 import { AmsHeader } from '@ui/header/header';
 import { AmsSidebar, SidebarModule, SidebarNavItem, SidebarNavSection } from '@ui/sidebar/sidebar';
 import { AmsToast } from '@ui/toast/toast';
+import { roleLabel } from '@util/enum-labels';
 
 const COLLAPSE_KEY = 'ams.sidebar.collapsed';
 const THEME_KEY = 'ams.theme';
+/** W8: the `/finance` screens without a fund filter (see `showFundScope`). */
+const FUND_SCOPE_HIDDEN = ['/finance/dashboard', '/finance/funds', '/finance/categories', '/finance/settings'] as const;
 
 /**
  * The composed app shell (G4): sidebar (256px, 68px collapsed, state in `localStorage`), header
@@ -104,6 +109,31 @@ const THEME_KEY = 'ams.theme';
                   }
                 </select>
               </label>
+              <!-- W6 (SE-W W1): the header kitchen's active season, next to the selector -->
+              @if (activeSeasons.selected(); as season) {
+                <span amsHeaderScope class="app-shell__season" data-testid="active-season">الموسم: {{ season.nameAr }}</span>
+              } @else if (activeSeasons.selected() === null) {
+                <span amsHeaderScope class="app-shell__season app-shell__season--none" data-testid="active-season">لا يوجد موسم نشط</span>
+              }
+            }
+          }
+          @if (showFundScope()) {
+            @if (fundScope.error()) {
+              <button type="button" amsHeaderScope class="app-shell__scope-retry" (click)="fundScope.reload()">
+                تعذّر تحميل النطاق — إعادة المحاولة
+              </button>
+            } @else {
+              <label amsHeaderScope class="app-shell__scope" for="app-shell-fund-scope">
+                الصندوق
+                <select id="app-shell-fund-scope" (change)="onFundScopeChange($event)">
+                  @if (fundScope.hasAll()) {
+                    <option value="all" [selected]="fundScope.selectedFundId() === null">كل الصناديق</option>
+                  }
+                  @for (fund of fundScope.funds(); track fund.id) {
+                    <option [value]="fund.id" [selected]="fund.id === fundScope.selectedFundId()">{{ fund.nameAr }}</option>
+                  }
+                </select>
+              </label>
             }
           }
           <button type="button" class="app-shell__signout" (click)="signOut()">تسجيل الخروج</button>
@@ -120,6 +150,8 @@ const THEME_KEY = 'ams.theme';
 export class Shell {
   protected readonly permissionService = inject(PermissionService);
   protected readonly scopeStore = inject(ScopeStore);
+  protected readonly activeSeasons = inject(ActiveSeasonStore);
+  protected readonly fundScope = inject(FundScopeStore);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadgeService = inject(NavBadgeService);
   private readonly authService = inject(AuthService);
@@ -128,7 +160,11 @@ export class Shell {
   protected readonly collapsed = signal(readBoolean(COLLAPSE_KEY));
   protected readonly theme = signal(readTheme());
 
-  protected readonly primaryRole = computed(() => this.permissionService.roles()[0] ?? '');
+  protected readonly primaryRole = computed(() => {
+    // KS-W1 (D8): the token carries the role's Latin name — show it in Arabic.
+    const role = this.permissionService.roles()[0];
+    return role ? roleLabel(role) : '';
+  });
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -174,7 +210,7 @@ export class Shell {
       for (const item of section.items) {
         if (!this.permissionService.has(item.permission)) continue;
         const badge = item.badgeKey ? this.navBadgeService.count(item.badgeKey) : null;
-        items.push({ path: item.path, label: item.label, icon: item.icon, badge: badge ?? undefined });
+        items.push({ id: item.id, path: item.path, label: item.label, icon: item.icon, badge: badge ?? undefined });
       }
       if (items.length > 0) sections.push({ caption: section.caption, items });
     }
@@ -186,6 +222,14 @@ export class Shell {
    * per warehouse), so showing a selector that filters nothing there would be actively misleading. */
   protected readonly showWarehouseScope = computed(() => this.currentUrl().startsWith('/inventory') && !this.currentUrl().startsWith('/inventory/dashboard'));
   protected readonly showKitchenScope = computed(() => this.currentUrl().startsWith('/kitchen'));
+  /** W8 (prototype `fundScopeBox`): under `/finance`, for a `Finance.Funds.View` holder — except the screens whose API
+   * takes no `fundId` (same reasoning as the Inventory dashboard above): the dashboard (already over the caller's whole
+   * scope), the funds and categories lists (not fund-scoped) and the settings. W9–W11 add their own exclusions. */
+  protected readonly showFundScope = computed(() => {
+    const url = this.currentUrl();
+    if (!url.startsWith('/finance/') || !this.fundScope.canRead()) return false;
+    return !FUND_SCOPE_HIDDEN.some((path) => url === path || url.startsWith(`${path}/`) || url.startsWith(`${path}?`));
+  });
 
   constructor() {
     // `ensure*Loaded()` is idempotent (a no-op once loaded, until explicitly invalidated), so
@@ -194,6 +238,7 @@ export class Shell {
     effect(() => {
       if (this.showWarehouseScope()) this.scopeStore.ensureWarehouseScopeLoaded();
       if (this.showKitchenScope()) this.scopeStore.ensureKitchenScopeLoaded();
+      if (this.showFundScope()) this.fundScope.ensureLoaded();
     });
   }
 
@@ -238,6 +283,11 @@ export class Shell {
     this.scopeStore.selectKitchen(value === 'all' ? null : value);
   }
 
+  protected onFundScopeChange(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.fundScope.select(value === 'all' ? null : value);
+  }
+
   protected toggleCollapse(): void {
     this.collapsed.update((value) => !value);
     writeBoolean(COLLAPSE_KEY, this.collapsed());
@@ -262,6 +312,7 @@ export class Shell {
     await firstValueFrom(this.authService.revoke());
     this.scopeStore.reset();
     this.referenceStore.invalidateAll();
+    this.navBadgeService.reset();
     await this.router.navigateByUrl('/login');
   }
 }

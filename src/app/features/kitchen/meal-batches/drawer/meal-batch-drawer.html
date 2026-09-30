@@ -1,5 +1,5 @@
 <ams-drawer [open]="batchId() !== null" [title]="referenceStore.meals().get(detail.value()?.mealId ?? '')?.nameAr ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <div class="status-row">
@@ -12,6 +12,8 @@
     <dl class="deflist">
       <dt>المطبخ</dt>
       <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
+      <dt>الراعي</dt>
+      <dd>{{ d.sponsorNameAr || '—' }}</dd>
       <dt>أُنتِجت في</dt>
       <dd>{{ formatInstantCairo(d.producedAtUtc) }}</dd>
       <dt>صالحة حتى</dt>
@@ -20,8 +22,11 @@
       <dd>{{ number(d.producedQty) }}</dd>
       <dt>المتبقي</dt>
       <dd>{{ number(d.remainingQty) }}</dd>
-      <dt>تكلفة الحصة</dt>
-      <dd>{{ money(d.unitCost) }}@if (d.isPartiallyValued) { <span class="hint">(مُقيَّمة جزئيًا)</span> }</dd>
+      <!-- W1: null = not permitted (no Kitchen.Costing.View) — the row is hidden, never «0» (plan rule 3). -->
+      @if (d.unitCost !== null) {
+        <dt>التكلفة المسجلة للحصة</dt>
+        <dd>{{ money(d.unitCost) }}@if (d.isPartiallyValued) { <span class="hint">(مُقيَّمة جزئيًا)</span> }</dd>
+      }
     </dl>
 
     @if (permissions.has(KitchenPermissions.MealWaste.Create) && canWaste() && scopeStore.canOperateKitchen(d.kitchenId)) {
@@ -33,6 +38,8 @@
             <ams-field
               label="الكمية (حصص كاملة)"
               kind="number"
+              [step]="1"
+              [minValue]="1"
               [value]="wasteForm().quantity"
               (valueChange)="updateWasteField('quantity', $any($event))"
             />

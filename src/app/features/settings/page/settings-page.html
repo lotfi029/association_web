@@ -51,11 +51,11 @@
         <div class="checkbox-group">
           <label class="checkbox-row">
             <input type="checkbox" [checked]="form().requireUppercase" (change)="updateField('requireUppercase', $any($event.target).checked)" />
-            تتطلب حرفًا كبيرًا (A-Z)
+            تتطلب حرفًا لاتينيًا كبيرًا (<span dir="ltr">A-Z</span>)
           </label>
           <label class="checkbox-row">
             <input type="checkbox" [checked]="form().requireLowercase" (change)="updateField('requireLowercase', $any($event.target).checked)" />
-            تتطلب حرفًا صغيرًا (a-z)
+            تتطلب حرفًا لاتينيًا صغيرًا (<span dir="ltr">a-z</span>)
           </label>
           <label class="checkbox-row">
             <input type="checkbox" [checked]="form().requireDigit" (change)="updateField('requireDigit', $any($event.target).checked)" />

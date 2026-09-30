@@ -1,5 +1,5 @@
 <ams-drawer [open]="adjustmentId() !== null" [title]="detail.value()?.adjustmentNumber ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [current]="d.status" />
@@ -86,6 +86,8 @@
             <ams-field
               label="الكمية المعدودة"
               kind="number"
+              [step]="lineQtyRules().step"
+              [minValue]="lineQtyRules().minValue"
               [value]="lineForm().countedQuantity"
               (valueChange)="updateLineField('countedQuantity', $any($event))"
             />

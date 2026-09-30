@@ -3,7 +3,7 @@
     <h1>طلبات المواد</h1>
     <p>طلب مواد خام من المخزن — يُرسَل ثم يُصرف عليه من شاشة "أذون الصرف للمطبخ" بالمخزون.</p>
   </div>
-  @if (permissions.has(KitchenPermissions.MaterialRequests.Create)) {
+  @if (permissions.has(KitchenPermissions.MaterialRequests.Create) && gate.canCreate()) {
     <div class="pagehead__actions">
       <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
         {{ showCreateForm() ? 'إغلاق' : 'طلب جديد' }}
@@ -11,6 +11,8 @@
     </div>
   }
 </div>
+
+<app-season-banner />
 
 @if (showCreateForm()) {
   <ams-card heading="طلب جديد">

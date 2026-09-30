@@ -1,5 +1,5 @@
 <ams-drawer [open]="requestId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [steps]="['Draft', 'Submitted', 'Issued']" [current]="d.status" />

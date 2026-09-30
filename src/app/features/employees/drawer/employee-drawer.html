@@ -1,11 +1,11 @@
 <ams-drawer
   [open]="employeeId() !== null"
   [title]="detail.value()?.firstNameAr ?? ''"
-  [tabs]="tabs"
+  [tabs]="tabs()"
   [(activeTabId)]="activeTabId"
   (closed)="onClose()"
 >
-  @if (detail.isLoading()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.error()) {
     <div class="drawer-error">تعذّر تحميل بيانات الموظف.</div>
@@ -17,8 +17,6 @@
             <dl class="deflist">
               <dt>الاسم بالعربية</dt>
               <dd>{{ d.firstNameAr }} {{ d.lastNameAr }}</dd>
-              <dt>الاسم بالإنجليزية</dt>
-              <dd>{{ d.firstNameEn }} {{ d.lastNameEn }}</dd>
               <dt>البريد الإلكتروني</dt>
               <dd>{{ d.email || '—' }}</dd>
               <dt>الهاتف</dt>
@@ -150,7 +148,7 @@
                change them. -->
           <div class="roles-section">
             <h3>الأدوار</h3>
-            @if (assignedRoles.isLoading()) {
+            @if (assignedRoles.isLoading() && !assignedRoles.hasValue()) {
               <p class="roles-note">جارٍ التحميل…</p>
             } @else if ((assignedRoles.value() ?? []).length === 0) {
               <p class="roles-note">لا توجد أدوار مسندة.</p>
@@ -247,7 +245,7 @@
             </label>
           }
 
-          @if (files.isLoading()) {
+          @if (files.isLoading() && !files.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else if ((files.value() ?? []).length === 0) {
             <ams-empty message="لا توجد ملفات." />
@@ -272,9 +270,41 @@
         </div>
       }
 
+      @case ('kitchens') {
+        <div class="tab-kitchens">
+          @if (kitchens.isLoading() && !kitchens.hasValue()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else if (kitchens.error()) {
+            <div class="drawer-error">تعذّر تحميل المطابخ.</div>
+          } @else if ((kitchens.value() ?? []).length === 0) {
+            <ams-empty message="لا يعمل في أي مطبخ." />
+          } @else {
+            <table class="kitchens">
+              <thead>
+                <tr>
+                  <th>المطبخ</th>
+                  <th>مُسند منذ</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (k of kitchens.value() ?? []; track k.kitchenId) {
+                  <tr>
+                    <td>{{ k.kitchenNameAr }}</td>
+                    <td>{{ formatDateOnly(k.assignedFrom) }}</td>
+                    <td><ams-pill [variant]="k.isActive ? 'success' : 'archived'">{{ k.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+          <p class="roles-note">إسناد الموظفين للمطابخ يتم من وحدة المطبخ.</p>
+        </div>
+      }
+
       @case ('leaves') {
         <div class="tab-leaves">
-          @if (leaveSummary.isLoading()) {
+          @if (leaveSummary.isLoading() && !leaveSummary.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else if (leaveSummary.error()) {
             <div class="drawer-error">تعذّر تحميل ملخص الإجازات.</div>

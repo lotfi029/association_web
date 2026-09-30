@@ -113,3 +113,34 @@
   font-size: 13px;
   color: var(--danger);
 }
+
+// W2 (DS-W W3/W4)
+.source-group {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+
+  legend {
+    padding: 0 var(--s2);
+    font-size: 13px;
+    color: var(--text-2);
+  }
+}
+
+.radio-row,
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 14px;
+  margin-top: var(--s2);
+}
+
+.hint--warn {
+  color: var(--warning);
+}

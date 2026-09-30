@@ -1,7 +1,7 @@
 import { Signal, effect, inject } from '@angular/core';
 import { ReferenceStore } from './reference-store';
 
-type ResolvableKind = 'product' | 'warehouse' | 'beneficiary';
+type ResolvableKind = 'product' | 'warehouse' | 'beneficiary' | 'supplier' | 'employee';
 
 /** M9 F1/R1: every Kitchen list/drawer that renders a product/warehouse/beneficiary name off a raw
  * id must ask `ReferenceStore` to resolve it — for a Cook/KitchenManager (no
@@ -28,6 +28,13 @@ export function useResolvedNames(idsSignal: Signal<readonly string[]>, kind: Res
         break;
       case 'beneficiary':
         referenceStore.resolveBeneficiaries(ids);
+        break;
+      // W0 (web chain, R1): sponsor / donor / payee ids for Kitchen and Finance roles, and employee names.
+      case 'supplier':
+        referenceStore.resolveSuppliers(ids);
+        break;
+      case 'employee':
+        referenceStore.resolveEmployeeNames(ids);
         break;
     }
   });

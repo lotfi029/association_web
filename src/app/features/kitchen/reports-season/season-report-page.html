@@ -1,0 +1,502 @@
+<div class="pagehead">
+  <div>
+    <h1>تقرير الموسم للرعاة</h1>
+    @if (data(); as r) {
+      <p>{{ r.summary.nameAr }} · {{ r.summary.kitchenNameAr }}</p>
+    }
+  </div>
+  <div class="pagehead__actions">
+    @if (canLive()) {
+      <ams-button [variant]="live() ? 'primary' : 'secondary'" (click)="toggleLive()">{{
+        live() ? 'عرض المجمَّد' : 'مباشر'
+      }}</ams-button>
+    }
+    @if (data()) {
+      <ams-button variant="secondary" (click)="print()">طباعة</ams-button>
+      @if (lettersCount() > 0) {
+        <ams-button variant="secondary" (click)="printAllLetters()"
+          >طباعة الكل ({{ lettersCount() }} خطاب)</ams-button
+        >
+      }
+    }
+  </div>
+</div>
+
+@if (report.isLoading() && !data()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (loadError(); as msg) {
+  <ams-empty [message]="msg" />
+} @else if (data(); as r) {
+  @if (lettersToPrint().length === 0) {
+    <ams-print-page
+      title="تقرير الموسم للرعاة"
+      [subtitle]="r.summary.nameAr + ' · ' + r.summary.kitchenNameAr"
+    >
+      <ng-container *ngTemplateOutlet="body" />
+    </ams-print-page>
+  } @else {
+    <ng-container *ngTemplateOutlet="body" />
+    <div class="ams-print letters">
+      @for (s of lettersToPrint(); track s.supplierId; let last = $last) {
+        @if (s.letter; as l) {
+          <section class="letter" [class.letter--break]="!last">
+            <header class="letter__head">
+              <b>جمعية الأمل</b>
+              <div>{{ r.summary.kitchenNameAr }}</div>
+            </header>
+            <h2 class="letter__title">{{ l.titleAr }}</h2>
+            @for (p of l.paragraphsAr; track $index) {
+              <p>{{ p }}</p>
+            }
+            <p class="letter__date">{{ formatDateOnly(l.date) }}</p>
+            <p class="letter__sign">توقيع رئيس مجلس الإدارة: ____________</p>
+          </section>
+        }
+      }
+    </div>
+  }
+}
+
+<ng-template #body>
+  @if (data(); as r) {
+    <div class="rep">
+      <div class="badges">
+        <ams-pill [variant]="docStatusPill(r.summary.status).variant">{{
+          docStatusPill(r.summary.status).label
+        }}</ams-pill>
+        @if (r.isFrozen) {
+          <ams-pill variant="info">مجمَّد {{ formatInstantCairo(r.frozenAtUtc) }}</ams-pill>
+        } @else if (live()) {
+          <ams-pill variant="warning">نسخة حية</ams-pill>
+        }
+      </div>
+      @if (r.isFrozen) {
+        <p class="note">
+          تقرير مجمَّد عند الإغلاق في {{ formatDateOnly(r.summary.closedOn) }} — لا يتغير.
+        </p>
+      } @else {
+        <p class="note">تقرير حي — يتغير مع كل عملية حتى إغلاق الموسم ثم يُجمَّد.</p>
+      }
+
+      <!-- summary -->
+      <ams-card heading="ملخص الموسم" [subheading]="r.summary.code">
+        <div class="metrics">
+          <ams-metric
+            label="حصص منتجة"
+            [value]="number(r.summary.servingsProduced)"
+            [detail]="number(r.summary.daysActive) + ' يوم تشغيل'"
+          />
+          <ams-metric
+            label="حصص للمستفيدين"
+            [value]="number(r.summary.servingsDistributedToBeneficiaries)"
+            [detail]="number(r.summary.uniqueBeneficiaries) + ' مستفيد'"
+          />
+          <ams-metric
+            label="حصص جماعية"
+            [value]="number(r.summary.servingsDistributedBulk)"
+            [detail]="number(r.summary.bulkEvents) + ' مناسبة'"
+          />
+          <ams-metric
+            label="هدر"
+            [value]="number(r.summary.servingsWasted)"
+            detail="حصة"
+            [trend]="r.summary.servingsWasted > 0 ? 'warn' : 'neutral'"
+          />
+          <ams-metric label="متبقٍ" [value]="number(r.summary.servingsRemaining)" detail="حصة" />
+          @if (r.summary.actualCost !== null) {
+            <ams-metric
+              label="تكلفة فعلية"
+              [value]="money(r.summary.actualCost)"
+              [detail]="
+                r.summary.editedBatches > 0
+                  ? number(r.summary.editedBatches) + ' دفعة معدَّلة يدويًا'
+                  : ''
+              "
+            />
+          }
+          @if (r.summary.costPerServingActual !== null) {
+            <ams-metric
+              label="تكلفة الحصة"
+              [value]="money(r.summary.costPerServingActual)"
+              detail="الفعلية ÷ المنتج"
+            />
+          }
+        </div>
+
+        <dl class="deflist" style="margin-top: var(--s4)">
+          <dt>الفترة</dt>
+          <dd>
+            {{ formatDateOnly(r.summary.startDate) }} — {{ formatDateOnly(r.summary.endDate) }}
+          </dd>
+          @if (r.summary.closedOn) {
+            <dt>أُغلق في</dt>
+            <dd>{{ formatDateOnly(r.summary.closedOn) }}</dd>
+          }
+          <dt>الطاقم</dt>
+          <dd>{{ number(r.summary.staffCount) }}</dd>
+          <dt>الاستلامات</dt>
+          <dd>
+            {{ number(r.summary.receiptCount) }} ({{ number(r.summary.donatedReceipts) }} تبرع ·
+            {{ number(r.summary.purchasedReceipts) }} شراء)
+          </dd>
+          <dt>الكمية المستلمة</dt>
+          <dd>{{ number(r.summary.receivedQuantity) }}</dd>
+          @if (r.summary.receivedValue !== null) {
+            <dt>قيمة المستلم</dt>
+            <dd>{{ money(r.summary.receivedValue) }}</dd>
+          }
+          <dt>أوامر الشراء</dt>
+          <dd>{{ number(r.summary.purchaseOrderCount) }}</dd>
+          @if (r.summary.purchaseEstimated !== null) {
+            <dt>الشراء التقديري</dt>
+            <dd>{{ money(r.summary.purchaseEstimated) }}</dd>
+          }
+          @if (r.summary.purchaseActual !== null) {
+            <dt>الشراء الفعلي</dt>
+            <dd>{{ money(r.summary.purchaseActual) }}</dd>
+          }
+          @if (r.summary.purchaseVariance !== null) {
+            <dt>فرق الشراء</dt>
+            <dd>{{ money(r.summary.purchaseVariance) }}</dd>
+          }
+          @if (r.summary.estimatedFullCost !== null) {
+            <dt>التكلفة الكاملة التقديرية</dt>
+            <dd>{{ money(r.summary.estimatedFullCost) }}</dd>
+          }
+          @if (r.summary.costPerServingFull !== null) {
+            <dt>تكلفة الحصة (كاملة)</dt>
+            <dd>{{ money(r.summary.costPerServingFull) }}</dd>
+          }
+        </dl>
+
+        @if (r.summary.wastedByReason.length > 0) {
+          <h3 class="sechead">الهدر حسب السبب</h3>
+          <div class="table-wrap">
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>السبب</th>
+                  <th class="num">الكمية</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (w of r.summary.wastedByReason; track w.reason) {
+                  <tr>
+                    <td>{{ enumLabel('mealWasteReason', w.reason) }}</td>
+                    <td class="num">{{ number(w.quantity) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (r.summary.meals.length > 0) {
+          <h3 class="sechead">الوجبات</h3>
+          <div class="table-wrap">
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>الوجبة</th>
+                  <th class="num">أوامر</th>
+                  <th class="num">حصص</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of r.summary.meals; track m.mealId) {
+                  <tr>
+                    <td>{{ m.mealNameAr }}</td>
+                    <td class="num">{{ number(m.orders) }}</td>
+                    <td class="num">{{ number(m.servings) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </ams-card>
+
+      <!-- daily servings chart -->
+      <ams-card heading="الحصص اليومية" subheading="المنتج مقابل المصروف">
+        @if (chart(); as c) {
+          <div class="legend">
+            <span><i class="sw sw--produced"></i>أُنتج</span>
+            <span><i class="sw sw--distributed"></i>صُرف</span>
+            <span class="sub">الأعلى {{ number(c.max) }} حصة</span>
+          </div>
+          <div class="chart-wrap">
+            <svg
+              class="chart"
+              [attr.viewBox]="'0 0 ' + c.width + ' ' + chartHeight"
+              [attr.width]="c.width"
+              [attr.height]="chartHeight"
+              role="img"
+              aria-label="الحصص اليومية: المنتج مقابل المصروف"
+            >
+              <line
+                class="chart__grid"
+                x1="0"
+                [attr.x2]="c.width"
+                [attr.y1]="c.topY"
+                [attr.y2]="c.topY"
+              />
+              @for (d of c.days; track d.key) {
+                <rect
+                  class="chart__produced"
+                  [attr.x]="d.produced.x"
+                  [attr.y]="d.produced.y"
+                  width="9"
+                  [attr.height]="d.produced.h"
+                  rx="2"
+                >
+                  <title>{{ d.produced.title }}</title>
+                </rect>
+                <rect
+                  class="chart__distributed"
+                  [attr.x]="d.distributed.x"
+                  [attr.y]="d.distributed.y"
+                  width="9"
+                  [attr.height]="d.distributed.h"
+                  rx="2"
+                >
+                  <title>{{ d.distributed.title }}</title>
+                </rect>
+                @if (d.label) {
+                  <text
+                    class="chart__label"
+                    [attr.x]="d.labelX"
+                    [attr.y]="c.baseY + 16"
+                    text-anchor="middle"
+                  >
+                    {{ d.label }}
+                  </text>
+                }
+              }
+              <line
+                class="chart__axis"
+                x1="0"
+                [attr.x2]="c.width"
+                [attr.y1]="c.baseY"
+                [attr.y2]="c.baseY"
+              />
+            </svg>
+          </div>
+          <details class="no-print">
+            <summary>عرض كجدول</summary>
+            <div class="table-wrap">
+              <table class="lines">
+                <thead>
+                  <tr>
+                    <th>اليوم</th>
+                    <th class="num">أُنتج</th>
+                    <th class="num">صُرف</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (d of r.summary.daily; track d.date) {
+                    <tr>
+                      <td>{{ formatDateOnly(d.date) }}</td>
+                      <td class="num">{{ number(d.produced) }}</td>
+                      <td class="num">{{ number(d.distributed) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        } @else {
+          <ams-empty message="لا إنتاج ولا صرف بعد." />
+        }
+      </ams-card>
+
+      <!-- sponsors -->
+      @for (s of r.sponsors; track s.supplierId) {
+        <ams-card
+          [heading]="s.nameAr"
+          [subheading]="s.supplierType ? enumLabel('supplierType', s.supplierType) : ''"
+        >
+          @if (s.letter) {
+            <div amsCardActions class="no-print">
+              <ams-button size="sm" variant="secondary" (click)="printLetter(s)"
+                >طباعة خطاب الشكر</ams-button
+              >
+            </div>
+          }
+
+          @if (s.declared.length > 0) {
+            <h3 class="sechead">الأدوار المعلنة</h3>
+            <div class="table-wrap">
+              <table class="lines">
+                <thead>
+                  <tr>
+                    <th>الدور</th>
+                    <th>المساهمة</th>
+                    @if (anyValue(s.declared, pledgeOf)) {
+                      <th class="num">التعهد</th>
+                    }
+                    <th>ملاحظات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (d of s.declared; track d.id) {
+                    <tr>
+                      <td>{{ enumLabel('seasonSponsorRole', d.role) }}</td>
+                      <td>{{ d.contributionAr ?? '—' }}</td>
+                      @if (anyValue(s.declared, pledgeOf)) {
+                        <td class="num">{{ money(d.pledgedAmount) }}</td>
+                      }
+                      <td>{{ d.notes ?? '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (s.pledgedAmount !== null) {
+            <p class="sub">إجمالي التعهد: {{ money(s.pledgedAmount) }}</p>
+          }
+
+          <h3 class="sechead">الوجبات</h3>
+          <div class="metrics">
+            <ams-metric label="أوامر" [value]="number(s.meals.orders)" />
+            <ams-metric label="حصص منتجة" [value]="number(s.meals.servingsProduced)" />
+            <ams-metric label="حصص مصروفة" [value]="number(s.meals.servingsDistributed)" />
+            <ams-metric label="مستفيدون" [value]="number(s.meals.beneficiariesReached)" />
+            @if (s.meals.actualCost !== null) {
+              <ams-metric
+                label="تكلفة فعلية"
+                [value]="money(s.meals.actualCost)"
+                [detail]="
+                  s.meals.editedBatches > 0
+                    ? number(s.meals.editedBatches) + ' دفعة معدَّلة يدويًا'
+                    : ''
+                "
+              />
+            }
+            @if (s.meals.estimatedFullCost !== null) {
+              <ams-metric label="التكلفة الكاملة" [value]="money(s.meals.estimatedFullCost)" />
+            }
+          </div>
+          @if (s.meals.actualCost === null && s.meals.editedBatches > 0) {
+            <p class="sub">{{ number(s.meals.editedBatches) }} دفعة معدَّلة يدويًا</p>
+          }
+          @if (s.meals.perMeal.length > 0) {
+            <div class="table-wrap">
+              <table class="lines">
+                <thead>
+                  <tr>
+                    <th>الوجبة</th>
+                    <th class="num">أوامر</th>
+                    <th class="num">حصص</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of s.meals.perMeal; track m.mealId) {
+                    <tr>
+                      <td>{{ m.mealNameAr }}</td>
+                      <td class="num">{{ number(m.orders) }}</td>
+                      <td class="num">{{ number(m.servings) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (s.inKind.receipts > 0 || s.inKind.lines.length > 0) {
+            <h3 class="sechead">الدعم العيني ({{ number(s.inKind.receipts) }} استلام)</h3>
+            <div class="table-wrap">
+              <table class="lines">
+                <thead>
+                  <tr>
+                    <th>الصنف</th>
+                    <th class="num">المستلم</th>
+                    @if (anyValue(s.inKind.lines, valueOf)) {
+                      <th class="num">القيمة</th>
+                    }
+                    <th class="num">المستهلك</th>
+                    <th class="num">المتبقي</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of s.inKind.lines; track l.productId) {
+                    <tr>
+                      <td>{{ l.productNameAr }}</td>
+                      <td class="num">{{ number(l.received) }}</td>
+                      @if (anyValue(s.inKind.lines, valueOf)) {
+                        <td class="num">
+                          {{ money(l.value) }}
+                          @if (l.isEstimated && l.value !== null) {
+                            <ams-pill variant="warning">تقديري</ams-pill>
+                          }
+                        </td>
+                      }
+                      <td class="num">{{ number(l.consumed) }}</td>
+                      <td class="num">{{ number(l.leftOver) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (s.inKind.totalValue !== null) {
+              <p class="sub">إجمالي القيمة: {{ money(s.inKind.totalValue) }}</p>
+            }
+          }
+
+          @if (s.purchases.purchaseOrders > 0 || s.purchases.lines.length > 0) {
+            <h3 class="sechead">المشتريات ({{ number(s.purchases.purchaseOrders) }} أمر شراء)</h3>
+            <div class="table-wrap">
+              <table class="lines">
+                <thead>
+                  <tr>
+                    <th>أمر الشراء</th>
+                    <th>الصنف</th>
+                    <th class="num">الكمية</th>
+                    @if (anyValue(s.purchases.lines, estOf)) {
+                      <th class="num">تقديري</th>
+                    }
+                    @if (anyValue(s.purchases.lines, actOf)) {
+                      <th class="num">فعلي</th>
+                    }
+                    @if (anyValue(s.purchases.lines, varOf)) {
+                      <th class="num">الفرق</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of s.purchases.lines; track l.purchaseOrderNumber + l.productId) {
+                    <tr>
+                      <td dir="ltr" style="text-align: end">{{ l.purchaseOrderNumber }}</td>
+                      <td>{{ l.productNameAr }}</td>
+                      <td class="num">{{ number(l.quantity) }}</td>
+                      @if (anyValue(s.purchases.lines, estOf)) {
+                        <td class="num">{{ money(l.estimatedValue) }}</td>
+                      }
+                      @if (anyValue(s.purchases.lines, actOf)) {
+                        <td class="num">{{ money(l.actualValue) }}</td>
+                      }
+                      @if (anyValue(s.purchases.lines, varOf)) {
+                        <td class="num">{{ money(l.variance) }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            @if (s.purchases.estimatedTotal !== null) {
+              <p class="sub">
+                الإجمالي التقديري {{ money(s.purchases.estimatedTotal) }}
+                @if (s.purchases.actualTotal !== null) {
+                  · الفعلي {{ money(s.purchases.actualTotal) }}
+                }
+                @if (s.purchases.variance !== null) {
+                  · الفرق {{ money(s.purchases.variance) }}
+                }
+              </p>
+            }
+          }
+        </ams-card>
+      }
+    </div>
+  }
+</ng-template>

@@ -1,24 +1,37 @@
 <div class="pagehead">
   <div>
-    <h1>إعدادات المخزون</h1>
-    <p>المفاتيح السبعة المُعرَّفة في الخادم. التعديل مفتاحًا مفتاحًا.</p>
+    <h1>الإعدادات</h1>
+    <p>إعدادات النظام المُعرَّفة في الخادم. التعديل إعدادًا إعدادًا.</p>
   </div>
 </div>
 
 <ams-card [flush]="true">
-  @if (settings.isLoading()) {
+  @if (settings.isLoading() && !settings.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else {
     <div class="rows">
       @for (item of items(); track item.key) {
-        <div class="row">
+        <div class="row" [attr.data-setting]="item.key">
           <div class="row__key">
-            <code>{{ item.key }}</code>
-            <span class="meta">{{ item.description || '—' }}</span>
+            <b>{{ textFor(item.key).label }}</b>
+            <span class="group">{{ textFor(item.key).group }}</span>
+            @if (textFor(item.key).description) {
+              <span class="meta">{{ textFor(item.key).description }}</span>
+            }
           </div>
           <div class="row__value">
             @if (editorKindFor(item.key) === 'number') {
               <ams-field kind="number" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) + '')" />
+            } @else if (editorKindFor(item.key) === 'managed-from') {
+              <fieldset class="radios" [disabled]="!permissions.has(SettingsPermissions.Update)">
+                <legend class="sr-only">{{ textFor(item.key).label }}</legend>
+                @for (opt of managedFromOptions; track opt.value) {
+                  <label class="radio-row">
+                    <input type="radio" name="kitchen-store-managed-from" [value]="opt.value" [checked]="valueFor(item) === opt.value" (change)="setValue(item.key, opt.value)" />
+                    {{ opt.label }}
+                  </label>
+                }
+              </fieldset>
             } @else {
               <ams-field kind="select" [options]="optionsFor(item.key)" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
             }

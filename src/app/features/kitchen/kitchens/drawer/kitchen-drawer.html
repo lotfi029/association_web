@@ -1,5 +1,13 @@
-<ams-drawer [open]="kitchenId() !== null" [title]="detail()?.nameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
-  @if (!detail()) {
+<ams-drawer
+  [open]="kitchenId() !== null"
+  [title]="detail()?.nameAr ?? (listLoaded() ? 'غير موجود' : '')"
+  [tabs]="detail() ? tabs() : []"
+  [(activeTabId)]="activeTabId"
+  (closed)="onClose()"
+>
+  @if (!detail() && listLoaded()) {
+    <p class="drawer-missing">المطبخ غير موجود أو خارج نطاقك.</p>
+  } @else if (!detail()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail(); as d) {
     @switch (activeTabId()) {
@@ -9,8 +17,6 @@
             <dl class="deflist">
               <dt>الاسم بالعربية</dt>
               <dd>{{ d.nameAr }}</dd>
-              <dt>الاسم بالإنجليزية</dt>
-              <dd>{{ d.nameEn || '—' }}</dd>
               <dt>الموقع</dt>
               <dd>{{ d.location || '—' }}</dd>
               <dt>الحالة</dt>
@@ -29,7 +35,6 @@
           } @else {
             <div class="formgrid">
               <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-              <ams-field label="الاسم بالإنجليزية" [value]="infoForm().nameEn" (valueChange)="updateInfoField('nameEn', $any($event))" />
               <ams-field label="الموقع" [value]="infoForm().location" (valueChange)="updateInfoField('location', $any($event))" />
             </div>
             @if (infoError(); as msg) {
@@ -46,7 +51,7 @@
       @case ('staff') {
         <div class="tab-staff">
           <p class="hint hint--warn">قد يستغرق ظهور التعيين حتى 15 دقيقة (عند تجديد الجلسة).</p>
-          @if (staff.isLoading()) {
+          @if (staff.isLoading() && !staff.hasValue()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else {
             <div class="rows">

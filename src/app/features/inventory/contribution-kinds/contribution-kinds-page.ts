@@ -16,19 +16,17 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'nameAr', label: 'الاسم' },
-  { key: 'nameEn', label: 'الاسم الإنجليزي' },
   { key: 'routesToInventory', label: 'يدخل المخزن' },
   { key: 'isActive', label: 'الحالة' },
 ];
 
 interface FormModel {
   nameAr: string;
-  nameEn: string;
   routesToInventory: boolean;
   isActive: boolean;
 }
 
-const EMPTY_FORM: FormModel = { nameAr: '', nameEn: '', routesToInventory: false, isActive: true };
+const EMPTY_FORM: FormModel = { nameAr: '', routesToInventory: false, isActive: true };
 
 /** M1 — `/inventory/contribution-kinds` (prototype `vCks`). No separate activate/deactivate
  * route here (unlike Products/Categories/Units/Warehouses) — `isActive` travels on the same
@@ -55,8 +53,6 @@ export class ContributionKindsPage {
     switch (key) {
       case 'nameAr':
         return row.nameAr;
-      case 'nameEn':
-        return row.nameEn ?? '—';
       case 'routesToInventory':
         return row.routesToInventory ? 'نعم' : 'لا';
       case 'isActive':
@@ -84,7 +80,7 @@ export class ContributionKindsPage {
     }
     const command: CreateContributionKindCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
+      nameEn: null,
       routesToInventory: f.routesToInventory,
     };
     this.creating.set(true);
@@ -108,11 +104,14 @@ export class ContributionKindsPage {
   protected readonly savingId = signal<string | null>(null);
   protected readonly editError = signal<string | null>(null);
 
+  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
+  private loadedNameEn: string | null = null;
+
   protected startEdit(row: ContributionKindSummary): void {
     this.editingId.set(row.id);
+    this.loadedNameEn = row.nameEn ?? null;
     this.editForm.set({
       nameAr: row.nameAr,
-      nameEn: row.nameEn ?? '',
       routesToInventory: row.routesToInventory,
       isActive: row.isActive,
     });
@@ -132,7 +131,7 @@ export class ContributionKindsPage {
     this.savingId.set(id);
     this.editError.set(null);
     try {
-      await firstValueFrom(this.api.update(id, { nameAr: f.nameAr.trim(), nameEn: f.nameEn.trim() || null, isActive: f.isActive }));
+      await firstValueFrom(this.api.update(id, { nameAr: f.nameAr.trim(), nameEn: this.loadedNameEn, isActive: f.isActive }));
       this.toast.show('تم الحفظ.', 'success');
       this.editingId.set(null);
       this.kinds.reload();

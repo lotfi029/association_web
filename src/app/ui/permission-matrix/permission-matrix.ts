@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { enumLabel } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 
@@ -49,11 +50,14 @@ export interface PermissionMatrixChange {
 
 interface EntityGroup {
   readonly entity: string;
+  /** W0: the Arabic caption (`util/enum-labels.ts` `permissionEntity`), never the raw Latin entity name. */
+  readonly label: string;
   readonly entries: readonly PermissionMatrixEntry[];
 }
 
 interface ModuleGroup {
   readonly module: string;
+  readonly label: string;
   readonly entities: readonly EntityGroup[];
 }
 
@@ -117,7 +121,12 @@ export class AmsPermissionMatrix {
 
     return [...byModule.entries()].map(([module, entities]) => ({
       module,
-      entities: [...entities.entries()].map(([entity, entries]) => ({ entity, entries })),
+      label: enumLabel('permissionModule', module),
+      entities: [...entities.entries()].map(([entity, entries]) => ({
+        entity,
+        label: enumLabel('permissionEntity', `${module}.${entity}`),
+        entries,
+      })),
     }));
   });
 

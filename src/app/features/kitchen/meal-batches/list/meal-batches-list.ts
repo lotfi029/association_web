@@ -1,5 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { PermissionService } from '@core/permissions/permission.service';
+import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { money, number } from '@core/format/format';
 import type { MealBatchPage } from '@data/kitchen/models/meal-batch.model';
@@ -15,6 +17,7 @@ import { MealBatchDrawer } from '../drawer/meal-batch-drawer';
 const COLUMNS: readonly TableColumn[] = [
   { key: 'meal', label: 'الوجبة' },
   { key: 'kitchen', label: 'المطبخ' },
+  { key: 'sponsor', label: 'الراعي' },
   { key: 'remaining', label: 'المتبقي' },
   { key: 'unitCost', label: 'تكلفة الحصة' },
   { key: 'useBy', label: 'صالحة حتى' },
@@ -32,7 +35,11 @@ const COLUMNS: readonly TableColumn[] = [
 export class MealBatchesListPage {
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);
-  protected readonly columns = COLUMNS;
+  private readonly permissions = inject(PermissionService);
+  /** W7 (cost visibility): the «تكلفة الحصة» column only for `Kitchen.Costing.View` (the Cook's `unitCost` is null). */
+  protected readonly columns = computed(() =>
+    this.permissions.has(KitchenPermissions.Costing.View) ? COLUMNS : COLUMNS.filter((c) => c.key !== 'unitCost'),
+  );
   protected readonly drawer = drawerParam();
   protected readonly number = number;
   protected readonly money = money;
@@ -93,6 +100,8 @@ export class MealBatchesListPage {
         return this.referenceStore.meals().get(row.mealId)?.nameAr ?? '—';
       case 'kitchen':
         return this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—';
+      case 'sponsor':
+        return row.sponsorNameAr || '—';
       case 'remaining':
         return `${number(row.remainingQty)} / ${number(row.producedQty)}`;
       case 'unitCost':

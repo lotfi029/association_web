@@ -1,4 +1,4 @@
-<ams-drawer [open]="beneficiaryId() !== null" [title]="beneficiary()?.fullNameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
+<ams-drawer [open]="beneficiaryId() !== null" [title]="beneficiary()?.fullNameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" [pageLink]="beneficiaryId() ? '/beneficiaries/' + beneficiaryId() : null" (closed)="onClose()">
   @if (!beneficiary()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (beneficiary(); as d) {

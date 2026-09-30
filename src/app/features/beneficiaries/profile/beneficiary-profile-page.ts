@@ -1,0 +1,70 @@
+import { httpResource } from '@angular/common/http';
+import { Component, computed, inject } from '@angular/core';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { formatDateOnly } from '@core/date/date';
+import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
+import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
+import { AmsDrawerPage } from '@ui/drawer/drawer';
+import { AmsIcon } from '@ui/icon/icon';
+import { AmsPill } from '@ui/pill/pill';
+import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
+
+/**
+ * D5 (design v2, artboard Beneficiary; plan §1.2 `/beneficiaries/:id`): «ملف المستفيد» — the breadcrumb, initials, name,
+ * status and household · case type · social status · number · registration date, then every tab of today's
+ * beneficiary drawer inline (`amsDrawerPage`): البيانات (edit, activate), الاحتياجات (add, pause / resume / complete /
+ * cancel), ما صُرف له, and الكفالات (Finance's sponsorship card, only with `Finance.Sponsorships.View`, fund-scoped).
+ * A beneficiary the API refuses reads «غير موجود أو خارج نطاقك».
+ */
+@Component({
+  selector: 'app-beneficiary-profile-page',
+  imports: [RouterLink, AmsDrawerPage, AmsIcon, AmsPill, BeneficiaryDrawer],
+  templateUrl: './beneficiary-profile-page.html',
+  styleUrl: '../../employees/profile/employee-profile-page.scss',
+})
+export class BeneficiaryProfilePage {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly lookups = inject(BeneficiaryLookupsApiService);
+
+  protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
+  protected readonly detail = httpResource<BeneficiarySummary>(() => {
+    const id = this.id();
+    return id ? `/api/beneficiaries/${id}` : undefined;
+  });
+  /** The role-safe lookups the drawer itself reads (M9 F5/R7). */
+  private readonly socialStatuses = rxResource({ stream: () => this.lookups.socialStatusLookups(true) });
+  private readonly caseTypes = rxResource({ stream: () => this.lookups.caseTypeLookups(true) });
+
+  protected readonly beneficiary = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
+  protected readonly initials = computed(() =>
+    (this.beneficiary()?.fullNameAr ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w.charAt(0))
+      .join(' '),
+  );
+  protected readonly meta = computed(() => {
+    const b = this.beneficiary();
+    if (!b) return '';
+    return [
+      b.householdSize ? `أسرة من ${b.householdSize} أفراد` : '',
+      this.caseTypes.value()?.find((c) => c.id === b.caseTypeId)?.nameAr ?? '',
+      this.socialStatuses.value()?.find((s) => s.id === b.socialStatusId)?.nameAr ?? '',
+      `مسجّل منذ ${formatDateOnly(b.registeredOn)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  });
+  protected readonly notFound = computed(() => {
+    const e = this.detail.error() as { status?: number } | undefined;
+    return !!e && (e.status === 404 || e.status === 403);
+  });
+
+  protected back(): void {
+    void this.router.navigateByUrl('/beneficiaries');
+  }
+}

@@ -4770,3 +4770,81 @@ placed in the template (the build's NG8113 warning) — the click did nothing. T
 ### Deferred to local
 
 - Nothing new.
+
+## D5 — design v2: Beneficiaries (profile) and Suppliers (side panel)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D5. Branch `design-v2` @ D4 `1d40530`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Beneficiaries `/beneficiaries` | Unchanged list and tabs (needs, distributions, …); a row now opens «ملف المستفيد»; `?open=<id>` (and the old `/beneficiaries/list?open=`) keeps opening the drawer |
+| Beneficiary `/beneficiaries/:id` | `features/beneficiaries/profile/`: breadcrumb, initials, name, status, case type · social status · number · registration date, then today's beneficiary drawer inline (`amsDrawerPage`) — البيانات (edit, activate), الاحتياجات (add, pause / resume / complete / cancel with a reason), ما صُرف له, and «الكفالات» (Finance's card, only with `Finance.Sponsorships.View`, fund-scoped). Guarded like the list (`Inventory.Beneficiaries.View`); only a GUID matches (`idMatcher`, shared with `/employees/:id`), so `/beneficiaries/needs` and the other old words still reach their tabs. A beneficiary the API refuses reads «غير موجود أو خارج نطاقك». The drawer gained «فتح كصفحة» |
+| Suppliers `/suppliers` | The side panel (the supplier drawer) keeps البيانات, أصناف الكتالوج, the preferred-supplier marks, «الكفالات» and the sponsor settings, and gains **«الاستلامات»** (with `Inventory.Receipts.View`): the supplier's latest receipts from `GET /api/inventory/receipts?supplierId=` (the list's own read, warehouse-scoped), each opening its InvDoc page, and «إذن استلام جديد» (with `Inventory.Receipts.Create`) → `/inventory/documents?tab=receipts&new=1&supplier=<id>` — the receipt form opens with the supplier preset, then `new` / `supplier` are dropped (`openOnNewParam` `extraKeys`). «حسب الصنف» stays the catalogue tab (its stacked guard unchanged) |
+
+### Proof — e2e/cloud/d5.mjs (37 steps, **0 failures**)
+
+1. InventoryManager: the beneficiaries row opens «ملف المستفيد» (name, «نشط», case type · status · date), tabs البيانات |
+   الاحتياجات | ما صُرف له inline; Arabic only.
+2. A need on the profile: created → paused → resumed → completed (Active 204→Paused 204→Active 204→Completed = the API);
+   a second need cancelled with its reason (204 → Cancelled).
+3. `/beneficiaries/list?open=` still opens the drawer; `/beneficiaries/needs` still lands on the needs tab.
+4. The sponsorship card: `SPN_000047` (the fixture beneficiary, fixture donor) shows in «الكفالات» for **Admin** — the
+   Accountant and the FinanceManager hold `Finance.Sponsorships.View` but not `Inventory.Beneficiaries.View`, so the page
+   is not theirs (logged, skipped); the InventoryManager (no Finance permission) has no «الكفالات» tab.
+5. Storekeeper: the vendor's panel «الاستلامات» lists `RCV_000206`, which opens its InvDoc page; «إذن استلام جديد» opens
+   the receipt form with «KPROOF-مورد …» preset; `RCV_000207` saved from there (201, supplier = the vendor).
+6. Axe 0 serious and sweep 390/768/1440 on the profile, the beneficiaries list, the supplier panel, the suppliers list;
+   screenshots `e2e/cloud/out/d5-*-1440.png` next to Beneficiaries / Beneficiary / Suppliers.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 527 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 568 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+`d4` failed once in this run («categories and units shown»): the proof read the tab panel's text right after
+`networkidle`, before the lazily loaded «التصنيفات والوحدات» screen had rendered (the text was empty, not wrong). The
+proof now waits for that content; re-run alone 50 / 0 (the row above). A step fails on any 403 or visible GUID, so
+0 failures = 0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 169 tests.
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **The sponsorship card is proven as Admin**, not the Accountant the plan row names: the card lives on the beneficiary
+  page, which (like the list it comes from) needs `Inventory.Beneficiaries.View`, and no seeded finance role holds it.
+  Granting it to the Accountant would change a role's permissions for a proof; the gate itself (`Finance.Sponsorships.View`)
+  is proven both ways (Admin sees it, the InventoryManager has no tab).
+- **Recent receipts in the panel use the receipts list read** with `supplierId` (no new API), so the Storekeeper sees
+  only the receipts of its warehouses — the list's own scope.
+- **«إذن استلام جديد» reuses the receipts list's form** through `?new=1&supplier=` (D4's pattern), not a second form.
+- **Detail pages match GUIDs only**, so every old `/<module>/<word>` URL keeps its redirect.
+
+### Deferred to local
+
+- Nothing new.

@@ -221,9 +221,12 @@ try {
   await proof.step(im, 'products');
   await shoot(im, 'd4-products', { table: true });
   await im.page.locator('.hub [role="tab"][data-tab-id="categories-units"]').click();
-  await im.page.waitForLoadState('networkidle');
-  const cu = await im.page.locator('.hub__panel').innerText();
-  proof.check('InventoryManager: categories and units shown', cu.includes('التصنيفات') && cu.includes('الوحدات'), '');
+  // the tab's screen is lazy-loaded: wait for its content, not just the network
+  const shown = await im.page.waitForFunction(() => {
+    const t = document.querySelector('.hub__panel')?.textContent ?? '';
+    return t.includes('التصنيفات') && t.includes('الوحدات');
+  }, null, { timeout: 10000 }).then(() => true, () => false);
+  proof.check('InventoryManager: categories and units shown', shown, '');
   await proof.step(im, 'categories + units');
 
   await visit(s.page, '/inventory/documents?tab=receipts');

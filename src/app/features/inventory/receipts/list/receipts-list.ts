@@ -1,4 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { todayCairo } from '@core/date/date';
@@ -133,7 +134,17 @@ export class ReceiptsListPage {
 
   constructor() {
     // D4 («مستند جديد»): `?new=1` opens the create form once its pickers are loaded.
-    openOnNewParam(this.permissions.has(InventoryPermissions.Receipts.Create), () => this.warehouseOptions().length > 0 && this.supplierOptions().length > 0, () => this.openCreateForm());
+    // D5: `&supplier=<id>` (the supplier panel's «إذن استلام جديد») presets the supplier.
+    const presetSupplier = inject(ActivatedRoute).snapshot.queryParamMap.get('supplier');
+    openOnNewParam(
+      this.permissions.has(InventoryPermissions.Receipts.Create),
+      () => this.warehouseOptions().length > 0 && this.supplierOptions().length > 0,
+      () => {
+        this.openCreateForm();
+        if (presetSupplier && this.supplierOptions().some((o) => o.value === presetSupplier)) this.updateCreateField('supplierId', presetSupplier);
+      },
+      ['supplier'],
+    );
   }
 
   protected openCreateForm(): void {

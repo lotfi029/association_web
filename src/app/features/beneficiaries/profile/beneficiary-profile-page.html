@@ -1,0 +1,27 @@
+<nav class="crumbs" aria-label="مسار التنقل">
+  <a routerLink="/beneficiaries">المستفيدون</a>
+  <ams-icon name="chevronL" [size]="14" />
+</nav>
+
+@if (notFound()) {
+  <div class="profile-missing" role="status">غير موجود أو خارج نطاقك.</div>
+} @else {
+  @if (beneficiary(); as b) {
+    <header class="profile-head" data-testid="beneficiary-profile">
+      <span class="profile-head__avatar" aria-hidden="true">{{ initials() }}</span>
+      <div class="profile-head__text">
+        <div class="profile-head__title">
+          <h1>{{ b.fullNameAr }}</h1>
+          <ams-pill [variant]="b.isActive ? 'success' : 'archived'">{{ b.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+        </div>
+        <p>
+          {{ meta() }} · <span class="num" dir="ltr">{{ b.beneficiaryNumber }}</span>
+        </p>
+      </div>
+    </header>
+  }
+
+  <div amsDrawerPage>
+    <app-beneficiary-drawer [beneficiaryId]="id()" [beneficiary]="beneficiary()" (closed)="back()" (saved)="detail.reload()" />
+  </div>
+}

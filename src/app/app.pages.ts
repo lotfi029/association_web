@@ -1,5 +1,5 @@
 import { inject, Type } from '@angular/core';
-import { Route, Router } from '@angular/router';
+import { Route, Router, UrlMatcher } from '@angular/router';
 import { permissionGuard } from '@core/permissions/permission.guard';
 import type { Permission } from '@core/permissions/permissions';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
@@ -208,6 +208,17 @@ export function missingLoaders(): string[] {
   return missing;
 }
 
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `<prefix>/<guid>` only — so an old `<prefix>/<word>` URL never lands on a detail page (the redirects own those). */
+function idMatcher(prefix: string): UrlMatcher {
+  const parts = prefix.split('/');
+  return (segments) =>
+    segments.length === parts.length + 1 && parts.every((p, i) => segments[i].path === p) && GUID.test(segments[parts.length].path)
+      ? { consumed: segments, posParams: { id: segments[parts.length] } }
+      : null;
+}
+
 /** D4: a DA-1 document kind → its list tab. */
 const NEW_DOC_TAB: Readonly<Record<string, string>> = {
   receipt: 'receipts',
@@ -233,10 +244,16 @@ const DOC_VIEW = [
 export function detailRoutes(): Route[] {
   return [
     {
-      path: 'employees/:id',
+      matcher: idMatcher('employees'),
       canMatch: [permissionGuard('HR.Employees.View')],
       loadComponent: () => import('@features/employees/profile/employee-profile-page').then((m) => m.EmployeeProfilePage),
       data: { overrides: LOADERS['emps']['permissions'] },
+    },
+    // D5 (Beneficiary): the profile, guarded like the beneficiaries list.
+    {
+      matcher: idMatcher('beneficiaries'),
+      canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
+      loadComponent: () => import('@features/beneficiaries/profile/beneficiary-profile-page').then((m) => m.BeneficiaryProfilePage),
     },
     // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
     {

@@ -7,9 +7,16 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 import { AmsExpiry } from '@ui/expiry/expiry';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
-import { AmsIcon } from '@ui/icon/icon';
+import { AmsIcon, ICON_PATHS, IconName } from '@ui/icon/icon';
+import { DsTokens } from './ds-tokens';
 import { AmsLinesEditor, LinesEditorColumn, LinesEditorRow } from '@ui/lines-editor/lines-editor';
 import { AmsMetric } from '@ui/metric/metric';
+import { AmsMeter } from '@ui/meter/meter';
+import { AmsPageHeader } from '@ui/page-header/page-header';
+import { AmsStatCard } from '@ui/stat-card/stat-card';
+import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
+import { AmsTabs, TabItem } from '@ui/tabs/tabs';
+import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPermissionMatrix, PermissionMatrixEntry, PermissionMatrixRow } from '@ui/permission-matrix/permission-matrix';
 import { AmsPill } from '@ui/pill/pill';
@@ -26,13 +33,14 @@ interface PagedTableDemoRow {
 }
 
 /**
- * G2's proof page — every ui/ component rendered, with a theme toggle so both light and dark can
- * be checked without leaving the page. Not routed behind a permission guard: it's a developer
+ * D0 (design v2): the DesignSystem artboard rebuilt from the live tokens and components, followed by every ui/ component
+ * demo (G2/M0). Light only (D-6). Not routed behind a permission guard: it's a developer
  * tool, not part of the HR product surface.
  */
 @Component({
   selector: 'app-design-system-page',
   imports: [
+    DsTokens,
     AmsButton,
     AmsCard,
     AmsEmpty,
@@ -43,6 +51,12 @@ interface PagedTableDemoRow {
     AmsIcon,
     AmsLinesEditor,
     AmsMetric,
+    AmsMeter,
+    AmsPageHeader,
+    AmsStatCard,
+    AmsStepper,
+    AmsTabs,
+    AmsAttentionList,
     AmsPagedTable,
     AmsPermissionMatrix,
     AmsPill,
@@ -50,49 +64,101 @@ interface PagedTableDemoRow {
     AmsStatusFlow,
     AmsUseBy,
   ],
+  styleUrl: './design-system-page.scss',
   template: `
-    <div style="padding: var(--s6); display: flex; flex-direction: column; gap: var(--s6)">
-      <div style="display:flex; align-items:center; gap: var(--s3)">
-        <h1 style="font-size:26px">نظام التصميم</h1>
-        <ams-button variant="ghost" size="sm" (click)="toggleTheme()">
-          {{ theme() === 'dark' ? 'فاتح' : 'داكن' }}
-        </ams-button>
+    <div class="ds">
+      <header class="ds__head">
+        <span class="ds__logo" aria-hidden="true"><ams-icon name="heart" [size]="40" /></span>
+        <div class="ds__intro">
+          <h1>نظام التصميم — هوية الجمعية</h1>
+          <p>الرموز والمكوّنات المستخدمة في كل شاشات نظام جمعية الأمل، من <code dir="ltr">_tokens.scss</code> — لا لون داخل المكوّنات إلا عبر هذه الرموز.</p>
+        </div>
+        <div class="ds__facts">
+          <span>الخط: <span dir="ltr">Tajawal</span> · الأرقام: <span dir="ltr">Inter</span></span>
+          <span>الشبكة: 8 بكسل · من اليمين لليسار</span>
+        </div>
+      </header>
+
+      <div class="ds__grid">
+        <app-ds-tokens />
+
+        <section class="panel">
+          <h2>الأزرار</h2>
+          <div class="ds__row">
+            <ams-button variant="primary"><ams-icon name="plus" [size]="16" />إضافة موظف</ams-button>
+            <ams-button variant="secondary"><ams-icon name="download" [size]="16" />تصدير</ams-button>
+            <ams-button variant="ghost">إلغاء</ams-button>
+            <ams-button variant="danger">رفض</ams-button>
+          </div>
+          <div class="ds__row">
+            <ams-button variant="primary" size="sm">اعتماد</ams-button>
+            <ams-button variant="secondary" size="sm">فتح</ams-button>
+            <ams-button variant="ghost" [icon]="true" aria-label="بحث"><ams-icon name="search" [size]="18" /></ams-button>
+            <ams-button variant="primary" [disabled]="true">معطّل</ams-button>
+          </div>
+          <p class="ds__note">زر أساسي واحد في الشاشة، في طرف رأس الصفحة.</p>
+        </section>
+
+        <section class="panel">
+          <h2>الحقول والاختيار</h2>
+          <div class="ds__fields">
+            <ams-field label="الاسم بالعربية" placeholder="اكتب الاسم الكامل" hint="كما في بطاقة الرقم القومي" />
+            <ams-field label="القسم" kind="select" [options]="selectDemoOptions" [value]="selectDemoValue()" (valueChange)="selectDemoValue.set($any($event) ?? '')" />
+          </div>
+          <div class="ds__seg" role="radiogroup" aria-label="الفترة">
+            @for (opt of segOptions; track opt.id) {
+              <button type="button" role="radio" [attr.aria-checked]="seg() === opt.id" (click)="seg.set(opt.id)">{{ opt.label }}</button>
+            }
+          </div>
+        </section>
+
+        <section class="panel panel--wide">
+          <h2>التبويبات والمؤشرات</h2>
+          <ams-tabs label="مثال" [tabs]="tabsDemo" [(active)]="tabDemo" />
+          <div class="ds__kpis">
+            <ams-stat-card label="طلبات قيد المراجعة" value="4" caption="تحتاج قرارك" tone="warning" icon="clock" />
+            <ams-stat-card label="رصيد الصندوق" value="12,450.00" unit="ج.م" caption="بعد آخر اعتماد" tone="success" icon="wallet" />
+            <ams-metric label="إجمالي الموظفين" value="128" detail="120 نشط" />
+            <div class="ds__meter"><ams-meter [used]="7" [total]="21" unit="يوم" /></div>
+          </div>
+        </section>
+
+        <section class="panel panel--wide">
+          <h2>قائمة «بحاجة إلى إجراء»</h2>
+          <ams-attention-list [items]="attentionDemo" (acted)="lastAction.set($event.action + ' · ' + $event.item.title)" />
+          @if (lastAction()) {
+            <p class="ds__note">آخر إجراء: {{ lastAction() }}</p>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>المراحل</h2>
+          <ams-stepper label="مراحل الخطة" [steps]="stepsDemo" />
+        </section>
+
+        <section class="panel">
+          <h2>التنبيهات</h2>
+          <div class="ds__alert ds__alert--info" role="note"><ams-icon name="info" [size]="18" />تُحسب الأرصدة من المستندات المؤكدة فقط.</div>
+          <div class="ds__alert ds__alert--warning" role="note"><ams-icon name="alert" [size]="18" />يوجد إذن استلام مسودة مرتبط بأمر الشراء.</div>
+          <div class="ds__alert ds__alert--danger" role="alert"><ams-icon name="circleX" [size]="18" />تعذّر الحفظ، أعد المحاولة.</div>
+        </section>
+
+        <section class="panel panel--wide">
+          <ams-page-header heading="رأس الصفحة" subheading="العنوان والوصف والإجراءات — الزر الأساسي في الطرف.">
+            <ams-button variant="secondary"><ams-icon name="download" [size]="16" />تصدير</ams-button>
+            <ams-button variant="primary"><ams-icon name="plus" [size]="16" />إضافة</ams-button>
+          </ams-page-header>
+        </section>
       </div>
 
-      <ams-card heading="الأزرار">
-        <div style="display:flex; gap: var(--s3); flex-wrap: wrap">
-          <ams-button variant="primary">أساسي</ams-button>
-          <ams-button variant="secondary">ثانوي</ams-button>
-          <ams-button variant="ghost">شبح</ams-button>
-          <ams-button variant="danger">خطر</ams-button>
-          <ams-button variant="primary" size="sm">صغير</ams-button>
-          <ams-button variant="secondary" [icon]="true"><ams-icon name="plus" /></ams-button>
-        </div>
-      </ams-card>
-
       <ams-card heading="الشارات">
-        <div style="display:flex; gap: var(--s3); flex-wrap: wrap">
+        <div class="ds__row">
           <ams-pill variant="success">نشط</ams-pill>
-          <ams-pill variant="accent">معلّق</ams-pill>
-          <ams-pill variant="warning">تحذير</ams-pill>
+          <ams-pill variant="accent">مُرسل للمخزن</ams-pill>
+          <ams-pill variant="warning">قيد المراجعة</ams-pill>
           <ams-pill variant="danger">مرفوض</ams-pill>
-          <ams-pill variant="info">معلومة</ams-pill>
+          <ams-pill variant="info">إذن بالساعات</ams-pill>
           <ams-pill variant="archived">مؤرشف</ams-pill>
-        </div>
-      </ams-card>
-
-      <ams-card heading="المقاييس">
-        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap: var(--s4)">
-          <ams-metric label="إجمالي الموظفين" value="128" detail="120 نشط" />
-          <ams-metric label="طلبات قيد المراجعة" value="4" detail="تحتاج قرارك" trend="warn" />
-        </div>
-      </ams-card>
-
-      <ams-card heading="الحقول">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap: var(--s4); max-width: 600px">
-          <ams-field label="الاسم بالعربية" placeholder="محمد أحمد" />
-          <ams-field label="تاريخ التعيين" kind="date" />
-          <ams-field label="القسم" kind="select" [options]="selectDemoOptions" [value]="selectDemoValue()" (valueChange)="selectDemoValue.set($any($event) ?? '')" />
         </div>
       </ams-card>
 
@@ -115,7 +181,7 @@ interface PagedTableDemoRow {
       <ams-card heading="الأيقونات">
         <div style="display:flex; gap: var(--s4); flex-wrap: wrap">
           @for (icon of icons; track icon) {
-            <ams-icon [name]="icon" [size]="24" />
+            <span class="ds__icon" [title]="icon"><ams-icon [name]="icon" [size]="24" /></span>
           }
         </div>
       </ams-card>
@@ -232,7 +298,41 @@ interface PagedTableDemoRow {
   `,
 })
 export class DesignSystemPage {
-  protected readonly theme = signal<'light' | 'dark'>('light');
+  protected readonly segOptions = [
+    { id: 'd', label: 'يومي' },
+    { id: 'w', label: 'أسبوعي' },
+    { id: 'm', label: 'شهري' },
+  ] as const;
+  protected readonly seg = signal('d');
+  protected readonly tabsDemo: readonly TabItem[] = [
+    { id: 'review', label: 'قيد المراجعة', count: 4 },
+    { id: 'all', label: 'كل الطلبات', count: 11 },
+    { id: 'archive', label: 'الأرشيف' },
+  ];
+  protected readonly tabDemo = signal('review');
+  protected readonly attentionDemo: readonly AttentionItem[] = [
+    {
+      id: 'a1',
+      icon: 'calendar',
+      title: 'طلب إجازة اعتيادية',
+      meta: 'ثلاثة أيام · من قسم الإدارة',
+      tag: 'قيد المراجعة',
+      tagTone: 'warning',
+      actions: [
+        { id: 'reject', label: 'رفض', variant: 'danger' },
+        { id: 'approve', label: 'اعتماد', variant: 'primary' },
+      ],
+    },
+    { id: 'a2', icon: 'package', title: 'إذن استلام مسودة', meta: 'بانتظار التأكيد', tag: 'مسودة', tagTone: 'neutral', link: '/design-system' },
+  ];
+  protected readonly lastAction = signal('');
+  protected readonly stepsDemo: readonly StepperStep[] = [
+    { label: 'إعداد', state: 'done' },
+    { label: 'إصدار', state: 'done' },
+    { label: 'الطلب', state: 'current' },
+    { label: 'الإنتاج', state: 'todo' },
+    { label: 'الإغلاق', state: 'todo' },
+  ];
 
   protected readonly selectDemoOptions: readonly FieldOption[] = [
     { value: '', label: 'بدون قسم' },
@@ -258,32 +358,7 @@ export class DesignSystemPage {
       { state: 'inherited', grantLocked: true, lockedReason: 'لا تملك هذه الصلاحية بنفسك.' },
     ],
   ]);
-  protected readonly icons = [
-    'dashboard',
-    'users',
-    'building',
-    'calendar',
-    'shield',
-    'list',
-    'settings',
-    'search',
-    'plus',
-    'download',
-    'x',
-    'chevronL',
-    'sliders',
-    'menu',
-    'trending',
-    'file',
-    'key',
-    'clock',
-  ] as const;
-
-  protected toggleTheme(): void {
-    const next = this.theme() === 'dark' ? 'light' : 'dark';
-    this.theme.set(next);
-    document.documentElement.setAttribute('data-theme', next);
-  }
+  protected readonly icons = Object.keys(ICON_PATHS) as IconName[];
 
   // ─── M0 demo state — ams-paged-table ────────────────────────────────────────────────────────
 

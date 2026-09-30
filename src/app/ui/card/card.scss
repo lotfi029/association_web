@@ -1,23 +1,27 @@
+// Design v2: white card, 1px --border-card, radius 16, the two-layer soft shadow; title 18/700 in --heading.
 .ams-card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
 
   &__head {
     display: flex;
     align-items: center;
     gap: var(--s3);
-    padding: var(--s5) var(--s5) var(--s4);
+    padding: 20px var(--s5) var(--s4);
 
     h2 {
-      font-size: 18px;
-      font-weight: 600;
+      font-size: var(--fs-card);
+      font-weight: 700;
       letter-spacing: -0.015em;
+      color: var(--heading);
     }
   }
 
   &__sub {
-    font-size: 13px;
+    display: block;
+    font-size: var(--fs-sm);
     color: var(--text-2);
   }
 

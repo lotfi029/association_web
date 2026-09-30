@@ -1,27 +1,30 @@
+// Design v2 KPI card: radius 16, padding 20/24, label 13/500, value Inter 28/700.
 .ams-metric {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   border-radius: var(--r-card);
-  padding: var(--s5);
+  box-shadow: var(--shadow-card);
+  padding: 20px var(--s5);
 
   &__label {
-    font-size: 13px;
+    font-size: var(--fs-sm);
     color: var(--text-2);
     font-weight: 500;
   }
 
   &__value {
-    font-size: 28px;
-    font-weight: 600;
+    font-size: var(--fs-kpi);
+    font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.2;
     margin-top: var(--s2);
+    color: var(--text);
   }
 
   &__detail {
     margin-top: var(--s1);
-    font-size: 13px;
-    color: var(--text-3);
+    font-size: var(--fs-sm);
+    color: var(--text-2);
     display: flex;
     align-items: center;
     gap: 5px;

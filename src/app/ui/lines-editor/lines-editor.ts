@@ -65,6 +65,7 @@ export interface LinesEditorRow {
                   <input
                     type="number"
                     class="ams-lines-editor__qty"
+                    aria-label="الكمية"
                     [step]="row.allowsFractions ? 0.01 : 1"
                     min="0"
                     [value]="row.quantity ?? ''"

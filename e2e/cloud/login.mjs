@@ -9,6 +9,7 @@
 // - Every `/api/` response of a session is recorded ({ method, path, status }) so a proof can
 //   assert "no 403"; `visibleGuids(page)` is the no-GUID check of the page's visible text.
 
+import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -217,6 +218,19 @@ export async function responsiveSweep(page, name, { table, drawer } = {}) {
 }
 
 /**
+ * D0 (design v2) accessibility gate: axe-core over the current page (WCAG 2.0/2.1 A + AA rules), returning the
+ * violations whose impact is `serious` or `critical` as { id, impact, help, nodes: [target…] }. The gate is 0.
+ */
+export async function axeCheck(page, { exclude = [] } = {}) {
+  let builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
+  for (const sel of exclude) builder = builder.exclude(sel);
+  const { violations } = await builder.analyze();
+  return violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 5).map((n) => n.target.join(' ')) }));
+}
+
+/**
  * One proof run: `step()` records role, action, URL, the /api/ statuses since the previous step and the
  * visible-GUID check; `finish()` prints the table and writes results/<name>.json (git-ignored, no secrets).
  */
@@ -261,6 +275,13 @@ export class Proof {
     this.rows.push({ check: label, ok, detail });
     if (!ok) this.fail(`${label}: ${detail}`);
     else log(`ok   ${label}${detail ? ` — ${detail}` : ''}`);
+  }
+
+  /** Runs `axeCheck` on the session's current page and records a failure per serious/critical rule (D0 gate: 0). */
+  async axe(session, name, opts) {
+    const issues = await axeCheck(session.page, opts);
+    this.check(`axe ${name} (${session.role ?? '-'})`, issues.length === 0, issues.length ? issues.map((i) => `${i.id} [${i.nodes.join(' | ')}]`).join('; ') : '0 serious');
+    return issues;
   }
 
   /** Runs `responsiveSweep` and records every width that fails (N5). */

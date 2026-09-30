@@ -33,19 +33,19 @@
     >
       <div amsTableToolbar class="employees-filters">
         <ams-field placeholder="بحث بالاسم أو الرقم الوظيفي…" [value]="searchText()" (valueChange)="onSearchChange($event)" />
-        <select class="filter-select" [value]="departmentFilter()" (change)="onDepartmentChange($any($event.target).value)">
+        <select class="filter-select" [value]="departmentFilter()" (change)="onDepartmentChange($any($event.target).value)" aria-label="كل الأقسام">
           <option value="">كل الأقسام</option>
           @for (dept of departments.value() ?? []; track dept.id) {
             <option [value]="dept.id">{{ dept.nameAr }}</option>
           }
         </select>
-        <select class="filter-select" [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)">
+        <select class="filter-select" [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)" aria-label="كل الحالات">
           <option value="">كل الحالات</option>
           @for (status of employmentStatuses; track status) {
             <option [value]="status">{{ statusLabelsMap[status] }}</option>
           }
         </select>
-        <select class="filter-select" [value]="accessFilter()" (change)="onAccessChange($any($event.target).value)">
+        <select class="filter-select" [value]="accessFilter()" (change)="onAccessChange($any($event.target).value)" aria-label="كل حالات الدخول">
           <option value="">كل حالات الدخول</option>
           <option value="true">لديه صلاحية دخول</option>
           <option value="false">بلا صلاحية دخول</option>

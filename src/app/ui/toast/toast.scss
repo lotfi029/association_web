@@ -1,8 +1,9 @@
+// Design v2 toast: dark (--text) surface, 12/20 padding, radius 10, the modal shadow.
 .ams-toast-stack {
   position: fixed;
   inset-block-end: var(--s5);
   inset-inline-start: 50%;
-  transform: translateX(50%); // RTL: inset-inline-start puts the start (right) edge at 50%; +50% pulls it back to center, matching the prototype verbatim
+  transform: translateX(50%); // RTL: inset-inline-start puts the start (right) edge at 50%; +50% pulls it back to center
   z-index: 80;
   display: flex;
   flex-direction: column;
@@ -12,22 +13,38 @@
 
 .ams-toast {
   background: var(--text);
-  color: var(--bg);
-  padding: var(--s3) var(--s5);
+  color: var(--surface);
+  padding: var(--s3) 20px;
   border-radius: var(--r-btn);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 500;
   box-shadow: var(--shadow-modal);
   border: 0;
   text-align: start;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+
+  &::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: var(--r-pill);
+    background: var(--accent-bd);
+    flex: none;
+  }
+
+  &--success::before {
+    background: var(--toast-ok);
+  }
 
   &--danger {
-    background: var(--danger);
-    color: #fff;
-  }
-  &--success {
-    background: var(--success);
-    color: #fff;
+    background: var(--danger-solid);
+    color: var(--on-accent);
+
+    &::before {
+      background: var(--on-accent);
+    }
   }
 }

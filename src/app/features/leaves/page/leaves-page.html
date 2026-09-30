@@ -28,14 +28,14 @@
 
   <ams-card heading="طلبات الإجازة">
     <div class="filters">
-      <select class="filter-select" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+      <select class="filter-select" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)" aria-label="كل الحالات">
         <option value="">كل الحالات</option>
         <option value="Pending">قيد المراجعة</option>
         <option value="Approved">معتمد</option>
         <option value="Rejected">مرفوض</option>
         <option value="Cancelled">ملغى</option>
       </select>
-      <select class="filter-select" [value]="kindFilter()" (change)="kindFilter.set($any($event.target).value)">
+      <select class="filter-select" [value]="kindFilter()" (change)="kindFilter.set($any($event.target).value)" aria-label="كل الأنواع">
         <option value="">كل الأنواع</option>
         <option value="AnnualVacation">إجازة سنوية</option>
         <option value="UnpaidVacation">إجازة بدون أجر</option>

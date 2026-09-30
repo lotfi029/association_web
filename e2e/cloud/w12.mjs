@@ -11,7 +11,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // Stored data, not interface text: the API finance proofs' bank name «KPROOF Bank»; the seeded admin's note «test login»;
 // the API cloud seed's product description «CLOUD-0A test product»; the reason text W2's first proof runs gave their
 // adjustments («KPROOF W2 association stock» — Arabic since W12; confirmed documents are not edited, BR-007).
-const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock'];
+// D0: 'suite' — the API's KPROOF fixture writes the warehouse note «KPROOF suite» (stored data, not UI text).
+const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock', 'suite'];
 // One URL per role that its permissions don't reach (the guard sends it to /not-authorized).
 const FORBIDDEN = {
   Admin: null,

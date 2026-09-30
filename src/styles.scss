@@ -18,7 +18,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-text);
   font-size: 14px;
   font-weight: 400;
   line-height: 1.55;
@@ -29,7 +29,7 @@ body {
 
 // Western digits, tabular alignment for numeric columns/metrics (G2's font rule).
 .num {
-  font-family: 'Inter', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }
 
@@ -37,8 +37,21 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.015em;
+}
+
+::placeholder {
+  color: var(--text-3);
+}
+
+a {
+  color: var(--accent);
+}
+
+// v2: Latin (codes, units, money) inside dir="ltr" reads in Inter.
+[dir='ltr'] {
+  font-family: var(--font-num);
 }
 
 button {
@@ -73,8 +86,8 @@ svg {
   flex-wrap: wrap;
 
   h1 {
-    font-size: 26px;
-    font-weight: 600;
+    font-size: var(--fs-page);
+    font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.25;
 
@@ -86,7 +99,7 @@ svg {
   p {
     margin: var(--s2) 0 0;
     color: var(--text-2);
-    font-size: 15px;
+    font-size: var(--fs-desc);
     max-width: 68ch;
     line-height: 1.6;
   }
@@ -150,4 +163,35 @@ svg {
   display: flex;
   gap: var(--s2);
   justify-content: flex-end;
+}
+
+// D0 (design v2): the artboards' plain card — white, --border-card, radius 16, the soft shadow, 24px padding — used by
+// the hub and module pages for a section that isn't an <ams-card> (grids of panels, side columns).
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  padding: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+
+  > h2 {
+    font-size: var(--fs-card);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--heading);
+  }
+
+  &--wide {
+    grid-column: 1 / -1;
+  }
+
+  &--flush {
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+  }
 }

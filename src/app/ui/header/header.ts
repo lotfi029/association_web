@@ -3,7 +3,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
 
 /**
- * Ported from the prototype's .header/.crumbs — collapse toggle, breadcrumb, theme switch.
+ * Ported from the prototype's .header/.crumbs — collapse toggle, breadcrumb (D0, D-6: the theme switch is gone — v2 is light only).
  *
  * M0: `moduleLabel` replaces the hardcoded "الموارد البشرية" — the breadcrumb's first segment is
  * now whichever module is active (Inventory/Suppliers/Beneficiaries/Kitchen too, not just HR).
@@ -25,7 +25,6 @@ import { AmsIcon } from '@ui/icon/icon';
       </div>
       <div class="ams-header__right">
         <ng-content select="[amsHeaderScope]" />
-        <ams-button size="sm" variant="ghost" (click)="themeToggled.emit()">{{ themeLabel() }}</ams-button>
         <ng-content />
       </div>
     </header>
@@ -36,7 +35,5 @@ import { AmsIcon } from '@ui/icon/icon';
 export class AmsHeader {
   readonly moduleLabel = input<string>('الموارد البشرية');
   readonly crumb = input<string>('');
-  readonly themeLabel = input<string>('المظهر');
   readonly collapseToggled = output<void>();
-  readonly themeToggled = output<void>();
 }

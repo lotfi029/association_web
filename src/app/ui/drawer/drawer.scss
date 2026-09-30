@@ -3,14 +3,14 @@
 .ams-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(17, 24, 39, 0.4);
+  background: var(--overlay);
   z-index: 60;
   display: flex;
   justify-content: flex-start;
 }
 
 .ams-drawer {
-  width: min(560px, 100vw);
+  width: min(var(--drawer-w), 100vw);
   background: var(--surface);
   height: 100dvh;
   box-shadow: var(--shadow-modal);
@@ -32,14 +32,15 @@
     flex: none;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
-    padding: var(--s4) var(--s5);
     display: flex;
     align-items: center;
     gap: var(--s3);
+    padding: 20px var(--s5);
 
     h2 {
-      font-size: 18px;
-      font-weight: 600;
+      font-size: var(--fs-card);
+      font-weight: 700;
+      color: var(--heading);
       flex: 1;
     }
   }
@@ -50,12 +51,13 @@
     color: var(--text-2);
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     border-radius: var(--r-btn);
 
     &:hover {
-      background: var(--hover);
+      background: var(--muted);
+      color: var(--text);
     }
   }
 
@@ -71,7 +73,8 @@
     button {
       border: 0;
       background: transparent;
-      padding: var(--s3) 0;
+      height: 44px;
+      padding: 0;
       font-size: 14px;
       font-weight: 500;
       color: var(--text-2);

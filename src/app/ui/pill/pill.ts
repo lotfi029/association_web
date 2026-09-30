@@ -1,8 +1,8 @@
 import { Component, input } from '@angular/core';
 
-export type PillVariant = 'success' | 'accent' | 'warning' | 'danger' | 'info' | 'archived';
+export type PillVariant = 'success' | 'accent' | 'warning' | 'danger' | 'info' | 'archived' | 'neutral';
 
-/** Ported from the prototype's .pill/.p-*  — leading 6px dot, 6 status variants. */
+/** Design v2 status pill — leading 6px dot, the six tone triples (`neutral` = `archived`). */
 @Component({
   selector: 'ams-pill',
   template: `

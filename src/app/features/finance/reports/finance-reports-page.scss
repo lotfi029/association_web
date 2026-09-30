@@ -46,7 +46,7 @@
 
     &[aria-current='true'] {
       background: var(--accent);
-      color: var(--on-accent, #fff);
+      color: var(--on-accent);
     }
 
     @include bp.bp-narrow {

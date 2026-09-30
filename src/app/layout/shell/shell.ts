@@ -16,7 +16,6 @@ import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 
 const COLLAPSE_KEY = 'ams.sidebar.collapsed';
-const THEME_KEY = 'ams.theme';
 /** W8: the `/finance` screens without a fund filter (see `showFundScope`). */
 const FUND_SCOPE_HIDDEN = ['/finance/dashboard', '/finance/funds', '/finance/categories', '/finance/settings'] as const;
 
@@ -55,9 +54,7 @@ const FUND_SCOPE_HIDDEN = ['/finance/dashboard', '/finance/funds', '/finance/cat
         <ams-header
           [moduleLabel]="activeModule().label"
           [crumb]="activeItemLabel()"
-          [themeLabel]="theme() === 'dark' ? 'فاتح' : 'داكن'"
           (collapseToggled)="toggleCollapse()"
-          (themeToggled)="toggleTheme()"
         >
           @if (showWarehouseScope()) {
             @if (scopeStore.warehouseScopeError()) {
@@ -158,7 +155,6 @@ export class Shell {
   private readonly router = inject(Router);
 
   protected readonly collapsed = signal(readBoolean(COLLAPSE_KEY));
-  protected readonly theme = signal(readTheme());
 
   protected readonly primaryRole = computed(() => {
     // KS-W1 (D8): the token carries the role's Latin name — show it in Arabic.
@@ -293,17 +289,6 @@ export class Shell {
     writeBoolean(COLLAPSE_KEY, this.collapsed());
   }
 
-  protected toggleTheme(): void {
-    const next = this.theme() === 'dark' ? 'light' : 'dark';
-    this.theme.set(next);
-    document.documentElement.setAttribute('data-theme', next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      // theme just won't persist across reloads — not fatal
-    }
-  }
-
   /** M9 F3/R4: `AuthService` lives in `core`, which the boundary rule forbids from importing
    * `ScopeStore`/`ReferenceStore` (`data`) — so the reset happens here, the one `layout` call site
    * that already reaches both, right after the server-side revoke and before the next employee
@@ -333,15 +318,3 @@ function writeBoolean(key: string, value: boolean): void {
   }
 }
 
-function readTheme(): 'light' | 'dark' {
-  try {
-    const stored = localStorage.getItem(THEME_KEY);
-    if (stored === 'light' || stored === 'dark') {
-      document.documentElement.setAttribute('data-theme', stored);
-      return stored;
-    }
-  } catch {
-    // fall through to system preference
-  }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}

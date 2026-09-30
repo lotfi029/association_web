@@ -1,0 +1,177 @@
+@use '../../../styles/breakpoints' as bp;
+
+// D0: the DesignSystem artboard's layout (56/64 padding, 32 gap, 2-column panel grid) — values via tokens only.
+.ds {
+  padding: var(--s8) 64px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  background: var(--bg);
+  min-height: 100dvh;
+
+  @include bp.bp-narrow {
+    padding: var(--s5) var(--s4);
+  }
+}
+
+.ds__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+  flex-wrap: wrap;
+}
+
+.ds__logo {
+  width: 84px;
+  height: 118px;
+  border-radius: var(--r-card);
+  background: var(--brand);
+  color: var(--gold);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ds__intro {
+  flex: 1;
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  h1 {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  p {
+    margin: 0;
+    font-size: 16px;
+    color: var(--text-strong);
+    max-width: 820px;
+  }
+}
+
+.ds__facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s1);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.ds__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5);
+
+  @include bp.bp-tablet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ds__row {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ds__note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.ds__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ds__seg {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: var(--s1);
+  padding: var(--s1);
+  background: var(--muted);
+  border-radius: var(--r-btn);
+
+  button {
+    height: 30px;
+    padding: 0 var(--s3);
+    border: 0;
+    border-radius: var(--r-btn);
+    background: transparent;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+
+    &[aria-checked='true'] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-seg);
+    }
+  }
+}
+
+.ds__kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s4);
+  align-items: stretch;
+
+  @include bp.bp-tablet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ds__meter {
+  display: flex;
+  align-items: center;
+  padding: 20px var(--s5);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.ds__alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-btn);
+  border: 1px solid;
+  font-size: var(--fs-sm);
+
+  &--info {
+    background: var(--info-bg);
+    border-color: var(--info-bd);
+    color: var(--info);
+  }
+  &--warning {
+    background: var(--warning-bg);
+    border-color: var(--warning-bd);
+    color: var(--warning);
+  }
+  &--danger {
+    background: var(--danger-bg);
+    border-color: var(--danger-bd);
+    color: var(--danger);
+  }
+}
+
+.ds__icon {
+  color: var(--text-strong);
+}

@@ -1,42 +1,88 @@
-// Design tokens, ported verbatim from design/hr-module-prototype.html (:root block).
-// Do not "improve" these values without checking the prototype first — they have already been
-// through three rounds of correction with the owner (see WEB-ANGULAR-PROMPT.md's G2).
+// Design v2 tokens — ported from design/v2/DesignSystem.dc.html (the artboard's inline styles are the spec;
+// docs/DESIGN-V2-PLAN.md D0). Components use these variables only: no hex value lives in a component.
+// Names kept from v1 keep their meaning (--bg, --surface, --accent*, the tone triples, --s1..8, --r-*), so every
+// existing stylesheet picks up the v2 look without an edit; the new names below are v2-only.
 
 :root {
-  // Spec palette, verbatim
-  --bg: #ffffff;
-  --subsurface: #f8f9fa;
+  // Surfaces and text
+  --bg: #f5f3ee; // page canvas
+  --subsurface: #f7f5f0;
   --surface: #ffffff;
-  --border: #e5e7eb;
-  --hover: #f9fafb;
-  --border-2: #d1d5db;
-  --text: #111827;
-  --text-2: #6b7280;
-  --text-3: #9ca3af;
-  --accent: #2563eb;
-  --accent-h: #1d4ed8;
-  --accent-bg: #eff6ff;
-  --accent-bd: #bfdbfe;
-  --success: #16a34a;
+  --border: #e7e3da;
+  --border-card: #ece8df;
+  --hover: #f8f6f1;
+  --border-2: #d6d1c6;
+  --muted: #f0ede6; // muted fill: segmented control, neutral pill, secondary hover
+  --text: #1c2422;
+  --text-2: #5e6966;
+  --text-strong: #45514e; // secondary dark text
+  // D-8: #9AA39F (the artboard's text-3) is 2.59:1 on white — kept as --text-4 for decoration only; every text
+  // use of --text-3 (hints, placeholders, empty states) reads #646D69: the plan's #6E7773 is 4.6:1 on white but only
+  // 4.2:1 on the #F5F3EE canvas / #F7F5F0 subsurface, #646D69 is ≥ 4.57:1 on every v2 surface (axe, D0).
+  --text-3: #646d69;
+  --text-4: #9aa39f;
+
+  // Accent and identity
+  --accent: #0e7c86;
+  --accent-h: #0b626b;
+  --accent-bg: #e6f4f3;
+  --accent-bd: #b5deda;
+  --accent-fg: #0b626b; // accent tone text (pills, tab chip, table heads)
+  --accent-tile-bd: #c9e4e1; // the attention-list icon tile's border
+  --on-accent: #ffffff;
+  --heading: #0b3f52; // card titles, hero, sidebar
+  --brand: #0b4a63; // logo only
+  --gold: #f2c14e;
+  --on-gold: #3b2b00;
+
+  // Status tones (bg · fg · border). --<tone> is the text colour.
+  --success: #15803d;
   --success-bg: #f0fdf4;
   --success-bd: #bbf7d0;
-  --warning: #d97706;
+  --warning: #b45309;
   --warning-bg: #fffbeb;
   --warning-bd: #fde68a;
-  --danger: #dc2626;
+  --danger: #b91c1c;
   --danger-bg: #fef2f2;
   --danger-bd: #fecaca;
-  --info: #0891b2;
+  --danger-solid: #dc2626;
+  --info: #0e7490;
   --info-bg: #ecfeff;
   --info-bd: #a5f3fc;
-  --archived: #6b7280;
-  --archived-bg: #f3f4f6;
-  --archived-bd: #e5e7eb;
+  --archived: #45514e; // the "neutral" tone
+  --archived-bg: #f0ede6;
+  --archived-bd: #e7e3da;
+  --toast-ok: #4ade80;
 
-  // Shadows only for floating elements — the drawer and the column popover. Everything else
-  // (cards, sidebar, table) gets a border instead. This rule is what the whole look rests on.
+  // Table
+  --th-bg: #f1f7f6;
+  --th-fg: #0b626b;
+  --th-bd: #dcebe9;
+  --row-hover: #f3f9f8;
+
+  // Shell
+  --side-bg: #0b3f52;
+  --side-fg: #eaf2f3;
+  --side-muted: #a7c3ca;
+  --side-chev: #7fa3ac;
+  --side-hover: rgba(255, 255, 255, 0.1);
+  --side-line: rgba(255, 255, 255, 0.12);
+  --side-head: rgba(0, 0, 0, 0.12);
+  --side-ring: rgba(255, 255, 255, 0.18);
+  --side-active-bg: #ffffff;
+  --topbar-h: 64px;
+  --hero-deco: rgba(255, 255, 255, 0.06);
+  --hero-tile: rgba(255, 255, 255, 0.1);
+  --hero-text: #dcebe9;
+  --on-dark: #ffffff;
+
+  // Shadows: cards float softly in v2 (two layers); the primary button carries an accent glow.
+  --shadow-card: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05);
+  --shadow-btn: 0 2px 6px rgba(14, 124, 134, 0.28);
+  --shadow-seg: 0 1px 2px rgba(17, 24, 39, 0.08);
   --shadow-pop: 0 4px 6px -1px rgba(17, 24, 39, 0.08), 0 2px 4px -2px rgba(17, 24, 39, 0.06);
   --shadow-modal: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08);
+  --overlay: rgba(17, 24, 39, 0.4);
 
   // 8px scale: 4 / 8 / 12 / 16 / 24 / 32 / 40 / 48
   --s1: 4px;
@@ -48,69 +94,57 @@
   --s7: 40px;
   --s8: 48px;
 
-  --r-input: 8px;
-  --r-btn: 8px;
-  --r-card: 12px;
-  --r-modal: 16px;
+  // Radii as the artboard renders them: inputs/buttons 10, cards 16, modals 20, pills 999.
+  --r-input: 10px;
+  --r-btn: 10px;
+  --r-card: 16px;
+  --r-modal: 20px;
   --r-pill: 999px;
+  --r-sm: 6px;
 
+  // Type
+  --font-text: 'Tajawal', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-num: 'Inter', 'Tajawal', system-ui, sans-serif;
+  --fs-page: 26px;
+  --fs-card: 18px;
+  --fs-desc: 15px;
+  --fs-body: 14px;
+  --fs-sm: 13px;
+  --fs-label: 12px;
+  --fs-kpi: 28px;
+
+  // Layout
   --sidebar: 256px;
+  --sidebar-rail: 72px;
+  --content-max: 1120px;
+  --drawer-w: 560px;
+  --modal-w: 480px;
 
   color-scheme: light;
 }
 
-// Follows prefers-color-scheme unless overridden by [data-theme="light"|"dark"] (G4's manual
-// theme switch, state kept in localStorage).
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #0f1115;
-    --subsurface: #1d2026;
-    --surface: #16181d;
-    --border: #2a2e35;
-    --hover: #1d2026;
-    --border-2: #3a4049;
-    --text: #f3f4f6;
-    --text-2: #9ca3af;
-    --text-3: #6b7280;
-    --accent: #60a5fa;
-    --accent-h: #93c5fd;
-    --accent-bg: #17233a;
-    --accent-bd: #27406b;
-    --success: #4ade80;
-    --success-bg: #12281c;
-    --success-bd: #1e4632;
-    --warning: #fbbf24;
-    --warning-bg: #2a1f0b;
-    --warning-bd: #4a3714;
-    --danger: #f87171;
-    --danger-bg: #2b1315;
-    --danger-bd: #4c2225;
-    --info: #22d3ee;
-    --info-bg: #0b2429;
-    --info-bd: #154049;
-    --archived: #9ca3af;
-    --archived-bg: #1d2026;
-    --archived-bd: #2a2e35;
-    --shadow-pop: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-    --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
-    color-scheme: dark;
-  }
-}
-
+// D-6: v2 is light only. The dark layer stays (a manual [data-theme='dark'] only — no prefers-color-scheme follow)
+// so dark can return later; the toggle is hidden and index.html pins data-theme="light".
 :root[data-theme='dark'] {
   --bg: #0f1115;
   --subsurface: #1d2026;
   --surface: #16181d;
   --border: #2a2e35;
+  --border-card: #2a2e35;
   --hover: #1d2026;
+  --muted: #1d2026;
   --border-2: #3a4049;
   --text: #f3f4f6;
   --text-2: #9ca3af;
-  --text-3: #6b7280;
-  --accent: #60a5fa;
-  --accent-h: #93c5fd;
-  --accent-bg: #17233a;
-  --accent-bd: #27406b;
+  --text-strong: #d1d5db;
+  --text-3: #9ca3af;
+  --text-4: #6b7280;
+  --accent: #2bb3bf;
+  --accent-h: #5cc8d1;
+  --accent-bg: #0f2e31;
+  --accent-bd: #1d4f54;
+  --accent-fg: #5cc8d1;
+  --heading: #e5f1f3;
   --success: #4ade80;
   --success-bg: #12281c;
   --success-bd: #1e4632;
@@ -126,6 +160,11 @@
   --archived: #9ca3af;
   --archived-bg: #1d2026;
   --archived-bd: #2a2e35;
+  --th-bg: #1d2026;
+  --th-fg: #5cc8d1;
+  --th-bd: #2a2e35;
+  --row-hover: #1d2026;
+  --shadow-card: none;
   --shadow-pop: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
   --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
   color-scheme: dark;

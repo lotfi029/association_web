@@ -19,7 +19,7 @@
 
     &--active {
       background: var(--accent);
-      color: var(--on-accent, #fff);
+      color: var(--on-accent);
       border-color: var(--accent);
     }
   }

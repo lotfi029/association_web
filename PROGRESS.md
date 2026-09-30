@@ -4263,3 +4263,98 @@ No 403, no 5xx, no visible GUID; Latin check clean on every touched page and dra
 - **Draft receipts of a PO** come from the receipts list filtered by store + supplier + Draft, then `purchaseOrderId` on
   the client (the API has no `purchaseOrderId` filter). A kitchen-only user (no `Inventory.Receipts.View`) sees the numbers
   without links — the kitchen-store receipt drawer has no `?open=`.
+
+## D0 — design v2: tokens, fonts, UI kit
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D0 (prompt `docs/DESIGN-V2-PROMPT.md`). Mode CLOUD. Branch `design-v2` from `master` @
+`2f2b0ef`. API `master` @ `3e8ae30` (has KITCHEN FIX-6, FINANCE F9, FINANCE FIX-1). N7: web PR lotfi029/association_web#3
+(FU-1) is in `master` (`ab308be`) — its fonts, `_fonts.scss` and the `angular.json` `optimization.fonts: false` were present;
+nothing to bring over.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Tokens | `src/styles/_tokens.scss` rewritten from `design/v2/DesignSystem.dc.html`: surfaces/text (`--bg #F5F3EE` canvas, `--surface`, `--subsurface`, `--hover`, `--border`, `--border-card`, `--border-2`, `--muted`, `--text`, `--text-2`, `--text-strong`, `--text-3`, `--text-4`), accent + identity (`--accent #0E7C86`, `-h`, `-bg`, `-bd`, `--accent-fg`, `--heading #0B3F52`, `--brand`, `--gold`/`--on-gold`), the six tone triples (success, warning, danger, info, accent, neutral = `archived`), table head/hover, shell (sidebar colours, topbar height), shadows (`--shadow-card` two-layer, `--shadow-btn`, `--shadow-seg`, pop, modal, `--overlay`), spacing `--s1..8`, radii 10/16/20/999, type scale, layout widths. v1 names keep their meaning, so every existing stylesheet took the v2 look without an edit |
+| No hex in components | Every literal colour left in `src/app` (7: `#fff`, `#999`, `var(--on-accent, #fff)`, the drawer/dialog scrims) → tokens. New gate `scripts/hex-gate.sh` (hex + `rgb(a)` in `src/app` styles/templates/inline styles): **0** |
+| Fonts (D-7) | Tajawal 400/500/700/800 (arabic + latin) copied verbatim from `@fontsource/tajawal@5.3.0` into `public/fonts/tajawal/` with its `OFL.txt` (nothing added to `package.json`, the FU-1 way); `_fonts.scss` regenerated (8 Tajawal + the 8 FU-1 Inter `@font-face`, package `unicode-range`); the 12 Plex files and their `@font-face` removed; body font `var(--font-text)` = Tajawal, `.num` / `[dir=ltr]` = Inter |
+| Dark theme (D-6) | Light only: the header's theme button and the shell's toggle/`localStorage` code removed, `index.html` pins `data-theme="light"`, the `prefers-color-scheme` follow dropped; a manual `[data-theme='dark']` token block stays so dark can return |
+| UI kit restyled | button (primary accent + glow, secondary outline, ghost, danger-outline; 38/32; radius 10), card (border-card + soft shadow, radius 16, title 18/700 `--heading`), pill (tone triples, `neutral` alias), status-flow, field (hint under the control, hover/focus borders), table (head 42px `--th-bg`/`--th-fg`/`--th-bd`, rows 56, outer 24 / inner 16 padding, hover `--row-hover`, Inter numbers), paged-table, drawer (560, 20/24 head, 44px tabs, `--overlay`), metric (KPI card), empty, toast (dark with a tone dot; solid danger), reason-dialog (modal 480, radius 20), entity-picker, file-drop, meter (`--muted` track) |
+| New components | `ui/tabs` (ARIA tablist, count chips, RTL arrows + Home/End, optional `aria-controls`), `ui/page-header` (title, subtitle, back link, actions), `ui/stat-card` (KPI with unit, tone caption, icon tile, optional link; `null` → «—»), `ui/attention-list` («بحاجة إلى إجراء» rows: icon tile, title + pill, meta, inline actions or «فتح»), `ui/stepper` (done/current/todo, `aria-current="step"`); `ui/icon` + 30 Lucide geometries copied from the artboards (house, package, chart-column, log-out, bell, help, chevron-down, pencil, ban, pause, play, …) |
+| `/design-system` | Rebuilt as the DesignSystem artboard (header, surfaces/text, identity, status tones, type, radii/spacing, buttons, fields + segmented, tabs + KPIs, attention list, stepper, alerts, page header) from the live tokens (`ds-tokens.ts` child keeps each stylesheet inside the 4 kB component budget), followed by every existing component demo |
+| Accessibility | axe (WCAG 2.x A/AA) added to the proof harness: `axeCheck()` / `Proof.axe()` in `e2e/cloud/login.mjs` (`@axe-core/playwright@4.13.0` in the e2e package). Fixed what it found: `ams-button` forwards `aria-label` to its `<button>` (icon buttons had no name), `ams-field` names a label-less control by `aria-label`/placeholder, the lines-editor quantity input, the HR filter `<select>`s (named by their «كل …» option), and text on `--accent-bg` now uses `--accent-fg` (4.38 → 6.25:1) in the sidebar, table selection bar, permission matrix, file drop, leave form and permissions page |
+| Global `.panel` | The artboards' plain card (white, `--border-card`, radius 16, soft shadow, 24 padding, `--wide`, `--flush`) for hub/module pages |
+
+### Proof — e2e/cloud/d0.mjs (60 steps, **0 failures**)
+
+1. `/design-system` signed out: all 22 component selectors render (17 existing + tabs, page header, stat card, attention
+   list, stepper); tabs = a tablist of 3, ArrowLeft (RTL next) → the 2nd selected and focused, End → the last; the stepper
+   marks one `aria-current="step"`; the attention list's «اعتماد» emits.
+2. Tokens live: `<html data-theme="light">`, canvas `rgb(245, 243, 238)`, `--accent #0e7c86`, primary button
+   `rgb(14, 124, 134)` / white, table head `rgb(241, 247, 246)`, body font starts with Tajawal, no «داكن/فاتح» button.
+3. Offline fonts (Google hosts aborted): Tajawal 400/500/700 + Inter 400/600/700 loaded, `document.fonts.check` true for
+   both, no Plex face, 7 Tajawal woff2 from `/fonts/tajawal/` all 200, 0 Google requests.
+4. axe: 0 serious/critical on `/design-system` and, as Admin, on `/employees`, `/leaves`, `/roles`, `/departments`.
+5. Responsive: `/design-system` and `/employees` at 390/768/1440 — `scrollWidth = innerWidth` every time, the table visible.
+6. HR regression (Admin): `/employees`, `/leaves`, `/roles`, `/departments` — 200s only, no 403, no GUID, no Latin word.
+
+Screenshot `e2e/cloud/out/d0-design-system-full.png` (1440) next to the artboard rendered from
+`design/v2/DesignSystem.dc.html` (`out/artboard-DesignSystem.png`): same panel grid, swatches, tone cards, type scale,
+buttons, fields, tabs and KPI cards; differences are the placeholder logo (see Decisions) and the extra component demos
+below the artboard's content.
+
+### Old proofs re-run (the restyle touches every page)
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| `fu1.mjs` | 23 | 0 | 0 | 0 |
+| `w12.mjs` (every nav page + a drawer per list × 9 roles, Latin sweep) | 463 | 0 | 0 | 0 |
+
+`fu1`'s offline-font check now names Tajawal (D-7 replaced Plex). The first `w12` run had 3 failures, all the stored note
+«KPROOF suite» of the API fixture's warehouses (data, not UI): `suite` joined the proof's data allow-list and the re-run is
+clean.
+
+w12 per role (still the old IA — D1 moves the nav):
+
+| Role | Landing | Pages | Drawers | Forbidden URL | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|---|---|
+| Admin | `/employees` | 60 | 16 | — | 0 | 0 | 0 |
+| HR | `/employees` | 4 | 1 | `/finance/settings → /not-authorized` | 0 | 0 | 0 |
+| InventoryManager | `/inventory/dashboard` | 26 | 7 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| Storekeeper | `/inventory/receipts` | 21 | 7 | `/inventory/settings → /not-authorized` | 0 | 0 | 0 |
+| KitchenManager | `/kitchen/dashboard` | 18 | 2 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| Cook | `/kitchen/dashboard` | 18 | 2 | `/finance/dashboard → /not-authorized` | 0 | 0 | 0 |
+| Accountant | `/finance/dashboard` | 8 | 5 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| KitchenAccountant | `/finance/dashboard` | 8 | 2 | `/inventory/receipts → /not-authorized` | 0 | 0 | 0 |
+| FinanceManager | `/finance/dashboard` | 9 | 5 | `/employees → /not-authorized` | 0 | 0 | 0 |
+
+### Gates
+
+- `ng lint` clean; `ng test` 7 files / 21 tests (new `ui/tabs/tabs.spec.ts`: roles, count chips, RTL arrows/Home/End, click).
+- `ng build --configuration production` with `HTTPS_PROXY`/`HTTP_PROXY` at a dead local port: clean, no budget warning;
+  `grep -r googleapis dist/` → 0 files.
+- Axe 0 serious; responsive 390/768/1440 no horizontal scroll; HR regression clean (above).
+- `scripts/hex-gate.sh` 0; secret gate 0 / 0.
+
+### Decisions taken
+
+- **Branch `design-v2`** as the prompt names it (not the session's generated branch), from `origin/master`. Bring-up as FU-1:
+  `AMS_API_REPO` overridden for the run (the env value fails the script's name check), the API cloned to
+  `/home/user/association_api` and symlinked as `../accosiation_api`.
+- **`--text-3` = `#646D69`, not the plan's `#6E7773`** (D-8): `#6E7773` is 4.6:1 on white but 4.16–4.24:1 on the `#F5F3EE`
+  canvas and `#F7F5F0` subsurface where hints sit — axe failed it; `#646D69` is ≥ 4.57:1 on every v2 surface. The
+  artboard's `#9AA39F` stays as `--text-4`, decoration only.
+- **Accent text on accent-bg = `--accent-fg #0B626B`** (the artboard's own accent pill/tab-chip text), never `--accent`
+  (4.38:1).
+- **Radii as rendered, not as labelled**: the DesignSystem board labels «8 · حقول وأزرار / 12 · بطاقات / 16 · نوافذ» but every
+  screen renders 10 / 16 / 20 — the rendered values are the spec.
+- **Type weights as rendered**: page and card titles render at 700 (the board's legend says 600).
+- **Logo**: the artboards' logo is a canvas blob (`/_blob/…`) not in the repo; `/design-system` shows a `--brand` tile with
+  the heart mark instead. The real logo file is deferred to local.
+- **Dark tokens**: kept only as the manual `[data-theme='dark']` block (the OS-preference follow removed with the toggle).
+- **Toast**: one dark style for every kind (the artboard's), the kind shown by the dot colour; danger keeps a solid
+  `--danger-solid` background so an error still reads as one.
+
+### Deferred to local
+
+- The association's logo file (the artboards reference a canvas blob): drop it into `public/` and swap the brand tile.

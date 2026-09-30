@@ -42,5 +42,8 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 - **R3 — Finance pickers and scope.** Employees for Finance come from `GET /api/finance/lookups/employees` (never
   `/api/employees`); fund-scoped lists pass the header fund (`data/reference/fund-scope.store.ts`), and a 404 on a
   fund-scoped item reads «غير موجود أو خارج صناديقك», never a toast or an empty drawer.
+- **An Arabic label change updates both repos.** `util/enum-labels.ts` and `ui/status-flow/status-flow.ts` (`STATUS_MAP`) have
+  twins in the API's CSV label tables (`Finance.Infrastructure/Endpoints/FinanceEnumLabels.cs`,
+  `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs`, CSV-1): change a word in one, change it in the other.
 - **Arabic only**, enforced live: `e2e/cloud/w12.mjs` sweeps every nav page and a drawer per list as every role with
   `latinWords()`; Latin is allowed only inside `dir="ltr"` (codes, units, file extensions) and in named stored data.

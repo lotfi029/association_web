@@ -43,8 +43,9 @@ const COLUMNS: readonly TableColumn[] = [
 
 /**
  * W10 (prototype v3.5 `vFSpn`) — «الكفالات»: `GET /api/finance/sponsorships?status&sponsorId&beneficiaryId&overdueOnly&page&size`
- * (`Finance.Sponsorships.View`; the API scopes the list to the caller's funds by itself — the list takes no `fundId`). The
- * metric tiles sum the page shown (the list pages; there is no totals endpoint). «كفالة جديدة» (`…Manage`) opens
+ * (`Finance.Sponsorships.View`; the API scopes the list to the caller's funds by itself — the list takes no `fundId`). FU-1:
+ * the metric tiles read the list's `totals` (the whole filter, API CSV-1); an API without them leaves the page sums, and
+ * every caption then says «في الصفحة المعروضة». «كفالة جديدة» (`…Manage`) opens
  * `SponsorshipForm`; the new Draft opens in the drawer (`?open=`).
  */
 @Component({
@@ -113,6 +114,8 @@ export class SponsorshipsPage {
   protected readonly totalCount = computed(() => safeValue(this.list)?.totalCount ?? 0);
 
   protected readonly metrics = computed(() => {
+    const totals = safeValue(this.list)?.totals;
+    if (totals) return { ...totals, pageOnly: false };
     const rows = this.rows();
     const sum = (pick: (r: SponsorshipSummary) => number) => round2(rows.reduce((a, r) => a + pick(r), 0));
     return {
@@ -122,8 +125,14 @@ export class SponsorshipsPage {
       remaining: sum((r) => r.totals.remaining),
       overdue: sum((r) => r.totals.overdue),
       overdueCount: rows.filter((r) => r.totals.overdueCount > 0).length,
+      pageOnly: true,
     };
   });
+
+  /** A tile's caption; without the list's totals it says the figure covers only the page shown. */
+  protected caption(text: string): string {
+    return this.metrics().pageOnly ? `${text} — في الصفحة المعروضة` : text;
+  }
 
   protected setStatus(value: string): void {
     this.statusFilter.set(value);

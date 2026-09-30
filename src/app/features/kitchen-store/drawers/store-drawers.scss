@@ -121,6 +121,17 @@
   color: var(--danger);
 }
 
+.draft-receipts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+
+  a {
+    color: inherit;
+    font-weight: 600;
+  }
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

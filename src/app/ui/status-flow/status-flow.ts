@@ -16,6 +16,8 @@ export interface DocStatusInfo {
  * 4–7, purchase-order statuses, season `Planned`. `ClosedShort` reads «أُغلق بالمستلم» (docs/WEB-CHAIN-PLAN.md W5,
  * which outranks the prototype's «أُغلق بما استُلم»). An unrecognized status now falls back to «—» (never the raw
  * Latin name, plan rule 5); the W12 Latin sweep would catch one.
+ * Twin (FU-1): association_api `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs` copies these labels for the R1 CSV;
+ * an Arabic label change updates both repos.
  */
 const STATUS_MAP: Record<string, DocStatusInfo> = {
   Draft: { variant: 'archived', label: 'مسودة' },

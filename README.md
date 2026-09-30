@@ -111,6 +111,10 @@ client-side with a UTF-8 BOM so Arabic text opens correctly in Excel (`core/csv/
    (`http://localhost:5280`); `Program.cs` calls `UseHttpsRedirection()` but with no HTTPS port
    configured, ASP.NET logs a warning and passes requests through untouched. Verified: `curl` against
    `http://localhost:5280/health` returns 200 without a redirect.
+4. **The app must be served at the site root; for a sub-path, change the font URLs in
+   `src/styles/_fonts.scss`.** FU-1 self-hosts the two fonts (Inter and IBM Plex Sans Arabic, SIL OFL 1.1 — `OFL.txt`
+   beside the files in `public/fonts/`) and loads them from root-relative `/fonts/…` URLs; nothing is fetched from
+   Google at build or run time (`optimization.fonts` is off in the production configuration).
 
 ## Additional resources
 

@@ -7,6 +7,8 @@
  * Values are keyed by the exact string the API sends (enums travel as names, Finance and Kitchen alike),
  * so a lookup never needs a number → name step. An unknown value falls back to `—`, never to the raw
  * Latin name (rule 5 of the plan: no Latin text outside codes, numbers, e-mails and `dir="ltr"` values).
+ * Twin (FU-1): the API's CSV label tables copy these words — association_api `Finance.Infrastructure/Endpoints/FinanceEnumLabels.cs`
+ * and `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs`; an Arabic label change updates both repos.
  */
 export const ENUM_LABELS = {
   /** `PermissionCatalogEntry.module` (Hr.Contracts/Permissions/PermissionContracts.cs). */

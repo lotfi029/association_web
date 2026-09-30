@@ -10,6 +10,10 @@
 //   assert "no 403"; `visibleGuids(page)` is the no-GUID check of the page's visible text.
 
 import AxeBuilder from '@axe-core/playwright';
+// D1 (design v2): the app's own IA table and old-URL map, read through Node's type stripping — one source for the app
+// and the proofs.
+import { IA_GROUPS, IA_HOME, pageAllowed } from '../../src/app/core/nav/ia.ts';
+import { legacyTarget, legacyUrl } from '../../src/app/core/router/legacy-map.ts';
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -138,19 +142,23 @@ export async function visit(page, path) {
 }
 
 /**
- * Every nav item the sidebar offers, module by module: clicks each `data-mod-id` button and reads the
- * `data-nav-id` links (README «Testing hooks»). Returns { modules: [ids], items: { modId: [navIds] } }.
+ * D1 (design v2): the sidebar's nav as rendered — { modules: [data-mod-id…], items: { home: ['home'], <group>: [nav ids],
+ * root: [reports, settings] } }. Every group's links stay in the DOM (a collapsed group's are `hidden`), so nothing needs
+ * clicking; `hrefs` maps each nav id to its link.
  */
 export async function collectNav(page) {
-  const modules = await page.$$eval('[data-mod-id]', (els) => els.map((e) => e.getAttribute('data-mod-id')));
-  const items = {};
-  for (const mod of modules) {
-    await page.click(`[data-mod-id="${mod}"]`);
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(200);
-    items[mod] = await page.$$eval('[data-nav-id]', (els) => els.map((e) => e.getAttribute('data-nav-id')));
-  }
-  return { modules, items };
+  return page.evaluate(() => {
+    const modules = [...document.querySelectorAll('[data-mod-id]')].map((e) => e.getAttribute('data-mod-id'));
+    const items = {};
+    const hrefs = {};
+    for (const a of document.querySelectorAll('[data-nav-id]')) {
+      const id = a.getAttribute('data-nav-id');
+      const group = a.closest('[data-group-id]')?.getAttribute('data-group-id') ?? (id === 'home' ? 'home' : 'root');
+      (items[group] ??= []).push(id);
+      hrefs[id] = a.getAttribute('href');
+    }
+    return { modules, items, hrefs };
+  });
 }
 
 /** The signed-in user's permissions and roles, decoded in memory from the page's own token (never written anywhere). */
@@ -163,7 +171,7 @@ export async function tokenClaims(page) {
   return { permissions: arr(payload.permissions), roles: arr(payload.roles ?? payload.role) };
 }
 
-/** Prototype v3.5's `MODS` (design/association-prototype.html), evaluated as the plain object literal it is. */
+/** Prototype v3.5's `MODS` (design/association-prototype.html), evaluated as the plain object literal it is (pre-v2 nav). */
 export function prototypeMods() {
   const html = readFileSync(join(HERE, '..', '..', 'design', 'association-prototype.html'), 'utf8');
   const start = html.indexOf('var MODS=[') + 'var MODS='.length;
@@ -171,15 +179,60 @@ export function prototypeMods() {
   return new Function(`return ${html.slice(start, end)};`)();
 }
 
-/** The prototype's nav for a permission set: { modId: [navIds] } of the items whose `perm` the user holds. */
-export function expectedNav(permissions, { exclude = [] } = {}) {
+/**
+ * D1: the v2 nav a permission set must see, from the app's own IA (`core/nav/ia.ts`) — the shape `collectNav` returns:
+ * { home: ['home'], <group>: [page ids whose any tab is allowed], root: [reports / settings when allowed] }.
+ */
+export function expectedNav(permissions) {
   const held = new Set(permissions);
-  const out = {};
-  for (const m of prototypeMods()) {
-    const ids = m.nav.flatMap((g) => g.items).filter((n) => !exclude.includes(n.id) && (!n.perm || held.has(n.perm))).map((n) => n.id);
-    if (ids.length) out[m.id] = ids;
+  const has = (p) => held.has(p);
+  const out = { home: [IA_HOME.id] };
+  for (const g of IA_GROUPS) {
+    const ids = g.pages.filter((p) => pageAllowed(p, has)).map((p) => p.id);
+    if (ids.length) out[g.id ?? 'root'] = ids;
   }
   return out;
+}
+
+/**
+ * D1: does `url` (path + query) stand where the old URL `expected` now lives? True when it starts with `expected`
+ * itself, or sits on `expected`'s legacy target: same path, and the tab/module/section the redirect adds.
+ */
+export function atLegacyUrl(url, expected) {
+  if (url.startsWith(expected)) return true;
+  const [path, search = ''] = expected.split('?');
+  const target = legacyTarget(path, Object.fromEntries(new URLSearchParams(search)));
+  if (!target) return false;
+  const u = new URL(url, 'http://x');
+  if (u.pathname !== target.path) return false;
+  return Object.entries(target.query).every(([k, v]) => !['tab', 's', 'm', 'r'].includes(k) || u.searchParams.get(k) === v);
+}
+
+/** D1: a `waitForURL` predicate for an old path (`/kitchen/meal-batches`, optionally requiring query keys such as
+ * `open`): matches the page it now lives on. */
+export function atLegacy(oldPath, { requireParams = [] } = {}) {
+  return (u) => atLegacyUrl(u.pathname + u.search, oldPath) && requireParams.every((k) => u.searchParams.has(k));
+}
+
+export { legacyUrl };
+
+/** D1: the badge key each pre-v2 nav item carried (nav.config.ts `badgeKey`). */
+const OLD_NAV_BADGE = {
+  leave: 'leave', rcv: 'dRcv', dsts: 'dDst', trfs: 'dTrf', adjs: 'dAdj', kreqs: 'openReq', krr: 'pendKrr', ipos: 'openPo',
+  kpos: 'openPo', kdl: 'pendDel', kpo: 'readyPo', kmb: 'expMeals', kmd: 'draftKmd', ftx: 'fRev', fappr: 'fAppr', fspn: 'fOver',
+};
+
+/**
+ * D1 (design v2): the count a pre-v2 nav item's badge showed — the per-item sidebar badges became tab chips and the
+ * topbar bell (D-3), which lists every non-zero badge the user can see; read from the bell by the old item's key.
+ * `null` = no badge (zero, or not the user's to see), as before.
+ */
+export async function navBadge(page, oldNavId) {
+  const key = OLD_NAV_BADGE[oldNavId];
+  if (!key) throw new Error(`no badge for nav item ${oldNavId}`);
+  // The bell's list stays in the DOM while closed (hidden) — read it without a click (a drawer's scrim may be up).
+  const el = page.locator(`[data-bell-key="${key}"] .tb__pop-count`);
+  return (await el.count()) ? Number(((await el.textContent()) ?? '').trim()) : null;
 }
 
 /**
@@ -257,7 +310,7 @@ export class Proof {
     const problems = [];
     if (!allow403 && forbidden.length) problems.push(`403 on ${row.forbidden.join(', ')}`);
     if (guids.length) problems.push(`visible GUIDs ${guids.join(', ')}`);
-    if (expectUrl && !url.startsWith(expectUrl)) problems.push(`url ${url}, expected ${expectUrl}`);
+    if (expectUrl && !atLegacyUrl(url, expectUrl)) problems.push(`url ${url}, expected ${expectUrl} (→ ${legacyUrl(expectUrl)})`);
     const server5xx = calls.filter((c) => c.status >= 500);
     if (server5xx.length) problems.push(`5xx on ${server5xx.map((c) => `${c.method} ${c.path}`).join(', ')}`);
     if (problems.length) this.failures.push(`${role} / ${action}: ${problems.join('; ')}`);

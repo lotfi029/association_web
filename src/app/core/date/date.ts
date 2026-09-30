@@ -19,6 +19,18 @@ export function todayCairo(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO_TZ }).format(new Date());
 }
 
+/** D1 (design v2 topbar/home): today in Egypt local time as an Arabic long date with western digits — «الأربعاء، 30
+ * سبتمبر» (`withYear` adds the year). Always from `Africa/Cairo`, never the browser's own zone. */
+export function longDateCairo(withYear = false): string {
+  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+    timeZone: CAIRO_TZ,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(withYear ? { year: 'numeric' } : {}),
+  }).format(new Date());
+}
+
 /** The first day of the current Cairo-local month, as `YYYY-MM-DD`. */
 export function monthStartCairo(): string {
   const today = todayCairo();

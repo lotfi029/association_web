@@ -44,7 +44,9 @@ try {
   await fms.page.locator('h1', { hasText: 'لوحة' }).first().waitFor({ timeout: 8000 }).catch(() => {});
   await fms.page.waitForLoadState('networkidle');
   const dash = await text(fms.page.locator('main').first());
-  proof.check('W8 FinanceManager: the dashboard shows balances per fund (General and Kitchen)', dash.includes('الصندوق العام') || dash.includes('صندوق المطبخ'), dash.slice(0, 160));
+  // D1 run: the seeded fund names differ between databases («الصندوق العام» / «صندوق الخير العام») — read them from the API.
+  const fundNames = (await lib.api('GET', '/api/finance/funds', fm)).filter((x) => x.kind === 'General' || x.kind === 'Kitchen').map((x) => x.nameAr);
+  proof.check('W8 FinanceManager: the dashboard shows balances per fund (General and Kitchen)', fundNames.some((n) => dash.includes(n)), `${fundNames.join(' / ')}: ${dash.slice(0, 160)}`);
   await proof.step(fms, 'W8 finance dashboard', { expectUrl: '/finance/dashboard' });
   await latin(fms, 'the finance dashboard');
   await proof.sweep(fms, 'w8-fm-dashboard', {});

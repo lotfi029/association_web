@@ -2,6 +2,7 @@
 @use 'styles/tokens';
 @use 'styles/breakpoints' as bp;
 @use 'styles/print';
+@use 'styles/shell';
 
 // Base resets, ported from the prototype's own body/heading/.num rules.
 * {
@@ -194,4 +195,30 @@ svg {
     gap: 0;
     overflow: hidden;
   }
+}
+
+// D1: inside a tabbed hub page the hosted screen's own title/description repeat the page header and the active tab —
+// kept for assistive tech (and the old proofs), tucked out of sight. Its actions stay where they were.
+.hub__panel--tabbed > * > .pagehead,
+.hub__panel--tabbed > * > * > .pagehead {
+  > div:first-child > h1,
+  > div:first-child > p {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

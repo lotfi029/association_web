@@ -1,11 +1,12 @@
-// W12 live sweep (docs/WEB-CHAIN-PLAN.md W12): as every role of the chain, through the real /login — the landing route,
+// W12 live sweep (docs/WEB-CHAIN-PLAN.md W12; D1: the v2 IA — every nav page and every tab it shows): as every role of
+// the chain, through the real /login — the landing route (/home),
 // every nav item the sidebar offers (module by module, `data-mod-id` / `data-nav-id`), the first row's drawer on each
 // list page, and a forbidden-URL check. Every page and drawer gets the Latin-word check (KS-W1 gate); every step records
 // /api/ statuses (zero 403, zero 5xx) and visible GUIDs. Writes the per-role walkthrough table to results/w12-roles.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { latinWords, launch, log, login, Proof, ROLES, visit } from './login.mjs';
+import { collectNav, latinWords, launch, log, login, Proof, ROLES, visit } from './login.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Stored data, not interface text: the API finance proofs' bank name «KPROOF Bank»; the seeded admin's note «test login»;
@@ -38,15 +39,12 @@ const latin = async (session, label) => {
   proof.check(`Arabic-only: ${label} (${session.role})`, words.length === 0, words.join(', ') || 'none');
 };
 
-/** The nav links per module: clicks each module and reads each item's id and href. */
+/** D1 (design v2): the nav links as rendered — every group's links are in the DOM, root items included. */
 async function navLinks(page) {
-  const modules = await page.$$eval('[data-mod-id]', (els) => els.map((e) => e.getAttribute('data-mod-id')));
+  const nav = await collectNav(page);
   const links = [];
-  for (const mod of modules) {
-    await page.click(`[data-mod-id="${mod}"]`);
-    await page.waitForTimeout(250);
-    const items = await page.$$eval('[data-nav-id]', (els) => els.map((e) => ({ id: e.getAttribute('data-nav-id'), href: e.getAttribute('href') ?? e.querySelector('a')?.getAttribute('href') })));
-    for (const it of items) if (it.href && !links.some((l) => l.href === it.href)) links.push({ mod, ...it });
+  for (const [mod, ids] of Object.entries(nav.items)) {
+    for (const id of ids) if (nav.hrefs[id] && !links.some((l) => l.href === nav.hrefs[id])) links.push({ mod, id, href: nav.hrefs[id] });
   }
   return links;
 }
@@ -57,29 +55,44 @@ try {
     const row = { role, landing: s.landing, pages: 0, drawers: 0, forbidden: null, r403: 0, guids: 0 };
     const before = proof.failures.length;
     await proof.step(s, `landing ${s.landing}`);
+    // D1 (design v2, N2): every role lands on «الرئيسية».
+    proof.check(`${role}: lands on /home`, s.landing === '/home', s.landing);
     const links = await navLinks(s.page);
     for (const link of links) {
       await visit(s.page, link.href);
-      // lists render after their httpResource settles: wait for a row or an empty state (up to 4 s)
-      await s.page.locator('tr.ams-table-row, ams-empty').first().waitFor({ timeout: 4000 }).catch(() => {});
-      const r = await proof.step(s, `nav ${link.mod}/${link.id}`);
-      row.pages++;
-      row.r403 += r.forbidden.length;
-      row.guids += r.guids.length;
-      await latin(s, `page ${link.href}`);
-      // the first row's drawer, when the page lists rows that open one
-      const first = s.page.locator('tr.ams-table-row').first();
-      if (await first.count()) {
-        await first.click().catch(() => {});
-        const drawer = s.page.locator('.ams-drawer:visible').first();
-        if (await drawer.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) {
+      // D1: a hub page hosts several screens as tabs — every tab is a page of the sweep, as each was a nav item before.
+      const tabs = await s.page.$$eval('.hub [role="tab"][data-tab-id]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
+      for (const [i, tab] of (tabs.length ? tabs : [null]).entries()) {
+        if (i > 0) {
+          await s.page.click(`.hub [role="tab"][data-tab-id="${tab}"]`);
           await s.page.waitForLoadState('networkidle');
           await s.page.waitForTimeout(300);
-          const d = await proof.step(s, `drawer on ${link.href}`);
-          row.drawers++;
-          row.r403 += d.forbidden.length;
-          row.guids += d.guids.length;
-          await latin(s, `drawer on ${link.href}`);
+        }
+        const where = new URL(s.page.url()).pathname + new URL(s.page.url()).search;
+        // lists render after their httpResource settles: wait for a row or an empty state (up to 4 s)
+        await s.page.locator('tr.ams-table-row, ams-empty').first().waitFor({ timeout: 4000 }).catch(() => {});
+        const r = await proof.step(s, `nav ${link.mod}/${link.id}${tab ? ` › ${tab}` : ''}`);
+        row.pages++;
+        row.r403 += r.forbidden.length;
+        row.guids += r.guids.length;
+        await latin(s, `page ${where}`);
+        // the first row's drawer, when the page lists rows that open one
+        const first = s.page.locator('tr.ams-table-row').first();
+        if (await first.count()) {
+          await first.click().catch(() => {});
+          const drawer = s.page.locator('.ams-drawer:visible').first();
+          if (await drawer.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) {
+            await s.page.waitForLoadState('networkidle');
+            await s.page.waitForTimeout(300);
+            const d = await proof.step(s, `drawer on ${where}`);
+            row.drawers++;
+            row.r403 += d.forbidden.length;
+            row.guids += d.guids.length;
+            await latin(s, `drawer on ${where}`);
+            await s.page.keyboard.press('Escape').catch(() => {});
+            // back to the tab's own list (closing the drawer drops ?open=) before the next tab
+            await visit(s.page, where);
+          }
         }
       }
     }

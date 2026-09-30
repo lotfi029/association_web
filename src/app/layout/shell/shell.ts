@@ -1,160 +1,71 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom, map } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
+import { longDateCairo } from '@core/date/date';
+import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { ReferenceStore } from '@data/reference/reference-store';
-import { ActiveSeasonStore } from '@data/reference/active-season.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
+import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { NAV_MODULES, NavModuleConfig } from '@layout/nav.config';
-import { AmsHeader } from '@ui/header/header';
-import { AmsSidebar, SidebarModule, SidebarNavItem, SidebarNavSection } from '@ui/sidebar/sidebar';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
-
-const COLLAPSE_KEY = 'ams.sidebar.collapsed';
-/** W8: the `/finance` screens without a fund filter (see `showFundScope`). */
-const FUND_SCOPE_HIDDEN = ['/finance/dashboard', '/finance/funds', '/finance/categories', '/finance/settings'] as const;
+import { AppSidebar, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
+import { AppTopbar, BellItem } from './app-topbar';
 
 /**
- * The composed app shell (G4): sidebar (256px, 68px collapsed, state in `localStorage`), header
- * with breadcrumb + theme switch, `router-outlet` for the active feature.
+ * The composed app shell — D1 (design v2): the dark sidebar (`app-sidebar`, design/v2/Sidebar.dc.html) and the topbar
+ * (`app-topbar`, Topbar.dc.html) around the routed page. Everything the chrome shows comes from the one IA table
+ * (`core/nav/ia.ts`), filtered by the caller's permissions exactly like the pages themselves:
+ * - a nav item shows when any of its tabs does (N3); its badge is the sum of its visible tabs' badge counts;
+ * - «الرئيسية» carries the total, and the bell (D-3) lists each non-zero count with a link to its tab;
+ * - the header scope (warehouse / kitchen / fund) is the current tab's, the same stores as before.
  *
- * M0 rewrite: navigation now reads from `layout/nav.config.ts`'s `NAV_MODULES` (the prototype's
- * own `MODS`, ported word-for-word) instead of a hardcoded HR-only flat list — a module button
- * shows in the switcher only if at least one of its nav items passes `PermissionService.has()`
- * (mirroring the prototype's own `modVisible`), and the active module's sections render exactly
- * like the old hardcoded list used to, just sourced from config. `/`'s own redirect target moved to
- * `app.routes.ts` (`rootRedirectTarget()`), which walks this same `NAV_MODULES` list.
- *
- * The header's two scope `<select>`s (warehouse under `/inventory`, kitchen under `/kitchen`) are
- * the one place this component is allowed to import `data` (the ESLint carve-out is
- * `layout -> data/reference` only) — everything else here stays presentational-plus-permission-
- * filtering, same as before M0.
+ * `layout` may reach `data/reference` for the scope stores (the ESLint carve-out); nothing else here touches data.
  */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, AmsSidebar, AmsHeader, AmsToast],
+  imports: [RouterOutlet, AppSidebar, AppTopbar, AmsToast],
   template: `
     <div class="app-shell">
-      <ams-sidebar
-        [collapsed]="collapsed()"
-        [sections]="navSections()"
-        [modules]="visibleModules()"
-        [activeModuleId]="activeModuleId()"
+      <app-sidebar
+        [home]="homeLink()"
+        [groups]="groups()"
+        [activePageId]="activePage()?.id ?? null"
         [userName]="permissionService.displayName()"
         [userRole]="primaryRole()"
-        (collapseToggled)="toggleCollapse()"
-        (moduleSwitched)="onModuleSwitched($event)"
+        [open]="drawerOpen()"
+        (signedOut)="signOut()"
+        (navigated)="drawerOpen.set(false)"
       />
+      @if (drawerOpen()) {
+        <div class="app-shell__scrim" (click)="drawerOpen.set(false)" aria-hidden="true"></div>
+      }
       <div class="app-shell__main">
-        <ams-header
-          [moduleLabel]="activeModule().label"
-          [crumb]="activeItemLabel()"
-          (collapseToggled)="toggleCollapse()"
-        >
-          @if (showWarehouseScope()) {
-            @if (scopeStore.warehouseScopeError()) {
-              <button
-                type="button"
-                amsHeaderScope
-                class="app-shell__scope-retry"
-                (click)="scopeStore.ensureWarehouseScopeLoaded()"
-              >
-                تعذّر تحميل النطاق — إعادة المحاولة
-              </button>
-            } @else {
-              <label amsHeaderScope class="app-shell__scope" for="app-shell-warehouse-scope">
-                المخزن
-                <select id="app-shell-warehouse-scope" (change)="onWarehouseScopeChange($event)">
-                  @if (scopeStore.warehouseScope().hasAll) {
-                    <option value="all" [selected]="scopeStore.selectedWarehouseId() === null">كل المخازن</option>
-                  }
-                  @for (warehouse of scopeStore.warehouseScope().warehouses; track warehouse.id) {
-                    <option [value]="warehouse.id" [selected]="warehouse.id === scopeStore.selectedWarehouseId()">
-                      {{ warehouse.nameAr }}
-                    </option>
-                  }
-                </select>
-              </label>
-            }
-          }
-          @if (showKitchenScope()) {
-            @if (scopeStore.kitchenScopeError()) {
-              <button
-                type="button"
-                amsHeaderScope
-                class="app-shell__scope-retry"
-                (click)="scopeStore.ensureKitchenScopeLoaded()"
-              >
-                تعذّر تحميل النطاق — إعادة المحاولة
-              </button>
-            } @else {
-              <label amsHeaderScope class="app-shell__scope" for="app-shell-kitchen-scope">
-                المطبخ
-                <select id="app-shell-kitchen-scope" (change)="onKitchenScopeChange($event)">
-                  @if (scopeStore.kitchenScope().hasAll) {
-                    <option value="all" [selected]="scopeStore.selectedKitchenId() === null">كل المطابخ</option>
-                  }
-                  @for (kitchen of scopeStore.kitchenScope().kitchens; track kitchen.id) {
-                    <option [value]="kitchen.id" [selected]="kitchen.id === scopeStore.selectedKitchenId()">
-                      {{ kitchen.nameAr }}
-                    </option>
-                  }
-                </select>
-              </label>
-              <!-- W6 (SE-W W1): the header kitchen's active season, next to the selector -->
-              @if (activeSeasons.selected(); as season) {
-                <span amsHeaderScope class="app-shell__season" data-testid="active-season">الموسم: {{ season.nameAr }}</span>
-              } @else if (activeSeasons.selected() === null) {
-                <span amsHeaderScope class="app-shell__season app-shell__season--none" data-testid="active-season">لا يوجد موسم نشط</span>
-              }
-            }
-          }
-          @if (showFundScope()) {
-            @if (fundScope.error()) {
-              <button type="button" amsHeaderScope class="app-shell__scope-retry" (click)="fundScope.reload()">
-                تعذّر تحميل النطاق — إعادة المحاولة
-              </button>
-            } @else {
-              <label amsHeaderScope class="app-shell__scope" for="app-shell-fund-scope">
-                الصندوق
-                <select id="app-shell-fund-scope" (change)="onFundScopeChange($event)">
-                  @if (fundScope.hasAll()) {
-                    <option value="all" [selected]="fundScope.selectedFundId() === null">كل الصناديق</option>
-                  }
-                  @for (fund of fundScope.funds(); track fund.id) {
-                    <option [value]="fund.id" [selected]="fund.id === fundScope.selectedFundId()">{{ fund.nameAr }}</option>
-                  }
-                </select>
-              </label>
-            }
-          }
-          <button type="button" class="app-shell__signout" (click)="signOut()">تسجيل الخروج</button>
-        </ams-header>
-        <main class="app-shell__content">
+        <app-topbar [date]="today" [scope]="scope()" [bell]="bell()" (menuToggled)="drawerOpen.set(!drawerOpen())" />
+        <main class="app-shell__content" id="main">
           <router-outlet />
         </main>
       </div>
     </div>
     <ams-toast />
   `,
-  styleUrl: './shell.scss',
 })
 export class Shell {
   protected readonly permissionService = inject(PermissionService);
-  protected readonly scopeStore = inject(ScopeStore);
-  protected readonly activeSeasons = inject(ActiveSeasonStore);
-  protected readonly fundScope = inject(FundScopeStore);
+  private readonly scopeStore = inject(ScopeStore);
+  private readonly fundScope = inject(FundScopeStore);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadgeService = inject(NavBadgeService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  protected readonly collapsed = signal(readBoolean(COLLAPSE_KEY));
+  protected readonly today = longDateCairo();
+  protected readonly drawerOpen = signal(false);
+
+  private readonly has = (p: string) => this.permissionService.has(p);
 
   protected readonly primaryRole = computed(() => {
     // KS-W1 (D8): the token carries the role's Latin name — show it in Arabic.
@@ -170,129 +81,91 @@ export class Shell {
     { initialValue: this.router.url },
   );
 
-  private readonly visibleModuleConfigs = computed<readonly NavModuleConfig[]>(() =>
-    NAV_MODULES.filter((module) =>
-      module.sections.some((section) => section.items.some((item) => this.permissionService.has(item.permission))),
-    ),
-  );
-
-  protected readonly visibleModules = computed<readonly SidebarModule[]>(() =>
-    this.visibleModuleConfigs().map((module) => ({
-      id: module.id,
-      label: module.label,
-      shortLabel: module.shortLabel,
-      icon: module.icon,
-    })),
-  );
-
-  /** Which module owns the current URL, matched by the longest item-path prefix — falls back to
-   * the first visible module for a URL outside every module (`/design-system`). Mirrors the
-   * prototype's own `curMod()`, just derived from the real route instead of client-side state. */
-  protected readonly activeModuleId = computed(() => {
-    const match = this.matchNavItem();
-    return match?.moduleId ?? this.visibleModuleConfigs()[0]?.id ?? NAV_MODULES[0].id;
+  private readonly urlParts = computed(() => {
+    const [path, search = ''] = this.currentUrl().split('#')[0].split('?');
+    return { path, query: new URLSearchParams(search) };
   });
 
-  protected readonly activeModule = computed<NavModuleConfig>(
-    () => NAV_MODULES.find((module) => module.id === this.activeModuleId()) ?? NAV_MODULES[0],
-  );
+  protected readonly activePage = computed<IaPage | null>(() => pageForPath(this.urlParts().path));
 
-  protected readonly activeItemLabel = computed(() => this.matchNavItem()?.label ?? '');
+  /** The header scope of the tab on screen (the old per-URL-prefix rule, now per tab). */
+  protected readonly scope = computed<IaScope>(() => {
+    const page = this.activePage();
+    if (!page || page.tabs.length === 0) return null;
+    return resolveTab(page, this.urlParts().query.get(page.tabParam), this.has)?.scope ?? null;
+  });
 
-  protected readonly navSections = computed<readonly SidebarNavSection[]>(() => {
-    const sections: SidebarNavSection[] = [];
-    for (const section of this.activeModule().sections) {
-      const items: SidebarNavItem[] = [];
-      for (const item of section.items) {
-        if (!this.permissionService.has(item.permission)) continue;
-        const badge = item.badgeKey ? this.navBadgeService.count(item.badgeKey) : null;
-        items.push({ id: item.id, path: item.path, label: item.label, icon: item.icon, badge: badge ?? undefined });
+  /** The badge counts of a page's visible tabs, one entry per badge key (a key shared by two tabs counts once). */
+  private pageCounts(page: IaPage): { key: string; count: number; tabId: string; label: string }[] {
+    const seen = new Set<string>();
+    const out: { key: string; count: number; tabId: string; label: string }[] = [];
+    for (const t of page.tabs) {
+      if (!tabAllowed(t, this.has)) continue;
+      for (const key of t.badgeKeys ?? []) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const count = this.navBadgeService.count(key) ?? 0;
+        if (count > 0) out.push({ key, count, tabId: t.id, label: t.label });
       }
-      if (items.length > 0) sections.push({ caption: section.caption, items });
     }
-    return sections;
+    return out;
+  }
+
+  private link(page: IaPage): SidebarPageLink {
+    const { path, query } = pageLink(page, this.has);
+    const total = this.pageCounts(page).reduce((sum, c) => sum + c.count, 0);
+    return { id: page.id, label: page.label, icon: page.icon, path, query, badge: total > 0 ? total : null };
+  }
+
+  protected readonly groups = computed<readonly SidebarGroupLinks[]>(() =>
+    IA_GROUPS.map((g) => ({
+      id: g.id,
+      label: g.label,
+      icon: g.icon,
+      pages: g.pages.filter((p) => pageAllowed(p, this.has)).map((p) => this.link(p)),
+    })).filter((g) => g.pages.length > 0),
+  );
+
+  /** D-3: every non-zero count the user can see, each a link to its tab; a key shared by two pages is listed once. */
+  protected readonly bell = computed<readonly BellItem[]>(() => {
+    const seen = new Set<string>();
+    const items: BellItem[] = [];
+    for (const g of IA_GROUPS) {
+      for (const page of g.pages) {
+        if (!pageAllowed(page, this.has)) continue;
+        for (const c of this.pageCounts(page)) {
+          if (seen.has(c.key)) continue;
+          seen.add(c.key);
+          const query = page.tabs.length > 1 || page.requiresTab ? { [page.tabParam]: c.tabId } : null;
+          items.push({ key: c.key, label: c.label, count: c.count, path: page.path, query });
+        }
+      }
+    }
+    return items;
   });
 
-  /** M9 F2/R2: `/inventory/dashboard` calls `GET /api/inventory/dashboard`, which — unlike every
-   * other Inventory endpoint — takes no `warehouseId` at all (it's an org-wide summary, not scoped
-   * per warehouse), so showing a selector that filters nothing there would be actively misleading. */
-  protected readonly showWarehouseScope = computed(() => this.currentUrl().startsWith('/inventory') && !this.currentUrl().startsWith('/inventory/dashboard'));
-  protected readonly showKitchenScope = computed(() => this.currentUrl().startsWith('/kitchen'));
-  /** W8 (prototype `fundScopeBox`): under `/finance`, for a `Finance.Funds.View` holder — except the screens whose API
-   * takes no `fundId` (same reasoning as the Inventory dashboard above): the dashboard (already over the caller's whole
-   * scope), the funds and categories lists (not fund-scoped) and the settings. W9–W11 add their own exclusions. */
-  protected readonly showFundScope = computed(() => {
-    const url = this.currentUrl();
-    if (!url.startsWith('/finance/') || !this.fundScope.canRead()) return false;
-    return !FUND_SCOPE_HIDDEN.some((path) => url === path || url.startsWith(`${path}/`) || url.startsWith(`${path}?`));
+  protected readonly homeLink = computed<SidebarPageLink>(() => {
+    const total = this.bell().reduce((sum, b) => sum + b.count, 0);
+    return { id: IA_HOME.id, label: IA_HOME.label, icon: IA_HOME.icon, path: IA_HOME.path, query: null, badge: total > 0 ? total : null };
   });
 
   constructor() {
-    // `ensure*Loaded()` is idempotent (a no-op once loaded, until explicitly invalidated), so
-    // re-running this on every relevant signal change is cheap — it only actually fires the HTTP
-    // call the first time a scoped route becomes active in this session.
+    // `ensure*Loaded()` is idempotent, so re-running on every scope change only fires the first load of a session.
     effect(() => {
-      if (this.showWarehouseScope()) this.scopeStore.ensureWarehouseScopeLoaded();
-      if (this.showKitchenScope()) this.scopeStore.ensureKitchenScopeLoaded();
-      if (this.showFundScope()) this.fundScope.ensureLoaded();
+      const scope = this.scope();
+      if (scope === 'warehouse') this.scopeStore.ensureWarehouseScopeLoaded();
+      if (scope === 'kitchen') this.scopeStore.ensureKitchenScopeLoaded();
+      if (scope === 'fund' && this.fundScope.canRead()) this.fundScope.ensureLoaded();
+    });
+    // Closing the drawer on every navigation (a link inside it, or the browser's back).
+    effect(() => {
+      this.currentUrl();
+      this.drawerOpen.set(false);
     });
   }
 
-  /** The longest-matching nav item for the current URL, across every module (not just the active
-   * one) — used both to resolve which module is active and to label the breadcrumb. */
-  private matchNavItem(): { readonly moduleId: string; readonly label: string; readonly length: number } | null {
-    const url = this.currentUrl();
-    let best: { moduleId: string; label: string; length: number } | null = null;
-    for (const module of NAV_MODULES) {
-      for (const section of module.sections) {
-        for (const item of section.items) {
-          const matches = url === item.path || url.startsWith(`${item.path}/`) || url.startsWith(`${item.path}?`);
-          if (matches && (!best || item.path.length > best.length)) {
-            best = { moduleId: module.id, label: item.label, length: item.path.length };
-          }
-        }
-      }
-    }
-    return best;
-  }
-
-  protected onModuleSwitched(moduleId: string): void {
-    const module = NAV_MODULES.find((candidate) => candidate.id === moduleId);
-    if (!module) return;
-    for (const section of module.sections) {
-      for (const item of section.items) {
-        if (this.permissionService.has(item.permission)) {
-          this.router.navigateByUrl(item.path);
-          return;
-        }
-      }
-    }
-  }
-
-  protected onWarehouseScopeChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.scopeStore.selectWarehouse(value === 'all' ? null : value);
-  }
-
-  protected onKitchenScopeChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.scopeStore.selectKitchen(value === 'all' ? null : value);
-  }
-
-  protected onFundScopeChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.fundScope.select(value === 'all' ? null : value);
-  }
-
-  protected toggleCollapse(): void {
-    this.collapsed.update((value) => !value);
-    writeBoolean(COLLAPSE_KEY, this.collapsed());
-  }
-
-  /** M9 F3/R4: `AuthService` lives in `core`, which the boundary rule forbids from importing
-   * `ScopeStore`/`ReferenceStore` (`data`) — so the reset happens here, the one `layout` call site
-   * that already reaches both, right after the server-side revoke and before the next employee
-   * could possibly sign in on this same tab. */
+  /** M9 F3/R4: the scope/reference/badge reset happens here, the one `layout` call site that reaches all three, right
+   * after the server-side revoke and before the next employee could sign in on this same tab. */
   protected async signOut(): Promise<void> {
     await firstValueFrom(this.authService.revoke());
     this.scopeStore.reset();
@@ -301,20 +174,3 @@ export class Shell {
     await this.router.navigateByUrl('/login');
   }
 }
-
-function readBoolean(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeBoolean(key: string, value: boolean): void {
-  try {
-    localStorage.setItem(key, value ? '1' : '0');
-  } catch {
-    // ignore
-  }
-}
-

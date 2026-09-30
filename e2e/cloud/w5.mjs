@@ -3,7 +3,7 @@
 // through the API (the API's own KPROOF fixture). Every UI step records role, action, URL, /api/ statuses (no 403, no
 // 5xx) and the visible-GUID check; the touched pages also get the Latin-word check.
 import { chain, lib } from './chain.mjs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { navBadge, atLegacy, latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
 const proof = new Proof('w5');
 const browser = await launch();
@@ -35,10 +35,8 @@ const poll = async (fn, label, tries = 30) => {
   throw new Error(`timed out waiting for ${label}`);
 };
 const orderOf = (id, token) => lib.api('GET', `/api/production-orders/${id}`, token);
-const badge = async (page, navId) => {
-  const el = page.locator(`[data-nav-id="${navId}"] .ams-sidebar__badge`);
-  return (await el.count()) ? Number((await el.innerText()).trim()) : null;
-};
+// D1 (design v2): an old nav item's badge, read from the bell (login.mjs `navBadge`).
+const badge = (page, navId) => navBadge(page, navId);
 
 try {
   // ─── data (API, KPROOF) ────────────────────────────────────────────────────────────────────────────
@@ -106,7 +104,7 @@ try {
     req.getByRole('button', { name: 'إنشاء أمر شراء بالنواقص' }).click(),
   ]);
   const pr = await created.json();
-  await kms.page.waitForURL('**/kitchen/production?open=**');
+  await kms.page.waitForURL(atLegacy('/kitchen/production', { requireParams: ['open'] }));
   numbers.orderPurchase = pr.productionOrderNumber;
   numbers.planQuick = pr.planNumber;
   const orderP = await poll(async () => {
@@ -320,7 +318,7 @@ try {
     drawer(kms.page).first().getByRole('button', { name: 'إنتاج', exact: true }).click(),
   ]);
   await drawer(kms.page).first().getByRole('button', { name: 'الوجبات الناتجة — عرض الدفعة' }).click();
-  await kms.page.waitForURL('**/kitchen/meal-batches**');
+  await kms.page.waitForURL(atLegacy('/kitchen/meal-batches')); // D1: → /kitchen/meals?tab=batches
   await kms.page.waitForLoadState('networkidle');
   const batchShows = await kms.page.locator('.ams-drawer', { hasText: 'الراعي' }).filter({ hasText: donorName }).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   proof.check('W9 KitchenManager: issue → receive → Ready → produce → the meal batch shows «الراعي» (the donor)', ready && batchShows, `${numbers.orderPurchase}`);

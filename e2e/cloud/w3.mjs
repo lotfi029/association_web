@@ -3,7 +3,7 @@
 // UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check. Document numbers are
 // printed for PROGRESS.
 import { chain, lib } from './chain.mjs';
-import { launch, log, login, Proof, visit } from './login.mjs';
+import { navBadge, atLegacy, launch, log, login, Proof, visit } from './login.mjs';
 
 const proof = new Proof('w3');
 const browser = await launch();
@@ -14,10 +14,8 @@ const toastText = async (page, re) => {
   await t.waitFor({ timeout: 8000 });
   return (await t.innerText()).replace(/\s+/g, ' ').trim();
 };
-const badge = async (page, navId) => {
-  const el = page.locator(`[data-nav-id="${navId}"] .ams-sidebar__badge`);
-  return (await el.count()) ? Number((await el.innerText()).trim()) : null;
-};
+// D1 (design v2): an old nav item's badge, read from the bell (login.mjs `navBadge`).
+const badge = (page, navId) => navBadge(page, navId);
 /** The header kitchen scope (a KPROOF user is staffed in every fixture kitchen; the fresh one is picked). */
 const pickKitchen = async (page, kitchenId) => {
   await page.locator('#app-shell-kitchen-scope').selectOption(kitchenId);
@@ -127,7 +125,7 @@ try {
   const batchBtn = drawer(kms.page).getByRole('button', { name: 'الوجبات الناتجة — عرض الدفعة' });
   await batchBtn.waitFor();
   await batchBtn.click();
-  await kms.page.waitForURL('**/kitchen/meal-batches**');
+  await kms.page.waitForURL(atLegacy('/kitchen/meal-batches')); // D1: → /kitchen/meals?tab=batches
   await kms.page.waitForLoadState('networkidle');
   const produced1 = await orderOf(rel.orderIds[0], km);
   const batchDrawer = (await drawer(kms.page).innerText().catch(() => '')).replace(/\s+/g, ' ');

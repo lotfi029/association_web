@@ -89,6 +89,16 @@ try {
   numbers.approvedToReverse = (await fin.txn(fm, toReverse)).number;
 
   // The KitchenAccountant's own pending expense (Approve granted per user, N2) — their own approval must be refused.
+  // D1 run: a fresh database has no such grant yet — make it (idempotent, KPROOF setup through the API, like the
+  // kitchen-fund-only deny of scope-kitchen-accountant.mjs).
+  {
+    const kaMap = await lib.api('GET', `/api/employees/${ff.users.kitchenaccountant.id}/permissions/map`, f.tokens.admin);
+    const approve = kaMap.permissions.find((p) => p.permission === 'Finance.Transactions.Approve');
+    if (!approve || approve.overrideState !== 'Granted') {
+      await lib.api('POST', `/api/employees/${ff.users.kitchenaccountant.id}/permissions/grant`, f.tokens.admin,
+        { permission: 'Finance.Transactions.Approve', reason: 'KPROOF: kitchen accountant approves (W9 N2)', expiresAt: null }, [200, 201, 204]);
+    }
+  }
   const own = await fin.expense(ka, { accountId: kitCash, amount: 15, category: 'KITCHEN-PURCH' });
   await fin.submit(ka, own);
   numbers.kitchenAccountantOwn = (await fin.txn(ka, own)).number;

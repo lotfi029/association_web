@@ -46,6 +46,10 @@ try {
   const s = await login(browser, 'Storekeeper');
   // ─── create with source VEN-B (UI) ─────────────────────────────────────────────────────────────────
   await visit(s.page, '/inventory/distributions');
+  // D1 run: the header warehouse defaults to the Storekeeper's first kept warehouse, which on a fresh database is another
+  // fixture's — pick this proof's own (as w3 picks its kitchen), so the list shows the documents it creates.
+  await s.page.locator('#app-shell-warehouse-scope').selectOption(W);
+  await s.page.waitForLoadState('networkidle');
   await s.page.getByRole('button', { name: 'صرف جديد' }).click();
   await selectByPrefix(s.page.getByLabel('المستفيد'), benName);
   await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });

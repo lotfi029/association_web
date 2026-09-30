@@ -44,7 +44,10 @@ export class KitchenReportsPage {
   protected readonly reports = KITCHEN_REPORTS;
 
   private readonly paramMap = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
-  protected readonly reportKey = computed(() => this.paramMap().get('key') ?? '');
+  private readonly queryMap = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  /** D1 (design v2): hosted by the Reports hub (`/reports?m=…&r=<key>`); `:key` is the pre-v2 `/kitchen/reports/:key` form. The
+   * hub without `r` opens the report the old nav item opened (stock). */
+  protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'stock');
   protected readonly report = computed(() => findKitchenReport(this.reportKey()));
 
   protected readonly ctx = computed<KitchenReportCtx>(() => ({ referenceStore: this.referenceStore }));
@@ -91,7 +94,8 @@ export class KitchenReportsPage {
   protected navigateTo(key: string): void {
     this.filterValues.set({});
     this.page.set(0);
-    void this.router.navigate(['/kitchen/reports', key]);
+    // D1: stay in the hub, keeping its module (`m`); drop the previous report's filters.
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { m: this.queryMap().get('m'), r: key } });
   }
 
   protected updateFilter(param: string, value: string): void {

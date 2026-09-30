@@ -1,0 +1,12 @@
+.hub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+.hub__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  min-width: 0;
+}

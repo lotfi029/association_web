@@ -25,8 +25,10 @@
       color: var(--text);
     }
 
+    // The artboard's #0E7C86 is 4.4:1 on the #F5F3EE canvas the tabs sit on — the text takes --accent-fg (axe, D1);
+    // the underline keeps --accent.
     &[aria-selected='true'] {
-      color: var(--accent);
+      color: var(--accent-fg);
       border-bottom-color: var(--accent);
 
       .ams-tabs__count {

@@ -4,7 +4,7 @@
 // R1 → close check → resolve → close (inactive kitchen) → R2 frozen + letters. Every UI step records role, action, URL,
 // /api/ statuses (no 403, no 5xx) and the visible-GUID check; the touched pages get the Latin-word check.
 import { chain, lib } from './chain.mjs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { atLegacy, latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
 const proof = new Proof('w6');
 const browser = await launch();
@@ -223,7 +223,7 @@ try {
   await proof.sweep(kms, 'w6-km-close-check', { drawer: '.ams-drawer' });
   // «صرف أو هدر» opens the meal batch; the leftovers are wasted (API) and the check is re-run
   await chk.locator('tbody tr', { hasText: 'وجبات جاهزة متبقية' }).getByRole('button', { name: 'صرف أو هدر' }).click();
-  await kms.page.waitForURL('**/kitchen/meal-batches?open=**');
+  await kms.page.waitForURL(atLegacy('/kitchen/meal-batches', { requireParams: ['open'] })); // D1: → /kitchen/meals?tab=batches
   const batchId = new URL(kms.page.url()).searchParams.get('open');
   const batch = await lib.api('GET', `/api/meal-batches/${batchId}`, km);
   await lib.api('POST', '/api/meal-waste', km, { mealBatchId: batchId, quantity: batch.remainingQty, reason: 'Leftover', notes: 'KPROOF W6' }, [200, 201]);

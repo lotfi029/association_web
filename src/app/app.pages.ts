@@ -1,0 +1,156 @@
+import { Type } from '@angular/core';
+import { Route } from '@angular/router';
+import { permissionGuard } from '@core/permissions/permission.guard';
+import type { Permission } from '@core/permissions/permissions';
+import { HubPage, HubRouteData } from '@layout/hub/hub-page';
+import { IA_GROUPS, IaPage } from '@core/nav/ia';
+
+type Loader = () => Promise<Type<unknown>>;
+
+/**
+ * D1 (design v2): which of today's screens each tab of the new IA hosts (docs/DESIGN-V2-PLAN.md §1.2). App-root, so it
+ * may reach every feature (the boundary rule); `layout/hub/hub-page.ts` stays feature-agnostic and only receives
+ * these loaders through route data. Every screen of the old router appears here once — nothing is dropped (D-4).
+ */
+const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
+  // HR
+  emps: {
+    list: () => import('@features/employees/list/employees-list').then((m) => m.EmployeesListPage),
+    'kitchen-staff': () => import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then((m) => m.KitchenStaffDashboardPage),
+    permissions: () => import('@features/permissions/page/permissions-page').then((m) => m.PermissionsPage),
+  },
+  leave: { leaves: () => import('@features/leaves/page/leaves-page').then((m) => m.LeavesPage) },
+  org: { departments: () => import('@features/departments/page/departments-page').then((m) => m.DepartmentsPage) },
+  roles: { roles: () => import('@features/roles/list/roles-list').then((m) => m.RolesListPage) },
+
+  // Inventory
+  invov: { overview: () => import('@features/inventory/dashboard/inventory-dashboard-page').then((m) => m.InventoryDashboardPage) },
+  invdocs: {
+    receipts: () => import('@features/inventory/receipts/list/receipts-list').then((m) => m.ReceiptsListPage),
+    distributions: () => import('@features/inventory/distributions/list/distributions-list').then((m) => m.DistributionsListPage),
+    transfers: () => import('@features/inventory/transfers/list/transfers-list').then((m) => m.TransfersListPage),
+    adjustments: () => import('@features/inventory/adjustments/list/adjustments-list').then((m) => m.AdjustmentsListPage),
+    returns: () => import('@features/inventory/returns/list/returns-list').then((m) => m.ReturnsListPage),
+    'kitchen-stores': () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
+    'purchase-orders': () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+  },
+  kreqs: {
+    requests: () => import('@features/inventory/kitchen-requests/kitchen-requests-list').then((m) => m.KitchenRequestsListPage),
+    issues: () => import('@features/inventory/kitchen-issues/list/kitchen-issues-list').then((m) => m.KitchenIssuesListPage),
+    returns: () => import('@features/inventory/kitchen-returns/list/kitchen-returns-list').then((m) => m.KitchenReturnsListPage),
+  },
+  stock: {
+    stock: () => import('@features/inventory/stock/stock-list').then((m) => m.StockPage),
+    batches: () => import('@features/inventory/batches/batches-list').then((m) => m.BatchesListPage),
+    transactions: () => import('@features/inventory/transactions/transactions-list').then((m) => m.TransactionsListPage),
+  },
+  products: {
+    products: () => import('@features/inventory/products/list/products-list').then((m) => m.ProductsListPage),
+    'categories-units': () => import('@features/inventory/categories-units/categories-units-page').then((m) => m.CategoriesUnitsPage),
+  },
+
+  // Beneficiaries & suppliers
+  bens: {
+    list: () => import('@features/beneficiaries/list/beneficiaries-list').then((m) => m.BeneficiariesListPage),
+    needs: () => import('@features/beneficiaries/needs/needs-page').then((m) => m.NeedsPage),
+  },
+  sups: {
+    list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),
+    catalogue: () => import('@features/suppliers/catalogue/supplier-catalogue-page').then((m) => m.SupplierCataloguePage),
+  },
+
+  // Kitchen
+  ktoday: {
+    today: () => import('@features/kitchen/dashboard/kitchen-dashboard-page').then((m) => m.KitchenDashboardPage),
+    staff: () => import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then((m) => m.KitchenStaffDashboardPage),
+  },
+  kprod: {
+    orders: () => import('@features/kitchen/production/list/production-list').then((m) => m.ProductionListPage),
+    plans: () => import('@features/kitchen/plans/list/plans-list').then((m) => m.PlansListPage),
+  },
+  kmeals: {
+    batches: () => import('@features/kitchen/meal-batches/list/meal-batches-list').then((m) => m.MealBatchesListPage),
+    distributions: () => import('@features/kitchen/distributions/list/distributions-list').then((m) => m.DistributionsListPage),
+    waste: () => import('@features/kitchen/waste/list/waste-list').then((m) => m.WasteListPage),
+  },
+  kmat: {
+    requests: () => import('@features/kitchen/requests/list/requests-list').then((m) => m.RequestsListPage),
+    deliveries: () => import('@features/kitchen/deliveries/list/deliveries-list').then((m) => m.DeliveriesListPage),
+    stock: () => import('@features/kitchen/stock/kitchen-stock-list').then((m) => m.KitchenStockListPage),
+    'write-offs': () => import('@features/kitchen/write-offs/list/write-offs-list').then((m) => m.WriteOffsListPage),
+    returns: () => import('@features/kitchen/returns/list/returns-list').then((m) => m.MaterialReturnsListPage),
+  },
+  kstore: {
+    store: () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
+    'purchase-orders': () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+  },
+  krecipes: { meals: () => import('@features/kitchen/meals/list/meals-list').then((m) => m.MealsListPage) },
+  ksetup: {
+    kitchens: () => import('@features/kitchen/kitchens/list/kitchens-list').then((m) => m.KitchensListPage),
+    seasons: () => import('@features/kitchen/seasons/seasons-list').then((m) => m.SeasonsListPage),
+  },
+
+  // Finance
+  fov: { overview: () => import('@features/finance/dashboard/finance-dashboard-page').then((m) => m.FinanceDashboardPage) },
+  ftx: {
+    register: () => import('@features/finance/transactions/transactions-page').then((m) => m.TransactionsPage),
+    approvals: () => import('@features/finance/approvals/approvals-page').then((m) => m.ApprovalsPage),
+  },
+  fspn: { sponsorships: () => import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage) },
+  facc: {
+    accounts: () => import('@features/finance/accounts/accounts-list').then((m) => m.AccountsListPage),
+    reconciliations: () => import('@features/finance/reconciliations/reconciliations-page').then((m) => m.ReconciliationsPage),
+  },
+
+  // Reports & settings hubs
+  reports: {
+    inventory: () => import('@features/inventory/reports/reports-page').then((m) => m.InventoryReportsPage),
+    kitchen: () => import('@features/kitchen/reports/reports-page').then((m) => m.KitchenReportsPage),
+    finance: () => import('@features/finance/reports/finance-reports-page').then((m) => m.FinanceReportsPage),
+  },
+  settings: {
+    password: () => import('@features/settings/page/settings-page').then((m) => m.SettingsPage),
+    'hr-lookups': () => import('@features/lookups/page/lookups-page').then((m) => m.LookupsPage),
+    warehouses: () => import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
+    'contribution-kinds': () => import('@features/inventory/contribution-kinds/contribution-kinds-page').then((m) => m.ContributionKindsPage),
+    inventory: () => import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
+    'ben-lookups': () => import('@features/beneficiaries/lookups/beneficiary-lookups-page').then((m) => m.BeneficiaryLookupsPage),
+    funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
+    categories: () => import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
+    finance: () => import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
+  },
+};
+
+/** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
+export function hubRoutes(): Route[] {
+  const routes: Route[] = [];
+  for (const group of IA_GROUPS) {
+    for (const page of group.pages) routes.push(hubRoute(page));
+  }
+  return routes;
+}
+
+function hubRoute(page: IaPage): Route {
+  const loaders = LOADERS[page.id];
+  const union = [...new Set(page.tabs.flatMap((t) => t.anyOf))] as Permission[];
+  const context = page.tabs.find((t) => t.context)?.context;
+  const data: HubRouteData & { context?: string } = { pageId: page.id, loaders, ...(context ? { context } : {}) };
+  return {
+    path: page.path.slice(1),
+    pathMatch: 'full',
+    canMatch: [permissionGuard(union)],
+    component: HubPage,
+    data,
+  };
+}
+
+/** The IA tab ids that have no screen here — must stay empty (checked by `legacy-routes.spec.ts`). */
+export function missingLoaders(): string[] {
+  const missing: string[] = [];
+  for (const group of IA_GROUPS) {
+    for (const page of group.pages) {
+      for (const t of page.tabs) if (!LOADERS[page.id]?.[t.id]) missing.push(`${page.id}.${t.id}`);
+    }
+  }
+  return missing;
+}

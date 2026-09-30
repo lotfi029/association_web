@@ -4358,3 +4358,152 @@ w12 per role (still the old IA — D1 moves the nav):
 ### Deferred to local
 
 - The association's logo file (the artboards reference a canvas blob): drop it into `public/` and swap the brand tile.
+
+## D1 — design v2: shell, IA, redirects
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D1 with the owner notes N1–N4. Branch `design-v2` @ D0 `9b43da9`; API `master` @ `3e8ae30`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| IA table | `core/nav/ia.ts` (pure data, `import type` only): Home + 5 groups (22 pages) + Reports + Settings = **25 nav items** with the artboard's `active` keys as `data-nav-id`; each page's tabs host today's screens. A tab carries its old route's guard exactly (`anyOf`, and `allOf` for the stacked catalogue guard); a page = the union of its tabs (N3). Helpers `tabAllowed`, `pageAllowed`, `resolveTab`, `pageForPath`, `pageLink` |
+| Pages | `app.pages.ts` (app-root, so it may reach every feature): one lazy loader per tab — every screen of the old router has one (`missingLoaders()` empty); `hubRoutes()` = one Shell route per page, `canMatch: permissionGuard(<union>)`, route `data.context` for the shared kitchen-store / staff screens |
+| Hub page | `layout/hub/hub-page.ts`: reads the page's tab param (`tab`; `s` Settings; `m` Reports), shows only the allowed tabs (a requested tab the user can't see → the first one they can, URL settled with `replaceUrl`), lazy-loads the tab's screen into an ARIA `tabpanel`, switching tab replaces the query (no `open=` leaking between tabs), tab count chips = the tab's badge counts. Multi-tab pages get the v2 page header + `ams-tabs`; the hosted screen's own title/description are tucked into the accessibility tree |
+| Redirects (D-1) | `core/router/legacy-map.ts` (pure): 51 rules (every old path that moved) → new path + tab/section/module, the old query always carried (`open`, `fromRequestId`, report filters…); `core/router/legacy-routes.ts` builds the Angular redirect routes, mounted first. `/kitchen/meals` (the one path both IAs use) is conditional: an old URL (no `tab`) → `/kitchen/recipes`, while the new ready-meals page is always linked with its tab (`requiresTab`) |
+| Old router fixture (N1) | `scripts/old-routes.py` enumerates the old router straight from `origin/master` (`app.routes.ts` + every feature `*.routes.ts`, brace-matched, guards resolved to permission strings) → `core/router/legacy-routes.fixture.ts`: **68 leaf routes** |
+| Routes | `app.routes.ts`: `''`/`**` → `/home` (N2); `LEGACY_ROUTES`; auth + `/design-system` unchanged; Shell children = `home`, the 24 hubs, and the three report pages (R1 `production/:orderId/report`, plan report, R2 `seasons/:seasonId/report`) at their old URLs. The report pages read `?m=&r=` inside the Reports hub (old `/:key` still understood); their report switch keeps `m` |
+| Shell | `layout/shell/app-sidebar.*` (Sidebar artboard: 256px `--side-bg`, brand header, «الرئيسية» + badge, «الوحدات», five collapsible groups — the active one opens, gold header, turned chevron — «التقارير» / «الإعدادات», user card with sign-out; every group's links stay in the DOM; < 1200px a 72px icon rail, < 900px an off-canvas drawer with a scrim) and `app-topbar.*` (Topbar artboard: menu button < 900px, Cairo date chip, the current tab's scope selector — warehouse / kitchen + active season / fund, same `ScopeStore` / `FundScopeStore` — and the bell). `shell.ts` rewritten on the IA: nav = allowed pages, item badge = Σ its visible tabs' badge counts (a key shared by two tabs once), Home badge = the total, bell = each non-zero count linking to its tab, scope = the resolved tab's |
+| Home (N2) | `features/home/home-page.*` (landing for every role): the Main artboard hero (Cairo date, «مرحبًا، {name}» from the token — D-9) and «إجراءات سريعة» = the user's own pages. D2 adds the attention list, KPIs and inline actions |
+| a11y | The tablist is named «تبويبات الصفحة»; the active tab's text is `--accent-fg` (the artboard's `#0E7C86` is 4.4:1 on the canvas) |
+| Proof harness | `login.mjs`: `expectedNav` and `collectNav` from the IA (v2 groups), `Proof.step` / `atLegacyUrl` / `atLegacy()` understand an old URL's new home, `navBadge()` reads an old nav item's count from the bell. `w0` (landing `/home`, nav = IA, every page and every tab), `w12` (every tab of every page is a sweep page; landing `/home`), and the old-URL waits of `w1`/`w3`/`w5`/`w6`/`fu1` updated once |
+| Unit tests | `core/router/legacy-routes.spec.ts` (the 68 old routes ± `?open=` → page + tab guarded exactly like the old route; query carried; `/kitchen/meals`; current URLs untouched; every rule points at a page) and `core/nav/ia.spec.ts` (25 items, union/tab gating, stacked guard, tab resolution, `pageLink`, `pageForPath`) |
+
+### Proof — e2e/cloud/d1.mjs (520 steps, **0 failures**)
+
+Data: a KPROOF chain order produced for the N4 checks (`KPO_000016`), the fixture's Active season.
+
+1. **Per role (N2, N3)** — landing, nav = the IA for the token's permissions, Home's quick actions = its own pages, on every
+   page the tab strip = exactly the tabs whose old guard it holds, each tab opened (zero 403), a URL naming a tab of a
+   visible page it may not open → `/not-authorized`, the bell's counts add up to Home's badge and each bell item opens its
+   tab, the date chip = today in Cairo, axe 0 serious on `/home` and the first page:
+
+| Role | Landing | Nav items | Tabs opened | 403 | Bell items |
+|---|---|---|---|---|---|
+| Admin | `/home` | 25 | 61 | 0 | 9 |
+| HR | `/home` | 4 | 5 | 0 | 0 |
+| InventoryManager | `/home` | 13 | 26 | 0 | 4 |
+| Storekeeper | `/home` | 10 | 21 | 0 | 4 |
+| KitchenManager | `/home` | 10 | 20 | 0 | 3 |
+| Cook | `/home` | 10 | 20 | 0 | 3 |
+| Accountant | `/home` | 7 | 8 | 0 | 2 |
+| KitchenAccountant | `/home` | 7 | 9 | 0 | 2 |
+| FinanceManager | `/home` | 7 | 9 | 0 | 3 |
+
+2. **N1 — the whole old router**: the 68 leaf routes of `origin/master` (`legacy-routes.fixture.ts`), each without and with
+   `?open=` (the parameterised report pages without), as Admin: the URL lands on the page + tab `legacy-map` names with the
+   query carried, and that page renders its screen; the four signed-out routes keep their URLs. **127 old URLs verified,
+   0 failures** (123 signed in + 4 signed out).
+3. **N4 — the D-4 features**, each reached by a role holding it:
+
+| Feature | Role | Where | Reachable |
+|---|---|---|---|
+| Meal-cost tab | KitchenManager | `/kitchen/production?open=…` › «تكلفة الوجبة» | yes |
+| R1 production report | KitchenManager | `/kitchen/production/<KPO_000016>/report` | yes |
+| R2 season report | KitchenManager | `/kitchen/seasons/<season>/report` | yes |
+| Reports hub (kitchen) | KitchenManager | `/reports` | yes |
+| HR «موظفو المطبخ» | HR | `/employees?tab=kitchen-staff` | yes |
+| Per-employee overrides | Admin | `/employees?tab=permissions` | yes |
+| Inventory kitchen-store view | InventoryManager | `/inventory/documents?tab=kitchen-stores` | yes |
+| Inventory purchase orders | InventoryManager | `/inventory/documents?tab=purchase-orders` | yes |
+| Catalogue by product | InventoryManager | `/suppliers?tab=catalogue` | yes |
+| `/design-system` | signed out | `/design-system` | yes |
+
+4. **D-5 responsive**: `/home` and `/inventory/documents` at 390/768/1440 — no horizontal scroll, the table visible; at 1024
+   the sidebar is the 72px rail; at 390 it is off-canvas, the menu button opens it and following a link closes it.
+
+Screenshots `e2e/cloud/out/d1-home-1440.png`, `d1-docs-1440.png` next to the Sidebar / Topbar artboards: same 256px dark
+sidebar (brand header, «الرئيسية» badge, «الوحدات», gold open group, white active item, user card), same 64px topbar
+(date chip, scope select, bell). The Home content is D2's.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| w0 | 241 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 552 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+w12 per role (every nav page and every tab it shows, a drawer per list, the Latin sweep):
+
+| Role | Landing | Pages | Drawers | Forbidden URL | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|---|---|
+| Admin | `/home` | 62 | 28 | — | 0 | 0 | 0 |
+| HR | `/home` | 6 | 1 | `/finance/settings → /not-authorized` | 0 | 0 | 0 |
+| InventoryManager | `/home` | 27 | 10 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| Storekeeper | `/home` | 22 | 7 | `/inventory/settings → /not-authorized` | 0 | 0 | 0 |
+| KitchenManager | `/home` | 21 | 3 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| Cook | `/home` | 21 | 3 | `/finance/dashboard → /not-authorized` | 0 | 0 | 0 |
+| Accountant | `/home` | 9 | 6 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| KitchenAccountant | `/home` | 10 | 6 | `/inventory/receipts → /not-authorized` | 0 | 0 | 0 |
+| FinanceManager | `/home` | 10 | 7 | `/employees → /not-authorized` | 0 | 0 | 0 |
+
+First runs, fixed before the final ones: w1 read the old per-item sidebar badge (now `navBadge()` from the bell); w2/w8/w9
+depended on the long-lived database (see Decisions); w12 showed `/inventory/settings` falling back to another Settings
+section for the Storekeeper — now refused as before (N3).
+
+### Gates
+
+- `ng lint` clean; `ng test` 9 files / 162 tests (new `legacy-routes.spec.ts` 138, `ia.spec.ts` 6).
+- `ng build --configuration production` offline (`HTTPS_PROXY` at a dead port): clean, no budget warning; `googleapis` in
+  `dist/` 0.
+- Axe: 0 serious/critical on `/home` and each role's first page (18 checks); responsive sweep clean; HR regression (w0) clean.
+- `scripts/hex-gate.sh` 0; secret gate 0 / 0.
+
+### Decisions taken
+
+- **Hub pages over route-per-tab**: a new page is one route whose tab is a query param (`?tab=`/`?s=`/`?m=`, the plan's
+  `tab`/`open` state) hosting today's component unchanged; the tab logic lives in `layout/hub/hub-page.ts` (the plan's
+  "small `core/router/tab-param.ts`" was not needed as a separate file). The loaders sit in app-root `app.pages.ts`, the one
+  place the boundary rule lets reach every feature.
+- **A URL naming a tab the caller can't open → `/not-authorized`** (the old route's own refusal, N3); no tab or an unknown
+  tab id → the first tab the caller can open. A page with no allowed tab is refused by its `canMatch` as before.
+- **Settings order**: «سياسة كلمة المرور» first, so a bare `/settings` still opens the old password-policy page for whoever
+  held it; a caller without it opens their first section.
+- **`/kitchen/meals`** keeps meaning the old recipes list for any URL without `tab`; the new «الوجبات الجاهزة والصرف» page
+  is always linked with its tab (`requiresTab`, `pageLink`).
+- **HR «موظفو المطبخ» and the per-employee overrides** are tabs of `/employees` for now (D-4); D3 moves the overrides into the
+  employee profile.
+- **Reports hub, D1**: the three existing report pages as module tabs (`m`), their default report the one the old nav
+  item opened (`current-stock`, `stock`, the finance registry's first); D2 builds the Reports artboard.
+- **Nav badges**: an item's badge = Σ its visible tabs' counts (a key on two tabs counted once); Home = the total; tab chips
+  carry the per-tab counts; the bell lists them (D-3). The old per-item badge is read by the proofs from the bell
+  (`navBadge()`).
+- **Group headers are toggles** (`<button aria-expanded>`), not links: the artboard's header link to a module's first page
+  would make the collapse unreachable by keyboard; the active group opens on its own.
+- **«مساعدة» not shown**: the Topbar artboard's help button has nothing behind it in the product. **Search hidden** until DA
+  (D-2), as the plan says.
+- **Hosted titles**: a tabbed page's hosted screen keeps its own `<h1>` in the accessibility tree (visually tucked), so an old
+  proof's heading lookups still resolve; the tablist is named «تبويبات الصفحة» (a page-title name collided with the old
+  proofs' label lookups).
+- **Logo**: the brand tile with the heart mark (as D0) — the artboard's logo is a canvas blob.
+- **`layout/nav.config.ts` kept** (unused now) until D9's removal pass (N6).
+- **Proof robustness on a fresh database** (the web chain ran on a long-lived one): w2 picks its own warehouse in the header
+  (the default is the Storekeeper's first kept warehouse); w8 reads the seeded fund names from the API instead of the old
+  seed's «الصندوق العام»; w9 makes the KitchenAccountant's per-user `Finance.Transactions.Approve` grant it assumed (KPROOF
+  setup through the API, like `scope-kitchen-accountant.mjs`'s deny). No assertion was loosened.
+
+### Deferred to local
+
+- The association's logo file (as D0).

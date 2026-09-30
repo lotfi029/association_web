@@ -1,13 +1,12 @@
 // W0 live proof (docs/WEB-CHAIN-PLAN.md §3 W0.8): each of the 8 roles (+ the Kitchen-only accountant) logs in through
-// the real /login; for each: the nav equals prototype v3.5's items for that role's permissions (minus HR `dash`,
-// M0.1-7), the landing route is the first of them, every nav route opens with zero 403, zero 5xx, zero visible GUID and
-// no /not-authorized bounce. Admin: the permission matrix shows the 184-permission catalog, the R1 supplier lookup
+// the real /login; for each: the nav equals the app's IA for that role's permissions (D1, design v2: `core/nav/ia.ts`
+// replaced prototype v3.5's `MODS`), the landing route is «الرئيسية» (N2), every nav page — and every tab it shows —
+// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 184-permission catalog, the R1 supplier lookup
 // resolves names for a Kitchen role, the HR regression pages render, and the N5 responsive sweep passes.
 import { collectNav, expectedNav, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
 import { api } from './api.mjs';
 
 const ROLES = ['Admin', 'HR', 'InventoryManager', 'Storekeeper', 'KitchenManager', 'Cook', 'Accountant', 'KitchenAccountant', 'FinanceManager'];
-const EXCLUDE = ['dash']; // prototype HR `dash`: no HR dashboard route (M0.1-7), a recorded decision
 
 const PATHS = {}; // nav id -> path, read from the app's own nav config below
 const proof = new Proof('w0');
@@ -20,32 +19,34 @@ try {
   for (const role of ROLES) {
     const s = await login(browser, role);
     const claims = await tokenClaims(s.page);
-    const expected = expectedNav(claims.permissions, { exclude: EXCLUDE });
-    const firstExpected = Object.values(expected)[0]?.[0];
+    const expected = expectedNav(claims.permissions);
     await proof.step(s, `login (landing ${s.landing})`);
     const nav = await collectNav(s.page);
     const navOk = eq(nav.items, expected);
-    proof.check(`${role}: nav = prototype v3.5 for its ${claims.permissions.length} permissions`, navOk,
-      navOk ? `${Object.values(nav.items).flat().length} items in ${nav.modules.length} modules` : `got ${JSON.stringify(nav.items)} expected ${JSON.stringify(expected)}`);
+    proof.check(`${role}: nav = the IA for its ${claims.permissions.length} permissions`, navOk,
+      navOk ? `${Object.values(nav.items).flat().length} items in ${nav.modules.length} groups` : `got ${JSON.stringify(nav.items)} expected ${JSON.stringify(expected)}`);
 
-    // every nav item's route: no 403, no GUID, no not-authorized bounce
+    // every nav page and each tab it shows: no 403, no GUID, no not-authorized bounce
     let opened = 0;
-    for (const [mod, ids] of Object.entries(nav.items)) {
-      await s.page.click(`[data-mod-id="${mod}"]`);
-      await s.page.waitForLoadState('networkidle');
-      for (const id of ids) {
-        const href = await s.page.getAttribute(`[data-nav-id="${id}"]`, 'href');
-        PATHS[id] = href;
-        await visit(s.page, href);
-        const row = await proof.step(s, `open ${id}`, { expectUrl: href.split('?')[0] });
-        if (row.url.startsWith('/not-authorized')) proof.fail(`${role}: ${id} bounced to /not-authorized`);
+    for (const id of Object.values(nav.items).flat()) {
+      const href = nav.hrefs[id];
+      PATHS[id] = href;
+      await visit(s.page, href);
+      const row = await proof.step(s, `open ${id}`, { expectUrl: href.split('?')[0] });
+      if (row.url.startsWith('/not-authorized')) proof.fail(`${role}: ${id} bounced to /not-authorized`);
+      opened++;
+      const tabs = await s.page.$$eval('.hub [role="tab"][data-tab-id]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
+      for (const tab of tabs.slice(1)) {
+        await s.page.click(`.hub [role="tab"][data-tab-id="${tab}"]`);
+        await s.page.waitForLoadState('networkidle');
+        await s.page.waitForTimeout(300);
+        await proof.step(s, `open ${id} › ${tab}`);
         opened++;
       }
     }
-    // landing = the first nav item the role can open
-    const landingOk = PATHS[firstExpected] && s.landing === PATHS[firstExpected].split('?')[0];
-    proof.check(`${role}: landing = first nav item (${firstExpected})`, !!landingOk, `landing ${s.landing}, expected ${PATHS[firstExpected]}`);
-    summary.push({ role, landing: s.landing, modules: nav.modules.length, items: Object.values(nav.items).flat().length, opened, permissions: claims.permissions.length });
+    // N2: every role lands on «الرئيسية»
+    proof.check(`${role}: landing = /home`, s.landing === '/home', `landing ${s.landing}`);
+    summary.push({ role, landing: s.landing, groups: nav.modules.length, items: Object.values(nav.items).flat().length, opened, permissions: claims.permissions.length });
 
     if (role === 'Admin') {
       // Catalog 184 in the per-employee permission matrix

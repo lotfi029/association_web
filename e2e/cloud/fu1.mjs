@@ -12,7 +12,7 @@
 // Every UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check; the touched pages
 // get the Latin-word check.
 import { chain, finlib, lib } from './chain.mjs';
-import { latinWords, launch, log, login, Proof, signInOnPage, visit, WEB_URL } from './login.mjs';
+import { atLegacy, latinWords, launch, log, login, Proof, signInOnPage, visit, WEB_URL } from './login.mjs';
 
 const proof = new Proof('fu1');
 const browser = await launch();
@@ -169,7 +169,7 @@ try {
   proof.check('FU-1 the way out lists exactly this PO\'s Draft receipt as a link', linkTexts.length === 1 && linkTexts[0].trim() === draftDetail.receiptNumber, `${boxText} / links ${linkTexts.join(', ')}`);
   await proof.step(skp, 'FU-1 close-short refused → Draft receipt links', { expectUrl: '/inventory/purchase-orders' });
   await latin(skp, 'the PO drawer with the Draft receipt links');
-  await Promise.all([skp.page.waitForURL((u) => u.pathname === '/inventory/receipts'), links.first().click()]);
+  await Promise.all([skp.page.waitForURL(atLegacy('/inventory/receipts')), links.first().click()]);
   await skp.page.waitForLoadState('networkidle');
   await skp.page.waitForTimeout(400);
   const url = new URL(skp.page.url());

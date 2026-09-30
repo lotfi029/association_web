@@ -4201,3 +4201,65 @@ unchanged by the chain except where a session says otherwise. Nothing is merged.
 - `git remote -v`: `origin` = `github.com/lotfi029/association_web`. `web-chain` pushed (never `master`).
 - Draft PR **lotfi029/association_web#2** `web-chain` → `master`, noting the API target `web-gaps` @ `d2d7fa0` (draft PR
   lotfi029/association_api#12, which must land with or before it). Watched for activity; nothing merged.
+
+## FU-1 — follow-up: sponsorship totals, self-hosted fonts, PO draft-receipt way out
+
+Plan: the CSV-1 + FU-1 prompt (after lotfi029/association_api#12 and lotfi029/association_web#2 merged). Mode CLOUD. API
+`csv-and-totals` @ `63594c9` (CSV-1, draft PR lotfi029/association_api#13). Branch `web-followup` from `master` @ `d82ab15`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| **W-2** sponsorship tiles | `data/finance/models/sponsorship.model.ts`: `SponsorshipListTotals` (doc comment cites `Finance.Contracts/Sponsorships/SponsorshipContracts.cs` and `GetSponsorships.cs`), `SponsorshipPage.totals?`. `sponsorships-page.ts`: the tiles read `totals` (the whole filter); without it they sum the page and every caption ends «— في الصفحة المعروضة» (`caption()`) |
+| **W-3** fonts | `public/fonts/{ibm-plex-sans-arabic,inter}/*.woff2` (400/500/600/700; Plex arabic + latin + latin-ext, Inter latin + latin-ext; 20 files, 568 KB) + `OFL.txt` each (SIL OFL 1.1, checked: the package LICENSE with the IBM / Inter copyright lines), copied from `@fontsource/*@5.3.0` (npm; nothing added to `package.json`). `src/styles/_fonts.scss`: 20 `@font-face` with the packages' `unicode-range`, `font-display: swap`, root-relative `/fonts/…`. `index.html`: the Google `preconnect` + stylesheet removed. `angular.json` production: `optimization.fonts: false` (inlining was on by default, not written) |
+| **W-4** PO draft-receipt way out | `purchase-order-drawer.ts/.html`: on `PurchaseOrder.HasDraftReceipts` (`hasCode`) the drawer lists that PO's Draft receipts under the Arabic refusal — `/inventory/receipts?open=` links for `Inventory.Receipts.View`, plain numbers otherwise; the list call is gated like its endpoint (`Inventory.Receipts.View` or `Kitchen.Store.View`); numbers in `dir="ltr"` |
+| Twins (N2) | `util/enum-labels.ts` and `ui/status-flow/status-flow.ts` name the API's `FinanceEnumLabels.cs` / `KitchenCsvLabels.cs`; `CLAUDE.md`: "an Arabic label change updates both repos" |
+| README (N4) | Deployment note 4: the app must be served at the site root; for a sub-path, change the font URLs in `src/styles/_fonts.scss` |
+
+### Proof — e2e/cloud/fu1.mjs (23 steps, **0 failures**)
+
+1. Accountant, a fresh KPROOF sponsor (3 sponsorships: 2 active and overdue, 150 paid and approved by the FinanceManager,
+   1 Draft), list filtered by it: `totals {count 3, active 2, received 150, remaining 500, overdue 250, overdueCount 2}`;
+   tiles «كفالات نشطة» 2 «من 3», «المحصَّل» 150.00, «المتبقي» 500.00, «المتأخر» 250.00 «2 كفالة متأخرة…» — each = psql;
+   no caption says «في الصفحة المعروضة». With `totals` stripped (`page.route`): all 4 captions say it.
+2. Storekeeper, a main-warehouse PO (10 ordered, 4 received and confirmed, 2 on a Draft receipt): «إغلاق بما استُلم» →
+   409 `PurchaseOrder.HasDraftReceipts`, «يوجد إذن استلام مسودة مرتبط بأمر الشراء هذا؛ أكّده أو ألغِه أولاً.» and one link
+   `RCV_000080`; the link opens `/inventory/receipts?open=<that receipt>` with its drawer.
+3. Offline fonts (`fonts.googleapis.com` / `fonts.gstatic.com` aborted): `document.fonts.check('16px "IBM Plex Sans
+   Arabic"')` true, Plex FontFaces 400–700 loaded, 17 woff2 requests to `/fonts/…` all 200, 0 requests to Google.
+
+No 403, no 5xx, no visible GUID; Latin check clean on every touched page and drawer.
+
+### W12 sweep (`e2e/cloud/w12.mjs`, 9 roles): 505 steps, **0 failures**
+
+| Role | Pages | Drawers | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|
+| Admin | 60 | 28 | 0 | 0 | 0 |
+| HR | 4 | 1 | 0 | 0 | 0 |
+| InventoryManager | 26 | 10 | 0 | 0 | 0 |
+| Storekeeper | 21 | 6 | 0 | 0 | 0 |
+| KitchenManager | 18 | 2 | 0 | 0 | 0 |
+| Cook | 18 | 2 | 0 | 0 | 0 |
+| Accountant | 8 | 6 | 0 | 0 | 0 |
+| KitchenAccountant | 9 | 5 | 0 | 0 | 0 |
+| FinanceManager | 9 | 7 | 0 | 0 | 0 |
+
+### Gates
+
+- `ng lint` clean; `ng test` 6 files / 17 tests.
+- `ng build --configuration production` with `HTTPS_PROXY`/`HTTP_PROXY` pointed at a dead local port (Google unreachable):
+  clean; `grep -r googleapis dist/` → 0 files; `dist/…/browser/fonts/` holds the 20 woff2 and both `OFL.txt`.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Branch `web-followup`** as the prompt names it (not the session's generated branch). Bring-up: `AMS_API_REPO` (fails the
+  script's name check) overridden for one run; `../accosiation_api` symlinked to the API clone.
+- **Font subsets**: Plex arabic/latin/latin-ext, Inter latin/latin-ext — the app is Arabic, Latin only in codes and units;
+  cyrillic/greek/vietnamese dropped. `optimization.fonts: false` written explicitly. `design/association-prototype.html`
+  keeps its Google link (a design file, not the app).
+- **Caption without totals**: the tile's own caption + «— في الصفحة المعروضة» (every tile), not a replacement.
+- **Draft receipts of a PO** come from the receipts list filtered by store + supplier + Draft, then `purchaseOrderId` on
+  the client (the API has no `purchaseOrderId` filter). A kitchen-only user (no `Inventory.Receipts.View`) sees the numbers
+  without links — the kitchen-store receipt drawer has no `?open=`.

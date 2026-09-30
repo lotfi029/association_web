@@ -154,6 +154,18 @@
     @if (error(); as msg) {
       <p class="inline-error">{{ msg }}</p>
     }
+    @if (draftReceipts().length) {
+      <div class="note note--danger draft-receipts no-print" data-testid="po-draft-receipts">
+        <span>أذونات الاستلام المسودة لهذا الأمر:</span>
+        @for (r of draftReceipts(); track r.id) {
+          @if (canOpenReceipts()) {
+            <a dir="ltr" [routerLink]="['/inventory/receipts']" [queryParams]="{ open: r.id }">{{ r.number }}</a>
+          } @else {
+            <span dir="ltr">{{ r.number }}</span>
+          }
+        }
+      </div>
+    }
     <div class="doc-actions no-print">
       @if (d.status === 'Draft' && canManage()) {
         <ams-button variant="primary" [disabled]="busy() || d.lines.length === 0" (click)="send()">إرسال للمورد</ams-button>

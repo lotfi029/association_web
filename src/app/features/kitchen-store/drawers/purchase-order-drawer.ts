@@ -1,11 +1,13 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo, todayCairo } from '@core/date/date';
+import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import type { KitchenStoreOverview } from '@data/inventory/models/kitchen-store.model';
 import type { PurchaseOrderDetail, PurchaseOrderLineDetail } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
@@ -43,10 +45,13 @@ export interface PoStoreOption {
  * ClosedShort «أُغلق بالمستلم»), «إلغاء» while nothing was received. «طباعة التقرير» prints the A4 order.
  * Estimates (SE-A3 `estimatedUnitCost`) show only when non-null. Every error arrives through `ErrorDisplay`
  * (`PurchaseOrder.SupplierRequired`, `.HasReceipts`, `.HasDraftReceipts`, `.NotPartiallyReceived`, `Receipt.PurchaseOrderMismatch`).
+ * FU-1 (W-4): `.HasDraftReceipts` (close-short while a Draft receipt waits) also lists that PO's Draft receipts — links to
+ * `/inventory/receipts?open=` for `Inventory.Receipts.View`, the plain numbers otherwise (the kitchen-store receipt drawer
+ * has no `?open=`). The receipts list has no `purchaseOrderId` filter: store + supplier + Draft, then this PO's rows.
  */
 @Component({
   selector: 'app-purchase-order-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPrintPage, AmsReasonDialog, AmsStatusFlow, AmsSupplierLookupPicker],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPrintPage, AmsReasonDialog, AmsStatusFlow, AmsSupplierLookupPicker, RouterLink],
   templateUrl: './purchase-order-drawer.html',
   styleUrl: './store-drawers.scss',
 })
@@ -124,6 +129,9 @@ export class PurchaseOrderDrawer {
 
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** FU-1 (W-4): this PO's Draft receipts, after an action was refused with `PurchaseOrder.HasDraftReceipts`. */
+  protected readonly draftReceipts = signal<readonly { readonly id: string; readonly number: string }[]>([]);
+  protected readonly canOpenReceipts = computed(() => this.permissions.has(InventoryPermissions.Receipts.View));
 
   constructor() {
     useResolvedNames(
@@ -137,6 +145,7 @@ export class PurchaseOrderDrawer {
       if (!this.open()) {
         this.createdId.set(null);
         this.error.set(null);
+        this.draftReceipts.set([]);
         this.newStoreId.set(null);
         this.newSupplierId.set(null);
         this.newNotes.set('');
@@ -366,13 +375,27 @@ export class PurchaseOrderDrawer {
   private async run(action: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
+    this.draftReceipts.set([]);
     try {
       await action();
     } catch (error: unknown) {
       this.error.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      const d = this.detail.value();
+      if (d && hasCode(error, 'PurchaseOrder.HasDraftReceipts')) await this.loadDraftReceipts(d);
       this.detail.reload();
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** The Draft receipts against `d` — the list is gated like its endpoint (`Inventory.Receipts.View` or `Kitchen.Store.View`). */
+  private async loadDraftReceipts(d: PurchaseOrderDetail): Promise<void> {
+    if (!this.permissions.hasAny([InventoryPermissions.Receipts.View, KitchenPermissions.Store.View])) return;
+    try {
+      const rows = await firstValueFrom(this.receiptsApi.list({ warehouseId: d.warehouseId, supplierId: d.supplierId ?? undefined, status: 'Draft' }));
+      this.draftReceipts.set(rows.filter((r) => r.purchaseOrderId === d.id).map((r) => ({ id: r.id, number: r.receiptNumber })));
+    } catch {
+      // The refusal's own message above already says what to do.
     }
   }
 }

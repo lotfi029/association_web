@@ -111,8 +111,9 @@ try {
   numbers.planQuick = pr.planNumber;
   const orderP = await poll(async () => {
     const o = await orderOf(pr.productionOrderId, km);
-    return o.purchaseOrderId ? o : null;
-  }, 'the PO from the outbox');
+    // the id lands first; the number follows once the PO is read back (full pass W12: «PO null» on the first read)
+    return o.purchaseOrderId && o.purchaseOrderNumber ? o : null;
+  }, 'the PO (id and number) from the outbox');
   numbers.poAuto = orderP.purchaseOrderNumber;
   numbers.requestSplit = pr.materialRequestNumber;
   proof.check('W7/W9 KitchenManager: «إنشاء أمر شراء بالنواقص» → order «بانتظار الشراء» with its PO (split: the store part requested too when present), sponsor copied',

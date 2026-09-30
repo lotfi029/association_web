@@ -4093,3 +4093,105 @@ Own cash account **FAC_000090** (opening 500).
 ### Deferred to local
 
 - **API CSVs carry Latin words** (`FinanceReportCsv`: `Cash`/`Bank`, direction, register types/statuses, `True`/`False`) and `MM/dd/yyyy` dates — for the API's owner; the web downloads the server's file unchanged.
+
+## W12 — consistency and close-out (web chain)
+
+Plan: `docs/WEB-CHAIN-PLAN.md` W12. Mode CLOUD. API `web-gaps` @ `d2d7fa0`. Code in checkpoint `96ff9a9` (marked in
+progress) plus this commit.
+
+### Latin sweep and per-role walkthrough — `e2e/cloud/w12.mjs` (513 steps, **0 failures**)
+
+As every role of the chain through the real `/login`: the landing route, every nav item the sidebar offers (module by
+module through `data-mod-id` / `data-nav-id`), the first row's drawer on each list page, and one forbidden URL; the
+Latin-word check on every page and drawer; zero 403, zero 5xx, zero visible GUIDs on every step. Result file
+`e2e/cloud/results/w12-roles.json` (git-ignored); Latin hits: **none**.
+
+| Role | Landing | Nav pages | Drawers | Forbidden URL | 403 | GUIDs |
+|---|---|---|---|---|---|---|
+| Admin | `/employees` | 60 | 28 | — (holds all 184) | 0 | 0 |
+| HR | `/employees` | 4 | 1 | `/finance/settings` → `/not-authorized` | 0 | 0 |
+| InventoryManager | `/inventory/dashboard` | 26 | 10 | `/employees` → `/not-authorized` | 0 | 0 |
+| Storekeeper | `/inventory/receipts` | 21 | 9 | `/inventory/settings` → `/not-authorized` | 0 | 0 |
+| KitchenManager | `/kitchen/dashboard` | 18 | 2 | `/employees` → `/not-authorized` | 0 | 0 |
+| Cook | `/kitchen/dashboard` | 18 | 2 | `/finance/dashboard` → `/not-authorized` | 0 | 0 |
+| Accountant | `/finance/dashboard` | 8 | 6 | `/employees` → `/not-authorized` | 0 | 0 |
+| KitchenAccountant (Kitchen fund only) | `/finance/dashboard` | 9 | 6 | `/inventory/receipts` → `/not-authorized` | 0 | 0 |
+| FinanceManager | `/finance/dashboard` | 9 | 7 | `/employees` → `/not-authorized` | 0 | 0 |
+
+Each role's main tasks are the session proofs below, run as that role.
+
+**What the sweep found and fixed:**
+- `/kitchen/stock` subtitle carried English («K2's own minimal slice») → Arabic.
+- Kitchen reports showed raw product ids to roles without `Inventory.Products.View` (Cook) → `KitchenReportsPage`
+  resolves the product / beneficiary / employee ids of the rows on screen through `ReferenceStore.resolve*`.
+- `/settings` password rules showed «(a-z)» / «(A-Z)» outside `dir="ltr"` → wrapped.
+- `ui/file-drop` listed Latin extensions in its hint and error → inside `dir="ltr"` spans.
+- `ui/paged-table` dropped custom cell templates (found by W9, fixed with W10).
+- `docStatusPill` / `transactionStatus` wording checked: kept as is (see Decisions).
+
+### Full chain, once, live (every session proof in order, 2026-09-29 22:43–23:14 UTC)
+
+| Proof | Result |
+|---|---|
+| w0 | 226 steps, 0 failures |
+| w1 | 39 / 0 |
+| w2 | 28 / 0 |
+| w3 | 42 / 0 |
+| w4 | 86 / 0 |
+| w5 | 59 / 1 → fixed, re-run 59 / 0 (2026-09-30: KPO_000165, PO_000067, KMR_000168) |
+| w6 | 53 / 0 |
+| w7 | 22 / 0 |
+| w8 | 50 / 0 |
+| w9 | 71 / 0 |
+| w10 | 72 / 0 |
+| w11 | 92 / 0 |
+| w12 | 513 / 0 (re-run after the container restart: 513 / 0) |
+
+This covers the plan's three chains: season → plan → split release → PO → receive → top-up → produce → meal cost → R1
+(w3, w5, w6, w7); vendor receipt → finance draft → approve (w9); close check → close → R2 letters (w6).
+The w5 failure was the proof reading the order's `purchaseOrderNumber` before the outbox filled it (the id lands
+first); the poll now waits for both.
+
+### Counts (plan §4)
+
+- Permission catalog **184** (W0; `/permissions` and the role editor).
+- Nav: **60** items in 6 modules; **17 new** — HR 1 (`hrkstaff`), Inventory 2 (`ikstore`, `ipos`), Kitchen 4 (`kpos`,
+  `kseasons`, `kstaff`, `kstore`), Finance 10 (`fdash`, `ffund`, `facc`, `fcat`, `ftx`, `fappr`, `fspn`, `frec`, `frep`, `fset`).
+- Contracts (`docs/WEB-CHAIN-CONTRACTS.md`): **406** API routes — **402 used**, **0 to build**, 4 not for the web; Finance 77
+  (76 + WA's `lookups/employees`).
+
+### Docs
+
+- README: the seven areas, the Kitchen and Finance routes, the Finance report registry.
+- `CLAUDE.md`: the web-chain rules R1 (names, never ids), R2 (one permission catalog, 184), R3 (Finance pickers and
+  fund scope) and the enforced Arabic-only sweep.
+- `scripts/contract-inventory.mjs` (W11) resolves `${this.base}/…` and registry-driven report paths.
+
+### Gates
+
+- `ng lint` clean; `ng build --configuration production` clean; `ng test` 6 files / 17 tests.
+- Secret gate 0 / 0.
+
+### Decisions taken
+
+- **Stored data words allowed by name** in the sweep: «KPROOF Bank» (API finance proofs), «test login» (seeded admin
+  note), «CLOUD-0A test product» (API cloud seed), «KPROOF W2 association stock» (the reason text of W2's earlier runs —
+  confirmed documents are never edited, BR-007; W2 now writes Arabic). Interface text never gets an exemption.
+- **One drawer per list page** (the first row) is the sweep's drawer coverage; kitchen lists that were empty for the
+  kitchen in scope open none (KitchenManager / Cook: 2 each) — their drawers are covered by w1–w7.
+- **Status wording kept:** transactions read «معتمد» (`transactionStatus`), document pills «معتمدة» (`docStatusPill`) —
+  each matches its own noun in the prototype; not unified.
+- **Admin has no forbidden-URL row:** it holds the whole catalog.
+
+### Deferred to local
+
+- **API:** the Finance CSVs carry Latin enum names and `MM/dd/yyyy` dates (`FinanceReportCsv`, W11); a totals endpoint
+  for the sponsorship list tiles (W10).
+- The corrupted `Storekeeper` role name on `/roles` from earlier phases is unchanged (local database only; not present in
+  the cloud dev database).
+
+### Current honest status — web chain (W0 → W12)
+
+All sessions W0–W12 are committed on `web-chain` with their proofs passing live in the cloud container; WA is on the
+API's `web-gaps` (draft PR lotfi029/association_api#12). The earlier M-series «Still genuinely open» list above is
+unchanged by the chain except where a session says otherwise. Nothing is merged.

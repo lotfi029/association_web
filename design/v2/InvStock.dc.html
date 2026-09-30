@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأرصدة والحركات — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="stock" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="warehouse" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">الأرصدة والحركات</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">رصيد كل صنف في المخازن، ودفعاته، وكل حركة دخلت أو خرجت.</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{doExport}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg>تصدير</button>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div role="tablist" aria-label="عرض الأرصدة" style="display: flex; gap: 24px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="height: 48px; padding: 0; border: 0; background: transparent; border-bottom: 3px solid {{tb.bd}}; margin-bottom: -1px; font-family: inherit; font-size: 14px; font-weight: 500; color: {{tb.fg}}; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">{{tb.t}}<sc-if value="{{tb.hasN}}" hint-placeholder-val="{{ true }}"><span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: {{tb.nbg}}; color: {{tb.nfg}}">{{tb.n}}</span></sc-if></button>
+</sc-for>
+</div>
+
+<sc-if value="{{showSearch}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<div style="position: relative; display: flex; align-items: center; width: 300px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6966" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 11px; pointer-events: none"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input type="search" aria-label="بحث باسم الصنف أو رقم الدفعة" placeholder="بحث باسم الصنف أو رقم الدفعة" value="{{q}}" onChange="{{onQ}}" style="width: 100%; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; background: #FFFFFF; padding: 0 36px 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="flex: 1"></div>
+<span style="font-size: 13px; color: #5E6966">القيمة الإجمالية <b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">39,525.00</b> ج.م · الدفعات المقيّمة فقط</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isItems}}" hint-placeholder-val="{{ true }}">
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الصنف</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">التصنيف</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الرصيد</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحد الأدنى</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">أقرب انتهاء</th>
+<th style="text-align: end; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">القيمة (ج.م)</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{itemRows}}" as="r" hint-placeholder-count="10">
+<tr style-hover="background: #F3F9F8" style="background: {{r.rowBg}}">
+<td style="height: {{r.h}}; padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<sc-if value="{{r.main}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" onClick="{{r.toggle}}" aria-expanded="{{r.open}}" aria-label="{{r.tLabel}}" style-hover="background: #F0EDE6" style="width: 28px; height: 28px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{r.rot}})"><path d="m6 9 6 6 6-6"></path></svg></button>
+<div style="display: flex; flex-direction: column">
+<b style="font-size: 14px; font-weight: 700">{{r.n}}</b>
+<span style="font-size: 12px; color: #5E6966">{{r.where}}</span>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{r.sub}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; padding-right: 38px">
+<span dir="{{r.cdir}}" style="font-family: 'Inter', 'Tajawal', system-ui, sans-serif; font-size: 12.5px; font-weight: 700; color: #36413E; text-align: right">{{r.code}}</span>
+<span style="font-size: 12px; color: #5E6966">{{r.wh}}</span>
+</div>
+</sc-if>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: {{r.fs}}; color: {{r.c2}}">{{r.cat}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; text-align: end"><span style="font-family: 'Inter', system-ui, sans-serif; font-weight: {{r.fw}}; color: {{r.balFg}}">{{r.bal}}</span> <span style="font-size: 13px; color: #5E6966">{{r.u}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; text-align: end">
+<div style="display: inline-flex; align-items: center; gap: 8px">
+<sc-if value="{{r.under}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #FDE68A; background: #FFFBEB; color: #B45309"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>تحت الحد</span></sc-if>
+<span style="font-family: 'Inter', system-ui, sans-serif; color: {{r.minFg}}">{{r.min}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<sc-if value="{{r.ex.pill}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.ex.bd}}; background: {{r.ex.bg}}; color: {{r.ex.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.ex.t}}</span></sc-if>
+<sc-if value="{{r.ex.plain}}" hint-placeholder-val="{{ true }}"><span style="font-size: 14px; color: {{r.ex.fg}}">{{r.ex.t}}</span></sc-if>
+</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; text-align: end; font-family: 'Inter', system-ui, sans-serif; font-weight: {{r.vfw}}; font-size: {{r.vfs}}; color: {{r.vfg}}">{{r.val}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+
+<sc-if value="{{isBatches}}" hint-placeholder-val="{{ false }}">
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الدفعة</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الصنف</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الانتهاء</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المورد</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">قيمة الوحدة</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الرصيد</th>
+<th style="height: 40px; padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">إجراء</span></th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{batchRows}}" as="b" hint-placeholder-count="13">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 56px; padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<sc-if value="{{b.tracked}}" hint-placeholder-val="{{ true }}"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{b.code}}</span></sc-if>
+<sc-if value="{{b.untracked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #5E6966">غير متتبَّع</span></sc-if>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: 14px; font-weight: 700">{{b.n}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<sc-if value="{{b.ex.pill}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{b.ex.bd}}; background: {{b.ex.bg}}; color: {{b.ex.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{b.ex.t}}</span></sc-if>
+<sc-if value="{{b.ex.plain}}" hint-placeholder-val="{{ true }}"><span style="font-size: 14px; color: {{b.ex.fg}}">{{b.ex.t}}</span></sc-if>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: 14px">{{b.sup}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; text-align: end"><span style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: {{b.uvFg}}; font-size: {{b.uvFs}}">{{b.uv}}</span> <span style="font-size: 13px; color: #5E6966">{{b.uvU}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; text-align: end"><span style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: {{b.qFg}}">{{b.q}}</span> <span style="font-size: 13px; color: #5E6966">{{b.u}}</span></td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; text-align: end">
+<button type="button" onClick="{{b.trace}}" aria-label="{{b.tLabel}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-9 4 18 3-9h4"></path></svg>تتبّع</button>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+
+<sc-if value="{{isMoves}}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="تصفية حسب نوع الحركة" style="display: flex; gap: 8px; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="7">
+<button type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer">{{c.t}}<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; color: {{c.nc}}">{{c.n}}</span></button>
+</sc-for>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">التاريخ والوقت</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">النوع</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المخزن</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الصنف · الدفعة</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الكمية</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المستند</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الموظف</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{moves}}" as="m" hint-placeholder-count="10">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 56px; padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: 14px">{{m.date}} <span style="font-family: 'Inter', system-ui, sans-serif; font-size: 13px; color: #5E6966">{{m.t}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{m.ty.bd}}; background: {{m.ty.bg}}; color: {{m.ty.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{m.ty.t}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: 14px">{{m.w}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: 14px"><b style="font-weight: 700">{{m.n}}</b> <span style="color: #5E6966">·</span> <span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{m.code}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; text-align: end"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: {{m.qc}}">{{m.qs}}</span> <span style="font-size: 13px; color: #5E6966">{{m.u}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap"><a href="{{m.href}}" dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; font-weight: 500" style-hover="text-decoration: underline">{{m.doc}}</a></td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: 14px">{{m.by}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; text-align: center; color: #5E6966; font-size: 14px">لا توجد نتائج مطابقة. جرّب اسمًا آخر أو رقم دفعة.</div>
+</sc-if>
+</section>
+</main>
+</div>
+
+<sc-if value="{{traceOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeTrace}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="tr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="tr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">{{tr.title}}</h2>
+<button type="button" onClick="{{closeTrace}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px 16px; align-items: baseline">
+<span style="font-size: 13px; color: #5E6966">الصنف</span><span style="font-size: 14px; font-weight: 500">{{tr.n}}</span>
+<span style="font-size: 13px; color: #5E6966">المورد</span><span style="font-size: 14px; font-weight: 500">{{tr.sup}}</span>
+<span style="font-size: 13px; color: #5E6966">قيمة الوحدة</span><span style="font-size: 14px; font-weight: 500"><span style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700">{{tr.uv}}</span> <span style="font-size: 13px; color: #5E6966">{{tr.uvU}}</span></span>
+<span style="font-size: 13px; color: #5E6966">الانتهاء</span><span style="font-size: 14px; font-weight: 500">{{tr.exp}}</span>
+<span style="font-size: 13px; color: #5E6966">الرصيد الحالي</span>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{tr.bal}}" as="x" hint-placeholder-count="2">
+<span style="font-size: 14px; font-weight: 500">{{x.w}} · <span style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700">{{x.q}}</span> {{tr.u}}</span>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 700">مسار الدفعة</h3>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{tr.ev}}" as="e" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px">
+<div style="display: flex; flex-direction: column; align-items: center; flex: none; width: 28px">
+<span style="width: 28px; height: 28px; box-sizing: border-box; border-radius: 999px; background: {{e.bg}}; border: 1px solid {{e.bd}}; color: {{e.fg}}; display: grid; place-items: center; flex: none">
+<sc-if value="{{e.plus}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></sc-if>
+<sc-if value="{{e.minus}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></sc-if>
+</span>
+<span style="flex: 1; width: 1px; min-height: 12px; background: {{e.line}}"></span>
+</div>
+<div style="flex: 1; min-width: 0; padding: 2px 0 20px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px">
+<b style="font-size: 14px; font-weight: 700">{{e.ty}}</b>
+<span style="font-size: 13px; color: #5E6966">· {{e.w}}</span>
+<span style="flex: 1"></span>
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 700; color: {{e.qc}}">{{e.qs}}</span><span style="font-size: 13px; color: #5E6966">{{tr.u}}</span>
+</div>
+<span style="font-size: 13px; color: #5E6966">{{e.when}} · {{e.by}} · <a href="{{e.href}}" dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; font-weight: 500" style-hover="text-decoration: underline">{{e.doc}}</a></span>
+<sc-if value="{{e.note}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: {{e.noteFg}}">{{e.note}}</span></sc-if>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{tr.none}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 24px; border: 1px dashed #D6D1C6; border-radius: 10px; text-align: center; font-size: 13px; color: #5E6966">لا توجد حركات مسجّلة على هذه الدفعة في سجل الحركات الحالي.</div>
+</sc-if>
+</div>
+</div>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeTrace}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إغلاق</button>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({ tab: 'items', q: '', exp: { p1: true }, trace: '', mf: 'all' }, this.state || {});
+    var TODAY = '2026-09-24';
+    var MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    function fmt(d) { return +d.slice(8, 10) + ' ' + MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
+    function fmtS(d) { return +d.slice(8, 10) + ' ' + MON[+d.slice(5, 7) - 1]; }
+    function days(a, b) { function p(s) { return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); } return Math.round((p(a) - p(b)) / 86400000); }
+    function inDays(n) { return n === 1 ? 'غدًا' : n === 2 ? 'بعد يومين' : n <= 10 ? 'بعد ' + n + ' أيام' : 'بعد ' + n + ' يومًا'; }
+    function money(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    var TONE = {
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' }, warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      danger: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' }, info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      accent: { bg: '#E6F4F3', fg: '#0B626B', bd: '#B5DEDA' }, neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    function expCell(exp, short) {
+      if (!exp) return { pill: false, plain: true, t: 'بلا تاريخ', fg: '#5E6966' };
+      var dd = days(exp, TODAY);
+      if (dd < 0) return Object.assign({ pill: true, plain: false, t: 'منتهي ' + fmtS(exp) }, TONE.danger);
+      if (dd <= 30) return Object.assign({ pill: true, plain: false, t: short ? inDays(dd) : fmtS(exp) + ' · ' + inDays(dd) }, TONE.warning);
+      return { pill: false, plain: true, t: fmt(exp), fg: '#1C2422' };
+    }
+    var WH = { w1: 'المخزن الرئيسي', w2: 'مخزن التبريد', w3: 'مخزن فرع شبرا' };
+    var PR = {
+      p1: { n: 'أرز مصري', cat: 'مواد غذائية جافة', u: 'كجم', min: 100 }, p2: { n: 'عدس أصفر', cat: 'بقوليات', u: 'كجم', min: 50 },
+      p3: { n: 'مكرونة 400 جم', cat: 'مواد غذائية جافة', u: 'كيس', min: null }, p4: { n: 'زيت طعام', cat: 'زيوت ودهون', u: 'لتر', min: 120 },
+      p5: { n: 'صلصة طماطم', cat: 'مواد غذائية جافة', u: 'علبة', min: null }, p6: { n: 'بصل', cat: 'مواد غذائية جافة', u: 'كجم', min: null },
+      p7: { n: 'دجاج مجمد', cat: 'لحوم ودواجن', u: 'كجم', min: 40 }, p8: { n: 'سمن', cat: 'زيوت ودهون', u: 'كجم', min: null },
+      p9: { n: 'ملح', cat: 'مواد غذائية جافة', u: 'كجم', min: null }, p10: { n: 'بطانية صوف', cat: 'مستلزمات شتوية', u: 'قطعة', min: 30 }
+    };
+    var DELTA = 'شركة الدلتا للتوريدات الغذائية', AYADI = 'جمعية أيادي الخير', GOV = 'مديرية التضامن الاجتماعي بالقاهرة';
+    var BT = {
+      bt1: { p: 'p1', no: 'L-0801', exp: '2026-10-15', s: AYADI, uv: 30 }, bt2: { p: 'p1', no: 'L-0923', exp: '2027-03-01', s: DELTA, uv: 32 },
+      bt3: { p: 'p2', no: 'ADS-114', exp: '2026-12-15', s: AYADI, uv: 58 }, bt4: { p: 'p3', no: 'MK-77', exp: '2027-05-10', s: DELTA, uv: 11 },
+      bt5: { p: 'p4', no: 'OL-31', exp: '2027-01-20', s: 'طارق عبد الحميد', uv: 72 }, bt6: { p: 'p5', no: 'TS-09', exp: '2026-10-05', s: DELTA, uv: 14 },
+      bt7: { p: 'p6', no: '', exp: null, s: DELTA, uv: 12 }, bt8: { p: 'p7', no: 'CH-552', exp: '2026-10-30', s: DELTA, uv: 115 },
+      bt9: { p: 'p8', no: 'SM-12', exp: '2026-11-11', s: AYADI, uv: null }, bt10: { p: 'p9', no: '', exp: null, s: GOV, uv: 6 },
+      bt11: { p: 'p10', no: '', exp: null, s: GOV, uv: null }, bt12: { p: 'p2', no: 'ADS-098', exp: '2026-09-20', s: AYADI, uv: 55 },
+      bt13: { p: 'p1', no: '', exp: null, s: '', uv: null }
+    };
+    var STOCK = [['bt1', 'w1', 35], ['bt2', 'w1', 420], ['bt2', 'w3', 60], ['bt13', 'w1', 25], ['bt3', 'w1', 40], ['bt12', 'w1', 0], ['bt4', 'w1', 230], ['bt5', 'w1', 95], ['bt6', 'w1', 140], ['bt7', 'w1', 50], ['bt8', 'w2', 75], ['bt9', 'w1', 30], ['bt10', 'w1', 40], ['bt11', 'w3', 22]];
+    var LEDGER = [
+      ['2026-09-24', '10:52', 'KitchenIssue', 'w1', 'bt4', -30, 'KIS_000019', 'خالد سمير الديب', 'إلى مطبخ المقر الرئيسي'],
+      ['2026-09-24', '10:52', 'KitchenIssue', 'w1', 'bt7', -10, 'KIS_000019', 'خالد سمير الديب', 'إلى مطبخ المقر الرئيسي'],
+      ['2026-09-21', '11:05', 'Adjustment', 'w1', 'bt12', -6, 'ADJ_000008', 'هالة مصطفى نصر', 'منتهي الصلاحية'],
+      ['2026-09-19', '14:10', 'KitchenIssue', 'w1', 'bt2', -60, 'KIS_000018', 'خالد سمير الديب', 'إلى مطبخ المقر الرئيسي'],
+      ['2026-09-18', '12:30', 'Receipt', 'w1', 'bt3', 60, 'RCV_000086', 'خالد سمير الديب', 'من جمعية أيادي الخير'],
+      ['2026-09-18', '12:30', 'Receipt', 'w1', 'bt9', 30, 'RCV_000086', 'خالد سمير الديب', 'من جمعية أيادي الخير'],
+      ['2026-09-16', '09:40', 'Return', 'w1', 'bt3', 1, 'RET_000006', 'خالد سمير الديب', 'من المستفيد سعيد عبد الله حسن'],
+      ['2026-09-15', '13:10', 'Distribution', 'w1', 'bt1', -4, 'DST_000221', 'خالد سمير الديب', 'للمستفيدة نادية كمال يوسف'],
+      ['2026-09-15', '10:00', 'Transfer', 'w3', 'bt2', 58, 'TRF_000012', 'يوسف عماد شحاتة', 'أُرسل 60 · فاقد نقل 2 كجم — كرتونة تالفة أثناء النقل'],
+      ['2026-09-14', '09:20', 'Transfer', 'w1', 'bt2', -60, 'TRF_000012', 'خالد سمير الديب', 'إلى مخزن فرع شبرا'],
+      ['2026-09-10', '11:20', 'Distribution', 'w1', 'bt1', -10, 'DST_000214', 'خالد سمير الديب', 'للمستفيدة فاطمة محمود علي'],
+      ['2026-08-27', '09:15', 'Receipt', 'w1', 'bt2', 540, 'RCV_000079', 'خالد سمير الديب', 'من شركة الدلتا للتوريدات الغذائية']
+    ];
+    var TYPES = { Receipt: ['استلام', 'success'], Distribution: ['صرف للمستفيدين', 'accent'], KitchenIssue: ['صرف للمطابخ', 'accent'], Transfer: ['تحويل', 'info'], Adjustment: ['تسوية', 'warning'], Return: ['مرتجع', 'neutral'] };
+    function docHref(d) { return d.indexOf('KIS') === 0 ? 'InvKitchenReqs.dc.html' : 'InvDoc.dc.html'; }
+    var q = st.q.trim().toLowerCase();
+    var tabs = [['items', 'حسب الصنف', 0], ['batches', 'الدفعات', 13], ['moves', 'سجل الحركات', 0]].map(function (x) {
+      var on = x[0] === st.tab;
+      return { t: x[1], n: x[2], hasN: x[2] > 0, on: on, fg: on ? '#0E7C86' : '#5E6966', bd: on ? '#0E7C86' : 'transparent', nbg: on ? '#E6F4F3' : '#F0EDE6', nfg: on ? '#0B626B' : '#45514E', pick: function () { self.setState({ tab: x[0] }); } };
+    });
+    /* by item: product rows + expandable batch sub-rows */
+    var itemRows = [];
+    Object.keys(PR).forEach(function (pid) {
+      var p = PR[pid];
+      var lines = STOCK.filter(function (s) { return BT[s[0]].p === pid && s[2] > 0; });
+      if (q && p.n.toLowerCase().indexOf(q) < 0 && !lines.some(function (s) { return BT[s[0]].no.toLowerCase().indexOf(q) >= 0; })) return;
+      var bal = 0, val = 0, valued = false, whs = {}, near = null;
+      lines.forEach(function (s) {
+        var b = BT[s[0]]; bal += s[2]; whs[s[1]] = 1;
+        if (b.uv != null) { val += b.uv * s[2]; valued = true; }
+        if (b.exp && (!near || b.exp < near)) near = b.exp;
+      });
+      var nW = Object.keys(whs).length, under = p.min != null && bal < p.min, open = !!st.exp[pid];
+      itemRows.push({
+        main: true, sub: false, h: '60px', rowBg: '#FFFFFF', n: p.n, open: open, rot: open ? '0deg' : '90deg',
+        tLabel: (open ? 'إخفاء دفعات ' : 'عرض دفعات ') + p.n,
+        where: (nW === 1 ? 'مخزن واحد' : 'في ' + (nW === 2 ? 'مخزنين' : nW + ' مخازن')) + ' · ' + (lines.every(function (s) { return !BT[s[0]].no; }) ? 'بدون تتبّع بالدفعة' : lines.length === 1 ? 'دفعة واحدة' : lines.length === 2 ? 'دفعتان' : lines.length + ' دفعات'),
+        cat: p.cat, fs: '14px', c2: '#1C2422', bal: bal, u: p.u, fw: '600', balFg: under ? '#B45309' : '#1C2422',
+        min: p.min == null ? '—' : p.min, minFg: p.min == null ? '#5E6966' : '#1C2422', under: under,
+        ex: expCell(near, true), val: valued ? money(val) : 'غير مقيّم', vfw: valued ? '600' : '400', vfs: valued ? '14px' : '13px', vfg: valued ? '#1C2422' : '#5E6966',
+        toggle: function () { var e = Object.assign({}, st.exp); e[pid] = !open; self.setState({ exp: e }); }
+      });
+      if (open) lines.forEach(function (s) {
+        var b = BT[s[0]];
+        itemRows.push({
+          main: false, sub: true, h: '48px', rowBg: '#F7F5F0', code: b.no || 'بدون دفعة', cdir: b.no ? 'ltr' : 'rtl', wh: WH[s[1]], cat: b.s ? 'المورد: ' + b.s : 'مصدر غير محدد', fs: '13px', c2: '#5E6966',
+          bal: s[2], u: p.u, fw: '500', balFg: '#1C2422', min: '', minFg: '#5E6966', under: false, ex: expCell(b.exp, false),
+          val: b.uv == null ? 'غير مقيّم' : money(b.uv * s[2]), vfw: '500', vfs: '13px', vfg: b.uv == null ? '#5E6966' : '#36413E'
+        });
+      });
+    });
+    /* batches: nearest expiry first */
+    var bids = Object.keys(BT).sort(function (a, b) { var x = BT[a].exp || '9999', y = BT[b].exp || '9999'; return x < y ? -1 : x > y ? 1 : 0; });
+    var batchRows = bids.filter(function (id) { var b = BT[id]; return !q || PR[b.p].n.toLowerCase().indexOf(q) >= 0 || b.no.toLowerCase().indexOf(q) >= 0; }).map(function (id) {
+      var b = BT[id], p = PR[b.p];
+      var bal = STOCK.filter(function (s) { return s[0] === id; }).reduce(function (a, s) { return a + s[2]; }, 0);
+      return {
+        code: b.no, tracked: !!b.no, untracked: !b.no, n: p.n, ex: expCell(b.exp, false), sup: b.s || '—',
+        uv: b.uv == null ? 'غير مقيّم' : money(b.uv), uvU: b.uv == null ? '' : 'ج.م', uvFg: b.uv == null ? '#5E6966' : '#1C2422', uvFs: b.uv == null ? '13px' : '14px',
+        q: bal, u: p.u, qFg: bal === 0 ? '#5E6966' : '#1C2422', tLabel: 'تتبّع الدفعة ' + (b.no || p.n),
+        trace: function () { self.setState({ trace: id }); }
+      };
+    });
+    /* movements */
+    var counts = { all: LEDGER.length };
+    LEDGER.forEach(function (m) { counts[m[2]] = (counts[m[2]] || 0) + 1; });
+    var chips = [['all', 'الكل']].concat(Object.keys(TYPES).map(function (k) { return [k, TYPES[k][0]]; })).map(function (c) {
+      var on = c[0] === st.mf;
+      return { t: c[1], n: counts[c[0]] || 0, on: on, bg: on ? '#E6F4F3' : '#FFFFFF', fg: on ? '#0B626B' : '#36413E', bd: on ? '#B5DEDA' : '#E7E3DA', nc: on ? '#0B626B' : '#5E6966', pick: function () { self.setState({ mf: c[0] }); } };
+    });
+    var moves = LEDGER.filter(function (m) { return st.mf === 'all' || m[2] === st.mf; }).map(function (m) {
+      var b = BT[m[4]], ty = TYPES[m[2]];
+      return {
+        date: fmt(m[0]), t: m[1], ty: Object.assign({ t: ty[0] }, TONE[ty[1]]), w: WH[m[3]], n: PR[b.p].n, code: b.no || '—',
+        qs: (m[5] > 0 ? '+' : '−') + Math.abs(m[5]), qc: m[5] > 0 ? '#15803D' : '#B91C1C', u: PR[b.p].u, doc: m[6], href: docHref(m[6]), by: m[7]
+      };
+    });
+    /* trace drawer */
+    var tb = BT[st.trace], tr = { title: '', n: '', sup: '', uv: '', uvU: '', exp: '', u: '', bal: [], ev: [], none: false };
+    if (tb) {
+      var ev = LEDGER.filter(function (m) { return m[4] === st.trace; }).slice().reverse();
+      tr = {
+        title: tb.no ? 'تتبّع الدفعة ' + tb.no : 'تتبّع رصيد ' + PR[tb.p].n + ' (بدون دفعة)', n: PR[tb.p].n, sup: tb.s || 'غير محدد',
+        uv: tb.uv == null ? 'غير مقيّم' : money(tb.uv), uvU: tb.uv == null ? '' : 'ج.م', exp: tb.exp ? fmt(tb.exp) : 'بلا تاريخ', u: PR[tb.p].u,
+        bal: STOCK.filter(function (s) { return s[0] === st.trace; }).map(function (s) { return { w: WH[s[1]], q: s[2] }; }),
+        none: ev.length === 0,
+        ev: ev.map(function (m, i) {
+          var plus = m[5] > 0, tone = plus ? TONE.success : TONE.danger;
+          return {
+            ty: TYPES[m[2]][0], w: WH[m[3]], plus: plus, minus: !plus, bg: tone.bg, fg: tone.fg, bd: tone.bd, line: i === ev.length - 1 ? 'transparent' : '#E7E3DA',
+            qs: (plus ? '+' : '−') + Math.abs(m[5]), qc: plus ? '#15803D' : '#B91C1C', when: fmt(m[0]) + ' ' + m[1], by: m[7], doc: m[6], href: docHref(m[6]),
+            note: m[8], noteFg: m[8].indexOf('فاقد') >= 0 ? '#B45309' : '#5E6966'
+          };
+        })
+      };
+    }
+    var isItems = st.tab === 'items', isBatches = st.tab === 'batches';
+    return {
+      tabs: tabs, isItems: isItems, isBatches: isBatches, isMoves: st.tab === 'moves', showSearch: isItems || isBatches,
+      q: st.q, onQ: function (e) { self.setState({ q: e.target.value }); },
+      itemRows: itemRows, batchRows: batchRows, chips: chips, moves: moves,
+      empty: (isItems && itemRows.length === 0) || (isBatches && batchRows.length === 0),
+      traceOpen: !!tb, tr: tr, closeTrace: function () { self.setState({ trace: '' }); },
+      doExport: function () { self.say('تم تجهيز ملف الأرصدة للتنزيل'); },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

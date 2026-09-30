@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ملف الموظف — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="emps" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="none" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<a href="HrEmployees.dc.html" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #5E6966; align-self: flex-start" style-hover="color: #1C2422"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>الموظفون</a>
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="width: 56px; height: 56px; border-radius: 999px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; font-size: 18px; font-weight: 700; flex: none; box-sizing: border-box">{{ini}}</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 12px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">{{name}}</h1>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{stp.bd}}; background: {{stp.bg}}; color: {{stp.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{stp.t}}</span>
+</div>
+<p style="margin: 0; font-size: 15px; color: #5E6966"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">EMP-1042</span> · {{titleName}} · {{deptName}}</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{openDrawer}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg>تعديل البيانات</button>
+<sc-if value="{{isActive}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{openSuspend}}" style-hover="background: #FEF2F2; border-color: #FECACA" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #B91C1C; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m4.9 4.9 14.2 14.2"></path></svg>إيقاف الموظف</button>
+</sc-if>
+<sc-if value="{{isSuspended}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{reactivate}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>إعادة التفعيل</button>
+</sc-if>
+</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start">
+
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div role="tablist" aria-label="أقسام ملف الموظف" style="display: flex; gap: 24px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="height: 48px; padding: 0; border: 0; background: transparent; border-bottom: 3px solid {{tb.bd}}; margin-bottom: -1px; font-family: inherit; font-size: 14px; font-weight: 500; color: {{tb.fg}}; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">{{tb.t}}<sc-if value="{{tb.hasN}}" hint-placeholder-val="{{ false }}"><span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: {{tb.nbg}}; color: {{tb.nfg}}">{{tb.n}}</span></sc-if></button>
+</sc-for>
+</div>
+
+<sc-if value="{{isInfo}}" hint-placeholder-val="{{ true }}">
+<div role="tabpanel" style="padding: 24px">
+<dl style="margin: 0; display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px 16px; align-items: center">
+<dt style="font-size: 13px; color: #5E6966">الرقم الوظيفي</dt>
+<dd style="margin: 0"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 500">EMP-1042</span></dd>
+<dt style="font-size: 13px; color: #5E6966">القسم</dt>
+<dd style="margin: 0; font-size: 14px; font-weight: 500">{{deptName}}</dd>
+<dt style="font-size: 13px; color: #5E6966">المسمى الوظيفي</dt>
+<dd style="margin: 0; font-size: 14px; font-weight: 500">{{titleName}}</dd>
+<dt style="font-size: 13px; color: #5E6966">نوع التعاقد</dt>
+<dd style="margin: 0; font-size: 14px; font-weight: 500">{{contractName}}</dd>
+<dt style="font-size: 13px; color: #5E6966">تاريخ التعيين</dt>
+<dd style="margin: 0; font-size: 14px; font-weight: 500">{{hire}} <span style="font-size: 13px; font-weight: 400; color: #5E6966">({{since}})</span></dd>
+<dt style="font-size: 13px; color: #5E6966">المدير المباشر</dt>
+<dd style="margin: 0">
+<sc-if value="{{hasMgr}}" hint-placeholder-val="{{ true }}">
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 28px; height: 28px; border-radius: 999px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; font-size: 11px; font-weight: 700; box-sizing: border-box">{{mgrIni}}</span><span style="font-size: 14px; font-weight: 500">{{mgr}}</span></span>
+</sc-if>
+<sc-if value="{{noMgr}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: #5E6966">غير محدد</span></sc-if>
+</dd>
+<dt style="font-size: 13px; color: #5E6966">المطبخ المُسند</dt>
+<dd style="margin: 0; font-size: 14px; font-weight: 500">مطبخ المقر الرئيسي <span style="font-size: 13px; font-weight: 400; color: #5E6966">— منذ 1 مارس 2026</span></dd>
+</dl>
+</div>
+</sc-if>
+
+<sc-if value="{{isLeave}}" hint-placeholder-val="{{ false }}">
+<table role="tabpanel" style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الطلب</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الفترة والسبب</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المقدار</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+<th style="height: 40px; padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">إجراء</span></th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{lv}}" as="r" hint-placeholder-count="2">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.k.bd}}; background: {{r.k.bg}}; color: {{r.k.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.k.t}}</span>
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{r.code}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 14px; white-space: nowrap">{{r.period}}</span>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.reason}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; font-family: 'Inter', 'Tajawal', system-ui, sans-serif; font-size: 14px; font-weight: 500; white-space: nowrap">{{r.amount}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.s.bd}}; background: {{r.s.bg}}; color: {{r.s.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.s.t}}</span>
+</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; text-align: end">
+<sc-if value="{{r.pending}}" hint-placeholder-val="{{ false }}">
+<a href="HrLeave.dc.html" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; box-sizing: border-box">مراجعة<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+</sc-if>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+
+<sc-if value="{{isAccess}}" hint-placeholder-val="{{ false }}">
+<div role="tabpanel" style="padding: 24px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid #E7E3DA; border-radius: 16px; background: #F7F5F0">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<b id="acc-l" style="font-size: 14px; font-weight: 700">صلاحية الدخول للنظام</b>
+<span style="font-size: 13px; color: #5E6966">{{accHint}}</span>
+</div>
+<button type="button" role="switch" aria-checked="{{access}}" aria-labelledby="acc-l" onClick="{{toggleAccess}}" style="position: relative; width: 44px; height: 24px; flex: none; border: 0; padding: 0; border-radius: 999px; background: {{swBg}}; cursor: pointer"><span style="position: absolute; top: 3px; right: {{swR}}; width: 18px; height: 18px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.2)"></span></button>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px 16px; align-items: center">
+<dt style="font-size: 13px; color: #5E6966">اسم المستخدم</dt>
+<dd style="margin: 0"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 500">ahmed.mahmoud</span></dd>
+<dt style="font-size: 13px; color: #5E6966">الأدوار</dt>
+<dd style="margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{roleChips}}" as="rc" hint-placeholder-count="2">
+<span style="display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 999px; background: #F0EDE6; color: #1C2422; font-size: 13px; font-weight: 500; white-space: nowrap; box-sizing: border-box">{{rc.t}}</span>
+</sc-for>
+<sc-if value="{{noRoles}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #5E6966">بلا أدوار</span></sc-if>
+<button type="button" onClick="{{openRoles}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">تعديل الأدوار</button>
+</dd>
+<dt style="font-size: 13px; color: #5E6966">آخر دخول</dt>
+<dd style="margin: 0; font-size: 14px; font-weight: 500">اليوم <span style="font-family: 'Inter', system-ui, sans-serif">08:12</span></dd>
+</dl>
+<div style="display: flex; gap: 8px; padding-top: 20px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{resetPwd}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.5 7.5 3 3L22 7l-3-3"></path><path d="m21 2-9.6 9.6"></path><circle cx="7.5" cy="15.5" r="5.5"></circle></svg>إعادة تعيين كلمة المرور</button>
+<sc-if value="{{access}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{toggleAccess}}" style-hover="background: #FEF2F2; border-color: #FECACA" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #B91C1C; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إيقاف الدخول</button>
+</sc-if>
+<sc-if value="{{noAccess}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{toggleAccess}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">تفعيل الدخول</button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isFiles}}" hint-placeholder-val="{{ false }}">
+<div role="tabpanel">
+<sc-for list="{{files}}" as="fl" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid #E7E3DA">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; flex: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<b style="font-size: 14px; font-weight: 700">{{fl.name}}</b>
+<span style="font-size: 13px; color: #5E6966">{{fl.meta}}</span>
+</div>
+<button type="button" onClick="{{fl.dl}}" aria-label="{{fl.aria}}" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path><path d="M12 15V3"></path></svg></button>
+</div>
+</sc-for>
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px">
+<button type="button" onClick="{{upload}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg>رفع ملف</button>
+<span style="font-size: 13px; color: #5E6966">الحد الأقصى 5 م.ب</span>
+</div>
+</div>
+</sc-if>
+</section>
+
+<aside aria-labelledby="bal-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<h2 id="bal-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">رصيد الإجازات 2026</h2>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+<span style="font-size: 14px; font-weight: 500">الإجازة السنوية</span>
+<span style="font-size: 13px; color: #5E6966"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 700; color: #1C2422">{{used}}</b> مستخدم من <span style="font-family: 'Inter', system-ui, sans-serif">{{annual}}</span></span>
+</div>
+<div style="height: 6px; border-radius: 999px; background: #F0EDE6; overflow: hidden"><div style="height: 100%; border-radius: 999px; width: {{aPct}}; background: {{aBar}}"></div></div>
+<span style="font-size: 13px; color: #5E6966"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">{{left}}</b> يوم متبقٍ</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 20px; border-top: 1px solid #E7E3DA">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+<span style="font-size: 14px; font-weight: 500">أذونات سبتمبر</span>
+<span style="font-size: 13px; color: #5E6966"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 700; color: #1C2422">6</b> من <span style="font-family: 'Inter', system-ui, sans-serif">12</span> ساعة</span>
+</div>
+<div style="height: 6px; border-radius: 999px; background: #F0EDE6; overflow: hidden"><div style="height: 100%; border-radius: 999px; width: 50%; background: #0E7C86"></div></div>
+<span style="font-size: 13px; color: #5E6966">الإذن الواحد حتى 4 ساعات</span>
+</div>
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 20px; border-top: 1px solid #E7E3DA">
+<span style="font-size: 14px; font-weight: 500">بدون أجر</span>
+<span style="font-size: 13px; color: #5E6966"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 700; color: #1C2422">0</b> يوم</span>
+</div>
+<a href="HrLeave.dc.html" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg>تقديم طلب إجازة</a>
+</aside>
+
+</div>
+</main>
+</div>
+
+<sc-if value="{{drawer}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDrawer}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="dr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">تعديل بيانات الموظف</h2>
+<button type="button" onClick="{{closeDrawer}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-name" style="font-size: 13px; font-weight: 500">الاسم الكامل</label>
+<input id="f-name" type="text" value="{{f.name}}" onChange="{{onFName}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-dept" style="font-size: 13px; font-weight: 500">القسم</label>
+<select id="f-dept" value="{{f.dept}}" onChange="{{onFDept}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="0">قسم المشاريع</option>
+<option value="1">الموارد البشرية</option>
+<option value="2">الحسابات</option>
+<option value="3">المخازن</option>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-title" style="font-size: 13px; font-weight: 500">المسمى الوظيفي</label>
+<select id="f-title" value="{{f.title}}" onChange="{{onFTitle}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="0">منسق مشاريع</option>
+<option value="1">أخصائي موارد بشرية</option>
+<option value="2">محاسب</option>
+<option value="3">أمين مخزن</option>
+<option value="4">مدير قسم</option>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-contract" style="font-size: 13px; font-weight: 500">نوع التعاقد</label>
+<select id="f-contract" value="{{f.contract}}" onChange="{{onFContract}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="0">دوام كامل</option>
+<option value="1">دوام جزئي</option>
+<option value="2">مؤقت</option>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-hire" style="font-size: 13px; font-weight: 500">تاريخ التعيين</label>
+<input id="f-hire" type="date" value="{{f.hire}}" onChange="{{onFHire}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-annual" style="font-size: 13px; font-weight: 500">الرصيد السنوي للإجازات</label>
+<div style="display: flex; align-items: center; gap: 8px">
+<input id="f-annual" type="number" value="{{f.annual}}" onChange="{{onFAnnual}}" style="width: 110px; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: center; color: #1C2422">
+<span style="font-size: 13px; color: #5E6966">يوم في السنة · الافتراضي من السياسة 21 يومًا</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6966">الرقم الوظيفي EMP-1042 ثابت ولا يتغير.</p>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDrawer}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{saveEmp}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">حفظ التغييرات</button>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{mSuspend}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{closeModal}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="sus-h" style="position: relative; width: 480px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="sus-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">إيقاف {{name}}؟</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">سيتوقف دخوله للنظام ولن تُقبل له طلبات إجازة جديدة حتى إعادة تفعيله.</p>
+</div>
+<div style="padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 6px">
+<label for="sus-r" style="font-size: 13px; font-weight: 500">سبب الإيقاف</label>
+<textarea id="sus-r" rows="3" value="{{reason}}" onChange="{{onReason}}" placeholder="مثال: إجراء إداري لحين انتهاء التحقيق" style="min-height: 88px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; line-height: 1.55; color: #1C2422; resize: vertical"></textarea>
+<span style="font-size: 12px; color: #5E6966">السبب مطلوب ويُحفظ في سجل الموظف.</span>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{closeModal}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<sc-if value="{{canSuspend}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{confirmSuspend}}" style-hover="background: #B91C1C; border-color: #B91C1C" style="height: 38px; padding: 0 16px; border: 1px solid #DC2626; background: #DC2626; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إيقاف الموظف</button>
+</sc-if>
+<sc-if value="{{cantSuspend}}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled="{{ true }}" aria-disabled="true" style="height: 38px; padding: 0 16px; border: 1px solid #E7E3DA; background: #F0EDE6; color: #9AA39F; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: not-allowed">إيقاف الموظف</button>
+</sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{mRoles}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{closeModal}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="rl-h" style="position: relative; width: 480px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="rl-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">أدوار {{name}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">يرى الموظف في النظام ما تسمح به الأدوار المختارة فقط.</p>
+</div>
+<div role="group" aria-label="الأدوار" style="padding: 8px 24px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{roleOpts}}" as="o" hint-placeholder-count="10">
+<label style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 1px solid {{o.bd}}; border-radius: 10px; background: {{o.bg}}; font-size: 14px; cursor: pointer; box-sizing: border-box">
+<input type="checkbox" checked="{{o.on}}" onChange="{{o.toggle}}" style="width: 16px; height: 16px; accent-color: #0E7C86; margin: 0">{{o.name}}</label>
+</sc-for>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{closeModal}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{saveRoles}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">حفظ الأدوار</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({
+      tab: 'info', status: 'active', access: true, drawer: false, modal: '', reason: '',
+      emp: { name: 'أحمد محمود عبد الرحمن', dept: '0', title: '0', contract: '0', hire: '2023-03-12', annual: '21' },
+      f: {}, roles: ['موظف', 'مدير المطبخ'], rDraft: [], extraFiles: []
+    }, this.state || {});
+    var DEPTS = ['قسم المشاريع', 'الموارد البشرية', 'الحسابات', 'المخازن'];
+    var MGRS = ['نورهان طارق زكي', 'هالة مصطفى نصر', '', 'خالد سمير الديب'];
+    var TITLES = ['منسق مشاريع', 'أخصائي موارد بشرية', 'محاسب', 'أمين مخزن', 'مدير قسم'];
+    var CONTRACTS = ['دوام كامل', 'دوام جزئي', 'مؤقت'];
+    var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    var ROLES = ['مدير النظام', 'الموارد البشرية', 'مدير قسم', 'موظف', 'مدير المخازن', 'أمين المخزن', 'مدير المطبخ', 'طاهٍ', 'مدير مالي', 'محاسب'];
+    var TONE = {
+      accent: { bg: '#E6F4F3', fg: '#0B626B', bd: '#B5DEDA' },
+      warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' },
+      neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    function pill(t, tone) { return Object.assign({ t: t }, TONE[tone]); }
+    function ini(n) { var p = String(n || '').trim().split(/\s+/); return (p[0] || '').charAt(0) + (p[1] || '').charAt(0); }
+    function fmt(iso) {
+      var p = String(iso || '').split('-');
+      if (p.length !== 3) return '—';
+      return parseInt(p[2], 10) + ' ' + MONTHS[parseInt(p[1], 10) - 1] + ' ' + p[0];
+    }
+    function since(iso) {
+      var p = String(iso || '').split('-').map(function (x) { return parseInt(x, 10); });
+      var y = 2026 - p[0];
+      if (p[1] > 9 || (p[1] === 9 && p[2] > 24)) y -= 1;
+      if (!(y > 0)) return 'منذ أقل من سنة';
+      if (y === 1) return 'منذ سنة';
+      if (y === 2) return 'منذ سنتين';
+      if (y <= 10) return 'منذ ' + y + ' سنوات';
+      return 'منذ ' + y + ' سنة';
+    }
+    var e = st.emp;
+    var annual = parseInt(e.annual, 10) || 21;
+    var used = 7;
+    var aPct = Math.min(100, Math.round(used / annual * 100));
+    var mgr = MGRS[parseInt(e.dept, 10)] || '';
+    var files = [
+      { name: 'عقد العمل', meta: 'PDF · 240 ك.ب · 12 مارس 2023' },
+      { name: 'صورة بطاقة الرقم القومي', meta: 'JPG · 1.1 م.ب' },
+      { name: 'المؤهل الدراسي', meta: 'PDF · 410 ك.ب' }
+    ].concat(st.extraFiles).map(function (x) {
+      return { name: x.name, meta: x.meta, aria: 'تنزيل ' + x.name, dl: function () { self.say('جارٍ تنزيل ' + x.name); } };
+    });
+    var tabs = [['info', 'البيانات', -1], ['leave', 'الإجازات', 2], ['access', 'الدخول والأدوار', -1], ['files', 'الملفات', files.length]].map(function (x) {
+      var on = x[0] === st.tab;
+      return { t: x[1], n: x[2], hasN: x[2] >= 0, on: on, fg: on ? '#0E7C86' : '#5E6966', bd: on ? '#0E7C86' : 'transparent', nbg: on ? '#E6F4F3' : '#F0EDE6', nfg: on ? '#0B626B' : '#45514E', pick: function () { self.setState({ tab: x[0] }); } };
+    });
+    var lv = [
+      { code: 'LV-26-118', k: pill('إذن بالساعات', 'info'), period: '24 سبتمبر · 10:00 – 13:00', reason: 'مراجعة طبية', amount: '3 ساعات', s: pill('قيد المراجعة', 'warning'), pending: true },
+      { code: 'LV-26-104', k: pill('إجازة سنوية', 'accent'), period: '6 – 12 يوليو', reason: 'إجازة صيفية', amount: '7 أيام', s: pill('معتمد', 'success'), pending: false }
+    ];
+    var roleOpts = ROLES.map(function (r) {
+      var on = st.rDraft.indexOf(r) >= 0;
+      return {
+        name: r, on: on, bg: on ? '#E6F4F3' : '#FFFFFF', bd: on ? '#B5DEDA' : '#E7E3DA',
+        toggle: function () {
+          var d = st.rDraft.slice();
+          var i = d.indexOf(r);
+          if (i >= 0) d.splice(i, 1); else d.push(r);
+          self.setState({ rDraft: d });
+        }
+      };
+    });
+    function fh(k) {
+      return function (ev) { var o = Object.assign({}, st.f); o[k] = ev.target.value; self.setState({ f: o }); };
+    }
+    var reasonOk = st.reason.trim().length > 0;
+    var shortName = e.name.split(/\s+/).slice(0, 2).join(' ');
+    return {
+      name: e.name, ini: ini(e.name),
+      deptName: DEPTS[parseInt(e.dept, 10)], titleName: TITLES[parseInt(e.title, 10)], contractName: CONTRACTS[parseInt(e.contract, 10)],
+      hire: fmt(e.hire), since: since(e.hire),
+      mgr: mgr, mgrIni: ini(mgr), hasMgr: !!mgr, noMgr: !mgr,
+      stp: st.status === 'active' ? pill('نشط', 'success') : pill('موقوف', 'warning'),
+      isActive: st.status === 'active', isSuspended: st.status !== 'active',
+      tabs: tabs,
+      isInfo: st.tab === 'info', isLeave: st.tab === 'leave', isAccess: st.tab === 'access', isFiles: st.tab === 'files',
+      lv: lv, files: files,
+      used: used, annual: annual, left: annual - used, aPct: aPct + '%', aBar: aPct >= 80 ? '#D97706' : '#0E7C86',
+      access: st.access, noAccess: !st.access,
+      accHint: st.access ? 'يدخل باسم المستخدم أدناه ويرى ما تسمح به أدواره.' : 'لا يستطيع الدخول للنظام حاليًا. بياناته وملفاته محفوظة.',
+      swBg: st.access ? '#0E7C86' : '#5E6966', swR: st.access ? '23px' : '3px',
+      roleChips: st.roles.map(function (r) { return { t: r }; }), noRoles: st.roles.length === 0,
+      toggleAccess: function () {
+        var on = !st.access;
+        self.setState({ access: on });
+        self.say(on ? 'تم تفعيل دخول ' + shortName + ' للنظام' : 'تم إيقاف دخول ' + shortName + ' للنظام');
+      },
+      resetPwd: function () { self.say('أُرسل رابط تعيين كلمة مرور جديدة إلى ' + shortName); },
+      upload: function () {
+        self.setState({ extraFiles: st.extraFiles.concat([{ name: 'شهادة خبرة', meta: 'PDF · 180 ك.ب · 24 سبتمبر 2026' }]) });
+        self.say('تم رفع الملف: شهادة خبرة');
+      },
+      drawer: st.drawer, f: st.f,
+      openDrawer: function () { self.setState({ drawer: true, f: Object.assign({}, st.emp) }); },
+      closeDrawer: function () { self.setState({ drawer: false }); },
+      onFName: fh('name'), onFDept: fh('dept'), onFTitle: fh('title'), onFContract: fh('contract'), onFHire: fh('hire'), onFAnnual: fh('annual'),
+      saveEmp: function () {
+        var n = Object.assign({}, st.f);
+        if (!String(n.name || '').trim()) n.name = st.emp.name;
+        self.setState({ emp: n, drawer: false });
+        self.say('تم حفظ بيانات ' + n.name);
+      },
+      mSuspend: st.modal === 'suspend', mRoles: st.modal === 'roles',
+      reason: st.reason, canSuspend: reasonOk, cantSuspend: !reasonOk,
+      onReason: function (ev) { self.setState({ reason: ev.target.value }); },
+      openSuspend: function () { self.setState({ modal: 'suspend', reason: '' }); },
+      closeModal: function () { self.setState({ modal: '' }); },
+      confirmSuspend: function () {
+        if (!reasonOk) return;
+        self.setState({ modal: '', status: 'suspended', access: false });
+        self.say('تم إيقاف ' + e.name);
+      },
+      reactivate: function () {
+        self.setState({ status: 'active', access: true });
+        self.say('أُعيد تفعيل ' + e.name);
+      },
+      roleOpts: roleOpts,
+      openRoles: function () { self.setState({ modal: 'roles', rDraft: st.roles.slice() }); },
+      saveRoles: function () {
+        self.setState({ modal: '', roles: ROLES.filter(function (r) { return st.rDraft.indexOf(r) >= 0; }) });
+        self.say('تم تحديث أدوار ' + shortName);
+      },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

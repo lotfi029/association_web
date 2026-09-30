@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>القائمة الجانبية</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav dir="rtl" aria-label="القائمة الرئيسية" style="width: 256px; height: 900px; box-sizing: border-box; background: #0B3F52; display: flex; flex-direction: column; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; color: #EAF2F3">
+<div style="display: flex; align-items: center; gap: 12px; height: 84px; padding: 0 16px; flex: none; border-bottom: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.12)">
+<img src="/_blob/89c70efb55cafd657a90a77f4ece26fb" alt="شعار جمعية الأمل" style="width: 48px; height: 48px; border-radius: 12px; object-fit: cover; flex: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18)">
+<div style="display: flex; flex-direction: column; min-width: 0">
+<b style="font-size: 15px; font-weight: 700; line-height: 1.3; white-space: nowrap">جمعية الأمل</b>
+<span style="font-size: 12px; color: #A7C3CA; white-space: nowrap">للأعمال الخيرية</span>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 2px">
+<a href="Main.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.home.cur}}" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.home.fw}}; color: {{n.home.fg}}; background: {{n.home.bg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span style="flex: 1">الرئيسية</span>
+<span style="background: #F2C14E; color: #3B2B00; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 6px; box-sizing: border-box">12</span>
+</a>
+<div style="height: 1px; background: rgba(255, 255, 255, 0.12); margin: 10px 4px"></div>
+<div style="font-size: 11px; font-weight: 700; color: #A7C3CA; letter-spacing: 0.04em; padding: 4px 10px 6px">الوحدات</div>
+
+<a href="HrEmployees.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{mo.hr.fw}}; color: {{mo.hr.fg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+<span style="flex: 1">الموارد البشرية</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FA3AC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{mo.hr.rot}})"><path d="m15 18-6-6 6-6"></path></svg>
+</a>
+<sc-if value="{{mo.hr.open}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px">
+<a href="HrEmployees.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.emps.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.emps.fw}}; color: {{n.emps.fg}}; background: {{n.emps.bg}}"><span style="flex: 1">الموظفون</span></a>
+<a href="HrLeave.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.leave.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.leave.fw}}; color: {{n.leave.fg}}; background: {{n.leave.bg}}"><span style="flex: 1">الإجازات والأذونات</span><span style="background: #F2C14E; color: #3B2B00; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 6px; box-sizing: border-box">4</span></a>
+<a href="HrOrg.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.org.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.org.fw}}; color: {{n.org.fg}}; background: {{n.org.bg}}"><span style="flex: 1">الأقسام</span></a>
+<a href="HrRoles.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.roles.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.roles.fw}}; color: {{n.roles.fg}}; background: {{n.roles.bg}}"><span style="flex: 1">الأدوار والصلاحيات</span></a>
+</div>
+</sc-if>
+
+<a href="InvOverview.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{mo.inv.fw}}; color: {{mo.inv.fg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg>
+<span style="flex: 1">المخزون</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FA3AC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{mo.inv.rot}})"><path d="m15 18-6-6 6-6"></path></svg>
+</a>
+<sc-if value="{{mo.inv.open}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px">
+<a href="InvOverview.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.invov.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.invov.fw}}; color: {{n.invov.fg}}; background: {{n.invov.bg}}"><span style="flex: 1">نظرة عامة</span></a>
+<a href="InvDocs.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.invdocs.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.invdocs.fw}}; color: {{n.invdocs.fg}}; background: {{n.invdocs.bg}}"><span style="flex: 1">المستندات</span><span style="background: #F2C14E; color: #3B2B00; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 6px; box-sizing: border-box">6</span></a>
+<a href="InvKitchenReqs.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.kreqs.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.kreqs.fw}}; color: {{n.kreqs.fg}}; background: {{n.kreqs.bg}}"><span style="flex: 1">طلبات المطابخ</span><span style="background: #F2C14E; color: #3B2B00; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 6px; box-sizing: border-box">3</span></a>
+<a href="InvStock.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.stock.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.stock.fw}}; color: {{n.stock.fg}}; background: {{n.stock.bg}}"><span style="flex: 1">الأرصدة والحركات</span></a>
+<a href="InvProducts.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.products.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.products.fw}}; color: {{n.products.fg}}; background: {{n.products.bg}}"><span style="flex: 1">الأصناف</span></a>
+</div>
+</sc-if>
+
+<a href="Beneficiaries.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{mo.par.fw}}; color: {{mo.par.fg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
+<span style="flex: 1">المستفيدون والموردون</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FA3AC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{mo.par.rot}})"><path d="m15 18-6-6 6-6"></path></svg>
+</a>
+<sc-if value="{{mo.par.open}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px">
+<a href="Beneficiaries.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.bens.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.bens.fw}}; color: {{n.bens.fg}}; background: {{n.bens.bg}}"><span style="flex: 1">المستفيدون</span></a>
+<a href="Suppliers.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.sups.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.sups.fw}}; color: {{n.sups.fg}}; background: {{n.sups.bg}}"><span style="flex: 1">الموردون والمتبرعون</span></a>
+</div>
+</sc-if>
+
+<a href="KitToday.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{mo.kit.fw}}; color: {{mo.kit.fg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"></path><path d="M6 17h12"></path></svg>
+<span style="flex: 1">المطبخ</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FA3AC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{mo.kit.rot}})"><path d="m15 18-6-6 6-6"></path></svg>
+</a>
+<sc-if value="{{mo.kit.open}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px">
+<a href="KitToday.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.ktoday.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.ktoday.fw}}; color: {{n.ktoday.fg}}; background: {{n.ktoday.bg}}"><span style="flex: 1">اليوم</span></a>
+<a href="KitProduction.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.kprod.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.kprod.fw}}; color: {{n.kprod.fg}}; background: {{n.kprod.bg}}"><span style="flex: 1">الإنتاج</span><span style="background: #F2C14E; color: #3B2B00; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 6px; box-sizing: border-box">1</span></a>
+<a href="KitMeals.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.kmeals.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.kmeals.fw}}; color: {{n.kmeals.fg}}; background: {{n.kmeals.bg}}"><span style="flex: 1">الوجبات الجاهزة والصرف</span></a>
+<a href="KitMaterials.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.kmat.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.kmat.fw}}; color: {{n.kmat.fg}}; background: {{n.kmat.bg}}"><span style="flex: 1">المواد</span><span style="background: #F2C14E; color: #3B2B00; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 6px; box-sizing: border-box">1</span></a>
+<a href="KitStore.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.kstore.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.kstore.fw}}; color: {{n.kstore.fg}}; background: {{n.kstore.bg}}"><span style="flex: 1">مخزن المطبخ والشراء</span></a>
+<a href="KitRecipes.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.krecipes.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.krecipes.fw}}; color: {{n.krecipes.fg}}; background: {{n.krecipes.bg}}"><span style="flex: 1">الوجبات والوصفات</span></a>
+<a href="KitSetup.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.ksetup.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.ksetup.fw}}; color: {{n.ksetup.fg}}; background: {{n.ksetup.bg}}"><span style="flex: 1">المطابخ والطاقم والمواسم</span></a>
+</div>
+</sc-if>
+
+<a href="FinOverview.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{mo.fin.fw}}; color: {{mo.fin.fg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg>
+<span style="flex: 1">الحسابات</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FA3AC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{mo.fin.rot}})"><path d="m15 18-6-6 6-6"></path></svg>
+</a>
+<sc-if value="{{mo.fin.open}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px">
+<a href="FinOverview.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.fov.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.fov.fw}}; color: {{n.fov.fg}}; background: {{n.fov.bg}}"><span style="flex: 1">نظرة عامة</span></a>
+<a href="FinTx.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.ftx.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.ftx.fw}}; color: {{n.ftx.fg}}; background: {{n.ftx.bg}}"><span style="flex: 1">الحركات والاعتمادات</span><span style="background: #F2C14E; color: #3B2B00; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 6px; box-sizing: border-box">3</span></a>
+<a href="FinSponsorships.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.fspn.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.fspn.fw}}; color: {{n.fspn.fg}}; background: {{n.fspn.bg}}"><span style="flex: 1">الكفالات</span><span style="background: #F2C14E; color: #3B2B00; border-radius: 999px; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 6px; box-sizing: border-box">2</span></a>
+<a href="FinAccounts.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.facc.cur}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 40px 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.facc.fw}}; color: {{n.facc.fg}}; background: {{n.facc.bg}}"><span style="flex: 1">الخزائن والبنوك</span></a>
+</div>
+</sc-if>
+
+<div style="height: 1px; background: rgba(255, 255, 255, 0.12); margin: 10px 4px"></div>
+<a href="Reports.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.reports.cur}}" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.reports.fw}}; color: {{n.reports.fg}}; background: {{n.reports.bg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg>
+<span style="flex: 1">التقارير</span>
+</a>
+<a href="Settings.dc.html" style-hover="background: rgba(255, 255, 255, 0.1)" aria-current="{{n.settings.cur}}" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-decoration: none; font-weight: {{n.settings.fw}}; color: {{n.settings.fg}}; background: {{n.settings.bg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+<span style="flex: 1">الإعدادات</span>
+</a>
+</div>
+<div style="border-top: 1px solid rgba(255, 255, 255, 0.12); padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex: none">
+<div style="width: 36px; height: 36px; border-radius: 999px; background: #F2C14E; color: #3B2B00; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none">هم</div>
+<div style="display: flex; flex-direction: column; min-width: 0; flex: 1">
+<b style="font-size: 13px; font-weight: 700; line-height: 1.35; white-space: nowrap">هالة مصطفى نصر</b>
+<span style="font-size: 12px; color: #A7C3CA; white-space: nowrap">مدير النظام</span>
+</div>
+<button type="button" style-hover="background: rgba(255, 255, 255, 0.1)" aria-label="تسجيل الخروج" style="width: 32px; height: 32px; border: 0; background: transparent; border-radius: 10px; color: #A7C3CA; display: grid; place-items: center; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>
+</button>
+</div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["home","emps","leave","org","roles","invov","invdocs","kreqs","stock","products","bens","sups","ktoday","kprod","kmeals","kmat","kstore","krecipes","ksetup","fov","ftx","fspn","facc","reports","settings"],"default":"emps"},"$preview":{"width":256,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var a = this.props.active || 'emps';
+    var MOD = {emps:'hr',leave:'hr',org:'hr',roles:'hr',invov:'inv',invdocs:'inv',kreqs:'inv',stock:'inv',products:'inv',bens:'par',sups:'par',ktoday:'kit',kprod:'kit',kmeals:'kit',kmat:'kit',kstore:'kit',krecipes:'kit',ksetup:'kit',fov:'fin',ftx:'fin',fspn:'fin',facc:'fin'};
+    var m = MOD[a] || '';
+    var n = {};
+    ['home','reports','settings'].concat(Object.keys(MOD)).forEach(function (k) {
+      var on = k === a;
+      n[k] = { bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#0B3F52' : (MOD[k] ? '#A7C3CA' : '#EAF2F3'), fw: on ? '700' : '500', cur: on ? 'page' : undefined };
+    });
+    var mo = {};
+    ['hr','inv','par','kit','fin'].forEach(function (k) {
+      var on = k === m;
+      mo[k] = { open: on, fg: on ? '#F2C14E' : '#EAF2F3', fw: on ? '700' : '500', rot: on ? '-90deg' : '0deg' };
+    });
+    return { n: n, mo: mo };
+  }
+}
+</script>
+</body>
+</html>

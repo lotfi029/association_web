@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المطابخ والطاقم والمواسم — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="ksetup" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="kitchen" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">المطابخ والطاقم والمواسم</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">من يعمل في كل مطبخ، ومواسم التشغيل.</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{onPrimary}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>{{primaryLabel}}</button>
+</div>
+</div>
+<div role="tablist" aria-label="أقسام الإعداد" style="display: flex; gap: 24px; border-bottom: 1px solid #E7E3DA">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="height: 48px; padding: 0; border: 0; background: transparent; border-bottom: 3px solid {{tb.bd}}; margin-bottom: -1px; font-family: inherit; font-size: 14px; font-weight: 500; color: {{tb.fg}}; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">{{tb.t}}<sc-if value="{{tb.hasN}}" hint-placeholder-val="{{ true }}"><span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: {{tb.nbg}}; color: {{tb.nfg}}">{{tb.n}}</span></sc-if></button>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{isKit}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch">
+<sc-for list="{{kCards}}" as="c" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; flex: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"></path><path d="M6 17h12"></path></svg></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<b style="font-size: 16px; font-weight: 700">{{c.n}}</b>
+<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #5E6966"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg>{{c.loc}}</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{c.pill.bd}}; background: {{c.pill.bg}}; color: {{c.pill.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{c.pill.t}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; flex: 1">
+<span style="font-size: 12px; font-weight: 700; color: #5E6966">الطاقم · <span style="font-family: 'Inter', system-ui, sans-serif">{{c.cnt}}</span></span>
+<sc-for list="{{c.members}}" as="mb" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 28px; height: 28px; border-radius: 999px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; box-sizing: border-box">{{mb.ini}}</div>
+<span style="flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{mb.name}}</span>
+<sc-if value="{{mb.bad}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #FECACA; background: #FEF2F2; color: #B91C1C"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>مؤرشف</span></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{c.none}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: #5E6966">لا يوجد طاقم</span></sc-if>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: {{c.seaFg}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg>{{c.sea}}</div>
+<div style="padding-top: 16px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{c.manage}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>إدارة الطاقم</button>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isStaff}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{stats}}" as="k" hint-placeholder-count="3">
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">{{k.label}}</span>
+<b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; color: {{k.vc}}">{{k.v}}</b>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: {{k.hc}}; white-space: nowrap"><sc-if value="{{k.warn}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></sc-if>{{k.hint}}</span>
+</div>
+</sc-for>
+</div>
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">الطاقم اليوم</h2>
+<span style="font-size: 13px; color: #5E6966">الخميس، 24 سبتمبر 2026 · الحضور من الإجازات والأذونات المعتمدة</span>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الموظف</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المطبخ</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المسمى الوظيفي</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">مُسند منذ</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">حالة الموظف</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">اليوم</th>
+<th style="width: 80px; height: 40px; padding: 0 24px; border-bottom: 1px solid #E7E3DA" aria-label="إجراءات"></th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{staffRows}}" as="r" hint-placeholder-count="3">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 36px; height: 36px; border-radius: 999px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; box-sizing: border-box">{{r.ini}}</div>
+<div style="display: flex; flex-direction: column; min-width: 0">
+<a href="HrEmployee.dc.html" style="font-size: 14px; font-weight: 700; color: #1C2422; white-space: nowrap" style-hover="color: #0E7C86; text-decoration: underline">{{r.name}}</a>
+<span dir="ltr" style="align-self: flex-start; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966">{{r.no}}</span>
+</div>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.kit}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 14px; white-space: nowrap">{{r.title}}</span>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.dept}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.since}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.st.bd}}; background: {{r.st.bg}}; color: {{r.st.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.st.t}}</span>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<sc-if value="{{r.hasDay}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.day.bd}}; background: {{r.day.bg}}; color: {{r.day.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.day.t}}</span></sc-if>
+<sc-if value="{{r.noDay}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: #5E6966">—</span></sc-if>
+</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; text-align: end">
+<sc-if value="{{r.bad}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.remove}}" style-hover="background: #FEF2F2; border-color: #FECACA" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #B91C1C; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">إزالة</button></sc-if>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{staffEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; text-align: center; color: #5E6966; font-size: 14px">لا يوجد موظفون مُسندون للمطابخ. استخدم «إسناد موظف».</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{isSea}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{hasActive}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #B5DEDA; background: #E6F4F3; border-radius: 10px; font-size: 14px; color: #0B626B"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg><span>الموسم النشط في مطبخ المقر الرئيسي: <b style="font-weight: 700">{{activeName}}</b> ({{activePeriod}}). كل مستند جديد يُختم بهذا الموسم.</span></div>
+</sc-if>
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الموسم</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المطبخ</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الفترة</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الرعاة</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+<th style="width: 140px; height: 40px; padding: 0 24px; border-bottom: 1px solid #E7E3DA" aria-label="إجراءات"></th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{seaRows}}" as="r" hint-placeholder-count="3">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column">
+<b style="font-size: 14px; font-weight: 700; white-space: nowrap">{{r.n}}</b>
+<span dir="ltr" style="align-self: flex-start; font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966">{{r.code}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.kit}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.period}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; font-family: 'Inter', system-ui, sans-serif; font-size: 14px">{{r.sp}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.pill.bd}}; background: {{r.pill.bg}}; color: {{r.pill.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.pill.t}}</span>
+</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; text-align: end; white-space: nowrap">
+<sc-if value="{{r.canClose}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.close}}" style-hover="background: #FEF2F2; border-color: #FECACA" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #B91C1C; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">إغلاق الموسم</button></sc-if>
+<sc-if value="{{r.canAct}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.act}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">تفعيل</button></sc-if>
+<sc-if value="{{r.closed}}" hint-placeholder-val="{{ false }}"><a href="Reports.dc.html" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; box-sizing: border-box; white-space: nowrap">تقرير الموسم</a></sc-if>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<div style="padding: 12px 24px; font-size: 13px; color: #5E6966">مخطط ← نشط ← مغلق. موسم نشط واحد لكل مطبخ، وتقرير الموسم يُجمَّد عند إغلاقه.</div>
+</section>
+</sc-if>
+</main>
+</div>
+
+<sc-if value="{{drOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDrawer}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="dr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">{{drTitle}}</h2>
+<button type="button" onClick="{{closeDrawer}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+
+<sc-if value="{{dCrew}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; font-size: 14px; color: #5E6966">الموظف يعمل فقط على المطابخ المُسند إليها. اختر طاقم هذا المطبخ.</p>
+<div role="group" aria-label="الموظفون" style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{crew}}" as="e" hint-placeholder-count="6">
+<label style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid {{e.bd}}; background: {{e.bg}}; border-radius: 10px; cursor: pointer">
+<input type="checkbox" checked="{{e.on}}" onChange="{{e.toggle}}" style="width: 18px; height: 18px; accent-color: #0E7C86; margin: 0; flex: none">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 14px; font-weight: 700">{{e.name}}</b><sc-if value="{{e.bad}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; border: 1px solid #FECACA; background: #FEF2F2; color: #B91C1C"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>مؤرشف</span></sc-if></span>
+<span style="font-size: 12px; color: #5E6966">{{e.sub}}</span>
+</span>
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{e.no}}</span>
+</label>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="d-since" style="font-size: 13px; font-weight: 500">مُسند منذ</label>
+<input id="d-since" type="date" value="{{since}}" onChange="{{onSince}}" style="width: 200px; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<span style="font-size: 12px; color: #5E6966">يُطبَّق على من تضيفهم الآن فقط.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{dAssign}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="a-kit" style="font-size: 13px; font-weight: 500">المطبخ</label>
+<select id="a-kit" value="{{aKit}}" onChange="{{onAKit}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{kitOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.t}}</option></sc-for>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="a-emp" style="font-size: 13px; font-weight: 500">الموظف</label>
+<select id="a-emp" value="{{aEmp}}" onChange="{{onAEmp}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{empOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}">{{o.t}}</option></sc-for>
+</select>
+<span style="font-size: 12px; color: #5E6966">الموظفون النشطون غير المُسندين لهذا المطبخ.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="a-since" style="font-size: 13px; font-weight: 500">مُسند منذ</label>
+<input id="a-since" type="date" value="{{since}}" onChange="{{onSince}}" style="width: 200px; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+</sc-if>
+
+<sc-if value="{{dKit}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="k-name" style="font-size: 13px; font-weight: 500">اسم المطبخ</label>
+<input id="k-name" type="text" placeholder="مثال: مطبخ فرع المعادي" value="{{kn}}" onChange="{{onKn}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="k-loc" style="font-size: 13px; font-weight: 500">الموقع</label>
+<input id="k-loc" type="text" placeholder="مثال: المعادي" value="{{kl}}" onChange="{{onKl}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6966">يبدأ المطبخ نشطًا بلا طاقم. أضف الطاقم بعد الحفظ من «إدارة الطاقم».</p>
+</sc-if>
+
+<sc-if value="{{dSea}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-name" style="font-size: 13px; font-weight: 500">اسم الموسم</label>
+<input id="s-name" type="text" placeholder="مثال: الشتاء 1448" value="{{sn}}" onChange="{{onSn}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-kit" style="font-size: 13px; font-weight: 500">المطبخ</label>
+<select id="s-kit" value="{{sk}}" onChange="{{onSk}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{kitAll}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.t}}</option></sc-for>
+</select>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-from" style="font-size: 13px; font-weight: 500">من</label>
+<input id="s-from" type="date" value="{{ss}}" onChange="{{onSs}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-to" style="font-size: 13px; font-weight: 500">إلى</label>
+<input id="s-to" type="date" value="{{se}}" onChange="{{onSe}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6966">يبدأ الموسم «مخطط»، ويُفعَّل عند بدء التشغيل. الرعاة يُضافون بعد الإنشاء.</p>
+</sc-if>
+
+<sc-if value="{{err}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; font-weight: 500; color: #B91C1C">{{err}}</span></sc-if>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDrawer}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{save}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{drSave}}</button>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{mOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{closeModal}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="m-h" style="position: relative; width: 520px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="m-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">{{mT}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">{{mX}}</p>
+</div>
+<div style="padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #FDE68A; background: #FFFBEB; border-radius: 10px; font-size: 14px; color: #B45309"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><span>{{blockT}}</span></div>
+</sc-if>
+<sc-if value="{{hasBlockers}}" hint-placeholder-val="{{ false }}">
+<div style="border: 1px solid #E7E3DA; border-radius: 10px; overflow: hidden">
+<sc-for list="{{blockers}}" as="b" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-top: {{b.bt}}">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 14px; font-weight: 500; white-space: nowrap">{{b.t}} · {{b.x}}</span>
+<span dir="ltr" style="align-self: flex-start; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966">{{b.code}}</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{b.pill.bd}}; background: {{b.pill.bg}}; color: {{b.pill.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{b.pill.t}}</span>
+<a href="{{b.href}}" style="font-size: 13px; font-weight: 500; white-space: nowrap" style-hover="text-decoration: underline">افتح</a>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; align-items: center; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}"><span style="flex: 1; font-size: 13px; color: #5E6966">{{blockHint}}</span></sc-if>
+<sc-if value="{{canGo}}" hint-placeholder-val="{{ true }}"><span style="flex: 1"></span></sc-if>
+<button type="button" onClick="{{closeModal}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<sc-if value="{{goDanger}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{go}}" style-hover="background: #B91C1C; border-color: #B91C1C" style="height: 38px; padding: 0 16px; border: 1px solid #DC2626; background: #DC2626; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{goT}}</button></sc-if>
+<sc-if value="{{goPrimary}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{go}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{goT}}</button></sc-if>
+<sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}"><button type="button" aria-disabled="true" style="height: 38px; padding: 0 16px; border: 1px solid #E7E3DA; background: #F0EDE6; color: #9AA39F; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: not-allowed">{{goT}}</button></sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({ tab: 'kit', drawer: '', modal: '', dk: '', dsel: {}, since: '2026-09-24', aKit: 'k1', aEmp: '', kn: '', kl: '', sn: '', sk: 'k1', ss: '', se: '', err: '', mk: '', me: '', mSea: '', nK: 4, nSea: 5 }, this.state || {});
+    var MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    function dS(iso) { return (+iso.slice(8, 10)) + ' ' + MON[+iso.slice(5, 7) - 1]; }
+    function dL(iso) { return dS(iso) + ' ' + iso.slice(0, 4); }
+    function period(a, b) { return a.slice(0, 4) === b.slice(0, 4) ? dS(a) + ' — ' + dL(b) : dL(a) + ' — ' + dL(b); }
+    var TN = {
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' }, warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      danger: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' }, info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      accent: { bg: '#E6F4F3', fg: '#0B626B', bd: '#B5DEDA' }, neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    function P(tone, t) { var x = TN[tone]; return { t: t, bg: x.bg, fg: x.fg, bd: x.bd }; }
+    function pad(n, w) { var s = String(n); while (s.length < w) s = '0' + s; return s; }
+    function ini(n) { var p = n.trim().split(/\s+/); return (p[0] || '').charAt(0) + (p[1] || '').charAt(0); }
+    var DEPTS = ['قسم المشاريع', 'الموارد البشرية', 'الحسابات', 'المخازن'];
+    var TITLES = ['منسق مشاريع', 'أخصائي موارد بشرية', 'محاسب', 'أمين مخزن', 'مدير قسم'];
+    var E = {
+      e1: ['EMP-1042', 'أحمد محمود عبد الرحمن', 0, 0, 'active'], e2: ['EMP-1043', 'سارة إبراهيم فؤاد', 1, 1, 'active'],
+      e3: ['EMP-1051', 'منى عادل حسن', 2, 2, 'active'], e4: ['EMP-1063', 'خالد سمير الديب', 3, 3, 'active'],
+      e5: ['EMP-1070', 'نورهان طارق زكي', 0, 0, 'active'], e6: ['EMP-1078', 'يوسف عماد شحاتة', 3, 3, 'suspended'],
+      e7: ['EMP-1081', 'هالة مصطفى نصر', 2, 4, 'active'], e8: ['EMP-1090', 'عمرو فتحي الشناوي', 1, 1, 'archived'],
+      e9: ['EMP-1094', 'رانيا سامي خليل', 2, 2, 'active'], e10: ['EMP-1011', 'محمد حسين عطية', 2, 4, 'active'],
+      e11: ['EMP-1101', 'مصطفى علاء فهمي', 2, 2, 'active']
+    };
+    var EIDS = Object.keys(E);
+    var LEAVE = { e5: 'إذن 14:00–16:00' };
+    var kitchens = st.kitchens || [
+      { id: 'k1', n: 'مطبخ المقر الرئيسي', loc: 'مدينة نصر', active: true, staff: [['e5', '2026-01-04'], ['e1', '2026-03-01']] },
+      { id: 'k2', n: 'مطبخ فرع شبرا', loc: 'شبرا', active: true, staff: [['e8', '2026-02-15']] },
+      { id: 'k3', n: 'مطبخ موسم رمضان', loc: 'المقر الرئيسي', active: false, staff: [] }
+    ];
+    var seasons = st.seasons || [
+      { id: 'se1', code: 'SEA_0003', n: 'موسم المولد النبوي 1448', k: 'k1', start: '2026-09-01', end: '2026-10-15', sp: 3, st: 'Active' },
+      { id: 'se3', code: 'SEA_0004', n: 'رمضان 1448', k: 'k1', start: '2027-02-07', end: '2027-03-09', sp: 0, st: 'Planned' },
+      { id: 'se2', code: 'SEA_0002', n: 'رمضان 1447', k: 'k3', start: '2026-02-18', end: '2026-03-20', sp: 1, st: 'Closed' }
+    ];
+    var BLOCK = { k1: [
+      { t: 'أمر إنتاج', x: 'كشري 120 حصة', code: 'KPO_000035', s: 'بانتظار المواد', tone: 'warning', href: 'KitProduction.dc.html' },
+      { t: 'أمر إنتاج', x: 'شوربة عدس 180 حصة', code: 'KPO_000034', s: 'بانتظار المواد', tone: 'warning', href: 'KitProduction.dc.html' },
+      { t: 'طلب مواد', x: 'أرز مصري، عدس أصفر، صلصة طماطم', code: 'KMR_000014', s: 'مُرسل للمخزن', tone: 'info', href: 'KitMaterials.dc.html' },
+      { t: 'طلب مواد', x: 'مكرونة 400 جم', code: 'KMR_000013', s: 'صُرف جزئيًا', tone: 'warning', href: 'KitMaterials.dc.html' }
+    ] };
+    function K(id) { return kitchens.filter(function (k) { return k.id === id; })[0]; }
+    function activeSea(kid) { return seasons.filter(function (s) { return s.k === kid && s.st === 'Active'; })[0]; }
+    function whereElse(eid, kid) { return kitchens.filter(function (k) { return k.id !== kid && k.staff.some(function (s) { return s[0] === eid; }); }).map(function (k) { return k.n; }); }
+
+    var kCards = kitchens.map(function (k) {
+      var sea = activeSea(k.id);
+      return {
+        n: k.n, loc: k.loc || '—', pill: k.active ? P('success', 'نشط') : P('neutral', 'غير نشط'), cnt: k.staff.length, none: k.staff.length === 0,
+        members: k.staff.map(function (s) { return { name: E[s[0]][1], ini: ini(E[s[0]][1]), bad: E[s[0]][4] !== 'active' }; }),
+        sea: sea ? 'الموسم النشط: ' + sea.n : 'لا يوجد موسم نشط', seaFg: sea ? '#45514E' : '#5E6966',
+        manage: function () { var d = {}; k.staff.forEach(function (s) { d[s[0]] = true; }); self.setState({ drawer: 'crew', dk: k.id, dsel: d, since: '2026-09-24', err: '' }); }
+      };
+    });
+
+    var rows = [];
+    kitchens.forEach(function (k) { k.staff.forEach(function (s) { rows.push({ k: k, id: s[0], since: s[1] }); }); });
+    var ES = { active: P('success', 'نشط'), suspended: P('warning', 'موقوف'), archived: P('danger', 'مؤرشف — أزِله من الطاقم') };
+    var staffRows = rows.map(function (r) {
+      var e = E[r.id], ok = e[4] === 'active', lv = LEAVE[r.id];
+      return {
+        name: e[1], no: e[0], ini: ini(e[1]), kit: r.k.n, title: TITLES[e[3]], dept: DEPTS[e[2]], since: dL(r.since), st: ES[e[4]],
+        hasDay: ok, noDay: !ok, day: lv ? P('warning', lv) : P('success', 'حاضر'), bad: !ok,
+        remove: function () { self.setState({ modal: 'rm', mk: r.k.id, me: r.id }); }
+      };
+    });
+    var uniq = {}; rows.forEach(function (r) { uniq[r.id] = 1; });
+    var ids = Object.keys(uniq);
+    var onLeave = ids.filter(function (id) { return LEAVE[id] && E[id][4] === 'active'; });
+    var inactive = ids.filter(function (id) { return E[id][4] !== 'active'; });
+    var nkw = kitchens.filter(function (k) { return k.active && k.staff.length; }).length;
+    var stats = [
+      { label: 'إجمالي الطاقم', v: ids.length, hint: nkw === 1 ? 'في مطبخ نشط واحد' : nkw === 2 ? 'في مطبخين نشطين' : 'في ' + nkw + ' مطابخ نشطة', warn: false },
+      { label: 'في إجازة أو إذن اليوم', v: onLeave.length, hint: onLeave.length ? onLeave.map(function (id) { return E[id][1] + ' · ' + LEAVE[id]; }).join('، ') : 'الجميع حاضر', warn: false },
+      { label: 'حسابات غير نشطة', v: inactive.length, hint: inactive.length ? inactive.map(function (id) { return E[id][1] + ' — مؤرشف'; }).join('، ') : 'كل الطاقم نشط', warn: inactive.length > 0 }
+    ].map(function (k) { return Object.assign(k, { hc: k.warn ? '#B45309' : '#5E6966', vc: k.warn ? '#B45309' : '#1C2422' }); });
+
+    var SS = { Active: P('success', 'نشط'), Planned: P('accent', 'مخطط'), Closed: P('neutral', 'مغلق') };
+    var seaRows = seasons.map(function (s) {
+      return {
+        n: s.n, code: s.code, kit: K(s.k).n, period: period(s.start, s.end), sp: s.sp, pill: SS[s.st],
+        canClose: s.st === 'Active', canAct: s.st === 'Planned', closed: s.st === 'Closed',
+        close: function () { self.setState({ modal: 'close', mSea: s.id }); },
+        act: function () { self.setState({ modal: 'act', mSea: s.id }); }
+      };
+    });
+    var act1 = activeSea('k1');
+
+    var tabs = [['kit', 'المطابخ', kitchens.length, true], ['staff', 'الطاقم اليوم', 0, false], ['sea', 'المواسم', seasons.length, true]].map(function (x) {
+      var on = x[0] === st.tab;
+      return { t: x[1], n: x[2], hasN: x[3], on: on, fg: on ? '#0E7C86' : '#5E6966', bd: on ? '#0E7C86' : 'transparent', nbg: on ? '#E6F4F3' : '#F0EDE6', nfg: on ? '#0B626B' : '#45514E', pick: function () { self.setState({ tab: x[0] }); } };
+    });
+
+    /* drawers */
+    var dk = K(st.dk);
+    var crew = dk ? EIDS.filter(function (id) { return E[id][4] === 'active' || dk.staff.some(function (s) { return s[0] === id; }); }).map(function (id) {
+      var on = !!st.dsel[id], el = whereElse(id, dk.id);
+      return { name: E[id][1], no: E[id][0], on: on, bad: E[id][4] !== 'active', bd: on ? '#B5DEDA' : '#E7E3DA', bg: on ? '#E6F4F3' : '#FFFFFF',
+        sub: TITLES[E[id][3]] + ' · ' + DEPTS[E[id][2]] + (el.length ? ' · في ' + el.join('، ') : ''),
+        toggle: function (e) { var d = Object.assign({}, st.dsel); d[id] = e.target.checked; self.setState({ dsel: d }); } };
+    }) : [];
+    var aK = K(st.aKit) || kitchens[0];
+    var empFree = EIDS.filter(function (id) { return E[id][4] === 'active' && !aK.staff.some(function (s) { return s[0] === id; }); });
+    var aEmp = empFree.indexOf(st.aEmp) >= 0 ? st.aEmp : (empFree[0] || '');
+
+    function upKit(id, fn) { return kitchens.map(function (k) { return k.id === id ? fn(k) : k; }); }
+    function save() {
+      if (st.drawer === 'crew') {
+        var keep = dk.staff.filter(function (s) { return st.dsel[s[0]]; });
+        var add = EIDS.filter(function (id) { return st.dsel[id] && !dk.staff.some(function (s) { return s[0] === id; }); }).map(function (id) { return [id, st.since || '2026-09-24']; });
+        var staff = keep.concat(add);
+        self.setState({ drawer: '', kitchens: upKit(dk.id, function (k) { return Object.assign({}, k, { staff: staff }); }) });
+        self.say('حُفظ طاقم ' + dk.n + ' — ' + staff.length + (staff.length === 1 ? ' موظف' : ' موظفين'));
+      } else if (st.drawer === 'assign') {
+        if (!aEmp) { self.setState({ err: 'لا يوجد موظف نشط متاح لهذا المطبخ.' }); return; }
+        self.setState({ drawer: '', kitchens: upKit(aK.id, function (k) { return Object.assign({}, k, { staff: k.staff.concat([[aEmp, st.since || '2026-09-24']]) }); }) });
+        self.say('أُسند ' + E[aEmp][1] + ' إلى ' + aK.n);
+      } else if (st.drawer === 'kit') {
+        var n = (st.kn || '').trim();
+        if (!n) { self.setState({ err: 'اكتب اسم المطبخ.' }); return; }
+        self.setState({ drawer: '', tab: 'kit', nK: st.nK + 1, kitchens: kitchens.concat([{ id: 'k' + st.nK, n: n, loc: (st.kl || '').trim(), active: true, staff: [] }]) });
+        self.say('أُضيف ' + n);
+      } else {
+        var sn = (st.sn || '').trim();
+        if (!sn) { self.setState({ err: 'اكتب اسم الموسم.' }); return; }
+        if (!st.ss || !st.se || st.se < st.ss) { self.setState({ err: 'حدّد فترة صحيحة: تاريخ النهاية بعد البداية.' }); return; }
+        var code = 'SEA_' + pad(st.nSea, 4);
+        self.setState({ drawer: '', tab: 'sea', nSea: st.nSea + 1, seasons: seasons.concat([{ id: 'n' + st.nSea, code: code, n: sn, k: st.sk, start: st.ss, end: st.se, sp: 0, st: 'Planned' }]) });
+        self.say('أُنشئ الموسم ' + sn + ' — ' + code + ' (مخطط)');
+      }
+    }
+
+    /* modal */
+    var mS = seasons.filter(function (s) { return s.id === st.mSea; })[0];
+    var mT = '', mX = '', goT = '', blockT = '', blockHint = '', blockers = [], blocked = false, danger = false;
+    if (st.modal === 'rm' && E[st.me] && K(st.mk)) {
+      mT = 'إزالة ' + E[st.me][1] + ' من الطاقم؟'; mX = 'لن يظهر في طاقم ' + K(st.mk).n + '، ويبقى ملفه في الموارد البشرية كما هو.'; goT = 'إزالة من الطاقم'; danger = true;
+    } else if (st.modal === 'close' && mS) {
+      blockers = (BLOCK[mS.k] || []).map(function (b, i) { return Object.assign({}, b, { pill: P(b.tone, b.s), bt: i ? '1px solid #E7E3DA' : '0' }); });
+      mT = 'إغلاق ' + mS.n; mX = 'لا يُغلق الموسم إلا بعد تصفية الطلبات والأوامر المفتوحة، ثم يُجمَّد تقرير الموسم.'; goT = 'إغلاق الموسم'; danger = true;
+      if (blockers.length) {
+        var np = blockers.filter(function (b) { return b.t === 'أمر إنتاج'; }).length, nr = blockers.length - np;
+        blocked = true; blockT = 'ما زال مفتوحًا: ' + np + ' أوامر إنتاج، ' + nr + ' طلبات مواد.'; blockHint = 'صفِّ هذه البنود أولًا لتتمكن من الإغلاق.';
+      }
+    } else if (st.modal === 'act' && mS) {
+      var cur = activeSea(mS.k);
+      mT = 'تفعيل ' + mS.n; mX = 'يصبح الموسم النشط لـ' + K(mS.k).n + '، ويُختم به كل مستند جديد.'; goT = 'تفعيل الموسم';
+      if (cur) { blocked = true; blockT = 'موسم نشط واحد لكل مطبخ — أغلق «' + cur.n + '» أولًا.'; blockHint = 'التفعيل متاح بعد إغلاق الموسم الحالي.'; }
+    }
+    function go() {
+      if (blocked) return;
+      if (st.modal === 'rm') {
+        var nm = E[st.me][1], kn = K(st.mk).n;
+        self.setState({ modal: '', kitchens: upKit(st.mk, function (k) { return Object.assign({}, k, { staff: k.staff.filter(function (s) { return s[0] !== st.me; }) }); }) });
+        self.say('أُزيل ' + nm + ' من طاقم ' + kn);
+      } else if (st.modal === 'close') {
+        self.setState({ modal: '', seasons: seasons.map(function (s) { return s.id === mS.id ? Object.assign({}, s, { st: 'Closed' }) : s; }) });
+        self.say('أُغلق ' + mS.n + ' وجُمِّد تقرير الموسم');
+      } else {
+        self.setState({ modal: '', seasons: seasons.map(function (s) { return s.id === mS.id ? Object.assign({}, s, { st: 'Active' }) : s; }) });
+        self.say('فُعّل ' + mS.n + ' في ' + K(mS.k).n);
+      }
+    }
+    var mOpen = (st.modal === 'rm' && !!E[st.me]) || ((st.modal === 'close' || st.modal === 'act') && !!mS);
+
+    var DR = { crew: ['إدارة الطاقم — ' + (dk ? dk.n : ''), 'حفظ الطاقم'], assign: ['إسناد موظف لمطبخ', 'إسناد'], kit: ['مطبخ جديد', 'حفظ المطبخ'], sea: ['موسم جديد', 'إنشاء الموسم'] };
+    return {
+      tabs: tabs, isKit: st.tab === 'kit', isStaff: st.tab === 'staff', isSea: st.tab === 'sea',
+      primaryLabel: st.tab === 'staff' ? 'إسناد موظف' : st.tab === 'sea' ? 'موسم جديد' : 'مطبخ جديد',
+      onPrimary: function () {
+        if (st.tab === 'staff') self.setState({ drawer: 'assign', aKit: 'k1', aEmp: '', since: '2026-09-24', err: '' });
+        else if (st.tab === 'sea') self.setState({ drawer: 'sea', sn: '', sk: 'k1', ss: '', se: '', err: '' });
+        else self.setState({ drawer: 'kit', kn: '', kl: '', err: '' });
+      },
+      kCards: kCards, stats: stats, staffRows: staffRows, staffEmpty: staffRows.length === 0,
+      seaRows: seaRows, hasActive: !!act1, activeName: act1 ? act1.n : '', activePeriod: act1 ? period(act1.start, act1.end) : '',
+      drOpen: !!st.drawer && (st.drawer !== 'crew' || !!dk), dCrew: st.drawer === 'crew', dAssign: st.drawer === 'assign', dKit: st.drawer === 'kit', dSea: st.drawer === 'sea',
+      drTitle: (DR[st.drawer] || ['', ''])[0], drSave: (DR[st.drawer] || ['', ''])[1], err: st.err,
+      closeDrawer: function () { self.setState({ drawer: '' }); }, save: save,
+      crew: crew, since: st.since, onSince: function (e) { self.setState({ since: e.target.value }); },
+      kitOpts: kitchens.filter(function (k) { return k.active; }).map(function (k) { return { v: k.id, t: k.n }; }),
+      kitAll: kitchens.map(function (k) { return { v: k.id, t: k.n + (k.active ? '' : ' (غير نشط)') }; }),
+      aKit: aK.id, onAKit: function (e) { self.setState({ aKit: e.target.value, aEmp: '' }); },
+      empOpts: empFree.map(function (id) { return { v: id, t: E[id][1] + ' — ' + TITLES[E[id][3]] }; }),
+      aEmp: aEmp, onAEmp: function (e) { self.setState({ aEmp: e.target.value }); },
+      kn: st.kn, kl: st.kl, onKn: function (e) { self.setState({ kn: e.target.value, err: '' }); }, onKl: function (e) { self.setState({ kl: e.target.value }); },
+      sn: st.sn, sk: st.sk, ss: st.ss, se: st.se,
+      onSn: function (e) { self.setState({ sn: e.target.value, err: '' }); }, onSk: function (e) { self.setState({ sk: e.target.value }); },
+      onSs: function (e) { self.setState({ ss: e.target.value, err: '' }); }, onSe: function (e) { self.setState({ se: e.target.value, err: '' }); },
+      mOpen: mOpen, mT: mT, mX: mX, goT: goT, blocked: blocked, canGo: !blocked, blockT: blockT, blockHint: blockHint,
+      blockers: blockers, hasBlockers: blockers.length > 0, goDanger: !blocked && danger, goPrimary: !blocked && !danger, go: go,
+      closeModal: function () { self.setState({ modal: '' }); },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

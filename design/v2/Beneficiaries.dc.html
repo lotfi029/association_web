@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المستفيدون — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="bens" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="none" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">المستفيدون</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">ابحث بالاسم أو رقم المستفيد أو الرقم القومي.</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{openDrawer}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>تسجيل مستفيد</button>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<div style="position: relative; display: flex; align-items: center; width: 300px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6966" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 11px; pointer-events: none"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input type="search" aria-label="بحث بالاسم أو الرقم أو الرقم القومي" placeholder="الاسم أو الرقم أو الرقم القومي" value="{{q}}" onChange="{{onQ}}" style="width: 100%; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; background: #FFFFFF; padding: 0 36px 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<select aria-label="نوع الحالة" value="{{ct}}" onChange="{{onCt}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="all">كل أنواع الحالات</option>
+<option value="ct1">أسرة محتاجة</option>
+<option value="ct2">كفالة يتيم</option>
+<option value="ct3">مريض مزمن</option>
+<option value="ct4">ذوو الإعاقة</option>
+</select>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; margin-right: 4px">
+<input type="checkbox" checked="{{inact}}" onChange="{{onInact}}" style="width: 18px; height: 18px; accent-color: #0E7C86; margin: 0">عرض غير النشطين</label>
+<div style="flex: 1"></div>
+<span style="font-size: 13px; color: #5E6966">عرض {{shown}} من {{total}}</span>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المستفيد</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة الاجتماعية</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">نوع الحالة</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">أفراد الأسرة</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">احتياجات نشطة</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">آخر صرف</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 36px; height: 36px; border-radius: 999px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; box-sizing: border-box">{{r.ini}}</div>
+<div style="display: flex; flex-direction: column; min-width: 0">
+<a href="Beneficiary.dc.html" style="font-size: 14px; font-weight: 700; color: #1C2422; white-space: nowrap" style-hover="color: #0E7C86; text-decoration: underline">{{r.n}}</a>
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966; text-align: right">{{r.no}}</span>
+</div>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.soc}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.cs.bd}}; background: {{r.cs.bg}}; color: {{r.cs.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.cs.t}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; font-family: 'Inter', system-ui, sans-serif; font-size: 14px">{{r.hh}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: {{r.ndFg}}">{{r.nd}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 14px; color: {{r.lastFg}}">{{r.last}}</span>
+<sc-if value="{{r.lastDoc}}" hint-placeholder-val="{{ true }}"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966; text-align: right">{{r.lastDoc}}</span></sc-if>
+</div>
+</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.st.bd}}; background: {{r.st.bg}}; color: {{r.st.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.st.t}}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; text-align: center; color: #5E6966; font-size: 14px">لا يوجد مستفيدون مطابقون. جرّب بحثًا آخر أو غيّر نوع الحالة.</div>
+</sc-if>
+</section>
+</main>
+</div>
+
+<sc-if value="{{drawer}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDrawer}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="dr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">تسجيل مستفيد</h2>
+<button type="button" onClick="{{closeDrawer}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-name" style="font-size: 13px; font-weight: 500">الاسم الكامل</label>
+<input id="f-name" type="text" placeholder="مثال: منى سعيد عبد الله" value="{{fName}}" onChange="{{onName}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-nid" style="font-size: 13px; font-weight: 500">الرقم القومي</label>
+<input id="f-nid" type="text" inputmode="numeric" dir="ltr" maxlength="14" placeholder="14 رقمًا" value="{{fNid}}" onChange="{{onNid}}" style="height: 38px; box-sizing: border-box; border: 1px solid {{nidBd}}; border-radius: 10px; padding: 0 12px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #1C2422; text-align: left">
+<span style="font-size: 12px; color: {{nidFg}}">{{nidHint}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-phone" style="font-size: 13px; font-weight: 500">الهاتف</label>
+<input id="f-phone" type="tel" dir="ltr" placeholder="01xx xxx xxxx" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; color: #1C2422; text-align: left">
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-addr" style="font-size: 13px; font-weight: 500">العنوان</label>
+<input id="f-addr" type="text" placeholder="الحي — المدينة" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-soc" style="font-size: 13px; font-weight: 500">الحالة الاجتماعية</label>
+<select id="f-soc" value="{{fSoc}}" onChange="{{onSoc}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="ss1">أرملة</option>
+<option value="ss2">مطلقة</option>
+<option value="ss3">متزوج</option>
+<option value="ss4">مسن</option>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-case" style="font-size: 13px; font-weight: 500">نوع الحالة</label>
+<select id="f-case" value="{{fCase}}" onChange="{{onCase}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="ct1">أسرة محتاجة</option>
+<option value="ct2">كفالة يتيم</option>
+<option value="ct3">مريض مزمن</option>
+<option value="ct4">ذوو الإعاقة</option>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-hh" style="font-size: 13px; font-weight: 500">عدد أفراد الأسرة</label>
+<input id="f-hh" type="number" min="1" value="{{fHh}}" onChange="{{onHh}}" style="width: 110px; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: center; color: #1C2422">
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-notes" style="font-size: 13px; font-weight: 500">ملاحظات</label>
+<textarea id="f-notes" rows="3" placeholder="أي تفاصيل تساعد فريق البحث الاجتماعي" style="box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: #1C2422; resize: vertical"></textarea>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6966">رقم المستفيد يُولَّد تلقائيًا بعد الحفظ.</p>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDrawer}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{save}}" aria-disabled="{{saveDis}}" style-hover="filter: brightness(0.9)" style="height: 38px; padding: 0 16px; border: 1px solid {{saveBg}}; background: {{saveBg}}; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: {{saveCur}}">حفظ المستفيد</button>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({ q: '', ct: 'all', inact: false, drawer: false, fName: '', fNid: '', fSoc: 'ss1', fCase: 'ct1', fHh: '4', added: [] }, this.state || {});
+    var SOC = { ss1: 'أرملة', ss2: 'مطلقة', ss3: 'متزوج', ss4: 'مسن' };
+    var CASE = {
+      ct1: { t: 'أسرة محتاجة', bg: '#E6F4F3', fg: '#0B626B', bd: '#B5DEDA' },
+      ct2: { t: 'كفالة يتيم', bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      ct3: { t: 'مريض مزمن', bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      ct4: { t: 'ذوو الإعاقة', bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    var ACTIVE = { t: 'نشط', bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' }, INACTIVE = { t: 'غير نشط', bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' };
+    var BENS = [
+      { no: 'BEN_0123', n: 'فاطمة محمود علي', nid: '28504120104411', soc: 'ss1', cas: 'ct1', hh: 5, nd: 2, last: '10 سبتمبر 2026', lastDoc: 'DST_000214', active: true },
+      { no: 'BEN_0131', n: 'سعيد عبد الله حسن', nid: '25103050100927', soc: 'ss4', cas: 'ct3', hh: 2, nd: 1, last: '12 سبتمبر 2026', lastDoc: 'DST_000219', active: true },
+      { no: 'BEN_0140', n: 'نادية كمال يوسف', nid: '29001220103362', soc: 'ss2', cas: 'ct1', hh: 4, nd: 1, last: '15 سبتمبر 2026', lastDoc: 'DST_000221', active: true },
+      { no: 'BEN_0152', n: 'هدى محمد فرج', nid: '28809090107704', soc: 'ss1', cas: 'ct2', hh: 6, nd: 2, last: '', lastDoc: '', active: true },
+      { no: 'BEN_0158', n: 'عادل رجب إبراهيم', nid: '', soc: 'ss3', cas: 'ct4', hh: 3, nd: 0, last: '', lastDoc: '', active: false }
+    ].concat(st.added);
+    var q = st.q.trim();
+    var pool = BENS.filter(function (b) { return st.inact || b.active; });
+    var rows = pool.filter(function (b) {
+      if (st.ct !== 'all' && b.cas !== st.ct) return false;
+      if (q && b.n.indexOf(q) < 0 && b.no.toLowerCase().indexOf(q.toLowerCase()) < 0 && b.nid.indexOf(q) < 0) return false;
+      return true;
+    }).map(function (b) {
+      var p = b.n.trim().split(/\s+/);
+      return {
+        n: b.n, no: b.no, ini: (p[0] || '').charAt(0) + (p[1] || '').charAt(0), soc: SOC[b.soc], cs: CASE[b.cas], hh: b.hh,
+        nd: b.nd, ndFg: b.nd ? '#1C2422' : '#5E6966', last: b.last || 'لم يُصرف بعد', lastFg: b.last ? '#1C2422' : '#5E6966', lastDoc: b.lastDoc,
+        st: b.active ? ACTIVE : INACTIVE
+      };
+    });
+    var nid = st.fNid.trim(), nidBad = nid.length > 0 && !/^[0-9]{14}$/.test(nid);
+    var ok = st.fName.trim().length > 0 && !nidBad;
+    return {
+      q: st.q, ct: st.ct, inact: st.inact, rows: rows, shown: rows.length, total: pool.length, empty: rows.length === 0,
+      onQ: function (e) { self.setState({ q: e.target.value }); },
+      onCt: function (e) { self.setState({ ct: e.target.value }); },
+      onInact: function (e) { self.setState({ inact: e.target.checked }); },
+      drawer: st.drawer, fName: st.fName, fNid: st.fNid, fSoc: st.fSoc, fCase: st.fCase, fHh: st.fHh,
+      nidBd: nidBad ? '#DC2626' : '#D6D1C6', nidFg: nidBad ? '#B91C1C' : '#5E6966',
+      nidHint: nidBad ? 'الرقم القومي 14 رقمًا بالضبط، أُدخل ' + nid.length + '.' : '14 رقمًا كما في البطاقة.',
+      openDrawer: function () { self.setState({ drawer: true, fName: '', fNid: '' }); },
+      closeDrawer: function () { self.setState({ drawer: false }); },
+      onName: function (e) { self.setState({ fName: e.target.value }); },
+      onNid: function (e) { self.setState({ fNid: e.target.value.replace(/[^0-9]/g, '') }); },
+      onSoc: function (e) { self.setState({ fSoc: e.target.value }); },
+      onCase: function (e) { self.setState({ fCase: e.target.value }); },
+      onHh: function (e) { self.setState({ fHh: e.target.value }); },
+      saveDis: !ok, saveBg: ok ? '#0E7C86' : '#9AA39F', saveHover: ok ? 'background: #0B626B; border-color: #0B626B' : '', saveCur: ok ? 'pointer' : 'not-allowed',
+      save: function () {
+        if (!ok) return;
+        var no = 'BEN_0' + (159 + st.added.length), name = st.fName.trim();
+        var b = { no: no, n: name, nid: nid, soc: st.fSoc, cas: st.fCase, hh: parseInt(st.fHh, 10) || 1, nd: 0, last: '', lastDoc: '', active: true };
+        self.setState({ added: st.added.concat([b]), drawer: false, fName: '', fNid: '', q: '', ct: 'all' });
+        self.say('تم تسجيل ' + name + ' — رقم المستفيد ' + no);
+      },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

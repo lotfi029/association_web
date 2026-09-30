@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأصناف — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="products" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="none" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">الأصناف</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">كل ما يدخل المخازن، مع تصنيفه ووحدته وطريقة تتبّعه.</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{openNew}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>صنف جديد</button>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div role="tablist" aria-label="الأصناف والتصنيفات والوحدات" style="display: flex; gap: 24px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="height: 48px; padding: 0; border: 0; background: transparent; border-bottom: 3px solid {{tb.bd}}; margin-bottom: -1px; font-family: inherit; font-size: 14px; font-weight: 500; color: {{tb.fg}}; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">{{tb.t}}<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: {{tb.nbg}}; color: {{tb.nfg}}">{{tb.n}}</span></button>
+</sc-for>
+</div>
+
+<sc-if value="{{isProd}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<div style="position: relative; display: flex; align-items: center; width: 300px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6966" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 11px; pointer-events: none"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input type="search" aria-label="بحث بالاسم أو الكود" placeholder="بحث بالاسم أو الكود" value="{{q}}" onChange="{{onQ}}" style="width: 100%; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; background: #FFFFFF; padding: 0 36px 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<select aria-label="التصنيف" value="{{fc}}" onChange="{{onFc}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="all">كل التصنيفات</option>
+<sc-for list="{{catOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+<div style="flex: 1"></div>
+<span style="font-size: 13px; color: #5E6966">عرض {{shown}} من {{total}}</span>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الكود</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الاسم</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">التصنيف</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الوحدة</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">بالدفعة</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">مدة الصلاحية</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الرصيد</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 56px; padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{r.sku}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; font-weight: 700; white-space: nowrap">{{r.n}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.cat}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.unit}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap; color: {{r.btFg}}">{{r.bt}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; text-align: end"><span style="font-family: 'Inter', system-ui, sans-serif; color: {{r.shFg}}">{{r.shelf}}</span> <span style="font-size: 13px; color: #5E6966">{{r.shU}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; text-align: end"><span style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700">{{r.bal}}</span> <span style="font-size: 13px; color: #5E6966">{{r.sym}}</span></td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #BBF7D0; background: #F0FDF4; color: #15803D"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>نشط</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; text-align: center; color: #5E6966; font-size: 14px">لا توجد أصناف مطابقة. جرّب اسمًا آخر أو غيّر التصنيف.</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{isCats}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<span style="flex: 1; font-size: 13px; color: #5E6966">التصنيفات بمستوى تداخل واحد فقط: تصنيف رئيسي وتحته تصنيفات فرعية.</span>
+<button type="button" onClick="{{newCat}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>تصنيف جديد</button>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">التصنيف</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">عدد الأصناف</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+<th style="height: 40px; padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">إجراء</span></th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="5">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 52px; padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<div style="display: flex; align-items: center; gap: 8px; padding-right: {{c.ind}}">
+<sc-if value="{{c.child}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA39F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a4 4 0 0 1-4 4H4"></path><path d="m9 10-5 5 5 5"></path></svg></sc-if>
+<span style="font-size: 14px; font-weight: {{c.fw}}">{{c.n}}</span>
+<sc-if value="{{c.child}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #5E6966">ضمن {{c.parent}}</span></sc-if>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; font-family: 'Inter', system-ui, sans-serif">{{c.count}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #BBF7D0; background: #F0FDF4; color: #15803D"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>نشط</span></td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; text-align: end"><button type="button" onClick="{{c.edit}}" aria-label="{{c.aria}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">تعديل</button></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+
+<sc-if value="{{isUnits}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<span style="flex: 1; font-size: 13px; color: #5E6966">الوحدة تحدد هل تُقبل الكسور في كل الكميات، مثل 2.5 كجم.</span>
+<button type="button" onClick="{{newUnit}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>وحدة جديدة</button>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الوحدة</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الكسور</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">عدد الأصناف</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+<th style="height: 40px; padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">إجراء</span></th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{units}}" as="u" hint-placeholder-count="5">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 52px; padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: 14px"><b style="font-weight: 700">{{u.n}}</b> <span style="color: #5E6966">({{u.sym}})</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap; font-size: 14px">{{u.frac}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; font-family: 'Inter', system-ui, sans-serif">{{u.count}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #BBF7D0; background: #F0FDF4; color: #15803D"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>نشط</span></td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; text-align: end"><button type="button" onClick="{{u.edit}}" aria-label="{{u.aria}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">تعديل</button></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+</section>
+</main>
+</div>
+
+<sc-if value="{{drawer}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDrawer}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="dr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">صنف جديد</h2>
+<button type="button" onClick="{{closeDrawer}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-name" style="font-size: 13px; font-weight: 500">اسم الصنف</label>
+<input id="f-name" type="text" placeholder="مثال: فول مدمس معلب" value="{{fName}}" onChange="{{onName}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<span style="font-size: 12px; color: #5E6966">الكود يُولَّد تلقائيًا بعد الحفظ.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-cat" style="font-size: 13px; font-weight: 500">التصنيف</label>
+<select id="f-cat" value="{{fCat}}" onChange="{{onCat}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{catOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-unit" style="font-size: 13px; font-weight: 500">وحدة القياس</label>
+<select id="f-unit" value="{{fUnit}}" onChange="{{onUnit}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{unitOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.id}}">{{o.label}}</option></sc-for>
+</select>
+</div>
+</div>
+<div style="border: 1px solid #E7E3DA; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px; background: #F7F5F0">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="flex: 1; display: flex; flex-direction: column">
+<span id="sw-l" style="font-size: 14px; font-weight: 700">تتبّع بالدفعة وتاريخ الانتهاء</span>
+<span style="font-size: 13px; color: #5E6966">لكل استلام رقم دفعة وتاريخ انتهاء، ويُصرف الأقرب انتهاءً أولًا.</span>
+</div>
+<button type="button" role="switch" aria-checked="{{fBt}}" aria-labelledby="sw-l" onClick="{{toggleBt}}" style="width: 40px; height: 24px; border: 0; border-radius: 999px; padding: 2px; background: {{swBg}}; display: flex; justify-content: {{swJc}}; cursor: pointer; flex: none; box-sizing: border-box"><span style="width: 20px; height: 20px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.2)"></span></button>
+</div>
+<sc-if value="{{fBt}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-shelf" style="font-size: 13px; font-weight: 500">مدة الصلاحية بالأيام</label>
+<div style="display: flex; align-items: center; gap: 8px">
+<input id="f-shelf" type="number" min="1" value="{{fShelf}}" onChange="{{onShelf}}" style="width: 110px; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: center; color: #1C2422; background: #FFFFFF">
+<span style="font-size: 13px; color: #5E6966">يُقترح بها تاريخ الانتهاء عند الاستلام.</span>
+</div>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 500">الحد الأدنى لكل مخزن</span>
+<div style="border: 1px solid #E7E3DA; border-radius: 10px; overflow: hidden">
+<sc-for list="{{whs}}" as="w" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #E7E3DA">
+<label for="{{w.fid}}" style="flex: 1; font-size: 14px">{{w.n}}</label>
+<input id="{{w.fid}}" type="number" min="0" placeholder="—" style="width: 96px; height: 34px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 10px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: center; color: #1C2422">
+<span style="width: 40px; font-size: 13px; color: #5E6966">{{unitSym}}</span>
+</div>
+</sc-for>
+</div>
+<span style="font-size: 12px; color: #5E6966">اتركه فارغًا إن لم يكن للصنف حد أدنى في هذا المخزن. يظهر تنبيه عند النزول تحته.</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDrawer}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{save}}" aria-disabled="{{saveDis}}" style-hover="filter: brightness(0.9)" style="height: 38px; padding: 0 16px; border: 1px solid {{saveBg}}; background: {{saveBg}}; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: {{saveCur}}">حفظ الصنف</button>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{modal}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{closeModal}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="md-h" style="position: relative; width: 480px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="md-h" style="margin: 0; font-size: 18px; font-weight: 700">{{md.title}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">{{md.sub}}</p>
+</div>
+<div style="padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="m-name" style="font-size: 13px; font-weight: 500">الاسم</label>
+<input id="m-name" type="text" value="{{mName}}" onChange="{{onMName}}" placeholder="{{md.ph}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<sc-if value="{{md.isCat}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="m-parent" style="font-size: 13px; font-weight: 500">يندرج تحت</label>
+<select id="m-parent" value="{{mParent}}" onChange="{{onMParent}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="">لا شيء — تصنيف رئيسي</option>
+<sc-for list="{{topCats}}" as="o" hint-placeholder-count="4"><option value="{{o.id}}">{{o.n}}</option></sc-for>
+</select>
+</div>
+</sc-if>
+<sc-if value="{{md.isUnit}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: end">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="m-sym" style="font-size: 13px; font-weight: 500">الرمز</label>
+<input id="m-sym" type="text" value="{{mSym}}" onChange="{{onMSym}}" placeholder="مثال: كجم" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<label style="display: flex; align-items: center; gap: 10px; height: 38px; cursor: pointer">
+<input type="checkbox" checked="{{mFrac}}" onChange="{{onMFrac}}" style="width: 18px; height: 18px; accent-color: #0E7C86; margin: 0">
+<span style="font-size: 14px">تسمح بالكسور</span>
+</label>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{closeModal}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{saveModal}}" aria-disabled="{{mDis}}" style-hover="filter: brightness(0.9)" style="height: 38px; padding: 0 16px; border: 1px solid {{mBg}}; background: {{mBg}}; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: {{mCur}}">حفظ</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({
+      tab: 'prod', q: '', fc: 'all', drawer: false, fName: '', fCat: 'c1', fUnit: 'u1', fBt: true, fShelf: '365',
+      modal: '', editId: '', mName: '', mParent: '', mSym: '', mFrac: false, added: [], cats: null, units: null
+    }, this.state || {});
+    var CATS = st.cats || [
+      { id: 'c1', n: 'مواد غذائية جافة', parent: '' }, { id: 'c2', n: 'بقوليات', parent: 'c1' },
+      { id: 'c3', n: 'زيوت ودهون', parent: '' }, { id: 'c4', n: 'لحوم ودواجن', parent: '' }, { id: 'c5', n: 'مستلزمات شتوية', parent: '' }
+    ];
+    var UNITS = st.units || [
+      { id: 'u1', n: 'كيلوجرام', sym: 'كجم', frac: true }, { id: 'u2', n: 'لتر', sym: 'لتر', frac: true },
+      { id: 'u3', n: 'كيس', sym: 'كيس', frac: false }, { id: 'u4', n: 'علبة', sym: 'علبة', frac: false }, { id: 'u5', n: 'قطعة', sym: 'قطعة', frac: false }
+    ];
+    var PRODS = [
+      { sku: 'SKU_00001', n: 'أرز مصري', cat: 'c1', u: 'u1', bt: true, shelf: 540, bal: 540 },
+      { sku: 'SKU_00002', n: 'عدس أصفر', cat: 'c2', u: 'u1', bt: true, shelf: 365, bal: 40 },
+      { sku: 'SKU_00003', n: 'مكرونة 400 جم', cat: 'c1', u: 'u3', bt: true, shelf: 720, bal: 230 },
+      { sku: 'SKU_00004', n: 'زيت طعام', cat: 'c3', u: 'u2', bt: true, shelf: 365, bal: 95 },
+      { sku: 'SKU_00005', n: 'صلصة طماطم', cat: 'c1', u: 'u4', bt: true, shelf: 540, bal: 140 },
+      { sku: 'SKU_00006', n: 'بصل', cat: 'c1', u: 'u1', bt: false, shelf: null, bal: 50 },
+      { sku: 'SKU_00007', n: 'دجاج مجمد', cat: 'c4', u: 'u1', bt: true, shelf: 180, bal: 75 },
+      { sku: 'SKU_00008', n: 'سمن', cat: 'c3', u: 'u1', bt: true, shelf: 365, bal: 30 },
+      { sku: 'SKU_00009', n: 'ملح', cat: 'c1', u: 'u1', bt: false, shelf: null, bal: 40 },
+      { sku: 'SKU_00010', n: 'بطانية صوف', cat: 'c5', u: 'u5', bt: false, shelf: null, bal: 22 }
+    ].concat(st.added);
+    function cat(id) { return CATS.filter(function (c) { return c.id === id; })[0] || { n: '—' }; }
+    function unit(id) { return UNITS.filter(function (u) { return u.id === id; })[0] || { n: '—', sym: '' }; }
+    var tabs = [['prod', 'الأصناف', PRODS.length], ['cats', 'التصنيفات', CATS.length], ['units', 'وحدات القياس', UNITS.length]].map(function (x) {
+      var on = x[0] === st.tab;
+      return { t: x[1], n: x[2], on: on, fg: on ? '#0E7C86' : '#5E6966', bd: on ? '#0E7C86' : 'transparent', nbg: on ? '#E6F4F3' : '#F0EDE6', nfg: on ? '#0B626B' : '#45514E', pick: function () { self.setState({ tab: x[0] }); } };
+    });
+    /* categories ordered: each top-level followed by its children */
+    var ordered = [];
+    CATS.filter(function (c) { return !c.parent; }).forEach(function (c) {
+      ordered.push(c);
+      CATS.filter(function (x) { return x.parent === c.id; }).forEach(function (x) { ordered.push(x); });
+    });
+    var catOpts = ordered.map(function (c) { return { id: c.id, label: c.parent ? cat(c.parent).n + ' › ' + c.n : c.n }; });
+    var q = st.q.trim().toLowerCase();
+    var rows = PRODS.filter(function (p) {
+      if (st.fc !== 'all' && p.cat !== st.fc && cat(p.cat).parent !== st.fc) return false;
+      if (q && p.n.toLowerCase().indexOf(q) < 0 && p.sku.toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).map(function (p) {
+      var u = unit(p.u), sh = p.shelf;
+      return {
+        sku: p.sku, n: p.n, cat: cat(p.cat).n, unit: u.n, sym: u.sym, bal: p.bal,
+        bt: p.bt ? 'نعم' : 'لا', btFg: p.bt ? '#1C2422' : '#5E6966',
+        shelf: sh ? sh : '—', shU: sh ? (sh <= 10 ? 'أيام' : 'يومًا') : '', shFg: sh ? '#1C2422' : '#5E6966'
+      };
+    });
+    var cats = ordered.map(function (c) {
+      var n = PRODS.filter(function (p) { return p.cat === c.id; }).length;
+      return {
+        n: c.n, child: !!c.parent, parent: c.parent ? cat(c.parent).n : '', ind: c.parent ? '20px' : '0', fw: c.parent ? '500' : '600', count: n, aria: 'تعديل ' + c.n,
+        edit: function () { self.setState({ modal: 'cat', editId: c.id, mName: c.n, mParent: c.parent }); }
+      };
+    });
+    var units = UNITS.map(function (u) {
+      return {
+        n: u.n, sym: u.sym, frac: u.frac ? 'تسمح بالكسور' : 'أعداد صحيحة فقط', count: PRODS.filter(function (p) { return p.u === u.id; }).length, aria: 'تعديل ' + u.n,
+        edit: function () { self.setState({ modal: 'unit', editId: u.id, mName: u.n, mSym: u.sym, mFrac: u.frac }); }
+      };
+    });
+    function btn(ok) { return { bg: ok ? '#0E7C86' : '#9AA39F', hover: ok ? 'background: #0B626B; border-color: #0B626B' : '', cur: ok ? 'pointer' : 'not-allowed', dis: !ok }; }
+    var sOk = st.fName.trim().length > 0, sb = btn(sOk);
+    var mOk = st.mName.trim().length > 0 && (st.modal !== 'unit' || st.mSym.trim().length > 0), mb = btn(mOk);
+    var isCat = st.modal === 'cat', editing = !!st.editId;
+    var md = {
+      isCat: isCat, isUnit: st.modal === 'unit',
+      title: isCat ? (editing ? 'تعديل التصنيف' : 'تصنيف جديد') : (editing ? 'تعديل الوحدة' : 'وحدة جديدة'),
+      sub: isCat ? 'يمكن أن يندرج التصنيف تحت تصنيف رئيسي واحد فقط.' : 'تُستخدم في كل الكميات للأصناف المرتبطة بها.',
+      ph: isCat ? 'مثال: معلبات' : 'مثال: كرتونة'
+    };
+    return {
+      tabs: tabs, isProd: st.tab === 'prod', isCats: st.tab === 'cats', isUnits: st.tab === 'units',
+      q: st.q, fc: st.fc, onQ: function (e) { self.setState({ q: e.target.value }); }, onFc: function (e) { self.setState({ fc: e.target.value }); },
+      catOpts: catOpts, rows: rows, shown: rows.length, total: PRODS.length, empty: rows.length === 0, cats: cats, units: units,
+      unitOpts: UNITS.map(function (u) { return { id: u.id, label: u.n + ' (' + u.sym + ')' }; }),
+      topCats: CATS.filter(function (c) { return !c.parent && c.id !== st.editId; }),
+      drawer: st.drawer, fName: st.fName, fCat: st.fCat, fUnit: st.fUnit, fBt: st.fBt, fShelf: st.fShelf,
+      swBg: st.fBt ? '#0E7C86' : '#D6D1C6', swJc: st.fBt ? 'flex-end' : 'flex-start', unitSym: unit(st.fUnit).sym,
+      whs: [['w1', 'المخزن الرئيسي'], ['w2', 'مخزن التبريد'], ['w3', 'مخزن فرع شبرا'], ['w5', 'مخزن مطبخ المقر الرئيسي']].map(function (w) { return { fid: 'min-' + w[0], n: w[1] }; }),
+      openNew: function () { self.setState({ drawer: true, fName: '', fBt: true, fShelf: '365' }); },
+      closeDrawer: function () { self.setState({ drawer: false }); },
+      onName: function (e) { self.setState({ fName: e.target.value }); },
+      onCat: function (e) { self.setState({ fCat: e.target.value }); },
+      onUnit: function (e) { self.setState({ fUnit: e.target.value }); },
+      onShelf: function (e) { self.setState({ fShelf: e.target.value }); },
+      toggleBt: function () { self.setState({ fBt: !st.fBt }); },
+      saveDis: sb.dis, saveBg: sb.bg, saveHover: sb.hover, saveCur: sb.cur,
+      save: function () {
+        if (!sOk) return;
+        var no = 'SKU_' + ('00000' + (11 + st.added.length)).slice(-5), name = st.fName.trim();
+        var p = { sku: no, n: name, cat: st.fCat, u: st.fUnit, bt: st.fBt, shelf: st.fBt ? (parseInt(st.fShelf, 10) || null) : null, bal: 0 };
+        self.setState({ added: st.added.concat([p]), drawer: false, fName: '', tab: 'prod', q: '', fc: 'all' });
+        self.say('تمت إضافة الصنف ' + name + ' — الكود ' + no);
+      },
+      modal: !!st.modal, md: md, mName: st.mName, mParent: st.mParent, mSym: st.mSym, mFrac: st.mFrac,
+      onMName: function (e) { self.setState({ mName: e.target.value }); },
+      onMParent: function (e) { self.setState({ mParent: e.target.value }); },
+      onMSym: function (e) { self.setState({ mSym: e.target.value }); },
+      onMFrac: function (e) { self.setState({ mFrac: e.target.checked }); },
+      newCat: function () { self.setState({ modal: 'cat', editId: '', mName: '', mParent: '' }); },
+      newUnit: function () { self.setState({ modal: 'unit', editId: '', mName: '', mSym: '', mFrac: false }); },
+      closeModal: function () { self.setState({ modal: '' }); },
+      mDis: mb.dis, mBg: mb.bg, mHover: mb.hover, mCur: mb.cur,
+      saveModal: function () {
+        if (!mOk) return;
+        var name = st.mName.trim();
+        if (isCat) {
+          var nc = editing ? CATS.map(function (c) { return c.id === st.editId ? Object.assign({}, c, { n: name, parent: st.mParent }) : c; })
+            : CATS.concat([{ id: 'c' + (CATS.length + 1), n: name, parent: st.mParent }]);
+          self.setState({ cats: nc, modal: '' });
+          self.say(editing ? 'تم حفظ التصنيف ' + name : 'تمت إضافة التصنيف ' + name);
+        } else {
+          var sym = st.mSym.trim();
+          var nu = editing ? UNITS.map(function (u) { return u.id === st.editId ? Object.assign({}, u, { n: name, sym: sym, frac: st.mFrac }) : u; })
+            : UNITS.concat([{ id: 'u' + (UNITS.length + 1), n: name, sym: sym, frac: st.mFrac }]);
+          self.setState({ units: nu, modal: '' });
+          self.say(editing ? 'تم حفظ الوحدة ' + name : 'تمت إضافة الوحدة ' + name);
+        }
+      },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

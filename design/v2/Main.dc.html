@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الرئيسية — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="home" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="none" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: center; gap: 24px; padding: 28px 32px; border-radius: 20px; background: #0B3F52; color: #FFFFFF; position: relative; overflow: hidden">
+<div style="position: absolute; left: -40px; top: -60px; width: 260px; height: 260px; border-radius: 999px; background: #0E7C86; opacity: 0.35"></div>
+<div style="position: absolute; left: 140px; bottom: -120px; width: 220px; height: 220px; border-radius: 999px; background: #F2C14E; opacity: 0.18"></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; position: relative">
+<span style="font-size: 13px; color: #A7C3CA">الخميس، 24 سبتمبر 2026</span>
+<h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; color: #FFFFFF">صباح الخير، هالة</h1>
+<p style="margin: 0; font-size: 15px; color: #DCEBE9">لديك <b style="color: #F2C14E; font-weight: 700">{{openCount}}</b> مهام بحاجة إلى إجراء منك اليوم.</p>
+</div>
+<div style="display: flex; gap: 12px; position: relative">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); min-width: 120px"><span style="font-size: 12px; color: #A7C3CA">إجازات معلّقة</span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 24px; font-weight: 700">4</b></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); min-width: 120px"><span style="font-size: 12px; color: #A7C3CA">اعتمادات مالية</span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 24px; font-weight: 700">3</b></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); min-width: 120px"><span style="font-size: 12px; color: #A7C3CA">حصص جاهزة</span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 24px; font-weight: 700">159</b></div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 24px; align-items: start">
+
+<section aria-labelledby="tasks-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 24px 24px 16px">
+<div style="display: flex; align-items: center; gap: 12px">
+<h2 id="tasks-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">بحاجة إلى إجراء</h2>
+<span style="font-size: 13px; color: #5E6966">مرتبة حسب الأقدم</span>
+</div>
+<div role="group" aria-label="تصفية حسب الوحدة" style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="5">
+<button type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer">{{c.t}}<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; color: {{c.nc}}">{{c.n}}</span></button>
+</sc-for>
+</div>
+</div>
+
+<sc-for list="{{tasks}}" as="t" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; flex: none; box-sizing: border-box">
+<sc-if value="{{t.isHr}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg></sc-if>
+<sc-if value="{{t.isInv}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg></sc-if>
+<sc-if value="{{t.isKit}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"></path><path d="M6 17h12"></path></svg></sc-if>
+<sc-if value="{{t.isFin}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg></sc-if>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<b style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</b>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; flex: none; border: 1px solid {{t.pbd}}; background: {{t.pbg}}; color: {{t.pfg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{t.tag}}</span>
+</div>
+<span style="font-size: 13px; color: #5E6966; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.meta}}</span>
+</div>
+<sc-if value="{{t.approve}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{t.reject}}" style-hover="background: #FEF2F2; border-color: #FECACA" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #B91C1C; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">رفض</button>
+<button type="button" onClick="{{t.ok}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 32px; padding: 0 14px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">اعتماد</button>
+</div>
+</sc-if>
+<sc-if value="{{t.link}}" hint-placeholder-val="{{ false }}">
+<a href="{{t.href}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; box-sizing: border-box">{{t.cta}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+</sc-if>
+</div>
+</sc-for>
+
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; border-top: 1px solid #E7E3DA; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<div style="width: 44px; height: 44px; border-radius: 999px; background: #F0FDF4; color: #15803D; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></div>
+<b style="font-size: 15px; font-weight: 700">لا توجد مهام معلّقة هنا</b>
+<span style="font-size: 13px; color: #5E6966">كل شيء محدَّث في هذه الوحدة.</span>
+</div>
+</sc-if>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 24px">
+
+<section aria-labelledby="qa-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 id="qa-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">إجراءات سريعة</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a href="HrEmployees.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><span style="width: 28px; height: 28px; border-radius: 8px; background: #E6F4F3; color: #0B626B; display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>إضافة موظف</a>
+<a href="HrLeave.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><span style="width: 28px; height: 28px; border-radius: 8px; background: #E6F4F3; color: #0B626B; display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>طلب إجازة</a>
+<a href="InvDocNew.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><span style="width: 28px; height: 28px; border-radius: 8px; background: #E6F4F3; color: #0B626B; display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>إذن استلام</a>
+<a href="Beneficiaries.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><span style="width: 28px; height: 28px; border-radius: 8px; background: #E6F4F3; color: #0B626B; display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>تسجيل مستفيد</a>
+<a href="KitMaterials.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><span style="width: 28px; height: 28px; border-radius: 8px; background: #E6F4F3; color: #0B626B; display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>طلب مواد للمطبخ</a>
+<a href="FinTx.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><span style="width: 28px; height: 28px; border-radius: 8px; background: #E6F4F3; color: #0B626B; display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></span>تسجيل حركة مالية</a>
+</div>
+</section>
+
+<section aria-labelledby="sum-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<h2 id="sum-h" style="margin: 0; padding: 24px 24px 12px; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">اليوم في الجمعية</h2>
+<a href="HrLeave.dc.html" style-hover="background: #F3F9F8" style="display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid #E7E3DA; color: #1C2422"><span style="flex: 1; font-size: 14px; color: #45514E">طلبات إجازة قيد المراجعة</span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 16px; font-weight: 700">4</b></a>
+<a href="InvDocs.dc.html" style-hover="background: #F3F9F8" style="display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid #E7E3DA; color: #1C2422"><span style="flex: 1; font-size: 14px; color: #45514E">مستندات مخزون مسودة</span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 16px; font-weight: 700">6</b></a>
+<a href="KitMeals.dc.html" style-hover="background: #F3F9F8" style="display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid #E7E3DA; color: #1C2422"><span style="flex: 1; font-size: 14px; color: #45514E">حصص وجبات جاهزة للصرف</span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 16px; font-weight: 700">159</b></a>
+<a href="FinTx.dc.html" style-hover="background: #F3F9F8" style="display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid #E7E3DA; color: #1C2422"><span style="flex: 1; font-size: 14px; color: #45514E">بانتظار الاعتماد المالي</span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 16px; font-weight: 700">17,800.00 <span style="font-family: 'Tajawal', system-ui, sans-serif; font-size: 13px; font-weight: 500; color: #5E6966">ج.م</span></b></a>
+</section>
+
+<section aria-labelledby="act-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<h2 id="act-h" style="margin: 0; padding: 24px 24px 12px; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">آخر النشاط</h2>
+<sc-for list="{{activity}}" as="x" hint-placeholder-count="5">
+<div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 24px; border-top: 1px solid #E7E3DA">
+<div style="width: 32px; height: 32px; border-radius: 999px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; box-sizing: border-box">{{x.ini}}</div>
+<div style="display: flex; flex-direction: column; min-width: 0">
+<span style="font-size: 14px; font-weight: 500">{{x.what}}</span>
+<span style="font-size: 12px; color: #5E6966">{{x.who}} · {{x.when}}</span>
+</div>
+</div>
+</sc-for>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  finish(id, msg) {
+    var st = this.state || {};
+    var done = Object.assign({}, st.done || {});
+    done[id] = true;
+    this.setState({ done: done, toast: msg });
+    var self = this;
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = this.state || {};
+    var f = st.f || 'all';
+    var done = st.done || {};
+    var TONE = {
+      accent: { bg: '#E6F4F3', fg: '#0B626B', bd: '#B5DEDA' },
+      warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      danger: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' },
+      info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' },
+      neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    var TASKS = [
+      { id: 'lv118', m: 'hr', tone: 'info', tag: 'إذن بالساعات', title: 'أحمد محمود عبد الرحمن', meta: '24 سبتمبر · 10:00 – 13:00 · 3 ساعات · مراجعة طبية', act: 'approve', short: 'إذن أحمد محمود' },
+      { id: 'lv119', m: 'hr', tone: 'accent', tag: 'إجازة سنوية', title: 'نورهان طارق زكي', meta: '5 – 8 أكتوبر · 4 أيام · سفر عائلي · المتبقي بعدها 12 يومًا', act: 'approve', short: 'إجازة نورهان طارق' },
+      { id: 'lv120', m: 'hr', tone: 'neutral', tag: 'بدون أجر', title: 'خالد سمير الديب', meta: '28 – 30 سبتمبر · 3 أيام · ظروف خاصة', act: 'approve', short: 'إجازة خالد سمير' },
+      { id: 'lv121', m: 'hr', tone: 'info', tag: 'إذن بالساعات', title: 'منى عادل حسن', meta: '25 سبتمبر · 08:30 – 10:30 · ساعتان · مصلحة حكومية', act: 'approve', short: 'إذن منى عادل' },
+      { id: 'inc11', m: 'fin', tone: 'warning', tag: 'اعتماد مالي', title: 'إيراد 6,000.00 ج.م — كفالات', meta: 'جمعية أيادي الخير · البنك الأهلي — حساب التبرعات · INC_000011', act: 'approve', short: 'INC_000011' },
+      { id: 'trf3', m: 'fin', tone: 'warning', tag: 'اعتماد مالي', title: 'تحويل 10,000.00 ج.م', meta: 'خزينة المقر الرئيسي ← البنك الأهلي — حساب التبرعات · TRF_000003', act: 'approve', short: 'TRF_000003' },
+      { id: 'exp5', m: 'fin', tone: 'warning', tag: 'اعتماد مالي', title: 'مصروف 1,800.00 ج.م — مساعدات نقدية', meta: 'خزينة المقر الرئيسي · EXP_000005 · أنشأته رانيا سامي', act: 'approve', short: 'EXP_000005' },
+      { id: 'kmr14', m: 'inv', tone: 'info', tag: 'طلب مطبخ', title: 'طلب مواد — مطبخ المقر الرئيسي', meta: 'أرز مصري 40 كجم، عدس أصفر 15 كجم، صلصة طماطم 20 علبة · مطلوب قبل 25 سبتمبر', act: 'link', href: 'InvKitchenReqs.dc.html', cta: 'صرف الطلب' },
+      { id: 'rcv87', m: 'inv', tone: 'neutral', tag: 'مسودة', title: 'إذن استلام — شركة الدلتا للتوريدات الغذائية', meta: 'بندان · المخزن الرئيسي · فاتورة INV-7781', act: 'link', href: 'InvDoc.dc.html', cta: 'مراجعة وتأكيد' },
+      { id: 'kdl22', m: 'kit', tone: 'info', tag: 'استلام', title: 'مواد وصلت من المخزن الرئيسي', meta: 'مكرونة 400 جم 30 كيس، بصل 10 كجم · إذن صرف KIS_000019', act: 'link', href: 'KitMaterials.dc.html', cta: 'استلام' },
+      { id: 'mb31', m: 'kit', tone: 'danger', tag: 'منتهية', title: 'شوربة عدس — 14 حصة انتهت صلاحيتها', meta: 'أمر إنتاج KPO_000031 · انتهت 20:00 · تُهدر تلقائيًا إن لم تُسجَّل', act: 'link', href: 'KitMeals.dc.html', cta: 'تسجيل الهدر' },
+      { id: 'spn1', m: 'fin', tone: 'danger', tag: 'متأخر', title: 'قسط كفالة متأخر — طارق عبد الحميد', meta: 'كفالة هدى محمد فرج · المتأخر 2,500.00 ج.م', act: 'link', href: 'FinSponsorship.dc.html', cta: 'تسجيل دفعة' }
+    ];
+    var open = TASKS.filter(function (t) { return !done[t.id]; });
+    var counts = { all: open.length, hr: 0, inv: 0, kit: 0, fin: 0 };
+    open.forEach(function (t) { counts[t.m] += 1; });
+    var chips = [['all', 'الكل'], ['hr', 'الموارد البشرية'], ['inv', 'المخزون'], ['kit', 'المطبخ'], ['fin', 'الحسابات']].map(function (c) {
+      var on = c[0] === f;
+      return {
+        t: c[1], n: counts[c[0]], on: on,
+        bg: on ? '#E6F4F3' : '#FFFFFF', fg: on ? '#0B626B' : '#36413E', bd: on ? '#B5DEDA' : '#E7E3DA', nc: on ? '#0B626B' : '#5E6966',
+        pick: function () { self.setState({ f: c[0] }); }
+      };
+    });
+    var tasks = open.filter(function (t) { return f === 'all' || t.m === f; }).map(function (t) {
+      var tone = TONE[t.tone];
+      return Object.assign({}, t, {
+        isHr: t.m === 'hr', isInv: t.m === 'inv', isKit: t.m === 'kit', isFin: t.m === 'fin',
+        approve: t.act === 'approve', link: t.act !== 'approve',
+        pbg: tone.bg, pfg: tone.fg, pbd: tone.bd,
+        ok: function () { self.finish(t.id, 'تم الاعتماد: ' + t.short); },
+        reject: function () { self.finish(t.id, 'تم الرفض: ' + t.short); }
+      });
+    });
+    var activity = [
+      { ini: 'هم', what: 'اعتمدت إجازة أحمد محمود', who: 'هالة مصطفى', when: 'منذ 20 دقيقة' },
+      { ini: 'نط', what: 'قدّمت طلب إجازة سنوية', who: 'نورهان طارق', when: 'منذ ساعة' },
+      { ini: 'هم', what: 'منحت صلاحية الدخول لخالد سمير', who: 'هالة مصطفى', when: 'اليوم 09:14' },
+      { ini: 'سإ', what: 'رفعت عقد عمل محدّث', who: 'سارة إبراهيم', when: 'أمس 16:40' },
+      { ini: 'ن', what: 'تحديث سياسة الإجازات', who: 'النظام', when: 'أمس 11:02' }
+    ];
+    return { chips: chips, tasks: tasks, openCount: open.length, empty: tasks.length === 0, activity: activity, toast: st.toast || '' };
+  }
+}
+</script>
+</body>
+</html>

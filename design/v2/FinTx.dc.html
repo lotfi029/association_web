@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الحركات والاعتمادات — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="ftx" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="fund" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">الحركات والاعتمادات</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">المعتمد لا يُعدَّل — التصحيح بقيد عكسي.</p>
+</div>
+<div role="group" aria-label="تسجيل حركة جديدة" style="display: inline-flex; border: 1px solid #D6D1C6; border-radius: 10px; overflow: hidden; flex: none">
+<sc-for list="{{newBtns}}" as="nb" hint-placeholder-count="3">
+<button type="button" onClick="{{nb.pick}}" style-hover="background: #F0EDE6" style="height: 36px; padding: 0 16px; border: 0; border-inline-start: {{nb.bs}}; background: #FFFFFF; color: #1C2422; font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>{{nb.t}}</button>
+</sc-for>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div role="tablist" aria-label="عرض الحركات" style="display: flex; gap: 24px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="2">
+<button type="button" role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="height: 48px; padding: 0; border: 0; background: transparent; border-bottom: 3px solid {{tb.bd}}; margin-bottom: -1px; font-family: inherit; font-size: 14px; font-weight: 500; color: {{tb.fg}}; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">{{tb.t}}<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: {{tb.nbg}}; color: {{tb.nfg}}">{{tb.n}}</span></button>
+</sc-for>
+</div>
+
+<sc-if value="{{isAppr}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 16px 24px 8px">
+<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #E7E3DA; background: #F7F5F0; border-radius: 10px; font-size: 14px; color: #45514E">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#45514E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+<span>يجوز لمن يملك صلاحية الاعتماد اعتماد مستند أنشأه بنفسه — غيّر ذلك من <a href="Settings.dc.html" style="font-weight: 500" style-hover="text-decoration: underline">الإعدادات</a></span>
+</div>
+</div>
+<sc-for list="{{pend}}" as="p" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<b style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.title}}</b>
+<span style="display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; flex: none; border: 1px solid {{p.tp.bd}}; background: {{p.tp.bg}}; color: {{p.tp.fg}}">{{p.tp.t}}</span>
+</div>
+<span style="font-size: 13px; color: #5E6966; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966">{{p.id}}</span> · {{p.meta}}</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; flex: none; min-width: 150px">
+<span style="white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 16px; font-weight: 700">{{p.amt}}</b> <span style="font-size: 13px; color: #5E6966">ج.م</span></span>
+<sc-if value="{{p.hasAvail}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: {{p.avFg}}; white-space: nowrap">الرصيد المتاح <span style="font-family: 'Inter', system-ui, sans-serif">{{p.avail}}</span></span></sc-if>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{p.rej}}" style-hover="background: #FEF2F2; border-color: #FECACA" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #B91C1C; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">رفض</button>
+<button type="button" onClick="{{p.ok}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 32px; padding: 0 14px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">اعتماد</button>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{noPend}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<div style="width: 44px; height: 44px; border-radius: 999px; background: #F0FDF4; color: #15803D; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></div>
+<b style="font-size: 15px; font-weight: 700">لا مستندات بانتظار اعتمادك</b>
+<span style="font-size: 13px; color: #5E6966">كل ما أُرسل للاعتماد تمت مراجعته.</span>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{isAll}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<div style="position: relative; display: flex; align-items: center; width: 260px; flex: none">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6966" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 11px; pointer-events: none"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input type="search" aria-label="بحث بالرقم أو البند أو الطرف" placeholder="بحث بالرقم أو البند أو الطرف" value="{{q}}" onChange="{{onQ}}" style="width: 100%; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; background: #FFFFFF; padding: 0 36px 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div role="group" aria-label="نوع الحركة" style="display: flex; gap: 6px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="6">
+<button type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap">{{c.t}}<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; color: {{c.nc}}">{{c.n}}</span></button>
+</sc-for>
+</div>
+<div style="flex: 1"></div>
+<select aria-label="الحالة" value="{{sf}}" onChange="{{onSf}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="all">كل الحالات</option>
+<option value="draft">مسودة</option>
+<option value="pend">بانتظار الاعتماد</option>
+<option value="ok">معتمد</option>
+<option value="rej">مرفوض</option>
+<option value="can">ملغي</option>
+</select>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الرقم</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">النوع</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">التاريخ</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحساب / الصندوق</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">البند / الطرف</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المبلغ</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<div style="display: flex; align-items: center; gap: 6px"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{r.id}}</span><sc-if value="{{r.sys}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 500; padding: 0 6px; line-height: 18px; border-radius: 999px; border: 1px solid #E7E3DA; background: #F0EDE6; color: #45514E">آلي</span></sc-if></div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap"><span style="display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.tp.bd}}; background: {{r.tp.bg}}; color: {{r.tp.fg}}">{{r.tp.t}}</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.dt}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column"><span style="font-size: 14px; white-space: nowrap; color: {{r.a1fg}}">{{r.a1}}</span><span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.a2}}</span></div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column"><span style="font-size: 14px; white-space: nowrap">{{r.c1}}</span><span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.c2}}</span></div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; white-space: nowrap">
+<sc-if value="{{r.hasAmt}}" hint-placeholder-val="{{ true }}"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700">{{r.amt}}</b> <span style="font-size: 13px; color: #5E6966">ج.م</span></sc-if>
+<sc-if value="{{r.noAmt}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; border: 1px solid #FDE68A; background: #FFFBEB; color: #B45309"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>بلا مبلغ</span></sc-if>
+</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.sp.bd}}; background: {{r.sp.bg}}; color: {{r.sp.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.sp.t}}</span>
+<sc-if value="{{r.hasNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.note}}</span></sc-if>
+</div>
+<sc-if value="{{r.canRev}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.rev}}" style-hover="background: #FEF2F2; border-color: #FECACA" style="margin-inline-start: auto; height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #B91C1C; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">عكس</button></sc-if>
+<sc-if value="{{r.canEdit}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.edit}}" style-hover="background: #F0EDE6" style="margin-inline-start: auto; height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">إكمال</button></sc-if>
+</div>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; text-align: center; color: #5E6966; font-size: 14px">لا حركات مطابقة. غيّر النوع أو الحالة أو جرّب بحثًا آخر.</div>
+</sc-if>
+</sc-if>
+</section>
+</main>
+</div>
+
+<sc-if value="{{dr}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDr}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="dr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">{{drTitle}}</h2>
+<button type="button" onClick="{{closeDr}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{dSys}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #A5F3FC; background: #ECFEFF; border-radius: 10px; font-size: 14px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+<span>مسودة من استلام مورد — اختر الحساب الذي دُفع منه وأدخل المبلغ.</span>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span id="t-type" style="font-size: 13px; font-weight: 500">النوع</span>
+<div role="radiogroup" aria-labelledby="t-type" style="display: inline-flex; align-self: flex-start; padding: 4px; gap: 4px; background: #F0EDE6; border-radius: 10px">
+<sc-for list="{{seg}}" as="s" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{s.on}}" onClick="{{s.pick}}" style="height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: {{s.bg}}; color: {{s.fg}}; box-shadow: {{s.sh}}; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">{{s.t}}</button>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{dNotTrf}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-acc" style="font-size: 13px; font-weight: 500">الحساب</label>
+<select id="t-acc" value="{{dAcc}}" onChange="{{onAcc}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="">اختر الحساب</option>
+<optgroup label="صندوق الخير العام"><option value="a1">خزينة المقر الرئيسي</option><option value="a2">البنك الأهلي — حساب التبرعات</option></optgroup>
+<optgroup label="صندوق المطبخ"><option value="a3">خزينة المطبخ</option><option value="a4">بنك مصر — حساب المطبخ</option></optgroup>
+<optgroup label="صندوق الزكاة"><option value="a5">بنك فيصل — حساب الزكاة</option></optgroup>
+</select>
+<sc-if value="{{showAvail}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: #5E6966">الرصيد المتاح في الحساب: <b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">{{avail}}</b> ج.م</span></sc-if>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-cat" style="font-size: 13px; font-weight: 500">البند</label>
+<select id="t-cat" value="{{dCat}}" onChange="{{onCat}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="5"><option value="{{c.v}}">{{c.v}}</option></sc-for>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-party" style="font-size: 13px; font-weight: 500">الطرف <span style="font-weight: 400; color: #5E6966">(اختياري)</span></label>
+<select id="t-party" value="{{dParty}}" onChange="{{onParty}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="">بدون طرف</option>
+<optgroup label="المتبرعون"><option>جمعية أيادي الخير</option><option>طارق عبد الحميد</option><option>مديرية التضامن الاجتماعي بالقاهرة</option></optgroup>
+<optgroup label="الموردون"><option>شركة الدلتا للتوريدات الغذائية</option></optgroup>
+</select>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{dIsTrf}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-from" style="font-size: 13px; font-weight: 500">من حساب</label>
+<select id="t-from" value="{{dFrom}}" onChange="{{onFrom}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{accO}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}">{{o.t}}</option></sc-for>
+</select>
+<span style="font-size: 12px; color: #5E6966">الرصيد المتاح في الحساب: <b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">{{avail}}</b> ج.م</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-to" style="font-size: 13px; font-weight: 500">إلى حساب</label>
+<select id="t-to" value="{{dTo}}" onChange="{{onTo}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{accO}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}">{{o.t}}</option></sc-for>
+</select>
+<span style="font-size: 12px; color: #5E6966">{{toHint}}</span>
+</div>
+</div>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-amt" style="font-size: 13px; font-weight: 500">المبلغ</label>
+<div style="position: relative; display: flex; align-items: center">
+<input id="t-amt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" value="{{dAmt}}" onChange="{{onAmt}}" style="width: 100%; height: 38px; box-sizing: border-box; border: 1px solid {{amtBd}}; border-radius: 10px; padding: 0 12px 0 44px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: end; color: #1C2422">
+<span style="position: absolute; left: 12px; font-size: 13px; color: #5E6966; pointer-events: none">ج.م</span>
+</div>
+<sc-if value="{{over}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #B91C1C">المبلغ أكبر من الرصيد المتاح — لن يُعتمد حتى يتوفر الرصيد.</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-date" style="font-size: 13px; font-weight: 500">التاريخ</label>
+<input id="t-date" type="date" max="2026-09-24" value="{{dDate}}" onChange="{{onDate}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="t-note" style="font-size: 13px; font-weight: 500">الوصف</label>
+<textarea id="t-note" rows="3" placeholder="مثال: مساعدة شهرية — سبتمبر" value="{{dNote}}" onChange="{{onNote}}" style="box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; line-height: 1.55; color: #1C2422; resize: vertical"></textarea>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 500">مرفق <span style="font-weight: 400; color: #5E6966">(فاتورة أو إيصال)</span></span>
+<label for="t-att" style-hover="background: #F3F9F8" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px dashed #D6D1C6; border-radius: 10px; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5E6966" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m17 8-5-5-5 5"></path><path d="M12 3v12"></path></svg>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 500; color: #0E7C86">{{fileLbl}}</span><span style="font-size: 12px; color: #5E6966">PDF أو صورة حتى 5 م.ب</span></span>
+</label>
+<input id="t-att" type="file" accept=".pdf,image/*" onChange="{{onFile}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none">
+</div>
+<sc-if value="{{hasErr}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #FECACA; background: #FEF2F2; border-radius: 10px; font-size: 14px; color: #B91C1C">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>{{dErr}}
+</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; align-items: center; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDr}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<div style="flex: 1"></div>
+<button type="button" onClick="{{saveDraft}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">حفظ مسودة</button>
+<button type="button" onClick="{{submit}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إرسال للاعتماد</button>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{modal}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{closeM}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="m-h" style="position: relative; width: 480px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="m-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">{{mTitle}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">{{mText}}</p>
+</div>
+<div style="padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{mHasEff}}" hint-placeholder-val="{{ true }}">
+<div style="border: 1px solid #E7E3DA; border-radius: 10px">
+<sc-for list="{{mEff}}" as="e" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #F0EDE6; font-size: 13px">
+<span style="flex: 1; min-width: 0; color: #45514E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.n}}</span>
+<span style="font-family: 'Inter', system-ui, sans-serif; color: #5E6966">{{e.a}}</span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA39F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>
+<b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: {{e.fg}}">{{e.b}}</b>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{mBad}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #FECACA; background: #FEF2F2; border-radius: 10px; font-size: 14px; color: #B91C1C">رصيد الحساب لا يكفي — لا يمكن الاعتماد الآن.</div>
+</sc-if>
+<sc-if value="{{mReason}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="m-reason" style="font-size: 13px; font-weight: 500">السبب <span style="font-weight: 400; color: #5E6966">(مطلوب)</span></label>
+<textarea id="m-reason" rows="3" placeholder="{{mPh}}" value="{{reason}}" onChange="{{onReason}}" style="box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; line-height: 1.55; color: #1C2422; resize: vertical"></textarea>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{closeM}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">تراجع</button>
+<button type="button" onClick="{{confirmM}}" aria-disabled="{{mc.dis}}" style-hover="filter: brightness(0.9)" style="height: 38px; padding: 0 16px; border: 1px solid {{mc.bg}}; background: {{mc.bg}}; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; opacity: {{mc.op}}; cursor: {{mc.cur}}">{{mc.t}}</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({
+      tab: 'appr', tf: 'all', sf: 'all', q: '', patch: {}, added: [],
+      bal: { a1: 29250, a2: 205965, a3: 7050, a4: 45620, a5: 80000 },
+      dr: false, dT: 'exp', dAcc: 'a1', dFrom: 'a1', dTo: 'a2', dCat: '', dParty: '', dAmt: '', dDate: '2026-09-24', dNote: '', dEdit: '', dSys: false, dErr: '', dFile: '',
+      m: '', mId: '', reason: ''
+    }, this.state || {});
+    var TONE = {
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' },
+      warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      danger: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' },
+      info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    var MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    function fm(n) { var s = Math.abs(n).toFixed(2).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return (n < 0 ? '−' : '') + s.join('.'); }
+    function fd(iso) { var p = String(iso || '2026-09-24').split('-'); return parseInt(p[2], 10) + ' ' + MON[parseInt(p[1], 10) - 1]; }
+    function pill(k, t) { var x = TONE[k]; return { t: t, bg: x.bg, fg: x.fg, bd: x.bd }; }
+    var ACC = {
+      a1: { n: 'خزينة المقر الرئيسي', f: 'صندوق الخير العام' },
+      a2: { n: 'البنك الأهلي — حساب التبرعات', f: 'صندوق الخير العام' },
+      a3: { n: 'خزينة المطبخ', f: 'صندوق المطبخ' },
+      a4: { n: 'بنك مصر — حساب المطبخ', f: 'صندوق المطبخ' },
+      a5: { n: 'بنك فيصل — حساب الزكاة', f: 'صندوق الزكاة' }
+    };
+    var TT = { inc: ['success', 'إيراد', 'INC'], exp: ['danger', 'مصروف', 'EXP'], trf: ['info', 'تحويل', 'TRF'], adj: ['warning', 'تسوية', 'ADJ'], rev: ['neutral', 'عكس', 'REV'] };
+    var ST = { draft: ['neutral', 'مسودة'], pend: ['warning', 'بانتظار الاعتماد'], ok: ['success', 'معتمد'], rej: ['danger', 'مرفوض'], can: ['neutral', 'ملغي'] };
+    var CATS = {
+      inc: ['كفالات', 'تبرعات نقدية عامة', 'زكاة المال', 'صدقات', 'إعانات جهات حكومية'],
+      exp: ['مساعدات نقدية للحالات', 'مشتريات المطبخ', 'مشتريات المخزن', 'غاز ووقود', 'مرافق وكهرباء', 'نقل وتوصيل', 'مصروفات بنكية']
+    };
+    var ME = 'هالة مصطفى نصر', R = 'رانيا سامي خليل', MU = 'مصطفى علاء فهمي';
+    var BASE = [
+      { id: 'INC_000011', t: 'inc', d: '2026-09-23', a: 'a2', c: 'كفالات', p: 'جمعية أيادي الخير', amt: 6000, s: 'pend', by: R },
+      { id: 'TRF_000003', t: 'trf', d: '2026-09-24', fr: 'a1', to: 'a2', n: 'إيداع فائض الخزينة في البنك', amt: 10000, s: 'pend', by: R },
+      { id: 'EXP_000005', t: 'exp', d: '2026-09-23', a: 'a1', c: 'مساعدات نقدية للحالات', p: 'نادية كمال يوسف', n: 'مساعدة علاج', amt: 1800, s: 'pend', by: R },
+      { id: 'EXP_000006', t: 'exp', d: '2026-09-24', a: '', f: 'صندوق المطبخ', c: 'مشتريات المطبخ', p: 'شركة الدلتا للتوريدات الغذائية', n: 'من استلام RCV_000082', amt: 0, s: 'draft', sys: true },
+      { id: 'EXP_000007', t: 'exp', d: '2026-09-24', a: 'a1', c: 'نقل وتوصيل', p: 'نقل وجبات دار الرعاية', amt: 300, s: 'draft', by: R },
+      { id: 'EXP_000008', t: 'exp', d: '2026-09-20', a: 'a2', c: 'مرافق وكهرباء', p: 'شركة الكهرباء', amt: 4200, s: 'rej', rr: 'المبلغ يخص الربع القادم', by: R },
+      { id: 'REV_000001', t: 'rev', d: '2026-09-19', rv: 'INC_000003', n: 'قيد مكرر', amt: 1000 },
+      { id: 'EXP_000004', t: 'exp', d: '2026-09-18', a: 'a2', c: 'مصروفات بنكية', p: 'البنك الأهلي', amt: 35 },
+      { id: 'INC_000004', t: 'inc', d: '2026-09-16', a: 'a5', c: 'زكاة المال', p: 'طارق عبد الحميد', amt: 20000 },
+      { id: 'ADJ_000001', t: 'adj', d: '2026-09-15', a: 'a1', c: 'فروق تسوية (عجز)', p: 'جرد الخزينة REC_000001', amt: 50, sg: -1, sys: true },
+      { id: 'TRF_000002', t: 'trf', d: '2026-09-14', fr: 'a4', to: 'a3', n: 'سحب نقدية للمطبخ', amt: 3000, by: MU },
+      { id: 'EXP_000003', t: 'exp', d: '2026-09-12', a: 'a3', c: 'غاز ووقود', p: 'مستودع أنابيب البوتاجاز', amt: 950, by: MU },
+      { id: 'EXP_000002', t: 'exp', d: '2026-09-10', a: 'a4', c: 'مشتريات المطبخ', p: 'شركة الدلتا للتوريدات الغذائية', amt: 6380, sys: true },
+      { id: 'TRF_000001', t: 'trf', d: '2026-09-08', fr: 'a2', to: 'a4', n: 'تمويل المطبخ لموسم المولد', amt: 15000 },
+      { id: 'INC_000003', t: 'inc', d: '2026-09-07', a: 'a1', c: 'صدقات', p: 'فاعل خير', amt: 1000, rb: 'REV_000001' },
+      { id: 'EXP_000001', t: 'exp', d: '2026-09-06', a: 'a1', c: 'مساعدات نقدية للحالات', p: 'فاطمة محمود علي', amt: 2400 },
+      { id: 'INC_000002', t: 'inc', d: '2026-09-05', a: 'a1', c: 'صدقات', p: 'فاعل خير', amt: 3500 },
+      { id: 'INC_000001', t: 'inc', d: '2026-09-02', a: 'a2', c: 'تبرعات نقدية عامة', p: 'جمعية أيادي الخير', amt: 12000 },
+      { id: 'INC_000007', t: 'inc', d: '2026-08-10', a: 'a2', c: 'كفالات', p: 'طارق عبد الحميد', amt: 2000 },
+      { id: 'INC_000012', t: 'inc', d: '2026-07-02', a: 'a1', c: 'كفالات', p: 'مديرية التضامن الاجتماعي بالقاهرة', amt: 3200 },
+      { id: 'INC_000010', t: 'inc', d: '2026-07-01', a: 'a2', c: 'كفالات', p: 'جمعية أيادي الخير', amt: 6000 },
+      { id: 'INC_000006', t: 'inc', d: '2026-06-03', a: 'a2', c: 'كفالات', p: 'طارق عبد الحميد', amt: 4500 },
+      { id: 'INC_000009', t: 'inc', d: '2026-04-02', a: 'a2', c: 'كفالات', p: 'جمعية أيادي الخير', amt: 6000 },
+      { id: 'INC_000005', t: 'inc', d: '2026-03-05', a: 'a2', c: 'كفالات', p: 'طارق عبد الحميد', amt: 4500 },
+      { id: 'INC_000008', t: 'inc', d: '2026-01-04', a: 'a2', c: 'كفالات', p: 'جمعية أيادي الخير', amt: 6000 }
+    ];
+    var all = BASE.map(function (x) { return Object.assign({ s: 'ok', by: x.sys ? '' : R }, x); }).concat(st.added).map(function (x) { return Object.assign({}, x, st.patch[x.id] || {}); });
+    var byId = {};
+    all.forEach(function (x) { byId[x.id] = x; });
+    function deltas(x) {
+      if (x.t === 'inc') return [[x.a, x.amt]];
+      if (x.t === 'exp') return [[x.a, -x.amt]];
+      if (x.t === 'trf') return [[x.fr, -x.amt], [x.to, x.amt]];
+      if (x.t === 'adj') return [[x.a, x.sg * x.amt]];
+      return deltas(byId[x.rv]).map(function (e) { return [e[0], -e[1]]; });
+    }
+    function nextId(t) {
+      var pf = TT[t][2], mx = 0;
+      all.forEach(function (x) { if (x.id.indexOf(pf) === 0) mx = Math.max(mx, parseInt(x.id.slice(4), 10)); });
+      var n = String(mx + 1);
+      while (n.length < 6) n = '0' + n;
+      return pf + '_' + n;
+    }
+    function patch(id, o, base) { var p = Object.assign({}, base || st.patch); p[id] = Object.assign({}, p[id] || {}, o); return p; }
+    function verb(by) { return (by === R || by === ME ? 'أنشأته ' : 'أنشأه ') + by; }
+    function accLines(x) {
+      if (x.t === 'rev') return accLines(byId[x.rv]);
+      if (x.t === 'trf') return [ACC[x.fr].n, 'إلى ' + ACC[x.to].n, false];
+      if (!x.a) return ['لم يُحدَّد الحساب', x.f || '', true];
+      return [ACC[x.a].n, ACC[x.a].f, false];
+    }
+    function catLines(x) {
+      if (x.t === 'rev') { var o = byId[x.rv]; return ['عكس ' + (o.t === 'trf' ? 'تحويل' : o.c), o.id + (x.n ? ' · ' + x.n : '')]; }
+      if (x.t === 'trf') return [x.n || 'تحويل بين الحسابات', ACC[x.fr].f !== ACC[x.to].f ? ACC[x.fr].f + ' ← ' + ACC[x.to].f : 'داخل ' + ACC[x.fr].f];
+      return [x.c, x.p || '—'];
+    }
+    function outAvail(x) {
+      var o = deltas(x).filter(function (e) { return e[1] < 0; })[0];
+      if (!o || !o[0]) return null;
+      return { b: st.bal[o[0]], bad: st.bal[o[0]] + o[1] < 0 };
+    }
+
+    /* approvals tab */
+    var pendL = all.filter(function (x) { return x.s === 'pend'; });
+    var pend = pendL.map(function (x) {
+      var al = accLines(x), av = outAvail(x), title, meta;
+      if (x.t === 'trf') { title = ACC[x.fr].n + ' ← ' + ACC[x.to].n; meta = fd(x.d) + ' · ' + (x.n || 'تحويل') + ' · ' + verb(x.by); }
+      else if (x.t === 'rev') { title = catLines(x)[0]; meta = fd(x.d) + ' · يعكس ' + x.rv + ' · ' + al[0] + ' · ' + verb(x.by); }
+      else { title = x.c + (x.p ? ' — ' + x.p : ''); meta = fd(x.d) + ' · ' + al[0] + ' · ' + verb(x.by || ME); }
+      var tt = TT[x.t];
+      return {
+        id: x.id, title: title, meta: meta, tp: pill(tt[0], tt[1]), amt: fm(x.amt),
+        hasAvail: !!av, avail: av ? fm(av.b) : '', avFg: av && av.bad ? '#B91C1C' : '#5E6966',
+        ok: function () { self.setState({ m: 'appr', mId: x.id, reason: '' }); },
+        rej: function () { self.setState({ m: 'rej', mId: x.id, reason: '' }); }
+      };
+    });
+
+    /* all tab */
+    var q = st.q.trim().toLowerCase();
+    var sorted = all.slice().sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : (a.id < b.id ? 1 : -1); });
+    var counts = { all: all.length, inc: 0, exp: 0, trf: 0, adj: 0, rev: 0 };
+    all.forEach(function (x) { counts[x.t] += 1; });
+    var chips = [['all', 'الكل'], ['inc', 'إيراد'], ['exp', 'مصروف'], ['trf', 'تحويل'], ['adj', 'تسوية'], ['rev', 'عكس']].map(function (c) {
+      var on = c[0] === st.tf;
+      return { t: c[1], n: counts[c[0]], on: on, bg: on ? '#E6F4F3' : '#FFFFFF', fg: on ? '#0B626B' : '#36413E', bd: on ? '#B5DEDA' : '#E7E3DA', nc: on ? '#0B626B' : '#5E6966', pick: function () { self.setState({ tf: c[0] }); } };
+    });
+    var rows = sorted.filter(function (x) {
+      if (st.tf !== 'all' && x.t !== st.tf) return false;
+      if (st.sf !== 'all' && x.s !== st.sf) return false;
+      if (q) {
+        var al = accLines(x), cl = catLines(x);
+        var hay = (x.id + ' ' + al[0] + ' ' + al[1] + ' ' + cl[0] + ' ' + cl[1]).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    }).map(function (x) {
+      var al = accLines(x), cl = catLines(x), tt = TT[x.t], sp = ST[x.s], note = '';
+      if (x.s === 'rej' && x.rr) note = x.rr;
+      else if (x.rb && byId[x.rb]) note = byId[x.rb].s === 'ok' ? 'عُكس بـ ' + x.rb : 'عكسه بانتظار الاعتماد';
+      else if (x.s === 'draft' && x.sys) note = 'تحتاج الحساب والمبلغ';
+      return {
+        id: x.id, sys: !!x.sys, tp: pill(tt[0], tt[1]), dt: fd(x.d),
+        a1: al[0], a2: al[1], a1fg: al[2] ? '#B45309' : '#1C2422', c1: cl[0], c2: cl[1],
+        hasAmt: x.amt > 0, noAmt: !(x.amt > 0), amt: fm(x.amt),
+        sp: pill(sp[0], sp[1]), note: note, hasNote: !!note,
+        canRev: x.s === 'ok' && (x.t === 'inc' || x.t === 'exp' || x.t === 'trf') && !x.rb,
+        canEdit: x.s === 'draft',
+        rev: function () { self.setState({ m: 'rev', mId: x.id, reason: '' }); },
+        edit: function () {
+          self.setState({ dr: true, dEdit: x.id, dSys: !!x.sys, dT: x.t, dAcc: x.a || '', dFrom: x.fr || 'a1', dTo: x.to || 'a2', dCat: x.c || '', dParty: x.p || '', dAmt: x.amt ? String(x.amt) : '', dDate: x.d, dNote: x.n || '', dErr: '', dFile: '' });
+        }
+      };
+    });
+
+    var tabs = [['appr', 'بانتظار اعتمادي', pendL.length], ['all', 'كل الحركات', all.length]].map(function (x) {
+      var on = x[0] === st.tab;
+      return { t: x[1], n: x[2], on: on, fg: on ? '#0E7C86' : '#5E6966', bd: on ? '#0E7C86' : 'transparent', nbg: on ? '#E6F4F3' : '#F0EDE6', nfg: on ? '#0B626B' : '#45514E', pick: function () { self.setState({ tab: x[0] }); } };
+    });
+
+    /* drawer */
+    var cats = CATS[st.dT] || [];
+    var dCat = st.dCat && cats.indexOf(st.dCat) >= 0 ? st.dCat : (cats[0] || '');
+    var src = st.dT === 'trf' ? st.dFrom : st.dAcc;
+    var amtN = parseFloat(st.dAmt) || 0;
+    var showAvail = st.dT !== 'inc' && !!src;
+    var over = showAvail && amtN > st.bal[src];
+    function openNew(t) {
+      return function () { self.setState({ dr: true, dEdit: '', dSys: false, dT: t, dAcc: 'a1', dFrom: 'a1', dTo: 'a2', dCat: CATS[t] ? CATS[t][0] : '', dParty: '', dAmt: '', dDate: '2026-09-24', dNote: '', dErr: '', dFile: '' }); };
+    }
+    function commit(status) {
+      if (status === 'pend') {
+        if (!(amtN > 0)) { self.setState({ dErr: 'أدخل المبلغ قبل الإرسال للاعتماد.' }); return; }
+        if (st.dT !== 'trf' && !st.dAcc) { self.setState({ dErr: 'اختر الحساب.' }); return; }
+      }
+      if (st.dT === 'trf' && st.dFrom === st.dTo) { self.setState({ dErr: 'اختر حسابين مختلفين للتحويل.' }); return; }
+      var isT = st.dT === 'trf';
+      var rec = { t: st.dT, d: st.dDate || '2026-09-24', a: isT ? '' : st.dAcc, fr: isT ? st.dFrom : '', to: isT ? st.dTo : '', c: isT ? '' : dCat, p: isT ? '' : st.dParty, n: st.dNote, amt: amtN, s: status };
+      var id, ns = { dr: false, dErr: '' };
+      if (st.dEdit) {
+        id = st.dEdit;
+        rec.by = byId[id].by || ME;
+        ns.patch = patch(id, rec);
+      } else {
+        id = nextId(st.dT);
+        rec.id = id; rec.by = ME;
+        ns.added = st.added.concat([rec]);
+      }
+      if (status === 'draft') ns.tab = 'all';
+      self.setState(ns);
+      self.say(status === 'pend' ? 'أُرسل ' + id + ' للاعتماد' : 'حُفظت المسودة ' + id);
+    }
+    var seg = [['inc', 'إيراد'], ['exp', 'مصروف'], ['trf', 'تحويل']].map(function (s) {
+      var on = s[0] === st.dT;
+      return { t: s[1], on: on, bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#1C2422' : '#5E6966', sh: on ? '0 1px 2px rgba(17, 24, 39, 0.08)' : 'none', pick: function () { self.setState({ dT: s[0], dCat: CATS[s[0]] ? CATS[s[0]][0] : '', dErr: '' }); } };
+    });
+    var toHint = '';
+    if (st.dT === 'trf') {
+      toHint = st.dFrom === st.dTo ? 'اختر حسابًا غير حساب المصدر.' : (ACC[st.dFrom].f !== ACC[st.dTo].f ? 'تمويل بين صندوقين: ' + ACC[st.dFrom].f + ' ← ' + ACC[st.dTo].f : 'داخل ' + ACC[st.dTo].f);
+    }
+
+    /* modal */
+    var mx = st.m ? byId[st.mId] : null;
+    var mEff = [], mBad = false, mTitle = '', mText = '', mPh = '';
+    var needR = st.m === 'rej' || st.m === 'rev';
+    if (mx) {
+      var lbl = TT[mx.t][1];
+      if (st.m === 'appr') {
+        mTitle = 'اعتماد ' + lbl + ' ' + fm(mx.amt) + ' ج.م';
+        mText = 'سيُرحَّل المبلغ إلى سجل الحسابات ويتغيّر رصيد الحساب.';
+        deltas(mx).forEach(function (e) {
+          var b = st.bal[e[0]], nb = b + e[1];
+          if (nb < 0) mBad = true;
+          mEff.push({ n: ACC[e[0]].n, a: fm(b), b: fm(nb), fg: nb < 0 ? '#B91C1C' : '#1C2422' });
+        });
+      } else if (st.m === 'rej') {
+        mTitle = 'رفض ' + mx.id;
+        mText = 'يعود المستند إلى منشئه مع سبب الرفض، ولا يتغيّر أي رصيد.';
+        mPh = 'مثال: المبلغ يخص الربع القادم';
+      } else {
+        mTitle = 'عكس ' + mx.id;
+        mText = 'يُنشأ قيد عكسي بنفس المبلغ ويُرسل للاعتماد؛ عند اعتماده يعود الرصيد كما كان.';
+        mPh = 'مثال: قيد مكرر';
+      }
+    }
+    var mDis = mBad || (needR && !st.reason.trim());
+    var danger = needR;
+    var mc = {
+      t: st.m === 'appr' ? 'اعتماد' : st.m === 'rej' ? 'رفض المستند' : 'إنشاء قيد العكس',
+      bg: danger ? '#DC2626' : '#0E7C86', hv: mDis ? (danger ? '#DC2626' : '#0E7C86') : (danger ? '#B91C1C' : '#0B626B'),
+      op: mDis ? '0.5' : '1', cur: mDis ? 'not-allowed' : 'pointer', dis: mDis ? 'true' : 'false'
+    };
+    function confirmM() {
+      if (!mx || mDis) return;
+      var r = st.reason.trim();
+      if (st.m === 'appr') {
+        var nb = Object.assign({}, st.bal);
+        deltas(mx).forEach(function (e) { nb[e[0]] = nb[e[0]] + e[1]; });
+        self.setState({ patch: patch(mx.id, { s: 'ok' }), bal: nb, m: '', reason: '' });
+        self.say('اعتُمد ' + mx.id + ' ورُحِّل إلى سجل الحسابات');
+      } else if (st.m === 'rej') {
+        var p = patch(mx.id, { s: 'rej', rr: r });
+        if (mx.t === 'rev') p = patch(mx.rv, { rb: '' }, p);
+        self.setState({ patch: p, m: '', reason: '' });
+        self.say('رُفض ' + mx.id + ' وأُعيد إلى منشئه');
+      } else {
+        var nid = nextId('rev');
+        self.setState({ added: st.added.concat([{ id: nid, t: 'rev', d: '2026-09-24', rv: mx.id, n: r, amt: mx.amt, s: 'pend', by: ME }]), patch: patch(mx.id, { rb: nid }), m: '', reason: '' });
+        self.say('أُنشئ قيد العكس ' + nid + ' وأُرسل للاعتماد');
+      }
+    }
+
+    return {
+      tabs: tabs, isAppr: st.tab === 'appr', isAll: st.tab === 'all',
+      pend: pend, noPend: pend.length === 0,
+      chips: chips, rows: rows, empty: rows.length === 0, q: st.q, sf: st.sf,
+      onQ: function (e) { self.setState({ q: e.target.value }); },
+      onSf: function (e) { self.setState({ sf: e.target.value }); },
+      newBtns: [['inc', 'إيراد'], ['exp', 'مصروف'], ['trf', 'تحويل']].map(function (b, i) { return { t: b[1], bs: i ? '1px solid #D6D1C6' : '0', pick: openNew(b[0]) }; }),
+      dr: st.dr, drTitle: st.dEdit ? 'إكمال ' + st.dEdit : ({ inc: 'تسجيل إيراد', exp: 'تسجيل مصروف', trf: 'تسجيل تحويل' })[st.dT],
+      dSys: st.dSys, seg: seg, dNotTrf: st.dT !== 'trf', dIsTrf: st.dT === 'trf',
+      accO: Object.keys(ACC).map(function (k) { return { v: k, t: ACC[k].n }; }), dAcc: st.dAcc, dFrom: st.dFrom, dTo: st.dTo, dCat: dCat, cats: cats.map(function (c) { return { v: c }; }), dParty: st.dParty, dAmt: st.dAmt, dDate: st.dDate, dNote: st.dNote,
+      showAvail: showAvail, avail: src ? fm(st.bal[src]) : '', over: over, amtBd: over ? '#FECACA' : '#D6D1C6', toHint: toHint,
+      fileLbl: st.dFile || 'اختر ملفًا لإرفاقه', hasErr: !!st.dErr, dErr: st.dErr,
+      closeDr: function () { self.setState({ dr: false }); },
+      onAcc: function (e) { self.setState({ dAcc: e.target.value, dErr: '' }); },
+      onFrom: function (e) { self.setState({ dFrom: e.target.value, dErr: '' }); },
+      onTo: function (e) { self.setState({ dTo: e.target.value, dErr: '' }); },
+      onCat: function (e) { self.setState({ dCat: e.target.value }); },
+      onParty: function (e) { self.setState({ dParty: e.target.value }); },
+      onAmt: function (e) { self.setState({ dAmt: e.target.value, dErr: '' }); },
+      onDate: function (e) { self.setState({ dDate: e.target.value }); },
+      onNote: function (e) { self.setState({ dNote: e.target.value }); },
+      onFile: function (e) { var f = e.target.files && e.target.files[0]; self.setState({ dFile: f ? f.name : '' }); },
+      saveDraft: function () { commit('draft'); },
+      submit: function () { commit('pend'); },
+      modal: !!mx, mTitle: mTitle, mText: mText, mEff: mEff, mHasEff: mEff.length > 0, mBad: mBad, mReason: needR, mPh: mPh, reason: st.reason, mc: mc,
+      onReason: function (e) { self.setState({ reason: e.target.value }); },
+      closeM: function () { self.setState({ m: '', reason: '' }); },
+      confirmM: confirmM,
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

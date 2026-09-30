@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الإعدادات — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="settings" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="none" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">الإعدادات</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">سياسات وقوائم النظام. التغيير يسري على المستندات الجديدة.</p>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start">
+
+<nav aria-label="أقسام الإعدادات" style="grid-column: 1; grid-row: 1; position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{nav}}" as="x" hint-placeholder-count="12">
+<sc-if value="{{x.hdr}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 12px 12px 6px; font-size: 11px; font-weight: 700; color: #5E6966; letter-spacing: 0.04em">{{x.t}}</div>
+</sc-if>
+<sc-if value="{{x.item}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{x.pick}}" aria-current="{{x.cur}}" style-hover="background: #F0EDE6" style="width: 100%; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: {{x.bg}}; color: {{x.fg}}; font-family: inherit; font-size: 14px; font-weight: {{x.fw}}; text-align: start; display: flex; align-items: center; gap: 8px; cursor: pointer; flex: none"><span style="flex: 1">{{x.t}}</span><sc-if value="{{x.dot}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="تغييرات غير محفوظة" style="width: 8px; height: 8px; border-radius: 999px; background: #D97706; flex: none"></span></sc-if></button>
+</sc-if>
+</sc-for>
+</nav>
+
+<section aria-labelledby="sec-h" style="grid-column: 2; grid-row: 1; background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: flex-start; gap: 16px; padding: 24px 24px 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<h2 id="sec-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">{{sec.t}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">{{sec.d}}</p>
+</div>
+<sc-if value="{{sec.add}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{addNew}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>{{sec.add}}</button>
+</sc-if>
+</div>
+
+<sc-if value="{{isStep}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{stp}}" as="s" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 24px; padding: 20px 24px; border-top: 1px solid #E7E3DA">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span id="{{s.id}}" style="font-size: 14px; font-weight: 700">{{s.t}}</span>
+<span style="font-size: 13px; color: #5E6966">{{s.h}}</span>
+</div>
+<div role="group" aria-labelledby="{{s.id}}" style="display: flex; align-items: center; gap: 12px; flex: none">
+<div style="display: inline-flex; align-items: center; height: 38px; border: 1px solid #D6D1C6; border-radius: 10px; overflow: hidden; box-sizing: border-box">
+<button type="button" onClick="{{s.dec}}" aria-label="{{s.decL}}" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: #FFFFFF; color: {{s.dFg}}; display: grid; place-items: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<output aria-live="polite" style="width: 56px; height: 36px; border-right: 1px solid #E7E3DA; border-left: 1px solid #E7E3DA; display: grid; place-items: center; font-family: 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 700">{{s.v}}</output>
+<button type="button" onClick="{{s.inc}}" aria-label="{{s.incL}}" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: #FFFFFF; color: {{s.iFg}}; display: grid; place-items: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button>
+</div>
+<span style="width: 104px; font-size: 13px; color: #5E6966">{{s.u}}</span>
+</div>
+</div>
+</sc-for>
+<div style="padding: 20px 24px 24px; border-top: 1px solid #E7E3DA">
+<div style="background: #F7F5F0; border: 1px solid #E7E3DA; border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px">
+<b style="font-size: 13px; font-weight: 700; color: #45514E">{{sumT}}</b>
+<p aria-live="polite" style="margin: 0; font-size: 14px">{{summary}}</p>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isLists}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 0 24px 24px; align-items: start">
+<div style="border: 1px solid #E7E3DA; border-radius: 16px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #F7F5F0">
+<h3 style="margin: 0; font-size: 14px; font-weight: 700">{{la.t}}</h3><span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #F0EDE6; color: #45514E; border: 1px solid #E7E3DA">{{la.n}}</span><span style="flex: 1"></span>
+<button type="button" onClick="{{la.add}}" aria-label="{{la.al}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">إضافة</button>
+</div>
+<sc-for list="{{la.items}}" as="x" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-top: 1px solid #E7E3DA">
+<span style="flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.n}}</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #BBF7D0; background: #F0FDF4; color: #15803D"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>مفعّل</span>
+<button type="button" onClick="{{x.edit}}" aria-label="{{x.el}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">تعديل</button>
+</div>
+</sc-for>
+</div>
+<div style="border: 1px solid #E7E3DA; border-radius: 16px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #F7F5F0">
+<h3 style="margin: 0; font-size: 14px; font-weight: 700">{{lb.t}}</h3><span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #F0EDE6; color: #45514E; border: 1px solid #E7E3DA">{{lb.n}}</span><span style="flex: 1"></span>
+<button type="button" onClick="{{lb.add}}" aria-label="{{lb.al}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">إضافة</button>
+</div>
+<sc-for list="{{lb.items}}" as="x" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 16px; border-top: 1px solid #E7E3DA">
+<span style="flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.n}}</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #BBF7D0; background: #F0FDF4; color: #15803D"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>مفعّل</span>
+<button type="button" onClick="{{x.edit}}" aria-label="{{x.el}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">تعديل</button>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isWhs}}" hint-placeholder-val="{{ false }}">
+<table style="width: 100%; border-collapse: collapse; border-top: 1px solid #E7E3DA">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المخزن</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">النوع</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">العنوان</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">أمين المخزن</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{whs}}" as="r" hint-placeholder-count="5">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA"><div style="display: flex; flex-direction: column; align-items: flex-start"><b style="font-size: 14px; font-weight: 700; white-space: nowrap">{{r.n}}</b><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{r.c}}</span></div></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA"><div style="display: flex; flex-direction: column"><span style="font-size: 14px; white-space: nowrap">{{r.t}}</span><sc-if value="{{r.s}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.s}}</span></sc-if></div></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap; color: {{r.aC}}">{{r.a}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap; color: {{r.kC}}">{{r.k}}</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.st.bd}}; background: {{r.st.bg}}; color: {{r.st.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.st.t}}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+
+<sc-if value="{{isCks}}" hint-placeholder-val="{{ false }}">
+<table style="width: 100%; border-collapse: collapse; border-top: 1px solid #E7E3DA">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">النوع</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">يدخل المخزن</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{cks}}" as="r" hint-placeholder-count="2">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 56px; padding: 0 24px; border-bottom: 1px solid #E7E3DA; font-size: 14px; font-weight: 700; white-space: nowrap">{{r.n}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA"><div style="display: flex; flex-direction: column"><span style="font-size: 14px">{{r.r}}</span><span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.rh}}</span></div></td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #BBF7D0; background: #F0FDF4; color: #15803D"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>نشط</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</sc-if>
+
+<sc-if value="{{isRows}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{rows}}" as="x" hint-placeholder-count="7">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: center; padding: 18px 24px; border-top: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column; gap: 2px"><label id="{{x.lid}}" for="{{x.id}}" style="font-size: 14px; font-weight: 700">{{x.t}}</label><span style="font-size: 13px; color: #5E6966">{{x.h}}</span></div>
+<div style="display: flex; align-items: center; gap: 8px">
+<sc-if value="{{x.num}}" hint-placeholder-val="{{ true }}"><input id="{{x.id}}" type="number" min="{{x.min}}" value="{{x.val}}" onChange="{{x.on}}" style="width: 96px; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: center; color: #1C2422"><span style="font-size: 13px; color: #5E6966">{{x.u}}</span></sc-if>
+<sc-if value="{{x.seg}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-labelledby="{{x.lid}}" style="display: inline-flex; padding: 4px; gap: 4px; background: #F0EDE6; border-radius: 10px">
+<button type="button" role="radio" aria-checked="{{x.o1.on}}" onClick="{{x.o1.pick}}" style="height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: {{x.o1.bg}}; color: {{x.o1.fg}}; box-shadow: {{x.o1.sh}}; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">{{x.o1.t}}</button>
+<button type="button" role="radio" aria-checked="{{x.o2.on}}" onClick="{{x.o2.pick}}" style="height: 32px; padding: 0 14px; border: 0; border-radius: 10px; background: {{x.o2.bg}}; color: {{x.o2.fg}}; box-shadow: {{x.o2.sh}}; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">{{x.o2.t}}</button>
+</div></sc-if>
+<sc-if value="{{x.tog}}" hint-placeholder-val="{{ false }}"><button type="button" role="switch" aria-checked="{{x.on2}}" aria-labelledby="{{x.lid}}" onClick="{{x.flip}}" style="width: 40px; height: 24px; box-sizing: border-box; border: 0; border-radius: 999px; padding: 3px; background: {{x.tbg}}; display: flex; justify-content: {{x.jc}}; cursor: pointer; flex: none"><span style="width: 18px; height: 18px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.2)"></span></button><span style="font-size: 14px; color: #45514E">{{x.tt}}</span></sc-if>
+<sc-if value="{{x.rad}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-labelledby="{{x.lid}}" style="display: flex; flex-direction: column; gap: 8px">
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer"><input type="radio" name="{{x.k}}" checked="{{x.o1.on}}" onChange="{{x.o1.pick}}" style="width: 16px; height: 16px; margin: 0; accent-color: #0E7C86">{{x.o1.t}}</label>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer"><input type="radio" name="{{x.k}}" checked="{{x.o2.on}}" onChange="{{x.o2.pick}}" style="width: 16px; height: 16px; margin: 0; accent-color: #0E7C86">{{x.o2.t}}</label>
+</div></sc-if>
+<sc-if value="{{x.selWh}}" hint-placeholder-val="{{ false }}"><select id="{{x.id}}" value="{{x.val}}" onChange="{{x.on}}" style="width: 220px; height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="w1">المخزن الرئيسي</option>
+<option value="w2">مخزن التبريد</option>
+<option value="w3">مخزن فرع شبرا</option>
+</select></sc-if>
+<sc-if value="{{x.selGr}}" hint-placeholder-val="{{ false }}"><select id="{{x.id}}" value="{{x.val}}" onChange="{{x.on}}" style="width: 160px; height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="0">بلا مهلة</option>
+<option value="7">7 أيام</option>
+<option value="15">15 يومًا</option>
+<option value="30">30 يومًا</option>
+</select></sc-if>
+</div>
+</div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{isKmf}}" hint-placeholder-val="{{ false }}">
+<div role="radiogroup" aria-labelledby="sec-h" style="display: flex; flex-direction: column; gap: 12px; padding: 0 24px 24px">
+<sc-for list="{{kmfo}}" as="o" hint-placeholder-count="3">
+<label style="display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid {{o.bd}}; background: {{o.bg}}; border-radius: 16px; cursor: pointer">
+<input type="radio" name="kmf" checked="{{o.on}}" onChange="{{o.pick}}" style="width: 16px; height: 16px; margin: 3px 0 0; accent-color: #0E7C86; flex: none">
+<span style="display: flex; flex-direction: column; gap: 2px"><b style="font-size: 14px; font-weight: 700">{{o.t}}</b><span style="font-size: 13px; color: #45514E">{{o.d}}</span></span>
+</label>
+</sc-for>
+<p style="margin: 0; font-size: 13px; color: #5E6966">لوحة مخزن المطبخ تظهر في الوحدتين دائمًا؛ هذا الاختيار يحدد من ينفّذ العمليات فقط.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{isFunds}}" hint-placeholder-val="{{ false }}">
+<table style="width: 100%; border-collapse: collapse; border-top: 1px solid #E7E3DA">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الصندوق</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">النوع</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحسابات</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الرصيد</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المصرّح لهم</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{funds}}" as="r" hint-placeholder-count="3">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA"><div style="display: flex; flex-direction: column; align-items: flex-start"><div style="display: flex; align-items: center; gap: 8px"><b style="font-size: 14px; font-weight: 700; white-space: nowrap">{{r.n}}</b><sc-if value="{{r.sys}}" hint-placeholder-val="{{ true }}"><span style="padding: 0 8px; line-height: 20px; font-size: 12px; font-weight: 500; border-radius: 999px; background: #F0EDE6; color: #45514E; border: 1px solid #E7E3DA; white-space: nowrap">نظامي</span></sc-if></div><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{r.c}}</span></div></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.k}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap"><a href="FinAccounts.dc.html" style="font-size: 14px; color: #0E7C86" style-hover="text-decoration: underline">{{r.acc}}</a></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; white-space: nowrap"><span style="font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 700">{{r.b}}</span> <span style="font-size: 13px; color: #5E6966">ج.م</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.au}}</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #BBF7D0; background: #F0FDF4; color: #15803D"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>نشط</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<div style="display: flex; align-items: center; gap: 8px; padding: 14px 24px; font-size: 13px; color: #5E6966"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>صلاحية «كل الصناديق» تتجاوز قائمة المصرّح لهم.</div>
+</sc-if>
+
+<sc-if value="{{isCats}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 170px 110px 90px; column-gap: 16px; align-items: center; height: 40px; padding: 0 24px; border-top: 1px solid #E7E3DA; font-size: 12px; font-weight: 700; color: #5E6966">
+<span>البند</span><span>ينطبق على</span><span>الحالة</span><span></span>
+</div>
+<sc-for list="{{cats}}" as="r" hint-placeholder-count="8">
+<sc-if value="{{r.hdr}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-top: 1px solid #E7E3DA; background: #F7F5F0">
+<h3 style="margin: 0; font-size: 14px; font-weight: 700">{{r.t}}</h3><span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #F0EDE6; color: #45514E; border: 1px solid #E7E3DA">{{r.n}}</span>
+</div>
+</sc-if>
+<sc-if value="{{r.row}}" hint-placeholder-val="{{ true }}">
+<div style-hover="background: #F3F9F8" style="display: grid; grid-template-columns: minmax(0, 1fr) 170px 110px 90px; column-gap: 16px; align-items: center; height: 52px; padding: 0 24px; border-top: 1px solid #E7E3DA">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="font-size: 14px; font-weight: 500; white-space: nowrap; color: {{r.nC}}">{{r.n}}</span><sc-if value="{{r.sys}}" hint-placeholder-val="{{ false }}"><span style="padding: 0 8px; line-height: 20px; font-size: 12px; font-weight: 500; border-radius: 999px; background: #F0EDE6; color: #45514E; border: 1px solid #E7E3DA; white-space: nowrap">نظامي</span></sc-if></div>
+<span style="font-size: 14px; white-space: nowrap">{{r.ap}}</span>
+<span><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.st.bd}}; background: {{r.st.bg}}; color: {{r.st.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.st.t}}</span></span>
+<span style="text-align: end"><sc-if value="{{r.can}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{r.tog}}" aria-label="{{r.bl}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">{{r.btn}}</button></sc-if></span>
+</div>
+</sc-if>
+</sc-for>
+</sc-if>
+</section>
+
+</div>
+</main>
+
+<sc-if value="{{dirty}}" hint-placeholder-val="{{ false }}">
+<div role="region" aria-label="تغييرات غير محفوظة" style="flex: none; height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 32px; border-top: 1px solid #E7E3DA; background: #FFFFFF">
+<span style="width: 8px; height: 8px; border-radius: 999px; background: #D97706; flex: none"></span>
+<b style="font-size: 14px; font-weight: 700">لديك تغييرات غير محفوظة</b>
+<span style="font-size: 13px; color: #5E6966">{{dirtyN}}</span>
+<span style="flex: 1"></span>
+<button type="button" onClick="{{discard}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">تجاهل</button>
+<button type="button" onClick="{{saveAll}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">حفظ التغييرات</button>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{mOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{mClose}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="m-h" style="position: relative; width: 480px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="m-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">{{mT}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">{{mD}}</p>
+</div>
+<div style="padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="m-name" style="font-size: 13px; font-weight: 500">الاسم</label>
+<input id="m-name" type="text" placeholder="اكتب الاسم" value="{{mName}}" onChange="{{onMName}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<sc-if value="{{mHasOpt}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="m-opt" style="font-size: 13px; font-weight: 500">{{mOptL}}</label>
+<select id="m-opt" value="{{mOpt}}" onChange="{{onMOpt}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{mOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.t}}</option></sc-for>
+</select>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{mClose}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{mSave}}" aria-disabled="{{mOff}}" style="height: 38px; padding: 0 16px; border: 1px solid {{mBg}}; background: {{mBg}}; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: {{mCur}}">حفظ</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: {{toastB}}; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var DEF = { perm: 4, month: 12, annual: 21, pwLen: 10, pwHist: 5, pwExp: 90, pwFail: 5, anchor: 'cal', warn: '30', proof: true, adjTh: '10', defWh: 'w1', retain: '7', lowInt: '60', kmf: 'kit', selfAp: 'allow', grace: '7', over: 'reject', maxMb: '5' };
+    function cat(n, ap, sys) { return { n: n, ap: ap, sys: !!sys, on: true }; }
+    var ALL = 'كل الصناديق', AUTH = 'أصحاب «كل الصناديق» فقط';
+    var L0 = {
+      titles: ['منسق مشاريع', 'أخصائي موارد بشرية', 'محاسب', 'أمين مخزن', 'مدير قسم'],
+      contracts: ['دوام كامل', 'دوام جزئي', 'مؤقت'],
+      social: ['أرملة', 'مطلقة', 'متزوج', 'مسن'],
+      ctypes: ['أسرة محتاجة', 'كفالة يتيم', 'مريض مزمن', 'ذوو الإعاقة'],
+      whs: [
+        { c: 'WH-MAIN', n: 'المخزن الرئيسي', t: 'رئيسي', s: '', a: 'مدينة نصر — القاهرة', k: 'خالد سمير الديب', on: true },
+        { c: 'WH-COLD', n: 'مخزن التبريد', t: 'تبريد', s: '', a: 'مدينة نصر — القاهرة', k: 'خالد سمير الديب', on: true },
+        { c: 'WH-SHB', n: 'مخزن فرع شبرا', t: 'فرعي', s: '', a: 'شبرا — القاهرة', k: 'يوسف عماد شحاتة', on: true },
+        { c: 'WH-OLD', n: 'مخزن الحي العاشر (قديم)', t: 'أخرى', s: '', a: '', k: '', on: false },
+        { c: 'WH-K1', n: 'مخزن مطبخ المقر الرئيسي', t: 'مخزن مطبخ', s: 'مرتبط بمطبخ المقر الرئيسي', a: 'مدينة نصر — بجوار المطبخ', k: 'خالد سمير الديب', on: true }
+      ],
+      cks: [{ n: 'تبرع عيني / توريد أصناف', r: true }, { n: 'تبرع نقدي', r: false }],
+      funds: [
+        { c: 'FND_GEN', n: 'صندوق الخير العام', sys: true, k: 'عام', ac: 2, b: 235215, au: AUTH },
+        { c: 'FND_KIT', n: 'صندوق المطبخ', sys: true, k: 'المطبخ', ac: 2, b: 52670, au: 'مصطفى علاء فهمي' },
+        { c: 'FND_ZKT', n: 'صندوق الزكاة', sys: false, k: 'أخرى', ac: 1, b: 80000, au: AUTH }
+      ],
+      inc: [cat('كفالات', ALL, 1), cat('تبرعات نقدية عامة', ALL), cat('زكاة المال', ALL), cat('صدقات', ALL), cat('إعانات جهات حكومية', 'العام فقط'), cat('فروق تسوية (زيادة)', ALL, 1)],
+      exp: [cat('مساعدات نقدية للحالات', ALL), cat('مشتريات المطبخ', 'المطبخ فقط', 1), cat('مشتريات المخزن', 'العام فقط', 1), cat('غاز ووقود', 'المطبخ فقط'), cat('مرافق وكهرباء', ALL), cat('نقل وتوصيل', ALL), cat('مصروفات بنكية', ALL), cat('فروق تسوية (عجز)', ALL, 1)]
+    };
+    var st = Object.assign({ sec: 'leave', m: null }, this.state || {});
+    var saved = st.saved || DEF;
+    var v = st.v || saved;
+    var L = st.L || L0;
+    function set(k, val) { var n = Object.assign({}, v); n[k] = val; self.setState({ v: n }); }
+    var dk = Object.keys(DEF).filter(function (k) { return String(v[k]) !== String(saved[k]); });
+    var SEC = {
+      leave: ['سياسة الإجازات', 'سياسة الإجازات والأذونات', 'تنطبق على كل الموظفين وتسري على الطلبات الجديدة.', ['perm', 'month', 'annual']],
+      titles: ['المسميات وأنواع التعاقد', '', 'القوائم التي تظهر في ملفات الموظفين.', []],
+      pw: ['سياسة كلمة المرور', '', 'تنطبق على كل حسابات الدخول عند تعيين كلمة مرور جديدة.', ['pwLen', 'pwHist', 'pwExp', 'pwFail']],
+      whs: ['المخازن', '', 'أمين المخزن يعمل على المخازن المسندة إليه فقط.', [], 'مخزن جديد'],
+      cks: ['أنواع المساهمات', '', 'تُختار في إذن الاستلام. «يدخل المخزن» يحدد هل يُنشئ الاستلام رصيدًا.', [], 'نوع جديد'],
+      invset: ['إعدادات المخزون', '', 'قيم تتحكم في التنبيهات والمستندات الجديدة.', ['anchor', 'warn', 'proof', 'adjTh', 'defWh', 'retain', 'lowInt']],
+      benlk: ['الحالات الاجتماعية وأنواع الحالات', '', 'القوائم التي تظهر في ملفات المستفيدين.', []],
+      kmf: ['مكان إدارة مخزن المطبخ', '', 'من ينفّذ الاستلام والصرف والتسوية وأوامر الشراء في مخزن المطبخ.', ['kmf']],
+      funds: ['الصناديق', '', 'الصندوق العام وصندوق المطبخ نظاميان ولا يُعطَّلان. أموال المطبخ منفصلة وتُموَّل بالتحويل.', [], 'صندوق جديد'],
+      cats: ['بنود الإيرادات والمصروفات', '', 'تصنيف كل إيراد ومصروف. البند النظامي لا يُعطَّل.', [], 'بند جديد'],
+      fset: ['إعدادات الحسابات', '', 'القيم الافتراضية للحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل.', ['selfAp', 'grace', 'over', 'maxMb']]
+    };
+    var NAV = [['الموارد البشرية', ['leave', 'titles']], ['الأمان', ['pw']], ['المخزون', ['whs', 'cks', 'invset']], ['المستفيدون', ['benlk']], ['المطبخ', ['kmf']], ['الحسابات', ['funds', 'cats', 'fset']]];
+    var nav = [];
+    NAV.forEach(function (g) {
+      nav.push({ hdr: true, item: false, t: g[0] });
+      g[1].forEach(function (k) {
+        var on = k === st.sec;
+        nav.push({ hdr: false, item: true, t: SEC[k][0], cur: on ? 'true' : undefined, bg: on ? '#E6F4F3' : 'transparent', fg: on ? '#0B626B' : '#1C2422', fw: on ? '600' : '400', dot: SEC[k][3].some(function (x) { return dk.indexOf(x) >= 0; }), pick: function () { self.setState({ sec: k }); } });
+      });
+    });
+    var S = SEC[st.sec];
+    var H = ['ساعة', 'ساعات', 'ساعة'], D = ['يوم', 'أيام', 'يومًا'], C = ['حرف', 'أحرف', 'حرفًا'], W = ['كلمة', 'كلمات', 'كلمة'], A = ['محاولة', 'محاولات', 'محاولة'];
+    function pl(n, f) { return n >= 3 && n <= 10 ? f[1] : n > 10 ? f[2] : f[0]; }
+    function stp(k, t, h, f, suf, lo, hi, step) {
+      var val = +v[k], canD = val - step >= lo, canI = val + step <= hi;
+      return {
+        id: 'l-' + k, t: t, h: h, v: val, u: k === 'pwExp' && val === 0 ? 'بلا انتهاء' : pl(val, f) + suf,
+        dFg: canD ? '#1C2422' : '#9AA39F', iFg: canI ? '#1C2422' : '#9AA39F', decL: 'إنقاص: ' + t, incL: 'زيادة: ' + t,
+        dec: function () { if (canD) set(k, val - step); }, inc: function () { if (canI) set(k, val + step); }
+      };
+    }
+    var stpL = [], summary = '';
+    if (st.sec === 'leave') {
+      stpL = [
+        stp('perm', 'الحد الأقصى للإذن الواحد', 'أقصى عدد ساعات يطلبها الموظف في الإذن الواحد.', H, '', 1, Math.min(8, v.month), 1),
+        stp('month', 'الحد الشهري للأذونات', 'مجموع ساعات الأذونات المسموح بها للموظف في الشهر.', H, ' في الشهر', Math.max(1, v.perm), 40, 1),
+        stp('annual', 'الرصيد السنوي الافتراضي', 'يمكن تجاوزه لموظف بعينه من ملفه', D, ' في السنة', 0, 45, 1)
+      ];
+      summary = 'يطلب الموظف إذنًا حتى ' + v.perm + ' ' + pl(v.perm, H) + ' في المرة، وبحد أقصى ' + v.month + ' ' + pl(v.month, H) + ' في الشهر، ويبدأ كل موظف السنة برصيد ' + v.annual + ' ' + pl(v.annual, D) + ' من الإجازات.';
+    }
+    if (st.sec === 'pw') {
+      stpL = [
+        stp('pwLen', 'الحد الأدنى للطول', 'أقل عدد أحرف مقبول لكلمة المرور.', C, '', 6, 32, 1),
+        stp('pwHist', 'منع تكرار آخر كلمات المرور', 'عدد كلمات المرور السابقة التي لا يعيد المستخدم استخدامها.', W, '', 0, 24, 1),
+        stp('pwExp', 'مدة الصلاحية', 'صفر = بلا انتهاء', D, '', 0, 360, 15),
+        stp('pwFail', 'المحاولات الفاشلة قبل الإيقاف', 'يُوقف حساب الدخول بعد هذا العدد من المحاولات المتتالية.', A, '', 3, 10, 1)
+      ];
+      summary = 'كلمة المرور لا تقل عن ' + v.pwLen + ' ' + pl(v.pwLen, C) + '، ' + (v.pwHist ? 'ولا تكرّر آخر ' + v.pwHist + ' ' + pl(v.pwHist, W) : 'ويُسمح بتكرار كلمات سابقة') + '، ' + (v.pwExp ? 'وتنتهي بعد ' + v.pwExp + ' ' + pl(v.pwExp, D) : 'ولا تنتهي صلاحيتها') + '، ويُوقف الحساب بعد ' + v.pwFail + ' ' + pl(v.pwFail, A) + ' دخول فاشلة.';
+    }
+    var secDirty = S[3].some(function (x) { return dk.indexOf(x) >= 0; });
+    function field(k) { return function (e) { set(k, e.target.value); }; }
+    function opt(k, val, t) { var on = v[k] === val; return { t: t, on: on, bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#1C2422' : '#5E6966', sh: on ? '0 1px 2px rgba(17, 24, 39, 0.08)' : 'none', pick: function () { set(k, val); } }; }
+    function row(k, type, t, h, x) {
+      var r = { k: k, id: 's-' + k, lid: 'l-' + k, t: t, h: h, val: v[k], on: field(k), num: false, seg: false, tog: false, rad: false, selWh: false, selGr: false };
+      r[type] = true;
+      return Object.assign(r, x || {});
+    }
+    var ROWS = {
+      invset: [
+        row('anchor', 'seg', 'بداية فترة الاستحقاق', 'تقويمية: من بداية الشهر أو الأسبوع. متحركة: من تاريخ بدء الاحتياج.', { o1: opt('anchor', 'cal', 'تقويمية'), o2: opt('anchor', 'roll', 'متحركة') }),
+        row('warn', 'num', 'أيام التنبيه قبل الانتهاء', 'تُعدّ الدفعة «قريبة الانتهاء» قبل انتهائها بهذا العدد من الأيام.', { u: 'يوم', min: 1 }),
+        row('proof', 'tog', 'إلزام إثبات الاستلام قبل تأكيد الصرف', 'لا يُؤكَّد الصرف للمستفيد قبل رفع إثبات الاستلام.', { on2: !!v.proof, tbg: v.proof ? '#0E7C86' : '#D6D1C6', jc: v.proof ? 'flex-end' : 'flex-start', tt: v.proof ? 'مفعّل' : 'غير مفعّل', flip: function () { set('proof', !v.proof); } }),
+        row('adjTh', 'num', 'حد اعتماد التسويات', 'إذا تجاوزت فروق الجرد هذا الحد لا يؤكّد التسوية من أنشأها. 0 = معطّل.', { u: 'وحدة فرق', min: 0 }),
+        row('defWh', 'selWh', 'المخزن الافتراضي', 'يُختار تلقائيًا في المستندات الجديدة، ويمكن تغييره في كل مستند.'),
+        row('retain', 'num', 'مدة الاحتفاظ بالحركات', 'مدة حفظ سجل حركات المخزون.', { u: 'سنوات', min: 1 }),
+        row('lowInt', 'num', 'دورية فحص الحد الأدنى', 'كل كم دقيقة يُفحص المخزون بحثًا عن أصناف تحت الحد الأدنى.', { u: 'دقيقة', min: 5 })
+      ],
+      fset: [
+        row('selfAp', 'rad', 'اعتماد المنشئ لمستنده', 'ينطبق على الحركات المالية والتسويات.', { o1: opt('selfAp', 'allow', 'مسموح لمن يملك صلاحية الاعتماد'), o2: opt('selfAp', 'deny', 'ممنوع — مراجع آخر إلزامي') }),
+        row('grace', 'selGr', 'مهلة التأخر الافتراضية', 'بعدها يُعدّ قسط الكفالة متأخرًا.'),
+        row('over', 'rad', 'الدفع بأكثر من المتبقي', 'يُطبَّق عند تسجيل دفعة الكفالة وعند اعتمادها.', { o1: opt('over', 'reject', 'يُرفض'), o2: opt('over', 'credit', 'يُسجَّل رصيدًا دائنًا على الكفالة') }),
+        row('maxMb', 'num', 'الحد الأقصى لحجم المرفق', 'لكل ملف يُرفق بمستند مالي.', { u: 'م.ب', min: 1 })
+      ]
+    };
+    var MC = {
+      titles: ['إضافة مسمى وظيفي', 'تعديل المسمى الوظيفي', 'يظهر في قائمة المسميات عند إضافة موظف.'],
+      contracts: ['إضافة نوع تعاقد', 'تعديل نوع التعاقد', 'يظهر عند إضافة موظف أو تعديل ملفه.'],
+      social: ['إضافة حالة اجتماعية', 'تعديل الحالة الاجتماعية', 'تظهر في ملف المستفيد.'],
+      ctypes: ['إضافة نوع حالة', 'تعديل نوع الحالة', 'يظهر في ملف المستفيد.'],
+      whs: ['مخزن جديد', '', 'يُضاف نشطًا بلا أمين مخزن؛ أسند له أمينًا بعد الحفظ.'],
+      cks: ['نوع مساهمة جديد', '', 'يظهر في إذن الاستلام.'],
+      funds: ['صندوق جديد', '', 'يُضاف بنوع «أخرى» وبلا حسابات؛ أضف حساباته من الخزائن والبنوك.'],
+      cats: ['بند جديد', '', 'ينطبق على كل الصناديق، ويمكن تعطيله لاحقًا.']
+    };
+    var MO = {
+      whs: ['النوع', [['فرعي', 'فرعي'], ['رئيسي', 'رئيسي'], ['تبريد', 'تبريد'], ['أخرى', 'أخرى']]],
+      cks: ['يدخل المخزن', [['1', 'نعم — الاستلام يُنشئ رصيدًا'], ['0', 'لا']]],
+      cats: ['النوع', [['inc', 'إيراد'], ['exp', 'مصروف']]]
+    };
+    function openM(ctx, mode, idx, name) { self.setState({ m: { ctx: ctx, mode: mode, idx: idx, name: name || '', opt: MO[ctx] ? MO[ctx][1][0][0] : '' } }); }
+    function list(key, t) {
+      return { t: t, n: L[key].length, al: MC[key][0], add: function () { openM(key, 'add'); }, items: L[key].map(function (x, i) { return { n: x, el: 'تعديل ' + x, edit: function () { openM(key, 'edit', i, x); } }; }) };
+    }
+    var ben = st.sec === 'benlk';
+    var ACT = { t: 'نشط', bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' };
+    var OFF = { t: 'معطّل', bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' };
+    var INACT = { t: 'غير نشط', bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' };
+    function money(n) { var p = Math.abs(n).toFixed(2).split('.'); return (n < 0 ? '-' : '') + p[0].replace(/\B(?=(\d{3})+$)/g, ',') + '.' + p[1]; }
+    var cats = [];
+    [['inc', 'بنود الإيرادات'], ['exp', 'بنود المصروفات']].forEach(function (g) {
+      var key = g[0];
+      cats.push({ hdr: true, row: false, t: g[1], n: L[key].length });
+      L[key].forEach(function (x, i) {
+        cats.push({
+          hdr: false, row: true, n: x.n, nC: x.on ? '#1C2422' : '#5E6966', ap: x.ap, sys: x.sys, can: !x.sys, st: x.on ? ACT : OFF, btn: x.on ? 'تعطيل' : 'تفعيل', bl: (x.on ? 'تعطيل ' : 'تفعيل ') + x.n,
+          tog: function () { var a = L[key].slice(); a[i] = Object.assign({}, x, { on: !x.on }); var L2 = Object.assign({}, L); L2[key] = a; self.setState({ L: L2 }); self.say((x.on ? 'تم تعطيل بند «' : 'تم تفعيل بند «') + x.n + '»'); }
+        });
+      });
+    });
+    var KMF = [['kit', 'وحدة المطبخ', 'مدير المطبخ يستلم في مخزن المطبخ، ويصرف لطلبات المواد، ويسوّي الجرد، ويُصدر أوامر الشراء.'], ['inv', 'وحدة المخازن', 'أمين المخزن يتولّى الاستلام والصرف والتسوية وأوامر الشراء لمخزن المطبخ.'], ['both', 'الوحدتين معًا', 'مدير المطبخ وأمين المخزن كلاهما يستطيع الاستلام والصرف والتسوية والشراء.']];
+    var m = st.m;
+    var mName = m ? m.name : '';
+    var mOk = !!(mName || '').trim();
+    function cnt(n) { return n === 1 ? 'تغيير واحد' : n === 2 ? 'تغييران' : n <= 10 ? n + ' تغييرات' : n + ' تغييرًا'; }
+    function accT(n) { return n === 0 ? 'لا حسابات' : n === 1 ? 'حساب واحد' : n === 2 ? 'حسابان' : n + ' حسابات'; }
+    return {
+      nav: nav,
+      sec: { t: S[1] || S[0], d: S[2], add: S[4] || '' },
+      addNew: function () { openM(st.sec, 'add'); },
+      isStep: st.sec === 'leave' || st.sec === 'pw', stp: stpL, summary: summary, sumT: secDirty ? 'السياسة بعد الحفظ' : 'السياسة السارية',
+      isLists: st.sec === 'titles' || ben,
+      la: ben ? list('social', 'الحالات الاجتماعية') : list('titles', 'المسميات الوظيفية'),
+      lb: ben ? list('ctypes', 'أنواع الحالات') : list('contracts', 'أنواع التعاقد'),
+      isWhs: st.sec === 'whs',
+      whs: L.whs.map(function (w) { return { c: w.c, n: w.n, t: w.t, s: w.s, a: w.a || '—', aC: w.a ? '#1C2422' : '#5E6966', k: w.k || 'لا يوجد', kC: w.k ? '#1C2422' : '#5E6966', st: w.on ? ACT : INACT }; }),
+      isCks: st.sec === 'cks',
+      cks: L.cks.map(function (c) { return { n: c.n, r: c.r ? 'نعم' : 'لا', rh: c.r ? 'الاستلام يُنشئ رصيدًا في المخزن' : 'يُسجَّل الاستلام بلا رصيد' }; }),
+      isRows: !!ROWS[st.sec], rows: ROWS[st.sec] || [],
+      isKmf: st.sec === 'kmf',
+      kmfo: KMF.map(function (o) { var on = v.kmf === o[0]; return { t: o[1], d: o[2], on: on, bd: on ? '#0E7C86' : '#E7E3DA', bg: on ? '#E6F4F3' : '#FFFFFF', pick: function () { set('kmf', o[0]); } }; }),
+      isFunds: st.sec === 'funds',
+      funds: L.funds.map(function (f) { return { c: f.c, n: f.n, sys: f.sys, k: f.k, acc: accT(f.ac), b: money(f.b), au: f.au }; }),
+      isCats: st.sec === 'cats', cats: cats,
+      dirty: dk.length > 0, dirtyN: '· ' + cnt(dk.length),
+      discard: function () { self.setState({ v: saved }); self.say('تم تجاهل التغييرات'); },
+      saveAll: function () { self.setState({ saved: v }); self.say('تم حفظ الإعدادات'); },
+      mOpen: !!m,
+      mT: m ? (m.mode === 'edit' ? MC[m.ctx][1] : MC[m.ctx][0]) : '', mD: m ? MC[m.ctx][2] : '',
+      mName: mName, onMName: function (e) { self.setState({ m: Object.assign({}, m, { name: e.target.value }) }); },
+      mHasOpt: !!(m && MO[m.ctx]), mOptL: m && MO[m.ctx] ? MO[m.ctx][0] : '', mOpt: m ? m.opt : '',
+      mOpts: m && MO[m.ctx] ? MO[m.ctx][1].map(function (o) { return { v: o[0], t: o[1] }; }) : [],
+      onMOpt: function (e) { self.setState({ m: Object.assign({}, m, { opt: e.target.value }) }); },
+      mClose: function () { self.setState({ m: null }); },
+      mOff: mOk ? 'false' : 'true', mBg: mOk ? '#0E7C86' : '#93C5FD', mCur: mOk ? 'pointer' : 'not-allowed',
+      mSave: function () {
+        if (!mOk) return;
+        var nm = mName.trim(), c = m.ctx, key = c === 'cats' ? m.opt : c, L2 = Object.assign({}, L), arr = L[key].slice(), msg = 'تمت إضافة «' + nm + '»';
+        if (c === 'whs') arr.push({ c: 'WH-NEW', n: nm, t: m.opt, s: '', a: '', k: '', on: true });
+        else if (c === 'cks') arr.push({ n: nm, r: m.opt === '1' });
+        else if (c === 'funds') arr.push({ c: 'FND_NEW', n: nm, sys: false, k: 'أخرى', ac: 0, b: 0, au: AUTH });
+        else if (c === 'cats') arr.push(cat(nm, ALL));
+        else if (m.mode === 'edit') { arr[m.idx] = nm; msg = 'تم حفظ التعديل: ' + nm; }
+        else arr.push(nm);
+        L2[key] = arr;
+        self.setState({ L: L2, m: null });
+        self.say(msg);
+      },
+      toast: st.toast || '', toastB: dk.length ? '88px' : '24px'
+    };
+  }
+}
+</script>
+</body>
+</html>

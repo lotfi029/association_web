@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الكفالات — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="fspn" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="fund" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">الكفالات</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">كفالة بين متبرع ومستفيد بمبلغ دوري وجدول أقساط.</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{openDr}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>كفالة جديدة</button>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">كفالات نشطة</span>
+<b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.3">{{k.act}}</b>
+<span style="font-size: 13px; color: #5E6966">من {{k.total}} كفالات</span>
+</div>
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">المحصَّل</span>
+<div style="display: flex; align-items: baseline; gap: 6px"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.3">{{k.rec}}</b><span style="font-size: 13px; color: #5E6966">ج.م</span></div>
+<span style="font-size: 13px; color: #5E6966">كل الفترات</span>
+</div>
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">المتبقي</span>
+<div style="display: flex; align-items: baseline; gap: 6px"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.3">{{k.rem}}</b><span style="font-size: 13px; color: #5E6966">ج.م</span></div>
+<span style="font-size: 13px; color: #5E6966">حتى نهاية الكفالات</span>
+</div>
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">المتأخر</span>
+<div style="display: flex; align-items: baseline; gap: 6px"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.3">{{k.over}}</b><span style="font-size: 13px; color: #5E6966">ج.م</span></div>
+<span style="font-size: 13px; color: #B91C1C; display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>قسطان بعد مهلة التأخر</span>
+</div>
+</div>
+
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA">
+<div style="position: relative; display: flex; align-items: center; width: 300px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6966" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: absolute; right: 11px; pointer-events: none"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+<input type="search" aria-label="بحث باسم الكفيل أو المستفيد" placeholder="بحث باسم الكفيل أو المستفيد" value="{{q}}" onChange="{{onQ}}" style="width: 100%; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; background: #FFFFFF; padding: 0 36px 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div role="group" aria-label="تصفية حسب الحالة" style="display: flex; gap: 6px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+<button type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap">{{c.t}}<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; color: {{c.nc}}">{{c.n}}</span></button>
+</sc-for>
+</div>
+<div style="flex: 1"></div>
+<span style="font-size: 13px; color: #5E6966">عرض {{shown}} من {{k.total}}</span>
+</div>
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الكفيل</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المستفيد</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المبلغ / الدورية</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الفترة</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المحصَّل</th>
+<th style="text-align: end; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المتأخر</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column">
+<a href="FinSponsorship.dc.html" style="font-size: 14px; font-weight: 700; color: #1C2422; white-space: nowrap" style-hover="color: #0E7C86; text-decoration: underline">{{r.sp}}</a>
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap; text-align: right">{{r.id}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.b}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; white-space: nowrap">
+<div style="display: flex; flex-direction: column; align-items: flex-end">
+<span><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700">{{r.amt}}</b> <span style="font-size: 13px; color: #5E6966">ج.م</span></span>
+<span style="font-size: 12px; color: #5E6966">{{r.per}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<div style="display: flex; flex-direction: column"><span style="font-size: 14px">{{r.from}}</span><span style="font-size: 12px; color: #5E6966">حتى {{r.to}}</span></div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700">{{r.rec}}</b> <span style="font-size: 13px; color: #5E6966">ج.م</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; text-align: end; white-space: nowrap">
+<sc-if value="{{r.late}}" hint-placeholder-val="{{ false }}"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #B91C1C">{{r.over}}</b> <span style="font-size: 13px; color: #B91C1C">ج.م</span></sc-if>
+<sc-if value="{{r.onTime}}" hint-placeholder-val="{{ true }}"><span style="color: #5E6966">—</span></sc-if>
+</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.st.bd}}; background: {{r.st.bg}}; color: {{r.st.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.st.t}}</span>
+<sc-if value="{{r.canAct}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.act}}" style-hover="background: #F0EDE6" style="margin-inline-start: auto; height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">تفعيل</button></sc-if>
+</div>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; text-align: center; color: #5E6966; font-size: 14px">لا كفالات مطابقة. غيّر الحالة أو جرّب بحثًا آخر.</div>
+</sc-if>
+</section>
+</main>
+</div>
+
+<sc-if value="{{dr}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDr}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="dr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">كفالة جديدة</h2>
+<button type="button" onClick="{{closeDr}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-sp" style="font-size: 13px; font-weight: 500">الكفيل</label>
+<select id="s-sp" value="{{fSp}}" onChange="{{onSp}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option>جمعية أيادي الخير</option>
+<option>طارق عبد الحميد</option>
+<option>مديرية التضامن الاجتماعي بالقاهرة</option>
+</select>
+<span style="font-size: 12px; color: #5E6966">من سجل المتبرعين</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-ben" style="font-size: 13px; font-weight: 500">المستفيد</label>
+<select id="s-ben" value="{{fBen}}" onChange="{{onBen}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option>فاطمة محمود علي</option>
+<option>سعيد عبد الله حسن</option>
+<option>نادية كمال يوسف</option>
+<option>هدى محمد فرج</option>
+</select>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-amt" style="font-size: 13px; font-weight: 500">المبلغ لكل فترة</label>
+<div style="position: relative; display: flex; align-items: center">
+<input id="s-amt" type="number" min="1" step="1" inputmode="decimal" placeholder="0.00" value="{{fAmt}}" onChange="{{onAmt}}" style="width: 100%; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px 0 44px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: end; color: #1C2422">
+<span style="position: absolute; left: 12px; font-size: 13px; color: #5E6966; pointer-events: none">ج.م</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span id="s-per" style="font-size: 13px; font-weight: 500">الدورية</span>
+<div role="radiogroup" aria-labelledby="s-per" style="display: inline-flex; align-self: flex-start; padding: 4px; gap: 4px; background: #F0EDE6; border-radius: 10px">
+<sc-for list="{{seg}}" as="s" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{s.on}}" onClick="{{s.pick}}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 10px; background: {{s.bg}}; color: {{s.fg}}; box-shadow: {{s.sh}}; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{s.t}}</button>
+</sc-for>
+</div>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-from" style="font-size: 13px; font-weight: 500">من</label>
+<input id="s-from" type="date" value="{{fFrom}}" onChange="{{onFrom}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-to" style="font-size: 13px; font-weight: 500">إلى</label>
+<input id="s-to" type="date" value="{{fTo}}" onChange="{{onTo}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="s-grace" style="font-size: 13px; font-weight: 500">مهلة التأخر بالأيام</label>
+<div style="display: flex; align-items: center; gap: 8px">
+<input id="s-grace" type="number" min="0" value="{{fGrace}}" onChange="{{onGrace}}" style="width: 110px; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: center; color: #1C2422">
+<span style="font-size: 13px; color: #5E6966">يوم بعد تاريخ الاستحقاق يُعد بعدها القسط متأخرًا</span>
+</div>
+</div>
+<div style="border: 1px solid #E7E3DA; border-radius: 16px; padding: 16px; background: #F7F5F0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #5E6966">عدد الأقساط</span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 18px; font-weight: 700">{{pvN}}</b></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #5E6966">إجمالي الكفالة</span><span><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 18px; font-weight: 700">{{pvTotal}}</b> <span style="font-size: 13px; color: #5E6966">ج.م</span></span></div>
+</div>
+<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #A5F3FC; background: #ECFEFF; border-radius: 10px; font-size: 14px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+<span>تُحفظ الكفالة مسودة، ويُولَّد جدول الأقساط عند التفعيل.</span>
+</div>
+<sc-if value="{{hasErr}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #FECACA; background: #FEF2F2; border-radius: 10px; font-size: 14px; color: #B91C1C">{{err}}</div>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDr}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{save}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">حفظ الكفالة</button>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{modal}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{closeM}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="m-h" style="position: relative; width: 480px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="m-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">{{mTitle}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">{{mText}}</p>
+</div>
+<div style="padding: 8px 24px 16px">
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px 16px; font-size: 14px">
+<span style="font-size: 13px; color: #5E6966">الكفيل</span><span style="font-weight: 500">{{mx.sp}}</span>
+<span style="font-size: 13px; color: #5E6966">الأقساط</span><span style="font-weight: 500"><span style="font-family: 'Inter', system-ui, sans-serif">{{mx.n}}</span> × <span style="font-family: 'Inter', system-ui, sans-serif">{{mx.amt}}</span> ج.م · {{mx.per}}</span>
+<span style="font-size: 13px; color: #5E6966">الإجمالي</span><span style="font-weight: 500"><span style="font-family: 'Inter', system-ui, sans-serif">{{mx.total}}</span> ج.م</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{closeM}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">تراجع</button>
+<button type="button" onClick="{{confirmM}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">تفعيل الكفالة</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({ f: 'all', q: '', added: [], act: {}, dr: false, fSp: 'طارق عبد الحميد', fBen: 'نادية كمال يوسف', fAmt: '', fPer: 'm', fFrom: '2026-10-01', fTo: '2027-09-30', fGrace: '7', err: '', m: '' }, this.state || {});
+    var MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    function fm(n) { var s = Math.abs(n).toFixed(2).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return s.join('.'); }
+    function fdy(iso) { var p = String(iso).split('-'); return parseInt(p[2], 10) + ' ' + MON[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
+    var PER = { w: 'أسبوعي', m: 'شهري', q: 'ربع سنوي' };
+    var STS = {
+      act: { t: 'نشطة', bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' },
+      susp: { t: 'موقوفة', bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      draft: { t: 'مسودة', bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    function count(from, to, per) {
+      var a = String(from).split('-').map(Number), b = String(to).split('-').map(Number);
+      if (a.length < 3 || b.length < 3 || isNaN(a[0]) || isNaN(b[0])) return 0;
+      if (per === 'w') {
+        var days = Math.round((Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2])) / 86400000);
+        return days < 0 ? 0 : Math.floor(days / 7) + 1;
+      }
+      var months = (b[0] - a[0]) * 12 + (b[1] - a[1]) - (b[2] < a[2] ? 1 : 0);
+      if (months < 0) return 0;
+      return Math.floor(months / (per === 'q' ? 3 : 1)) + 1;
+    }
+    var BASE = [
+      { id: 'SPN_000004', sp: 'طارق عبد الحميد', b: 'نادية كمال يوسف', amt: 200, per: 'w', s0: '2026-10-01', s1: '2026-12-31', rec: 0, rem: 0, over: 0, s: 'draft' },
+      { id: 'SPN_000003', sp: 'مديرية التضامن الاجتماعي بالقاهرة', b: 'سعيد عبد الله حسن', amt: 800, per: 'm', s0: '2026-04-01', s1: '2026-09-30', rec: 3200, rem: 0, over: 0, s: 'susp' },
+      { id: 'SPN_000002', sp: 'جمعية أيادي الخير', b: 'فاطمة محمود علي', amt: 6000, per: 'q', s0: '2026-01-01', s1: '2027-12-31', rec: 18000, rem: 30000, over: 0, s: 'act' },
+      { id: 'SPN_000001', sp: 'طارق عبد الحميد', b: 'هدى محمد فرج', amt: 1500, per: 'm', s0: '2026-01-01', s1: '2026-12-31', rec: 11000, rem: 7000, over: 2500, s: 'act' }
+    ];
+    var all = st.added.concat(BASE).map(function (x) {
+      var n = count(x.s0, x.s1, x.per);
+      var y = Object.assign({ n: n, total: n * x.amt }, x);
+      if (st.act[x.id]) { y.s = 'act'; y.rem = y.total; }
+      return y;
+    });
+    var counts = { all: all.length, act: 0, susp: 0, draft: 0 };
+    var k = { act: 0, rec: 0, rem: 0, over: 0 };
+    all.forEach(function (x) { counts[x.s] += 1; if (x.s === 'act') k.act += 1; k.rec += x.rec; k.rem += x.rem; k.over += x.over; });
+    var chips = [['all', 'الكل'], ['act', 'نشطة'], ['susp', 'موقوفة'], ['draft', 'مسودة']].map(function (c) {
+      var on = c[0] === st.f;
+      return { t: c[1], n: counts[c[0]], on: on, bg: on ? '#E6F4F3' : '#FFFFFF', fg: on ? '#0B626B' : '#36413E', bd: on ? '#B5DEDA' : '#E7E3DA', nc: on ? '#0B626B' : '#5E6966', pick: function () { self.setState({ f: c[0] }); } };
+    });
+    var q = st.q.trim();
+    var rows = all.filter(function (x) {
+      if (st.f !== 'all' && x.s !== st.f) return false;
+      if (q && (x.sp + ' ' + x.b + ' ' + x.id).indexOf(q) < 0) return false;
+      return true;
+    }).map(function (x) {
+      return {
+        id: x.id, sp: x.sp, b: x.b, amt: fm(x.amt), per: PER[x.per], from: fdy(x.s0), to: fdy(x.s1),
+        rec: fm(x.rec), over: fm(x.over), late: x.over > 0, onTime: !(x.over > 0), st: STS[x.s],
+        canAct: x.s === 'draft', act: function () { self.setState({ m: x.id }); }
+      };
+    });
+    var mRow = null;
+    all.forEach(function (x) { if (x.id === st.m) mRow = x; });
+    var amtN = parseFloat(st.fAmt) || 0;
+    var pvN = count(st.fFrom, st.fTo, st.fPer);
+    var seg = [['w', 'أسبوعي'], ['m', 'شهري'], ['q', 'ربع سنوي']].map(function (s) {
+      var on = s[0] === st.fPer;
+      return { t: s[1], on: on, bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#1C2422' : '#5E6966', sh: on ? '0 1px 2px rgba(17, 24, 39, 0.08)' : 'none', pick: function () { self.setState({ fPer: s[0] }); } };
+    });
+    return {
+      k: { act: k.act, total: all.length, rec: fm(k.rec), rem: fm(k.rem), over: fm(k.over) },
+      chips: chips, rows: rows, shown: rows.length, empty: rows.length === 0, q: st.q,
+      onQ: function (e) { self.setState({ q: e.target.value }); },
+      dr: st.dr, fSp: st.fSp, fBen: st.fBen, fAmt: st.fAmt, fFrom: st.fFrom, fTo: st.fTo, fGrace: st.fGrace, seg: seg,
+      pvN: pvN, pvTotal: amtN > 0 ? fm(pvN * amtN) : '—', hasErr: !!st.err, err: st.err,
+      openDr: function () { self.setState({ dr: true, err: '', fAmt: '' }); },
+      closeDr: function () { self.setState({ dr: false }); },
+      onSp: function (e) { self.setState({ fSp: e.target.value }); },
+      onBen: function (e) { self.setState({ fBen: e.target.value }); },
+      onAmt: function (e) { self.setState({ fAmt: e.target.value, err: '' }); },
+      onFrom: function (e) { self.setState({ fFrom: e.target.value, err: '' }); },
+      onTo: function (e) { self.setState({ fTo: e.target.value, err: '' }); },
+      onGrace: function (e) { self.setState({ fGrace: e.target.value }); },
+      save: function () {
+        if (!(amtN > 0)) { self.setState({ err: 'أدخل المبلغ لكل فترة.' }); return; }
+        if (pvN < 1) { self.setState({ err: 'تاريخ النهاية يجب أن يكون بعد تاريخ البداية.' }); return; }
+        var n = String(5 + st.added.length);
+        while (n.length < 6) n = '0' + n;
+        var id = 'SPN_' + n;
+        var rec = { id: id, sp: st.fSp, b: st.fBen, amt: amtN, per: st.fPer, s0: st.fFrom, s1: st.fTo, rec: 0, rem: 0, over: 0, s: 'draft' };
+        self.setState({ added: [rec].concat(st.added), dr: false, f: 'all' });
+        self.say('حُفظت كفالة ' + st.fBen + ' مسودة (' + id + ')');
+      },
+      modal: !!mRow,
+      mTitle: mRow ? 'تفعيل كفالة ' + mRow.b : '',
+      mText: mRow ? 'سيُولَّد جدول الأقساط من ' + fdy(mRow.s0) + ' وتُحسب المتأخرات بعد مهلة التأخر.' : '',
+      mx: mRow ? { sp: mRow.sp, n: mRow.n, amt: fm(mRow.amt), per: PER[mRow.per], total: fm(mRow.total) } : { sp: '', n: '', amt: '', per: '', total: '' },
+      closeM: function () { self.setState({ m: '' }); },
+      confirmM: function () {
+        if (!mRow) return;
+        var a = Object.assign({}, st.act);
+        a[mRow.id] = true;
+        self.setState({ act: a, m: '' });
+        self.say('فُعّلت الكفالة ' + mRow.id + ' وأُنشئ جدول ' + mRow.n + ' قسطًا');
+      },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

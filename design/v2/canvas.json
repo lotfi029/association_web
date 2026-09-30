@@ -1,0 +1,379 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Beneficiaries.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "المستفيدون",
+      "w": 1440,
+      "x": 0,
+      "y": 3900
+    },
+    "Beneficiary.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "ملف المستفيد",
+      "w": 1440,
+      "x": 1520,
+      "y": 3900
+    },
+    "DesignSystem.dc.html": {
+      "h": 1900,
+      "title": "نظام التصميم الأبيض",
+      "w": 1440,
+      "x": 0,
+      "y": 7800
+    },
+    "FinAccounts.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الخزائن والبنوك",
+      "w": 1440,
+      "x": 6080,
+      "y": 6500
+    },
+    "FinOverview.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الحسابات — نظرة عامة",
+      "w": 1440,
+      "x": 0,
+      "y": 6500
+    },
+    "FinSponsorship.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "تفاصيل كفالة",
+      "w": 1440,
+      "x": 4560,
+      "y": 6500
+    },
+    "FinSponsorships.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الكفالات",
+      "w": 1440,
+      "x": 3040,
+      "y": 6500
+    },
+    "FinTx.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الحركات والاعتمادات",
+      "w": 1440,
+      "x": 1520,
+      "y": 6500
+    },
+    "HrEmployee.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "ملف الموظف",
+      "w": 1440,
+      "x": 1520,
+      "y": 1300
+    },
+    "HrEmployees.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الموظفون",
+      "w": 1440,
+      "x": 0,
+      "y": 1300
+    },
+    "HrLeave.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الإجازات والأذونات",
+      "w": 1440,
+      "x": 3040,
+      "y": 1300
+    },
+    "HrOrg.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الأقسام",
+      "w": 1440,
+      "x": 4560,
+      "y": 1300
+    },
+    "HrRoles.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الأدوار والصلاحيات",
+      "w": 1440,
+      "x": 6080,
+      "y": 1300
+    },
+    "InvDoc.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "تفاصيل مستند",
+      "w": 1440,
+      "x": 3040,
+      "y": 2600
+    },
+    "InvDocNew.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "مستند جديد",
+      "w": 1440,
+      "x": 4560,
+      "y": 2600
+    },
+    "InvDocs.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "مستندات المخزون",
+      "w": 1440,
+      "x": 1520,
+      "y": 2600
+    },
+    "InvKitchenReqs.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "طلبات المطابخ",
+      "w": 1440,
+      "x": 6080,
+      "y": 2600
+    },
+    "InvOverview.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "المخزون — نظرة عامة",
+      "w": 1440,
+      "x": 0,
+      "y": 2600
+    },
+    "InvProducts.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الأصناف",
+      "w": 1440,
+      "x": 9120,
+      "y": 2600
+    },
+    "InvStock.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الأرصدة",
+      "w": 1440,
+      "x": 7600,
+      "y": 2600
+    },
+    "KitMaterials.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "مواد المطبخ",
+      "w": 1440,
+      "x": 6080,
+      "y": 5200
+    },
+    "KitMeals.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الوجبات الجاهزة والصرف",
+      "w": 1440,
+      "x": 4560,
+      "y": 5200
+    },
+    "KitPlan.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "خطة إنتاج",
+      "w": 1440,
+      "x": 3040,
+      "y": 5200
+    },
+    "KitProduction.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الإنتاج",
+      "w": 1440,
+      "x": 1520,
+      "y": 5200
+    },
+    "KitRecipes.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الوجبات والوصفات",
+      "w": 1440,
+      "x": 9120,
+      "y": 5200
+    },
+    "KitSetup.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "المطابخ والطاقم والمواسم",
+      "w": 1440,
+      "x": 10640,
+      "y": 5200
+    },
+    "KitStore.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "مخزن المطبخ",
+      "w": 1440,
+      "x": 7600,
+      "y": 5200
+    },
+    "KitToday.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "المطبخ اليوم",
+      "w": 1440,
+      "x": 0,
+      "y": 5200
+    },
+    "Main.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الرئيسية",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Reports.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "التقارير",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Settings.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الإعدادات",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Sidebar.dc.html": {
+      "h": 900,
+      "title": "مكوّن: القائمة الجانبية",
+      "w": 256,
+      "x": 1520,
+      "y": 7800
+    },
+    "Suppliers.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "الموردون والمتبرعون",
+      "w": 1440,
+      "x": 3040,
+      "y": 3900
+    },
+    "Topbar.dc.html": {
+      "h": 64,
+      "title": "مكوّن: الشريط العلوي",
+      "w": 1184,
+      "x": 1856,
+      "y": 7800
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-09-29T10:46:31Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "row0": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "الرئيسية · التقارير · الإعدادات",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    },
+    "row1": {
+      "kind": "title1",
+      "maxW": 7520,
+      "text": "الموارد البشرية",
+      "w": 240,
+      "x": 0,
+      "y": 1040
+    },
+    "row2": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "المخزون",
+      "w": 240,
+      "x": 0,
+      "y": 2340
+    },
+    "row3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "المستفيدون والموردون",
+      "w": 240,
+      "x": 0,
+      "y": 3640
+    },
+    "row4": {
+      "kind": "title1",
+      "maxW": 8000,
+      "text": "المطبخ",
+      "w": 240,
+      "x": 0,
+      "y": 4940
+    },
+    "row5": {
+      "kind": "title1",
+      "maxW": 7520,
+      "text": "الحسابات",
+      "w": 240,
+      "x": 0,
+      "y": 6240
+    },
+    "row6": {
+      "kind": "title1",
+      "maxW": 3040,
+      "text": "نظام التصميم والمكوّنات",
+      "w": 240,
+      "x": 0,
+      "y": 7540
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Reports.dc.html",
+    "Settings.dc.html",
+    "HrEmployees.dc.html",
+    "HrEmployee.dc.html",
+    "HrLeave.dc.html",
+    "HrOrg.dc.html",
+    "HrRoles.dc.html",
+    "InvOverview.dc.html",
+    "InvDocs.dc.html",
+    "InvDoc.dc.html",
+    "InvDocNew.dc.html",
+    "InvKitchenReqs.dc.html",
+    "InvStock.dc.html",
+    "InvProducts.dc.html",
+    "Beneficiaries.dc.html",
+    "Beneficiary.dc.html",
+    "Suppliers.dc.html",
+    "KitToday.dc.html",
+    "KitProduction.dc.html",
+    "KitPlan.dc.html",
+    "KitMeals.dc.html",
+    "KitMaterials.dc.html",
+    "KitStore.dc.html",
+    "KitRecipes.dc.html",
+    "KitSetup.dc.html",
+    "FinOverview.dc.html",
+    "FinTx.dc.html",
+    "FinSponsorships.dc.html",
+    "FinSponsorship.dc.html",
+    "FinAccounts.dc.html",
+    "DesignSystem.dc.html",
+    "Sidebar.dc.html",
+    "Topbar.dc.html"
+  ],
+  "pages": [],
+  "title": "جمعية الأمل — إعادة تصميم النظام (v2)"
+}

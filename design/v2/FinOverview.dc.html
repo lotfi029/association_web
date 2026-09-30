@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الحسابات — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="fov" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="fund" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">الحسابات</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">الأرصدة من الحركات المعتمدة فقط · 24 سبتمبر 2026</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<a href="FinTx.dc.html" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>تسجيل حركة</a>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{funds}}" as="f" hint-placeholder-count="3">
+<section aria-label="{{f.n}}" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 32px; height: 32px; border-radius: 12px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; flex: none; box-sizing: border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg></div>
+<h2 style="margin: 0; flex: 1; font-size: 16px; font-weight: 700; letter-spacing: -0.015em; white-space: nowrap">{{f.n}}</h2>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{f.cnt}}</span>
+</div>
+<div style="display: flex; align-items: baseline; gap: 6px"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2">{{f.bal}}</b><span style="font-size: 13px; color: #5E6966">ج.م</span></div>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #E7E3DA; padding-top: 4px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 0">
+<span style="flex: 1; min-width: 0; font-size: 13px; color: #45514E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.a1}}</span>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 13px; font-weight: 500">{{f.b1}}</span>
+</div>
+<sc-if value="{{f.has2}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #F0EDE6">
+<span style="flex: 1; min-width: 0; font-size: 13px; color: #45514E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.a2}}</span>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 13px; font-weight: 500">{{f.b2}}</span>
+</div>
+</sc-if>
+</div>
+</section>
+</sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; align-items: center; gap: 16px">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; flex: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg></div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">النقدية في الخزائن</span>
+<div style="display: flex; align-items: baseline; gap: 6px"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2">36,300.00</b><span style="font-size: 13px; color: #5E6966">ج.م</span></div>
+</div>
+<span style="font-size: 13px; color: #5E6966">خزينتان</span>
+</div>
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; align-items: center; gap: 16px">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; flex: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" x2="21" y1="22" y2="22"></line><line x1="6" x2="6" y1="18" y2="11"></line><line x1="10" x2="10" y1="18" y2="11"></line><line x1="14" x2="14" y1="18" y2="11"></line><line x1="18" x2="18" y1="18" y2="11"></line><polygon points="12 2 20 7 4 7"></polygon></svg></div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">الأرصدة البنكية</span>
+<div style="display: flex; align-items: baseline; gap: 6px"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2">331,585.00</b><span style="font-size: 13px; color: #5E6966">ج.م</span></div>
+</div>
+<span style="font-size: 13px; color: #5E6966">3 حسابات بنكية</span>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start">
+
+<section aria-labelledby="att-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<h2 id="att-h" style="margin: 0; padding: 24px 24px 16px; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">تحتاج انتباهك</h2>
+<sc-for list="{{attn}}" as="t" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<div style="width: 40px; height: 40px; border-radius: 10px; background: {{t.ibg}}; border: 1px solid {{t.ibd}}; color: {{t.ifg}}; display: grid; place-items: center; flex: none; box-sizing: border-box">
+<sc-if value="{{t.icClock}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg></sc-if>
+<sc-if value="{{t.icAlert}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg></sc-if>
+<sc-if value="{{t.icFile}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg></sc-if>
+<sc-if value="{{t.icCheck}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg></sc-if>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<b style="font-size: 14px; font-weight: 700; white-space: nowrap">{{t.title}}</b>
+<span style="font-size: 13px; color: {{t.mfg}}; white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700">{{t.n}}</b> {{t.unit}} · <sc-if value="{{t.hasAmt}}" hint-placeholder-val="{{ true }}"><span style="font-family: 'Inter', system-ui, sans-serif; font-weight: 500">{{t.amt}}</span> ج.م</sc-if><sc-if value="{{t.hasTxt}}" hint-placeholder-val="{{ false }}">{{t.txt}}</sc-if></span>
+</div>
+<a href="{{t.href}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; box-sizing: border-box">{{t.cta}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="rec-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 24px 24px 16px">
+<h2 id="rec-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">آخر الحركات المعتمدة</h2>
+<a href="FinTx.dc.html" style="font-size: 13px; font-weight: 500" style-hover="text-decoration: underline">كل الحركات</a>
+</div>
+<sc-for list="{{recent}}" as="x" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid #E7E3DA">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.title}}</span>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966">{{x.code}}</span> · {{x.d}} · {{x.acc}}</span>
+</div>
+<span style="display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; flex: none; border: 1px solid {{x.tp.bd}}; background: {{x.tp.bg}}; color: {{x.tp.fg}}">{{x.tp.t}}</span>
+<span style="width: 124px; flex: none; text-align: end; white-space: nowrap"><b dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 700; color: {{x.fg}}">{{x.amt}}</b> <span style="font-size: 13px; color: #5E6966">ج.م</span></span>
+</div>
+</sc-for>
+</section>
+
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var TONE = {
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' },
+      warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      danger: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' },
+      info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    var TYPE = { inc: ['success', 'إيراد'], exp: ['danger', 'مصروف'], trf: ['info', 'تحويل'], adj: ['warning', 'تسوية'], rev: ['neutral', 'عكس'] };
+    var funds = [
+      { n: 'صندوق الخير العام', cnt: 'حسابان', bal: '235,215.00', a1: 'خزينة المقر الرئيسي', b1: '29,250.00', has2: true, a2: 'البنك الأهلي — حساب التبرعات', b2: '205,965.00' },
+      { n: 'صندوق المطبخ', cnt: 'حسابان', bal: '52,670.00', a1: 'خزينة المطبخ', b1: '7,050.00', has2: true, a2: 'بنك مصر — حساب المطبخ', b2: '45,620.00' },
+      { n: 'صندوق الزكاة', cnt: 'حساب واحد', bal: '80,000.00', a1: 'بنك فيصل — حساب الزكاة', b1: '80,000.00', has2: false, a2: '', b2: '' }
+    ];
+    var I = {
+      warning: { ibg: '#FFFBEB', ifg: '#B45309', ibd: '#FDE68A' },
+      danger: { ibg: '#FEF2F2', ifg: '#B91C1C', ibd: '#FECACA' },
+      neutral: { ibg: '#F7F5F0', ifg: '#45514E', ibd: '#E7E3DA' }
+    };
+    var attn = [
+      { tone: 'warning', ic: 'clock', title: 'بانتظار الاعتماد', n: '3', unit: 'مستندات', amt: '17,800.00', href: 'FinTx.dc.html', cta: 'مراجعة' },
+      { tone: 'danger', ic: 'alert', title: 'أقساط كفالات متأخرة', n: '2', unit: 'قسط', amt: '2,500.00', href: 'FinSponsorships.dc.html', cta: 'المتابعة', danger: true },
+      { tone: 'neutral', ic: 'file', title: 'مسودات آلية من المشتريات', n: '1', unit: 'مسودة', txt: 'تحتاج اختيار الحساب', href: 'FinTx.dc.html', cta: 'إكمال' },
+      { tone: 'neutral', ic: 'check', title: 'حسابات لم تُسوَّ منذ 30 يومًا', n: '4', unit: 'حسابات', txt: 'جرد خزينة أو مطابقة كشف', href: 'FinAccounts.dc.html', cta: 'التسويات' }
+    ].map(function (t) {
+      return Object.assign({}, t, I[t.tone], {
+        icClock: t.ic === 'clock', icAlert: t.ic === 'alert', icFile: t.ic === 'file', icCheck: t.ic === 'check',
+        hasAmt: !!t.amt, hasTxt: !!t.txt, amt: t.amt || '', txt: t.txt || '',
+        mfg: t.danger ? '#B91C1C' : '#5E6966'
+      });
+    });
+    var recent = [
+      { code: 'REV_000001', title: 'عكس صدقات سُجّلت مرتين', d: '19 سبتمبر', acc: 'خزينة المقر الرئيسي', type: 'rev', amt: '1,000.00', s: -1 },
+      { code: 'EXP_000004', title: 'مصروفات بنكية', d: '18 سبتمبر', acc: 'البنك الأهلي — حساب التبرعات', type: 'exp', amt: '35.00', s: -1 },
+      { code: 'INC_000004', title: 'زكاة المال', d: '16 سبتمبر', acc: 'بنك فيصل — حساب الزكاة', type: 'inc', amt: '20,000.00', s: 1 },
+      { code: 'ADJ_000001', title: 'فروق تسوية (عجز)', d: '15 سبتمبر', acc: 'خزينة المقر الرئيسي', type: 'adj', amt: '50.00', s: -1 },
+      { code: 'TRF_000002', title: 'بنك مصر — حساب المطبخ ← خزينة المطبخ', d: '14 سبتمبر', acc: 'صندوق المطبخ', type: 'trf', amt: '3,000.00', s: 0 },
+      { code: 'EXP_000003', title: 'غاز ووقود', d: '12 سبتمبر', acc: 'خزينة المطبخ', type: 'exp', amt: '950.00', s: -1 }
+    ].map(function (x) {
+      var tt = TYPE[x.type], tone = TONE[tt[0]];
+      return {
+        code: x.code, title: x.title, d: x.d, acc: x.acc,
+        tp: { t: tt[1], bg: tone.bg, fg: tone.fg, bd: tone.bd },
+        amt: (x.s > 0 ? '+' : x.s < 0 ? '−' : '') + x.amt,
+        fg: x.s > 0 ? '#15803D' : x.s < 0 ? '#B91C1C' : '#1C2422'
+      };
+    });
+    return { funds: funds, attn: attn, recent: recent };
+  }
+}
+</script>
+</body>
+</html>

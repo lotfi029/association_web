@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأقسام — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="org" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="none" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">الأقسام</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">مدير القسم يرى موظفي قسمه ويعتمد إجازاتهم.</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{openNew}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>قسم جديد</button>
+</div>
+</div>
+
+<section aria-label="الجذر التنظيمي" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); padding: 20px 24px; display: flex; align-items: center; gap: 16px">
+<div style="width: 44px; height: 44px; border-radius: 10px; background: #E6F4F3; border: 1px solid #B5DEDA; color: #0E7C86; display: grid; place-items: center; flex: none; box-sizing: border-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path><path d="M10 6h4"></path><path d="M10 10h4"></path><path d="M10 14h4"></path></svg></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<b style="font-size: 16px; font-weight: 700">جمعية الأمل الخيرية</b>
+<span style="font-size: 13px; color: #5E6966">الجذر التنظيمي · {{deptCount}} أقسام</span>
+</div>
+<span style="display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; color: #5E6966"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: #1C2422">11</b>موظفًا</span>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #1C2422">الأقسام التابعة</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="4">
+<section style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<div style="width: 40px; height: 40px; border-radius: 12px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; flex: none; box-sizing: border-box"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52; line-height: 1.35">{{c.name}}</h3>
+<span style="font-size: 13px; color: #5E6966">{{c.parentTxt}}</span>
+</div>
+<button type="button" onClick="{{c.edit}}" aria-label="{{c.editAria}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; flex: none">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg>تعديل</button>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; min-height: 32px">
+<span style="font-size: 13px; color: #5E6966; width: 48px; flex: none">المدير</span>
+<sc-if value="{{c.hasMgr}}" hint-placeholder-val="{{ true }}">
+<span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 28px; height: 28px; border-radius: 999px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; font-size: 11px; font-weight: 700; box-sizing: border-box">{{c.mgrIni}}</span><span style="font-size: 14px; font-weight: 500">{{c.mgr}}</span></span>
+</sc-if>
+<sc-if value="{{c.noMgr}}" hint-placeholder-val="{{ false }}">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #FDE68A; background: #FFFBEB; color: #B45309"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>بلا مدير</span>
+<button type="button" onClick="{{c.edit}}" style-hover="background: #E6F4F3" style="height: 32px; padding: 0 8px; border: 0; background: transparent; color: #0E7C86; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">تعيين مدير</button>
+</sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid #E7E3DA">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="display: flex; align-items: center">
+<sc-for list="{{c.av}}" as="a" hint-placeholder-count="2">
+<span title="{{a.name}}" style="width: 32px; height: 32px; border-radius: 999px; background: #F0EDE6; border: 2px solid #FFFFFF; color: #45514E; display: grid; place-items: center; font-size: 11px; font-weight: 700; box-sizing: border-box; margin-inline-start: {{a.ml}}">{{a.ini}}</span>
+</sc-for>
+</div>
+<span style="font-size: 14px; font-weight: 500">{{c.countTxt}}</span>
+</div>
+<span style="font-size: 13px; color: #5E6966">{{c.names}}</span>
+</div>
+</section>
+</sc-for>
+</div>
+</div>
+</main>
+</div>
+
+<sc-if value="{{drawer}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDrawer}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="dr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">{{drTitle}}</h2>
+<button type="button" onClick="{{closeDrawer}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="d-name" style="font-size: 13px; font-weight: 500">اسم القسم</label>
+<input id="d-name" type="text" placeholder="مثال: قسم الكفالات" value="{{f.name}}" onChange="{{onName}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="d-parent" style="font-size: 13px; font-weight: 500">القسم الأعلى</label>
+<select id="d-parent" value="{{f.parent}}" onChange="{{onParent}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<sc-for list="{{parentOpts}}" as="o" hint-placeholder-count="5">
+<option value="{{o.v}}">{{o.t}}</option>
+</sc-for>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="d-mgr" style="font-size: 13px; font-weight: 500">المدير</label>
+<select id="d-mgr" value="{{f.mgr}}" onChange="{{onMgr}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="">— بدون مدير —</option>
+<sc-for list="{{mgrOpts}}" as="o" hint-placeholder-count="9">
+<option value="{{o.v}}">{{o.t}}</option>
+</sc-for>
+</select>
+<span style="font-size: 12px; color: #5E6966">يرى المدير موظفي القسم ويعتمد طلبات إجازاتهم.</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDrawer}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<sc-if value="{{canSave}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{save}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{saveLabel}}</button>
+</sc-if>
+<sc-if value="{{cantSave}}" hint-placeholder-val="{{ false }}">
+<button type="button" disabled="{{ true }}" aria-disabled="true" style="height: 38px; padding: 0 16px; border: 1px solid #E7E3DA; background: #F0EDE6; color: #9AA39F; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: not-allowed">{{saveLabel}}</button>
+</sc-if>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({
+      drawer: false, mode: 'new', editIdx: -1, f: { name: '', parent: 'root', mgr: '' },
+      depts: [
+        { name: 'قسم المشاريع', parent: 'root', mgr: 'نورهان طارق زكي' },
+        { name: 'الموارد البشرية', parent: 'root', mgr: 'هالة مصطفى نصر' },
+        { name: 'الحسابات', parent: 'root', mgr: '' },
+        { name: 'المخازن', parent: 'root', mgr: 'خالد سمير الديب' }
+      ]
+    }, this.state || {});
+    var EMPS = [
+      { name: 'أحمد محمود عبد الرحمن', dept: 0, status: 'active' },
+      { name: 'سارة إبراهيم فؤاد', dept: 1, status: 'active' },
+      { name: 'منى عادل حسن', dept: 2, status: 'active' },
+      { name: 'خالد سمير الديب', dept: 3, status: 'active' },
+      { name: 'نورهان طارق زكي', dept: 0, status: 'active' },
+      { name: 'يوسف عماد شحاتة', dept: 3, status: 'suspended' },
+      { name: 'هالة مصطفى نصر', dept: 2, status: 'active' },
+      { name: 'عمرو فتحي الشناوي', dept: 1, status: 'archived' },
+      { name: 'رانيا سامي خليل', dept: 2, status: 'active' },
+      { name: 'محمد حسين عطية', dept: 2, status: 'active' },
+      { name: 'مصطفى علاء فهمي', dept: 2, status: 'active' }
+    ];
+    var SUFFIX = { active: '', suspended: ' (موقوف)', archived: ' (مؤرشف)' };
+    function ini(n) { var p = String(n || '').trim().split(/\s+/); return (p[0] || '').charAt(0) + (p[1] || '').charAt(0); }
+    function count(n) { if (n === 0) return 'لا يوجد موظفون بعد'; if (n === 1) return 'موظف واحد'; if (n <= 10) return n + ' موظفين'; return n + ' موظفًا'; }
+    function parentName(p) { return p === 'root' ? 'جمعية الأمل الخيرية' : (st.depts[parseInt(p, 10)] || {}).name; }
+    function openEdit(i) {
+      var dp = st.depts[i];
+      self.setState({ drawer: true, mode: 'edit', editIdx: i, f: { name: dp.name, parent: dp.parent, mgr: dp.mgr } });
+    }
+    var cards = st.depts.map(function (dp, i) {
+      var members = EMPS.filter(function (e) { return e.dept === i; });
+      return {
+        name: dp.name, parentTxt: 'تابع لـ ' + parentName(dp.parent),
+        mgr: dp.mgr, mgrIni: ini(dp.mgr), hasMgr: !!dp.mgr, noMgr: !dp.mgr,
+        av: members.slice(0, 5).map(function (e, j) { return { name: e.name, ini: ini(e.name), ml: j === 0 ? '0' : '-8px' }; }),
+        countTxt: count(members.length),
+        names: members.length ? members.map(function (e) { return e.name + SUFFIX[e.status]; }).join('، ') : 'أضف موظفين للقسم من ملف كل موظف.',
+        editAria: 'تعديل ' + dp.name,
+        edit: function () { openEdit(i); }
+      };
+    });
+    var parentOpts = [{ v: 'root', t: 'جمعية الأمل الخيرية (الجذر)' }].concat(st.depts.map(function (dp, i) { return { v: String(i), t: dp.name }; }).filter(function (o, i) { return i !== st.editIdx; }));
+    var mgrOpts = EMPS.filter(function (e) { return e.status === 'active'; }).map(function (e) { return { v: e.name, t: e.name }; });
+    function fh(k) { return function (ev) { var o = Object.assign({}, st.f); o[k] = ev.target.value; self.setState({ f: o }); }; }
+    var nameOk = String(st.f.name || '').trim().length > 0;
+    var isEdit = st.mode === 'edit';
+    return {
+      cards: cards, deptCount: st.depts.length,
+      drawer: st.drawer, f: st.f, parentOpts: parentOpts, mgrOpts: mgrOpts,
+      drTitle: isEdit ? 'تعديل القسم' : 'قسم جديد', saveLabel: isEdit ? 'حفظ التغييرات' : 'إنشاء القسم',
+      canSave: nameOk, cantSave: !nameOk,
+      onName: fh('name'), onParent: fh('parent'), onMgr: fh('mgr'),
+      openNew: function () { self.setState({ drawer: true, mode: 'new', editIdx: -1, f: { name: '', parent: 'root', mgr: '' } }); },
+      closeDrawer: function () { self.setState({ drawer: false }); },
+      save: function () {
+        if (!nameOk) return;
+        var n = { name: st.f.name.trim(), parent: st.f.parent, mgr: st.f.mgr };
+        var depts = st.depts.slice();
+        var msg;
+        if (isEdit) {
+          var before = depts[st.editIdx];
+          depts[st.editIdx] = n;
+          msg = (!before.mgr && n.mgr) ? 'مدير ' + n.name + ' الآن: ' + n.mgr : 'تم حفظ التغييرات على ' + n.name;
+        } else {
+          depts.push(n);
+          msg = 'تم إنشاء القسم: ' + n.name;
+        }
+        self.setState({ depts: depts, drawer: false });
+        self.say(msg);
+      },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

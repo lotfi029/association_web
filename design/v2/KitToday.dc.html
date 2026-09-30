@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المطبخ اليوم — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="ktoday" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="kitchen" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">المطبخ اليوم</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">مطبخ المقر الرئيسي · الخميس 24 سبتمبر 2026</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<a href="KitProduction.dc.html" style-hover="background: #0B626B; border-color: #0B626B; color: #FFFFFF" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; white-space: nowrap">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>خطة إنتاج جديدة</a>
+</div>
+</div>
+
+<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #A5F3FC; background: #ECFEFF; border-radius: 10px; font-size: 14px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg>
+<span style="flex: 1; min-width: 0; color: #1C2422">الموسم النشط: <b style="font-weight: 700">موسم المولد النبوي 1448</b> · 1 سبتمبر – 15 أكتوبر</span>
+<a href="KitSetup.dc.html" style="font-size: 13px; font-weight: 500; color: #0E7490; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap" style-hover="text-decoration: underline">المواسم<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 24px; align-items: start">
+
+<section aria-labelledby="now-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 24px 24px 16px">
+<h2 id="now-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">ما يلزم الآن</h2>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #E6F4F3; color: #0B626B">{{todoCount}}</span>
+</div>
+<sc-for list="{{todo}}" as="t" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<div style="width: 40px; height: 40px; border-radius: 10px; background: {{t.ibg}}; border: 1px solid {{t.ibd}}; color: {{t.ifg}}; display: grid; place-items: center; flex: none; box-sizing: border-box">
+<sc-if value="{{t.isTruck}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path><path d="M15 18H9"></path><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"></path><circle cx="17" cy="18" r="2"></circle><circle cx="7" cy="18" r="2"></circle></svg></sc-if>
+<sc-if value="{{t.isFlame}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg></sc-if>
+<sc-if value="{{t.isTrash}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg></sc-if>
+<sc-if value="{{t.isSend}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg></sc-if>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<b style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</b>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; flex: none; border: 1px solid {{t.p.bd}}; background: {{t.p.bg}}; color: {{t.p.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{t.p.t}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: #5E6966; white-space: nowrap">
+<span style="overflow: hidden; text-overflow: ellipsis">{{t.meta}}</span><span aria-hidden="true">·</span><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{t.code}}</span>
+</div>
+</div>
+<a href="{{t.href}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: {{t.cfg}}; border-radius: 10px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; box-sizing: border-box">{{t.cta}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+</div>
+</sc-for>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 24px">
+
+<section aria-labelledby="ready-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 24px 24px 16px">
+<h2 id="ready-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">الوجبات الجاهزة الآن</h2>
+<b style="font-family: 'Inter', system-ui, sans-serif; font-size: 16px; font-weight: 700">{{readyTotal}} <span style="font-family: 'Tajawal', system-ui, sans-serif; font-size: 13px; font-weight: 500; color: #5E6966">حصة</span></b>
+</div>
+<sc-for list="{{batches}}" as="b" hint-placeholder-count="2">
+<a href="KitMeals.dc.html" style-hover="background: #F3F9F8" style="display: flex; flex-direction: column; gap: 8px; padding: 14px 24px; border-top: 1px solid #E7E3DA; color: #1C2422">
+<div style="display: flex; align-items: baseline; gap: 8px">
+<b style="flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap">{{b.meal}}</b>
+<span style="font-size: 13px; color: #5E6966; white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 700; color: #1C2422">{{b.rem}}</b> / <span style="font-family: 'Inter', system-ui, sans-serif">{{b.made}}</span> حصة</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="flex: 1; height: 6px; border-radius: 999px; background: #F0EDE6; overflow: hidden"><div style="height: 100%; border-radius: 999px; width: {{b.pct}}; background: {{b.barc}}"></div></div>
+<span style="font-size: 12px; font-weight: 500; color: {{b.tfg}}; white-space: nowrap">حتى <span style="font-family: 'Inter', system-ui, sans-serif">{{b.until}}</span></span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5E6966; white-space: nowrap">
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966">{{b.code}}</span><span aria-hidden="true">·</span><span style="color: {{b.tfg}}">{{b.left}}</span>
+</div>
+</a>
+</sc-for>
+</section>
+
+<section aria-labelledby="staff-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 24px 24px 12px">
+<h2 id="staff-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">الطاقم اليوم</h2>
+<a href="KitSetup.dc.html" style="font-size: 13px; font-weight: 500" style-hover="text-decoration: underline">الطاقم</a>
+</div>
+<sc-for list="{{staff}}" as="s" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid #E7E3DA">
+<div style="width: 36px; height: 36px; border-radius: 999px; background: #E6F4F3; border: 1px solid #C9E4E1; color: #0B626B; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; box-sizing: border-box">{{s.ini}}</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.name}}</span>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{s.role}}</span>
+</div>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; flex: none; border: 1px solid {{s.p.bd}}; background: {{s.p.bg}}; color: {{s.p.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{s.p.t}}</span>
+</div>
+</sc-for>
+</section>
+
+</div>
+</div>
+
+<section aria-labelledby="flow-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 24px 24px 16px">
+<h2 id="flow-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">مسار الإنتاج</h2>
+<a href="KitProduction.dc.html" style="font-size: 13px; font-weight: 500" style-hover="text-decoration: underline">كل أوامر الإنتاج</a>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding: 0 24px 24px">
+
+<div style="background: #F7F5F0; border: 1px solid #E7E3DA; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 2px 4px 4px">
+<span style="width: 8px; height: 8px; border-radius: 999px; background: #D97706; flex: none"></span>
+<b style="flex: 1; font-size: 13px; font-weight: 700">بانتظار المواد</b>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E7E3DA; color: #45514E">{{c1n}}</span>
+</div>
+<sc-for list="{{c1}}" as="o" hint-placeholder-count="2">
+<a href="{{o.href}}" style-hover="border-color: #B5DEDA" style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E7E3DA; border-radius: 10px; padding: 10px 12px; color: #1C2422">
+<div style="display: flex; align-items: baseline; gap: 8px"><b style="flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.meal}}</b><span style="font-size: 13px; color: #45514E; white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">{{o.q}}</b> حصة</span></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5E6966; white-space: nowrap; overflow: hidden"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966">{{o.code}}</span><span aria-hidden="true">·</span><span style="overflow: hidden; text-overflow: ellipsis">{{o.sub}}</span></div>
+</a>
+</sc-for>
+</div>
+
+<div style="background: #F7F5F0; border: 1px solid #E7E3DA; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 2px 4px 4px">
+<span style="width: 8px; height: 8px; border-radius: 999px; background: #0E7490; flex: none"></span>
+<b style="flex: 1; font-size: 13px; font-weight: 700">جاهز للإنتاج</b>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E7E3DA; color: #45514E">{{c2n}}</span>
+</div>
+<sc-for list="{{c2}}" as="o" hint-placeholder-count="1">
+<a href="{{o.href}}" style-hover="border-color: #B5DEDA" style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E7E3DA; border-radius: 10px; padding: 10px 12px; color: #1C2422">
+<div style="display: flex; align-items: baseline; gap: 8px"><b style="flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.meal}}</b><span style="font-size: 13px; color: #45514E; white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">{{o.q}}</b> حصة</span></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5E6966; white-space: nowrap; overflow: hidden"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966">{{o.code}}</span><span aria-hidden="true">·</span><span style="overflow: hidden; text-overflow: ellipsis">{{o.sub}}</span></div>
+</a>
+</sc-for>
+</div>
+
+<div style="background: #F7F5F0; border: 1px solid #E7E3DA; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 2px 4px 4px">
+<span style="width: 8px; height: 8px; border-radius: 999px; background: #15803D; flex: none"></span>
+<b style="flex: 1; font-size: 13px; font-weight: 700">أُنتج اليوم</b>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E7E3DA; color: #45514E">{{c3n}}</span>
+</div>
+<sc-for list="{{c3}}" as="o" hint-placeholder-count="2">
+<a href="{{o.href}}" style-hover="border-color: #B5DEDA" style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E7E3DA; border-radius: 10px; padding: 10px 12px; color: #1C2422">
+<div style="display: flex; align-items: baseline; gap: 8px"><b style="flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.meal}}</b><span style="font-size: 13px; color: #45514E; white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">{{o.q}}</b> حصة</span></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5E6966; white-space: nowrap; overflow: hidden"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966">{{o.code}}</span><span aria-hidden="true">·</span><span style="overflow: hidden; text-overflow: ellipsis">{{o.sub}}</span></div>
+</a>
+</sc-for>
+</div>
+
+<div style="background: #F7F5F0; border: 1px solid #E7E3DA; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 2px 4px 4px">
+<span style="width: 8px; height: 8px; border-radius: 999px; background: #0E7C86; flex: none"></span>
+<b style="flex: 1; font-size: 13px; font-weight: 700">صُرف اليوم</b>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E7E3DA; color: #45514E">{{c4n}}</span>
+</div>
+<sc-for list="{{c4}}" as="o" hint-placeholder-count="1">
+<a href="{{o.href}}" style-hover="border-color: #B5DEDA" style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E7E3DA; border-radius: 10px; padding: 10px 12px; color: #1C2422">
+<div style="display: flex; align-items: baseline; gap: 8px"><b style="flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.meal}}</b><span style="font-size: 13px; color: #45514E; white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">{{o.q}}</b> حصة</span></div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #5E6966; white-space: nowrap; overflow: hidden"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #5E6966">{{o.code}}</span><span aria-hidden="true">·</span><span style="overflow: hidden; text-overflow: ellipsis">{{o.sub}}</span></div>
+</a>
+</sc-for>
+</div>
+
+</div>
+</section>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var TONE = {
+      accent: { bg: '#E6F4F3', fg: '#0B626B', bd: '#B5DEDA' },
+      warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      danger: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' },
+      info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' },
+      neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    function pill(tone, t) { var x = TONE[tone]; return { t: t, bg: x.bg, fg: x.fg, bd: x.bd }; }
+    function hm(m) { var h = Math.floor(m / 60), mm = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+    function leftTxt(min) {
+      var h = Math.floor(min / 60), m = min % 60, hs = '';
+      if (h === 1) hs = 'ساعة'; else if (h === 2) hs = 'ساعتان'; else if (h > 2) hs = h + ' ساعات';
+      var ms = m ? (m + ((m >= 3 && m <= 10) ? ' دقائق' : ' دقيقة')) : '';
+      return 'متبقٍ ' + (hs && ms ? hs + ' و' + ms : (hs || ms));
+    }
+
+    var TODO = [
+      { ic: 'truck', title: 'مواد وصلت من المخزن الرئيسي', tone: 'warning', tag: 'بانتظار الاستلام', meta: 'مكرونة 400 جم 30 كيس، بصل 10 كجم', code: 'KDL_000022', href: 'KitMaterials.dc.html', cta: 'استلام' },
+      { ic: 'flame', title: 'كشري — 120 حصة', tone: 'info', tag: 'جاهز للإنتاج', meta: 'أمر يدوي · كل المكوّنات في المطبخ', code: 'KPO_000033', href: 'KitProduction.dc.html', cta: 'إنتاج' },
+      { ic: 'trash', title: 'شوربة عدس — 14 حصة منتهية', tone: 'danger', tag: 'منتهية', meta: 'انتهت أمس 20:00 · لم يُسجَّل هدرها', code: 'KPO_000031', href: 'KitMeals.dc.html', cta: 'تسجيل الهدر', danger: true },
+      { ic: 'send', title: 'صرف 15 حصة لـ 3 مستفيدين', tone: 'neutral', tag: 'مسودة', meta: 'كشري 9، أرز بالدجاج 6', code: 'KMD_000045', href: 'KitMeals.dc.html', cta: 'إكمال الصرف' }
+    ];
+    var todo = TODO.map(function (t) {
+      var x = TONE[t.danger ? 'danger' : 'neutral'];
+      return Object.assign({}, t, {
+        isTruck: t.ic === 'truck', isFlame: t.ic === 'flame', isTrash: t.ic === 'trash', isSend: t.ic === 'send',
+        p: pill(t.tone, t.tag),
+        ibg: t.danger ? x.bg : '#F7F5F0', ibd: t.danger ? x.bd : '#E7E3DA', ifg: t.danger ? x.fg : '#45514E',
+        cfg: t.danger ? '#B91C1C' : '#1C2422'
+      });
+    });
+
+    var NOW = 13 * 60 + 20;
+    var MB = [
+      { meal: 'أرز بالدجاج', code: 'KPO_000032', at: 11 * 60 + 30, use: 15 * 60 + 30, made: 80, rem: 80 },
+      { meal: 'كشري', code: 'KPO_000030', at: 9 * 60 + 40, use: 15 * 60 + 40, made: 150, rem: 79 }
+    ];
+    var readyTotal = 0;
+    var batches = MB.slice().sort(function (a, b) { return a.use - b.use; }).map(function (b) {
+      var left = b.use - NOW, span = b.use - b.at, soon = left < 120;
+      readyTotal += b.rem;
+      return {
+        meal: b.meal, code: b.code, rem: b.rem, made: b.made, until: hm(b.use), left: leftTxt(left),
+        pct: Math.max(0, Math.round(left / span * 100)) + '%',
+        barc: soon ? '#D97706' : '#0E7C86', tfg: soon ? '#B45309' : '#5E6966'
+      };
+    });
+
+    var staff = [
+      { ini: 'نط', name: 'نورهان طارق زكي', role: 'طاهٍ', p: pill('warning', 'إذن 14:00–16:00') },
+      { ini: 'أم', name: 'أحمد محمود عبد الرحمن', role: 'مدير المطبخ', p: pill('success', 'حاضر') }
+    ];
+
+    var c1 = [
+      { meal: 'كشري', q: 120, code: 'KPO_000035', sub: 'طلب KMR_000014 لدى المخزن', href: 'KitPlan.dc.html' },
+      { meal: 'شوربة عدس', q: 180, code: 'KPO_000034', sub: 'طلب KMR_000014 لدى المخزن', href: 'KitPlan.dc.html' }
+    ];
+    var c2 = [
+      { meal: 'كشري', q: 120, code: 'KPO_000033', sub: 'أمر يدوي', href: 'KitProduction.dc.html' }
+    ];
+    var c3 = [
+      { meal: 'أرز بالدجاج', q: 80, code: 'KPO_000032', sub: 'أُنتج 11:30', href: 'KitMeals.dc.html' },
+      { meal: 'كشري', q: 150, code: 'KPO_000030', sub: 'أُنتج 09:40', href: 'KitMeals.dc.html' }
+    ];
+    var c4 = [
+      { meal: 'كشري', q: 60, code: 'KMD_000044', sub: 'مائدة غداء دار الرعاية بالحي العاشر', href: 'KitMeals.dc.html' }
+    ];
+
+    return {
+      todo: todo, todoCount: todo.length,
+      batches: batches, readyTotal: readyTotal,
+      staff: staff,
+      c1: c1, c1n: c1.length, c2: c2, c2n: c2.length, c3: c3, c3n: c3.length, c4: c4, c4n: c4.length
+    };
+  }
+}
+</script>
+</body>
+</html>

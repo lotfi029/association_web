@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>طلبات المطابخ — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="kreqs" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="warehouse" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">طلبات المطابخ</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">ما طلبته المطابخ من المخزن ولم يُصرف بالكامل.</p>
+</div>
+</div>
+
+<div role="tablist" aria-label="أقسام طلبات المطابخ" style="display: flex; gap: 24px; border-bottom: 1px solid #E7E3DA; margin-top: -8px; flex: none">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{tb.on}}" onClick="{{tb.pick}}" style="height: 48px; padding: 0; border: 0; background: transparent; border-bottom: 3px solid {{tb.bd}}; margin-bottom: -1px; font-family: inherit; font-size: 14px; font-weight: 500; color: {{tb.fg}}; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">{{tb.t}}<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: {{tb.nbg}}; color: {{tb.nfg}}">{{tb.n}}</span></button>
+</sc-for>
+</div>
+
+<sc-if value="{{isOpen}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="3">
+<section aria-labelledby="{{c.hid}}" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 16px; padding: 20px 24px 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 id="{{c.hid}}" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52; white-space: nowrap">{{c.k}}</h2>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{c.st.bd}}; background: {{c.st.bg}}; color: {{c.st.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{c.st.t}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5E6966; white-space: nowrap">
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{c.id}}</span>
+<span aria-hidden="true">·</span>
+<span style="color: {{c.dueFg}}; font-weight: {{c.dueFw}}">{{c.due}}</span>
+<sc-if value="{{c.plan}}" hint-placeholder-val="{{ true }}">
+<span aria-hidden="true">·</span>
+<a href="KitPlan.dc.html" style="font-size: 13px; font-weight: 500" style-hover="text-decoration: underline">لخطة الإنتاج <span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px">{{c.planId}}</span></a>
+</sc-if>
+</div>
+</div>
+<sc-if value="{{c.act}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{c.reject}}" style-hover="background: #FEF2F2; border-color: #FECACA" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #B91C1C; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">رفض</button>
+<button type="button" onClick="{{c.issue}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 32px; padding: 0 14px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">إصدار إذن صرف</button>
+</div>
+</sc-if>
+<sc-if value="{{c.done}}" hint-placeholder-val="{{ false }}">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #15803D; white-space: nowrap; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{c.doneText}}</span>
+</sc-if>
+</div>
+<div style="display: grid; grid-template-columns: 220px minmax(0, 1fr) 170px; gap: 24px; padding: 8px 24px; border-top: 1px solid #E7E3DA; background: #F7F5F0; font-size: 12px; font-weight: 700; color: #5E6966">
+<span>البند</span><span>نسبة الصرف</span><span style="text-align: end">صُرف من المطلوب</span>
+</div>
+<sc-for list="{{c.lines}}" as="l" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 220px minmax(0, 1fr) 170px; align-items: center; gap: 24px; min-height: 52px; padding: 0 24px; border-top: 1px solid #E7E3DA">
+<span style="font-size: 14px; font-weight: 500; white-space: nowrap">{{l.n}}</span>
+<div role="progressbar" aria-label="{{l.aria}}" aria-valuemin="0" aria-valuemax="{{l.rq}}" aria-valuenow="{{l.iq}}" style="height: 6px; border-radius: 999px; background: #F0EDE6; overflow: hidden"><div style="height: 100%; border-radius: 999px; width: {{l.pct}}; background: {{l.barc}}"></div></div>
+<span style="text-align: end; font-size: 13px; color: #5E6966; white-space: nowrap"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 700; color: #1C2422">{{l.iq}}</b> من <span style="font-family: 'Inter', system-ui, sans-serif">{{l.rq}}</span> {{l.u}}</span>
+</div>
+</sc-for>
+</section>
+</sc-for>
+<sc-if value="{{noOpen}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 48px 24px; border: 1px solid #E7E3DA; border-radius: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<div style="width: 44px; height: 44px; border-radius: 999px; background: #F0FDF4; color: #15803D; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></div>
+<b style="font-size: 15px; font-weight: 700">لا توجد طلبات مفتوحة</b>
+<span style="font-size: 13px; color: #5E6966">كل طلبات المطابخ صُرفت أو رُفضت.</span>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isIssues}}" hint-placeholder-val="{{ false }}">
+<section aria-label="أذون الصرف" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الرقم</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المطبخ</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">المخزن</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الطلب</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">البنود</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">أصدره</th>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{issues}}" as="r" hint-placeholder-count="4">
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column">
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 13px; font-weight: 700; color: #1C2422; white-space: nowrap; text-align: right">{{r.id}}</span>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.d}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; font-weight: 500; white-space: nowrap">{{r.k}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.w}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; white-space: nowrap">
+<sc-if value="{{r.hasReq}}" hint-placeholder-val="{{ true }}"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{r.req}}</span></sc-if>
+<sc-if value="{{r.noReq}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #5E6966">بدون طلب</span></sc-if>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 14px; white-space: nowrap">{{r.nTxt}}</span>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.items}}</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{r.by}}</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{r.st.bd}}; background: {{r.st.bg}}; color: {{r.st.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{r.st.t}}</span>
+<sc-if value="{{r.note}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #5E6966; white-space: nowrap">{{r.note}}</span></sc-if>
+</div>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+</sc-if>
+
+<sc-if value="{{isReturns}}" hint-placeholder-val="{{ false }}">
+<section aria-label="مرتجعات للاستلام" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<table style="width: 100%; border-collapse: collapse">
+<thead>
+<tr>
+<th style="text-align: start; height: 42px; padding: 0 24px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الرقم</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">من المطبخ</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">إلى المخزن</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">مرتجع المطبخ</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">البنود</th>
+<th style="text-align: start; height: 42px; padding: 0 16px; font-size: 12px; font-weight: 700; color: #0B626B; background: #F1F7F6; border-bottom: 1px solid #DCEBE9; white-space: nowrap">الحالة</th>
+<th style="height: 40px; padding: 0 24px; border-bottom: 1px solid #E7E3DA"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">إجراء</span></th>
+</tr>
+</thead>
+<tbody>
+<tr style-hover="background: #F3F9F8">
+<td style="height: 60px; padding: 0 24px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; flex-direction: column">
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 13px; font-weight: 700; white-space: nowrap; text-align: right">KRR_000003</span>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap">24 سبتمبر 2026</span>
+</div>
+</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; font-weight: 500; white-space: nowrap">مطبخ المقر الرئيسي</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">المخزن الرئيسي</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">KRT_000003</span></td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA; font-size: 14px; white-space: nowrap">{{krrItems}}</td>
+<td style="padding: 0 16px; border-bottom: 1px solid #E7E3DA">
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid {{krrSt.bd}}; background: {{krrSt.bg}}; color: {{krrSt.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{krrSt.t}}</span>
+</td>
+<td style="padding: 0 24px; border-bottom: 1px solid #E7E3DA; text-align: end">
+<sc-if value="{{krrPending}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{openRecv}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">استلام</button>
+</sc-if>
+</td>
+</tr>
+</tbody>
+</table>
+</section>
+</sc-if>
+</main>
+</div>
+
+<sc-if value="{{drawer}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDrawer}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<h2 id="dr-h" style="margin: 0; font-size: 18px; font-weight: 700">إصدار إذن صرف</h2>
+<span style="font-size: 13px; color: #5E6966">{{dr.k}} · <span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px">{{dr.id}}</span></span>
+</div>
+<button type="button" onClick="{{closeDrawer}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="f-wh" style="font-size: 13px; font-weight: 500">المخزن المصدر</label>
+<select id="f-wh" value="{{wh}}" onChange="{{onWh}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="w1">المخزن الرئيسي</option>
+<option value="w2">مخزن التبريد</option>
+<option value="w3">مخزن فرع شبرا</option>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; border: 1px solid #E7E3DA; border-radius: 16px; overflow: hidden">
+<div style="padding: 10px 16px; background: #F7F5F0; font-size: 12px; font-weight: 700; color: #5E6966; border-bottom: 1px solid #E7E3DA">الكمية المصروفة لكل بند</div>
+<sc-for list="{{dr.lines}}" as="l" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-bottom: 1px solid #E7E3DA">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<label for="{{l.fid}}" style="font-size: 14px; font-weight: 700">{{l.n}}</label>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap">المتبقي {{l.rem}} {{l.u}} · المتاح في المخزن {{l.avail}} {{l.u}}</span>
+<span style="font-size: 12px; color: {{l.hintFg}}; white-space: nowrap">{{l.hint}}</span>
+</div>
+<input id="{{l.fid}}" type="number" min="0" value="{{l.val}}" onChange="{{l.onQ}}" style="width: 96px; height: 38px; box-sizing: border-box; border: 1px solid {{l.bd}}; border-radius: 10px; padding: 0 10px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: center; color: #1C2422">
+<span style="width: 36px; font-size: 13px; color: #5E6966">{{l.u}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #A5F3FC; background: #ECFEFF; border-radius: 10px; font-size: 14px; color: #1C2422">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E7490" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+<span>تُصرف الدفعات الأقرب انتهاءً أولًا تلقائيًا.</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5E6966">بعد التأكيد يُخصم الرصيد من المخزن ويصل إشعار إلى المطبخ لاستلام المواد.</p>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDrawer}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{confirmIssue}}" aria-disabled="{{issueDis}}" style-hover="filter: brightness(0.9)" style="height: 38px; padding: 0 16px; border: 1px solid {{issueBg}}; background: {{issueBg}}; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: {{issueCur}}">تأكيد الصرف</button>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{rejOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{closeRej}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="rj-h" style="position: relative; width: 480px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="rj-h" style="margin: 0; font-size: 18px; font-weight: 700">رفض طلب {{rej.k}}</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">لن يُصرف أي بند متبقٍ، ويصل السبب إلى المطبخ.</p>
+</div>
+<div style="padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 6px">
+<label for="rj-r" style="font-size: 13px; font-weight: 500">سبب الرفض</label>
+<textarea id="rj-r" rows="3" value="{{reason}}" onChange="{{onReason}}" placeholder="مثال: الصنف غير متوفر حاليًا" style="box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: #1C2422; resize: vertical"></textarea>
+<span style="font-size: 12px; color: #5E6966">السبب مطلوب.</span>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{closeRej}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">تراجع</button>
+<button type="button" onClick="{{confirmRej}}" aria-disabled="{{rejDis}}" style-hover="filter: brightness(0.9)" style="height: 38px; padding: 0 16px; border: 1px solid {{rejBg}}; background: {{rejBg}}; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: {{rejCur}}">رفض الطلب</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{rvOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center">
+<div onClick="{{closeRecv}}" style="position: absolute; inset: 0; background: rgba(17, 24, 39, 0.4)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="rv-h" style="position: relative; width: 480px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="padding: 20px 24px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 id="rv-h" style="margin: 0; font-size: 18px; font-weight: 700">استلام مرتجع من مطبخ المقر الرئيسي</h2>
+<p style="margin: 0; font-size: 14px; color: #5E6966">ستُضاف الكمية المستلمة إلى رصيد المخزن الرئيسي.</p>
+</div>
+<div style="padding: 8px 24px 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 16px; padding: 12px 16px; border: 1px solid #E7E3DA; border-radius: 10px">
+<div style="flex: 1; display: flex; flex-direction: column">
+<label for="rv-q" style="font-size: 14px; font-weight: 700">ملح</label>
+<span style="font-size: 12px; color: #5E6966">المتوقع <b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: #1C2422">2</b> كجم · بدون دفعة</span>
+</div>
+<input id="rv-q" type="number" min="0" step="0.5" value="{{rq}}" onChange="{{onRq}}" style="width: 96px; height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 10px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; text-align: center; color: #1C2422">
+<span style="font-size: 13px; color: #5E6966">كجم</span>
+</div>
+<sc-if value="{{rvShort}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="rv-r" style="font-size: 13px; font-weight: 500">سبب النقص</label>
+<textarea id="rv-r" rows="2" value="{{rreason}}" onChange="{{onRreason}}" placeholder="مثال: كيس ممزق أثناء النقل" style="box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 10px 12px; font-family: inherit; font-size: 14px; color: #1C2422; resize: vertical"></textarea>
+<span style="font-size: 12px; color: #B45309">الفرق {{rvDiff}} كجم يُسجَّل فاقدًا. السبب مطلوب.</span>
+</div>
+</sc-if>
+<sc-if value="{{rvOver}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; color: #B91C1C">لا يمكن استلام أكثر من الكمية المرتجعة.</span>
+</sc-if>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{closeRecv}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<button type="button" onClick="{{confirmRecv}}" aria-disabled="{{rvDis}}" style-hover="filter: brightness(0.9)" style="height: 38px; padding: 0 16px; border: 1px solid {{rvBg}}; background: {{rvBg}}; color: #FFFFFF; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: {{rvCur}}">تأكيد الاستلام</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({ tab: 'open', reqs: null, issues: null, used: {}, seq: 20, dr: '', wh: 'w1', qty: {}, rj: '', reason: '', rv: false, rq: '2', rreason: '', krr: 'Pending', krrQ: 2 }, this.state || {});
+    var TONE = {
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' },
+      warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    var ST = { Submitted: ['warning', 'مُرسل للمخزن'], PartiallyIssued: ['info', 'صُرف جزئيًا'], Issued: ['success', 'صُرف بالكامل'], Confirmed: ['success', 'مؤكد'], Cancelled: ['neutral', 'ملغي'], Pending: ['warning', 'بانتظار الاستلام'], Received: ['success', 'مستلم'] };
+    function pill(s) { var x = ST[s]; return Object.assign({ t: x[1] }, TONE[x[0]]); }
+    var P = { p1: ['أرز مصري', 'كجم'], p2: ['عدس أصفر', 'كجم'], p3: ['مكرونة 400 جم', 'كيس'], p5: ['صلصة طماطم', 'علبة'], p6: ['بصل', 'كجم'] };
+    var WH = { w1: 'المخزن الرئيسي', w2: 'مخزن التبريد', w3: 'مخزن فرع شبرا' };
+    /* stock lots per product and warehouse, nearest expiry first */
+    var LOTS = [
+      ['p1', 'w1', 'L-0801', 35], ['p1', 'w1', 'L-0923', 420], ['p1', 'w1', 'بدون دفعة', 25], ['p1', 'w3', 'L-0923', 60],
+      ['p2', 'w1', 'ADS-114', 40], ['p3', 'w1', 'MK-77', 230], ['p5', 'w1', 'TS-09', 140], ['p6', 'w1', 'بدون دفعة', 50]
+    ];
+    function lotsOf(p, w) { return LOTS.filter(function (x) { return x[0] === p && x[1] === w; }); }
+    function avail(p, w) { var s = lotsOf(p, w).reduce(function (a, x) { return a + x[3]; }, 0); return s - (st.used[p + w] || 0); }
+    function fefo(p, w, q) {
+      var skip = st.used[p + w] || 0, need = q, out = [];
+      lotsOf(p, w).forEach(function (x) {
+        var left = x[3];
+        if (skip > 0) { var s = Math.min(skip, left); skip -= s; left -= s; }
+        if (need > 0 && left > 0) { var t = Math.min(need, left); need -= t; out.push(x[2] + ' · ' + t); }
+      });
+      return out.join('، ');
+    }
+    var SEED = [
+      { id: 'KMR_000014', k: 'مطبخ المقر الرئيسي', due: 'مطلوب قبل 25 سبتمبر (غدًا)', late: false, plan: 'KPL_000006', st: 'Submitted', lines: [{ id: 'l3', p: 'p1', rq: 40, iq: 0 }, { id: 'l4', p: 'p2', rq: 15, iq: 0 }, { id: 'l5', p: 'p5', rq: 20, iq: 0 }] },
+      { id: 'KMR_000013', k: 'مطبخ المقر الرئيسي', due: 'مطلوب قبل 23 سبتمبر · متأخر يومًا واحدًا', late: true, plan: '', st: 'PartiallyIssued', lines: [{ id: 'l6', p: 'p3', rq: 40, iq: 30 }, { id: 'l7', p: 'p6', rq: 10, iq: 10 }] },
+      { id: 'KMR_000012', k: 'مطبخ فرع شبرا', due: 'مطلوب قبل 25 سبتمبر (غدًا)', late: false, plan: '', st: 'Submitted', lines: [{ id: 'l8', p: 'p1', rq: 20, iq: 0 }, { id: 'l9', p: 'p3', rq: 15, iq: 0 }] }
+    ];
+    var ISS = [
+      { id: 'KIS_000019', d: '24 سبتمبر 2026', k: 'مطبخ المقر الرئيسي', w: 'المخزن الرئيسي', req: 'KMR_000013', n: 2, items: 'مكرونة 400 جم 30 كيس، بصل 10 كجم', by: 'خالد سمير الديب', st: 'Confirmed', note: '' },
+      { id: 'KIS_000018', d: '19 سبتمبر 2026', k: 'مطبخ المقر الرئيسي', w: 'المخزن الرئيسي', req: 'KMR_000011', n: 2, items: 'أرز مصري 60 كجم، دجاج مجمد 15 كجم', by: 'خالد سمير الديب', st: 'Confirmed', note: '' },
+      { id: 'KIS_000017', d: '17 سبتمبر 2026', k: 'مطبخ فرع شبرا', w: 'المخزن الرئيسي', req: '', n: 3, items: 'أرز مصري 18 كجم، مكرونة 400 جم 12 كيس، صلصة طماطم 8 علب', by: 'خالد سمير الديب', st: 'Confirmed', note: '' },
+      { id: 'KIS_000016', d: '16 سبتمبر 2026', k: 'مطبخ فرع شبرا', w: 'المخزن الرئيسي', req: '', n: 1, items: 'ملح 2 كجم', by: 'خالد سمير الديب', st: 'Cancelled', note: 'أُنشئ على المطبخ الخطأ' }
+    ];
+    var reqs = st.reqs || SEED;
+    var issues = st.issues || ISS;
+    var isOpenSt = function (r) { return r.st === 'Submitted' || r.st === 'PartiallyIssued'; };
+    var openCount = reqs.filter(isOpenSt).length;
+    var krrPending = st.krr === 'Pending';
+    var tabs = [['open', 'طلبات مفتوحة', openCount], ['issues', 'أذون الصرف', issues.length], ['returns', 'مرتجعات للاستلام', krrPending ? 1 : 0]].map(function (x) {
+      var on = x[0] === st.tab;
+      return { t: x[1], n: x[2], on: on, fg: on ? '#0E7C86' : '#5E6966', bd: on ? '#0E7C86' : 'transparent', nbg: on ? '#E6F4F3' : '#F0EDE6', nfg: on ? '#0B626B' : '#45514E', pick: function () { self.setState({ tab: x[0] }); } };
+    });
+    function setReq(id, patch) { return reqs.map(function (r) { return r.id === id ? Object.assign({}, r, patch) : r; }); }
+    var cards = reqs.filter(function (r) { return r.st !== 'Rejected'; }).map(function (r) {
+      return {
+        id: r.id, hid: 'h-' + r.id, k: r.k, st: pill(r.st), due: r.due, dueFg: r.late ? '#B91C1C' : '#5E6966', dueFw: r.late ? '500' : '400',
+        plan: !!r.plan, planId: r.plan, act: isOpenSt(r), done: r.st === 'Issued', doneText: 'إذن الصرف ' + (r.kis || '') + ' · أُشعر المطبخ',
+        lines: r.lines.map(function (l) {
+          var pct = Math.min(100, Math.round(l.iq / l.rq * 100));
+          return { n: P[l.p][0], u: P[l.p][1], iq: l.iq, rq: l.rq, pct: pct + '%', barc: pct >= 100 ? '#15803D' : '#0E7C86', aria: P[l.p][0] + ': صُرف ' + l.iq + ' من ' + l.rq };
+        }),
+        reject: function () { self.setState({ rj: r.id, reason: '' }); },
+        issue: function () {
+          var q = {};
+          r.lines.forEach(function (l) { if (l.rq - l.iq > 0) q[l.id] = String(l.rq - l.iq); });
+          self.setState({ dr: r.id, wh: 'w1', qty: q });
+        }
+      };
+    });
+    /* issue drawer */
+    var dreq = reqs.filter(function (r) { return r.id === st.dr; })[0];
+    var dr = { k: '', id: '', lines: [] }, issueOk = false;
+    if (dreq) {
+      var anyQ = false, allOk = true;
+      dr = {
+        k: dreq.k, id: dreq.id,
+        lines: dreq.lines.filter(function (l) { return l.rq - l.iq > 0; }).map(function (l) {
+          var rem = l.rq - l.iq, av = Math.max(0, avail(l.p, st.wh));
+          var raw = st.qty[l.id] == null ? String(rem) : st.qty[l.id];
+          var q = parseFloat(raw), bad = false, hint = '', hintFg = '#5E6966';
+          if (raw === '' || isNaN(q) || q < 0) { q = 0; }
+          if (q > rem) { bad = true; hint = 'لا يمكن صرف أكثر من المتبقي.'; }
+          else if (q > av) { bad = true; hint = 'المتاح في هذا المخزن ' + av + ' ' + P[l.p][1] + ' فقط.'; }
+          else if (q > 0) { hint = 'من الدفعات: ' + fefo(l.p, st.wh, q); }
+          else { hint = 'لن يُصرف هذا البند الآن.'; }
+          if (bad) { allOk = false; hintFg = '#B91C1C'; }
+          if (q > 0) anyQ = true;
+          return {
+            fid: 'q-' + l.id, n: P[l.p][0], u: P[l.p][1], rem: rem, avail: av, val: raw, hint: hint, hintFg: hintFg, bd: bad ? '#DC2626' : '#D6D1C6',
+            onQ: function (e) { var nq = Object.assign({}, st.qty); nq[l.id] = e.target.value; self.setState({ qty: nq }); }
+          };
+        })
+      };
+      issueOk = anyQ && allOk;
+    }
+    function btn(ok, base, hov) { return { bg: ok ? base : '#9AA39F', hover: ok ? 'background: ' + hov + '; border-color: ' + hov : '', cur: ok ? 'pointer' : 'not-allowed', dis: !ok }; }
+    var ib = btn(issueOk, '#0E7C86', '#0B626B');
+    /* reject modal */
+    var rejReq = reqs.filter(function (r) { return r.id === st.rj; })[0];
+    var rejOk = st.reason.trim().length > 0;
+    var rb = btn(rejOk, '#DC2626', '#B91C1C');
+    /* receive modal */
+    var rqn = parseFloat(st.rq);
+    var rqValid = st.rq !== '' && !isNaN(rqn) && rqn >= 0;
+    var rvShort = rqValid && rqn < 2, rvOver = rqValid && rqn > 2;
+    var rvOk = rqValid && !rvOver && (!rvShort || st.rreason.trim().length > 0);
+    var vb = btn(rvOk, '#0E7C86', '#0B626B');
+    return {
+      tabs: tabs, isOpen: st.tab === 'open', isIssues: st.tab === 'issues', isReturns: st.tab === 'returns',
+      cards: cards, noOpen: cards.length === 0,
+      issues: issues.map(function (r) { return Object.assign({}, r, { st: pill(r.st), hasReq: !!r.req, noReq: !r.req, nTxt: r.n === 1 ? 'بند واحد' : (r.n === 2 ? 'بندان' : r.n + ' بنود') }); }),
+      krrItems: st.krr === 'Received' ? 'ملح ' + st.krrQ + ' من 2 كجم' : 'ملح 2 كجم', krrSt: pill(st.krr), krrPending: krrPending,
+      drawer: !!dreq, dr: dr, wh: st.wh,
+      onWh: function (e) { self.setState({ wh: e.target.value }); },
+      closeDrawer: function () { self.setState({ dr: '' }); },
+      issueDis: ib.dis, issueBg: ib.bg, issueHover: ib.hover, issueCur: ib.cur,
+      confirmIssue: function () {
+        if (!issueOk) return;
+        var no = 'KIS_' + ('000000' + st.seq).slice(-6);
+        var used = Object.assign({}, st.used), parts = [], n = 0;
+        var lines = dreq.lines.map(function (l) {
+          var raw = st.qty[l.id] == null ? String(l.rq - l.iq) : st.qty[l.id];
+          var q = parseFloat(raw) || 0;
+          if (q > 0 && l.rq - l.iq > 0) { used[l.p + st.wh] = (used[l.p + st.wh] || 0) + q; parts.push(P[l.p][0] + ' ' + q + ' ' + P[l.p][1]); n += 1; return Object.assign({}, l, { iq: l.iq + q }); }
+          return l;
+        });
+        var full = lines.every(function (l) { return l.iq >= l.rq; });
+        var next = reqs.map(function (r) { return r.id === dreq.id ? Object.assign({}, r, { lines: lines, st: full ? 'Issued' : 'PartiallyIssued', kis: no }) : r; });
+        var row = { id: no, d: '24 سبتمبر 2026', k: dreq.k, w: WH[st.wh], req: dreq.id, n: n, items: parts.join('، '), by: 'هالة مصطفى نصر', st: 'Confirmed', note: '' };
+        self.setState({ reqs: next, issues: [row].concat(issues), used: used, seq: st.seq + 1, dr: '' });
+        self.say('تم إصدار إذن الصرف ' + no + ' وإشعار المطبخ');
+      },
+      rejOpen: !!rejReq, rej: { k: rejReq ? rejReq.id : '' }, reason: st.reason,
+      onReason: function (e) { self.setState({ reason: e.target.value }); },
+      closeRej: function () { self.setState({ rj: '' }); },
+      rejDis: rb.dis, rejBg: rb.bg, rejHover: rb.hover, rejCur: rb.cur,
+      confirmRej: function () {
+        if (!rejOk) return;
+        self.setState({ reqs: setReq(st.rj, { st: 'Rejected', reason: st.reason }), rj: '', reason: '' });
+        self.say('تم رفض الطلب ' + st.rj + ' وإشعار المطبخ بالسبب');
+      },
+      rvOpen: st.rv, rq: st.rq, rreason: st.rreason, rvShort: rvShort, rvOver: rvOver, rvDiff: rvShort ? Math.round((2 - rqn) * 100) / 100 : 0,
+      openRecv: function () { self.setState({ rv: true, rq: '2', rreason: '' }); },
+      closeRecv: function () { self.setState({ rv: false }); },
+      onRq: function (e) { self.setState({ rq: e.target.value }); },
+      onRreason: function (e) { self.setState({ rreason: e.target.value }); },
+      rvDis: vb.dis, rvBg: vb.bg, rvHover: vb.hover, rvCur: vb.cur,
+      confirmRecv: function () {
+        if (!rvOk) return;
+        self.setState({ krr: 'Received', krrQ: rqn, rv: false });
+        self.say(rvShort ? 'تم استلام ' + rqn + ' كجم ملح — سُجّل فاقد ' + Math.round((2 - rqn) * 100) / 100 + ' كجم' : 'تم استلام 2 كجم ملح في المخزن الرئيسي');
+      },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

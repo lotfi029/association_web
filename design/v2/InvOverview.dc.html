@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المخزون — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="invov" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="warehouse" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">المخزون</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">كل المخازن · الخميس 24 سبتمبر 2026</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<a href="InvDocNew.dc.html" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; white-space: nowrap">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>إذن استلام جديد</a>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">قيمة المخزون</span>
+<div style="display: flex; align-items: baseline; gap: 6px"><b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2">39,525.00</b><span style="font-size: 13px; color: #5E6966">ج.م</span></div>
+<span style="font-size: 13px; color: #5E6966">الدفعات المقيّمة فقط</span>
+</div>
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">أصناف تحت الحد الأدنى</span>
+<b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2">3</b>
+<span style="font-size: 13px; color: #B45309; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>زيت طعام، عدس أصفر، بطانية صوف</span>
+</div>
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">دفعات تنتهي خلال 30 يومًا</span>
+<b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2">2</b>
+<span style="font-size: 13px; color: #B45309; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>أقربها صلصة طماطم بعد 11 يومًا</span>
+</div>
+<div style="border: 1px solid #ECE8DF; border-radius: 16px; padding: 20px 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; font-weight: 500; color: #5E6966">صرف للمستفيدين هذا الشهر</span>
+<b style="font-family: 'Inter', system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2">3</b>
+<span style="font-size: 13px; color: #5E6966">لـ 3 مستفيدين</span>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 24px; align-items: start">
+
+<div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
+
+<section aria-labelledby="att-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 24px 24px 16px">
+<div style="display: flex; align-items: center; gap: 12px">
+<h2 id="att-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">تحتاج انتباهك</h2>
+<span style="font-size: 13px; color: #5E6966">الأقرب انتهاءً أولًا</span>
+</div>
+<div role="group" aria-label="تصفية التنبيهات" style="display: flex; gap: 8px; flex-wrap: wrap">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="3">
+<button type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-family: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer">{{c.t}}<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; color: {{c.nc}}">{{c.n}}</span></button>
+</sc-for>
+</div>
+</div>
+<sc-for list="{{alerts}}" as="t" hint-placeholder-count="7">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-top: 1px solid #E7E3DA">
+<div style="width: 40px; height: 40px; border-radius: 10px; background: {{t.ibg}}; border: 1px solid {{t.ibd}}; color: {{t.ifg}}; display: grid; place-items: center; flex: none; box-sizing: border-box">
+<sc-if value="{{t.isExp}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg></sc-if>
+<sc-if value="{{t.isGone}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></svg></sc-if>
+<sc-if value="{{t.isLow}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg></sc-if>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<b style="font-size: 14px; font-weight: 700; white-space: nowrap">{{t.title}}</b>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; flex: none; border: 1px solid {{t.pbd}}; background: {{t.pbg}}; color: {{t.pfg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{t.tag}}</span>
+</div>
+<span style="font-size: 13px; color: #5E6966; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.meta}}</span>
+</div>
+<a href="{{t.href}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; box-sizing: border-box">{{t.cta}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="dr-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 24px 24px 16px">
+<h2 id="dr-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">مسودات بانتظار التأكيد</h2>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #F0EDE6; color: #45514E">6</span>
+<div style="flex: 1"></div>
+<a href="InvDocs.dc.html" style="font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px">كل المستندات<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+</div>
+<sc-for list="{{drafts}}" as="d" hint-placeholder-count="6">
+<div style-hover="background: #F3F9F8" style="display: flex; align-items: center; gap: 16px; padding: 12px 24px; border-top: 1px solid #E7E3DA">
+<span style="width: 116px; flex: none; display: flex"><span style="display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #E7E3DA; background: #F0EDE6; color: #36413E">{{d.type}}</span></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<a href="InvDoc.dc.html" style="font-size: 14px; font-weight: 700; color: #1C2422; white-space: nowrap; overflow: hidden; text-overflow: ellipsis" style-hover="color: #0E7C86; text-decoration: underline">{{d.party}}</a>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px">{{d.code}}</span> · {{d.meta}}</span>
+</div>
+<span style="font-size: 13px; color: #5E6966; white-space: nowrap; flex: none">{{d.date}}</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA39F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m15 18-6-6 6-6"></path></svg>
+</div>
+</sc-for>
+</section>
+
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
+
+<section aria-labelledby="kr-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: center; gap: 12px; padding: 24px 24px 16px">
+<h2 id="kr-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">طلبات المطابخ المفتوحة</h2>
+<span style="font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 0 7px; line-height: 20px; border-radius: 999px; background: #F0EDE6; color: #45514E">3</span>
+</div>
+<sc-for list="{{kreqs}}" as="k" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 14px 24px; border-top: 1px solid #E7E3DA">
+<div style="display: flex; align-items: center; gap: 8px">
+<a href="InvKitchenReqs.dc.html" style="font-size: 14px; font-weight: 700; color: #1C2422; white-space: nowrap" style-hover="color: #0E7C86; text-decoration: underline">{{k.kitchen}}</a>
+<span dir="ltr" style="font-family: 'Inter', system-ui, sans-serif; font-size: 12.5px; color: #5E6966; white-space: nowrap">{{k.code}}</span>
+<div style="flex: 1"></div>
+<span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; flex: none; border: 1px solid {{k.st.bd}}; background: {{k.st.bg}}; color: {{k.st.fg}}"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>{{k.st.t}}</span>
+</div>
+<span style="font-size: 13px; color: {{k.dueFg}}; white-space: nowrap">{{k.due}}</span>
+<span style="font-size: 12px; color: #5E6966; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.items}}</span>
+</div>
+</sc-for>
+<div style="padding: 12px 24px; border-top: 1px solid #E7E3DA">
+<a href="InvKitchenReqs.dc.html" style="font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px">كل الطلبات<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+</div>
+</section>
+
+<section aria-labelledby="new-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 id="new-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">إنشاء مستند</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a href="InvDocNew.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7C86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V3"></path><path d="m6 11 6 6 6-6"></path><path d="M19 21H5"></path></svg>استلام</a>
+<a href="InvDocNew.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7C86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 9-6-6-6 6"></path><path d="M12 3v14"></path><path d="M5 21h14"></path></svg>صرف لمستفيد</a>
+<a href="InvDocNew.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7C86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg>تحويل</a>
+<a href="InvDocNew.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7C86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg>تسوية</a>
+<a href="InvDocNew.dc.html" style-hover="background: #F0EDE6" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid #E7E3DA; border-radius: 10px; color: #1C2422; font-size: 13px; font-weight: 500; box-sizing: border-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7C86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg>مرتجع</a>
+</div>
+</section>
+
+</div>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var self = this;
+    var st = Object.assign({ f: 'all' }, this.state || {});
+    var TONE = {
+      accent: { bg: '#E6F4F3', fg: '#0B626B', bd: '#B5DEDA' },
+      warning: { bg: '#FFFBEB', fg: '#B45309', bd: '#FDE68A' },
+      danger: { bg: '#FEF2F2', fg: '#B91C1C', bd: '#FECACA' },
+      info: { bg: '#ECFEFF', fg: '#0E7490', bd: '#A5F3FC' },
+      success: { bg: '#F0FDF4', fg: '#15803D', bd: '#BBF7D0' },
+      neutral: { bg: '#F0EDE6', fg: '#45514E', bd: '#E7E3DA' }
+    };
+    var ALERTS = [
+      { k: 'exp', icon: 'exp', tone: 'warning', tag: 'تنتهي بعد 11 يومًا', title: 'صلصة طماطم', meta: 'دفعة TS-09 · 140 علبة في المخزن الرئيسي · تنتهي 5 أكتوبر 2026', cta: 'عرض الدفعة', href: 'InvStock.dc.html' },
+      { k: 'exp', icon: 'exp', tone: 'warning', tag: 'تنتهي بعد 21 يومًا', title: 'أرز مصري', meta: 'دفعة L-0801 · 35 كجم في المخزن الرئيسي · تنتهي 15 أكتوبر 2026', cta: 'عرض الدفعة', href: 'InvStock.dc.html' },
+      { k: 'exp', icon: 'gone', tone: 'danger', tag: 'منتهية', title: 'عدس أصفر', meta: 'دفعة ADS-098 · انتهت 20 سبتمبر 2026 · الرصيد 0 كجم', cta: 'عرض الدفعة', href: 'InvStock.dc.html' },
+      { k: 'low', icon: 'low', tone: 'warning', tag: 'تحت الحد الأدنى', title: 'زيت طعام', meta: 'المخزن الرئيسي · الرصيد 95 من 120 لتر', cta: 'إذن استلام', href: 'InvDocNew.dc.html' },
+      { k: 'low', icon: 'low', tone: 'warning', tag: 'تحت الحد الأدنى', title: 'عدس أصفر', meta: 'المخزن الرئيسي · الرصيد 40 من 50 كجم', cta: 'إذن استلام', href: 'InvDocNew.dc.html' },
+      { k: 'low', icon: 'low', tone: 'warning', tag: 'تحت الحد الأدنى', title: 'بطانية صوف', meta: 'مخزن فرع شبرا · الرصيد 22 من 30 قطعة', cta: 'إذن استلام', href: 'InvDocNew.dc.html' },
+      { k: 'low', icon: 'low', tone: 'warning', tag: 'تحت الحد الأدنى', title: 'زيت طعام', meta: 'مخزن مطبخ المقر الرئيسي · الرصيد 15 من 20 لتر', cta: 'عرض الرصيد', href: 'InvStock.dc.html' }
+    ];
+    var counts = { all: ALERTS.length, exp: 0, low: 0 };
+    ALERTS.forEach(function (a) { counts[a.k] += 1; });
+    var chips = [['all', 'الكل'], ['exp', 'الانتهاء'], ['low', 'الحد الأدنى']].map(function (c) {
+      var on = c[0] === st.f;
+      return {
+        t: c[1], n: counts[c[0]], on: on,
+        bg: on ? '#E6F4F3' : '#FFFFFF', fg: on ? '#0B626B' : '#36413E', bd: on ? '#B5DEDA' : '#E7E3DA', nc: on ? '#0B626B' : '#5E6966',
+        pick: function () { self.setState({ f: c[0] }); }
+      };
+    });
+    var alerts = ALERTS.filter(function (a) { return st.f === 'all' || a.k === st.f; }).map(function (a) {
+      var t = TONE[a.tone];
+      return Object.assign({}, a, {
+        isExp: a.icon === 'exp', isGone: a.icon === 'gone', isLow: a.icon === 'low',
+        pbg: t.bg, pfg: t.fg, pbd: t.bd,
+        ibg: a.tone === 'danger' ? '#FEF2F2' : '#FFFBEB', ibd: a.tone === 'danger' ? '#FECACA' : '#FDE68A', ifg: a.tone === 'danger' ? '#B91C1C' : '#B45309'
+      });
+    });
+    var drafts = [
+      { code: 'RCV_000087', type: 'استلام', party: 'شركة الدلتا للتوريدات الغذائية', meta: 'المخزن الرئيسي · بندان · فاتورة INV-7781', date: '24 سبتمبر' },
+      { code: 'DST_000223', type: 'صرف لمستفيد', party: 'هدى محمد فرج', meta: 'مكرونة ٤٠٠ جم 12 كيس، صلصة طماطم 6 علب', date: '24 سبتمبر' },
+      { code: 'DST_000222', type: 'صرف لمستفيد', party: 'فاطمة محمود علي', meta: 'أرز مصري 5 كجم، زيت طعام 2 لتر', date: '24 سبتمبر' },
+      { code: 'TRF_000014', type: 'تحويل', party: 'المخزن الرئيسي ← مخزن فرع شبرا', meta: 'أرز مصري 40 كجم، مكرونة ٤٠٠ جم 30 كيس', date: '24 سبتمبر' },
+      { code: 'ADJ_000009', type: 'تسوية', party: 'جرد نهاية الربع', meta: 'المخزن الرئيسي · فرق 15 كجم في أرز مصري', date: '24 سبتمبر' },
+      { code: 'RET_000007', type: 'مرتجع إلى مورد', party: 'شركة الدلتا للتوريدات الغذائية', meta: 'صلصة طماطم 10 علب · عبوات صلصة منتفخة', date: '24 سبتمبر' }
+    ];
+    var kreqs = [
+      { kitchen: 'مطبخ المقر الرئيسي', code: 'KMR_000014', due: 'مطلوب قبل 25 سبتمبر 2026', dueFg: '#5E6966', st: Object.assign({ t: 'مُرسل للمخزن' }, TONE.accent), items: 'أرز مصري 40 كجم، عدس أصفر 15 كجم، صلصة طماطم 20 علبة' },
+      { kitchen: 'مطبخ المقر الرئيسي', code: 'KMR_000013', due: 'كان مطلوبًا قبل 23 سبتمبر · متأخر يومًا', dueFg: '#B91C1C', st: Object.assign({ t: 'صُرف جزئيًا' }, TONE.warning), items: 'المتبقي: مكرونة ٤٠٠ جم 10 أكياس' },
+      { kitchen: 'مطبخ فرع شبرا', code: 'KMR_000012', due: 'مطلوب قبل 25 سبتمبر 2026', dueFg: '#5E6966', st: Object.assign({ t: 'مُرسل للمخزن' }, TONE.accent), items: 'أرز مصري 20 كجم، مكرونة ٤٠٠ جم 15 كيس' }
+    ];
+    return { chips: chips, alerts: alerts, drafts: drafts, kreqs: kreqs };
+  }
+}
+</script>
+</body>
+</html>

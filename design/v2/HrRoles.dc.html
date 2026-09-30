@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الأدوار والصلاحيات — جمعية الأمل</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#0E7C86;text-decoration:none}a:hover{color:#0B626B}
+:focus-visible{outline:2px solid #0E7C86;outline-offset:2px}
+input::placeholder,textarea::placeholder{color:#9AA39F}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1440px; height: 900px; display: flex; overflow: hidden; position: relative; background: #F5F3EE; font-family: 'Tajawal', 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 1.55; color: #1C2422">
+<dc-import name="Sidebar" active="roles" hint-size="256px,900px"></dc-import>
+<div style="flex: 1; min-width: 0; height: 900px; display: flex; flex-direction: column">
+<dc-import name="Topbar" scope="none" hint-size="1184px,64px"></dc-import>
+<main style="flex: 1; min-height: 0; overflow-y: auto; padding: 32px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px">
+
+<div style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; color: #0B3F52">الأدوار والصلاحيات</h1>
+<p style="margin: 0; font-size: 15px; color: #5E6966">الدور يحدد ماذا يفعل المستخدم، والنطاق (القسم أو المخزن أو المطبخ أو الصندوق) يحدد على أي سجلات.</p>
+</div>
+<div style="display: flex; gap: 8px; flex: none">
+<button type="button" onClick="{{openDrawer}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>دور جديد</button>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start">
+
+<section aria-labelledby="list-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05); overflow: hidden">
+<div style="display: flex; align-items: baseline; gap: 8px; padding: 20px 20px 12px; border-bottom: 1px solid #E7E3DA">
+<h2 id="list-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">الأدوار</h2>
+<span style="font-size: 13px; color: #5E6966">{{roleCount}}</span>
+</div>
+<sc-for list="{{roleRows}}" as="r" hint-placeholder-count="10">
+<sc-if value="{{r.on}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{r.pick}}" aria-pressed="true" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 20px; border: 0; border-bottom: 1px solid #E7E3DA; background: #E6F4F3; text-align: start; font-family: inherit; color: #1C2422; cursor: pointer">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 14px; font-weight: 700; color: #0B626B; white-space: nowrap">{{r.name}}</b><sc-if value="{{r.system}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; border: 1px solid #E7E3DA; background: #F0EDE6; color: #45514E">نظامي</span></sc-if></span>
+<span style="font-size: 13px; color: #5E6966; white-space: nowrap">{{r.meta}}<sc-if value="{{r.unsaved}}" hint-placeholder-val="{{ false }}"><span style="color: #B45309"> · غير محفوظ</span></sc-if></span>
+</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0E7C86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m15 18-6-6 6-6"></path></svg>
+</button>
+</sc-if>
+<sc-if value="{{r.off}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{r.pick}}" aria-pressed="false" style-hover="background: #F3F9F8" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 20px; border: 0; border-bottom: 1px solid #E7E3DA; background: #FFFFFF; text-align: start; font-family: inherit; color: #1C2422; cursor: pointer">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 8px"><b style="font-size: 14px; font-weight: 700; white-space: nowrap">{{r.name}}</b><sc-if value="{{r.system}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; border: 1px solid #E7E3DA; background: #F0EDE6; color: #45514E">نظامي</span></sc-if></span>
+<span style="font-size: 13px; color: #5E6966; white-space: nowrap">{{r.meta}}<sc-if value="{{r.unsaved}}" hint-placeholder-val="{{ false }}"><span style="color: #B45309"> · غير محفوظ</span></sc-if></span>
+</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA39F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m15 18-6-6 6-6"></path></svg>
+</button>
+</sc-if>
+</sc-for>
+</section>
+
+<section aria-labelledby="rl-h" style="background: #FFFFFF; border: 1px solid #ECE8DF; border-radius: 16px; box-shadow: 0 1px 2px rgba(28, 36, 34, 0.04), 0 4px 16px rgba(28, 36, 34, 0.05)">
+<div style="padding: 24px 24px 20px; display: flex; flex-direction: column; gap: 16px; border-bottom: 1px solid #E7E3DA">
+<div style="display: flex; align-items: center; gap: 10px">
+<h2 id="rl-h" style="margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: #0B3F52">{{cur.name}}</h2>
+<sc-if value="{{cur.system}}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 500; line-height: 19px; white-space: nowrap; border: 1px solid #E7E3DA; background: #F0EDE6; color: #45514E"><span style="width: 6px; height: 6px; border-radius: 999px; background: currentColor"></span>نظامي</span></sc-if>
+</div>
+<dl style="margin: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px 16px; align-items: start">
+<dt style="font-size: 13px; color: #5E6966; line-height: 28px">النطاق</dt>
+<dd style="margin: 0; font-size: 14px; font-weight: 500; line-height: 28px">{{cur.scope}}</dd>
+<dt style="font-size: 13px; color: #5E6966; line-height: 28px">الأعضاء</dt>
+<dd style="margin: 0; display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{members}}" as="m" hint-placeholder-count="2">
+<span style="display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 4px; border: 1px solid #E7E3DA; border-radius: 999px; font-size: 13px; font-weight: 500; white-space: nowrap; box-sizing: border-box"><span style="width: 20px; height: 20px; border-radius: 999px; background: #F0EDE6; color: #45514E; display: grid; place-items: center; font-size: 10px; font-weight: 700">{{m.ini}}</span>{{m.name}}</span>
+</sc-for>
+<sc-if value="{{noMembers}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #5E6966; line-height: 28px">لا أعضاء بعد — أسند الدور من <a href="HrEmployees.dc.html" style="font-weight: 500" style-hover="text-decoration: underline">ملف الموظف</a>.</span></sc-if>
+</dd>
+</dl>
+</div>
+
+<sc-if value="{{locked}}" hint-placeholder-val="{{ false }}">
+<div style="margin: 20px 24px 0; display: flex; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid #E7E3DA; background: #F0EDE6; border-radius: 10px; font-size: 14px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#45514E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+<span><b style="font-weight: 700">دور النظام الكامل — لا يُعدَّل.</b> <span style="color: #45514E">يملك كل الصلاحيات في كل الوحدات.</span></span>
+</div>
+</sc-if>
+
+<div style="display: flex; align-items: baseline; gap: 8px; padding: 20px 24px 12px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 700">الصلاحيات</h3>
+<span style="font-size: 13px; color: #5E6966">اختر ما يستطيع أعضاء هذا الدور فعله.</span>
+</div>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="7">
+<div style="border-top: 1px solid #E7E3DA">
+<button type="button" onClick="{{g.flip}}" aria-expanded="{{g.open}}" style-hover="background: #F3F9F8" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 24px; border: 0; background: transparent; text-align: start; font-family: inherit; color: #1C2422; cursor: pointer">
+<b style="flex: 1; font-size: 14px; font-weight: 700">{{g.t}}</b>
+<span style="font-size: 13px; color: #5E6966"><b style="font-family: 'Inter', system-ui, sans-serif; font-weight: 700; color: {{g.nc}}">{{g.on}}</b> من {{g.totalTxt}}</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6966" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; transform: rotate({{g.rot}})"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{g.open}}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="{{g.t}}" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; padding: 2px 24px 20px">
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="6">
+<label style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: {{it.fg}}; cursor: {{it.cur}}">
+<input type="checkbox" checked="{{it.on}}" disabled="{{it.dis}}" onChange="{{it.toggle}}" style="width: 16px; height: 16px; accent-color: #0E7C86; margin: 0; flex: none">{{it.t}}</label>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+
+<sc-if value="{{dirty}}" hint-placeholder-val="{{ false }}">
+<div role="region" aria-label="تغييرات غير محفوظة" style="position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid #E7E3DA; background: #FFFFFF; border-radius: 0 0 11px 11px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
+<span style="flex: 1; font-size: 14px; font-weight: 500">لديك تغييرات غير محفوظة <span style="font-weight: 400; color: #5E6966">· {{changes}}</span></span>
+<button type="button" onClick="{{discard}}" style-hover="background: #F0EDE6" style="height: 32px; padding: 0 12px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">تجاهل</button>
+<button type="button" onClick="{{save}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 32px; padding: 0 14px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer">حفظ التغييرات</button>
+</div>
+</sc-if>
+</section>
+
+</div>
+</main>
+</div>
+
+<sc-if value="{{drawer}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; display: flex; z-index: 20">
+<div onClick="{{closeDrawer}}" style="flex: 1; background: rgba(17, 24, 39, 0.4)"></div>
+<aside role="dialog" aria-modal="true" aria-labelledby="dr-h" style="width: 560px; height: 900px; background: #FFFFFF; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid #E7E3DA; flex: none">
+<h2 id="dr-h" style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">دور جديد</h2>
+<button type="button" onClick="{{closeDrawer}}" aria-label="إغلاق" style-hover="background: #F0EDE6" style="width: 36px; height: 36px; border: 0; background: transparent; border-radius: 10px; color: #5E6966; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="n-name" style="font-size: 13px; font-weight: 500">اسم الدور</label>
+<input id="n-name" type="text" placeholder="مثال: منسق الكفالات" value="{{nf.name}}" onChange="{{onNName}}" style="height: 38px; box-sizing: border-box; border: 1px solid #D6D1C6; border-radius: 10px; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="n-copy" style="font-size: 13px; font-weight: 500">ابدأ بصلاحيات دور موجود</label>
+<select id="n-copy" value="{{nf.copy}}" onChange="{{onNCopy}}" style="height: 38px; border: 1px solid #D6D1C6; border-radius: 12px; background: #FFFFFF; padding: 0 12px; font-family: inherit; font-size: 14px; color: #1C2422">
+<option value="">لا — دور فارغ</option>
+<sc-for list="{{copyOpts}}" as="o" hint-placeholder-count="9">
+<option value="{{o.v}}">{{o.t}}</option>
+</sc-for>
+</select>
+<span style="font-size: 12px; color: #5E6966">تستطيع تعديل الصلاحيات بعد الإنشاء، ثم إسناد الدور للموظفين من ملفاتهم.</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid #E7E3DA; flex: none">
+<button type="button" onClick="{{closeDrawer}}" style-hover="background: #F0EDE6" style="height: 38px; padding: 0 16px; border: 1px solid #D6D1C6; background: #FFFFFF; color: #1C2422; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إلغاء</button>
+<sc-if value="{{canCreate}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{create}}" style-hover="background: #0B626B; border-color: #0B626B" style="height: 38px; padding: 0 16px; border: 1px solid #0E7C86; background: #0E7C86; color: #FFFFFF; border-radius: 10px; box-shadow: 0 2px 6px rgba(14, 124, 134, 0.28); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">إنشاء الدور</button>
+</sc-if>
+<sc-if value="{{cantCreate}}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled="{{ true }}" aria-disabled="true" style="height: 38px; padding: 0 16px; border: 1px solid #E7E3DA; background: #F0EDE6; color: #9AA39F; border-radius: 10px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: not-allowed">إنشاء الدور</button>
+</sc-if>
+</div>
+</aside>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; bottom: 24px; left: 592px; transform: translateX(-50%); z-index: 30; background: #1C2422; color: #FFFFFF; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 20px 25px -5px rgba(17, 24, 39, 0.12), 0 8px 10px -6px rgba(17, 24, 39, 0.08)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>{{toast}}
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  say(msg) {
+    var self = this;
+    this.setState({ toast: msg });
+    clearTimeout(this._t);
+    this._t = setTimeout(function () { self.setState({ toast: '' }); }, 2600);
+  }
+  renderVals() {
+    var self = this;
+    var st = Object.assign({ sel: 1, saved: {}, drafts: {}, open: { emp: true, lv: true, rl: true }, extra: [], drawer: false, nf: { name: '', copy: '' } }, this.state || {});
+    var AREAS = [
+      { k: 'emp', t: 'الموظفون', items: ['عرض', 'إنشاء', 'تعديل', 'تغيير الحالة', 'منح الدخول', 'تعيين الأدوار'] },
+      { k: 'lv', t: 'الإجازات', items: ['عرض', 'عرض إجازاتي', 'تقديم طلب', 'اعتماد', 'رفض', 'إلغاء'] },
+      { k: 'rl', t: 'الأدوار', items: ['عرض', 'إنشاء', 'تعديل', 'إسناد صلاحيات'] },
+      { k: 'inv', t: 'المخزون', items: ['عرض الأرصدة', 'إنشاء إذن استلام', 'تأكيد الاستلام', 'الصرف للمستفيدين', 'التحويلات', 'التسويات', 'طلبات المطابخ', 'التقارير'] },
+      { k: 'kit', t: 'المطبخ', items: ['عرض المطابخ', 'طلب مواد', 'استلام المواد', 'خطط الإنتاج', 'أوامر الإنتاج', 'صرف الوجبات', 'تسجيل الهدر', 'الوجبات والوصفات'] },
+      { k: 'fin', t: 'الحسابات', items: ['عرض الحركات', 'تسجيل إيراد', 'تسجيل مصروف', 'التحويلات', 'الاعتماد المالي', 'الكفالات', 'التسويات البنكية', 'التقارير'] },
+      { k: 'set', t: 'الإعدادات', items: ['عرض الإعدادات', 'سياسة الإجازات', 'سياسة كلمة المرور', 'البيانات الأساسية', 'المخازن والصناديق'] }
+    ];
+    var ROLES = [
+      { name: 'مدير النظام', system: true, perms: 184, scope: 'كل السجلات في كل الوحدات', members: ['هالة مصطفى نصر'], init: 'all' },
+      { name: 'الموارد البشرية', system: true, perms: 27, scope: 'كل الموظفين والأقسام', members: ['سارة إبراهيم فؤاد', 'هالة مصطفى نصر'], init: { emp: [0, 1, 2, 3, 4, 5], lv: [0, 1, 2, 3, 4, 5], rl: [0] } },
+      { name: 'مدير قسم', system: true, perms: 7, scope: 'موظفو قسمه فقط', members: ['نورهان طارق زكي'], init: { emp: [0], lv: [0, 1, 2, 3, 4, 5] } },
+      { name: 'موظف', system: true, perms: 3, scope: 'بياناته وطلباته فقط', members: ['أحمد محمود عبد الرحمن', 'سارة إبراهيم فؤاد', 'منى عادل حسن', 'نورهان طارق زكي', 'رانيا سامي خليل', 'محمد حسين عطية', 'مصطفى علاء فهمي'], init: { lv: [1, 2, 5] } },
+      { name: 'مدير المخازن', system: false, perms: 78, scope: 'كل المخازن', members: ['منى عادل حسن'], init: { inv: [0, 1, 2, 3, 4, 5, 6, 7], kit: [0], set: [4] } },
+      { name: 'أمين المخزن', system: false, perms: 39, scope: 'المخازن المسندة إليه', members: ['خالد سمير الديب'], init: { inv: [0, 1, 2, 3, 4, 6] } },
+      { name: 'مدير المطبخ', system: false, perms: 45, scope: 'المطبخ المسند إليه', members: ['أحمد محمود عبد الرحمن'], init: { kit: [0, 1, 2, 3, 4, 5, 6, 7] } },
+      { name: 'طاهٍ', system: false, perms: 25, scope: 'المطبخ المسند إليه', members: ['نورهان طارق زكي'], init: { kit: [0, 2, 4, 5, 6] } },
+      { name: 'مدير مالي', system: false, perms: 23, scope: 'كل الصناديق', members: ['محمد حسين عطية'], init: { fin: [0, 1, 2, 3, 4, 5, 6, 7] } },
+      { name: 'محاسب', system: false, perms: 17, scope: 'الصناديق المسموح بها', members: ['رانيا سامي خليل', 'مصطفى علاء فهمي'], init: { fin: [0, 1, 2, 3, 5, 6, 7] } }
+    ].concat(st.extra);
+    function ini(n) { var p = String(n || '').trim().split(/\s+/); return (p[0] || '').charAt(0) + (p[1] || '').charAt(0); }
+    function mem(n) { if (n === 0) return 'بلا أعضاء'; if (n === 1) return 'عضو واحد'; if (n === 2) return 'عضوان'; if (n <= 10) return n + ' أعضاء'; return n + ' عضوًا'; }
+    function pc(n) { if (n === 0) return 'بلا صلاحيات'; if (n === 1) return 'صلاحية واحدة'; if (n === 2) return 'صلاحيتان'; if (n <= 10) return n + ' صلاحيات'; return n + ' صلاحية'; }
+    function initSet(r) {
+      if (r.set) return r.set;
+      var s = {};
+      AREAS.forEach(function (a) {
+        var idx = r.init === 'all' ? a.items.map(function (x, i) { return i; }) : (r.init[a.k] || []);
+        idx.forEach(function (i) { s[a.k + '.' + i] = true; });
+      });
+      return s;
+    }
+    function keys(s) { return Object.keys(s || {}).filter(function (k) { return s[k]; }); }
+    function diff(a, b) {
+      var n = 0;
+      keys(a).forEach(function (k) { if (!b[k]) n += 1; });
+      keys(b).forEach(function (k) { if (!a[k]) n += 1; });
+      return n;
+    }
+    function baseOf(i) { return st.saved[i] || initSet(ROLES[i]); }
+    function changesOf(i) { return st.drafts[i] ? diff(st.drafts[i], baseOf(i)) : 0; }
+    var sel = Math.max(0, Math.min(st.sel, ROLES.length - 1));
+    var roleRows = ROLES.map(function (r, i) {
+      var on = i === sel;
+      var n = r.perms + keys(baseOf(i)).length - keys(initSet(r)).length;
+      return { name: r.name, system: r.system, on: on, off: !on, meta: mem(r.members.length) + ' · ' + pc(n), unsaved: changesOf(i) > 0, pick: function () { self.setState({ sel: i }); } };
+    });
+    var cur = ROLES[sel];
+    var locked = cur.init === 'all';
+    var base = baseOf(sel);
+    var now = st.drafts[sel] || base;
+    var groups = AREAS.map(function (a) {
+      var open = !!st.open[a.k];
+      var items = a.items.map(function (t, i) {
+        var key = a.k + '.' + i;
+        return {
+          t: t, on: !!now[key], dis: locked, fg: locked ? '#5E6966' : '#1C2422', cur: locked ? 'default' : 'pointer',
+          toggle: function () {
+            if (locked) return;
+            var d = Object.assign({}, st.drafts[sel] || base);
+            d[key] = !d[key];
+            var drafts = Object.assign({}, st.drafts);
+            drafts[sel] = d;
+            self.setState({ drafts: drafts });
+          }
+        };
+      });
+      var on = items.filter(function (x) { return x.on; }).length;
+      return {
+        t: a.t, items: items, on: on, nc: on > 0 ? '#1C2422' : '#5E6966', totalTxt: pc(a.items.length), open: open, rot: open ? '180deg' : '0deg',
+        flip: function () { var o = Object.assign({}, st.open); o[a.k] = !open; self.setState({ open: o }); }
+      };
+    });
+    var nChanges = changesOf(sel);
+    var nameOk = String(st.nf.name || '').trim().length > 0;
+    return {
+      roleRows: roleRows, roleCount: ROLES.length + (ROLES.length <= 10 ? ' أدوار' : ' دورًا'),
+      cur: cur, locked: locked, groups: groups,
+      members: cur.members.map(function (n) { return { name: n, ini: ini(n) }; }), noMembers: cur.members.length === 0,
+      dirty: nChanges > 0, changes: nChanges === 1 ? 'تعديل واحد' : (nChanges === 2 ? 'تعديلان' : nChanges + (nChanges <= 10 ? ' تعديلات' : ' تعديلًا')),
+      save: function () {
+        var s = Object.assign({}, st.saved);
+        s[sel] = st.drafts[sel];
+        var d = Object.assign({}, st.drafts);
+        delete d[sel];
+        self.setState({ saved: s, drafts: d });
+        self.say('تم حفظ صلاحيات دور ' + cur.name);
+      },
+      discard: function () {
+        var d = Object.assign({}, st.drafts);
+        delete d[sel];
+        self.setState({ drafts: d });
+        self.say('تم تجاهل التغييرات على دور ' + cur.name);
+      },
+      drawer: st.drawer, nf: st.nf, canCreate: nameOk, cantCreate: !nameOk,
+      copyOpts: ROLES.map(function (r, i) { return { v: String(i), t: r.name }; }).filter(function (o, i) { return i !== 0; }),
+      onNName: function (ev) { self.setState({ nf: Object.assign({}, st.nf, { name: ev.target.value }) }); },
+      onNCopy: function (ev) { self.setState({ nf: Object.assign({}, st.nf, { copy: ev.target.value }) }); },
+      openDrawer: function () { self.setState({ drawer: true, nf: { name: '', copy: '' } }); },
+      closeDrawer: function () { self.setState({ drawer: false }); },
+      create: function () {
+        if (!nameOk) return;
+        var src = st.nf.copy === '' ? {} : baseOf(parseInt(st.nf.copy, 10));
+        var set = Object.assign({}, src);
+        var name = st.nf.name.trim();
+        var r = { name: name, system: false, perms: keys(set).length, scope: 'حسب ما يُسند لكل عضو', members: [], init: {}, set: set };
+        self.setState({ extra: st.extra.concat([r]), sel: ROLES.length, drawer: false });
+        self.say('تم إنشاء دور ' + name);
+      },
+      toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

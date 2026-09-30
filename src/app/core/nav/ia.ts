@@ -51,6 +51,15 @@ export interface IaTab {
   readonly group?: string;
 }
 
+/** D4: a page header action — opens a tab's create form (`?<tabParam>=<tab>&new=1`), shown with its permission. */
+export interface IaAction {
+  readonly id: string;
+  readonly label: string;
+  readonly detail?: string;
+  readonly tab: string;
+  readonly permission: Permission;
+}
+
 export interface IaPage {
   /** The nav id (`data-nav-id`), the artboard's Sidebar `active` key. */
   readonly id: string;
@@ -66,6 +75,9 @@ export interface IaPage {
   readonly requiresTab?: boolean;
   /** D2 (artboards Reports / Settings): the tabs as a two-pane side list instead of a tab strip. */
   readonly layout?: 'side';
+  /** D4: «جديد» actions of the page header (several → a menu). */
+  readonly actionsLabel?: string;
+  readonly actions?: readonly IaAction[];
   readonly tabs: readonly IaTab[];
 }
 
@@ -157,10 +169,19 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'invdocs',
         label: 'المستندات',
         title: 'مستندات المخزون',
-        subtitle: 'أذون الاستلام والصرف والتحويل والتسوية والمرتجعات.',
+        subtitle: 'كل الاستلامات والصرف والتحويلات والتسويات والمرتجعات في مكان واحد.',
         icon: 'file',
         path: '/inventory/documents',
         tabParam: 'tab',
+        // D4 (artboard InvDocs «مستند جديد»; InvDocNew): each opens its tab's create form, gated like the tab's «جديد».
+        actionsLabel: 'مستند جديد',
+        actions: [
+          { id: 'receipt', label: 'إذن استلام', detail: 'تبرع أو توريد يدخل المخزن', tab: 'receipts', permission: 'Inventory.Receipts.Create' },
+          { id: 'distribution', label: 'صرف لمستفيد', detail: 'أصناف تخرج لمستفيد', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
+          { id: 'transfer', label: 'تحويل', detail: 'نقل أصناف بين مخزنين', tab: 'transfers', permission: 'Inventory.Transfers.Create' },
+          { id: 'adjustment', label: 'تسوية', detail: 'تصحيح الرصيد بعد الجرد', tab: 'adjustments', permission: 'Inventory.Adjustments.Create' },
+          { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من مستفيد أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
+        ],
         tabs: [
           tab('receipts', 'الاستلام', ['Inventory.Receipts.View'], 'warehouse', { badgeKeys: ['dRcv'] }),
           tab('distributions', 'الصرف للمستفيدين', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),

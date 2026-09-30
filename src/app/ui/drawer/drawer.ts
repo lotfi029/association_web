@@ -1,5 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, Directive, forwardRef, inject, InjectionToken, input, model, output, Signal, TemplateRef } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { AmsIcon } from '@ui/icon/icon';
 import { AmsTabs } from '@ui/tabs/tabs';
 
 export interface DrawerTab {
@@ -42,15 +44,13 @@ export class AmsDrawerPage implements DrawerPageHost {
  * pinned tab strip), `100dvh` instead of `100vh` (mobile browser chrome), and full-screen at
  * ≤560px instead of a fixed 560px drawer that would overflow a 390px phone.
  *
- * The scrim is a `div` (not a `button` — it hosts the drawer panel, and a `<button>` cannot
- * legally contain another `<button>`, which the tab strip and close button both are) made
- * keyboard-operable explicitly: `role="button"`, `tabindex="0"`, click closes only when the
- * click target is the backdrop itself (not a bubbled click from inside the panel), Enter/Escape
- * close from the keyboard.
+ * The scrim is a plain `div` (D4: no `role="button"` — a button containing the whole panel is axe's
+ * `nested-interactive`): a click on the backdrop itself (not a bubbled click from the panel) closes, Escape closes an
+ * open overlay drawer, and the header's «إغلاق» button is the keyboard control.
  */
 @Component({
   selector: 'ams-drawer',
-  imports: [NgTemplateOutlet, AmsTabs],
+  imports: [NgTemplateOutlet, RouterLink, AmsIcon, AmsTabs],
   // A drawer opened from inside an inline one is an overlay again.
   providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
@@ -73,18 +73,18 @@ export class AmsDrawerPage implements DrawerPageHost {
         </section>
       }
     } @else if (open()) {
-      <div
-        class="ams-scrim"
-        role="button"
-        tabindex="0"
-        aria-label="إغلاق"
-        (click)="onScrimClick($event)"
-        (keydown.enter)="closed.emit()"
-        (keydown.escape)="closed.emit()"
-      >
+      <!-- D4 (axe nested-interactive): the backdrop is not a button (it contains the whole panel); a click on it or
+           Escape closes, the header's «إغلاق» button is the keyboard control. -->
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the keyboard closes through Escape (document) and «إغلاق» -->
+      <div class="ams-scrim" (click)="onScrimClick($event)">
         <div class="ams-drawer">
           <div class="ams-drawer__head">
             <h2>{{ title() }}</h2>
+            @if (pageLink(); as link) {
+              <a class="ams-drawer__open" [routerLink]="link" aria-label="فتح كصفحة" title="فتح كصفحة" data-testid="drawer-page-link">
+                <ams-icon name="external" [size]="16" />
+              </a>
+            }
             <button class="ams-drawer__close" type="button" (click)="closed.emit()" aria-label="إغلاق">
               <ng-container [ngTemplateOutlet]="closeIcon" />
             </button>
@@ -113,13 +113,15 @@ export class AmsDrawerPage implements DrawerPageHost {
     }
   `,
   styleUrl: './drawer.scss',
-  host: { style: 'display: contents' },
+  host: { style: 'display: contents', '(document:keydown.escape)': 'onEscape()' },
 })
 export class AmsDrawer {
   readonly open = input(false);
   readonly title = input<string>('');
   readonly tabs = input<readonly DrawerTab[]>([]);
   readonly activeTabId = model<string>('');
+  /** D3/D4: the detail page this drawer's record also has (`/employees/:id`, `/inventory/documents/:type/:id`) — an icon link in the header. */
+  readonly pageLink = input<string | null>(null);
   readonly closed = output<void>();
 
   protected readonly page = inject(AMS_DRAWER_PAGE, { optional: true, skipSelf: true });
@@ -128,6 +130,11 @@ export class AmsDrawer {
     const id = this.activeTabId();
     return this.page?.extraTabs().some((t) => t.id === id) ? id : null;
   });
+
+  /** Escape closes an open overlay drawer (the page mode has nothing to close). */
+  protected onEscape(): void {
+    if (this.open() && !this.page) this.closed.emit();
+  }
 
   protected onScrimClick(event: MouseEvent): void {
     if (event.target === event.currentTarget) {

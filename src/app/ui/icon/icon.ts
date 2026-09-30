@@ -100,6 +100,8 @@ export const ICON_PATHS = {
   arrowDown: '<path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/>',
   arrowUp: '<path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/>',
   chevronU: '<path d="m18 15-6-6-6 6"/>',
+  // D3/D4 (Lucide external-link): «فتح كصفحة».
+  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

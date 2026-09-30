@@ -7,6 +7,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import { ReceiptsApiService } from '@data/inventory/receipts-api.service';
 import { ContributionKindsApiService } from '@data/inventory/contribution-kinds-api.service';
 import type { ContributionKindLookupItem } from '@data/inventory/models/inventory.model';
@@ -129,6 +130,11 @@ export class ReceiptsListPage {
   });
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+
+  constructor() {
+    // D4 («مستند جديد»): `?new=1` opens the create form once its pickers are loaded.
+    openOnNewParam(this.permissions.has(InventoryPermissions.Receipts.Create), () => this.warehouseOptions().length > 0 && this.supplierOptions().length > 0, () => this.openCreateForm());
+  }
 
   protected openCreateForm(): void {
     const scopedWarehouseId = this.scopeStore.selectedWarehouseId();

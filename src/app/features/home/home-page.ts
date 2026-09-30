@@ -196,7 +196,7 @@ export class HomePage {
           id: `tx:${t.id}`,
           module: 'fin' as const,
           icon: 'wallet' as const,
-          title: `${enumLabel('transactionType', t.type)} ${money(t.amount)} ج.م${t.categoryNameAr ? ` — ${t.categoryNameAr}` : ''}`,
+          title: `${enumLabel('transactionType', t.type)} ${money(t.amount)}${t.categoryNameAr ? ` — ${t.categoryNameAr}` : ''}`,
           meta: [t.fundNameAr, account, t.number].filter(Boolean).join(' · '),
           tag: 'اعتماد مالي',
           tagTone: 'warning' as const,
@@ -363,7 +363,6 @@ export class HomePage {
         id: 'fin',
         label: 'بانتظار الاعتماد المالي',
         value: money(total),
-        unit: 'ج.م',
         path: '/finance/transactions',
         query: { tab: 'approvals' },
       });

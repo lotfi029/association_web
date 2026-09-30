@@ -1,5 +1,5 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal, Type } from '@angular/core';
+import { Component, computed, effect, inject, signal, Type, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -7,6 +7,7 @@ import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { IA_PAGES, IaPage, resolveTab, tabAllowed } from '@core/nav/ia';
 import { AmsPageHeader } from '@ui/page-header/page-header';
+import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { HubSide, HubSideGroup, HubSideItem } from './hub-side';
 
@@ -50,7 +51,7 @@ export interface HubRouteData {
  */
 @Component({
   selector: 'app-hub-page',
-  imports: [NgComponentOutlet, AmsPageHeader, AmsTabs, HubSide],
+  imports: [NgComponentOutlet, AmsMenuButton, AmsPageHeader, AmsTabs, HubSide],
   template: `
     @if (page(); as p) {
       @if (p.layout === 'side') {
@@ -77,7 +78,11 @@ export interface HubRouteData {
       } @else {
       <div class="hub" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null">
         @if (multi()) {
-          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
+          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''">
+            @if (actions().length) {
+              <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" />
+            }
+          </ams-page-header>
           <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="activeTab()?.id ?? ''" [panels]="true" (activeChange)="select($event)" />
         }
         @if (component(); as c) {
@@ -127,6 +132,15 @@ export class HubPage {
         return { id: t.id, label: t.label, count: total > 0 ? total : null };
       }),
   );
+
+  /** D4: the header's «جديد» actions the caller may use (the create permission and the tab itself). */
+  protected readonly actions = computed<readonly MenuItem[]>(() => {
+    const page = this.page();
+    if (!page?.actions) return [];
+    return page.actions
+      .filter((a) => this.has(a.permission) && page.tabs.some((t) => t.id === a.tab && tabAllowed(t, this.has)))
+      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: page.path, query: { [page.tabParam]: a.tab, new: '1' } }));
+  });
 
   protected readonly component = signal<Type<unknown> | null>(null);
   private loadedFor: string | null = null;
@@ -221,6 +235,23 @@ export class HubPage {
       });
     });
   }
+
+  /** D4: a «جديد» link to the tab already shown re-creates its screen, which then opens its form (`?new=1`). */
+  private readonly newRequest = toSignal(this.route.queryParamMap.pipe(map((q) => q.get('new'))), {
+    initialValue: this.route.snapshot.queryParamMap.get('new'),
+  });
+  private readonly reopenOnNew = effect(() => {
+    if (this.newRequest() !== '1') return;
+    const tab = this.activeTab();
+    untracked(() => {
+      const c = this.component();
+      if (!c || !tab || this.loadedFor !== tab.id) return;
+      this.component.set(null);
+      queueMicrotask(() => {
+        if (this.loadedFor === tab.id) this.component.set(c);
+      });
+    });
+  });
 
   protected select(id: string): void {
     const page = this.page();

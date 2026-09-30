@@ -190,6 +190,28 @@ try {
   await hr.page.waitForTimeout(500);
   proof.check('HR: approved on Home (= Approved)', hap.status() === 204 && (await leaveStatus(homeLeave)) === 'Approved');
   await proof.step(hr, 'home › approve leave');
+  // … and one rejected in «بانتظار قرارك» on the leaves page, through the reason dialog
+  let rejLeave = null;
+  for (let i = 0; i < 8 && !rejLeave; i++) {
+    const day = lib.dayOffset(60 + Math.floor(Math.random() * 250));
+    const r = await lib.request('POST', '/api/leaves/requests/for-employee', { token: admin, body: { employeeId: f.users.cook.id, kind: 'UnpaidVacation', startDate: day, endDate: day, startTime: null, endTime: null, reason: `KPROOF-D3 للرفض ${tag}` } });
+    if (r.status < 300) rejLeave = r.data?.id ?? r.body?.id ?? r.json?.id;
+  }
+  await visit(hr.page, '/leaves');
+  const rrow = hr.page.locator(`[data-testid="leave-pending"] [data-attention-id="${rejLeave}"]`);
+  await rrow.waitFor({ timeout: 10000 });
+  await rrow.getByRole('button', { name: 'رفض', exact: true }).click();
+  const rdlg = hr.page.getByRole('dialog', { name: 'رفض الطلب' });
+  const dlgOk = await rdlg.waitFor({ timeout: 5000 }).then(() => true, () => false);
+  proof.check('HR: «رفض» in «بانتظار قرارك» asks for the reason', dlgOk);
+  if (dlgOk) {
+    await rdlg.locator('textarea').fill(`KPROOF-D3 سبب الرفض ${tag}`);
+    const [rj] = await Promise.all([resp(hr.page, 'POST', `/api/leaves/requests/${rejLeave}/reject`), rdlg.getByRole('button', { name: 'رفض', exact: true }).click()]);
+    await hr.page.waitForTimeout(600);
+    const rejStatus = (await lib.api('GET', '/api/leaves/requests?status=Rejected&page=0&pageSize=200', admin)).items.find((l) => l.id === rejLeave)?.status;
+    proof.check('HR: rejected with its reason (= Rejected) and the row leaves «بانتظار قرارك»', rj.status() === 204 && rejStatus === 'Rejected' && (await rrow.count()) === 0, `${rj.status()} ${rejStatus}`);
+  }
+  await proof.step(hr, 'leaves › reject on the page');
   // the policy line → Settings › «سياسة الإجازات» (Admin holds Settings.View)
   await visit(adm.page, '/leaves');
   const line = adm.page.locator('[data-testid="leave-policy-line"]');

@@ -3,6 +3,7 @@
   [title]="detail.value()?.firstNameAr ?? ''"
   [tabs]="tabs()"
   [(activeTabId)]="activeTabId"
+  [pageLink]="employeeId() ? '/employees/' + employeeId() : null"
   (closed)="onClose()"
 >
   @if (detail.isLoading() && !detail.hasValue()) {

@@ -69,8 +69,9 @@ export class ReceiptDrawer {
 
   constructor() {
     effect(() => {
-      const employeeId = this.detail.value()?.receivedByEmployeeId;
-      if (employeeId) this.referenceStore.resolveEmployeeNames([employeeId]);
+      const d = this.detail.value();
+      const ids = [d?.receivedByEmployeeId, d?.confirmedByEmployeeId, d?.cancelledByEmployeeId].filter((x): x is string => !!x);
+      if (ids.length) this.referenceStore.resolveEmployeeNames(ids);
     });
   }
 

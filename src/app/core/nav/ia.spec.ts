@@ -69,3 +69,19 @@ describe('IA (D2)', () => {
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });
 });
+
+/** D4 (design v2): «مستند جديد» — each action opens an existing tab and is gated by a catalog permission. */
+describe('IA (D4)', () => {
+  it('points every header action at one of its page tabs, gated by a catalog permission', () => {
+    const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
+    const catalog = new Set(flat(catalogModule));
+    const withActions = IA_PAGES.filter((p) => p.actions?.length);
+    expect(withActions.map((p) => p.id)).toEqual(['invdocs']);
+    for (const p of withActions) {
+      for (const a of p.actions!) {
+        expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);
+        expect(catalog.has(a.permission), a.id).toBe(true);
+      }
+    }
+  });
+});

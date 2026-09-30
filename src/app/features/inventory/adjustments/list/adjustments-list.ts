@@ -6,6 +6,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import { AdjustmentsApiService } from '@data/inventory/adjustments-api.service';
 import { ADJUSTMENT_SELECTABLE_REASONS, type AdjustmentReason, type AdjustmentSummary, type CreateAdjustmentCommand } from '@data/inventory/models/adjustment.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -111,6 +112,11 @@ export class AdjustmentsListPage {
   protected readonly createForm = signal<CreateFormModel>({ warehouseId: '', adjustmentDate: todayIso(), reason: 'PhysicalCountDifference', reasonText: '' });
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+
+  constructor() {
+    // D4 («مستند جديد»): `?new=1` opens the create form once its pickers are loaded.
+    openOnNewParam(this.permissions.has(InventoryPermissions.Adjustments.Create), () => this.warehouseOptions().length > 0, () => this.openCreateForm());
+  }
 
   protected openCreateForm(): void {
     const scopedWarehouseId = this.scopeStore.selectedWarehouseId();

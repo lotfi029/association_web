@@ -4683,3 +4683,90 @@ Plan: `docs/DESIGN-V2-PLAN.md` §2 D3 with D-4 (overrides in the profile). Branc
 ### Deferred to local
 
 - Nothing new.
+
+## D4 — design v2: Inventory (overview, documents, document page, stock trace, products)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D4 (the union list waits for DA / D8). Branch `design-v2` @ D3 `9e69307`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| InvOverview `/inventory` | «المخزون»: four stat cards (stock value, below minimum, expiring, distributions this month «لـ N مستفيدين») from `GET /api/inventory/dashboard` (unchanged read); «تحتاج انتباهك» (below-minimum / expiring → the report with `Inventory.Reports.View`, else the stock tab; needs due → the needs tab); «مسودات بانتظار التأكيد» (the draft counts of the kinds the role may open); «طلبات المطابخ المفتوحة»; «إنشاء مستند» + the header «مستند جديد» — every block / link with its permission. All six metrics kept |
+| InvDocs «مستند جديد» / InvDocNew | `ui/menu-button` (one item → a link, several → a button over a labelled group; Escape / outside click close; spec). IA `actions` on a page (`id, label, detail, tab, permission, query?`) render in the hub header; each opens its tab's create form through `?new=1` — `core/router/new-param.ts` `openOnNewParam` opens the list's own form once its pickers are loaded (3 s at most), with the list's own create permission, then drops `new` (`replaceUrl`); the hub re-creates the tab's screen when `new=1` targets the tab already shown. `/inventory/documents/new?type=<kind>` redirects there. The per-type tabs stay until D8 (plan) |
+| InvDoc `/inventory/documents/:type/:id` | `features/inventory/documents/`: breadcrumb to the kind's list tab, the kind («إذن استلام» …), number, status pill, warehouse · date, then today's drawer of that kind inline (`amsDrawerPage`) — status flow, lines, confirm / cancel / edit, attachments. Guarded like the kind's list (its IA tab), a document outside the caller's scope reads «غير موجود أو خارج نطاقك». Every document drawer (and the employee drawer) gained a «فتح كصفحة» header link (`ams-drawer` `pageLink`, Lucide `external`). The receipt drawer shows «أكّده» / «ألغاه» (the record's history) |
+| InvStock batch trace | `features/inventory/batches/batch-trace-drawer.ts`: a batches row opens «مسار الدفعة» — product, number, supplier, unit value, expiry, then every movement of the batch across warehouses (`GET /api/inventory/reports/batch-traceability`, the report's own read — only with `Inventory.Reports.View`, else a note), actors by name (R1) |
+| InvKitchenReqs / InvProducts | Unchanged screens in their v2 hub pages (requests · issues · kitchen returns; products · categories and units) |
+| Drawer (all) | The overlay's backdrop is no longer `role="button"` around the panel (axe `nested-interactive` on every open drawer): a backdrop click or Escape closes, «إغلاق» is the keyboard control. The inline mode lets a wide table scroll inside its card (390px) |
+
+### Proof — e2e/cloud/d4.mjs (50 steps, **0 failures**)
+
+1. The Storekeeper has no `Inventory.Dashboard.View` (refused as its old route); the InventoryManager's «المخزون» =
+   the dashboard read, «إنشاء مستند» = receipt, distribution, transfer, adjustment, return.
+2. Storekeeper «مستند جديد» = receipt, distribution, transfer, return (its create permissions); «تحويل» opens the
+   transfer form, `new` dropped; `/inventory/documents/new?type=receipt` opens the receipt form.
+3. `RCV_000180` created there, a line added, «تأكيد الاستلام» → Confirmed; «فتح كصفحة» → the InvDoc page: «إذن استلام» ·
+   `RCV_000180` · «مؤكد» · warehouse · date, the drawer inline, «أكّده» the Storekeeper. `DST_000033` with the vendor as
+   its source (= the API) and its page; `TRF_000006` created and its page; a kitchen request `KMR_000116` → «صرف من هذا
+   الطلب» → issue `KIS_000084`, a line added and «تأكيد الصرف» on its InvDoc page (Confirmed, linked to the request).
+4. The InventoryManager's batches row → «مسار الدفعة» lists the batch's receipt movement; «الأصناف» = products +
+   categories/units.
+5. Axe 0 serious, sweep 390/768/1440 on the overview, the InvDoc page, the batch trace drawer, products, documents;
+   screenshots `e2e/cloud/out/d4-*-1440.png` next to InvOverview / InvDocs / InvDoc / InvStock / InvProducts.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 527 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 568 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+The container restarted during the first run (after d2): bring-up retry 1 of 3 succeeded and the suite resumed at d3. A
+step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+**Fix found on the way (D3 regression):** the leaves page's «بانتظار قرارك» «رفض» asked a reason dialog that was never
+placed in the template (the build's NG8113 warning) — the click did nothing. The dialog is placed (Home's wording);
+`d3.mjs` now rejects a leave there with a reason (204 → Rejected, the row leaves): d3 66 → 69 steps.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 169 tests (+ `menu-button.spec.ts` 2, `ia.spec.ts` actions).
+- `ng build --configuration production` offline: clean (no NG8113); `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **Lists keep their drawers; pages are one click away** («فتح كصفحة», and D8's union rows): the drawers carry every
+  proof and `?open=` link; the page is the same drawer inline.
+- **«مستند جديد» opens each list's own form** (`?new=1`), not a new form page: the forms, their rules and pickers are
+  today's; `/inventory/documents/new?type=` is the InvDocNew URL.
+- **The overview's attention rows link to the reports only with `Inventory.Reports.View`**; without it, to the stock
+  tabs (no 403 path).
+- **The batch trail uses the traceability report's own read** (no new API); without the report permission the card
+  shows the batch alone.
+- **The d4 kitchen-issue scenario uses a KPROOF kitchen without its own store**: a kitchen with a store must be issued
+  from it (`KitchenIssue.WarehouseNotKitchenStore`), while the inventory issue form offers main warehouses only — the
+  existing rule, unchanged.
+- **Money is never suffixed twice**: `core/format.money()` already ends in «ج.م.»; the D2 Home finance rows and the
+  stat cards no longer append another.
+
+### Deferred to local
+
+- Nothing new.

@@ -116,12 +116,30 @@
     padding-inline: var(--s5);
   }
 
+  min-width: 0;
+
   .ams-drawer__body {
-    overflow: visible;
+    // a wide table scrolls inside the card, never the page (390px)
+    overflow-x: auto;
     padding: var(--s5) var(--s6);
 
     @include bp.bp-phone {
       padding: var(--s4);
     }
+  }
+}
+
+// D3/D4: «فتح كصفحة» — the record's detail page.
+.ams-drawer__open {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-btn);
+  color: var(--text-2);
+
+  &:hover {
+    background: var(--muted);
+    color: var(--accent-fg);
   }
 }

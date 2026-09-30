@@ -1,5 +1,5 @@
-import { Type } from '@angular/core';
-import { Route } from '@angular/router';
+import { inject, Type } from '@angular/core';
+import { Route, Router } from '@angular/router';
 import { permissionGuard } from '@core/permissions/permission.guard';
 import type { Permission } from '@core/permissions/permissions';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
@@ -208,6 +208,24 @@ export function missingLoaders(): string[] {
   return missing;
 }
 
+/** D4: a DA-1 document kind → its list tab. */
+const NEW_DOC_TAB: Readonly<Record<string, string>> = {
+  receipt: 'receipts',
+  distribution: 'distributions',
+  transfer: 'transfers',
+  adjustment: 'adjustments',
+  return: 'returns',
+};
+
+/** D4: any of the document lists' guards (the page checks its own kind's). */
+const DOC_VIEW = [
+  ...new Set(
+    IA_PAGES.filter((p) => p.id === 'invdocs' || p.id === 'kreqs')
+      .flatMap((p) => p.tabs.filter((t) => ['receipts', 'distributions', 'transfers', 'adjustments', 'returns', 'issues'].includes(t.id)))
+      .flatMap((t) => t.anyOf),
+  ),
+];
+
 /**
  * D3–D7 (design v2): the detail pages — each renders one of today's drawers as a page (`AMS_DRAWER_PAGE`), guarded like
  * that drawer's list. The list's `?open=` deep links keep opening the drawer itself.
@@ -219,6 +237,21 @@ export function detailRoutes(): Route[] {
       canMatch: [permissionGuard('HR.Employees.View')],
       loadComponent: () => import('@features/employees/profile/employee-profile-page').then((m) => m.EmployeeProfilePage),
       data: { overrides: LOADERS['emps']['permissions'] },
+    },
+    // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
+    {
+      path: 'inventory/documents/new',
+      pathMatch: 'full',
+      redirectTo: ({ queryParams }) => {
+        const tab = NEW_DOC_TAB[String(queryParams['type'] ?? '')] ?? 'receipts';
+        return inject(Router).createUrlTree(['/inventory/documents'], { queryParams: { tab, new: '1' } });
+      },
+    },
+    // D4 (InvDoc): one document as a page; the kind's own list guard is re-checked by the page.
+    {
+      path: 'inventory/documents/:type/:id',
+      canMatch: [permissionGuard(DOC_VIEW)],
+      loadComponent: () => import('@features/inventory/documents/inventory-document-page').then((m) => m.InventoryDocumentPage),
     },
   ];
 }

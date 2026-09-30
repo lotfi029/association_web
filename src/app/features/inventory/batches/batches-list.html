@@ -9,7 +9,7 @@
   @if (batches.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText">
+    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="traced.set($event)">
       <div amsTableToolbar class="filters">
         <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="warehouseId()" (valueChange)="onWarehouseChange($any($event) ?? '')" />
       </div>
@@ -28,3 +28,5 @@
     }
   }
 </ams-card>
+
+<app-batch-trace-drawer [batch]="traced()" (closed)="traced.set(null)" />

@@ -1,4 +1,4 @@
-<ams-drawer [open]="transferId() !== null" [title]="detail.value()?.transferNumber ?? ''" [tabs]="[]" (closed)="onClose()">
+<ams-drawer [open]="transferId() !== null" [title]="detail.value()?.transferNumber ?? ''" [tabs]="[]" [pageLink]="transferId() ? '/inventory/documents/transfer/' + transferId() : null" (closed)="onClose()">
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {

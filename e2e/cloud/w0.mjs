@@ -3,7 +3,7 @@
 // replaced prototype v3.5's `MODS`), the landing route is «الرئيسية» (N2), every nav page — and every tab it shows —
 // opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 184-permission catalog, the R1 supplier lookup
 // resolves names for a Kitchen role, the HR regression pages render, and the N5 responsive sweep passes.
-import { collectNav, expectedNav, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { collectNav, expectedNav, hubTabs, launch, log, login, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 import { api } from './api.mjs';
 
 const ROLES = ['Admin', 'HR', 'InventoryManager', 'Storekeeper', 'KitchenManager', 'Cook', 'Accountant', 'KitchenAccountant', 'FinanceManager'];
@@ -35,9 +35,9 @@ try {
       const row = await proof.step(s, `open ${id}`, { expectUrl: href.split('?')[0] });
       if (row.url.startsWith('/not-authorized')) proof.fail(`${role}: ${id} bounced to /not-authorized`);
       opened++;
-      const tabs = await s.page.$$eval('.hub [role="tab"][data-tab-id]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
+      const tabs = await hubTabs(s.page);
       for (const tab of tabs.slice(1)) {
-        await s.page.click(`.hub [role="tab"][data-tab-id="${tab}"]`);
+        await s.page.locator(tabSel(tab)).first().click();
         await s.page.waitForLoadState('networkidle');
         await s.page.waitForTimeout(300);
         await proof.step(s, `open ${id} › ${tab}`);

@@ -54,6 +54,8 @@ try {
   await selectByPrefix(s.page.getByLabel('المستفيد'), benName);
   await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });
   await s.page.waitForResponse((r) => r.url().includes('/distributions/sources'));
+  // D2 run: the radios render a tick after the response — wait for the option (≤ 5 s) before reading them.
+  await s.page.locator('.source-group .radio-row', { hasText: 'مخزون الجمعية' }).waitFor({ timeout: 5000 }).catch(() => {});
   const radios = await s.page.locator('.source-group .radio-row').allInnerTexts();
   proof.check('W2 create: the source radios include «مخزون الجمعية» when W has unattributed stock', radios.some((r) => r.includes('مخزون الجمعية')), radios.join(' | '));
   await s.page.locator('.source-group').getByLabel('مورد / متبرع').check();
@@ -68,6 +70,8 @@ try {
   numbers.byVendor = dst1.distributionNumber;
   proof.check('W2 create: source Supplier = VEN-B saved', dst1.source === 'Supplier' && dst1.sourceSupplierId === venB, `${dst1.distributionNumber}: ${dst1.source} ${dst1.sourceSupplierId === venB ? 'VEN-B' : '?'}`);
   await s.page.waitForLoadState('networkidle');
+  // the header's names resolve through ReferenceStore after the detail loads (R1) — wait for them (≤ 5 s)
+  await drawer(s.page).locator('dl', { hasText: 'KPROOF-VEN-B' }).waitFor({ timeout: 5000 }).catch(() => {});
   const headerText = await drawer(s.page).locator('dl').innerText();
   proof.check('W3 drawer header shows «المصدر: KPROOF-VEN-B»', headerText.includes('KPROOF-VEN-B'), headerText.replace(/\s+/g, ' ').slice(0, 160));
 

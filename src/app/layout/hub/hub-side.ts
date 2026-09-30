@@ -1,0 +1,108 @@
+import { Component, computed, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { AmsIcon } from '@ui/icon/icon';
+
+export interface HubSideItem {
+  /** Unique in the list (`<tab>` for a section, `<tab>:<report key>` for a report). */
+  readonly id: string;
+  readonly label: string;
+  /** The IA tab the item belongs to (`data-tab-id` — the proofs' hook, as on a tab strip). */
+  readonly tabId: string;
+  /** The query the item navigates to on its own page (`{ s }` for a section, `{ m, r }` for a report). */
+  readonly query: Record<string, string>;
+  /** `data-report` (the report proofs' hook). */
+  readonly report?: string;
+  /** An item that opens another page instead (R1 / plan / R2 → the list their report is launched from). */
+  readonly link?: { readonly path: string; readonly query: Record<string, string> | null };
+  readonly hint?: string;
+}
+
+export interface HubSideGroup {
+  readonly label: string;
+  readonly items: readonly HubSideItem[];
+}
+
+/**
+ * D2 (design v2, artboards Reports / Settings): a hub's side list — module headers with a count, the items under them,
+ * the current one in --accent-bg; an optional search («ابحث عن تقرير»). Feature-agnostic: the hub page feeds it.
+ */
+@Component({
+  selector: 'app-hub-side',
+  imports: [RouterLink, AmsIcon],
+  template: `
+    <nav class="hside" [attr.aria-label]="label()" [attr.data-testid]="testId()">
+      @if (searchable()) {
+        <div class="hside__search">
+          <ams-icon name="search" [size]="16" />
+          <input
+            type="search"
+            [placeholder]="searchPlaceholder()"
+            [attr.aria-label]="searchPlaceholder()"
+            [value]="q()"
+            (input)="q.set($any($event.target).value)"
+          />
+        </div>
+      }
+      <div class="hside__list">
+        @for (g of filtered(); track g.label) {
+          @if (g.label) {
+            <div class="hside__group">
+              <span>{{ g.label }}</span
+              ><span class="num">{{ g.items.length }}</span>
+            </div>
+          }
+          @for (item of g.items; track item.id) {
+            @if (item.link) {
+              <a
+                class="hside__item"
+                [routerLink]="item.link.path"
+                [queryParams]="item.link.query"
+                [attr.data-report]="item.report ?? null"
+              >
+                <span>{{ item.label }}</span>
+                @if (item.hint) {
+                  <small>{{ item.hint }}</small>
+                }
+              </a>
+            } @else {
+              <button
+                type="button"
+                class="hside__item"
+                data-side-tab
+                [attr.data-tab-id]="item.tabId"
+                [attr.data-report]="item.report ?? null"
+                [attr.data-section]="item.report ? null : item.id"
+                [attr.aria-current]="item.id === active() ? 'page' : null"
+                (click)="picked.emit(item)"
+              >
+                <span>{{ item.label }}</span>
+              </button>
+            }
+          }
+        } @empty {
+          <div class="hside__empty">{{ emptyText() }}</div>
+        }
+      </div>
+    </nav>
+  `,
+  styleUrl: './hub-side.scss',
+  host: { style: 'display: block; min-width: 0' },
+})
+export class HubSide {
+  readonly groups = input.required<readonly HubSideGroup[]>();
+  readonly active = input<string | null>(null);
+  readonly label = input('');
+  readonly testId = input<string | null>(null);
+  readonly searchable = input(false);
+  readonly searchPlaceholder = input('بحث');
+  readonly emptyText = input('لا يوجد عنصر بهذا الاسم.');
+  readonly picked = output<HubSideItem>();
+
+  protected readonly q = signal('');
+  protected readonly filtered = computed(() => {
+    const q = this.q().trim();
+    return this.groups()
+      .map((g) => ({ ...g, items: q ? g.items.filter((i) => i.label.includes(q)) : g.items }))
+      .filter((g) => g.items.length > 0);
+  });
+}

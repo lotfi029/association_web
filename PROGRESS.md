@@ -4507,3 +4507,97 @@ section for the Storekeeper — now refused as before (N3).
 ### Deferred to local
 
 - The association's logo file (as D0).
+
+## D2 — design v2: Home, Reports hub, Settings hub
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D2 with D-9, D-10, D-11 and N2. Branch `design-v2` @ D1 `af60341`; API `master` @ `3e8ae30`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Home (artboard Main, N2, D-9) | `features/home/home-page.*` rebuilt: hero (Cairo date, «مرحبًا، {name}» from the token, "N مهام بحاجة إلى إجراء منك اليوم", up to three tiles — pending leaves, finance approvals, ready portions, draft documents — each only when its count is readable); «بحاجة إلى إجراء» = the pending leaves (`HR.Leaves.View`, newest 5) + the finance approval queue (`Finance.Transactions.Approve`, the five most recently submitted) + one row per other non-zero nav count the user can see (the bell's list: drafts, open kitchen requests, POs, deliveries, ready orders, expired meals, meal-distribution drafts, auto-transaction reviews, overdue installments), with module chips; «إجراءات سريعة» from `core/nav/quick-actions.ts` (pure, shared with the proofs), each gated by its create permission, else (none) the user's own pages; «اليوم في الجمعية» (pending leaves, draft inventory documents, ready portions from `/api/meal-batches`, the amount awaiting approval) — each row only with its permission. «آخر النشاط» absent (DA-3, D8) |
+| D-10 inline actions | Leave «اعتماد» / «رفض» (reason dialog, required) with `HR.Leaves.Approve` / `.Reject`, never on the user's own request; finance «اعتماد» with `Finance.Transactions.Approve`, never on a document the user created (SelfApproval) — that row keeps «فتح» only. Each action refreshes its counts (`NavBadgeService.invalidate`). `data/hr/leave-queue-api.service.ts` holds the three leave calls (a feature may not import another) |
+| Side-list hubs (artboards Reports / Settings) | `IaPage.layout: 'side'` → `layout/hub/hub-side.ts`: the page header, a 300px side list (module headers with a count, the current item in `--accent-bg`, sticky on wide screens, stacked below 900px), the hosted screen beside it. Items carry `data-tab-id` (+ `data-side-tab`) so the proofs read them like tabs (`hubTabs()` / `tabSel()` in `login.mjs`) |
+| Reports `/reports?m=&r=` | One page: the side list = every module the caller holds (`Inventory/Kitchen/Finance.Reports.View`), each = its registry read unchanged (lazily, `app.pages.ts`), searchable («ابحث عن تقرير»); under «المطبخ» the D-4 entries R1 «تقرير الإنتاج», «تقرير خطة الإنتاج», R2 «تقرير الموسم للرعاة» — each opens the list its report is launched from, shown with `Kitchen.Reports.View` + that list's permission. The three report pages lost their own pickers (the side list is the picker; `data-testid="report-list"` / `data-report` kept on it); filters, table and CSV export unchanged |
+| Settings `/settings?s=` (D-11) | The side list grouped by module (عام · الموارد البشرية · المخزون · المستفيدون · الحسابات); each section keeps its old page's guard; a role with none has no nav item and `/settings` is refused as before |
+
+### Proof — e2e/cloud/d2.mjs (276 steps, **0 failures**)
+
+Data (API, KPROOF UTF-8): two unpaid-leave requests for the fixture Cook (`KPROOF-D2 …`), a KPROOF-D2 cash account, the
+Accountant's pending expense `EXP_000044` and the FinanceManager's own `EXP_000045`.
+
+1. **Every role** (landing `/home`, greeting, quick actions, «اليوم» rows, attention rows each allowed, no «آخر النشاط»,
+   nav «التقارير» / «الإعدادات» iff allowed, Reports modules = the registries, Settings sections = its guards, each opened
+   with zero 403):
+
+| Role | Quick actions | Attention rows | «اليوم» rows | Reports modules | Settings sections |
+|---|---|---|---|---|---|
+| Admin | 6 | 16 | leave, drafts, portions, fin | inventory 13, kitchen 10 + R1/plan/R2, finance 10 | 9 in 5 groups |
+| HR | 2 | 2 | leave | — (refused) | — |
+| InventoryManager | 2 | 4 | drafts | inventory | warehouses |
+| Storekeeper | 1 | 4 | drafts | — (refused) | warehouses |
+| KitchenManager | 1 | 3 | portions | kitchen (+ R1/plan/R2) | — |
+| Cook | 1 | 3 | portions | kitchen | — |
+| Accountant | 1 | 2 | — | finance | funds, categories |
+| KitchenAccountant | 1 | 3 | fin | finance | funds, categories |
+| FinanceManager | 1 | 8 | fin | finance | funds, categories |
+
+2. **D-10**: HR approved one leave inline (204 → API `Approved`) and rejected the other with a reason (204 → `Rejected`);
+   the Storekeeper has no leave / finance row; the FinanceManager approved the Accountant's `EXP_000044` inline (→
+   `Approved`) while its own `EXP_000045` showed «فتح» only.
+3. **Reports**: all 33 registry reports opened as Admin and were the current item; CSV exported (UTF-8, Arabic) for
+   inventory `current-stock`, kitchen `stock`, finance `fund`; the search «حركة» left exactly «حركة المخزون · حركة النقدية ·
+   حركة البنوك»; the KitchenManager's R1 entry opened `/kitchen/production?tab=orders`.
+4. **Settings**: the password policy's history count saved in the hub 5 → 6 → 5, each equal to `GET /api/policy/password`.
+5. Axe 0 serious on `/home`, `/reports`, `/settings`; sweep 390/768/1440 without horizontal scroll (the report table
+   visible). Screenshots `e2e/cloud/out/d2-home-1440.png`, `d2-reports-1440.png`, `d2-settings-1440.png` next to the
+   Main / Reports / Settings artboards: same hero + attention list + side column; same side list | report card; same
+   grouped section list | section panel.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 520 | 0 | 0 | 0 |
+| w0 | 241 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 (first run 2 — see Decisions) | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 552 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 9 files / 164 tests (`ia.spec.ts` + 2: side layouts / D-11 groups, quick actions ⊂ the 184).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- Axe / sweep as above; HR regression (w0) clean.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **Reports is a side list, not module tabs**: the Reports artboard has no module tab strip — its side list is grouped by
+  module; the plan row's "module tabs" are those groups (`m` stays the URL's module).
+- **R1 / plan / R2 open their launch lists**: each needs its order / plan / season, so the hub entry opens the list the
+  report is launched from with a one-line hint; the report URLs are unchanged.
+- **Home's finance rows are the five most recently submitted**, the whole queue one click away; a queue longer than
+  its rows (leaves > 5, approvals > 5) keeps its count row too.
+- **No inline decision on one's own leave request** (the most conservative reading of D-10, as for SelfApproval).
+- **The report pages' own pickers removed** (the hub side list replaces them; every report still opens by URL).
+- **w2** gained two waits (the source radios / the drawer header's resolved names render a tick after their response);
+  the assertions are unchanged.
+
+### Deferred to local
+
+- Nothing new.

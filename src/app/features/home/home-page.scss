@@ -1,12 +1,12 @@
 @use '../../../styles/breakpoints' as bp;
 
+// design/v2/Main.dc.html — dark hero, then a 1.75fr / 1fr grid: «بحاجة إلى إجراء» | quick actions + today.
 :host {
   display: flex;
   flex-direction: column;
   gap: var(--s5);
 }
 
-// Artboard Main: the dark hero, radius 20, two decorative circles.
 .home-hero {
   position: relative;
   overflow: hidden;
@@ -17,6 +17,7 @@
   display: flex;
   align-items: center;
   gap: var(--s5);
+  flex-wrap: wrap;
 
   &__deco {
     position: absolute;
@@ -44,10 +45,14 @@
   &__text {
     position: relative;
     flex: 1;
-    min-width: 0;
+    min-width: 240px;
     display: flex;
     flex-direction: column;
     gap: 6px;
+
+    b {
+      color: var(--gold);
+    }
   }
 
   &__date {
@@ -71,35 +76,156 @@
     font-size: var(--fs-desc);
     color: var(--hero-text);
   }
+
+  &__tiles {
+    position: relative;
+    display: flex;
+    gap: var(--s3);
+    flex-wrap: wrap;
+  }
+
+  &__tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: var(--hero-tile);
+    min-width: 120px;
+
+    span {
+      font-size: var(--fs-label);
+      color: var(--side-muted);
+    }
+
+    b {
+      font-size: 24px;
+      font-weight: 700;
+    }
+  }
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: var(--s5);
+  align-items: start;
+
+  @include bp.bp-tablet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.home-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.home-tasks__head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--s5) var(--s5) var(--s4);
+}
+
+.home-tasks__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+
+  h2 {
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+
+  span {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
+
+.home-chips {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.home-chip {
+  height: 32px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  span {
+    font-size: var(--fs-label);
+    font-weight: 700;
+    color: var(--text-strong);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+
+    span {
+      color: var(--accent-fg);
+    }
+  }
+}
+
+.home-tasks__empty {
+  border-top: 1px solid var(--border);
+  padding: var(--s7) var(--s5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+
+  b {
+    color: var(--text);
+    font-size: var(--fs-body);
+  }
+}
+
+.home-tasks__empty-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  display: grid;
+  place-items: center;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .home-quick {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s2);
-
-  &__group {
-    font-size: var(--fs-label);
-    font-weight: 700;
-    color: var(--text-2);
-  }
-
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--s3);
-  }
 
   &__item {
     display: flex;
     align-items: center;
-    gap: var(--s3);
-    min-height: 52px;
-    padding: var(--s2) var(--s3);
+    gap: 10px;
+    min-height: 48px;
+    padding: var(--s2) 10px;
     border: 1px solid var(--border);
     border-radius: var(--r-btn);
     color: var(--text);
     text-decoration: none;
+    font-size: var(--fs-sm);
     font-weight: 500;
 
     &:hover {
@@ -109,14 +235,48 @@
   }
 
   &__icon {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--r-btn);
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-sm);
     display: grid;
     place-items: center;
     background: var(--accent-bg);
-    border: 1px solid var(--accent-tile-bd);
     color: var(--accent-fg);
     flex: none;
+  }
+}
+
+.home-today {
+  display: flex;
+  flex-direction: column;
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    padding: var(--s3) 0;
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+    font-size: var(--fs-body);
+
+    &:first-child {
+      border-top: 0;
+    }
+
+    b {
+      font-size: var(--fs-card);
+      font-weight: 700;
+
+      span {
+        font-size: var(--fs-sm);
+        color: var(--text-2);
+      }
+    }
+
+    &:hover {
+      color: var(--accent-fg);
+    }
   }
 }

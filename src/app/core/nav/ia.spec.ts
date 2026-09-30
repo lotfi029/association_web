@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import * as catalogModule from '@core/permissions/permissions';
 import { IA_GROUPS, IA_PAGES, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
+import { QUICK_ACTIONS } from './quick-actions';
 
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
 const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
@@ -46,5 +48,24 @@ describe('IA (D1)', () => {
     expect(pageForPath('/inventory/documents')?.id).toBe('invdocs');
     expect(pageForPath('/finance')?.id).toBe('fov');
     expect(pageForPath('/login')).toBeNull();
+  });
+});
+
+/** D2 (design v2): the side-list hubs and Home's quick actions. */
+describe('IA (D2)', () => {
+  it('lays out Reports and Settings as side lists; every Settings section sits under a module group (D-11)', () => {
+    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['reports', 'settings']);
+    expect(page('settings').tabs.every((t) => !!t.group)).toBe(true);
+    const accountant = holder('Finance.Funds.View', 'Finance.Categories.View');
+    expect(page('settings').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds', 'categories']);
+    expect(pageAllowed(page('settings'), holder('HR.Employees.View'))).toBe(false);
+  });
+
+  it('gates every quick action by a permission of the catalog', () => {
+    const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
+    const catalog = new Set(flat(catalogModule));
+    expect(catalog.size).toBe(184);
+    for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
+    expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });
 });

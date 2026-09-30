@@ -47,6 +47,8 @@ export interface IaTab {
   readonly scope: IaScope;
   /** Route `data.context` the hosted component reads (the shared kitchen-store / staff screens). */
   readonly context?: 'inventory' | 'kitchen' | 'hr';
+  /** D2: the side-list group a section sits under (a `layout: 'side'` page — Settings). */
+  readonly group?: string;
 }
 
 export interface IaPage {
@@ -62,6 +64,8 @@ export interface IaPage {
   readonly tabParam: 'tab' | 's' | 'm';
   /** Always linked with its tab param (the bare path is an old URL of another screen — see `legacy-map.ts`). */
   readonly requiresTab?: boolean;
+  /** D2 (artboards Reports / Settings): the tabs as a two-pane side list instead of a tab strip. */
+  readonly layout?: 'side';
   readonly tabs: readonly IaTab[];
 }
 
@@ -382,7 +386,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'التقارير',
         icon: 'chartColumn',
         path: '/reports',
+        subtitle: 'كل تقارير المخزون والمطبخ والحسابات في مكان واحد.',
         tabParam: 'm',
+        layout: 'side',
         tabs: [
           tab('inventory', 'المخزون', ['Inventory.Reports.View'], 'warehouse'),
           tab('kitchen', 'المطبخ', ['Kitchen.Reports.View'], 'kitchen'),
@@ -394,19 +400,21 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'الإعدادات',
         icon: 'settings',
         path: '/settings',
+        subtitle: 'سياسات وقوائم النظام. التغيير يسري على المستندات الجديدة.',
         tabParam: 's',
+        layout: 'side',
         // D-11: each section keeps its old page's guard. «كلمة المرور» first, so a bare /settings is still the old
         // password-policy page for whoever held it.
         tabs: [
-          tab('password', 'سياسة كلمة المرور', ['Identity.PasswordPolicy.View'], null),
-          tab('hr-lookups', 'البيانات الأساسية للموارد البشرية', ['Settings.View'], null),
-          tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null),
-          tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null),
-          tab('inventory', 'إعدادات المخزون', ['Settings.View'], null),
-          tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null),
-          tab('funds', 'الصناديق', ['Finance.Funds.View'], null),
-          tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null),
-          tab('finance', 'إعدادات الحسابات', ['Settings.View'], null),
+          tab('password', 'سياسة كلمة المرور', ['Identity.PasswordPolicy.View'], null, { group: 'عام' }),
+          tab('hr-lookups', 'البيانات الأساسية للموارد البشرية', ['Settings.View'], null, { group: 'الموارد البشرية' }),
+          tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
+          tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null, { group: 'المخزون' }),
+          tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),
+          tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null, { group: 'المستفيدون' }),
+          tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
+          tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, { group: 'الحسابات' }),
+          tab('finance', 'إعدادات الحسابات', ['Settings.View'], null, { group: 'الحسابات' }),
         ],
       },
     ],

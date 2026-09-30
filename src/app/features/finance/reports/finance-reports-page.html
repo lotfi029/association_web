@@ -6,13 +6,6 @@
 </div>
 
 <div class="repgrid">
-  <nav class="replist" aria-label="التقارير المالية" data-testid="report-list">
-    @for (r of reports; track r.key) {
-      <button type="button" class="replist__item" [attr.data-report]="r.key" [attr.aria-current]="r.key === report().key ? 'true' : null" (click)="selectReport(r.key)">
-        {{ r.label }}
-      </button>
-    }
-  </nav>
 
   <div class="repbody">
     <ams-card [heading]="report().label" [subheading]="report().description">

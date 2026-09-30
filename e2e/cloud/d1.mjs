@@ -13,9 +13,10 @@
 //      scroll at 390/768/1440 on /home and a hub page; axe 0 serious; screenshots at 1440 for the artboard comparison.
 import { chain, lib } from './chain.mjs';
 import {
-  axeCheck, collectNav, expectedNav, launch, legacyUrl, log, login, Proof, ROLES, tokenClaims, visit, WEB_URL,
+  axeCheck, collectNav, expectedNav, hubTabs, launch, legacyUrl, log, login, Proof, tabSel, ROLES, tokenClaims, visit, WEB_URL,
 } from './login.mjs';
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
+import { QUICK_ACTIONS } from '../../src/app/core/nav/quick-actions.ts';
 import { legacyTarget } from '../../src/app/core/router/legacy-map.ts';
 import { OLD_ROUTES } from '../../src/app/core/router/legacy-routes.fixture.ts';
 
@@ -26,15 +27,16 @@ const numbers = {};
 const table = [];
 
 async function hubState(page) {
-  return page.evaluate(() => {
+  const tabs = await hubTabs(page);
+  return page.evaluate((tabs) => {
     const hub = document.querySelector('.hub');
     return {
       page: hub?.getAttribute('data-page-id') ?? null,
       tab: hub?.getAttribute('data-tab-id') ?? null,
-      tabs: [...document.querySelectorAll('.hub [role="tab"][data-tab-id]')].map((t) => t.getAttribute('data-tab-id')),
+      tabs,
       panel: !!document.querySelector('.hub__panel')?.children.length,
     };
-  });
+  }, tabs);
 }
 
 try {
@@ -65,7 +67,10 @@ try {
     proof.check(`${role}: nav = the IA for its ${claims.permissions.length} permissions`, eq(nav.items, expected), `got ${JSON.stringify(nav.items)} expected ${JSON.stringify(expected)}`);
     const quick = await s.page.$$eval('[data-quick-id]', (els) => els.map((e) => e.getAttribute('data-quick-id')));
     const navPages = Object.values(expected).flat().filter((id) => id !== 'home');
-    proof.check(`${role}: Home's quick actions = its own pages`, eq([...quick].sort(), [...navPages].sort()), quick.join(' '));
+    // D2: the quick actions the role may create, else (none) its own pages (N2).
+    const wantQuick = QUICK_ACTIONS.filter((q) => has(q.permission)).map((q) => q.id);
+    const wantAny = wantQuick.length ? wantQuick : navPages;
+    proof.check(`${role}: Home's quick actions = its create actions, else its own pages`, eq([...quick].sort(), [...wantAny].sort()), quick.join(' '));
 
     let tabsOpened = 0;
     let t403 = 0;
@@ -77,7 +82,7 @@ try {
       if (page.tabs.length > 1) proof.check(`${role}: ${id} shows exactly its allowed tabs (N3)`, eq(st.tabs, want), `got ${st.tabs.join(',')} want ${want.join(',')}`);
       for (const tab of want) {
         if (page.tabs.length > 1 && st.tab !== tab) {
-          await s.page.click(`.hub [role="tab"][data-tab-id="${tab}"]`);
+          await s.page.locator(tabSel(tab)).first().click();
           await s.page.waitForLoadState('networkidle');
           await s.page.waitForTimeout(300);
         }

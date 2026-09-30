@@ -8,11 +8,33 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { IA_PAGES, IaPage, resolveTab, tabAllowed } from '@core/nav/ia';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
+import { HubSide, HubSideGroup, HubSideItem } from './hub-side';
+
+/** One entry of a side-list hub's tab (a report of a module's registry). */
+export interface HubSideEntry {
+  readonly key: string;
+  readonly label: string;
+}
+
+/** A side-list item that opens another page (R1 / plan / R2 → the list their report is launched from). */
+export interface HubSideLink {
+  readonly id: string;
+  readonly label: string;
+  readonly hint: string;
+  readonly path: string;
+  readonly query: Record<string, string> | null;
+  readonly anyOf: readonly string[];
+  readonly allOf?: readonly string[];
+}
 
 /** Route data of a hub page: the IA page id and, per tab id, the lazy loader of the screen that tab hosts. */
 export interface HubRouteData {
   readonly pageId: string;
   readonly loaders: Readonly<Record<string, () => Promise<Type<unknown>>>>;
+  /** D2 (Reports): per tab, its entries (lazy — the module's registry) and the query param that picks one. */
+  readonly sideEntries?: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>>;
+  readonly sideParam?: string;
+  readonly sideLinks?: Readonly<Record<string, readonly HubSideLink[]>>;
 }
 
 /**
@@ -28,9 +50,31 @@ export interface HubRouteData {
  */
 @Component({
   selector: 'app-hub-page',
-  imports: [NgComponentOutlet, AmsPageHeader, AmsTabs],
+  imports: [NgComponentOutlet, AmsPageHeader, AmsTabs, HubSide],
   template: `
     @if (page(); as p) {
+      @if (p.layout === 'side') {
+        <div class="hub hub--side" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null" [attr.data-side-ready]="sideReady() ? '' : null">
+          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
+          <div class="hub__split">
+            <app-hub-side
+              [groups]="sideGroups()"
+              [active]="sideActive()"
+              [label]="p.label"
+              [testId]="data.sideEntries ? 'report-list' : 'section-list'"
+              [searchable]="!!data.sideEntries"
+              searchPlaceholder="ابحث عن تقرير"
+              [emptyText]="data.sideEntries ? 'لا يوجد تقرير بهذا الاسم.' : 'لا يوجد قسم بهذا الاسم.'"
+              (picked)="pick($event)"
+            />
+            <div class="hub__panel hub__panel--side">
+              @if (component(); as c) {
+                <ng-container *ngComponentOutlet="c" />
+              }
+            </div>
+          </div>
+        </div>
+      } @else {
       <div class="hub" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null">
         @if (multi()) {
           <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
@@ -47,6 +91,7 @@ export interface HubRouteData {
           </div>
         }
       </div>
+      }
     }
   `,
   styleUrl: './hub-page.scss',
@@ -58,7 +103,7 @@ export class HubPage {
   private readonly permissions = inject(PermissionService);
   private readonly badges = inject(NavBadgeService);
 
-  private readonly data = this.route.snapshot.data as HubRouteData;
+  protected readonly data = this.route.snapshot.data as HubRouteData;
   protected readonly page = signal<IaPage | null>(IA_PAGES.find((p) => p.id === this.data.pageId) ?? null);
   protected readonly multi = computed(() => (this.page()?.tabs.length ?? 0) > 1);
 
@@ -86,7 +131,72 @@ export class HubPage {
   protected readonly component = signal<Type<unknown> | null>(null);
   private loadedFor: string | null = null;
 
+  // ─── D2: the side list (Reports / Settings) ────────────────────────────────────────────────────────────────────
+
+  private readonly entries = signal<Readonly<Record<string, readonly HubSideEntry[]>>>({});
+  private readonly sideKey = toSignal(this.route.queryParamMap.pipe(map((q) => (this.data.sideParam ? q.get(this.data.sideParam) : null))), {
+    initialValue: this.data.sideParam ? this.route.snapshot.queryParamMap.get(this.data.sideParam) : null,
+  });
+
+  protected readonly sideGroups = computed<readonly HubSideGroup[]>(() => {
+    const page = this.page();
+    if (page?.layout !== 'side') return [];
+    const allowed = page.tabs.filter((t) => tabAllowed(t, this.has));
+    const param = this.data.sideParam;
+    if (this.data.sideEntries && param) {
+      const entries = this.entries();
+      return allowed.map((t) => {
+        const items: HubSideItem[] = (entries[t.id] ?? []).map((e) => ({
+          id: `${t.id}:${e.key}`,
+          label: e.label,
+          tabId: t.id,
+          report: e.key,
+          query: { [page.tabParam]: t.id, [param]: e.key },
+        }));
+        for (const l of this.data.sideLinks?.[t.id] ?? []) {
+          if (!l.anyOf.some(this.has) || !(l.allOf ?? []).every(this.has)) continue;
+          items.push({ id: l.id, label: l.label, tabId: t.id, report: l.id, query: {}, link: { path: l.path, query: l.query }, hint: l.hint });
+        }
+        return { label: t.label, items };
+      });
+    }
+    const groups: { label: string; items: HubSideItem[] }[] = [];
+    for (const t of allowed) {
+      const label = t.group ?? '';
+      let g = groups.find((x) => x.label === label);
+      if (!g) groups.push((g = { label, items: [] }));
+      g.items.push({ id: t.id, label: t.label, tabId: t.id, query: { [page.tabParam]: t.id } });
+    }
+    return groups;
+  });
+
+  /** Every allowed tab's entries are in (the proofs read the list after this). */
+  protected readonly sideReady = computed(() => {
+    const page = this.page();
+    if (!page || !this.data.sideEntries) return true;
+    const entries = this.entries();
+    return page.tabs.every((t) => !tabAllowed(t, this.has) || !this.data.sideEntries?.[t.id] || !!entries[t.id]);
+  });
+
+  protected readonly sideActive = computed(() => {
+    const tab = this.activeTab();
+    if (!tab) return null;
+    if (!this.data.sideEntries) return tab.id;
+    const key = this.sideKey() ?? this.entries()[tab.id]?.[0]?.key;
+    return key ? `${tab.id}:${key}` : null;
+  });
+
+  protected pick(item: HubSideItem): void {
+    if (item.link) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: item.query });
+  }
+
   constructor() {
+    for (const t of this.page()?.tabs ?? []) {
+      const load = this.data.sideEntries?.[t.id];
+      if (!load || !tabAllowed(t, this.has)) continue;
+      void load().then((list) => this.entries.update((e) => ({ ...e, [t.id]: list })));
+    }
     effect(() => {
       const page = this.page();
       const tab = this.activeTab();

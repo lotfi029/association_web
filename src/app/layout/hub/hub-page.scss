@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 .hub {
   display: flex;
   flex-direction: column;
@@ -9,4 +11,16 @@
   flex-direction: column;
   gap: var(--s5);
   min-width: 0;
+}
+
+// D2 (artboards Reports / Settings): the side list | the section / report.
+.hub__split {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--s5);
+  align-items: start;
+
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -2,8 +2,8 @@ import { Type } from '@angular/core';
 import { Route } from '@angular/router';
 import { permissionGuard } from '@core/permissions/permission.guard';
 import type { Permission } from '@core/permissions/permissions';
-import { HubPage, HubRouteData } from '@layout/hub/hub-page';
-import { IA_GROUPS, IaPage } from '@core/nav/ia';
+import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
+import { IA_GROUPS, IA_PAGES, IaPage } from '@core/nav/ia';
 
 type Loader = () => Promise<Type<unknown>>;
 
@@ -121,6 +121,57 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
 };
 
+const entries = (list: readonly { key: string; label: string }[]): readonly HubSideEntry[] => list.map((r) => ({ key: r.key, label: r.label }));
+
+/** D2 (artboard Reports): the hub's report list reads the three registries unchanged (lazily — only when the hub opens). */
+const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>> = {
+  inventory: () => import('@features/inventory/reports/report-registry').then((m) => entries(m.INVENTORY_REPORTS)),
+  kitchen: () => import('@features/kitchen/reports/report-registry').then((m) => entries(m.KITCHEN_REPORTS)),
+  finance: () => import('@features/finance/reports/finance-report-registry').then((m) => entries(m.FINANCE_REPORTS)),
+};
+
+/** The permissions of an IA tab (the page a link opens must be one the caller may open). */
+function tabGuard(pageId: string, tabId: string): readonly string[] {
+  return IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
+}
+
+/**
+ * D-4 (R1 / R2): the per-document report pages are listed under «المطبخ» and open the list their report is launched
+ * from (each report needs its order / plan / season) — shown with `Kitchen.Reports.View` (their route guard) and the
+ * list's own permission.
+ */
+const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
+  kitchen: [
+    {
+      id: 'r1-production',
+      label: 'تقرير الإنتاج',
+      hint: 'من «أوامر الإنتاج»: افتح الأمر ثم «تقرير الإنتاج»',
+      path: '/kitchen/production',
+      query: { tab: 'orders' },
+      anyOf: tabGuard('kprod', 'orders'),
+      allOf: ['Kitchen.Reports.View'],
+    },
+    {
+      id: 'r1-plan',
+      label: 'تقرير خطة الإنتاج',
+      hint: 'من «خطط الإنتاج»: افتح الخطة ثم «تقرير الخطة»',
+      path: '/kitchen/production',
+      query: { tab: 'plans' },
+      anyOf: tabGuard('kprod', 'plans'),
+      allOf: ['Kitchen.Reports.View'],
+    },
+    {
+      id: 'r2-season',
+      label: 'تقرير الموسم للرعاة',
+      hint: 'من «المواسم»: افتح الموسم ثم «تقرير الموسم للرعاة»',
+      path: '/kitchen/setup',
+      query: { tab: 'seasons' },
+      anyOf: tabGuard('ksetup', 'seasons'),
+      allOf: ['Kitchen.Reports.View'],
+    },
+  ],
+};
+
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];
@@ -134,7 +185,8 @@ function hubRoute(page: IaPage): Route {
   const loaders = LOADERS[page.id];
   const union = [...new Set(page.tabs.flatMap((t) => t.anyOf))] as Permission[];
   const context = page.tabs.find((t) => t.context)?.context;
-  const data: HubRouteData & { context?: string } = { pageId: page.id, loaders, ...(context ? { context } : {}) };
+  const side = page.id === 'reports' ? { sideEntries: REPORT_ENTRIES, sideParam: 'r', sideLinks: REPORT_LINKS } : {};
+  const data: HubRouteData & { context?: string } = { pageId: page.id, loaders, ...side, ...(context ? { context } : {}) };
   return {
     path: page.path.slice(1),
     pathMatch: 'full',

@@ -1,0 +1,103 @@
+@use '../../../styles/breakpoints' as bp;
+
+// D2 (design v2): the hub side list (Reports / Settings).
+
+.hside {
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--s4));
+
+  @include bp.bp-narrow {
+    position: static;
+  }
+}
+
+.hside__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: var(--s3);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+
+  ams-icon {
+    position: absolute;
+    inset-inline-start: var(--s5);
+  }
+
+  input {
+    width: 100%;
+    height: 38px;
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-input);
+    padding-inline: 36px var(--s3);
+    font: inherit;
+    font-size: var(--fs-body);
+    color: var(--text);
+    background: var(--surface);
+  }
+}
+
+.hside__list {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s2);
+  max-height: calc(100dvh - var(--topbar-h) - 140px);
+  overflow-y: auto;
+
+  @include bp.bp-narrow {
+    max-height: none;
+  }
+}
+
+.hside__group {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--s3) 10px var(--s1);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.hside__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 38px;
+  justify-content: center;
+  padding: var(--s1) 10px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-body);
+  text-align: start;
+  text-decoration: none;
+
+  small {
+    font-size: var(--fs-label);
+    color: var(--text-2);
+  }
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &[aria-current='page'] {
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+    font-weight: 700;
+  }
+}
+
+.hside__empty {
+  padding: var(--s4) 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}

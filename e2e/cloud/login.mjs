@@ -287,6 +287,14 @@ export async function axeCheck(page, { exclude = [] } = {}) {
  * One proof run: `step()` records role, action, URL, the /api/ statuses since the previous step and the
  * visible-GUID check; `finish()` prints the table and writes results/<name>.json (git-ignored, no secrets).
  */
+/** D2: a hub's tabs — the tab strip, or a side-list hub's items (Reports / Settings), deduped, once the list is in. */
+export const tabSel = (id) => `.hub [role="tab"][data-tab-id="${id}"], .hub [data-side-tab][data-tab-id="${id}"]`;
+export async function hubTabs(page) {
+  if (await page.locator('.hub--side').count()) await page.locator('.hub--side[data-side-ready]').waitFor({ timeout: 10000 });
+  const ids = await page.$$eval('.hub [role="tab"][data-tab-id], .hub [data-side-tab][data-tab-id]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
+  return [...new Set(ids)];
+}
+
 export class Proof {
   constructor(name) {
     this.name = name;

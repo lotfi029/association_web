@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectNav, latinWords, launch, log, login, Proof, ROLES, visit } from './login.mjs';
+import { collectNav, latinWords, hubTabs, launch, log, login, Proof, tabSel, ROLES, visit } from './login.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Stored data, not interface text: the API finance proofs' bank name «KPROOF Bank»; the seeded admin's note «test login»;
@@ -61,10 +61,10 @@ try {
     for (const link of links) {
       await visit(s.page, link.href);
       // D1: a hub page hosts several screens as tabs — every tab is a page of the sweep, as each was a nav item before.
-      const tabs = await s.page.$$eval('.hub [role="tab"][data-tab-id]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
+      const tabs = await hubTabs(s.page);
       for (const [i, tab] of (tabs.length ? tabs : [null]).entries()) {
         if (i > 0) {
-          await s.page.click(`.hub [role="tab"][data-tab-id="${tab}"]`);
+          await s.page.locator(tabSel(tab)).first().click();
           await s.page.waitForLoadState('networkidle');
           await s.page.waitForTimeout(300);
         }

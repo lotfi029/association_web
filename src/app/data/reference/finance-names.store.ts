@@ -46,14 +46,16 @@ interface SeasonRow {
   readonly nameAr: string;
 }
 
-const CHUNK = 200;
+/** Ids per `?ids=` request: ≤ 150, not the API's 200 — 200 GUIDs pass Kestrel's 8 KB request line (414; see
+ * `reference-store.ts` `BATCH_CHUNK_SIZE`). */
+const CHUNK = 150;
 
 /**
  * W8: account, category, fund, kitchen and season names by id for the Finance screens. Only for a caller holding
  * `Finance.Transactions.View` or `Finance.Sponsorships.View` (the finance lookups' gate) — never attempted otherwise.
  *
  * Sources (decision, contracts read verbatim): kitchens and seasons resolve through the lookups' `?ids=` (ids-mode
- * resolves inactive rows, ≤ 200 per call, chunked). The account and category lookups take **no** `ids` (they return every
+ * resolves inactive rows, ≤ 150 per call, chunked). The account and category lookups take **no** `ids` (they return every
  * active, in-scope row), so an inactive one would not resolve there: accounts load once from `GET /accounts` when the
  * caller holds `Accounts.View` (in-scope, inactive included), else from `GET /lookups/accounts`; categories from
  * `GET /categories?includeInactive=true` with `Categories.View`, else `GET /lookups/categories`; funds from
@@ -115,7 +117,7 @@ export class FinanceNamesStore {
   readonly kitchens = this._kitchens.asReadonly();
   readonly seasons = this._seasons.asReadonly();
 
-  /** Schedules kitchen ids for `?ids=` resolution (debounced 50 ms, chunked ≤ 200). */
+  /** Schedules kitchen ids for `?ids=` resolution (debounced 50 ms, chunked ≤ 150). */
   resolveKitchens(ids: readonly string[]): void {
     this.request('kitchens', ids);
   }

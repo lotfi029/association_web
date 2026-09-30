@@ -1,3 +1,4 @@
+import { openOnNewParam } from '@core/router/new-param';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -128,6 +129,8 @@ export class ProductionListPage {
   protected readonly mealRequestOpen = signal(false);
 
   constructor() {
+    // D6 (header «جديد»): `?new=1` opens the create form once the kitchens are loaded (and the season gate allows it).
+    openOnNewParam(() => this.permissions.has(KitchenPermissions.Production.Create) && this.gate.canCreate(), () => this.kitchenOptions().length > 0, () => this.openCreateForm());
     effect(() => {
       const kitchenId = this.scopeStore.selectedKitchenId();
       this.orders.value(); // reload the plan index with the orders (a release adds lines' orders)

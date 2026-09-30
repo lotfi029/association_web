@@ -285,6 +285,11 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'flame',
         path: '/kitchen/production',
         tabParam: 'tab',
+        actionsLabel: 'جديد',
+        actions: [
+          { id: 'order', label: 'أمر إنتاج', detail: 'إنتاج وجبة بعدد حصص', tab: 'orders', permission: 'Kitchen.Production.Create' },
+          { id: 'plan', label: 'خطة إنتاج', detail: 'وجبات يوم في مطبخ', tab: 'plans', permission: 'Kitchen.Plans.Create' },
+        ],
         tabs: [
           tab('orders', 'أوامر الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyPo'] }),
           tab('plans', 'خطط الإنتاج', ['Kitchen.Plans.View'], 'kitchen'),
@@ -310,6 +315,10 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'box',
         path: '/kitchen/materials',
         tabParam: 'tab',
+        actionsLabel: 'جديد',
+        actions: [
+          { id: 'request', label: 'طلب مواد', detail: 'مواد من المخزن للمطبخ', tab: 'requests', permission: 'Kitchen.MaterialRequests.Create' },
+        ],
         tabs: [
           tab('requests', 'طلبات المواد', ['Kitchen.MaterialRequests.View'], 'kitchen'),
           tab('deliveries', 'الاستلام من المخزن', ['Kitchen.Deliveries.View'], 'kitchen', { badgeKeys: ['pendDel'] }),

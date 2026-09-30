@@ -1,4 +1,4 @@
-<ams-drawer [open]="planId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="onClose()">
+<ams-drawer [open]="planId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" [pageLink]="planId() ? '/kitchen/plans/' + planId() : null" (closed)="onClose()">
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
@@ -26,6 +26,9 @@
             <dt>الحالة</dt>
             <dd>{{ docStatusPill(d.status).label }}</dd>
           </dl>
+
+          <h3 class="sechead">تقدّم الخطة</h3>
+          <ams-stepper [steps]="progress()" label="تقدّم الخطة" data-testid="plan-progress" />
 
           <h3 class="sechead">بنود الخطة</h3>
           <table class="lines">

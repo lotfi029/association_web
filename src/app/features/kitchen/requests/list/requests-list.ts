@@ -1,3 +1,4 @@
+import { openOnNewParam } from '@core/router/new-param';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -93,6 +94,11 @@ export class RequestsListPage {
   protected readonly createForm = signal<CreateFormModel>({ kitchenId: '', neededBy: todayIso() });
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+
+  constructor() {
+    // D6 (header «جديد»): `?new=1` opens the create form once the kitchens are loaded (and the season gate allows it).
+    openOnNewParam(() => this.permissions.has(KitchenPermissions.MaterialRequests.Create) && this.gate.canCreate(), () => this.kitchenOptions().length > 0, () => this.openCreateForm());
+  }
 
   protected openCreateForm(): void {
     const scopedKitchenId = this.scopeStore.selectedKitchenId();

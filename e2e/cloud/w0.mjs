@@ -81,7 +81,9 @@ try {
   // R1: a Kitchen role resolves supplier names through /api/suppliers/lookup (no /api/suppliers → 403)
   const listForKm = await api('KitchenManager', 'GET', '/api/suppliers');
   const lookup = await api('KitchenManager', 'GET', '/api/suppliers/lookup?search=KPROOF');
-  const ids = (lookup.data ?? []).map((r) => r.id);
+  // ≤ 150 ids per request, as the web batches them (reference-store.ts BATCH_CHUNK_SIZE): the API accepts 200, but 200
+  // GUIDs pass Kestrel's 8 KB request line (414) — the dev data holds more than 200 KPROOF suppliers since D6
+  const ids = (lookup.data ?? []).map((r) => r.id).slice(0, 150);
   const byIds = await api('KitchenManager', 'GET', `/api/suppliers/lookup?activeOnly=false&${ids.map((i) => `ids=${i}`).join('&')}`);
   proof.check('R1: KitchenManager GET /api/suppliers is 403 (why the web must not call it)', listForKm.status === 403, `${listForKm.status}`);
   proof.check('R1: KitchenManager GET /api/suppliers/lookup?ids= resolves names', byIds.status === 200 && byIds.data.length === ids.length,

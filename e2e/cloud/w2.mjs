@@ -11,6 +11,8 @@ const drawer = (page) => page.locator('.ams-drawer');
 const byName = (rows, nameAr) => rows.find((r) => r.nameAr === nameAr);
 /** Selects the first option whose text starts with `prefix` (labels carry extra text, e.g. «(BEN_0003)»). */
 async function selectByPrefix(select, prefix) {
+  // the picker's options come from a lookup: wait for the one we want (not just the first read) before choosing
+  await select.locator('option', { hasText: prefix }).first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
   const texts = await select.locator('option').allInnerTexts();
   const label = texts.find((t) => t.trim().startsWith(prefix));
   if (!label) throw new Error(`no option starting with ${prefix} in [${texts.join(' | ')}]`);

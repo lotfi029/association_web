@@ -4848,3 +4848,109 @@ proof now waits for that content; re-run alone 50 / 0 (the row above). A step fa
 ### Deferred to local
 
 - Nothing new.
+
+## D6 — design v2: Kitchen (today, the order and plan pages, «جديد» menus)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D6 with D-4 (the meal-cost tab kept). Branch `design-v2` @ D5 `c21829a`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| KitToday `/kitchen` | «المطبخ اليوم» — header kitchen · long date and «خطة إنتاج جديدة» (with `Kitchen.Plans.Create`, → the plans tab's form through `?new=1`); the active-season banner; «ما يلزم الآن» (the kitchen's counts, each row only linking to a tab the role may open); «الوجبات الجاهزة الآن» with portion meters; «مسار الإنتاج» — three stages (`data-stage` waiting / ready / produced) from the orders the dashboard already reads, each card opening the order page. Every block with its permission; same reads as before (no new API) |
+| Order page `/kitchen/production/:id` | Generic `layout/detail/detail-page.ts` (`detail()` in `app.pages.ts`, GUID-only, guarded like the list tab): breadcrumb, «أمر إنتاج» + number, then the production drawer inline — «الأمر» and **«تكلفة الوجبة»** (D-4) tabs, status flow, «إنتاج» and every action unchanged |
+| KitPlan `/kitchen/plans/:id` | The same over the plan drawer, which gained **«تقدّم الخطة»** (`ui/stepper`, also in the drawer): اعتماد الخطة → تحويل إلى أوامر إنتاج → المواد والاستلام → الإنتاج → إغلاق الخطة, derived from the plan's status and its lines' live order statuses (no new read); then lines, «اعتماد» on a Draft, «إغلاق الخطة», «تقرير الخطة» past Draft (with `Kitchen.Reports.View`, → the unchanged `/kitchen/plans/:id/report` — not a GUID-only match, so it keeps its route) |
+| «جديد» menus | IA `actions` on «الإنتاج» (أمر إنتاج / خطة إنتاج) and «مواد المطبخ» (طلب مواد), each with its create permission; the three lists open their form on `?new=1` (`openOnNewParam` now also takes a signal-backed permission check) |
+| Drawers | The production and plan drawers gained «فتح كصفحة» |
+| Meals, materials, store, recipes, setup | Unchanged screens in their v2 hub pages (D1) — POs and the FU-1 draft links included |
+
+### Proof — e2e/cloud/d6.mjs (39 steps, **0 failures**)
+
+1. KitchenManager «المطبخ اليوم»: header = the fixture kitchen · today; the season banner names the active season;
+   every «ما يلزم الآن» row links into the kitchen pages; Arabic only; «خطة إنتاج جديدة» opens the plan form (`new`
+   dropped).
+2. `KPL_000085` on its page: the plan drawer inline, no scrim; Draft → «اعتماد», no report; «تقدّم الخطة» = step 1 current,
+   the rest to do. Released → `KPO_000142` in
+   «مسار الإنتاج» (awaiting materials); the page now offers «تقرير الخطة», which opens the plan report. Materials issued
+   and received → the order under «جاهز للإنتاج»; its card → the order page: «الأمر» | «تكلفة الوجبة» inline;
+   «إنتاج» → Produced (204 = the API); «تكلفة الوجبة» shows the cost. Back on the plan page «تقدّم الخطة» = every step
+   done — the API closes the plan with its last order (Closed), which the stepper follows.
+3. «جديد» on «الإنتاج» = order, plan; on «مواد المطبخ» = request; the Cook (no `Kitchen.Plans.Create`) has no
+   «خطة إنتاج جديدة».
+4. Axe 0 serious and sweep 390/768/1440 on KitToday, the plan page, the order page; screenshots
+   `e2e/cloud/out/d6-*-1440.png` next to KitToday / KitPlan / KitProduction.
+
+The rest of the plan row's chain runs on the v2 pages through the redirects (the table below): meal distribution and
+waste (`w1`, `w6`), the season close check (`w6`), purchase orders, receipt against a PO, close-short and the FU-1 draft
+links (`w5`, `w6`, `fu1`), the recipe availability check → production request (`w5`).
+
+The first run failed one check of the proof itself: it expected «تقرير الخطة» on the fixture's Draft plan, which the
+drawer (rightly, W6) shows only past Draft. The proof now expects «اعتماد» on the Draft and proves the report after
+release. A later run expected «إغلاق الخطة» to be the current step after production; the API had already closed the
+plan (its only order produced), so the check now follows the plan's own status from the API.
+
+### Fix found on the way — `?ids=` batches of 200 answered 414
+
+The first D6 suite run failed two `w0` R1 checks (`GET /api/suppliers/lookup?ids=` as the KitchenManager and the
+FinanceManager → **414**). The dev database now holds more than 200 KPROOF suppliers, so the lookup's 200 results fed
+back as 200 `ids=` make an ~8.2 KB query string, over Kestrel's default 8 KB request line; the API rejects it before the
+endpoint runs (probe: 150 GUIDs → 401 unauthenticated, 190 → 401, 200 → 414). The web batched `resolve*` at the API's cap
+of 200 (`reference-store.ts` `BATCH_CHUNK_SIZE`, `finance-names.store.ts` `CHUNK`), so any screen with 200 distinct ids
+of one kind would have shown unresolved names (R1). Both now batch **150** (~6.2 KB); `reference-store.spec.ts`
+expects 450 → 150/150/150 and pins a full batch under 8 KB (and 200 over it); `w0` sends ≤ 150 ids like the web;
+CLAUDE.md R1 says «chunked ≤ 150» and why. The API's 200-id validator is unchanged (DA adds reads only).
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 527 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 568 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+Run in three parts across two container restarts (bring-up retry 1 of 3 each time succeeded): d0–d6, w0–w4; then w2 alone;
+then w5–fu1 — all on this tree (after the `?ids=` fix). `w2` crashed once in the second part at its own
+`selectByPrefix` («no option … in []»): the helper read the beneficiary picker's options before its lookup had filled
+them. It now waits (10 s) for the wanted option; re-run 28 / 0. A step fails on any 403 or visible GUID, so 0 failures =
+0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 170 tests (`ia.spec.ts`: pages with actions; the request-line spec).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **One generic detail page** (`layout/detail/`) for the order, plan and (D7) sponsorship pages: route data names the
+  read, the number field, the drawer and its id input; the guard is the list tab's own `anyOf`.
+- **The pipeline is built from the orders KitToday already reads** (no board API); «تم الإنتاج» shows today's produced
+  orders only.
+- **«تقدّم الخطة» has five steps, not the artboard's seven**: the plan detail carries its orders' statuses, not the
+  material requests', so «صرف المواد» and «استلام المواد» are one step «المواد والاستلام»; meal distribution / waste is
+  per batch, not per plan, so it is not a plan step. No new read.
+- **The plan report keeps its own route** (`/kitchen/plans/:id/report`, the R1 page), reached from the plan page.
+
+### Deferred to local
+
+- The API accepts 200 `ids` per lookup but its host rejects the request line past 8 KB: either lower the validator to
+  150 or raise `Kestrel:Limits:MaxRequestLineSize` in the API — an API decision, left to the owner; the web no longer
+  depends on it.

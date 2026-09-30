@@ -121,10 +121,11 @@ class WholeListCache<TRaw, TNormalized> {
  * the whole list up front would be wasteful or impossible (no whole-list route the caller is
  * allowed to call). Multiple `request(ids)` calls issued within the debounce window merge into one
  * HTTP call, per the M0 brief's own "50 ms batch `resolve*(ids)` loader" requirement. */
-/** The API's own per-request id cap (`reference-lookups-api.service.ts`'s `MAX_LOOKUP_IDS`) — kept
- * as a separate constant here rather than imported, since `BatchIdCache` chunks *before* calling
- * `fetchByIds`, so it must never itself hand a single call more than this many ids. */
-const BATCH_CHUNK_SIZE = 200;
+/** Ids per `?ids=` request. The API accepts 200 (`reference-lookups-api.service.ts`'s `MAX_LOOKUP_IDS`), but 200 GUIDs
+ * make an ~8.2 KB query string — past Kestrel's 8 KB request line, answered 414 before the endpoint runs (D6: seen once
+ * the dev data held > 200 suppliers). 150 ids ≈ 6.2 KB leaves room for the path and the other parameters. `BatchIdCache`
+ * chunks *before* calling `fetchByIds`, so a single call never carries more than this many ids. */
+const BATCH_CHUNK_SIZE = 150;
 
 class BatchIdCache<TRaw, TNormalized> {
   private readonly _resolved = signal<ReadonlyMap<string, TNormalized>>(new Map());
@@ -161,7 +162,7 @@ class BatchIdCache<TRaw, TNormalized> {
     this.timer = setTimeout(() => this.flush(), this.debounceMs);
   }
 
-  /** M0.1-5: splits `ids` into ≤200-id chunks and runs them in parallel with `forkJoin` — a single
+  /** M0.1-5: splits `ids` into ≤150-id chunks (D6: was 200 — see `BATCH_CHUNK_SIZE`) and runs them in parallel with `forkJoin` — a single
    * `fetchByIds(ids)` call used to silently rely on `idsParams`' own `.slice(0, 200)`, so a batch
    * past 200 (450 ids -> 3 chunks of 200/200/50) would drop everything beyond the 200th with no
    * error and no way for the caller to notice. */
@@ -299,7 +300,7 @@ export class ReferenceStore {
   );
 
   /** W0 (R1): Kitchen and Finance roles don't hold `Suppliers.View` (FIX-3 C8: 403 on `/api/suppliers`), so every
-   * sponsor, donor or payee id they see resolves through `/api/suppliers/lookup?ids=` (chunked ≤ 200). */
+   * sponsor, donor or payee id they see resolves through `/api/suppliers/lookup?ids=` (chunked ≤ 150). */
   private readonly suppliersLookupBatch = new BatchIdCache<SupplierLookupItem, ReferenceSupplier>(
     (ids) => this.lookups.supplierLookup({ ids, activeOnly: false }),
     (row) => row.id,

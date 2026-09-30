@@ -9,19 +9,37 @@ import type { MealBatchPage } from '@data/kitchen/models/meal-batch.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
+import { RouterLink } from '@angular/router';
+import { longDateCairo, todayCairo } from '@core/date/date';
+import { IA_PAGES, tabAllowed } from '@core/nav/ia';
+import type { ProductionOrderSummary } from '@data/kitchen/models/production-order.model';
+import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsMetric } from '@ui/metric/metric';
+import { AmsIcon } from '@ui/icon/icon';
+import { AmsMeter } from '@ui/meter/meter';
 import { AmsUseBy } from '@ui/use-by/use-by';
+import { SeasonBanner } from '../shared/season-banner';
 
-/** M8 — `/kitchen/dashboard` (K10/R7). 5 metrics read verbatim from `KitchenDashboard`'s own
+/** «مسار الإنتاج» columns (artboard KitToday) — the kitchen's orders by stage. */
+const PIPELINE: readonly { id: string; label: string; statuses: readonly string[]; producedToday?: boolean }[] = [
+  { id: 'waiting', label: 'بانتظار المواد', statuses: ['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected'] },
+  { id: 'ready', label: 'جاهز للإنتاج', statuses: ['Ready'] },
+  { id: 'produced', label: 'أُنتج اليوم', statuses: ['Produced'], producedToday: true },
+];
+
+/** D6 (design v2, artboard KitToday) — «المطبخ اليوم»: the season banner, «ما يلزم الآن» (the five dashboard counts,
+ * each linking to where it is handled), «الوجبات الجاهزة الآن», «مسار الإنتاج» (`Kitchen.Production.View`), the expired
+ * raw materials table, and «خطة إنتاج جديدة» — every block and link with its permission.
+ *
+ * M8 — `/kitchen/dashboard` (K10/R7). 5 metrics read verbatim from `KitchenDashboard`'s own
  * contract (`Kitchen.Dashboard.View`, kitchen-scoped) — unlike Inventory's own dashboard, every
  * count here is kitchen-scoped, with no org-wide exemption. "Meals on hand" is not part of the
  * dashboard's own DTO — it reuses M7's `GET /api/meal-batches?onlyAvailable=true`, the same source
  * the meal-batches list already reads, filtered to the scoped kitchen when one is selected. */
 @Component({
   selector: 'app-kitchen-dashboard-page',
-  imports: [AmsCard, AmsEmpty, AmsMetric, AmsUseBy],
+  imports: [RouterLink, AmsAttentionList, AmsCard, AmsEmpty, AmsIcon, AmsMeter, AmsUseBy, SeasonBanner],
   templateUrl: './kitchen-dashboard-page.html',
   styleUrl: './kitchen-dashboard-page.scss',
 })
@@ -69,6 +87,55 @@ export class KitchenDashboardPage {
   });
 
   protected readonly mealsOnHandItems = computed(() => (this.mealsOnHand.hasValue() ? this.mealsOnHand.value().items : []));
+
+  protected readonly today = longDateCairo(true);
+  private readonly has = (p: string) => this.permissions.has(p);
+  private tabOpen(pageId: string, tabId: string): boolean {
+    const t = IA_PAGES.find((p) => p.id === pageId)?.tabs.find((x) => x.id === tabId);
+    return !!t && tabAllowed(t, this.has);
+  }
+  protected readonly kitchenName = computed(() => {
+    const id = this.scopeStore.selectedKitchenId();
+    return id ? (this.referenceStore.kitchens().get(id)?.nameAr ?? '') : 'كل مطابخك';
+  });
+  protected readonly newPlan = computed(() => this.has(KitchenPermissions.Plans.Create) && this.tabOpen('kprod', 'plans'));
+
+  /** «ما يلزم الآن»: each non-zero dashboard count, linking to the tab that handles it. */
+  protected readonly todo = computed<AttentionItem[]>(() => {
+    const d = this.dashboard.hasValue() ? this.dashboard.value() : null;
+    if (!d) return [];
+    const rows: (AttentionItem & { count: number; page: string; tab: string })[] = [
+      { id: 'deliveries', count: d.pendingDeliveries, icon: 'truck', title: 'استلامات من المخزن بانتظار التأكيد', meta: 'مواد صُرفت للمطبخ ولم تُستلم بعد', tag: 'استلام', tagTone: 'info', page: 'kmat', tab: 'deliveries' },
+      { id: 'expiring', count: d.mealsExpiringSoon, icon: 'clock', title: 'وجبات قاربت على الانتهاء', meta: 'اصرفها أولًا', tag: 'قريبة الانتهاء', tagTone: 'warning', page: 'kmeals', tab: 'batches' },
+      { id: 'expired', count: d.expiredMealsNotWrittenOff, icon: 'alertCircle', title: 'وجبات منتهية غير مُتلَفة', meta: 'سجّل الهدر', tag: 'منتهية', tagTone: 'danger', page: 'kmeals', tab: 'waste' },
+      { id: 'requests', count: d.openRequests, icon: 'clipboard', title: 'طلبات مواد مفتوحة', meta: 'لم تُصرف بالكامل بعد', tag: 'طلب مواد', tagTone: 'accent', page: 'kmat', tab: 'requests' },
+      { id: 'raw', count: d.expiredRawMaterialLots, icon: 'alertCircle', title: 'دفعات مواد خام منتهية', meta: 'في مخزون المطبخ', tag: 'مواد منتهية', tagTone: 'danger', page: 'kmat', tab: 'write-offs' },
+    ];
+    return rows
+      .filter((r) => r.count > 0)
+      .map((r) => {
+        const open = this.tabOpen(r.page, r.tab);
+        const page = IA_PAGES.find((p) => p.id === r.page)!;
+        return { ...r, title: `${number(r.count)} ${r.title}`, link: open ? page.path : null, linkQuery: open ? { tab: r.tab } : null, linkLabel: 'فتح' };
+      });
+  });
+
+  /** «مسار الإنتاج» — `GET /api/production-orders` of the header kitchen (only with `Kitchen.Production.View`). */
+  protected readonly canPipeline = computed(() => this.has(KitchenPermissions.Production.View));
+  protected readonly orders = httpResource<readonly ProductionOrderSummary[]>(() => {
+    if (!this.scopeStore.kitchenScopeLoaded() || !this.canPipeline()) return undefined;
+    const kitchenId = this.scopeStore.selectedKitchenId();
+    return kitchenId ? `/api/production-orders?kitchenId=${kitchenId}` : '/api/production-orders';
+  });
+  protected readonly pipeline = computed(() => {
+    const all = this.orders.hasValue() ? this.orders.value() : [];
+    const today = todayCairo();
+    return PIPELINE.map((c) => {
+      const items = all.filter((o) => c.statuses.includes(o.status) && (!c.producedToday || o.productionDate === today));
+      return { ...c, count: items.length, items: items.slice(0, 3) };
+    });
+  });
+  protected readonly readyTotal = computed(() => this.mealsOnHandItems().reduce((s, b) => s + b.remainingQty, 0));
 
   protected mealName(mealId: string): string {
     return this.referenceStore.meals().get(mealId)?.nameAr ?? mealId;

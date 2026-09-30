@@ -8,7 +8,7 @@ import { ActivatedRoute, Router } from '@angular/router';
  * checks; without it nothing opens. `extraKeys` are the form's own presets (e.g. `supplier`), dropped with `new`. Call
  * from an injection context (a constructor).
  */
-export function openOnNewParam(allowed: boolean, ready: () => boolean, open: () => void, extraKeys: readonly string[] = []): void {
+export function openOnNewParam(allowed: boolean | (() => boolean), ready: () => boolean, open: () => void, extraKeys: readonly string[] = []): void {
   const route = inject(ActivatedRoute);
   const router = inject(Router);
   if (route.snapshot.queryParamMap.get('new') !== '1') return;
@@ -19,7 +19,7 @@ export function openOnNewParam(allowed: boolean, ready: () => boolean, open: () 
     done = true;
     ref.destroy();
     clearTimeout(timer);
-    if (allowed) untracked(open);
+    if (untracked(() => (typeof allowed === 'function' ? allowed() : allowed))) untracked(open);
     const drop = Object.fromEntries(['new', ...extraKeys].map((k) => [k, null]));
     void router.navigate([], { relativeTo: route, queryParams: drop, queryParamsHandling: 'merge', replaceUrl: true });
   };

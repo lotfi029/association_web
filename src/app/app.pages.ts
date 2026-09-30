@@ -2,6 +2,7 @@ import { inject, Type } from '@angular/core';
 import { Route, Router, UrlMatcher } from '@angular/router';
 import { permissionGuard } from '@core/permissions/permission.guard';
 import type { Permission } from '@core/permissions/permissions';
+import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
 import { IA_GROUPS, IA_PAGES, IaPage } from '@core/nav/ia';
 
@@ -219,6 +220,13 @@ function idMatcher(prefix: string): UrlMatcher {
       : null;
 }
 
+/** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions. */
+function detail(prefix: string, data: DetailRouteData): Route {
+  const [pageId, tabId] = [data.pageId, data.tabId];
+  const guard = IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
+  return { matcher: idMatcher(prefix), canMatch: [permissionGuard(guard)], component: DetailPage, data };
+}
+
 /** D4: a DA-1 document kind → its list tab. */
 const NEW_DOC_TAB: Readonly<Record<string, string>> = {
   receipt: 'receipts',
@@ -255,6 +263,25 @@ export function detailRoutes(): Route[] {
       canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
       loadComponent: () => import('@features/beneficiaries/profile/beneficiary-profile-page').then((m) => m.BeneficiaryProfilePage),
     },
+    // D6 (the order page with its meal-cost tab; KitPlan): today's drawers as pages.
+    detail('kitchen/production', {
+      title: 'أمر إنتاج',
+      pageId: 'kprod',
+      tabId: 'orders',
+      read: (id) => `/api/production-orders/${id}`,
+      numberKey: 'number',
+      idInput: 'orderId',
+      drawer: () => import('@features/kitchen/production/drawer/production-drawer').then((m) => m.ProductionDrawer),
+    }),
+    detail('kitchen/plans', {
+      title: 'خطة إنتاج',
+      pageId: 'kprod',
+      tabId: 'plans',
+      read: (id) => `/api/production-plans/${id}`,
+      numberKey: 'number',
+      idInput: 'planId',
+      drawer: () => import('@features/kitchen/plans/drawer/plan-drawer').then((m) => m.PlanDrawer),
+    }),
     // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
     {
       path: 'inventory/documents/new',

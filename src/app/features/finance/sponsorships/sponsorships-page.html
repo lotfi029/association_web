@@ -25,14 +25,14 @@
   </ams-card>
 }
 
-<div class="spn-metrics">
-  <ams-metric label="كفالات نشطة" [value]="metrics().active" [detail]="'من ' + metrics().count + ' في الصفحة المعروضة'" />
-  <ams-metric label="المحصَّل" [value]="money(metrics().received)" detail="كل الفترات" />
-  <ams-metric label="المتبقي" [value]="money(metrics().remaining)" detail="حتى نهاية الكفالات" />
+<div class="spn-metrics" data-testid="spn-metrics">
+  <ams-metric label="كفالات نشطة" [value]="metrics().active" [detail]="caption('من ' + metrics().count)" />
+  <ams-metric label="المحصَّل" [value]="money(metrics().received)" [detail]="caption('كل الفترات')" />
+  <ams-metric label="المتبقي" [value]="money(metrics().remaining)" [detail]="caption('حتى نهاية الكفالات')" />
   <ams-metric
     label="المتأخر"
     [value]="money(metrics().overdue)"
-    [detail]="metrics().overdueCount > 0 ? metrics().overdueCount + ' كفالة متأخرة بعد مهلة كافلها' : 'بعد مهلة كل كافل'"
+    [detail]="caption(metrics().overdueCount > 0 ? metrics().overdueCount + ' كفالة متأخرة بعد مهلة كافلها' : 'بعد مهلة كل كافل')"
     [trend]="metrics().overdueCount > 0 ? 'warn' : 'neutral'"
   />
 </div>

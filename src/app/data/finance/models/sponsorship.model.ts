@@ -100,11 +100,28 @@ export interface SponsorshipDetail {
   readonly payments: readonly SponsorshipPaymentItem[];
 }
 
+/**
+ * FU-1 (API CSV-1 A-2). The list's totals over the whole filter, not the page — read verbatim from
+ * `Finance.Contracts/Sponsorships/SponsorshipContracts.cs` (`SponsorshipListTotals`), computed in
+ * `Finance.Application/Features/Sponsorships/GetSponsorships.cs` from each row's `SponsorshipTotalsCalculator` figures.
+ * `overdueCount` counts sponsorships with at least one overdue installment (not the installments).
+ */
+export interface SponsorshipListTotals {
+  readonly count: number;
+  readonly active: number;
+  readonly received: number;
+  readonly remaining: number;
+  readonly overdue: number;
+  readonly overdueCount: number;
+}
+
 export interface SponsorshipPage {
   readonly items: readonly SponsorshipSummary[];
   readonly totalCount: number;
   readonly page: number;
   readonly pageSize: number;
+  /** CSV-1: absent from an API before it — the tiles then sum the page shown. */
+  readonly totals?: SponsorshipListTotals;
 }
 
 export interface SponsorshipListQuery {

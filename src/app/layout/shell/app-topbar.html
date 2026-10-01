@@ -3,7 +3,8 @@
     <ams-icon name="menu" [size]="20" />
   </button>
 
-  <div class="tb__spacer"></div>
+  <!-- D8 (DA-2): the global search — Ctrl K / ⌘K. -->
+  <app-search-dialog class="tb__search" />
 
   <span class="tb__date" data-testid="topbar-date"><ams-icon name="calendar" [size]="14" />{{ date() }}</span>
 

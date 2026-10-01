@@ -5012,7 +5012,7 @@ through the redirects (`w9`, `w10`, `w11` below).
 | fu1 | 23 | 0 | 0 | 0 |
 
 Run in two parts (d0–d7, w0–w4; then d4, w1, w5–fu1). The dev database now holds 52 open kitchen requests, past the
-Inventory queue's first page (50, oldest first), so a request created by a proof is no longer on page 1: `d4` (3d)
+Inventory queue's first page (50, earliest «needed by» first), so a request created by a proof is no longer on page 1: `d4` (3d)
 and `w1` (G4) timed out looking for theirs. Both now pick their kitchen in the queue's own «المطبخ» filter first (as
 `w3` already did) — and `w1` waits for that filtered read before it starts counting request-list fetches (its G4 check
 is «no request-list fetch on the issue page»; the first retry counted the filter's own read, now excluded). Re-runs:
@@ -5032,6 +5032,97 @@ d4 50 / 0, w1 39 / 0 (the rows above). A step fails on any 403 or visible GUID, 
   a screen the role cannot act on).
 - **The sponsorship page's 404 text is R3's**, set per route (`missingText`), so the generic detail page keeps
   «غير موجود أو خارج نطاقك» for the non-fund pages.
+
+### Deferred to local
+
+- Nothing new.
+
+## D8 — design v2 + DA: global search, «آخر النشاط», the documents union list
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D8, over association_api `design-reads` (DA, draft PR lotfi029/association_api#15 —
+the :5280 API runs that branch for this session). Branch `design-v2` @ D7 `bc59125`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Global search | `layout/search/search-dialog.ts` in the topbar (the field, or Ctrl K / ⌘K): from 2 characters, 250 ms debounce, `GET /api/search` (DA-2) — every group already filtered by the caller's permissions and scope on the server; groups in the API's order (employees, beneficiaries, suppliers, products, documents, sponsorships, …), ≤ 5 each; ↑ / ↓ / Enter / Escape, `combobox` + `listbox` ARIA. A hit opens the record's v2 page when it has one (employee, beneficiary, InvDoc, production order / plan, sponsorship), else its list's drawer (`?open=` — supplier, product, financial document). Nothing is searched on the client; `data/reference/discovery-api.service.ts` (the topbar may only reach `data/reference`) |
+| Home «آخر النشاط» | `features/home/activity/home-activity.ts`: `GET /api/activity?take=8` (DA-3) — leave requests, stock ledger events, production-order and financial-document status changes, each only with its permission and scope; actor names from the API; each row links to the record (`?open=`). Its own component (Home's stylesheet stays in its 4 kB budget) |
+| InvDocs «الكل» | `features/inventory/documents/documents-list.*`: the first InvDocs tab (visible with any of the six document `.View` permissions or `Kitchen.Store.View`) — `GET /api/inventory/documents` (DA-1) paged on the server (20 / 50 / 100 a page), filters: number search, type (only the kinds the API returned for the caller), status, from / to, «المسودات فقط», «مسح التصفية»; the header warehouse scope is passed; a row opens its InvDoc page |
+| Per-type tabs | Kept after «الكل» (receipts … returns): they hold each kind's create form («مستند جديد» / `?new=1`), the old `?tab=` / `?open=` links and every old proof |
+
+### Proof — e2e/cloud/d8.mjs (52 steps, **0 failures**)
+
+1. Search — HR: Ctrl K opens the dialog; `EMP_0006` → «الموظفون» (= the API), no documents / products / sponsorships group;
+   ↓ Enter → `/employees/:id` renders; one character → «اكتب حرفين على الأقل» (nothing called); Escape closes. The
+   Storekeeper: `RCV_000551` → «المستندات» (kind receipt), no employees group; the hit → its InvDoc page. The
+   InventoryManager: the fixture beneficiary → «المستفيدون» → «ملف المستفيد».
+2. Activity — HR's rows = the API (8), every link `/leaves`; the Storekeeper's = the API, every link inventory; the
+   FinanceManager's every link finance; the Cook's kitchen only.
+3. The union list — Admin: «الكل» first and selected; 339 documents (> 200); page size 100, two «الصفحة التالية» →
+   «عرض 201–300 من 339» with rows = the API's page 3; «المسودات فقط» = the API (108, all Draft); a row → its InvDoc page;
+   `?tab=receipts` still opens the receipts list. The Storekeeper: its list = the API (15; kinds receipt, distribution,
+   transfer, return, kitchen issue), the type filter offers exactly those.
+4. Axe 0 serious on the open search dialog; axe and sweep 390/768/1440 on Home with «آخر النشاط» and «كل المستندات»; screenshots
+   `e2e/cloud/out/d8-*-1440.png` next to Main (activity) / InvDocs; the search dialog next to the topbar artboard.
+
+### Fix found on the way — a product / meal id on screen before its list loaded
+
+The first `d8` run failed one step: the Storekeeper reaching a receipt's InvDoc page straight from search saw the line's
+product **id** for a moment — `productName()` fell back to the id while `ReferenceStore.products()` was still loading
+(pages opened from a list had it loaded already). The same `?? productId` / `?? mealId` / `?? row.productId` fallback sat
+in 20 places (the inventory document drawers, the kitchen drawers, KitToday, the stock / batches / transactions /
+kitchen-stock lists, the kitchen requests queue); each now reads «—» until the name arrives (the codebase's own
+placeholder, R1). Re-run 52 / 0.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 532 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| d7 | 39 | 0 | 0 | 0 |
+| d8 | 52 | 0 | 0 | 0 |
+| w0 | 249 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 584 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+Run in two parts (d0–d8, w0–w2; then w3–fu1) against the `design-reads` API, with no failure. `d1`, `w0` and `w12` gained
+steps (the search trigger, «آخر النشاط» and «الكل» are new visible UI); `d2` now asserts «آخر النشاط» on Home for every
+role. A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 170 tests (`ia.spec.ts`: the `all` tab).
+- `ng build --configuration production` offline: clean (Home's stylesheet within its budget); `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **The per-type document tabs stay** beside «الكل» (the plan said remove them): they carry each kind's create form, the
+  `?tab=` / `?open=` deep links and the old proofs; «الكل» is the list the artboard shows and the tab the hub opens first.
+- **The union list follows the header warehouse scope and the API's `kind=Main` default** — the per-type lists' own
+  default — so a kitchen-store document stays on the kitchen-store page.
+- **A search hit without a v2 page opens its list's drawer** (supplier, product, financial document), the record's
+  existing screen.
+- **The activity panel always renders for a signed-in role** (empty text when the API returns nothing): the API decides
+  what a role may see; the web shows no module guess.
 
 ### Deferred to local
 

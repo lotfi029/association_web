@@ -11,6 +11,7 @@ import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, HrPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { LeaveQueueApiService, PendingLeave } from '@data/hr/leave-queue-api.service';
+import { ActivityItem, DiscoveryApiService } from '@data/reference/discovery-api.service';
 import { MealBatchesApiService } from '@data/kitchen/meal-batches-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import type { TransactionSummary } from '@data/finance/models/transaction.model';
@@ -19,6 +20,8 @@ import { AmsIcon, IconName } from '@ui/icon/icon';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
+
+import { HomeActivity } from './activity/home-activity';
 
 type ModuleId = 'hr' | 'inv' | 'kit' | 'fin';
 interface HomeTask extends AttentionItem {
@@ -80,11 +83,11 @@ const LEAVE_KIND: Readonly<Record<string, string>> = {
  *   SelfApproval), then one row per other non-zero nav count linking to its tab — each only when the user may see it;
  *   module chips filter the list.
  * - «إجراءات سريعة» and «اليوم في الجمعية» are gated per item; a role with none of them keeps the greeting and its pages.
- * - «آخر النشاط» needs the activity read (DA) and is hidden until D8 — never faked.
+ * - «آخر النشاط» (D8) reads `GET /api/activity` (DA-3): each source only with its permission and scope, server-side.
  */
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, AmsIcon, AmsAttentionList, AmsReasonDialog],
+  imports: [RouterLink, AmsIcon, AmsAttentionList, AmsReasonDialog, HomeActivity],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
   host: { class: 'home' },
@@ -97,6 +100,7 @@ export class HomePage {
   private readonly mealBatchesApi = inject(MealBatchesApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly discovery = inject(DiscoveryApiService);
   private readonly rejectDialog = viewChild.required<AmsReasonDialog>('rejectDialog');
 
   protected readonly today = longDateCairo(true);
@@ -148,8 +152,16 @@ export class HomePage {
           .catch(() => this.readyPortions.set(null)),
       );
     }
+    // D8 (DA-3): «آخر النشاط» — every source filtered by the caller's permissions and scope on the server.
+    jobs.push(
+      firstValueFrom(this.discovery.activity(8))
+        .then((a) => this.activity.set(a))
+        .catch(() => this.activity.set([])),
+    );
     await Promise.all(jobs);
   }
+
+  protected readonly activity = signal<readonly ActivityItem[] | null>(null);
 
   // ─── «بحاجة إلى إجراء» ─────────────────────────────────────────────────────────────────────────────────────────
 

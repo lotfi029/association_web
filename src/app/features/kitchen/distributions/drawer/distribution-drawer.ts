@@ -117,7 +117,7 @@ export class DistributionDrawer {
   }
 
   protected mealName(mealId: string): string {
-    return this.referenceStore.meals().get(mealId)?.nameAr ?? mealId;
+    return this.referenceStore.meals().get(mealId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   protected beneficiaryName(beneficiaryId: string | null): string {

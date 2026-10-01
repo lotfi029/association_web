@@ -67,7 +67,7 @@ export class RequestDrawer {
    * whole list for a caller who does hold that permission (avoiding a redundant search round-trip). */
   protected readonly hasProductsView = computed(() => this.permissions.has(InventoryPermissions.Products.View));
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   // ─── lines (Draft only) ──────────────────────────────────────────────────────────────────

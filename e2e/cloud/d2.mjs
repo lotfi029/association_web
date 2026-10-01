@@ -1,7 +1,7 @@
 // D2 live proof (design v2: Home, Reports hub, Settings hub — docs/DESIGN-V2-PLAN.md §2 D2, D-9/D-10/D-11, N2), through
 // the real /login, KPROOF data made through the API (UTF-8 — Node fetch).
 //   1. Home (N2) — every role: greeting, quick actions = the create actions it holds (else its own pages), every block and
-//      attention row only with its permission, no «آخر النشاط» (hidden until DA), zero 403, no GUID, Arabic only.
+//      attention row only with its permission, «آخر النشاط» (D8; hidden before DA), zero 403, no GUID, Arabic only.
 //   2. D-10 — HR approves one pending leave and rejects another (with a reason) inline; the API reads Approved / Rejected.
 //      FinanceManager approves the Accountant's pending expense inline (Approved); its own pending expense never has an
 //      inline «اعتماد» (SelfApproval). A role without the permission never sees the rows.
@@ -126,7 +126,7 @@ try {
     });
     proof.check(`${role}: every attention row is one it may see (${attention.length})`, badRows.length === 0, badRows.join(','));
     row.attention = attention.length;
-    proof.check(`${role}: no «آخر النشاط» before DA`, (await s.page.getByText('آخر النشاط').count()) === 0);
+    proof.check(`${role}: «آخر النشاط» (D8, DA-3) on Home`, await s.page.locator('[data-testid="home-activity"]').waitFor({ timeout: 10000 }).then(() => true, () => false));
     await proof.step(s, 'home');
     await latin(s, 'Home');
     const repAllowed = pageAllowed(REPORTS_PAGE, has);

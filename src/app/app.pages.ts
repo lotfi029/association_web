@@ -27,6 +27,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Inventory
   invov: { overview: () => import('@features/inventory/dashboard/inventory-dashboard-page').then((m) => m.InventoryDashboardPage) },
   invdocs: {
+    all: () => import('@features/inventory/documents/documents-list').then((m) => m.InventoryDocumentsListPage),
     receipts: () => import('@features/inventory/receipts/list/receipts-list').then((m) => m.ReceiptsListPage),
     distributions: () => import('@features/inventory/distributions/list/distributions-list').then((m) => m.DistributionsListPage),
     transfers: () => import('@features/inventory/transfers/list/transfers-list').then((m) => m.TransfersListPage),

@@ -185,6 +185,13 @@ export const IA_GROUPS: readonly IaGroup[] = [
           { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من مستفيد أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
         ],
         tabs: [
+          // D8 (DA-1): «الكل» — the union list, every kind the caller may read (its own list's permission each).
+          tab(
+            'all',
+            'الكل',
+            ['Inventory.Receipts.View', 'Inventory.Distributions.View', 'Inventory.Transfers.View', 'Inventory.Adjustments.View', 'Inventory.Returns.View', 'Inventory.KitchenIssues.View', 'Kitchen.Store.View'],
+            'warehouse',
+          ),
           tab('receipts', 'الاستلام', ['Inventory.Receipts.View'], 'warehouse', { badgeKeys: ['dRcv'] }),
           tab('distributions', 'الصرف للمستفيدين', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
           tab('transfers', 'التحويلات', ['Inventory.Transfers.View'], 'warehouse', { badgeKeys: ['dTrf'] }),

@@ -1,3 +1,4 @@
+import { SearchDialog } from '@layout/search/search-dialog';
 import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IaScope } from '@core/nav/ia';
@@ -23,7 +24,7 @@ export interface BellItem {
  */
 @Component({
   selector: 'app-topbar',
-  imports: [RouterLink, AmsIcon],
+  imports: [RouterLink, AmsIcon, SearchDialog],
   templateUrl: './app-topbar.html',
   host: { class: 'app-topbar', '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'bellOpen.set(false)' },
 })

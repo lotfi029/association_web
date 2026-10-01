@@ -138,9 +138,9 @@ export class KitchenDashboardPage {
   protected readonly readyTotal = computed(() => this.mealsOnHandItems().reduce((s, b) => s + b.remainingQty, 0));
 
   protected mealName(mealId: string): string {
-    return this.referenceStore.meals().get(mealId)?.nameAr ?? mealId;
+    return this.referenceStore.meals().get(mealId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 }

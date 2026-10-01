@@ -17,7 +17,7 @@ describe('IA (D1)', () => {
   it('shows a page when any of its tabs is allowed, and only those tabs', () => {
     const storekeeper = holder('Inventory.Receipts.View', 'Inventory.Transfers.View');
     expect(pageAllowed(page('invdocs'), storekeeper)).toBe(true);
-    expect(page('invdocs').tabs.filter((t) => tabAllowed(t, storekeeper)).map((t) => t.id)).toEqual(['receipts', 'transfers']);
+    expect(page('invdocs').tabs.filter((t) => tabAllowed(t, storekeeper)).map((t) => t.id)).toEqual(['all', 'receipts', 'transfers']);
     expect(pageAllowed(page('ftx'), storekeeper)).toBe(false);
     expect(pageAllowed(page('home'), storekeeper)).toBe(true);
   });

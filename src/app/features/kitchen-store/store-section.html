@@ -33,7 +33,7 @@
 
   <div class="half">
     <ams-card [heading]="'الأرصدة · ' + stockRows().length + ' سطر'" [flush]="true">
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
         <table class="lines">
           <thead>
             <tr>
@@ -62,7 +62,7 @@
     </ams-card>
 
     <ams-card [heading]="'طلبات المواد من ' + (store().kitchenNameAr ?? 'المطبخ')" [flush]="true">
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
         <table class="lines">
           <thead>
             <tr>
@@ -98,7 +98,7 @@
   </div>
 
   <ams-card heading="مستندات المخزن" [flush]="true">
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
       <table class="lines docs">
         <thead>
           <tr>

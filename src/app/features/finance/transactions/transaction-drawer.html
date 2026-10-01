@@ -5,7 +5,7 @@
     <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
   } @else if (d(); as d) {
     @if (activeTabId() === 'hist') {
-      <div class="table-wrap" data-testid="transaction-history">
+      <div class="table-wrap" data-testid="transaction-history" tabindex="0" role="region" aria-label="جدول">
         <table class="lines">
           <thead>
             <tr>

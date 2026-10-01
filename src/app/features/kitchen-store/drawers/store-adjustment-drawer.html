@@ -5,7 +5,7 @@
       <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="reason()" (valueChange)="reason.set($any($event))" />
       <ams-field label="تفصيل السبب (اختياري)" [value]="reasonText()" (valueChange)="reasonText.set($any($event) ?? '')" />
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
       <table class="lines">
         <thead>
           <tr>
@@ -63,7 +63,7 @@
       <dt>الحالة</dt>
       <dd>{{ docStatusPill(d.status).label }}</dd>
     </dl>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
       <table class="lines">
         <thead>
           <tr>

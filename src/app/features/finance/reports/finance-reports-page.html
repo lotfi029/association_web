@@ -82,7 +82,7 @@
         }
         @for (t of v.tables; track $index) {
           <ams-card [heading]="t.title ?? ''" [flush]="true">
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="t.title || 'جدول التقرير'">
               <table class="lines report-table">
                 <thead>
                   <tr>

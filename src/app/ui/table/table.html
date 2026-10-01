@@ -101,7 +101,8 @@
       }
     </div>
   } @else {
-    <div class="ams-tablewrap">
+    <!-- A wide table scrolls here: focusable so the keyboard can scroll it (axe scrollable-region-focusable, D9). -->
+    <div class="ams-tablewrap" tabindex="0" role="region" aria-label="جدول البيانات">
       <table>
         <thead>
           <tr>

@@ -71,6 +71,8 @@ export interface IaPage {
   readonly subtitle?: string;
   readonly icon: IaIcon;
   readonly path: string;
+  /** Other path prefixes this page owns for the sidebar's active item (its records' pages outside `path`). */
+  readonly ownsPaths?: readonly string[];
   /** The query param that selects a tab (`tab`; `s` for Settings, `m` for Reports). */
   readonly tabParam: 'tab' | 's' | 'm';
   /** Always linked with its tab param (the bare path is an old URL of another screen — see `legacy-map.ts`). */
@@ -293,6 +295,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'الإنتاج',
         icon: 'flame',
         path: '/kitchen/production',
+        // D9: the plan page (/kitchen/plans/:id) and its report are «الإنتاج», not KitToday's `/kitchen` prefix
+        ownsPaths: ['/kitchen/plans'],
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [
@@ -361,6 +365,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'المطابخ والطاقم والمواسم',
         icon: 'settings',
         path: '/kitchen/setup',
+        ownsPaths: ['/kitchen/seasons'], // the R2 season report
         tabParam: 'tab',
         tabs: [
           tab('kitchens', 'المطابخ والطاقم', ['Kitchen.Kitchens.View'], 'kitchen'),
@@ -489,11 +494,17 @@ export function pageAllowed(page: IaPage, has: (p: string) => boolean): boolean 
   return page.tabs.length === 0 || page.tabs.some((t) => tabAllowed(t, has));
 }
 
-/** The page owning a path (longest path prefix wins), or null. */
+/** The page owning a path (longest prefix wins, over `path` and `ownsPaths`), or null. */
 export function pageForPath(path: string): IaPage | null {
   let best: IaPage | null = null;
+  let bestLength = -1;
   for (const page of IA_PAGES) {
-    if ((path === page.path || path.startsWith(`${page.path}/`)) && (!best || page.path.length > best.path.length)) best = page;
+    for (const prefix of [page.path, ...(page.ownsPaths ?? [])]) {
+      if ((path === prefix || path.startsWith(`${prefix}/`)) && prefix.length > bestLength) {
+        best = page;
+        bestLength = prefix.length;
+      }
+    }
   }
   return best;
 }

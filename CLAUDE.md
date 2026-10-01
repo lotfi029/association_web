@@ -31,6 +31,17 @@ build plan (single source of truth for M0.1 → M8), and `PROGRESS.md` for the s
 Kitchen) live in `src/app/data/<module>/`, not `features/<module>/services/` (the existing HR
 pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 
+## Design v2 (`docs/DESIGN-V2-PLAN.md`, D0–D9 — see README «Modules and navigation»)
+
+- **One IA table**: `core/nav/ia.ts` (pure data) is the sidebar, the hub pages and their tabs; a new screen is a tab on
+  a page there (with its own route guard in `anyOf` / `allOf`) plus one loader in `app.pages.ts` — never a new
+  top-level route. Old URLs live only as redirects (`core/router/legacy-routes.ts`); keep them.
+- **Tokens only**: colours come from `src/styles/_tokens.scss` (`scripts/hex-gate.sh` = 0); fonts are self-hosted
+  Tajawal + Inter (no Google fonts — the offline production build must stay clean); light theme only.
+- **Pages reuse drawers**: a detail page renders the list's drawer inline (`amsDrawerPage`, `layout/detail/`); a create
+  shortcut opens the list's own form with `?new=1` (`core/router/new-param.ts`). Never re-implement a form or a flow.
+- **A name never falls back to its id** while a reference list loads: «—» (R1).
+
 ## Web-chain rules (`docs/WEB-CHAIN-PLAN.md` §1 R1–R3, kept after the chain)
 
 - **R1 — names, never ids.** Every id on screen resolves through `ReferenceStore` (or the endpoint's own `*NameAr`).

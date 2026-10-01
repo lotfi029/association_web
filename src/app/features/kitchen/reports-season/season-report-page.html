@@ -171,7 +171,7 @@
 
         @if (r.summary.wastedByReason.length > 0) {
           <h3 class="sechead">الهدر حسب السبب</h3>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>
@@ -193,7 +193,7 @@
 
         @if (r.summary.meals.length > 0) {
           <h3 class="sechead">الوجبات</h3>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>
@@ -283,7 +283,7 @@
           </div>
           <details class="no-print">
             <summary>عرض كجدول</summary>
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
               <table class="lines">
                 <thead>
                   <tr>
@@ -325,7 +325,7 @@
 
           @if (s.declared.length > 0) {
             <h3 class="sechead">الأدوار المعلنة</h3>
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
               <table class="lines">
                 <thead>
                   <tr>
@@ -381,7 +381,7 @@
             <p class="sub">{{ number(s.meals.editedBatches) }} دفعة معدَّلة يدويًا</p>
           }
           @if (s.meals.perMeal.length > 0) {
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
               <table class="lines">
                 <thead>
                   <tr>
@@ -405,7 +405,7 @@
 
           @if (s.inKind.receipts > 0 || s.inKind.lines.length > 0) {
             <h3 class="sechead">الدعم العيني ({{ number(s.inKind.receipts) }} استلام)</h3>
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
               <table class="lines">
                 <thead>
                   <tr>
@@ -445,7 +445,7 @@
 
           @if (s.purchases.purchaseOrders > 0 || s.purchases.lines.length > 0) {
             <h3 class="sechead">المشتريات ({{ number(s.purchases.purchaseOrders) }} أمر شراء)</h3>
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
               <table class="lines">
                 <thead>
                   <tr>

@@ -69,7 +69,7 @@
     @if (d.accountsNotReconciled.length === 0) {
       <ams-empty message="كل الحسابات سُوِّيت خلال آخر ٣٠ يومًا." />
     } @else {
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
         <table class="lines" data-testid="stale-accounts">
           <thead>
             <tr>

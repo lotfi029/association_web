@@ -169,7 +169,7 @@
         @if (d.installments.length === 0) {
           <p class="note">يُولَّد الجدول عند تفعيل الكفالة.</p>
         } @else {
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines" data-testid="schedule">
               <thead>
                 <tr>
@@ -202,7 +202,7 @@
       }
 
       @case ('pay') {
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
           <table class="lines" data-testid="payments">
             <thead>
               <tr>

@@ -5127,3 +5127,170 @@ role. A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
 ### Deferred to local
 
 - Nothing new.
+
+## D9 — design v2 close-out: removals, the full sweep, docs
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D9, owner note N6. Branch `design-v2` @ D8 `847cf8c`.
+
+### Removed (N6: nothing imports them; every old proof passes without them)
+
+| Removed | Replaced by |
+|---|---|
+| `layout/nav.config.ts` | `core/nav/ia.ts` (D1) |
+| `ui/sidebar/sidebar.ts`, `.html`, `.scss` | `layout/shell/app-sidebar.ts` (D1) |
+| `ui/header/header.ts`, `.scss` | `layout/shell/app-topbar.ts` (D1; the D8 search in it) |
+| `features/{beneficiaries,departments,employees,finance,inventory,kitchen,leaves,lookups,permissions,roles,settings,suppliers}/*.routes.ts` (12) | `app.pages.ts` (`hubRoutes()` / `detailRoutes()`, D1–D7) + `core/router/legacy-routes.ts` (every old URL, D1). `auth.routes.ts` and `design-system.routes.ts` stay (still loaded) |
+
+Found unimported but **left**: they were already unused on `origin/master`, so not design v2's to remove (and not
+components the plan replaced) — `core/permissions/has-permission.directive.ts`, `ui/route-shell-page/route-shell-page.ts`,
+`data/finance/finance-dashboard-api.service.ts`, `data/inventory/dashboard-api.service.ts`,
+`data/inventory/transactions-api.service.ts`, `data/kitchen/kitchen-staff-api.service.ts`,
+`data/kitchen/kitchen-stock-api.service.ts`. `core/router/legacy-routes.fixture.ts` is test data (the spec and `d1`).
+
+### The full sweep — e2e/cloud/d9.mjs (every nav page × tab × role)
+
+For each of the nine roles, the pages its rendered sidebar shows and every tab of each: the step (403 on the screen's
+calls, visible GUIDs), Arabic only (w12's allowances), axe (serious + critical, WCAG 2.0/2.1 A + AA) and the responsive
+sweep (390 / 768 / 1440, no horizontal scroll; screenshots `e2e/cloud/out/d9-<role>-<page>[-<tab>]-<width>.png`).
+
+| Role | Lands on | Pages | Page × tab | Axe serious | Overflow (×3 widths) | Latin | 403 | GUIDs | Steps / failures |
+|---|---|---|---|---|---|---|---|---|---|
+| Admin | `/home` | 25 | 66 | 0 | 0 | 0 | 0 | 0 | 396 / 0 |
+| HR | `/home` | 4 | 6 | 0 | 0 | 0 | 0 | 0 | 36 / 0 |
+| InventoryManager | `/home` | 13 | 28 | 0 | 0 | 0 | 0 | 0 | 168 / 0 |
+| Storekeeper | `/home` | 10 | 23 | 0 | 0 | 0 | 0 | 0 | 138 / 0 |
+| KitchenManager | `/home` | 10 | 22 | 0 | 0 | 0 | 0 | 0 | 132 / 0 |
+| Cook | `/home` | 10 | 22 | 0 | 0 | 0 | 0 | 0 | 132 / 0 |
+| Accountant | `/home` | 7 | 9 | 0 | 0 | 0 | 0 | 0 | 54 / 0 |
+| KitchenAccountant | `/home` | 7 | 10 | 0 | 0 | 0 | 0 | 0 | 60 / 0 |
+| FinanceManager | `/home` | 7 | 10 | 0 | 0 | 0 | 0 | 0 | 60 / 0 |
+| **total** | | **93** | **196** | **0** | **0** | **0** | **0** | **0** | **1176 / 0** |
+
+Every role lands on `/home` (`w12`, N2). The first sweep found **6 serious axe issues as Admin** on four tabs the
+D-proofs had not opened: «الإعدادات › المخزون» and «… › الحسابات» (settings fields with no accessible name: `label`,
+`select-name`) and «التقارير › الحسابات», «الإعدادات › الصناديق» (a horizontally scrolling table region the keyboard
+could not reach: `scrollable-region-focusable`). Fixed: each settings field takes its row's label as `aria-label`; every
+scrolling table wrapper (`ui/table`'s and the 36 `.table-wrap` regions) is a named, focusable region
+(`tabindex="0" role="region"`, the global focus ring). The sweep above is the re-run on the final code, all nine roles.
+
+### Old proofs (final run)
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 532 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| d7 | 39 | 0 | 0 | 0 |
+| d8 | 52 | 0 | 0 | 0 |
+| w0 | 249 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 584 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+| d9 (9 roles) | 1176 | 0 | 0 | 0 |
+
+Final run on this commit's code, in two parts (d0–d8, w0–w2; then d1, d6, w0 again after the sidebar fix below, and
+w3–fu1), against the `design-reads` API. A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+**Sidebar fix found on the screenshots:** the plan page (`/kitchen/plans/:id`) and the R2 season report
+(`/kitchen/seasons/:id/report`) lit «اليوم» (KitToday's `/kitchen` prefix). `IaPage.ownsPaths` lets a page own other
+prefixes — `/kitchen/plans` → «الإنتاج», `/kitchen/seasons` → «المطابخ والطاقم والمواسم» (`ia.spec.ts`); the header
+scope is unchanged (kitchen on both). `d1`, `d6` and `w0` re-ran after it (rows above); the sweep's pages are hub pages,
+which this does not touch.
+
+### Screenshots next to the artboards (1440, `e2e/cloud/out/`, git-ignored)
+
+| Artboard (`design/v2/`) | Screenshot(s) at 1440 |
+|---|---|
+| Main | `d2-home`, `d8-home-activity-hr`, `d9-Admin-home` |
+| Sidebar | `d1-home` (the shell), every `d9-*` |
+| Topbar | `d8-search-hr` (search open), every `d9-*` |
+| DesignSystem | `d0-design-system` |
+| HrEmployees | `d3-employees-list`, `d9-Admin-emps-list` |
+| HrEmployee | `d3-employee-profile` |
+| HrLeave | `d3-leaves`, `d9-Admin-leave` |
+| HrOrg | `d3-departments`, `d9-Admin-org` |
+| HrRoles | `d3-roles`, `d9-Admin-roles-info` |
+| InvOverview | `d4-inventory-overview`, `d9-Admin-invov` |
+| InvDocs | `d8-documents-all`, `d9-Admin-invdocs-all` |
+| InvDoc | `d4-inventory-document` |
+| InvDocNew | `d9-invdocnew` (the receipt form opened by `/inventory/documents/new?type=receipt`) |
+| InvKitchenReqs | `d9-Admin-kreqs-requests` |
+| InvStock | `d9-Admin-stock-stock`, `d4-batch-trace` |
+| InvProducts | `d4-products`, `d9-Admin-products-products` |
+| Beneficiaries | `d5-beneficiaries`, `d9-Admin-bens-list` |
+| Beneficiary | `d5-beneficiary-profile` |
+| Suppliers | `d5-suppliers`, `d5-supplier-panel` |
+| KitToday | `d6-kitchen-today`, `d9-Admin-ktoday-today` |
+| KitProduction | `d9-Admin-kprod-orders`, `d6-order-page` |
+| KitPlan | `d6-plan-page` |
+| KitMeals | `d9-Admin-kmeals-batches` |
+| KitMaterials | `d9-Admin-kmat-requests` |
+| KitStore | `d9-Admin-kstore-store` |
+| KitRecipes | `d9-Admin-krecipes` |
+| KitSetup | `d9-Admin-ksetup-kitchens` |
+| FinOverview | `d7-finance-overview`, `d9-Admin-fov` |
+| FinTx | `d9-Admin-ftx-register`, `d9-Admin-ftx-approvals` |
+| FinSponsorships | `d9-Admin-fspn` |
+| FinSponsorship | `d7-sponsorship-page` |
+| FinAccounts | `d9-Admin-facc-accounts`, `d9-Admin-facc-reconciliations` |
+| Reports | `d2-reports`, `d9-Admin-reports-inventory` |
+| Settings | `d2-settings`, `d9-Admin-settings-inventory` |
+
+34 artboards, each with at least one 1440 screenshot of the built page (`e2e/cloud/out/<name>-1440.png`); the
+`d9-<role>-…` set holds every page × tab × role at 390 / 768 / 1440.
+
+
+### Docs
+
+- README: «Modules and navigation (design v2)» — the 25-item IA by group (from `ia.ts`), routing (hub pages, `?tab=`,
+  `?open=`, `?new=1`, the GUID detail pages, the redirects of the 68 old routes), search / activity / union list (DA);
+  the testing hooks (`data-mod-id`, `data-nav-id`, `data-tab-id`) and the d-proofs.
+- CLAUDE.md: «Design v2» rules — the one IA table, tokens only / self-hosted fonts / light only, pages reuse drawers
+  (`amsDrawerPage`, `?new=1`), a name never falls back to its id; R1 «chunked ≤ 150» (D6).
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 170 tests.
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Honest status
+
+- **Done:** D0–D9 as planned, every session committed and pushed on `design-v2`; DA on association_api
+  `design-reads` (draft PR lotfi029/association_api#15). No feature lost: the 68 old routes ± `?open=` redirect to
+  pages that render (127 URLs, `d1`); every old proof (w0–w12, fu1) passes unchanged in intent on the new pages.
+- **The web now depends on DA's three reads** (search, activity, the union list): merge association_api#15 before or with
+  this branch, or those three surfaces read nothing (the search shows «لا نتائج», «آخر النشاط» its empty text, «الكل» no
+  rows) — every other screen works on the API's `master`.
+- **Kept, not removed (plan deviations, each recorded in its session):** the per-type document tabs beside «الكل» (D8);
+  the KitPlan stepper has five steps, not the artboard's seven (D6); the sponsorship card on the beneficiary page is
+  proven as Admin (no seeded finance role holds `Inventory.Beneficiaries.View`, D5).
+- **Proof-only adjustments made on the way** (the dev database grew past one page): `d4`/`w1` filter the kitchen queue,
+  `w0` sends ≤ 150 ids, `w2` waits for its picker; no assertion was weakened.
+
+### Decisions taken
+
+- **Only design v2's own leftovers were removed** (N6): files unused since before this plan stay and are listed, for the
+  owner to decide.
+- **The sweep walks the rendered sidebar** (as `w12`), so a page a role cannot see is never visited — the IA's own
+  gating is what `d1` / `w0` prove.
+
+### Deferred to local
+
+- The API accepts 200 `?ids=` per lookup but its host rejects a request line past 8 KB (D6): lower the validator to 150 or
+  raise `Kestrel:Limits:MaxRequestLineSize` — an API decision for the owner; the web batches 150.
+- Nothing else; the local Windows run of the d-proofs is the same scripts (`e2e/cloud/d<n>.mjs`) against a local API.

@@ -45,6 +45,9 @@ describe('IA (D1)', () => {
   it('finds the page of a path by the longest prefix', () => {
     expect(pageForPath('/kitchen')?.id).toBe('ktoday');
     expect(pageForPath('/kitchen/production/abc/report')?.id).toBe('kprod');
+    expect(pageForPath('/kitchen/plans/abc')?.id).toBe('kprod');
+    expect(pageForPath('/kitchen/plans/abc/report')?.id).toBe('kprod');
+    expect(pageForPath('/kitchen/seasons/abc/report')?.id).toBe('ksetup');
     expect(pageForPath('/inventory/documents')?.id).toBe('invdocs');
     expect(pageForPath('/finance')?.id).toBe('fov');
     expect(pageForPath('/login')).toBeNull();

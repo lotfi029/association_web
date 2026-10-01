@@ -24,13 +24,13 @@
           <div class="row__value">
             @switch (textFor(item.key).editor) {
               @case ('bool') {
-                <ams-field kind="select" [options]="boolOptions" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+                <ams-field [aria-label]="textFor(item.key).label" kind="select" [options]="boolOptions" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
               }
               @case ('policy') {
-                <ams-field kind="select" [options]="policyOptions" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+                <ams-field [aria-label]="textFor(item.key).label" kind="select" [options]="policyOptions" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
               }
               @case ('number') {
-                <ams-field kind="number" [step]="1" [minValue]="0" [disabled]="!canUpdate()" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) === null ? '' : $any($event) + '')" />
+                <ams-field [aria-label]="textFor(item.key).label" kind="number" [step]="1" [minValue]="0" [disabled]="!canUpdate()" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) === null ? '' : $any($event) + '')" />
               }
               @case ('extensions') {
                 <fieldset class="checks" [disabled]="!canUpdate()">
@@ -44,7 +44,7 @@
                 </fieldset>
               }
               @default {
-                <ams-field [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+                <ams-field [aria-label]="textFor(item.key).label" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
               }
             }
           </div>

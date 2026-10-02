@@ -16,7 +16,9 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AdjustmentDrawer } from '../drawer/adjustment-drawer';
 
@@ -50,11 +52,11 @@ interface CreateFormModel {
   reasonText: string;
 }
 
-/** M4 — `/inventory/adjustments` (prototype `dAdj`). Only two states, Draft/Confirmed — no Cancel
- * permission exists for this document type (FR-ADJ-003). */
+/** M4 — `/inventory/adjustments` (prototype `dAdj`). Draft → Confirmed, or a Draft discarded → Cancelled
+ * (API RV3, INV-F6); a Confirmed adjustment is never cancelled. */
 @Component({
   selector: 'app-adjustments-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, AdjustmentDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, AdjustmentDrawer],
   templateUrl: './adjustments-list.html',
   styleUrl: './adjustments-list.scss',
 })
@@ -71,11 +73,14 @@ export class AdjustmentsListPage {
   protected readonly docStatusPill = docStatusPill;
   protected readonly reasonLabel = adjustmentReasonLabel;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header warehouse changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedWarehouseId());
   protected readonly adjustments = httpResource<readonly AdjustmentSummary[]>(() => {
     const warehouseId = this.scopeStore.selectedWarehouseId();
-    return warehouseId ? `/api/inventory/adjustments?warehouseId=${warehouseId}` : '/api/inventory/adjustments';
+    return { url: '/api/inventory/adjustments', params: { ...(warehouseId ? { warehouseId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.adjustments.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.adjustments.headers(), this.items().length));
 
   /** M9 F2/R2: create-form options are the caller's own OPERABLE warehouses, not every warehouse
    * they can merely view — `scopeStore.warehouseScope().warehouses` is already the caller's own

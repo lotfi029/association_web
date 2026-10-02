@@ -77,6 +77,12 @@
   }
 </ams-card>
 
-<app-production-drawer [orderId]="drawer.id()" [plan]="openPlan()" (closed)="drawer.close()" (saved)="onOrderSaved()" />
+<app-production-drawer
+  [orderId]="drawer.id()"
+  [plan]="openPlan()"
+  (closed)="drawer.close()"
+  (saved)="onOrderSaved()"
+  (releaseRequested)="drawer.close(); releaseOpen.set(true)"
+/>
 <app-meal-request-drawer [open]="mealRequestOpen()" (closed)="mealRequestOpen.set(false)" (created)="onReleased()" />
 <app-release-drawer [open]="releaseOpen()" [kitchenId]="scopeStore.selectedKitchenId()" (closed)="releaseOpen.set(false)" (released)="onReleased()" />

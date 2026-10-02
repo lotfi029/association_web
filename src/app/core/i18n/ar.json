@@ -80,6 +80,9 @@
     "Leave.AnnualBalanceExceeded": "طلبت {days} يومًا والمتبقي من رصيدك {remaining} يومًا فقط — يمكنك تقديمه كإجازة بدون أجر بدلًا من ذلك.",
 
     "Employee.NotFound": "لم يتم العثور على الموظف.",
+    "Employee.CannotManageMorePrivileged": "لا يمكنك إدارة موظف يملك صلاحيات لا تملكها أنت.",
+    "Employee.AlreadyHasAccess": "هذا الموظف لديه صلاحية دخول بالفعل؛ لإصدار كلمة مرور جديدة استخدم «إعادة تعيين كلمة المرور».",
+    "Employee.EmailTaken": "البريد الإلكتروني مستخدم بالفعل لموظف آخر.",
     "Employee.AlreadyTerminated": "هذا الموظف منتهي الخدمة، ولا يمكن تغيير حالته الوظيفية بعد ذلك.",
     "Employee.TerminationDateRequired": "تاريخ انتهاء الخدمة مطلوب عند تغيير الحالة إلى «منتهي الخدمة».",
     "Employee.CannotRevokeOwnAccess": "لا يمكنك إلغاء صلاحية دخولك الخاصة.",
@@ -100,11 +103,15 @@
     "_comment_h2_h6": "H2-H6 additions. None of these has a server-side resx entry (ErrorMessages.resx holds only the 20 Leave.*/Employee.* codes above) — every one below fell through to English `detail` before this session. Department.CodeTaken is the fourth {placeholder} template (the code the user typed, which the client already has to hand — never parsed from the English detail). Department.HasMembers is defined server-side (DepartmentErrors.cs) but returned by no handler in this API (no delete-department endpoint exists) — translated anyway, for free, in case a future endpoint returns it; recorded as unreachable in PROGRESS.md, not claimed as covered. Deliberately omitted: Role.UpdateFailed/CreateFailed/AssignFailed/RemoveFailed/DeleteFailed — these carry raw English ASP.NET Identity descriptions baked into `detail`, not a stable, translatable shape; they fall through to `detail` + console.warn like any other gap. Role.UnknownPermission is likewise left a plain (non-templated) message — the invalid permission name is baked into the server's English detail text, not exposed as a separate field this client could interpolate without parsing detail, which the project rule forbids.",
 
     "Department.NotFound": "لم يتم العثور على القسم.",
+    "Department.Inactive": "هذا القسم غير نشط.",
+    "Department.ManagerNotActive": "المدير المختار ليس موظفاً نشطاً.",
     "Department.HasMembers": "هذا القسم ما زال يضم موظفين؛ انقلهم إلى قسم آخر قبل حذفه.",
     "Department.CodeTaken": "رمز القسم «{code}» مستخدم بالفعل.",
 
     "JobTitle.NotFound": "لم يتم العثور على المسمى الوظيفي.",
+    "JobTitle.Inactive": "هذا المسمى الوظيفي غير نشط.",
     "ContractType.NotFound": "لم يتم العثور على نوع التعاقد.",
+    "ContractType.Inactive": "نوع العقد هذا غير نشط.",
 
     "Role.NotFound": "لم يتم العثور على الدور.",
     "Role.SystemRoleCannotBeRenamed": "لا يمكن إعادة تسمية دور نظامي.",

@@ -93,6 +93,8 @@
     @if (d.status === 'Draft' && canOperate()) {
       <div class="doc-actions">
         <ams-button variant="primary" [disabled]="busy()" (click)="confirm()">تأكيد التسوية</ams-button>
+        <!-- API RV3 (INV-F6): a Draft is discarded by status, no stock effect. -->
+        <ams-button variant="danger" [disabled]="busy()" (click)="discard()">إلغاء المسودة</ams-button>
       </div>
     }
   }

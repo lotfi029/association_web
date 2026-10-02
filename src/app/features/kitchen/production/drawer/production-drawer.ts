@@ -72,6 +72,8 @@ export class ProductionDrawer {
   readonly plan = input<{ readonly id: string; readonly number: string } | null>(null);
   readonly closed = output<void>();
   readonly saved = output<void>();
+  /** API RV4 (KIT-L7): «إطلاق الخطة» on a Draft order from a plan - the list opens its release drawer. */
+  readonly releaseRequested = output<void>();
 
   protected readonly detail = httpResource<ProductionOrderDetail>(() => {
     const id = this.orderId();
@@ -81,7 +83,16 @@ export class ProductionDrawer {
   // ─── W3 (KW-W W4): request + deliveries of a plan order ────────────────────────────────────────
   protected readonly enumLabel = enumLabel;
   protected readonly isOpen = computed(() => OPEN_ORDER_STATUSES.includes(this.detail.value()?.status ?? 'Produced'));
-  protected readonly canProduceNow = computed(() => ['Draft', 'Ready'].includes(this.detail.value()?.status ?? ''));
+  /** API RV4 (KIT-L7): a Draft order that came from a plan (left by the old generate-orders) is produced only after its
+   * plan is released - produce answers 409 `Production.MaterialsNotReceived`. A manual Draft still produces directly. */
+  protected readonly isUnreleasedPlanDraft = computed(() => {
+    const d = this.detail.value();
+    return d?.status === 'Draft' && d.planLineId !== null;
+  });
+  protected readonly canProduceNow = computed(() => {
+    const status = this.detail.value()?.status ?? '';
+    return status === 'Ready' || (status === 'Draft' && !this.isUnreleasedPlanDraft());
+  });
   protected readonly flowSteps = computed(() => {
     const d = this.detail.value();
     if (!d) return ['Draft', 'Produced'];

@@ -17,7 +17,9 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { KitchenIssueDrawer } from '../drawer/kitchen-issue-drawer';
 
@@ -39,7 +41,7 @@ interface CreateFormModel {
  * is Draft-only here (nothing has moved stock yet), not Confirmed-only. */
 @Component({
   selector: 'app-kitchen-issues-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, KitchenIssueDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, KitchenIssueDrawer],
   templateUrl: './kitchen-issues-list.html',
   styleUrl: './kitchen-issues-list.scss',
 })
@@ -58,11 +60,14 @@ export class KitchenIssuesListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header warehouse changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedWarehouseId());
   protected readonly issues = httpResource<readonly KitchenIssueSummary[]>(() => {
     const warehouseId = this.scopeStore.selectedWarehouseId();
-    return warehouseId ? `/api/inventory/kitchen-issues?warehouseId=${warehouseId}` : '/api/inventory/kitchen-issues';
+    return { url: '/api/inventory/kitchen-issues', params: { ...(warehouseId ? { warehouseId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.issues.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.issues.headers(), this.items().length));
 
   /** M9 F2/R2: the ISSUING warehouse must be one the caller operates (see `AdjustmentsListPage`'s
    * identical comment) — the RECEIVING kitchen stays unscoped, any active kitchen can be issued to,

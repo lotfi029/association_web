@@ -15,7 +15,9 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { TransferDrawer } from '../drawer/transfer-drawer';
 
@@ -38,7 +40,7 @@ interface CreateFormModel {
  * shortfall). */
 @Component({
   selector: 'app-transfers-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, TransferDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, TransferDrawer],
   templateUrl: './transfers-list.html',
   styleUrl: './transfers-list.scss',
 })
@@ -54,11 +56,14 @@ export class TransfersListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header warehouse changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedWarehouseId());
   protected readonly transfers = httpResource<readonly TransferSummary[]>(() => {
     const warehouseId = this.scopeStore.selectedWarehouseId();
-    return warehouseId ? `/api/inventory/transfers?warehouseId=${warehouseId}` : '/api/inventory/transfers';
+    return { url: '/api/inventory/transfers', params: { ...(warehouseId ? { warehouseId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.transfers.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.transfers.headers(), this.items().length));
 
   /** M9 F2/R2: the SOURCE must be a warehouse the caller operates (matches `WarehouseScopeGuard`'s
    * own dispatch-side check) — the DESTINATION stays unscoped, any active warehouse, exactly as

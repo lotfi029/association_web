@@ -7,7 +7,9 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { KitchenReturnReceiptDrawer } from '../drawer/kitchen-return-receipt-drawer';
 
@@ -24,7 +26,7 @@ const COLUMNS: readonly TableColumn[] = [
  * this page. No create form exists here on purpose. */
 @Component({
   selector: 'app-kitchen-returns-list-page',
-  imports: [AmsCard, AmsEmpty, AmsPill, AmsCellTemplateDirective, AmsTable, KitchenReturnReceiptDrawer],
+  imports: [AmsCard, AmsEmpty, AmsPill, AmsCellTemplateDirective, AmsPagedTable, KitchenReturnReceiptDrawer],
   templateUrl: './kitchen-returns-list.html',
   styleUrl: './kitchen-returns-list.scss',
 })
@@ -35,11 +37,14 @@ export class KitchenReturnsListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header warehouse changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedWarehouseId());
   protected readonly receipts = httpResource<readonly KitchenReturnReceiptSummary[]>(() => {
     const warehouseId = this.scopeStore.selectedWarehouseId();
-    return warehouseId ? `/api/inventory/kitchen-return-receipts?warehouseId=${warehouseId}` : '/api/inventory/kitchen-return-receipts';
+    return { url: '/api/inventory/kitchen-return-receipts', params: { ...(warehouseId ? { warehouseId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.receipts.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.receipts.headers(), this.items().length));
 
   protected readonly rowId = (row: KitchenReturnReceiptSummary) => row.id;
   protected readonly cellText = (row: KitchenReturnReceiptSummary, key: string): string => {

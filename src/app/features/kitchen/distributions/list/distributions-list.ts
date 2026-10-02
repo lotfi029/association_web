@@ -17,7 +17,9 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { DistributionDrawer } from '../drawer/distribution-drawer';
 
@@ -49,7 +51,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-distributions-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, DistributionDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, DistributionDrawer],
   templateUrl: './distributions-list.html',
   styleUrl: './distributions-list.scss',
 })
@@ -69,11 +71,14 @@ export class DistributionsListPage {
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly distributionModeLabel = distributionModeLabel;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());
   protected readonly distributions = httpResource<readonly MealDistributionSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
-    return kitchenId ? `/api/meal-distributions?kitchenId=${kitchenId}` : '/api/meal-distributions';
+    return { url: '/api/meal-distributions', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.distributions.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.distributions.headers(), this.items().length));
 
   /** M9 F2/R2: the caller's own operable kitchens only — see `AdjustmentsListPage`'s identical
    * comment (Inventory side). */

@@ -6,7 +6,7 @@
  * create-form's reason options, matching the server's own rejection if it were sent by hand.
  */
 export type AdjustmentReason = 'Damaged' | 'Lost' | 'Expired' | 'PhysicalCountDifference' | 'DataEntryError' | 'TransitLoss' | 'Other';
-export type AdjustmentStatus = 'Draft' | 'Confirmed';
+export type AdjustmentStatus = 'Draft' | 'Confirmed' | 'Cancelled';
 
 export const ADJUSTMENT_SELECTABLE_REASONS: readonly AdjustmentReason[] = [
   'Damaged',

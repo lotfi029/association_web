@@ -23,7 +23,9 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { DistributionDrawer } from '../drawer/distribution-drawer';
 
@@ -60,7 +62,7 @@ export function distributionSourceLabel(
 /** M3 — `/inventory/distributions` (prototype `vDsts`). */
 @Component({
   selector: 'app-distributions-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, DistributionDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, DistributionDrawer],
   templateUrl: './distributions-list.html',
   styleUrl: './distributions-list.scss',
 })
@@ -76,11 +78,14 @@ export class DistributionsListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header warehouse changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedWarehouseId());
   protected readonly distributions = httpResource<readonly DistributionSummary[]>(() => {
     const warehouseId = this.scopeStore.selectedWarehouseId();
-    return warehouseId ? `/api/inventory/distributions?warehouseId=${warehouseId}` : '/api/inventory/distributions';
+    return { url: '/api/inventory/distributions', params: { ...(warehouseId ? { warehouseId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.distributions.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.distributions.headers(), this.items().length));
 
   protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `${b.fullNameAr} (${b.number})` })),

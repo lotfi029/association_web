@@ -237,6 +237,10 @@
         @if (permissions.has(InventoryPermissions.Distributions.Confirm) && scopeStore.canOperateWarehouse(d.warehouseId)) {
           <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmDistribution()">تأكيد الصرف</ams-button>
         }
+        <!-- API RV3 (INV-F6): a Draft is discarded by status (no stock moved); same route and permission as the cancel. -->
+        @if (permissions.has(InventoryPermissions.Distributions.Cancel) && scopeStore.canOperateWarehouse(d.warehouseId)) {
+          <ams-button variant="danger" [disabled]="cancelling()" (click)="askCancel()">إلغاء المسودة</ams-button>
+        }
       </div>
     } @else if (d.status === 'Confirmed' && permissions.has(InventoryPermissions.Distributions.Cancel) && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
@@ -249,4 +253,4 @@
   }
 </ams-drawer>
 
-<ams-reason-dialog title="إلغاء إذن الصرف" fieldLabel="سبب الإلغاء" confirmLabel="إلغاء" />
+<ams-reason-dialog title="إلغاء إذن الصرف" fieldLabel="سبب الإلغاء" confirmLabel="إلغاء الإذن" />

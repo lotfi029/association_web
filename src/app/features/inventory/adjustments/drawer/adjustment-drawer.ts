@@ -189,6 +189,26 @@ export class AdjustmentDrawer {
     }
   }
 
+  /** API RV3 (INV-F6): a Draft is discarded by status (Cancelled); no stock moved, nothing to reverse. */
+  protected readonly discarding = signal(false);
+
+  protected async discardAdjustment(): Promise<void> {
+    const id = this.adjustmentId();
+    if (!id) return;
+    this.discarding.set(true);
+    this.actionError.set(null);
+    try {
+      await firstValueFrom(this.api.cancel(id));
+      this.toast.show('تم إلغاء مسودة التسوية.', 'success');
+      this.detail.reload();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.discarding.set(false);
+    }
+  }
+
   protected onClose(): void {
     this.showLineForm.set(false);
     this.closed.emit();

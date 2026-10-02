@@ -178,6 +178,17 @@ export class StoreAdjustmentDrawer {
     });
   }
 
+  protected async discard(): Promise<void> {
+    const id = this.currentId();
+    if (!id) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.cancel(id));
+      this.toast.show('تم إلغاء مسودة التسوية.', 'success');
+      this.detail.reload();
+      this.changed.emit();
+    });
+  }
+
   private async run(action: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     this.error.set(null);

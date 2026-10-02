@@ -117,3 +117,18 @@
   text-align: center;
   color: var(--text-2);
 }
+
+// RV4 (KIT-L1): «لا يُعاد تفعيل المطبخ إلا بموسم» - same look as the production drawer's note.
+.note {
+  margin: var(--s3) 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-input);
+  font-size: 13px;
+  line-height: 1.7;
+
+  &--warn {
+    background: var(--warning-bg);
+    color: var(--warning);
+    border: 1px solid var(--warning-bd);
+  }
+}

@@ -7,7 +7,9 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { mealWasteReasonLabel } from '../../meal-batches/drawer/meal-batch-drawer';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsTable, TableColumn } from '@ui/table/table';
+import { TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 
 const SYSTEM_ACTOR_LABEL = 'آلي (النظام)';
 
@@ -24,7 +26,7 @@ const COLUMNS: readonly TableColumn[] = [
  * `MealExpiryWriteOffJob` (D-KIT-16) — the only system-authored path, shown as "آلي (النظام)". */
 @Component({
   selector: 'app-waste-list-page',
-  imports: [AmsCard, AmsEmpty, AmsTable],
+  imports: [AmsCard, AmsEmpty, AmsPagedTable],
   templateUrl: './waste-list.html',
   styleUrl: './waste-list.scss',
 })
@@ -33,11 +35,14 @@ export class WasteListPage {
   protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());
   protected readonly waste = httpResource<readonly MealWasteSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
-    return kitchenId ? `/api/meal-waste?kitchenId=${kitchenId}` : '/api/meal-waste';
+    return { url: '/api/meal-waste', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.waste.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.waste.headers(), this.items().length));
 
   constructor() {
     effect(() => {

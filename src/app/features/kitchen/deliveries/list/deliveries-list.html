@@ -8,14 +8,22 @@
 <ams-card [flush]="true">
   @if (deliveries.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>
-  } @else if (items().length === 0) {
+  } @else if (total() === 0) {
     <ams-empty message="لا توجد شحنات من المخزن بعد." />
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-paged-table
+      [columns]="columns"
+      [rows]="items()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
       </ng-template>
-    </ams-table>
+    </ams-paged-table>
   }
 </ams-card>
 

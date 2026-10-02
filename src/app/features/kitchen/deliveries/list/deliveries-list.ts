@@ -8,7 +8,9 @@ import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { DeliveryDrawer } from '../drawer/delivery-drawer';
 
@@ -25,7 +27,7 @@ const COLUMNS: readonly TableColumn[] = [
  * purpose, matching Inventory's own `kitchen-returns` screen's identical shape. */
 @Component({
   selector: 'app-deliveries-list-page',
-  imports: [AmsCard, AmsEmpty, AmsPill, AmsCellTemplateDirective, AmsTable, DeliveryDrawer],
+  imports: [AmsCard, AmsEmpty, AmsPill, AmsCellTemplateDirective, AmsPagedTable, DeliveryDrawer],
   templateUrl: './deliveries-list.html',
   styleUrl: './deliveries-list.scss',
 })
@@ -36,11 +38,14 @@ export class DeliveriesListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());
   protected readonly deliveries = httpResource<readonly KitchenDeliverySummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
-    return kitchenId ? `/api/kitchen-deliveries?kitchenId=${kitchenId}` : '/api/kitchen-deliveries';
+    return { url: '/api/kitchen-deliveries', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.deliveries.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.deliveries.headers(), this.items().length));
 
   constructor() {
     useResolvedNames(

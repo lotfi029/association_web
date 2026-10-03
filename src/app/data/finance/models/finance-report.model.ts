@@ -171,6 +171,11 @@ export interface KitchenFinanceReport {
   readonly openAutoDraftsAmount: number;
   readonly needsReview: number;
   readonly balance: number;
+  /** API RV5 (FIN-F4): the period's reversals of kitchen expenses / of funding, attributed through the original
+   * document. `expense` and `fundingReceived` stay gross (they still equal the Kitchen-fund statement). Optional:
+   * an API before RV5 does not send them. */
+  readonly expenseReversed?: number;
+  readonly fundingReversed?: number;
 }
 
 export interface SponsorshipReportRow {

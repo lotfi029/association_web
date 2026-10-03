@@ -29,10 +29,14 @@ export class KitchenPlanIndex {
     return map;
   }
 
-  /** Plans a release can still act on: Approved, or Draft with lines, that have a line without a live order. */
+  /** Plans a release can still act on: Approved, or Draft with lines, that have a line without a live order — or whose
+   * live order is still a Draft (left by the old generate-orders; the release adopts it, API KW R3, and it cannot be
+   * produced before, API RV4 KIT-L7). */
   static releasable(plans: readonly ProductionPlanDetail[]): readonly ProductionPlanDetail[] {
     return plans.filter(
-      (p) => (p.status === 'Approved' || (p.status === 'Draft' && p.lines.length > 0)) && p.lines.some((l) => !l.orderId),
+      (p) =>
+        (p.status === 'Approved' || (p.status === 'Draft' && p.lines.length > 0)) &&
+        p.lines.some((l) => !l.orderId || l.orderStatus === 'Draft'),
     );
   }
 }

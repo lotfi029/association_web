@@ -8,9 +8,17 @@
 <ams-card [flush]="true">
   @if (waste.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>
-  } @else if (items().length === 0) {
+  } @else if (total() === 0) {
     <ams-empty message="لا يوجد هدر مسجَّل." />
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" />
+    <ams-paged-table
+      [columns]="columns"
+      [rows]="items()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)" />
   }
 </ams-card>

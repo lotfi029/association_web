@@ -104,9 +104,15 @@
       }
     }
 
-    @if (d.status === 'Draft' && permissions.has(InventoryPermissions.Adjustments.Confirm) && scopeStore.canOperateWarehouse(d.warehouseId)) {
+    @if (d.status === 'Draft' && scopeStore.canOperateWarehouse(d.warehouseId)) {
       <div class="doc-actions">
-        <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmAdjustment()">تأكيد التسوية</ams-button>
+        @if (permissions.has(InventoryPermissions.Adjustments.Confirm)) {
+          <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmAdjustment()">تأكيد التسوية</ams-button>
+        }
+        <!-- API RV3 (INV-F6): discarding a Draft is gated like editing it (Adjustments.Create). -->
+        @if (permissions.has(InventoryPermissions.Adjustments.Create)) {
+          <ams-button variant="danger" [disabled]="confirming() || discarding()" (click)="discardAdjustment()">إلغاء المسودة</ams-button>
+        }
       </div>
     }
     @if (actionError(); as msg) {

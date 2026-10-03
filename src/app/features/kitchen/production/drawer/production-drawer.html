@@ -119,6 +119,15 @@
       }
     }
 
+    @if (isUnreleasedPlanDraft()) {
+      <p class="note note--warn">
+        هذا أمر مسودة من خطة إنتاج لم تُطلق بعد — لا يُنتج مباشرة. أطلق الخطة أولًا ليُطلب له ما ينقصه من مواد، ثم يصبح «جاهز للإنتاج».
+      </p>
+      @if (permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
+        <ams-button variant="secondary" size="sm" (click)="releaseRequested.emit()">إطلاق الخطة</ams-button>
+      }
+    }
+
     @if (d.status === 'AwaitingMaterials') {
       <p class="note note--warn">
         بانتظار أن يصرف المخزن {{ d.materialRequestNumber ?? '' }} ويستلمه المطبخ بالكامل — يصبح الأمر «جاهز للإنتاج» تلقائيًا عند الاستلام
@@ -226,7 +235,7 @@
     @if (isOpen()) {
       <div class="doc-actions">
         @if (permissions.has(KitchenPermissions.Production.Produce) && scopeStore.canOperateKitchen(d.kitchenId)) {
-          <span [title]="canProduceNow() ? '' : 'بانتظار استلام المواد — يُتاح «إنتاج» عند «جاهز للإنتاج»'">
+          <span [title]="canProduceNow() ? '' : isUnreleasedPlanDraft() ? 'أطلق الخطة أولًا — يُتاح «إنتاج» عند «جاهز للإنتاج»' : 'بانتظار استلام المواد — يُتاح «إنتاج» عند «جاهز للإنتاج»'">
             <ams-button variant="primary" [disabled]="!canProduceNow() || producing() || d.lines.length === 0" (click)="produce()">إنتاج</ams-button>
           </span>
         }

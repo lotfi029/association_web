@@ -15,7 +15,9 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { MaterialReturnDrawer } from '../drawer/return-drawer';
 
@@ -33,7 +35,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-returns-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, MaterialReturnDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, MaterialReturnDrawer],
   templateUrl: './returns-list.html',
   styleUrl: './returns-list.scss',
 })
@@ -51,11 +53,14 @@ export class MaterialReturnsListPage {
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());
   protected readonly returns = httpResource<readonly MaterialReturnSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
-    return kitchenId ? `/api/material-returns?kitchenId=${kitchenId}` : '/api/material-returns';
+    return { url: '/api/material-returns', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.returns.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.returns.headers(), this.items().length));
 
   /** M9 F2/R2: the caller's own operable kitchens only — see `AdjustmentsListPage`'s identical
    * comment (Inventory side). */

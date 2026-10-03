@@ -1,6 +1,8 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -35,6 +37,7 @@ export class KitchenDrawer {
   private readonly scopeStore = inject(ScopeStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly router = inject(Router);
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
 
@@ -103,16 +106,29 @@ export class KitchenDrawer {
     }
   }
 
+  /** API RV4 (KIT-L1): a kitchen reopens only through a season - activating one with no Active season answers 409
+   * `Season.NoActiveSeason`; the drawer then points to the seasons (activating a season reactivates the kitchen). */
+  protected readonly needsSeason = signal(false);
+
+  protected openSeasons(): void {
+    void this.router.navigate(['/kitchen/seasons']);
+  }
+
   protected async toggleActive(): Promise<void> {
     const id = this.kitchenId();
     const d = this.detail();
     if (!id || !d) return;
     this.togglingActive.set(true);
+    this.needsSeason.set(false);
     try {
       await firstValueFrom(this.api.setActive(id, !d.isActive));
       this.toast.show(d.isActive ? 'تم إلغاء تفعيل المطبخ.' : 'تم تفعيل المطبخ.', 'success');
       this.saved.emit();
     } catch (error: unknown) {
+      if (hasCode(error, 'Season.NoActiveSeason')) {
+        this.needsSeason.set(true);
+        return;
+      }
       this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
     } finally {
       this.togglingActive.set(false);

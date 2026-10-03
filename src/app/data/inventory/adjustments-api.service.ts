@@ -5,8 +5,8 @@ import type { AddAdjustmentItemRequest, AdjustmentDetail, AdjustmentSummary, Cre
 /**
  * M4. `/api/inventory/adjustments` — read verbatim from
  * `Inventory.Contracts/Adjustments/AdjustmentContracts.cs` and
- * `Inventory.Infrastructure/Endpoints/AdjustmentEndpoints.cs`. Only two states, Draft/Confirmed —
- * no Cancel permission exists for this document type.
+ * `Inventory.Infrastructure/Endpoints/AdjustmentEndpoints.cs`. Draft → Confirmed, or Draft → Cancelled (API RV3,
+ * INV-F6: a Draft is discarded by status; a Confirmed adjustment is never cancelled).
  */
 @Injectable({ providedIn: 'root' })
 export class AdjustmentsApiService {
@@ -45,5 +45,11 @@ export class AdjustmentsApiService {
    * the confirming user is also the one who created it. */
   confirm(id: string) {
     return this.http.put<void>(`/api/inventory/adjustments/${id}/confirm`, {});
+  }
+
+  /** API RV3 (INV-F6): discards a Draft (status → Cancelled, no stock effect, no body). Gated like editing it:
+   * `Inventory.Adjustments.Create` or `Kitchen.Store.Operate` (the warehouse guard picks the side). */
+  cancel(id: string) {
+    return this.http.put<void>(`/api/inventory/adjustments/${id}/cancel`, {});
   }
 }

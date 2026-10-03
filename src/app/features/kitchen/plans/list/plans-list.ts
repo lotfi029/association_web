@@ -18,7 +18,9 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { PlanDrawer } from '../drawer/plan-drawer';
 
@@ -42,7 +44,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-plans-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, PlanDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, PlanDrawer],
   templateUrl: './plans-list.html',
   styleUrl: './plans-list.scss',
 })
@@ -61,11 +63,14 @@ export class PlansListPage {
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatDateOnly = formatDateOnly;
 
+  /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
+  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());
   protected readonly plans = httpResource<readonly ProductionPlanSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
-    return kitchenId ? `/api/production-plans?kitchenId=${kitchenId}` : '/api/production-plans';
+    return { url: '/api/production-plans', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
   });
   protected readonly items = computed(() => this.plans.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.plans.headers(), this.items().length));
 
   /** M9 F2/R2: the caller's own operable kitchens only — see `AdjustmentsListPage`'s identical
    * comment (Inventory side). */

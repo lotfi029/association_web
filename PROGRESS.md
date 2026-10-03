@@ -5294,3 +5294,125 @@ which this does not touch.
 - The API accepts 200 `?ids=` per lookup but its host rejects a request line past 8 KB (D6): lower the validator to 150 or
   raise `Kestrel:Limits:MaxRequestLineSize` — an API decision for the owner; the web batches 150.
 - Nothing else; the local Windows run of the d-proofs is the same scripts (`e2e/cloud/d<n>.mjs`) against a local API.
+
+## RV-WEB — the web follow-ups of the API review fixes (RV1-RV6)
+
+Plan: the «Deferred» web items of `accosiation_api` PROGRESS `## RV1` … `## RV6` (draft PR lotfi029/association_api#16).
+Mode LOCAL (Windows dev box, `ams-modular-postgres`, API `api-review-fixes` @ `790f85e` on :5280, `ng serve` on :4200).
+Branch `api-review-web` from `master` @ `2f2b0ef`.
+
+### Coverage
+
+| API follow-up | Web change |
+|---|---|
+| Paging (RV6, INV-F7 / KIT-M3) | `util/server-paging.ts`: `ServerPaging` (1-based page ↔ the API's 0-based `page`, `pageSize` 50, back to page 1 when the header warehouse/kitchen changes) + `totalCount()` (`X-Total-Count`, falling back to the rows on hand for an API before RV6). 12 lists move to `ams-paged-table`: Inventory distributions, transfers, adjustments, kitchen issues, kitchen return receipts; Kitchen requests, meal distributions, material returns, write-offs, meal waste, deliveries, plans. Their empty state reads the total |
+| Draft discard (RV3, INV-F6) | Distribution and return drawers: «إلغاء المسودة» in the Draft branch (same reason dialog and route as the cancel). Adjustments: `AdjustmentsApiService.cancel` (`PUT …/cancel`, no body), `AdjustmentStatus` gains `Cancelled`, «إلغاء المسودة» in the inventory drawer (`Adjustments.Create`) and in the kitchen-store adjustment drawer |
+| Draft plan orders (RV4, KIT-L7) | Production drawer: a Draft order with a `planLineId` cannot be produced («إنتاج» disabled, a note says to release the plan) and offers «إطلاق الخطة», which opens the list's release drawer. `KitchenPlanIndex.releasable` also offers a plan whose line holds only a leftover Draft order (the API's release adopts it, KW R3) |
+| Kitchen reactivation (RV4, KIT-L1) | Kitchen drawer: on 409 `Season.NoActiveSeason` the activate shows «لا يُعاد تفعيل المطبخ إلا بموسم …» and «فتح المواسم» (`Kitchen.Seasons.View`) instead of a toast |
+| Kitchen finance report (RV5, FIN-F4) | `KitchenFinanceReport.expenseReversed?` / `fundingReversed?`; metrics «مصروفات معكوسة» and «تمويل معكوس» with the net in the detail; «مصروفات المطبخ» is labelled «(إجمالي)» |
+| New HR codes (RV1, RV6) | `ar.json`: `Employee.CannotManageMorePrivileged`, `Employee.AlreadyHasAccess`, `Employee.EmailTaken`, `Department.Inactive`, `Department.ManagerNotActive`, `JobTitle.Inactive`, `ContractType.Inactive` (the HR catalog is hand-kept here; wording = the API resx) |
+
+**Checked, no change needed:**
+- Every other new code (Inventory, Kitchen, Finance, `Database.ReferenceNotFound`): `ErrorDisplayService` falls back to the API's `detail`, which is Arabic for every code since RV6. The 7 `Error.Args` codes: no screen reads `detail`'s wording.
+- Re-grant (RV1, HR-H2): the grant buttons were already hidden once `hasSystemAccess` is true (`employee-drawer.html`); reset is offered there.
+- Sign-out after a role change (RV1 N6): the API answers `detail: "stamp_mismatch"`, which `auth.interceptor.ts` already turns into a sign-out.
+- Main-warehouse 403 (RV3, INV-F3): the inventory screens and the kitchen-requests «صرف» already require the inventory permission; the kitchen-store screens act only on kitchen stores.
+- Reconciliation candidates (RV6, FIN-F6): kept unpaged — the drawer sums the unticked candidates, so it needs them all; the API's old 2000 cap is gone.
+
+### Proof — `e2e/cloud/rv.mjs` (50 steps, **0 failures**)
+
+Signed in through the real `/login` as the local admin (`AMS_ADMIN_USER` / `AMS_ADMIN_PASSWORD`, process env); data from the
+API repo's KPROOF fixture (fixture `MUQKS0IP`).
+1. `/inventory/distributions`: `page=0&pageSize=50`, `X-Total-Count` 304, 50 rows, «عرض 1–50 من 304»; next → `page=1`,
+   «عرض 51–100 من 304»; size 20 → `page=0&pageSize=20`.
+2. `/kitchen/plans`: the same against 1083 plans.
+3. A Draft adjustment → «إلغاء المسودة» → API `Cancelled`, pill «ملغي».
+4. A Draft distribution → «إلغاء المسودة» + reason → `Cancelled`.  5. A Draft return → the same.
+6. A Draft order from `generate-orders`: «إنتاج» disabled, the note shown; «إطلاق الخطة» → the release drawer lists its
+   plan → release 200 → the order is `AwaitingPurchase`.
+7. A kitchen with no season, deactivated: «تفعيل» → 409 `Season.NoActiveSeason`, the note and «فتح المواسم» →
+   `/kitchen/seasons`.
+8. `/finance/reports?r=kitchen`: «مصروفات معكوسة» 210 = the API's `expenseReversed`; «تمويل معكوس» 0 = `fundingReversed`.
+
+No 403, no 5xx, no visible GUID; Latin check clean on every touched page and drawer.
+
+### Gates
+
+- `ng lint` clean; `ng test` 7 files / 21 tests (+ `util/server-paging.spec.ts`); `ng build --configuration production` clean.
+- Secret check on the diff (counts only): AMS_SEED_ADMIN_PASSWORD 0, JwtSettings:Key 0, AMS_ADMIN_PASSWORD 0, DB password 0.
+
+### Decisions taken
+
+- **Which lists page on the server:** the 12 whose page filters nothing on the client. Receipts, returns, production
+  orders, products, beneficiaries, suppliers and purchase orders filter or search the loaded list, so they stay unpaged
+  (whole list, as before RV6) until their filters move to the API.
+- **The reason dialogs said «إلغاء» on both buttons** (dismiss and confirm) in the distribution, return and kitchen-issue
+  drawers — found by the proof. The confirm now names its object («إلغاء الإذن», «إلغاء المرتجع»), like every other dialog.
+- **«إطلاق الخطة» opens the production list's release drawer**, where release lives (not the plan drawer).
+- **Local run**: Playwright 1.56.1 installed in `e2e/cloud` without its browser download; the proof launches an installed
+  Chromium through `AMS_CHROMIUM`. `kproof.admin@local` does not exist locally, so `rv.mjs` signs in with the
+  environment's admin.
+- **«Main Site»** on the kitchens page is two old KPROOF kitchens' stored location — passed as named stored data.
+
+### «Deferred»
+
+- The W12 nine-role sweep was not rerun: it needs the cloud's kproof users (`kproof.admin`, `hr`, `kitchenmanager`,
+  `cook` do not exist on this dev database). Rerun `e2e/cloud/w12.mjs` in the cloud before merging.
+- Server paging for the 7 lists above, once their filters are sent to the API.
+- `ams-button`'s icon-only buttons put `aria-label` on the host, not on the inner `<button>` (the pager's arrows have no
+  accessible name) — found while writing the proof; not changed here.
+- `KitchenPlanIndex` keeps the newest 60 plans of the header kitchen; with «كل المطابخ» and many plans an order's plan may
+  not resolve (the drawer then shows «من خطة إنتاج»).
+
+## Merge of `master` (RV-WEB) into design-v2 (2026-10-03)
+
+lotfi029/association_web#5 (RV-WEB, the web follow-ups of the API review fixes RV1–RV6) landed on `master` after D9, so
+#4 showed a merge conflict. `origin/master` (`abde284`) is merged into `design-v2` (a merge commit; no rebase). The API
+side moved the same way: `design-reads` merged association_api `master` (#16, RV0–RV6) — kproof **240 / 240** there,
+`da1` included (association_api PROGRESS «DA — merge of master»).
+
+### Conflicts and how they were resolved
+
+- **PROGRESS.md** (the only textual conflict): both sides appended sections — D0–D9 kept, then `## RV-WEB`, in date order.
+- **12 files changed on both sides merged cleanly** and were checked one by one:
+  - the five lists RV moved to `ams-paged-table` / `util/server-paging.ts` (Inventory adjustments, distributions,
+    transfers; Kitchen plans, requests) keep design v2's `openOnNewParam` (`?new=1`, «مستند جديد» / «جديد»);
+  - the six drawers keep both RV's «إلغاء المسودة», plan notes and corrected dialog labels and design v2's «فتح كصفحة»
+    (`pageLink`) and «—» name fallbacks.
+- **RV's new code checked against the design-v2 rules:** no hex (gate 0), no name falling back to an id, every
+  `.table-wrap` a focusable region; RV's lists render inside the v2 hub tabs unchanged (same components).
+
+### Proofs
+
+Against the merged API (`design-reads` + association_api `master`) on :5280, before the push — the proofs that cover
+the files both sides changed:
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| rv (RV-WEB's own) | 50 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| d8 | 52 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+
+Proof-only adjustments on the way (no app change):
+- **`rv.mjs`** (written against `master`'s UI): the pager's «الصفحة التالية» is now `button[aria-label=…]` — design v2's
+  `ams-button` (D0) carries the label onto the inner `<button>` as well (the gap RV-WEB itself recorded: «icon-only
+  buttons have no accessible name on the inner `<button>`»), so the bare `[aria-label]` matched two elements; and
+  «فتح المواسم» → `/kitchen/seasons` now lands on its v2 tab `/kitchen/setup?tab=seasons` (the D1 redirect), which the
+  proof's wait accepts. First cloud run of `rv.mjs` (it documents a CLOUD mode with `kproof.admin@local`).
+- **`d8.mjs`**: HR's «آخر النشاط» now quotes employees the API repo's RV kproof created — `rvlib.mjs` names them
+  «KPROOF-RV <label> <tag>» with English labels («race», «owner manager»…) in the Arabic name fields. Stored names are
+  allowed Latin (CLAUDE.md), so the Arabic-only check exempts the names the API itself returns in the activity rows (the
+  employee after «—» and the actor); everything else on the panel stays checked.
+
+The rest of the suite (d0–d3, d5, d7, d9 × 9 roles, w0, w4, w7–w12, fu1) runs after the push; its results follow.
+
+### Gates
+
+- `ng lint` clean; `ng test` 12 files / **174** tests (170 + RV's `server-paging.spec.ts`).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0. Hex gate 0; secret gate 0.

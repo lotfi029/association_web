@@ -24,8 +24,8 @@ const docsResp = (page) =>
 const searchResp = (page) =>
   page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/search', { timeout: 20000 });
 
-async function latin(session, what, root = 'main') {
-  const words = await latinWords(session.page, root, { allow: ['KPROOF', 'KPR', 'D8', 'EMP', 'RCV'] });
+async function latin(session, what, root = 'main', extra = []) {
+  const words = await latinWords(session.page, root, { allow: ['KPROOF', 'KPR', 'D8', 'EMP', 'RCV', ...extra] });
   proof.check(`${session.role}: ${what} is Arabic only`, words.length === 0, words.join(' '));
 }
 async function shoot(session, name, opts = {}) {
@@ -93,7 +93,10 @@ try {
     proof.check(`HR «آخر النشاط» = the API (${act.length})`, JSON.stringify(texts.map((t) => t.trim())) === JSON.stringify(act.map((a) => a.textAr)), texts.slice(0, 2).join(' / '));
     proof.check('HR: every activity link is /leaves', links.length > 0 && links.every((h) => h.startsWith('/leaves')), links.join(','));
     await proof.step(s, 'home › activity');
-    await latin(s, '«آخر النشاط»', '[data-testid="home-activity"]');
+    // an activity row quotes stored names (the employee after «—», and the actor): Latin in stored data is allowed (the API repo's RV
+    // kproof names its test employees «KPROOF-RV <label> <tag>»); everything else on the panel must be Arabic
+    const names = act.flatMap((a) => [a.textAr.split(' — ')[1] ?? '', a.actorNameAr ?? ''].join(' ').split(/\s+/)).filter(Boolean);
+    await latin(s, '«آخر النشاط»', '[data-testid="home-activity"]', names);
     await shoot(s, 'd8-home-activity-hr');
     await s.context.close();
   }

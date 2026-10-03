@@ -32,6 +32,12 @@
                 </ams-button>
               }
             </div>
+            @if (needsSeason() && !d.isActive) {
+              <p class="note note--warn">لا يُعاد تفعيل المطبخ إلا بموسم — فعّل موسمًا لهذا المطبخ (أو أنشئ موسمًا جديدًا) فيُفعَّل المطبخ ومخزنه معه.</p>
+              @if (permissions.has(KitchenPermissions.Seasons.View)) {
+                <ams-button variant="secondary" size="sm" (click)="openSeasons()">فتح المواسم</ams-button>
+              }
+            }
           } @else {
             <div class="formgrid">
               <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />

@@ -413,7 +413,10 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         metrics: [
           { label: 'رصيد صندوق المطبخ', value: money(r.balance), detail: `حتى ${formatDateOnly(r.to)}` },
           { label: 'تمويل وارد من صناديق أخرى', value: money(r.fundingReceived), detail: period(r.from, r.to) },
-          { label: 'مصروفات المطبخ', value: money(r.expense), detail: 'في الفترة' },
+          { label: 'مصروفات المطبخ', value: money(r.expense), detail: 'في الفترة (إجمالي)' },
+          // API RV5 (FIN-F4): reversals beside the gross figures, never netted into them.
+          { label: 'مصروفات معكوسة', value: money(r.expenseReversed ?? 0), detail: `الصافي ${money(r.expense - (r.expenseReversed ?? 0))}` },
+          { label: 'تمويل معكوس', value: money(r.fundingReversed ?? 0), detail: `الصافي ${money(r.fundingReceived - (r.fundingReversed ?? 0))}` },
           { label: 'مسودات آلية مفتوحة', value: number(r.openAutoDrafts), detail: money(r.openAutoDraftsAmount) },
           { label: 'تحتاج مراجعة', value: number(r.needsReview) },
         ],

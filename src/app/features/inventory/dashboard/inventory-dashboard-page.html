@@ -1,30 +1,96 @@
 <div class="pagehead">
-  <h1>لوحة المخزون</h1>
+  <div>
+    <h1>المخزون</h1>
+    <p>مخازن نطاقك · {{ today }}</p>
+  </div>
+  @if (create().length) {
+    <div class="pagehead__actions">
+      <ams-menu-button label="مستند جديد" [items]="create()" />
+    </div>
+  }
 </div>
 
-@if (dashboard.isLoading()) {
+@if (dashboard.isLoading() && !d()) {
   <div class="loading">جارٍ التحميل…</div>
 } @else if (dashboardError(); as msg) {
   <ams-empty [message]="msg" />
-} @else if (dashboard.value(); as d) {
-  <div class="metrics">
-    <ams-card>
-      <ams-metric label="قيمة المخزون الإجمالية" [value]="formattedValue()" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="أصناف دون الحد الأدنى" [value]="d.productsBelowMinimum" [trend]="d.productsBelowMinimum > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="دفعات قاربت على الانتهاء" [value]="d.batchesExpiringSoon" [trend]="d.batchesExpiringSoon > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="عمليات صرف هذا الشهر" [value]="d.distributionsThisMonth" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="مستفيدون خُدموا هذا الشهر" [value]="d.beneficiariesServedThisMonth" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="احتياجات مستحقة هذه الفترة" [value]="d.needsDueThisPeriod" [trend]="d.needsDueThisPeriod > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
+} @else if (d(); as d) {
+  <div class="stats">
+    <ams-stat-card label="قيمة المخزون" [value]="value()" caption="الدفعات المقيّمة فقط" />
+    <ams-stat-card
+      label="أصناف تحت الحد الأدنى"
+      [value]="num(d.productsBelowMinimum)"
+      [tone]="d.productsBelowMinimum > 0 ? 'warning' : 'neutral'"
+      [caption]="d.productsBelowMinimum > 0 ? 'تحتاج إعادة توريد' : 'كل الأصناف فوق الحد'"
+    />
+    <ams-stat-card
+      label="دفعات قاربت على الانتهاء"
+      [value]="num(d.batchesExpiringSoon)"
+      [tone]="d.batchesExpiringSoon > 0 ? 'danger' : 'neutral'"
+      [caption]="d.batchesExpiringSoon > 0 ? 'اصرفها أولًا' : 'لا دفعات قريبة الانتهاء'"
+    />
+    <ams-stat-card label="صرف للمستفيدين هذا الشهر" [value]="num(d.distributionsThisMonth)" [caption]="'لـ ' + num(d.beneficiariesServedThisMonth) + ' مستفيدين'" />
+  </div>
+
+  <div class="ov-grid">
+    <div class="ov-main">
+      <section class="panel panel--flush" aria-labelledby="inv-att-h" data-testid="inv-attention">
+        <div class="ov-head">
+          <h2 id="inv-att-h">تحتاج انتباهك</h2>
+        </div>
+        @if (attention().length) {
+          <ams-attention-list [items]="attention()" />
+        } @else {
+          <p class="ov-empty">لا شيء يحتاج انتباهك الآن.</p>
+        }
+      </section>
+
+      @if (drafts().length) {
+        <section class="panel panel--flush" aria-labelledby="inv-drafts-h" data-testid="inv-drafts">
+          <div class="ov-head">
+            <h2 id="inv-drafts-h">مسودات بانتظار التأكيد</h2>
+            <span class="ov-count num">{{ draftTotal() }}</span>
+            <a class="ov-more" routerLink="/inventory/documents">كل المستندات<ams-icon name="chevronL" [size]="14" /></a>
+          </div>
+          <ul class="ov-rows">
+            @for (x of drafts(); track x.key) {
+              <li>
+                <a [routerLink]="'/inventory/documents'" [queryParams]="{ tab: x.tab }" [attr.data-draft]="x.tab">
+                  <span>{{ x.label }}</span>
+                  <b class="num">{{ x.count }}</b>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    <div class="ov-side">
+      @if (kitchenRequests() !== null) {
+        <section class="panel panel--flush" aria-labelledby="inv-kreq-h" data-testid="inv-kitchen-requests">
+          <div class="ov-head">
+            <h2 id="inv-kreq-h">طلبات المطابخ المفتوحة</h2>
+            <span class="ov-count num">{{ kitchenRequests() }}</span>
+          </div>
+          <a class="ov-more ov-more--block" routerLink="/inventory/kitchen-requests" [queryParams]="{ tab: 'requests' }">
+            كل الطلبات<ams-icon name="chevronL" [size]="14" />
+          </a>
+        </section>
+      }
+
+      @if (create().length) {
+        <section class="panel" aria-labelledby="inv-new-h">
+          <h2 id="inv-new-h">إنشاء مستند</h2>
+          <div class="ov-create">
+            @for (c of create(); track c.id) {
+              <a [routerLink]="c.path" [queryParams]="c.query" [attr.data-create]="c.id">
+                <ams-icon [name]="c.icon" [size]="16" />{{ c.label }}
+              </a>
+            }
+          </div>
+        </section>
+      }
+    </div>
   </div>
 }

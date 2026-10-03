@@ -1,18 +1,5 @@
 @use '../../../../styles/breakpoints' as bp;
 
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--s4);
-
-  @include bp.bp-tablet {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  @include bp.bp-phone {
-    grid-template-columns: 1fr;
-  }
-}
-
 .filters {
   display: flex;
   gap: var(--s2);
@@ -133,5 +120,37 @@
   &__actions {
     display: flex;
     gap: var(--s2);
+  }
+}
+
+// D3 (artboard HrLeave): «بانتظار قرارك» and the policy line.
+.pending__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 20px var(--s6) var(--s3);
+
+  h2 {
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+
+  .num {
+    font-size: var(--fs-label);
+    font-weight: 700;
+    color: var(--accent-fg);
+    background: var(--accent-bg);
+    border-radius: var(--r-pill);
+    padding: 2px var(--s2);
+  }
+}
+
+.policy-line {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+
+  a {
+    color: var(--accent-fg);
   }
 }

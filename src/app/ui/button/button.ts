@@ -4,9 +4,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'md' | 'sm';
 
 /**
- * Ported from the prototype's .btn/.btn-primary/.btn-ghost/.btn-danger/.btn-sm/.btn-icon rules.
- * 38px default height (32px for `size="sm"`), border by default — no shadow, per G2's rule that
- * only the drawer and the column popover float.
+ * Design v2 (DesignSystem artboard): primary (accent + glow), secondary (outline), ghost, danger-outline.
+ * 38px default height (32px for `size="sm"`), radius 10; only the primary carries a shadow (the accent glow).
  */
 @Component({
   selector: 'ams-button',
@@ -17,6 +16,7 @@ export type ButtonSize = 'md' | 'sm';
       [class.ams-btn--icon]="icon()"
       [type]="type()"
       [disabled]="disabled()"
+      [attr.aria-label]="ariaLabel()"
     >
       <ng-content />
     </button>
@@ -31,4 +31,7 @@ export class AmsButton {
   readonly disabled = input(false);
   /** Square button (no horizontal padding) for an icon-only control. */
   readonly icon = input(false);
+  /** D0 (axe button-name): the host is `display: contents`, so an `aria-label` written on `<ams-button>` is forwarded
+   * to the real <button> — an icon-only button must carry one. */
+  readonly ariaLabel = input<string | null>(null, { alias: 'aria-label' });
 }

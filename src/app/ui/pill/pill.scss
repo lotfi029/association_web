@@ -1,3 +1,4 @@
+// Design v2 pill: radius 999, 2px 10px, 12/500, a 6px currentColor dot, the tone triple (bg · fg · border).
 .ams-pill {
   display: inline-flex;
   align-items: center;
@@ -26,7 +27,7 @@
   }
   &--accent {
     background: var(--accent-bg);
-    color: var(--accent);
+    color: var(--accent-fg);
     border-color: var(--accent-bd);
   }
   &--warning {
@@ -44,7 +45,8 @@
     color: var(--info);
     border-color: var(--info-bd);
   }
-  &--archived {
+  &--archived,
+  &--neutral {
     background: var(--archived-bg);
     color: var(--archived);
     border-color: var(--archived-bd);

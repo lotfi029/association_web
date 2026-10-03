@@ -45,30 +45,49 @@ the app exists for tests:
 
 | Attribute | Where | Value |
 |---|---|---|
-| `data-mod-id` | each module button of the sidebar (`ui/sidebar/sidebar.html`) | the prototype's module id (`hr`, `inv`, `sup`, `ben`, `kit`, `fin`) |
-| `data-nav-id` | each nav link of the sidebar | the prototype's nav id (`emps`, `kpo`, `ftx`, …; `layout/nav.config.ts`) |
+| `data-mod-id` | each collapsible group of the sidebar (`layout/shell/app-sidebar.ts`) | the IA group id (`hr`, `inv`, `bensup`, `kit`, `fin`) |
+| `data-nav-id` | each nav link of the sidebar | the page id of `core/nav/ia.ts` (the design-v2 artboards' `active` keys: `emps`, `invdocs`, `kprod`, `ftx`, …) |
+| `data-tab-id` | each tab of a hub page (`layout/hub/hub-page.ts`), and each item of a side-list hub (Reports, Settings) | the tab id in `ia.ts` (`?tab=` / `?m=` / `?s=`) |
 
-Cloud bring-up: `scripts/cloud-setup-web.sh` (idempotent). Proofs: `node e2e/cloud/w<n>.mjs`
+Cloud bring-up: `scripts/cloud-setup-web.sh` (idempotent). Proofs: `node e2e/cloud/w<n>.mjs` (web chain) and
+`node e2e/cloud/d<n>.mjs` (design v2, D0–D9; `d9.mjs [Role…]` is the full sweep — every page × tab × role: 403, GUIDs,
+Arabic only, axe, 390/768/1440)
 (screenshots in `e2e/cloud/out/`, git-ignored). Contract inventory: `node scripts/contract-inventory.mjs`
 → `docs/WEB-CHAIN-CONTRACTS.md`. Pre-commit secret gate: `scripts/secret-grep.sh`.
 
-## Modules
+## Modules and navigation (design v2)
 
-Seven areas (six sidebar modules — `hr`, `inv`, `sup`, `ben`, `kit`, `fin` — plus the design system), each a
-lazy-loaded feature area under its own top-level route, every screen gated by the matching API permission
-(`canMatch` on the route, `*amsHasPermission`/`permissions.has(...)` on each action button, and the call itself gated
-so a role never gets a 403). The sidebar has 60 nav items (web chain W0–W11 added 17: HR 1, Inventory 2, Kitchen 4,
-Finance 10); the permission catalog is 184.
+The UI follows design v2 (`docs/DESIGN-V2-PLAN.md`, the artboards in `design/v2/`): Tajawal + Inter (self-hosted,
+`public/fonts/`), the tokens in `src/styles/_tokens.scss` (components use tokens only — `scripts/hex-gate.sh`), light
+theme only. The navigation is one table, **`core/nav/ia.ts`** (pure data): Home, five groups, Reports and Settings —
+**25 nav items**, each a *hub page* whose tabs host the screens (63 tabs). A page shows when any of its tabs is allowed;
+a tab shows only with its old route's own guard (`anyOf` / `allOf`), so the permissions per screen are unchanged
+(`canMatch: permissionGuard(...)` on every route, every call gated like its button — zero 403). The permission catalog is
+184 (`core/permissions/permissions.ts`).
 
-| Module | Routes | Scope |
-|---|---|---|
-| **HR / Identity** | `/employees`, `/leaves`, `/roles` | Pre-existing; untouched by this project's own modules — no `drawerParam()`/`data/<module>` retrofit. |
-| **Inventory** | `/inventory/{products,catalogue,units,warehouses,contribution-kinds,settings,receipts,distributions,transfers,adjustments,stock,batches,transactions,kitchen-requests,kitchen-issues,kitchen-returns,dashboard,reports/:key}` | Products/warehouses/master data, receipts→distributions, transfers/adjustments, stock ledger, the Inventory↔Kitchen document bridge (kitchen-requests/issues/returns), a 6-metric dashboard, and 13 reports. |
-| **Suppliers** | `/suppliers`, `/suppliers/:id/catalogue` | Supplier directory + per-supplier product catalogue (link/unlink, preferred). |
-| **Beneficiaries** | `/beneficiaries`, needs, lookups | Beneficiary directory, needs (pause/resume/complete/cancel), social-status/case-type lookups. |
-| **Kitchen** | `/kitchen/{kitchens,meals,requests,deliveries,stock,write-offs,returns,production,meal-batches,distributions,waste,plans,seasons,store,purchase-orders,staff,dashboard,reports/:key,reports/production/:id,reports/plan/:id,reports/season/:id}`, `/kitchen-staff`, `/inventory/{kitchen-stores,purchase-orders}` | Kitchen setup + staff, the kitchen store (managed from the kitchen or the stores), purchase orders, seasons (sponsors, close check, close), material requests/deliveries/write-offs/returns, production orders (release, split release, top-up, meal cost), meal batches, meal waste, meal distributions, production plans, a dashboard, and the report registry + R1/R2 reports. |
-| **Finance** | `/finance/{dashboard,funds,accounts,categories,transactions,approvals,sponsorships,reconciliations,reports,settings}` | The header fund selector (per user; «كل الصناديق» only with `Funds.AllFunds`), funds + access, cash/bank accounts, categories, the transactions register (income/expense/transfer, workflow, attachments, vendor-receipt drafts), the approvals inbox, sponsorships (schedule, payments, beneficiary/supplier tabs), reconciliation (cash count, bank statement), 10 reports with server CSV, settings; badges `fAppr`/`fRev`/`fOver`. |
-| **Design system** | `/design-system` | Internal component showcase, not part of the association's own workflow. |
+| Group | Pages (path, tabs) |
+|---|---|
+| **الرئيسية** | `/home` — greeting, «بحاجة إلى إجراء» (inline leave / finance approvals), quick actions, KPIs, «آخر النشاط» |
+| **الموارد البشرية** `hr` | الموظفون `/employees` (3) · الإجازات والأذونات `/leaves` (1) · الأقسام `/departments` (1) · الأدوار والصلاحيات `/roles` (1) |
+| **المخزون** `inv` | نظرة عامة `/inventory` (1) · المستندات `/inventory/documents` (8: «الكل» + one per kind) · طلبات المطابخ `/inventory/kitchen-requests` (3) · الأرصدة والحركات `/inventory/stock` (3) · الأصناف `/inventory/products` (2) |
+| **المستفيدون والموردون** `bensup` | المستفيدون `/beneficiaries` (2) · الموردون والمتبرعون `/suppliers` (2) |
+| **المطبخ** `kit` | اليوم `/kitchen` (2) · الإنتاج `/kitchen/production` (2) · الوجبات الجاهزة والصرف `/kitchen/meals` (3) · المواد `/kitchen/materials` (5) · مخزن المطبخ والشراء `/kitchen/store` (2) · الوجبات والوصفات `/kitchen/recipes` (1) · المطابخ والطاقم والمواسم `/kitchen/setup` (2) |
+| **الحسابات** `fin` | نظرة عامة `/finance` (1) · الحركات والاعتمادات `/finance/transactions` (2) · الكفالات `/finance/sponsorships` (1) · الخزائن والبنوك `/finance/accounts` (2) |
+| **التقارير / الإعدادات** | `/reports?m=` (3 modules' registries + R1/R2) · `/settings?s=` (10 sections) |
+
+**Routing.** `app.routes.ts` → `app.pages.ts` (app-root, may reach every feature): one route per hub page
+(`layout/hub/hub-page.ts`, its tab from `?tab=` — `?m=` / `?s=` on Reports / Settings —, resolved by `ia.ts` `resolveTab`), `?open=<id>` opens a list's drawer
+(`core/router/drawer-param.ts`), `?new=1` its create form (`core/router/new-param.ts`; the IA `actions` — «مستند جديد»,
+«جديد», «تسجيل حركة» — link there). **Detail pages** render today's drawer inline (`ui/drawer` `amsDrawerPage`), GUID-only
+routes guarded like their list: `/employees/:id`, `/beneficiaries/:id`, `/inventory/documents/:type/:id`,
+`/kitchen/production/:id`, `/kitchen/plans/:id`, `/finance/sponsorships/:id` (generic `layout/detail/detail-page.ts`); a
+record outside the caller's scope reads «غير موجود أو خارج نطاقك» («… صناديقك» for Finance, R3). **Every old URL** of the
+pre-v2 router (68 leaf routes, ± `?open=`) redirects to its page + tab with its query (`core/router/legacy-routes.ts`
+over `legacy-map.ts`; `legacy-routes.spec.ts` and `e2e/cloud/d1.mjs` prove all of them).
+
+**Search and activity** (association_api `design-reads`, DA): the topbar search (Ctrl K) reads `GET /api/search` and Home
+«آخر النشاط» `GET /api/activity` — both filtered by the caller's permissions and scope on the server
+(`data/reference/discovery-api.service.ts`); «كل المستندات» reads `GET /api/inventory/documents` (server paging).
 
 **Cross-module document chains** (built and live-verified across M3–M7, not merely wired): Inventory
 receipt → distribution; Inventory kitchen-issue → Kitchen delivery (receive short with a reason) →
@@ -76,7 +95,7 @@ Kitchen stock; Kitchen material-return → Inventory kitchen-return-receipt → 
 production plan → generated material-request / production orders → production → meal batch →
 Kitchen meal-distribution (FEFO-consumed) / meal-waste.
 
-**Reports** (`reports/:key` in both Inventory and Kitchen) share one generic, config-driven page per
+**Reports** (hosted by the `/reports?m=` hub since design v2; the old `reports/:key` URLs redirect there) share one generic, config-driven page per
 module (`features/inventory/reports/report-registry.ts`, `features/kitchen/reports/report-registry.ts`)
 rather than one bespoke component per report (Finance has its own registry,
 `features/finance/reports/finance-report-registry.ts`, for its 10 statement-shaped reports with server CSV) — 13 + 9 report definitions, each declaring its own

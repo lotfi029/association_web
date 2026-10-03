@@ -1,0 +1,54 @@
+import { Component, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { AmsIcon, IconName } from '@ui/icon/icon';
+
+export type StatTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'accent';
+
+/**
+ * Design v2 KPI card (InvOverview / KitToday / FinOverview): label 13/500, value Inter 28/700 with an optional small
+ * unit («ج.م»), a caption line tinted by `tone`, an optional icon tile and an optional link over the whole card.
+ * Values are always real (bound by the page) — `null` renders «—», never a placeholder number.
+ */
+@Component({
+  selector: 'ams-stat-card',
+  imports: [NgTemplateOutlet, RouterLink, AmsIcon],
+  template: `
+    @if (link()) {
+      <a class="ams-stat" [routerLink]="link()" [queryParams]="linkQuery()">
+        <ng-container [ngTemplateOutlet]="body" />
+      </a>
+    } @else {
+      <div class="ams-stat"><ng-container [ngTemplateOutlet]="body" /></div>
+    }
+    <ng-template #body>
+      <div class="ams-stat__top">
+        <span class="ams-stat__label">{{ label() }}</span>
+        @if (icon()) {
+          <span class="ams-stat__icon" [class]="'ams-stat__icon--' + tone()"><ams-icon [name]="icon()!" [size]="18" /></span>
+        }
+      </div>
+      <div class="ams-stat__value">
+        <b class="num">{{ value() ?? '—' }}</b>
+        @if (unit()) {
+          <span>{{ unit() }}</span>
+        }
+      </div>
+      @if (caption()) {
+        <span class="ams-stat__caption" [class]="'ams-stat__caption--' + tone()">{{ caption() }}</span>
+      }
+    </ng-template>
+  `,
+  styleUrl: './stat-card.scss',
+  host: { style: 'display: block' },
+})
+export class AmsStatCard {
+  readonly label = input.required<string>();
+  readonly value = input.required<string | number | null>();
+  readonly unit = input<string>('');
+  readonly caption = input<string>('');
+  readonly tone = input<StatTone>('neutral');
+  readonly icon = input<IconName | null>(null);
+  readonly link = input<string | null>(null);
+  readonly linkQuery = input<Record<string, string> | null>(null);
+}

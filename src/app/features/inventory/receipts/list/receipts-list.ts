@@ -1,4 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { todayCairo } from '@core/date/date';
@@ -7,6 +8,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import { ReceiptsApiService } from '@data/inventory/receipts-api.service';
 import { ContributionKindsApiService } from '@data/inventory/contribution-kinds-api.service';
 import type { ContributionKindLookupItem } from '@data/inventory/models/inventory.model';
@@ -129,6 +131,21 @@ export class ReceiptsListPage {
   });
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+
+  constructor() {
+    // D4 («مستند جديد»): `?new=1` opens the create form once its pickers are loaded.
+    // D5: `&supplier=<id>` (the supplier panel's «إذن استلام جديد») presets the supplier.
+    const presetSupplier = inject(ActivatedRoute).snapshot.queryParamMap.get('supplier');
+    openOnNewParam(
+      this.permissions.has(InventoryPermissions.Receipts.Create),
+      () => this.warehouseOptions().length > 0 && this.supplierOptions().length > 0,
+      () => {
+        this.openCreateForm();
+        if (presetSupplier && this.supplierOptions().some((o) => o.value === presetSupplier)) this.updateCreateField('supplierId', presetSupplier);
+      },
+      ['supplier'],
+    );
+  }
 
   protected openCreateForm(): void {
     const scopedWarehouseId = this.scopeStore.selectedWarehouseId();

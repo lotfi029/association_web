@@ -1,0 +1,313 @@
+import { inject, Type } from '@angular/core';
+import { Route, Router, UrlMatcher } from '@angular/router';
+import { permissionGuard } from '@core/permissions/permission.guard';
+import type { Permission } from '@core/permissions/permissions';
+import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
+import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
+import { IA_GROUPS, IA_PAGES, IaPage } from '@core/nav/ia';
+
+type Loader = () => Promise<Type<unknown>>;
+
+/**
+ * D1 (design v2): which of today's screens each tab of the new IA hosts (docs/DESIGN-V2-PLAN.md §1.2). App-root, so it
+ * may reach every feature (the boundary rule); `layout/hub/hub-page.ts` stays feature-agnostic and only receives
+ * these loaders through route data. Every screen of the old router appears here once — nothing is dropped (D-4).
+ */
+const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
+  // HR
+  emps: {
+    list: () => import('@features/employees/list/employees-list').then((m) => m.EmployeesListPage),
+    'kitchen-staff': () => import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then((m) => m.KitchenStaffDashboardPage),
+    permissions: () => import('@features/permissions/page/permissions-page').then((m) => m.PermissionsPage),
+  },
+  leave: { leaves: () => import('@features/leaves/page/leaves-page').then((m) => m.LeavesPage) },
+  org: { departments: () => import('@features/departments/page/departments-page').then((m) => m.DepartmentsPage) },
+  roles: { roles: () => import('@features/roles/list/roles-list').then((m) => m.RolesListPage) },
+
+  // Inventory
+  invov: { overview: () => import('@features/inventory/dashboard/inventory-dashboard-page').then((m) => m.InventoryDashboardPage) },
+  invdocs: {
+    all: () => import('@features/inventory/documents/documents-list').then((m) => m.InventoryDocumentsListPage),
+    receipts: () => import('@features/inventory/receipts/list/receipts-list').then((m) => m.ReceiptsListPage),
+    distributions: () => import('@features/inventory/distributions/list/distributions-list').then((m) => m.DistributionsListPage),
+    transfers: () => import('@features/inventory/transfers/list/transfers-list').then((m) => m.TransfersListPage),
+    adjustments: () => import('@features/inventory/adjustments/list/adjustments-list').then((m) => m.AdjustmentsListPage),
+    returns: () => import('@features/inventory/returns/list/returns-list').then((m) => m.ReturnsListPage),
+    'kitchen-stores': () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
+    'purchase-orders': () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+  },
+  kreqs: {
+    requests: () => import('@features/inventory/kitchen-requests/kitchen-requests-list').then((m) => m.KitchenRequestsListPage),
+    issues: () => import('@features/inventory/kitchen-issues/list/kitchen-issues-list').then((m) => m.KitchenIssuesListPage),
+    returns: () => import('@features/inventory/kitchen-returns/list/kitchen-returns-list').then((m) => m.KitchenReturnsListPage),
+  },
+  stock: {
+    stock: () => import('@features/inventory/stock/stock-list').then((m) => m.StockPage),
+    batches: () => import('@features/inventory/batches/batches-list').then((m) => m.BatchesListPage),
+    transactions: () => import('@features/inventory/transactions/transactions-list').then((m) => m.TransactionsListPage),
+  },
+  products: {
+    products: () => import('@features/inventory/products/list/products-list').then((m) => m.ProductsListPage),
+    'categories-units': () => import('@features/inventory/categories-units/categories-units-page').then((m) => m.CategoriesUnitsPage),
+  },
+
+  // Beneficiaries & suppliers
+  bens: {
+    list: () => import('@features/beneficiaries/list/beneficiaries-list').then((m) => m.BeneficiariesListPage),
+    needs: () => import('@features/beneficiaries/needs/needs-page').then((m) => m.NeedsPage),
+  },
+  sups: {
+    list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),
+    catalogue: () => import('@features/suppliers/catalogue/supplier-catalogue-page').then((m) => m.SupplierCataloguePage),
+  },
+
+  // Kitchen
+  ktoday: {
+    today: () => import('@features/kitchen/dashboard/kitchen-dashboard-page').then((m) => m.KitchenDashboardPage),
+    staff: () => import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then((m) => m.KitchenStaffDashboardPage),
+  },
+  kprod: {
+    orders: () => import('@features/kitchen/production/list/production-list').then((m) => m.ProductionListPage),
+    plans: () => import('@features/kitchen/plans/list/plans-list').then((m) => m.PlansListPage),
+  },
+  kmeals: {
+    batches: () => import('@features/kitchen/meal-batches/list/meal-batches-list').then((m) => m.MealBatchesListPage),
+    distributions: () => import('@features/kitchen/distributions/list/distributions-list').then((m) => m.DistributionsListPage),
+    waste: () => import('@features/kitchen/waste/list/waste-list').then((m) => m.WasteListPage),
+  },
+  kmat: {
+    requests: () => import('@features/kitchen/requests/list/requests-list').then((m) => m.RequestsListPage),
+    deliveries: () => import('@features/kitchen/deliveries/list/deliveries-list').then((m) => m.DeliveriesListPage),
+    stock: () => import('@features/kitchen/stock/kitchen-stock-list').then((m) => m.KitchenStockListPage),
+    'write-offs': () => import('@features/kitchen/write-offs/list/write-offs-list').then((m) => m.WriteOffsListPage),
+    returns: () => import('@features/kitchen/returns/list/returns-list').then((m) => m.MaterialReturnsListPage),
+  },
+  kstore: {
+    store: () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
+    'purchase-orders': () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+  },
+  krecipes: { meals: () => import('@features/kitchen/meals/list/meals-list').then((m) => m.MealsListPage) },
+  ksetup: {
+    kitchens: () => import('@features/kitchen/kitchens/list/kitchens-list').then((m) => m.KitchensListPage),
+    seasons: () => import('@features/kitchen/seasons/seasons-list').then((m) => m.SeasonsListPage),
+  },
+
+  // Finance
+  fov: { overview: () => import('@features/finance/dashboard/finance-dashboard-page').then((m) => m.FinanceDashboardPage) },
+  ftx: {
+    register: () => import('@features/finance/transactions/transactions-page').then((m) => m.TransactionsPage),
+    approvals: () => import('@features/finance/approvals/approvals-page').then((m) => m.ApprovalsPage),
+  },
+  fspn: { sponsorships: () => import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage) },
+  facc: {
+    accounts: () => import('@features/finance/accounts/accounts-list').then((m) => m.AccountsListPage),
+    reconciliations: () => import('@features/finance/reconciliations/reconciliations-page').then((m) => m.ReconciliationsPage),
+  },
+
+  // Reports & settings hubs
+  reports: {
+    inventory: () => import('@features/inventory/reports/reports-page').then((m) => m.InventoryReportsPage),
+    kitchen: () => import('@features/kitchen/reports/reports-page').then((m) => m.KitchenReportsPage),
+    finance: () => import('@features/finance/reports/finance-reports-page').then((m) => m.FinanceReportsPage),
+  },
+  settings: {
+    password: () => import('@features/settings/page/settings-page').then((m) => m.SettingsPage),
+    'hr-lookups': () => import('@features/lookups/page/lookups-page').then((m) => m.LookupsPage),
+    'leave-policy': () => import('@features/leaves/policy/leave-policy-page').then((m) => m.LeavePolicyPage),
+    warehouses: () => import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
+    'contribution-kinds': () => import('@features/inventory/contribution-kinds/contribution-kinds-page').then((m) => m.ContributionKindsPage),
+    inventory: () => import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
+    'ben-lookups': () => import('@features/beneficiaries/lookups/beneficiary-lookups-page').then((m) => m.BeneficiaryLookupsPage),
+    funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
+    categories: () => import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
+    finance: () => import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
+  },
+};
+
+const entries = (list: readonly { key: string; label: string }[]): readonly HubSideEntry[] => list.map((r) => ({ key: r.key, label: r.label }));
+
+/** D2 (artboard Reports): the hub's report list reads the three registries unchanged (lazily — only when the hub opens). */
+const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>> = {
+  inventory: () => import('@features/inventory/reports/report-registry').then((m) => entries(m.INVENTORY_REPORTS)),
+  kitchen: () => import('@features/kitchen/reports/report-registry').then((m) => entries(m.KITCHEN_REPORTS)),
+  finance: () => import('@features/finance/reports/finance-report-registry').then((m) => entries(m.FINANCE_REPORTS)),
+};
+
+/** The permissions of an IA tab (the page a link opens must be one the caller may open). */
+function tabGuard(pageId: string, tabId: string): readonly string[] {
+  return IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
+}
+
+/**
+ * D-4 (R1 / R2): the per-document report pages are listed under «المطبخ» and open the list their report is launched
+ * from (each report needs its order / plan / season) — shown with `Kitchen.Reports.View` (their route guard) and the
+ * list's own permission.
+ */
+const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
+  kitchen: [
+    {
+      id: 'r1-production',
+      label: 'تقرير الإنتاج',
+      hint: 'من «أوامر الإنتاج»: افتح الأمر ثم «تقرير الإنتاج»',
+      path: '/kitchen/production',
+      query: { tab: 'orders' },
+      anyOf: tabGuard('kprod', 'orders'),
+      allOf: ['Kitchen.Reports.View'],
+    },
+    {
+      id: 'r1-plan',
+      label: 'تقرير خطة الإنتاج',
+      hint: 'من «خطط الإنتاج»: افتح الخطة ثم «تقرير الخطة»',
+      path: '/kitchen/production',
+      query: { tab: 'plans' },
+      anyOf: tabGuard('kprod', 'plans'),
+      allOf: ['Kitchen.Reports.View'],
+    },
+    {
+      id: 'r2-season',
+      label: 'تقرير الموسم للرعاة',
+      hint: 'من «المواسم»: افتح الموسم ثم «تقرير الموسم للرعاة»',
+      path: '/kitchen/setup',
+      query: { tab: 'seasons' },
+      anyOf: tabGuard('ksetup', 'seasons'),
+      allOf: ['Kitchen.Reports.View'],
+    },
+  ],
+};
+
+/** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
+export function hubRoutes(): Route[] {
+  const routes: Route[] = [];
+  for (const group of IA_GROUPS) {
+    for (const page of group.pages) routes.push(hubRoute(page));
+  }
+  return routes;
+}
+
+function hubRoute(page: IaPage): Route {
+  const loaders = LOADERS[page.id];
+  const union = [...new Set(page.tabs.flatMap((t) => t.anyOf))] as Permission[];
+  const context = page.tabs.find((t) => t.context)?.context;
+  const side = page.id === 'reports' ? { sideEntries: REPORT_ENTRIES, sideParam: 'r', sideLinks: REPORT_LINKS } : {};
+  const data: HubRouteData & { context?: string } = { pageId: page.id, loaders, ...side, ...(context ? { context } : {}) };
+  return {
+    path: page.path.slice(1),
+    pathMatch: 'full',
+    canMatch: [permissionGuard(union)],
+    component: HubPage,
+    data,
+  };
+}
+
+/** The IA tab ids that have no screen here — must stay empty (checked by `legacy-routes.spec.ts`). */
+export function missingLoaders(): string[] {
+  const missing: string[] = [];
+  for (const group of IA_GROUPS) {
+    for (const page of group.pages) {
+      for (const t of page.tabs) if (!LOADERS[page.id]?.[t.id]) missing.push(`${page.id}.${t.id}`);
+    }
+  }
+  return missing;
+}
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `<prefix>/<guid>` only — so an old `<prefix>/<word>` URL never lands on a detail page (the redirects own those). */
+function idMatcher(prefix: string): UrlMatcher {
+  const parts = prefix.split('/');
+  return (segments) =>
+    segments.length === parts.length + 1 && parts.every((p, i) => segments[i].path === p) && GUID.test(segments[parts.length].path)
+      ? { consumed: segments, posParams: { id: segments[parts.length] } }
+      : null;
+}
+
+/** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions. */
+function detail(prefix: string, data: DetailRouteData): Route {
+  const [pageId, tabId] = [data.pageId, data.tabId];
+  const guard = IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
+  return { matcher: idMatcher(prefix), canMatch: [permissionGuard(guard)], component: DetailPage, data };
+}
+
+/** D4: a DA-1 document kind → its list tab. */
+const NEW_DOC_TAB: Readonly<Record<string, string>> = {
+  receipt: 'receipts',
+  distribution: 'distributions',
+  transfer: 'transfers',
+  adjustment: 'adjustments',
+  return: 'returns',
+};
+
+/** D4: any of the document lists' guards (the page checks its own kind's). */
+const DOC_VIEW = [
+  ...new Set(
+    IA_PAGES.filter((p) => p.id === 'invdocs' || p.id === 'kreqs')
+      .flatMap((p) => p.tabs.filter((t) => ['receipts', 'distributions', 'transfers', 'adjustments', 'returns', 'issues'].includes(t.id)))
+      .flatMap((t) => t.anyOf),
+  ),
+];
+
+/**
+ * D3–D7 (design v2): the detail pages — each renders one of today's drawers as a page (`AMS_DRAWER_PAGE`), guarded like
+ * that drawer's list. The list's `?open=` deep links keep opening the drawer itself.
+ */
+export function detailRoutes(): Route[] {
+  return [
+    {
+      matcher: idMatcher('employees'),
+      canMatch: [permissionGuard('HR.Employees.View')],
+      loadComponent: () => import('@features/employees/profile/employee-profile-page').then((m) => m.EmployeeProfilePage),
+      data: { overrides: LOADERS['emps']['permissions'] },
+    },
+    // D5 (Beneficiary): the profile, guarded like the beneficiaries list.
+    {
+      matcher: idMatcher('beneficiaries'),
+      canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
+      loadComponent: () => import('@features/beneficiaries/profile/beneficiary-profile-page').then((m) => m.BeneficiaryProfilePage),
+    },
+    // D6 (the order page with its meal-cost tab; KitPlan): today's drawers as pages.
+    detail('kitchen/production', {
+      title: 'أمر إنتاج',
+      pageId: 'kprod',
+      tabId: 'orders',
+      read: (id) => `/api/production-orders/${id}`,
+      numberKey: 'number',
+      idInput: 'orderId',
+      drawer: () => import('@features/kitchen/production/drawer/production-drawer').then((m) => m.ProductionDrawer),
+    }),
+    detail('kitchen/plans', {
+      title: 'خطة إنتاج',
+      pageId: 'kprod',
+      tabId: 'plans',
+      read: (id) => `/api/production-plans/${id}`,
+      numberKey: 'number',
+      idInput: 'planId',
+      drawer: () => import('@features/kitchen/plans/drawer/plan-drawer').then((m) => m.PlanDrawer),
+    }),
+    // D7 (FinSponsorship): the sponsorship as a page (fund-scoped — R3's 404 text).
+    detail('finance/sponsorships', {
+      title: 'كفالة',
+      pageId: 'fspn',
+      tabId: 'sponsorships',
+      read: (id) => `/api/finance/sponsorships/${id}`,
+      numberKey: 'number',
+      idInput: 'sponsorshipId',
+      missingText: 'غير موجود أو خارج صناديقك.',
+      drawer: () => import('@features/finance/sponsorships/sponsorship-drawer').then((m) => m.SponsorshipDrawer),
+    }),
+    // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
+    {
+      path: 'inventory/documents/new',
+      pathMatch: 'full',
+      redirectTo: ({ queryParams }) => {
+        const tab = NEW_DOC_TAB[String(queryParams['type'] ?? '')] ?? 'receipts';
+        return inject(Router).createUrlTree(['/inventory/documents'], { queryParams: { tab, new: '1' } });
+      },
+    },
+    // D4 (InvDoc): one document as a page; the kind's own list guard is re-checked by the page.
+    {
+      path: 'inventory/documents/:type/:id',
+      canMatch: [permissionGuard(DOC_VIEW)],
+      loadComponent: () => import('@features/inventory/documents/inventory-document-page').then((m) => m.InventoryDocumentPage),
+    },
+  ];
+}

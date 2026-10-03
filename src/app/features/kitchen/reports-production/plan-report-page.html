@@ -80,7 +80,7 @@
         @if (r.orders.length === 0) {
           <ams-empty message="لا أوامر لهذه الخطة بعد." />
         } @else {
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>

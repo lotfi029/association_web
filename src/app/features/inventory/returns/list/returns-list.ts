@@ -6,6 +6,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
 import { ReturnsApiService } from '@data/inventory/returns-api.service';
 import type { CreateReturnCommand, ReturnDirection, ReturnSummary } from '@data/inventory/models/return.model';
@@ -157,6 +158,11 @@ export class ReturnsListPage {
     } catch {
       this.sourceDistributionsList.set([]);
     }
+  }
+
+  constructor() {
+    // D4 («مستند جديد»): `?new=1` opens the create form once its pickers are loaded.
+    openOnNewParam(this.permissions.has(InventoryPermissions.Returns.Create), () => this.warehouseOptions().length > 0, () => this.openCreateForm());
   }
 
   protected openCreateForm(): void {

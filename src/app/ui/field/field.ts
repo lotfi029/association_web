@@ -33,6 +33,7 @@ export interface FieldOption {
         <textarea
           class="ams-field"
           [id]="inputId"
+          [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [placeholder]="placeholder()"
           [disabled]="disabled()"
           [value]="value() ?? ''"
@@ -51,6 +52,7 @@ export interface FieldOption {
         <select
           class="ams-field"
           [id]="inputId"
+          [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [disabled]="disabled()"
           [value]="value() ?? ''"
           (change)="onSelectChange($event)"
@@ -68,6 +70,7 @@ export interface FieldOption {
         <input
           class="ams-field"
           [id]="inputId"
+          [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [type]="kind()"
           [placeholder]="placeholder()"
           [disabled]="disabled()"
@@ -93,6 +96,8 @@ export class AmsField<TValue extends string | number | null = string> {
   protected readonly inputId = `ams-field-${AmsField.nextId++}`;
 
   readonly label = input<string>('');
+  /** D0 (axe label): a field with no visible label (a toolbar search) is named by this, else by its placeholder. */
+  readonly ariaLabel = input<string | null>(null, { alias: 'aria-label' });
   readonly hint = input<string>('');
   readonly kind = input<FieldKind>('text');
   readonly placeholder = input<string>('');

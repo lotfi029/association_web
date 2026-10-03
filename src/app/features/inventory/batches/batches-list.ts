@@ -1,13 +1,14 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { money } from '@core/format/format';
-import type { BatchListPage } from '@data/inventory/models/batch.model';
+import type { BatchListPage, BatchListRow } from '@data/inventory/models/batch.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsTable, TableColumn } from '@ui/table/table';
+import { BatchTraceDrawer } from './batch-trace-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'batchNumber', label: 'رقم الدفعة' },
@@ -21,7 +22,7 @@ const COLUMNS: readonly TableColumn[] = [
  * not current `Stock` rows — a depleted batch still appears (INV-FIX-5/H6). */
 @Component({
   selector: 'app-batches-list-page',
-  imports: [AmsCard, AmsEmpty, AmsField, AmsTable],
+  imports: [AmsCard, AmsEmpty, AmsField, AmsTable, BatchTraceDrawer],
   templateUrl: './batches-list.html',
   styleUrl: './batches-list.scss',
 })
@@ -69,6 +70,9 @@ export class BatchesListPage {
     this.page.set(0);
   }
 
+  /** D4 (artboard InvStock): a row opens «مسار الدفعة». */
+  protected readonly traced = signal<BatchListRow | null>(null);
+
   protected readonly rowId = (row: BatchListPage['items'][number]) => row.batchId;
   protected readonly cellText = (row: BatchListPage['items'][number], key: string): string => {
     switch (key) {
@@ -77,7 +81,7 @@ export class BatchesListPage {
         // product's implicit (no real receipt batch) row.
         return row.batchNumber === '(none)' ? 'بدون دفعة' : row.batchNumber;
       case 'product':
-        return this.referenceStore.products().get(row.productId)?.nameAr ?? row.productId;
+        return this.referenceStore.products().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
       case 'expiryDate':
         return row.expiryDate ?? '—';
       case 'supplier':

@@ -1,8 +1,36 @@
-import { Component, input, model, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, Directive, forwardRef, inject, InjectionToken, input, model, output, Signal, TemplateRef } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { AmsIcon } from '@ui/icon/icon';
+import { AmsTabs } from '@ui/tabs/tabs';
 
 export interface DrawerTab {
   readonly id: string;
   readonly label: string;
+}
+
+/**
+ * D3 (design v2, «a page with the tabs of today's drawer»): a detail page (`/employees/:id`, the roles pane, …) wraps one
+ * of today's drawer components in an element carrying `amsDrawerPage`, and that drawer renders **inline** — no scrim,
+ * no header (the page has its own), the tabs as the v2 tab strip — so every tab, action and form of the drawer is the
+ * page's, unchanged. `extraTabs` / `extra` add the page's own tabs after the drawer's (e.g. the per-employee
+ * overrides); while one is active the drawer body is empty and `extra` renders with the tab id. Only the first drawer
+ * inside the wrapper is inline — a drawer opened from inside it stays an overlay.
+ */
+export interface DrawerPageHost {
+  readonly extraTabs: Signal<readonly DrawerTab[]>;
+  readonly extra: Signal<TemplateRef<{ $implicit: string }> | null | undefined>;
+}
+
+export const AMS_DRAWER_PAGE = new InjectionToken<DrawerPageHost | null>('AMS_DRAWER_PAGE');
+
+@Directive({
+  selector: '[amsDrawerPage]',
+  providers: [{ provide: AMS_DRAWER_PAGE, useExisting: forwardRef(() => AmsDrawerPage) }],
+})
+export class AmsDrawerPage implements DrawerPageHost {
+  readonly extraTabs = input<readonly DrawerTab[]>([]);
+  readonly extra = input<TemplateRef<{ $implicit: string }> | null>(null);
 }
 
 /**
@@ -16,30 +44,49 @@ export interface DrawerTab {
  * pinned tab strip), `100dvh` instead of `100vh` (mobile browser chrome), and full-screen at
  * ≤560px instead of a fixed 560px drawer that would overflow a 390px phone.
  *
- * The scrim is a `div` (not a `button` — it hosts the drawer panel, and a `<button>` cannot
- * legally contain another `<button>`, which the tab strip and close button both are) made
- * keyboard-operable explicitly: `role="button"`, `tabindex="0"`, click closes only when the
- * click target is the backdrop itself (not a bubbled click from inside the panel), Enter/Escape
- * close from the keyboard.
+ * The scrim is a plain `div` (D4: no `role="button"` — a button containing the whole panel is axe's
+ * `nested-interactive`): a click on the backdrop itself (not a bubbled click from the panel) closes, Escape closes an
+ * open overlay drawer, and the header's «إغلاق» button is the keyboard control.
  */
 @Component({
   selector: 'ams-drawer',
+  imports: [NgTemplateOutlet, RouterLink, AmsIcon, AmsTabs],
+  // A drawer opened from inside an inline one is an overlay again.
+  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
-    @if (open()) {
-      <div
-        class="ams-scrim"
-        role="button"
-        tabindex="0"
-        aria-label="إغلاق"
-        (click)="onScrimClick($event)"
-        (keydown.enter)="closed.emit()"
-        (keydown.escape)="closed.emit()"
-      >
+    <ng-template #body><ng-content /></ng-template>
+    <ng-template #closeIcon><ng-content select="[amsDrawerCloseIcon]" /></ng-template>
+    @if (page) {
+      @if (open()) {
+        <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
+          @if (pageTabs().length > 1) {
+            <ams-tabs label="أقسام الملف" [tabs]="pageTabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" />
+          }
+          <div class="ams-drawer__body">
+            <ng-container [ngTemplateOutlet]="body" />
+            @if (extraActive(); as id) {
+              @if (page.extra(); as tpl) {
+                <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: id }" />
+              }
+            }
+          </div>
+        </section>
+      }
+    } @else if (open()) {
+      <!-- D4 (axe nested-interactive): the backdrop is not a button (it contains the whole panel); a click on it or
+           Escape closes, the header's «إغلاق» button is the keyboard control. -->
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the keyboard closes through Escape (document) and «إغلاق» -->
+      <div class="ams-scrim" (click)="onScrimClick($event)">
         <div class="ams-drawer">
           <div class="ams-drawer__head">
             <h2>{{ title() }}</h2>
+            @if (pageLink(); as link) {
+              <a class="ams-drawer__open" [routerLink]="link" aria-label="فتح كصفحة" title="فتح كصفحة" data-testid="drawer-page-link">
+                <ams-icon name="external" [size]="16" />
+              </a>
+            }
             <button class="ams-drawer__close" type="button" (click)="closed.emit()" aria-label="إغلاق">
-              <ng-content select="[amsDrawerCloseIcon]" />
+              <ng-container [ngTemplateOutlet]="closeIcon" />
             </button>
           </div>
 
@@ -59,21 +106,35 @@ export interface DrawerTab {
           }
 
           <div class="ams-drawer__body">
-            <ng-content />
+            <ng-container [ngTemplateOutlet]="body" />
           </div>
         </div>
       </div>
     }
   `,
   styleUrl: './drawer.scss',
-  host: { style: 'display: contents' },
+  host: { style: 'display: contents', '(document:keydown.escape)': 'onEscape()' },
 })
 export class AmsDrawer {
   readonly open = input(false);
   readonly title = input<string>('');
   readonly tabs = input<readonly DrawerTab[]>([]);
   readonly activeTabId = model<string>('');
+  /** D3/D4: the detail page this drawer's record also has (`/employees/:id`, `/inventory/documents/:type/:id`) — an icon link in the header. */
+  readonly pageLink = input<string | null>(null);
   readonly closed = output<void>();
+
+  protected readonly page = inject(AMS_DRAWER_PAGE, { optional: true, skipSelf: true });
+  protected readonly pageTabs = computed(() => [...this.tabs(), ...(this.page?.extraTabs() ?? [])].map((t) => ({ id: t.id, label: t.label })));
+  protected readonly extraActive = computed(() => {
+    const id = this.activeTabId();
+    return this.page?.extraTabs().some((t) => t.id === id) ? id : null;
+  });
+
+  /** Escape closes an open overlay drawer (the page mode has nothing to close). */
+  protected onEscape(): void {
+    if (this.open() && !this.page) this.closed.emit();
+  }
 
   protected onScrimClick(event: MouseEvent): void {
     if (event.target === event.currentTarget) {

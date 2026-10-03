@@ -65,3 +65,35 @@
     background: var(--hover);
   }
 }
+
+// D3 (artboard HrEmployees): the employee cell — a 36px initials avatar, the name over the number.
+.emp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+
+  &__avatar {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    display: grid;
+    place-items: center;
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+    font-size: var(--fs-label);
+    font-weight: 700;
+  }
+
+  &__text {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    small {
+      font-size: var(--fs-label);
+      color: var(--text-2);
+    }
+  }
+}

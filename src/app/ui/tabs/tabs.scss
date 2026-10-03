@@ -1,0 +1,50 @@
+.ams-tabs {
+  display: flex;
+  gap: var(--s5);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &__tab {
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    font-size: var(--fs-body);
+    font-weight: 500;
+    color: var(--text-2);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    white-space: nowrap;
+    flex: none;
+
+    &:hover {
+      color: var(--text);
+    }
+
+    // The artboard's #0E7C86 is 4.4:1 on the #F5F3EE canvas the tabs sit on — the text takes --accent-fg (axe, D1);
+    // the underline keeps --accent.
+    &[aria-selected='true'] {
+      color: var(--accent-fg);
+      border-bottom-color: var(--accent);
+
+      .ams-tabs__count {
+        background: var(--accent-bg);
+        color: var(--accent-fg);
+      }
+    }
+  }
+
+  &__count {
+    font-size: var(--fs-label);
+    font-weight: 700;
+    padding: 0 7px;
+    line-height: 20px;
+    border-radius: var(--r-pill);
+    background: var(--muted);
+    color: var(--text-strong);
+  }
+}

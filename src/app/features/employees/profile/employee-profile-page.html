@@ -1,0 +1,35 @@
+<nav class="crumbs" aria-label="مسار التنقل">
+  <a routerLink="/employees">الموظفون</a>
+  <ams-icon name="chevronL" [size]="14" />
+</nav>
+
+@if (notFound()) {
+  <div class="profile-missing" role="status">غير موجود أو خارج نطاقك.</div>
+} @else {
+  @if (detail.value(); as d) {
+    <header class="profile-head" data-testid="employee-profile">
+      <span class="profile-head__avatar" aria-hidden="true">{{ initials() }}</span>
+      <div class="profile-head__text">
+        <div class="profile-head__title">
+          <h1>{{ name() }}</h1>
+          <ams-pill [variant]="statusVariant(d.employmentStatus)">{{ statusLabel(d.employmentStatus) }}</ams-pill>
+        </div>
+        <p>
+          {{ d.departmentNameAr }} · {{ d.jobTitleNameAr }} · <span class="num" dir="ltr">{{ d.employeeNumber }}</span>
+        </p>
+      </div>
+    </header>
+  }
+
+  <div amsDrawerPage [extraTabs]="extraTabs" [extra]="extra">
+    <app-employee-drawer [employeeId]="id()" (closed)="back()" (saved)="detail.reload()" />
+  </div>
+}
+
+<ng-template #extra let-tab>
+  @if (tab === 'overrides') {
+    @if (overrides(); as c) {
+      <ng-container *ngComponentOutlet="c; inputs: { employee: id() }" />
+    }
+  }
+</ng-template>

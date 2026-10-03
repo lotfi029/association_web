@@ -1,22 +1,140 @@
 @use '../../../../styles/breakpoints' as bp;
 
-.loading {
-  padding: var(--s8) var(--s5);
-  text-align: center;
-  color: var(--text-3);
-  font-size: 14px;
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
 }
 
-.metrics {
+.loading {
+  padding: var(--s6);
+  text-align: center;
+  color: var(--text-3);
+}
+
+// D4 (artboard InvOverview): four stat cards, then the lists | the side column.
+.stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s4);
 
-  @include bp.bp-narrow {
-    grid-template-columns: repeat(2, 1fr);
+  @include bp.bp-tablet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   @include bp.bp-phone {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ov-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--s5);
+  align-items: start;
+
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ov-main,
+.ov-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 20px var(--s6) var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+
+h2 {
+  font-size: var(--fs-card);
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.ov-count {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--text-2);
+  background: var(--muted);
+  border-radius: var(--r-pill);
+  padding: 2px var(--s2);
+}
+
+.ov-more {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--fs-sm);
+  color: var(--accent-fg);
+  text-decoration: none;
+
+  &--block {
+    display: flex;
+    padding: var(--s3) var(--s6);
+  }
+}
+
+.ov-empty {
+  padding: var(--s5) var(--s6);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.ov-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  a {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--s3) var(--s6);
+    color: var(--text);
+    text-decoration: none;
+
+    &:hover {
+      background: var(--row-hover);
+    }
+  }
+}
+
+.ov-create {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+  margin-top: var(--s4);
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s3);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-btn);
+    color: var(--text);
+    font-size: var(--fs-sm);
+    text-decoration: none;
+
+    ams-icon {
+      color: var(--accent-fg);
+    }
+
+    &:hover {
+      background: var(--accent-bg);
+    }
   }
 }

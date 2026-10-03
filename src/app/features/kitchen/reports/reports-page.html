@@ -5,13 +5,6 @@
   </div>
 </div>
 
-<div class="report-picker">
-  @for (r of reports; track r.key) {
-    <button type="button" class="report-picker__item" [class.report-picker__item--active]="r.key === reportKey()" (click)="navigateTo(r.key)">
-      {{ r.label }}
-    </button>
-  }
-</div>
 
 @if (report(); as def) {
   <ams-card>

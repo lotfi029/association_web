@@ -1,0 +1,94 @@
+<section class="home-hero" aria-labelledby="home-greeting">
+  <span class="home-hero__deco home-hero__deco--a" aria-hidden="true"></span>
+  <span class="home-hero__deco home-hero__deco--b" aria-hidden="true"></span>
+  <div class="home-hero__text">
+    <span class="home-hero__date" data-testid="home-date">{{ today }}</span>
+    <h1 id="home-greeting">مرحبًا، {{ name() }}</h1>
+    @if (tasks().length) {
+      <p>لديك <b class="num">{{ tasks().length }}</b> {{ tasks().length === 1 ? 'مهمة' : 'مهام' }} بحاجة إلى إجراء منك اليوم.</p>
+    } @else {
+      <p>لا توجد مهام بحاجة إلى إجراء منك الآن.</p>
+    }
+  </div>
+  @if (heroTiles().length) {
+    <div class="home-hero__tiles">
+      @for (tile of heroTiles(); track tile.label) {
+        <div class="home-hero__tile">
+          <span>{{ tile.label }}</span>
+          <b class="num">{{ tile.value }}</b>
+        </div>
+      }
+    </div>
+  }
+</section>
+
+<div class="home-grid">
+  <section class="panel panel--flush home-tasks" aria-labelledby="home-tasks-h" data-testid="home-tasks">
+    <div class="home-tasks__head">
+      <div class="home-tasks__title">
+        <h2 id="home-tasks-h">بحاجة إلى إجراء</h2>
+        <span>مرتبة حسب الوحدة</span>
+      </div>
+      @if (chips().length > 2) {
+        <div class="home-chips" role="group" aria-label="تصفية حسب الوحدة">
+          @for (chip of chips(); track chip.id) {
+            <button type="button" class="home-chip" [attr.aria-pressed]="filter() === chip.id" (click)="filter.set(chip.id)">
+              {{ chip.label }}<span class="num">{{ chip.count }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+    @if (visibleTasks().length) {
+      <ams-attention-list [items]="visibleTasks()" [busy]="busy()" (acted)="onAction($event)" />
+    } @else {
+      <div class="home-tasks__empty">
+        <span class="home-tasks__empty-icon" aria-hidden="true"><ams-icon name="check" [size]="20" /></span>
+        <b>لا توجد مهام معلّقة هنا</b>
+        <span>كل شيء محدَّث.</span>
+      </div>
+    }
+  </section>
+
+  <div class="home-side">
+    <section class="panel" aria-labelledby="home-quick-h">
+      <h2 id="home-quick-h">إجراءات سريعة</h2>
+      <div class="home-quick">
+        @for (q of quick(); track q.id) {
+          <a class="home-quick__item" [routerLink]="q.path" [queryParams]="q.query" [attr.data-quick-id]="q.id">
+            <span class="home-quick__icon"><ams-icon [name]="q.icon" [size]="18" /></span>
+            {{ q.label }}
+          </a>
+        } @empty {
+          @for (p of pages(); track p.id) {
+            <a class="home-quick__item" [routerLink]="p.link.path" [queryParams]="p.link.query" [attr.data-quick-id]="p.id">
+              <span class="home-quick__icon"><ams-icon [name]="p.icon" [size]="18" /></span>
+              {{ p.label }}
+            </a>
+          }
+        }
+      </div>
+    </section>
+
+    <!-- D8 (DA-3): «آخر النشاط». -->
+    @if (activity(); as items) {
+      <app-home-activity [items]="items" />
+    }
+
+    @if (today_().length) {
+      <section class="panel" aria-labelledby="home-today-h" data-testid="home-today">
+        <h2 id="home-today-h">اليوم في الجمعية</h2>
+        <div class="home-today">
+          @for (row of today_(); track row.id) {
+            <a class="home-today__row" [routerLink]="row.path" [queryParams]="row.query" [attr.data-today-id]="row.id">
+              <span>{{ row.label }}</span>
+              <b class="num">{{ row.value }} @if (row.unit) { <span>{{ row.unit }}</span> }</b>
+            </a>
+          }
+        </div>
+      </section>
+    }
+  </div>
+</div>
+
+<ams-reason-dialog #rejectDialog title="رفض الطلب" description="اذكر سبب الرفض؛ يظهر للموظف." fieldLabel="سبب الرفض" confirmLabel="رفض" />

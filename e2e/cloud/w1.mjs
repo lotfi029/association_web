@@ -2,16 +2,14 @@
 // fresh through the API (the API's own KPROOF fixture, e2e/cloud/chain.mjs); every UI step records role, action, URL,
 // /api/ statuses (no 403, no 5xx) and the visible-GUID check. Document numbers are printed for PROGRESS.
 import { chain, lib } from './chain.mjs';
-import { launch, log, login, Proof, signInOnPage, visit } from './login.mjs';
+import { navBadge, atLegacy, launch, log, login, Proof, signInOnPage, visit } from './login.mjs';
 
 const proof = new Proof('w1');
 const browser = await launch();
 const numbers = {};
 const drawer = (page) => page.locator('.ams-drawer');
-const badge = async (page, navId) => {
-  const el = page.locator(`[data-nav-id="${navId}"] .ams-sidebar__badge`);
-  return (await el.count()) ? Number((await el.innerText()).trim()) : null;
-};
+// D1 (design v2): an old nav item's badge, read from the bell (login.mjs `navBadge`).
+const badge = (page, navId) => navBadge(page, navId);
 
 try {
   // ─── data (API, KPROOF) ────────────────────────────────────────────────────────────────────────────
@@ -78,9 +76,9 @@ try {
   await adm.page.waitForURL('**/login');
   // same browser context = same tab state; sign in as the Storekeeper and sample the badges at once and after settling
   await signInOnPage(adm.page, 'Storekeeper');
-  const early = await adm.page.evaluate(() =>
-    Object.fromEntries([...document.querySelectorAll('[data-nav-id]')].map((a) => [a.getAttribute('data-nav-id'), a.querySelector('.ams-sidebar__badge')?.textContent?.trim() ?? null])),
-  );
+  const early = await adm.page.evaluate(() => ({
+    rcv: document.querySelector('.hub [role="tab"][data-tab-id="receipts"] .ams-tabs__count')?.textContent?.trim() ?? null,
+  }));
   await adm.page.waitForLoadState('networkidle');
   const skSession = { ...adm, role: 'Storekeeper' };
   await visit(adm.page, '/inventory/receipts');
@@ -126,17 +124,23 @@ try {
   // G4: issue from the request — the kitchen is locked from the URL, no request-list fetch on the issue page
   await visit(adm.page, '/inventory/kitchen-requests');
   await proof.sweep(skSession, 'w1-sk-kitchen-requests');
+  // the open queue can hold more than a page (50): filter to the fixture kitchen, as w3 does
+  await Promise.all([
+    adm.page.waitForResponse((r) => r.url().includes('/api/inventory/kitchen-requests?') && r.url().includes(`kitchenId=${f.ids.kitchen}`)),
+    adm.page.locator('.filters select').first().selectOption(f.ids.kitchen),
+  ]);
   const row = adm.page.locator('.row', { hasText: numbers.request });
+  await row.waitFor({ timeout: 10000 });
   const mark = skSession.net.length;
   await row.getByRole('button', { name: 'صرف من هذا الطلب' }).click();
-  await adm.page.waitForURL('**/inventory/kitchen-issues**');
+  await adm.page.waitForURL(atLegacy('/inventory/kitchen-issues')); // D1: → /inventory/kitchen-requests?tab=issues
   await adm.page.getByText(`مرتبط بالطلب`, { exact: false }).first().waitFor({ timeout: 5000 }).catch(() => undefined);
   const kitchenSelect = adm.page.locator('app-kitchen-issues-list-page, body').getByLabel('المطبخ').first();
   const locked = await kitchenSelect.isDisabled().catch(() => false);
   const reqFetches = skSession.net.slice(mark).filter((c) => c.path.startsWith('/api/inventory/kitchen-requests'));
   const pageText = await adm.page.locator('main').innerText();
   proof.check('G4 Storekeeper: issue form opens with the kitchen locked to the request, without fetching the request list',
-    locked && reqFetches.length === 0 && pageText.includes(numbers.request), `kitchen disabled=${locked}, request-list fetches ${reqFetches.length}, shows ${numbers.request}: ${pageText.includes(numbers.request)}`);
+    locked && reqFetches.length === 0 && pageText.includes(numbers.request), `kitchen disabled=${locked}, request-list fetches ${reqFetches.length} ${reqFetches.map((c) => c.path).join(" ")}, shows ${numbers.request}: ${pageText.includes(numbers.request)}`);
   await proof.step(skSession, `G4 issue from ${numbers.request}`);
   await adm.context.close();
 

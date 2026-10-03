@@ -1,4 +1,4 @@
-<ams-drawer [open]="receiptId() !== null" [title]="detail.value()?.receiptNumber ?? ''" [tabs]="[]" (closed)="onClose()">
+<ams-drawer [open]="receiptId() !== null" [title]="detail.value()?.receiptNumber ?? ''" [tabs]="[]" [pageLink]="receiptId() ? '/inventory/documents/receipt/' + receiptId() : null" (closed)="onClose()">
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
@@ -18,6 +18,15 @@
         <dd>{{ d.referenceNumber || '—' }}</dd>
         <dt>استلمه</dt>
         <dd>{{ referenceStore.employeeNames().get(d.receivedByEmployeeId)?.fullNameAr ?? '—' }}</dd>
+        <!-- D4 (artboard InvDoc «السجل»): who confirmed / cancelled it. -->
+        @if (d.confirmedByEmployeeId) {
+          <dt>أكّده</dt>
+          <dd data-testid="receipt-confirmed-by">{{ referenceStore.employeeNames().get(d.confirmedByEmployeeId)?.fullNameAr ?? '—' }}</dd>
+        }
+        @if (d.cancelledByEmployeeId) {
+          <dt>ألغاه</dt>
+          <dd>{{ referenceStore.employeeNames().get(d.cancelledByEmployeeId)?.fullNameAr ?? '—' }}</dd>
+        }
         <dt>ملاحظات</dt>
         <dd>{{ d.notes || '—' }}</dd>
         @if (d.cancelReason) {

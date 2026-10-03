@@ -15,7 +15,7 @@
     }
 
     span {
-      color: var(--text-3);
+      color: var(--text-2);
       font-size: 12px;
     }
   }
@@ -23,7 +23,7 @@
   &__bar {
     height: 6px;
     border-radius: var(--r-pill);
-    background: var(--subsurface);
+    background: var(--muted);
     overflow: hidden;
 
     i {

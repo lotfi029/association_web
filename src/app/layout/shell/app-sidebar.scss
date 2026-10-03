@@ -1,0 +1,283 @@
+@use '../../../styles/breakpoints' as bp;
+
+// design/v2/Sidebar.dc.html — 256px, --side-bg, --side-fg; white active item; gold open module and badges.
+:host {
+  display: block;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  width: var(--sidebar);
+  flex: none;
+  z-index: 40;
+}
+
+.sb {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--side-bg);
+  color: var(--side-fg);
+}
+
+.sb__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  height: 84px;
+  padding: 0 var(--s4);
+  flex: none;
+  border-bottom: 1px solid var(--side-hover);
+  background: var(--side-head);
+}
+
+.sb__logo {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--s3);
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--brand);
+  color: var(--gold);
+  box-shadow: 0 0 0 2px var(--side-ring);
+}
+
+.sb__brand-text,
+.sb__user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  span {
+    font-size: var(--fs-label);
+    color: var(--side-muted);
+    white-space: nowrap;
+  }
+}
+
+.sb__brand-text b {
+  font-size: var(--fs-desc);
+  line-height: 1.3;
+}
+
+.sb__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s2) var(--s3) var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sb__item,
+.sb__subitem {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  color: var(--side-fg);
+  text-decoration: none;
+  text-align: start;
+  width: 100%;
+
+  &:hover {
+    background: var(--side-hover);
+  }
+}
+
+.sb__subitem {
+  gap: var(--s2);
+  height: 36px;
+  padding-inline: 40px 10px;
+  color: var(--side-muted);
+}
+
+.sb__item--active,
+.sb__subitem--active,
+.sb__item--active:hover,
+.sb__subitem--active:hover {
+  background: var(--side-active-bg);
+  color: var(--heading);
+  font-weight: 700;
+}
+
+.sb__item--module-open {
+  color: var(--gold);
+  font-weight: 700;
+
+  .sb__subicon {
+  display: none;
+}
+
+.sb__chev {
+    transform: rotate(-90deg);
+  }
+}
+
+.sb__label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb__subicon {
+  display: none;
+}
+
+.sb__chev {
+  display: inline-flex;
+  color: var(--side-chev);
+  transition: transform 0.15s;
+}
+
+.sb__badge {
+  background: var(--gold);
+  color: var(--on-gold);
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+}
+
+.sb__sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 6px;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.sb__sep {
+  height: 1px;
+  background: var(--side-line);
+  margin: 10px var(--s1);
+}
+
+.sb__caption {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--side-muted);
+  letter-spacing: 0.04em;
+  padding: var(--s1) 10px 6px;
+}
+
+.sb__user {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--side-line);
+  flex: none;
+
+  b {
+    font-size: var(--fs-sm);
+  }
+}
+
+.sb__user-text {
+  flex: 1;
+}
+
+.sb__avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--gold);
+  color: var(--on-gold);
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  flex: none;
+}
+
+.sb__signout {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--side-muted);
+  display: grid;
+  place-items: center;
+
+  &:hover {
+    background: var(--side-hover);
+    color: var(--side-fg);
+  }
+}
+
+// D-5: < 1200 → an icon rail; < 900 → an off-canvas drawer opened from the topbar.
+@media (max-width: 1199px) and (min-width: 901px) {
+  :host {
+    width: var(--sidebar-rail);
+  }
+
+  .sb__brand {
+    padding: 0 var(--s3);
+    justify-content: center;
+  }
+
+  .sb__brand-text,
+  .sb__label,
+  .sb__caption,
+  .sb__chev,
+  .sb__user-text,
+  .sb__item .sb__badge,
+  .sb__subitem .sb__badge {
+    display: none;
+  }
+
+  .sb__item,
+  .sb__subitem {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sb__subicon {
+    display: inline-flex;
+  }
+
+  .sb__user {
+    flex-direction: column;
+    padding: var(--s3) var(--s2);
+  }
+}
+
+@include bp.bp-narrow {
+  :host {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    transform: translateX(100%);
+    transition: transform 0.2s;
+    box-shadow: var(--shadow-modal);
+    z-index: 70;
+  }
+
+  :host(.app-sidebar--open) {
+    transform: none;
+  }
+}

@@ -7,20 +7,13 @@ import { IdentityPermissions } from '@core/permissions/permissions';
 import { roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
+import { AmsDrawer, AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { RoleDrawer } from '../drawer/role-drawer';
 import type { CreateRoleBody, RoleSummary } from '../models/role.model';
 import { RoleApiService } from '../services/role-api.service';
-
-const COLUMNS: readonly TableColumn[] = [
-  { key: 'name', label: 'الدور' },
-  { key: 'description', label: 'الوصف' },
-  { key: 'isSystemRole', label: 'نظامي' },
-];
 
 interface CreateFormModel {
   name: string;
@@ -31,6 +24,9 @@ interface CreateFormModel {
 const EMPTY_FORM: CreateFormModel = { name: '', nameAr: '', description: '' };
 
 /**
+ * D3 (design v2, artboard HrRoles): two panes — the roles list, and the chosen role's editor (today's role drawer, all
+ * its tabs and actions, rendered inline through `amsDrawerPage`). «دور جديد» opens a drawer.
+ *
  * H4 — `/api/roles`, list + drawer, matching `employees-list` + `employee-drawer` exactly (the
  * unambiguous house pattern; there is no inline-detail-panel precedent anywhere in this app).
  * `ams-table` is the right vehicle here (unlike H5's per-employee matrix): flat rows, 4 columns,
@@ -38,7 +34,7 @@ const EMPTY_FORM: CreateFormModel = { name: '', nameAr: '', description: '' };
  */
 @Component({
   selector: 'app-roles-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, RoleDrawer],
+  imports: [AmsButton, AmsDrawer, AmsDrawerPage, AmsEmpty, AmsField, AmsPill, RoleDrawer],
   templateUrl: './roles-list.html',
   styleUrl: './roles-list.scss',
 })
@@ -48,24 +44,13 @@ export class RolesListPage {
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly IdentityPermissions = IdentityPermissions;
-  protected readonly columns = COLUMNS;
 
   protected readonly roles = httpResource<readonly RoleSummary[]>(() => '/api/roles');
   protected readonly items = computed(() => this.roles.value() ?? []);
 
-  protected readonly rowId = (row: RoleSummary) => row.id;
-  protected readonly cellText = (row: RoleSummary, key: string): string => {
-    switch (key) {
-      case 'name':
-        return roleLabel(row.name, row.nameAr);
-      case 'description':
-        return row.description ?? '—';
-      case 'isSystemRole':
-        return row.isSystemRole ? 'نعم' : 'لا';
-      default:
-        return '';
-    }
-  };
+  protected label(r: RoleSummary): string {
+    return roleLabel(r.name, r.nameAr);
+  }
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly showCreateForm = signal(false);
@@ -108,6 +93,12 @@ export class RolesListPage {
 
   // ─── drawer ───────────────────────────────────────────────────────────────────────────────
   protected readonly openRoleId = signal<string | null>(null);
+  /** D3 (two panes): the chosen role, else the first — the pane always shows one. */
+  protected readonly selectedId = computed(() => {
+    const id = this.openRoleId();
+    return id && this.items().some((r) => r.id === id) ? id : (this.items()[0]?.id ?? null);
+  });
+  protected readonly selected = computed(() => this.items().find((r) => r.id === this.selectedId()) ?? null);
 
   protected onRoleSaved(): void {
     this.roles.reload();

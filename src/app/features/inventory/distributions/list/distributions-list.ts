@@ -6,6 +6,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
 import type {
   CreateDistributionCommand,
@@ -149,6 +150,8 @@ export class DistributionsListPage {
   protected readonly sourceLabel = (source: DistributionSource) => enumLabel('distributionSource', source);
 
   constructor() {
+    // D4 («مستند جديد»): `?new=1` opens the create form once its pickers are loaded.
+    openOnNewParam(this.permissions.has(InventoryPermissions.Distributions.Create), () => this.warehouseOptions().length > 0 && this.beneficiaryOptions().length > 0, () => this.openCreateForm());
     effect(() => {
       if (!this.sources.hasValue()) return;
       const f = this.createForm();

@@ -69,8 +69,9 @@ export class ReceiptDrawer {
 
   constructor() {
     effect(() => {
-      const employeeId = this.detail.value()?.receivedByEmployeeId;
-      if (employeeId) this.referenceStore.resolveEmployeeNames([employeeId]);
+      const d = this.detail.value();
+      const ids = [d?.receivedByEmployeeId, d?.confirmedByEmployeeId, d?.cancelledByEmployeeId].filter((x): x is string => !!x);
+      if (ids.length) this.referenceStore.resolveEmployeeNames(ids);
     });
   }
 
@@ -99,7 +100,7 @@ export class ReceiptDrawer {
     [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr })),
   );
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   /** `ReferenceStore.products()`'s normalized shape has no `isBatchTracked` (not needed by the

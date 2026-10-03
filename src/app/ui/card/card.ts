@@ -1,8 +1,7 @@
 import { Component, input } from '@angular/core';
 
 /**
- * Ported from the prototype's .card/.card-head/.card-body. Border, never a shadow — cards are
- * structural, not floating (G2's rule).
+ * Design v2 card: border + soft two-layer shadow, radius 16 (DesignSystem artboard).
  */
 @Component({
   selector: 'ams-card',

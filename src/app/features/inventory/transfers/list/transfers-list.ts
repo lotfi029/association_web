@@ -5,6 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import { TransfersApiService } from '@data/inventory/transfers-api.service';
 import type { CreateTransferCommand, TransferSummary } from '@data/inventory/models/transfer.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -101,6 +102,11 @@ export class TransfersListPage {
   protected readonly createForm = signal<CreateFormModel>({ sourceWarehouseId: '', destinationWarehouseId: '', notes: '' });
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+
+  constructor() {
+    // D4 («مستند جديد»): `?new=1` opens the create form once its pickers are loaded.
+    openOnNewParam(this.permissions.has(InventoryPermissions.Transfers.Create), () => this.warehouseOptions().length > 0, () => this.openCreateForm());
+  }
 
   protected openCreateForm(): void {
     const scopedWarehouseId = this.scopeStore.selectedWarehouseId();

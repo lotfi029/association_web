@@ -1,5 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -73,6 +74,12 @@ export class BeneficiariesListPage {
   protected readonly BeneficiariesPermissions = BeneficiariesPermissions;
   protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
+  private readonly router = inject(Router);
+
+  /** D5 (artboard Beneficiaries → Beneficiary): a row opens «ملف المستفيد»; `?open=<id>` deep links keep the drawer. */
+  protected openProfile(id: string): void {
+    void this.router.navigate(['/beneficiaries', id]);
+  }
 
   protected readonly includeInactive = signal(false);
   protected readonly searchText = signal('');

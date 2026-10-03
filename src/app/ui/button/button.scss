@@ -19,7 +19,7 @@
     color 0.12s;
 
   &:hover:not(:disabled) {
-    background: var(--hover);
+    background: var(--muted);
   }
 
   &:disabled {
@@ -30,7 +30,8 @@
   &--primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
+    box-shadow: var(--shadow-btn);
 
     &:hover:not(:disabled) {
       background: var(--accent-h);
@@ -44,7 +45,7 @@
     color: var(--text-2);
 
     &:hover:not(:disabled) {
-      background: var(--hover);
+      background: var(--muted);
       color: var(--text);
     }
   }
@@ -61,7 +62,7 @@
 
   &--sm {
     height: 32px;
-    padding: 0 var(--s3);
+    padding: 0 14px;
     font-size: 13px;
   }
 

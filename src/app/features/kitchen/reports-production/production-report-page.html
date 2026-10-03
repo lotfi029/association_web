@@ -120,7 +120,7 @@
         </div>
         @if (r.quantities.wastedByReason.length > 0) {
           <h3 class="sechead">الهدر حسب السبب</h3>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>
@@ -149,7 +149,7 @@
         @if (r.ingredients.length === 0) {
           <ams-empty message="لا مكوّنات لهذا الأمر." />
         } @else {
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>
@@ -203,7 +203,7 @@
         "
       >
         @if (r.cost.lines.length > 0) {
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>
@@ -305,7 +305,7 @@
             <p class="note">أمر أُنتج قبل تجميد التقديرات — الأصناف غير المُقيَّمة بسعر اليوم.</p>
           }
           @if (mc.lines.length > 0) {
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
               <table class="lines">
                 <thead>
                   <tr>
@@ -345,7 +345,7 @@
               أمر الشراء بلا حصص للأوامر (بيانات قديمة) — يُعرض أمر الشراء كاملًا.
             </p>
           }
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>
@@ -455,7 +455,7 @@
           />
         </div>
         @if (r.time.events.length > 0) {
-          <div class="table-wrap" style="margin-top: var(--s4)">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول" style="margin-top: var(--s4)">
             <table class="lines">
               <thead>
                 <tr>
@@ -507,7 +507,7 @@
         @if (documents().length === 0) {
           <ams-empty message="لا مستندات." />
         } @else {
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>

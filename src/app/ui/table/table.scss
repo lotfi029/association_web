@@ -21,7 +21,7 @@
   background: var(--accent-bg);
   border-bottom: 1px solid var(--accent-bd);
   font-size: 13px;
-  color: var(--accent);
+  color: var(--accent-fg);
   font-weight: 500;
 
   &-actions {
@@ -74,21 +74,34 @@ table {
   min-width: 760px;
 }
 
+// Design v2 table: head 42px, 12/700 in --th-fg on --th-bg with a --th-bd rule; rows 56px, hover --row-hover.
+// Outer columns 24px padding, inner 16px.
 th,
 td {
   text-align: start;
-  padding: 0 var(--s5);
-  height: 46px;
+  padding: 0 var(--s4);
+  height: 56px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
+th:first-child,
+td:first-child {
+  padding-inline-start: var(--s5);
+}
+
+th:last-child,
+td:last-child {
+  padding-inline-end: var(--s5);
+}
+
 th {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-2);
-  height: 40px;
-  background: var(--surface);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--th-fg);
+  height: 42px;
+  background: var(--th-bg);
+  border-bottom-color: var(--th-bd);
   position: sticky;
   top: 0;
   z-index: 2;
@@ -99,6 +112,10 @@ td.num,
 th.num {
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+td.num {
+  font-family: var(--font-num);
 }
 
 .ams-table-tick {
@@ -148,7 +165,7 @@ th.num {
       top: 3px;
       width: 8px;
       height: 5px;
-      border: 1.8px solid #fff;
+      border: 1.8px solid var(--on-accent);
       border-top: 0;
       border-inline-end: 0;
       transform: rotate(-45deg);
@@ -161,7 +178,7 @@ th.num {
   transition: background 0.1s;
 
   &:hover {
-    background: var(--hover);
+    background: var(--row-hover);
   }
 }
 

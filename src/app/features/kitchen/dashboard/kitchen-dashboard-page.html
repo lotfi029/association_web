@@ -1,29 +1,88 @@
 <div class="pagehead">
-  <h1>لوحة المطبخ</h1>
+  <div>
+    <h1>المطبخ اليوم</h1>
+    <p>{{ kitchenName() }} · {{ today }}</p>
+  </div>
+  @if (newPlan()) {
+    <div class="pagehead__actions">
+      <a class="kt-new" routerLink="/kitchen/production" [queryParams]="{ tab: 'plans', new: '1' }" data-testid="kt-new-plan">
+        <ams-icon name="plus" [size]="16" />خطة إنتاج جديدة
+      </a>
+    </div>
+  }
 </div>
 
-@if (dashboard.isLoading()) {
+<app-season-banner [showAlways]="true" />
+
+@if (dashboard.isLoading() && !dashboard.hasValue()) {
   <div class="loading">جارٍ التحميل…</div>
 } @else if (dashboardError(); as msg) {
   <ams-empty [message]="msg" />
 } @else if (dashboard.value(); as d) {
-  <div class="metrics">
-    <ams-card>
-      <ams-metric label="استلامات بانتظار التأكيد" [value]="d.pendingDeliveries" [trend]="d.pendingDeliveries > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="وجبات قاربت على الانتهاء" [value]="d.mealsExpiringSoon" [trend]="d.mealsExpiringSoon > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="وجبات منتهية غير مُتلَفة" [value]="d.expiredMealsNotWrittenOff" [trend]="d.expiredMealsNotWrittenOff > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="طلبات مواد مفتوحة" [value]="d.openRequests" />
-    </ams-card>
-    <ams-card>
-      <ams-metric label="دفعات مواد خام منتهية" [value]="d.expiredRawMaterialLots" [trend]="d.expiredRawMaterialLots > 0 ? 'warn' : 'neutral'" />
-    </ams-card>
+  <div class="kt-grid">
+    <section class="panel panel--flush" aria-labelledby="kt-todo-h" data-testid="kt-todo">
+      <div class="kt-head">
+        <h2 id="kt-todo-h">ما يلزم الآن</h2>
+        <span class="kt-count num">{{ todo().length }}</span>
+      </div>
+      @if (todo().length) {
+        <ams-attention-list [items]="todo()" />
+      } @else {
+        <p class="kt-empty">لا شيء يلزم الآن.</p>
+      }
+    </section>
+
+    @if (hasStockView()) {
+      <section class="panel panel--flush" aria-labelledby="kt-ready-h" data-testid="kt-ready">
+        <div class="kt-head">
+          <h2 id="kt-ready-h">الوجبات الجاهزة الآن</h2>
+          <span class="kt-total"><b class="num">{{ number(readyTotal()) }}</b> حصة</span>
+        </div>
+        @if (mealsOnHandItems().length === 0) {
+          <p class="kt-empty">لا توجد وجبات جاهزة متوفرة حاليًا.</p>
+        } @else {
+          <ul class="kt-rows">
+            @for (batch of mealsOnHandItems(); track batch.id) {
+              <li>
+                <div class="kt-row__top">
+                  <b>{{ mealName(batch.mealId) }}</b>
+                  <span class="num">{{ number(batch.remainingQty) }} / {{ number(batch.producedQty) }} حصة</span>
+                </div>
+                <ams-meter [used]="batch.remainingQty" [total]="batch.producedQty" unit="حصة" />
+                <ams-use-by [useBy]="batch.useByUtc" />
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
   </div>
+
+  @if (canPipeline()) {
+    <section class="panel" aria-labelledby="kt-pipe-h" data-testid="kt-pipeline">
+      <div class="kt-head kt-head--plain">
+        <h2 id="kt-pipe-h">مسار الإنتاج</h2>
+        <a class="kt-more" routerLink="/kitchen/production" [queryParams]="{ tab: 'orders' }">كل أوامر الإنتاج<ams-icon name="chevronL" [size]="14" /></a>
+      </div>
+      <div class="kt-pipe">
+        @for (col of pipeline(); track col.id) {
+          <div class="kt-col" [attr.data-stage]="col.id">
+            <div class="kt-col__head">
+              <b>{{ col.label }}</b><span class="kt-count num">{{ col.count }}</span>
+            </div>
+            @for (o of col.items; track o.id) {
+              <a class="kt-order" [routerLink]="'/kitchen/production/' + o.id">
+                <b>{{ mealName(o.mealId) }}</b>
+                <span><span class="num" dir="ltr">{{ o.number }}</span> · <span class="num">{{ number(o.servings) }}</span> حصة</span>
+              </a>
+            } @empty {
+              <p class="kt-empty kt-empty--col">لا أوامر</p>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  }
 
   @if (d.expiredRawMaterials.length > 0) {
     <ams-card heading="مواد خام منتهية الصلاحية — حسب الصنف">
@@ -43,26 +102,6 @@
           }
         </tbody>
       </table>
-    </ams-card>
-  }
-
-  @if (hasStockView()) {
-    <ams-card heading="الوجبات الجاهزة المتوفرة الآن">
-      @if (mealsOnHandItems().length === 0) {
-        <p class="empty-note">لا توجد وجبات جاهزة متوفرة حاليًا.</p>
-      } @else {
-        <div class="rows">
-          @for (batch of mealsOnHandItems(); track batch.id) {
-            <div class="row">
-              <div>
-                <b>{{ mealName(batch.mealId) }}</b>
-                <span class="meta">المتبقي {{ number(batch.remainingQty) }} / {{ number(batch.producedQty) }}</span>
-              </div>
-              <ams-use-by [useBy]="batch.useByUtc" />
-            </div>
-          }
-        </div>
-      }
     </ams-card>
   }
 }

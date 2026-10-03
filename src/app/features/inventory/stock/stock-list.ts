@@ -86,7 +86,7 @@ export class StockPage {
   protected readonly cellText = (row: StockPageResponse['items'][number], key: string): string => {
     switch (key) {
       case 'product':
-        return this.referenceStore.products().get(row.productId)?.nameAr ?? row.productId;
+        return this.referenceStore.products().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
       case 'warehouse':
         return this.referenceStore.warehouses().get(row.warehouseId)?.nameAr ?? '—';
       case 'batch':

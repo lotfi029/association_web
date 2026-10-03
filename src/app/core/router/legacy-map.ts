@@ -1,0 +1,138 @@
+// D1 (design v2, D-1) — every URL of the pre-v2 app → its page in the new IA, as one pure table.
+//
+// Import-free on purpose: `legacy-routes.ts` builds the Angular redirect routes from it, `legacy-routes.spec.ts` checks
+// it against the old router config of `origin/master` (`legacy-routes.fixture.ts`), and the live proofs
+// (`e2e/cloud/*.mjs`, through Node's type stripping) read it to follow an old URL to where it now lives.
+//
+// Query parameters are always carried over (`open`, `fromRequestId`, report filters, …); a rule adds the tab that
+// hosts the old screen. Old paths that are also new paths (`/employees`, `/inventory/stock`, `/kitchen/production`, …)
+// need no rule: the new page opens on the same screen as its first tab.
+
+export interface LegacyRule {
+  /** The old path; `:name` segments match any one segment. */
+  readonly from: string;
+  /** The new path; `:name` segments are filled from `from`. */
+  readonly to: string;
+  /** Query parameters the new page needs (a tab, a report module); `:name` values are filled from `from`. */
+  readonly query?: Readonly<Record<string, string>>;
+  /** Applies only when this predicate on the incoming query holds (the one shared path, `/kitchen/meals`). */
+  readonly when?: (query: Readonly<Record<string, string>>) => boolean;
+}
+
+export const LEGACY_RULES: readonly LegacyRule[] = [
+  // HR
+  { from: '/permissions', to: '/employees', query: { tab: 'permissions' } },
+  { from: '/kitchen-staff', to: '/employees', query: { tab: 'kitchen-staff' } },
+  { from: '/lookups', to: '/settings', query: { s: 'hr-lookups' } },
+
+  // Inventory
+  { from: '/inventory/dashboard', to: '/inventory' },
+  { from: '/inventory/receipts', to: '/inventory/documents', query: { tab: 'receipts' } },
+  { from: '/inventory/distributions', to: '/inventory/documents', query: { tab: 'distributions' } },
+  { from: '/inventory/transfers', to: '/inventory/documents', query: { tab: 'transfers' } },
+  { from: '/inventory/adjustments', to: '/inventory/documents', query: { tab: 'adjustments' } },
+  { from: '/inventory/returns', to: '/inventory/documents', query: { tab: 'returns' } },
+  { from: '/inventory/kitchen-stores', to: '/inventory/documents', query: { tab: 'kitchen-stores' } },
+  { from: '/inventory/purchase-orders', to: '/inventory/documents', query: { tab: 'purchase-orders' } },
+  { from: '/inventory/kitchen-issues', to: '/inventory/kitchen-requests', query: { tab: 'issues' } },
+  { from: '/inventory/kitchen-returns', to: '/inventory/kitchen-requests', query: { tab: 'returns' } },
+  { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'batches' } },
+  { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },
+  { from: '/inventory/categories-units', to: '/inventory/products', query: { tab: 'categories-units' } },
+  { from: '/inventory/reports/:key', to: '/reports', query: { m: 'inventory', r: ':key' } },
+  { from: '/inventory/warehouses', to: '/settings', query: { s: 'warehouses' } },
+  { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'contribution-kinds' } },
+  { from: '/inventory/settings', to: '/settings', query: { s: 'inventory' } },
+
+  // Suppliers & beneficiaries
+  { from: '/suppliers/list', to: '/suppliers' },
+  { from: '/suppliers/catalogue', to: '/suppliers', query: { tab: 'catalogue' } },
+  { from: '/beneficiaries/list', to: '/beneficiaries' },
+  { from: '/beneficiaries/needs', to: '/beneficiaries', query: { tab: 'needs' } },
+  { from: '/beneficiaries/lookups', to: '/settings', query: { s: 'ben-lookups' } },
+
+  // Kitchen
+  { from: '/kitchen/dashboard', to: '/kitchen' },
+  { from: '/kitchen/staff', to: '/kitchen', query: { tab: 'staff' } },
+  { from: '/kitchen/requests', to: '/kitchen/materials', query: { tab: 'requests' } },
+  { from: '/kitchen/deliveries', to: '/kitchen/materials', query: { tab: 'deliveries' } },
+  { from: '/kitchen/stock', to: '/kitchen/materials', query: { tab: 'stock' } },
+  { from: '/kitchen/write-offs', to: '/kitchen/materials', query: { tab: 'write-offs' } },
+  { from: '/kitchen/returns', to: '/kitchen/materials', query: { tab: 'returns' } },
+  { from: '/kitchen/meal-batches', to: '/kitchen/meals', query: { tab: 'batches' } },
+  { from: '/kitchen/distributions', to: '/kitchen/meals', query: { tab: 'distributions' } },
+  { from: '/kitchen/waste', to: '/kitchen/meals', query: { tab: 'waste' } },
+  { from: '/kitchen/plans', to: '/kitchen/production', query: { tab: 'plans' } },
+  { from: '/kitchen/purchase-orders', to: '/kitchen/store', query: { tab: 'purchase-orders' } },
+  { from: '/kitchen/kitchens', to: '/kitchen/setup', query: { tab: 'kitchens' } },
+  { from: '/kitchen/seasons', to: '/kitchen/setup', query: { tab: 'seasons' } },
+  { from: '/kitchen/reports/:key', to: '/reports', query: { m: 'kitchen', r: ':key' } },
+  // The one path both IAs use: the old «الوجبات والوصفات» list was /kitchen/meals (bare or `?open=<meal>`), the new
+  // «الوجبات الجاهزة والصرف» page is /kitchen/meals?tab=… — always linked with its tab (`IaPage.requiresTab`), so an
+  // old URL (never a `tab`) keeps meaning the recipes list.
+  { from: '/kitchen/meals', to: '/kitchen/recipes', when: (q) => !('tab' in q) },
+
+  // Finance
+  { from: '/finance/dashboard', to: '/finance' },
+  { from: '/finance/approvals', to: '/finance/transactions', query: { tab: 'approvals' } },
+  { from: '/finance/reconciliations', to: '/finance/accounts', query: { tab: 'reconciliations' } },
+  { from: '/finance/reports', to: '/reports', query: { m: 'finance' } },
+  { from: '/finance/funds', to: '/settings', query: { s: 'funds' } },
+  { from: '/finance/categories', to: '/settings', query: { s: 'categories' } },
+  { from: '/finance/settings', to: '/settings', query: { s: 'finance' } },
+];
+
+export interface LegacyTarget {
+  readonly path: string;
+  readonly query: Readonly<Record<string, string>>;
+}
+
+function match(pattern: string, path: string): Record<string, string> | null {
+  const p = pattern.split('/');
+  const s = path.split('/');
+  if (p.length !== s.length) return null;
+  const params: Record<string, string> = {};
+  for (let i = 0; i < p.length; i++) {
+    if (p[i].startsWith(':')) {
+      if (!s[i]) return null;
+      params[p[i].slice(1)] = s[i];
+    } else if (p[i] !== s[i]) return null;
+  }
+  return params;
+}
+
+const fill = (value: string, params: Record<string, string>) => (value.startsWith(':') ? (params[value.slice(1)] ?? '') : value);
+
+/** The rule an old path matches, with its captured `:params`, or null (the path is current). */
+export function legacyRuleFor(path: string, query: Readonly<Record<string, string>> = {}): { rule: LegacyRule; params: Record<string, string> } | null {
+  const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  for (const rule of LEGACY_RULES) {
+    const params = match(rule.from, clean);
+    if (params && (!rule.when || rule.when(query))) return { rule, params };
+  }
+  return null;
+}
+
+/** An old path + query → the new path + query (old query kept, the rule's tab added), or null when already current. */
+export function legacyTarget(path: string, query: Readonly<Record<string, string>> = {}): LegacyTarget | null {
+  const hit = legacyRuleFor(path, query);
+  if (!hit) return null;
+  const { rule, params } = hit;
+  const added: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rule.query ?? {})) added[k] = fill(v, params);
+  const to = rule.to
+    .split('/')
+    .map((seg) => fill(seg, params))
+    .join('/');
+  return { path: to, query: { ...query, ...added } };
+}
+
+/** Same as `legacyTarget` for a full URL string (`/a/b?x=1`); returns the URL itself when it is already current. */
+export function legacyUrl(url: string): string {
+  const [path, search = ''] = url.split('?');
+  const query = Object.fromEntries(new URLSearchParams(search));
+  const target = legacyTarget(path, query);
+  if (!target) return url;
+  const qs = new URLSearchParams(target.query).toString();
+  return qs ? `${target.path}?${qs}` : target.path;
+}

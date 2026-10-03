@@ -38,7 +38,7 @@ import { Component, input } from '@angular/core';
     .ams-print__head {
       text-align: center;
       margin-bottom: 12px;
-      border-bottom: 1px solid #999;
+      border-bottom: 1px solid var(--text-4);
       padding-bottom: 8px;
     }
     .ams-print__org {

@@ -4264,6 +4264,1037 @@ No 403, no 5xx, no visible GUID; Latin check clean on every touched page and dra
   the client (the API has no `purchaseOrderId` filter). A kitchen-only user (no `Inventory.Receipts.View`) sees the numbers
   without links — the kitchen-store receipt drawer has no `?open=`.
 
+## D0 — design v2: tokens, fonts, UI kit
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D0 (prompt `docs/DESIGN-V2-PROMPT.md`). Mode CLOUD. Branch `design-v2` from `master` @
+`2f2b0ef`. API `master` @ `3e8ae30` (has KITCHEN FIX-6, FINANCE F9, FINANCE FIX-1). N7: web PR lotfi029/association_web#3
+(FU-1) is in `master` (`ab308be`) — its fonts, `_fonts.scss` and the `angular.json` `optimization.fonts: false` were present;
+nothing to bring over.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Tokens | `src/styles/_tokens.scss` rewritten from `design/v2/DesignSystem.dc.html`: surfaces/text (`--bg #F5F3EE` canvas, `--surface`, `--subsurface`, `--hover`, `--border`, `--border-card`, `--border-2`, `--muted`, `--text`, `--text-2`, `--text-strong`, `--text-3`, `--text-4`), accent + identity (`--accent #0E7C86`, `-h`, `-bg`, `-bd`, `--accent-fg`, `--heading #0B3F52`, `--brand`, `--gold`/`--on-gold`), the six tone triples (success, warning, danger, info, accent, neutral = `archived`), table head/hover, shell (sidebar colours, topbar height), shadows (`--shadow-card` two-layer, `--shadow-btn`, `--shadow-seg`, pop, modal, `--overlay`), spacing `--s1..8`, radii 10/16/20/999, type scale, layout widths. v1 names keep their meaning, so every existing stylesheet took the v2 look without an edit |
+| No hex in components | Every literal colour left in `src/app` (7: `#fff`, `#999`, `var(--on-accent, #fff)`, the drawer/dialog scrims) → tokens. New gate `scripts/hex-gate.sh` (hex + `rgb(a)` in `src/app` styles/templates/inline styles): **0** |
+| Fonts (D-7) | Tajawal 400/500/700/800 (arabic + latin) copied verbatim from `@fontsource/tajawal@5.3.0` into `public/fonts/tajawal/` with its `OFL.txt` (nothing added to `package.json`, the FU-1 way); `_fonts.scss` regenerated (8 Tajawal + the 8 FU-1 Inter `@font-face`, package `unicode-range`); the 12 Plex files and their `@font-face` removed; body font `var(--font-text)` = Tajawal, `.num` / `[dir=ltr]` = Inter |
+| Dark theme (D-6) | Light only: the header's theme button and the shell's toggle/`localStorage` code removed, `index.html` pins `data-theme="light"`, the `prefers-color-scheme` follow dropped; a manual `[data-theme='dark']` token block stays so dark can return |
+| UI kit restyled | button (primary accent + glow, secondary outline, ghost, danger-outline; 38/32; radius 10), card (border-card + soft shadow, radius 16, title 18/700 `--heading`), pill (tone triples, `neutral` alias), status-flow, field (hint under the control, hover/focus borders), table (head 42px `--th-bg`/`--th-fg`/`--th-bd`, rows 56, outer 24 / inner 16 padding, hover `--row-hover`, Inter numbers), paged-table, drawer (560, 20/24 head, 44px tabs, `--overlay`), metric (KPI card), empty, toast (dark with a tone dot; solid danger), reason-dialog (modal 480, radius 20), entity-picker, file-drop, meter (`--muted` track) |
+| New components | `ui/tabs` (ARIA tablist, count chips, RTL arrows + Home/End, optional `aria-controls`), `ui/page-header` (title, subtitle, back link, actions), `ui/stat-card` (KPI with unit, tone caption, icon tile, optional link; `null` → «—»), `ui/attention-list` («بحاجة إلى إجراء» rows: icon tile, title + pill, meta, inline actions or «فتح»), `ui/stepper` (done/current/todo, `aria-current="step"`); `ui/icon` + 30 Lucide geometries copied from the artboards (house, package, chart-column, log-out, bell, help, chevron-down, pencil, ban, pause, play, …) |
+| `/design-system` | Rebuilt as the DesignSystem artboard (header, surfaces/text, identity, status tones, type, radii/spacing, buttons, fields + segmented, tabs + KPIs, attention list, stepper, alerts, page header) from the live tokens (`ds-tokens.ts` child keeps each stylesheet inside the 4 kB component budget), followed by every existing component demo |
+| Accessibility | axe (WCAG 2.x A/AA) added to the proof harness: `axeCheck()` / `Proof.axe()` in `e2e/cloud/login.mjs` (`@axe-core/playwright@4.13.0` in the e2e package). Fixed what it found: `ams-button` forwards `aria-label` to its `<button>` (icon buttons had no name), `ams-field` names a label-less control by `aria-label`/placeholder, the lines-editor quantity input, the HR filter `<select>`s (named by their «كل …» option), and text on `--accent-bg` now uses `--accent-fg` (4.38 → 6.25:1) in the sidebar, table selection bar, permission matrix, file drop, leave form and permissions page |
+| Global `.panel` | The artboards' plain card (white, `--border-card`, radius 16, soft shadow, 24 padding, `--wide`, `--flush`) for hub/module pages |
+
+### Proof — e2e/cloud/d0.mjs (60 steps, **0 failures**)
+
+1. `/design-system` signed out: all 22 component selectors render (17 existing + tabs, page header, stat card, attention
+   list, stepper); tabs = a tablist of 3, ArrowLeft (RTL next) → the 2nd selected and focused, End → the last; the stepper
+   marks one `aria-current="step"`; the attention list's «اعتماد» emits.
+2. Tokens live: `<html data-theme="light">`, canvas `rgb(245, 243, 238)`, `--accent #0e7c86`, primary button
+   `rgb(14, 124, 134)` / white, table head `rgb(241, 247, 246)`, body font starts with Tajawal, no «داكن/فاتح» button.
+3. Offline fonts (Google hosts aborted): Tajawal 400/500/700 + Inter 400/600/700 loaded, `document.fonts.check` true for
+   both, no Plex face, 7 Tajawal woff2 from `/fonts/tajawal/` all 200, 0 Google requests.
+4. axe: 0 serious/critical on `/design-system` and, as Admin, on `/employees`, `/leaves`, `/roles`, `/departments`.
+5. Responsive: `/design-system` and `/employees` at 390/768/1440 — `scrollWidth = innerWidth` every time, the table visible.
+6. HR regression (Admin): `/employees`, `/leaves`, `/roles`, `/departments` — 200s only, no 403, no GUID, no Latin word.
+
+Screenshot `e2e/cloud/out/d0-design-system-full.png` (1440) next to the artboard rendered from
+`design/v2/DesignSystem.dc.html` (`out/artboard-DesignSystem.png`): same panel grid, swatches, tone cards, type scale,
+buttons, fields, tabs and KPI cards; differences are the placeholder logo (see Decisions) and the extra component demos
+below the artboard's content.
+
+### Old proofs re-run (the restyle touches every page)
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| `fu1.mjs` | 23 | 0 | 0 | 0 |
+| `w12.mjs` (every nav page + a drawer per list × 9 roles, Latin sweep) | 463 | 0 | 0 | 0 |
+
+`fu1`'s offline-font check now names Tajawal (D-7 replaced Plex). The first `w12` run had 3 failures, all the stored note
+«KPROOF suite» of the API fixture's warehouses (data, not UI): `suite` joined the proof's data allow-list and the re-run is
+clean.
+
+w12 per role (still the old IA — D1 moves the nav):
+
+| Role | Landing | Pages | Drawers | Forbidden URL | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|---|---|
+| Admin | `/employees` | 60 | 16 | — | 0 | 0 | 0 |
+| HR | `/employees` | 4 | 1 | `/finance/settings → /not-authorized` | 0 | 0 | 0 |
+| InventoryManager | `/inventory/dashboard` | 26 | 7 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| Storekeeper | `/inventory/receipts` | 21 | 7 | `/inventory/settings → /not-authorized` | 0 | 0 | 0 |
+| KitchenManager | `/kitchen/dashboard` | 18 | 2 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| Cook | `/kitchen/dashboard` | 18 | 2 | `/finance/dashboard → /not-authorized` | 0 | 0 | 0 |
+| Accountant | `/finance/dashboard` | 8 | 5 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| KitchenAccountant | `/finance/dashboard` | 8 | 2 | `/inventory/receipts → /not-authorized` | 0 | 0 | 0 |
+| FinanceManager | `/finance/dashboard` | 9 | 5 | `/employees → /not-authorized` | 0 | 0 | 0 |
+
+### Gates
+
+- `ng lint` clean; `ng test` 7 files / 21 tests (new `ui/tabs/tabs.spec.ts`: roles, count chips, RTL arrows/Home/End, click).
+- `ng build --configuration production` with `HTTPS_PROXY`/`HTTP_PROXY` at a dead local port: clean, no budget warning;
+  `grep -r googleapis dist/` → 0 files.
+- Axe 0 serious; responsive 390/768/1440 no horizontal scroll; HR regression clean (above).
+- `scripts/hex-gate.sh` 0; secret gate 0 / 0.
+
+### Decisions taken
+
+- **Branch `design-v2`** as the prompt names it (not the session's generated branch), from `origin/master`. Bring-up as FU-1:
+  `AMS_API_REPO` overridden for the run (the env value fails the script's name check), the API cloned to
+  `/home/user/association_api` and symlinked as `../accosiation_api`.
+- **`--text-3` = `#646D69`, not the plan's `#6E7773`** (D-8): `#6E7773` is 4.6:1 on white but 4.16–4.24:1 on the `#F5F3EE`
+  canvas and `#F7F5F0` subsurface where hints sit — axe failed it; `#646D69` is ≥ 4.57:1 on every v2 surface. The
+  artboard's `#9AA39F` stays as `--text-4`, decoration only.
+- **Accent text on accent-bg = `--accent-fg #0B626B`** (the artboard's own accent pill/tab-chip text), never `--accent`
+  (4.38:1).
+- **Radii as rendered, not as labelled**: the DesignSystem board labels «8 · حقول وأزرار / 12 · بطاقات / 16 · نوافذ» but every
+  screen renders 10 / 16 / 20 — the rendered values are the spec.
+- **Type weights as rendered**: page and card titles render at 700 (the board's legend says 600).
+- **Logo**: the artboards' logo is a canvas blob (`/_blob/…`) not in the repo; `/design-system` shows a `--brand` tile with
+  the heart mark instead. The real logo file is deferred to local.
+- **Dark tokens**: kept only as the manual `[data-theme='dark']` block (the OS-preference follow removed with the toggle).
+- **Toast**: one dark style for every kind (the artboard's), the kind shown by the dot colour; danger keeps a solid
+  `--danger-solid` background so an error still reads as one.
+
+### Deferred to local
+
+- The association's logo file (the artboards reference a canvas blob): drop it into `public/` and swap the brand tile.
+
+## D1 — design v2: shell, IA, redirects
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D1 with the owner notes N1–N4. Branch `design-v2` @ D0 `9b43da9`; API `master` @ `3e8ae30`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| IA table | `core/nav/ia.ts` (pure data, `import type` only): Home + 5 groups (22 pages) + Reports + Settings = **25 nav items** with the artboard's `active` keys as `data-nav-id`; each page's tabs host today's screens. A tab carries its old route's guard exactly (`anyOf`, and `allOf` for the stacked catalogue guard); a page = the union of its tabs (N3). Helpers `tabAllowed`, `pageAllowed`, `resolveTab`, `pageForPath`, `pageLink` |
+| Pages | `app.pages.ts` (app-root, so it may reach every feature): one lazy loader per tab — every screen of the old router has one (`missingLoaders()` empty); `hubRoutes()` = one Shell route per page, `canMatch: permissionGuard(<union>)`, route `data.context` for the shared kitchen-store / staff screens |
+| Hub page | `layout/hub/hub-page.ts`: reads the page's tab param (`tab`; `s` Settings; `m` Reports), shows only the allowed tabs (a requested tab the user can't see → the first one they can, URL settled with `replaceUrl`), lazy-loads the tab's screen into an ARIA `tabpanel`, switching tab replaces the query (no `open=` leaking between tabs), tab count chips = the tab's badge counts. Multi-tab pages get the v2 page header + `ams-tabs`; the hosted screen's own title/description are tucked into the accessibility tree |
+| Redirects (D-1) | `core/router/legacy-map.ts` (pure): 51 rules (every old path that moved) → new path + tab/section/module, the old query always carried (`open`, `fromRequestId`, report filters…); `core/router/legacy-routes.ts` builds the Angular redirect routes, mounted first. `/kitchen/meals` (the one path both IAs use) is conditional: an old URL (no `tab`) → `/kitchen/recipes`, while the new ready-meals page is always linked with its tab (`requiresTab`) |
+| Old router fixture (N1) | `scripts/old-routes.py` enumerates the old router straight from `origin/master` (`app.routes.ts` + every feature `*.routes.ts`, brace-matched, guards resolved to permission strings) → `core/router/legacy-routes.fixture.ts`: **68 leaf routes** |
+| Routes | `app.routes.ts`: `''`/`**` → `/home` (N2); `LEGACY_ROUTES`; auth + `/design-system` unchanged; Shell children = `home`, the 24 hubs, and the three report pages (R1 `production/:orderId/report`, plan report, R2 `seasons/:seasonId/report`) at their old URLs. The report pages read `?m=&r=` inside the Reports hub (old `/:key` still understood); their report switch keeps `m` |
+| Shell | `layout/shell/app-sidebar.*` (Sidebar artboard: 256px `--side-bg`, brand header, «الرئيسية» + badge, «الوحدات», five collapsible groups — the active one opens, gold header, turned chevron — «التقارير» / «الإعدادات», user card with sign-out; every group's links stay in the DOM; < 1200px a 72px icon rail, < 900px an off-canvas drawer with a scrim) and `app-topbar.*` (Topbar artboard: menu button < 900px, Cairo date chip, the current tab's scope selector — warehouse / kitchen + active season / fund, same `ScopeStore` / `FundScopeStore` — and the bell). `shell.ts` rewritten on the IA: nav = allowed pages, item badge = Σ its visible tabs' badge counts (a key shared by two tabs once), Home badge = the total, bell = each non-zero count linking to its tab, scope = the resolved tab's |
+| Home (N2) | `features/home/home-page.*` (landing for every role): the Main artboard hero (Cairo date, «مرحبًا، {name}» from the token — D-9) and «إجراءات سريعة» = the user's own pages. D2 adds the attention list, KPIs and inline actions |
+| a11y | The tablist is named «تبويبات الصفحة»; the active tab's text is `--accent-fg` (the artboard's `#0E7C86` is 4.4:1 on the canvas) |
+| Proof harness | `login.mjs`: `expectedNav` and `collectNav` from the IA (v2 groups), `Proof.step` / `atLegacyUrl` / `atLegacy()` understand an old URL's new home, `navBadge()` reads an old nav item's count from the bell. `w0` (landing `/home`, nav = IA, every page and every tab), `w12` (every tab of every page is a sweep page; landing `/home`), and the old-URL waits of `w1`/`w3`/`w5`/`w6`/`fu1` updated once |
+| Unit tests | `core/router/legacy-routes.spec.ts` (the 68 old routes ± `?open=` → page + tab guarded exactly like the old route; query carried; `/kitchen/meals`; current URLs untouched; every rule points at a page) and `core/nav/ia.spec.ts` (25 items, union/tab gating, stacked guard, tab resolution, `pageLink`, `pageForPath`) |
+
+### Proof — e2e/cloud/d1.mjs (520 steps, **0 failures**)
+
+Data: a KPROOF chain order produced for the N4 checks (`KPO_000016`), the fixture's Active season.
+
+1. **Per role (N2, N3)** — landing, nav = the IA for the token's permissions, Home's quick actions = its own pages, on every
+   page the tab strip = exactly the tabs whose old guard it holds, each tab opened (zero 403), a URL naming a tab of a
+   visible page it may not open → `/not-authorized`, the bell's counts add up to Home's badge and each bell item opens its
+   tab, the date chip = today in Cairo, axe 0 serious on `/home` and the first page:
+
+| Role | Landing | Nav items | Tabs opened | 403 | Bell items |
+|---|---|---|---|---|---|
+| Admin | `/home` | 25 | 61 | 0 | 9 |
+| HR | `/home` | 4 | 5 | 0 | 0 |
+| InventoryManager | `/home` | 13 | 26 | 0 | 4 |
+| Storekeeper | `/home` | 10 | 21 | 0 | 4 |
+| KitchenManager | `/home` | 10 | 20 | 0 | 3 |
+| Cook | `/home` | 10 | 20 | 0 | 3 |
+| Accountant | `/home` | 7 | 8 | 0 | 2 |
+| KitchenAccountant | `/home` | 7 | 9 | 0 | 2 |
+| FinanceManager | `/home` | 7 | 9 | 0 | 3 |
+
+2. **N1 — the whole old router**: the 68 leaf routes of `origin/master` (`legacy-routes.fixture.ts`), each without and with
+   `?open=` (the parameterised report pages without), as Admin: the URL lands on the page + tab `legacy-map` names with the
+   query carried, and that page renders its screen; the four signed-out routes keep their URLs. **127 old URLs verified,
+   0 failures** (123 signed in + 4 signed out).
+3. **N4 — the D-4 features**, each reached by a role holding it:
+
+| Feature | Role | Where | Reachable |
+|---|---|---|---|
+| Meal-cost tab | KitchenManager | `/kitchen/production?open=…` › «تكلفة الوجبة» | yes |
+| R1 production report | KitchenManager | `/kitchen/production/<KPO_000016>/report` | yes |
+| R2 season report | KitchenManager | `/kitchen/seasons/<season>/report` | yes |
+| Reports hub (kitchen) | KitchenManager | `/reports` | yes |
+| HR «موظفو المطبخ» | HR | `/employees?tab=kitchen-staff` | yes |
+| Per-employee overrides | Admin | `/employees?tab=permissions` | yes |
+| Inventory kitchen-store view | InventoryManager | `/inventory/documents?tab=kitchen-stores` | yes |
+| Inventory purchase orders | InventoryManager | `/inventory/documents?tab=purchase-orders` | yes |
+| Catalogue by product | InventoryManager | `/suppliers?tab=catalogue` | yes |
+| `/design-system` | signed out | `/design-system` | yes |
+
+4. **D-5 responsive**: `/home` and `/inventory/documents` at 390/768/1440 — no horizontal scroll, the table visible; at 1024
+   the sidebar is the 72px rail; at 390 it is off-canvas, the menu button opens it and following a link closes it.
+
+Screenshots `e2e/cloud/out/d1-home-1440.png`, `d1-docs-1440.png` next to the Sidebar / Topbar artboards: same 256px dark
+sidebar (brand header, «الرئيسية» badge, «الوحدات», gold open group, white active item, user card), same 64px topbar
+(date chip, scope select, bell). The Home content is D2's.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| w0 | 241 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 552 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+w12 per role (every nav page and every tab it shows, a drawer per list, the Latin sweep):
+
+| Role | Landing | Pages | Drawers | Forbidden URL | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|---|---|
+| Admin | `/home` | 62 | 28 | — | 0 | 0 | 0 |
+| HR | `/home` | 6 | 1 | `/finance/settings → /not-authorized` | 0 | 0 | 0 |
+| InventoryManager | `/home` | 27 | 10 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| Storekeeper | `/home` | 22 | 7 | `/inventory/settings → /not-authorized` | 0 | 0 | 0 |
+| KitchenManager | `/home` | 21 | 3 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| Cook | `/home` | 21 | 3 | `/finance/dashboard → /not-authorized` | 0 | 0 | 0 |
+| Accountant | `/home` | 9 | 6 | `/employees → /not-authorized` | 0 | 0 | 0 |
+| KitchenAccountant | `/home` | 10 | 6 | `/inventory/receipts → /not-authorized` | 0 | 0 | 0 |
+| FinanceManager | `/home` | 10 | 7 | `/employees → /not-authorized` | 0 | 0 | 0 |
+
+First runs, fixed before the final ones: w1 read the old per-item sidebar badge (now `navBadge()` from the bell); w2/w8/w9
+depended on the long-lived database (see Decisions); w12 showed `/inventory/settings` falling back to another Settings
+section for the Storekeeper — now refused as before (N3).
+
+### Gates
+
+- `ng lint` clean; `ng test` 9 files / 162 tests (new `legacy-routes.spec.ts` 138, `ia.spec.ts` 6).
+- `ng build --configuration production` offline (`HTTPS_PROXY` at a dead port): clean, no budget warning; `googleapis` in
+  `dist/` 0.
+- Axe: 0 serious/critical on `/home` and each role's first page (18 checks); responsive sweep clean; HR regression (w0) clean.
+- `scripts/hex-gate.sh` 0; secret gate 0 / 0.
+
+### Decisions taken
+
+- **Hub pages over route-per-tab**: a new page is one route whose tab is a query param (`?tab=`/`?s=`/`?m=`, the plan's
+  `tab`/`open` state) hosting today's component unchanged; the tab logic lives in `layout/hub/hub-page.ts` (the plan's
+  "small `core/router/tab-param.ts`" was not needed as a separate file). The loaders sit in app-root `app.pages.ts`, the one
+  place the boundary rule lets reach every feature.
+- **A URL naming a tab the caller can't open → `/not-authorized`** (the old route's own refusal, N3); no tab or an unknown
+  tab id → the first tab the caller can open. A page with no allowed tab is refused by its `canMatch` as before.
+- **Settings order**: «سياسة كلمة المرور» first, so a bare `/settings` still opens the old password-policy page for whoever
+  held it; a caller without it opens their first section.
+- **`/kitchen/meals`** keeps meaning the old recipes list for any URL without `tab`; the new «الوجبات الجاهزة والصرف» page
+  is always linked with its tab (`requiresTab`, `pageLink`).
+- **HR «موظفو المطبخ» and the per-employee overrides** are tabs of `/employees` for now (D-4); D3 moves the overrides into the
+  employee profile.
+- **Reports hub, D1**: the three existing report pages as module tabs (`m`), their default report the one the old nav
+  item opened (`current-stock`, `stock`, the finance registry's first); D2 builds the Reports artboard.
+- **Nav badges**: an item's badge = Σ its visible tabs' counts (a key on two tabs counted once); Home = the total; tab chips
+  carry the per-tab counts; the bell lists them (D-3). The old per-item badge is read by the proofs from the bell
+  (`navBadge()`).
+- **Group headers are toggles** (`<button aria-expanded>`), not links: the artboard's header link to a module's first page
+  would make the collapse unreachable by keyboard; the active group opens on its own.
+- **«مساعدة» not shown**: the Topbar artboard's help button has nothing behind it in the product. **Search hidden** until DA
+  (D-2), as the plan says.
+- **Hosted titles**: a tabbed page's hosted screen keeps its own `<h1>` in the accessibility tree (visually tucked), so an old
+  proof's heading lookups still resolve; the tablist is named «تبويبات الصفحة» (a page-title name collided with the old
+  proofs' label lookups).
+- **Logo**: the brand tile with the heart mark (as D0) — the artboard's logo is a canvas blob.
+- **`layout/nav.config.ts` kept** (unused now) until D9's removal pass (N6).
+- **Proof robustness on a fresh database** (the web chain ran on a long-lived one): w2 picks its own warehouse in the header
+  (the default is the Storekeeper's first kept warehouse); w8 reads the seeded fund names from the API instead of the old
+  seed's «الصندوق العام»; w9 makes the KitchenAccountant's per-user `Finance.Transactions.Approve` grant it assumed (KPROOF
+  setup through the API, like `scope-kitchen-accountant.mjs`'s deny). No assertion was loosened.
+
+### Deferred to local
+
+- The association's logo file (as D0).
+
+## D2 — design v2: Home, Reports hub, Settings hub
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D2 with D-9, D-10, D-11 and N2. Branch `design-v2` @ D1 `af60341`; API `master` @ `3e8ae30`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Home (artboard Main, N2, D-9) | `features/home/home-page.*` rebuilt: hero (Cairo date, «مرحبًا، {name}» from the token, "N مهام بحاجة إلى إجراء منك اليوم", up to three tiles — pending leaves, finance approvals, ready portions, draft documents — each only when its count is readable); «بحاجة إلى إجراء» = the pending leaves (`HR.Leaves.View`, newest 5) + the finance approval queue (`Finance.Transactions.Approve`, the five most recently submitted) + one row per other non-zero nav count the user can see (the bell's list: drafts, open kitchen requests, POs, deliveries, ready orders, expired meals, meal-distribution drafts, auto-transaction reviews, overdue installments), with module chips; «إجراءات سريعة» from `core/nav/quick-actions.ts` (pure, shared with the proofs), each gated by its create permission, else (none) the user's own pages; «اليوم في الجمعية» (pending leaves, draft inventory documents, ready portions from `/api/meal-batches`, the amount awaiting approval) — each row only with its permission. «آخر النشاط» absent (DA-3, D8) |
+| D-10 inline actions | Leave «اعتماد» / «رفض» (reason dialog, required) with `HR.Leaves.Approve` / `.Reject`, never on the user's own request; finance «اعتماد» with `Finance.Transactions.Approve`, never on a document the user created (SelfApproval) — that row keeps «فتح» only. Each action refreshes its counts (`NavBadgeService.invalidate`). `data/hr/leave-queue-api.service.ts` holds the three leave calls (a feature may not import another) |
+| Side-list hubs (artboards Reports / Settings) | `IaPage.layout: 'side'` → `layout/hub/hub-side.ts`: the page header, a 300px side list (module headers with a count, the current item in `--accent-bg`, sticky on wide screens, stacked below 900px), the hosted screen beside it. Items carry `data-tab-id` (+ `data-side-tab`) so the proofs read them like tabs (`hubTabs()` / `tabSel()` in `login.mjs`) |
+| Reports `/reports?m=&r=` | One page: the side list = every module the caller holds (`Inventory/Kitchen/Finance.Reports.View`), each = its registry read unchanged (lazily, `app.pages.ts`), searchable («ابحث عن تقرير»); under «المطبخ» the D-4 entries R1 «تقرير الإنتاج», «تقرير خطة الإنتاج», R2 «تقرير الموسم للرعاة» — each opens the list its report is launched from, shown with `Kitchen.Reports.View` + that list's permission. The three report pages lost their own pickers (the side list is the picker; `data-testid="report-list"` / `data-report` kept on it); filters, table and CSV export unchanged |
+| Settings `/settings?s=` (D-11) | The side list grouped by module (عام · الموارد البشرية · المخزون · المستفيدون · الحسابات); each section keeps its old page's guard; a role with none has no nav item and `/settings` is refused as before |
+
+### Proof — e2e/cloud/d2.mjs (276 steps, **0 failures**)
+
+Data (API, KPROOF UTF-8): two unpaid-leave requests for the fixture Cook (`KPROOF-D2 …`), a KPROOF-D2 cash account, the
+Accountant's pending expense `EXP_000044` and the FinanceManager's own `EXP_000045`.
+
+1. **Every role** (landing `/home`, greeting, quick actions, «اليوم» rows, attention rows each allowed, no «آخر النشاط»,
+   nav «التقارير» / «الإعدادات» iff allowed, Reports modules = the registries, Settings sections = its guards, each opened
+   with zero 403):
+
+| Role | Quick actions | Attention rows | «اليوم» rows | Reports modules | Settings sections |
+|---|---|---|---|---|---|
+| Admin | 6 | 16 | leave, drafts, portions, fin | inventory 13, kitchen 10 + R1/plan/R2, finance 10 | 9 in 5 groups |
+| HR | 2 | 2 | leave | — (refused) | — |
+| InventoryManager | 2 | 4 | drafts | inventory | warehouses |
+| Storekeeper | 1 | 4 | drafts | — (refused) | warehouses |
+| KitchenManager | 1 | 3 | portions | kitchen (+ R1/plan/R2) | — |
+| Cook | 1 | 3 | portions | kitchen | — |
+| Accountant | 1 | 2 | — | finance | funds, categories |
+| KitchenAccountant | 1 | 3 | fin | finance | funds, categories |
+| FinanceManager | 1 | 8 | fin | finance | funds, categories |
+
+2. **D-10**: HR approved one leave inline (204 → API `Approved`) and rejected the other with a reason (204 → `Rejected`);
+   the Storekeeper has no leave / finance row; the FinanceManager approved the Accountant's `EXP_000044` inline (→
+   `Approved`) while its own `EXP_000045` showed «فتح» only.
+3. **Reports**: all 33 registry reports opened as Admin and were the current item; CSV exported (UTF-8, Arabic) for
+   inventory `current-stock`, kitchen `stock`, finance `fund`; the search «حركة» left exactly «حركة المخزون · حركة النقدية ·
+   حركة البنوك»; the KitchenManager's R1 entry opened `/kitchen/production?tab=orders`.
+4. **Settings**: the password policy's history count saved in the hub 5 → 6 → 5, each equal to `GET /api/policy/password`.
+5. Axe 0 serious on `/home`, `/reports`, `/settings`; sweep 390/768/1440 without horizontal scroll (the report table
+   visible). Screenshots `e2e/cloud/out/d2-home-1440.png`, `d2-reports-1440.png`, `d2-settings-1440.png` next to the
+   Main / Reports / Settings artboards: same hero + attention list + side column; same side list | report card; same
+   grouped section list | section panel.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 520 | 0 | 0 | 0 |
+| w0 | 241 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 (first run 2 — see Decisions) | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 552 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 9 files / 164 tests (`ia.spec.ts` + 2: side layouts / D-11 groups, quick actions ⊂ the 184).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- Axe / sweep as above; HR regression (w0) clean.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **Reports is a side list, not module tabs**: the Reports artboard has no module tab strip — its side list is grouped by
+  module; the plan row's "module tabs" are those groups (`m` stays the URL's module).
+- **R1 / plan / R2 open their launch lists**: each needs its order / plan / season, so the hub entry opens the list the
+  report is launched from with a one-line hint; the report URLs are unchanged.
+- **Home's finance rows are the five most recently submitted**, the whole queue one click away; a queue longer than
+  its rows (leaves > 5, approvals > 5) keeps its count row too.
+- **No inline decision on one's own leave request** (the most conservative reading of D-10, as for SelfApproval).
+- **The report pages' own pickers removed** (the hub side list replaces them; every report still opens by URL).
+- **w2** gained two waits (the source radios / the drawer header's resolved names render a tick after their response);
+  the assertions are unchanged.
+
+### Deferred to local
+
+- Nothing new.
+
+## D3 — design v2: HR (employees, profile, leaves, departments, roles)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D3 with D-4 (overrides in the profile). Branch `design-v2` @ D2 `ae71a3a`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Drawer as a page | `ui/drawer`: a wrapper carrying the `amsDrawerPage` directive renders the first `ams-drawer` inside it **inline** — no scrim, no header (the page has its own), its tabs as the v2 `ams-tabs` strip, the body in a card; `extraTabs` / `extra` add the page's own tabs. A drawer opened from inside it stays an overlay (the drawer re-provides the token as null). `drawer.spec.ts` (2) |
+| HrEmployees `/employees` | The «الموظف» cell = initials avatar + name + number, «القسم والمسمى» = title over department; «موظف جديد» opens the create form in a drawer «إضافة موظف»; a row opens the profile; `?open=<id>` keeps opening the drawer (old deep links). The create form no longer requests the two `Settings.View` lookups without that permission — it shows its notice at once (zero 403; the calls used to 403 first) |
+| HrEmployee `/employees/:id` | `features/employees/profile/`: breadcrumb, initials, name, status, department · title · number; every tab of today's employee drawer inline (البيانات with edit and identity edit, صلاحية الدخول, الملفات, الإجازات, المطابخ) + «الصلاحيات الخاصة» (D-4: the overrides screen on this employee — `PermissionsPage` gained an `employee` input) for `HR.Employees.AssignPermissions`. An employee outside the caller's scope reads «غير موجود أو خارج نطاقك». Only a GUID matches (`idMatcher`) |
+| HrLeave `/leaves` | «بانتظار قرارك» (the pending requests with inline «اعتماد» / «رفض» — reason dialog — never on one's own request), the request form in a drawer «طلب إجازة أو إذن», the requests list and balances unchanged; the policy card moved to **Settings › «سياسة الإجازات»** (`features/leaves/policy/`, same read / edit gates), the leaves page keeps a one-line policy summary linking there |
+| HrOrg `/departments` | The root card and one card per department (icon, name, code, status, manager with «تعيين مدير», edit, activate/deactivate); create / edit in a drawer; the manager picker unchanged (incl. the self-session warning) |
+| HrRoles `/roles` | Two panes: the roles list (name, «نظامي», description) and the chosen role (the first by default) — today's role drawer inline (البيانات, الصلاحيات matrix, الأعضاء); «دور جديد» in a drawer, the new role lands in the pane |
+
+### Proof — e2e/cloud/d3.mjs (66 steps, **0 failures**)
+
+1. HR «موظف جديد» → the «إضافة موظف» drawer shows the lookups notice (HR lacks `Settings.View` — the pre-existing rule),
+   with zero 403; Admin creates `EMP_0015` (KPROOF-D3, a well-formed national id) in the drawer (201, the drawer closes).
+2. HR: the list row (avatar cell) opens `/employees/:id`; header = name · «نشط» · department · title · number; tabs
+   البيانات | صلاحية الدخول | الملفات | الإجازات | المطابخ | الصلاحيات الخاصة, no scrim; each tab opened (0 403); the
+   address edited on the page = the API; the KitchenManager's «المطابخ» lists the fixture kitchen; `/employees?open=`
+   still opens the drawer; Admin's «الصلاحيات الخاصة» opens the matrix on this employee.
+3. Admin requests an unpaid leave in the drawer; HR approves it in «بانتظار قرارك» (204 → Approved, the row leaves);
+   HR approves another (API) leave on Home (→ Approved); the policy line opens Settings › «سياسة الإجازات».
+4. HR creates `KPROOF-D3-…` in the department drawer (201) and sets `EMP_0015` its manager from the card (204 = the API).
+5. Admin: roles in two panes; `KPROOF_D3_…` created in the drawer lands in the pane; one **HR** permission granted in its
+   matrix (0 → 1 = the API). The first two runs granted the matrix's first box, `Finance.Accounts.Manage`, which the
+   API's `fin1` forbids on any other role — both KPROOF roles were corrected by `PUT …/permissions` (BR-007) and the
+   proof now picks a box in the HR module and asserts no Finance claim.
+6. Axe 0 serious and sweep 390/768/1440 clean on `/employees`, the profile, `/leaves`, `/departments`, `/roles`.
+   Screenshots `e2e/cloud/out/d3-*-1440.png` next to HrEmployees / HrEmployee / HrLeave / HrOrg / HrRoles.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 521 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 66 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 556 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+(Run after a container restart: bring-up retry 2 of 3 succeeded; the suite was restarted from d0.) A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+`w0`: `/roles` is no longer a table — its sweep drops the table assertion and the role editor opens from the first
+`.roles-list__item` (the `.ams-drawer` sweep unchanged).
+
+### Gates
+
+- `ng lint` clean; `ng test` 10 files / 166 tests (+ `drawer.spec.ts` 2).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **Detail pages reuse the drawers** (`amsDrawerPage`), so every tab, form and action is today's; the list keeps its
+  drawer for `?open=` (old links and proofs) while a row click opens the page (the artboards' flow).
+- **The create-employee form stays in a drawer and keeps its fields** (first / last name, national id, department, title,
+  contract, dates, contacts) — the artboard's single "full name" and access fields are not API fields.
+- **HR's create form shows the lookups notice** (unchanged rule: job titles / contract types need `Settings.View`); only
+  the premature 403 calls were removed.
+- **The leave policy moved to Settings** (plan §1.2), grouped under «الموارد البشرية».
+- **No member counts on the department cards** — `DepartmentSummary` has none (H2's standing decision; an N+1 per card).
+
+### Deferred to local
+
+- Nothing new.
+
+## D4 — design v2: Inventory (overview, documents, document page, stock trace, products)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D4 (the union list waits for DA / D8). Branch `design-v2` @ D3 `9e69307`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| InvOverview `/inventory` | «المخزون»: four stat cards (stock value, below minimum, expiring, distributions this month «لـ N مستفيدين») from `GET /api/inventory/dashboard` (unchanged read); «تحتاج انتباهك» (below-minimum / expiring → the report with `Inventory.Reports.View`, else the stock tab; needs due → the needs tab); «مسودات بانتظار التأكيد» (the draft counts of the kinds the role may open); «طلبات المطابخ المفتوحة»; «إنشاء مستند» + the header «مستند جديد» — every block / link with its permission. All six metrics kept |
+| InvDocs «مستند جديد» / InvDocNew | `ui/menu-button` (one item → a link, several → a button over a labelled group; Escape / outside click close; spec). IA `actions` on a page (`id, label, detail, tab, permission, query?`) render in the hub header; each opens its tab's create form through `?new=1` — `core/router/new-param.ts` `openOnNewParam` opens the list's own form once its pickers are loaded (3 s at most), with the list's own create permission, then drops `new` (`replaceUrl`); the hub re-creates the tab's screen when `new=1` targets the tab already shown. `/inventory/documents/new?type=<kind>` redirects there. The per-type tabs stay until D8 (plan) |
+| InvDoc `/inventory/documents/:type/:id` | `features/inventory/documents/`: breadcrumb to the kind's list tab, the kind («إذن استلام» …), number, status pill, warehouse · date, then today's drawer of that kind inline (`amsDrawerPage`) — status flow, lines, confirm / cancel / edit, attachments. Guarded like the kind's list (its IA tab), a document outside the caller's scope reads «غير موجود أو خارج نطاقك». Every document drawer (and the employee drawer) gained a «فتح كصفحة» header link (`ams-drawer` `pageLink`, Lucide `external`). The receipt drawer shows «أكّده» / «ألغاه» (the record's history) |
+| InvStock batch trace | `features/inventory/batches/batch-trace-drawer.ts`: a batches row opens «مسار الدفعة» — product, number, supplier, unit value, expiry, then every movement of the batch across warehouses (`GET /api/inventory/reports/batch-traceability`, the report's own read — only with `Inventory.Reports.View`, else a note), actors by name (R1) |
+| InvKitchenReqs / InvProducts | Unchanged screens in their v2 hub pages (requests · issues · kitchen returns; products · categories and units) |
+| Drawer (all) | The overlay's backdrop is no longer `role="button"` around the panel (axe `nested-interactive` on every open drawer): a backdrop click or Escape closes, «إغلاق» is the keyboard control. The inline mode lets a wide table scroll inside its card (390px) |
+
+### Proof — e2e/cloud/d4.mjs (50 steps, **0 failures**)
+
+1. The Storekeeper has no `Inventory.Dashboard.View` (refused as its old route); the InventoryManager's «المخزون» =
+   the dashboard read, «إنشاء مستند» = receipt, distribution, transfer, adjustment, return.
+2. Storekeeper «مستند جديد» = receipt, distribution, transfer, return (its create permissions); «تحويل» opens the
+   transfer form, `new` dropped; `/inventory/documents/new?type=receipt` opens the receipt form.
+3. `RCV_000180` created there, a line added, «تأكيد الاستلام» → Confirmed; «فتح كصفحة» → the InvDoc page: «إذن استلام» ·
+   `RCV_000180` · «مؤكد» · warehouse · date, the drawer inline, «أكّده» the Storekeeper. `DST_000033` with the vendor as
+   its source (= the API) and its page; `TRF_000006` created and its page; a kitchen request `KMR_000116` → «صرف من هذا
+   الطلب» → issue `KIS_000084`, a line added and «تأكيد الصرف» on its InvDoc page (Confirmed, linked to the request).
+4. The InventoryManager's batches row → «مسار الدفعة» lists the batch's receipt movement; «الأصناف» = products +
+   categories/units.
+5. Axe 0 serious, sweep 390/768/1440 on the overview, the InvDoc page, the batch trace drawer, products, documents;
+   screenshots `e2e/cloud/out/d4-*-1440.png` next to InvOverview / InvDocs / InvDoc / InvStock / InvProducts.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 527 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 568 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+The container restarted during the first run (after d2): bring-up retry 1 of 3 succeeded and the suite resumed at d3. A
+step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+**Fix found on the way (D3 regression):** the leaves page's «بانتظار قرارك» «رفض» asked a reason dialog that was never
+placed in the template (the build's NG8113 warning) — the click did nothing. The dialog is placed (Home's wording);
+`d3.mjs` now rejects a leave there with a reason (204 → Rejected, the row leaves): d3 66 → 69 steps.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 169 tests (+ `menu-button.spec.ts` 2, `ia.spec.ts` actions).
+- `ng build --configuration production` offline: clean (no NG8113); `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **Lists keep their drawers; pages are one click away** («فتح كصفحة», and D8's union rows): the drawers carry every
+  proof and `?open=` link; the page is the same drawer inline.
+- **«مستند جديد» opens each list's own form** (`?new=1`), not a new form page: the forms, their rules and pickers are
+  today's; `/inventory/documents/new?type=` is the InvDocNew URL.
+- **The overview's attention rows link to the reports only with `Inventory.Reports.View`**; without it, to the stock
+  tabs (no 403 path).
+- **The batch trail uses the traceability report's own read** (no new API); without the report permission the card
+  shows the batch alone.
+- **The d4 kitchen-issue scenario uses a KPROOF kitchen without its own store**: a kitchen with a store must be issued
+  from it (`KitchenIssue.WarehouseNotKitchenStore`), while the inventory issue form offers main warehouses only — the
+  existing rule, unchanged.
+- **Money is never suffixed twice**: `core/format.money()` already ends in «ج.م.»; the D2 Home finance rows and the
+  stat cards no longer append another.
+
+### Deferred to local
+
+- Nothing new.
+
+## D5 — design v2: Beneficiaries (profile) and Suppliers (side panel)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D5. Branch `design-v2` @ D4 `1d40530`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Beneficiaries `/beneficiaries` | Unchanged list and tabs (needs, distributions, …); a row now opens «ملف المستفيد»; `?open=<id>` (and the old `/beneficiaries/list?open=`) keeps opening the drawer |
+| Beneficiary `/beneficiaries/:id` | `features/beneficiaries/profile/`: breadcrumb, initials, name, status, case type · social status · number · registration date, then today's beneficiary drawer inline (`amsDrawerPage`) — البيانات (edit, activate), الاحتياجات (add, pause / resume / complete / cancel with a reason), ما صُرف له, and «الكفالات» (Finance's card, only with `Finance.Sponsorships.View`, fund-scoped). Guarded like the list (`Inventory.Beneficiaries.View`); only a GUID matches (`idMatcher`, shared with `/employees/:id`), so `/beneficiaries/needs` and the other old words still reach their tabs. A beneficiary the API refuses reads «غير موجود أو خارج نطاقك». The drawer gained «فتح كصفحة» |
+| Suppliers `/suppliers` | The side panel (the supplier drawer) keeps البيانات, أصناف الكتالوج, the preferred-supplier marks, «الكفالات» and the sponsor settings, and gains **«الاستلامات»** (with `Inventory.Receipts.View`): the supplier's latest receipts from `GET /api/inventory/receipts?supplierId=` (the list's own read, warehouse-scoped), each opening its InvDoc page, and «إذن استلام جديد» (with `Inventory.Receipts.Create`) → `/inventory/documents?tab=receipts&new=1&supplier=<id>` — the receipt form opens with the supplier preset, then `new` / `supplier` are dropped (`openOnNewParam` `extraKeys`). «حسب الصنف» stays the catalogue tab (its stacked guard unchanged) |
+
+### Proof — e2e/cloud/d5.mjs (37 steps, **0 failures**)
+
+1. InventoryManager: the beneficiaries row opens «ملف المستفيد» (name, «نشط», case type · status · date), tabs البيانات |
+   الاحتياجات | ما صُرف له inline; Arabic only.
+2. A need on the profile: created → paused → resumed → completed (Active 204→Paused 204→Active 204→Completed = the API);
+   a second need cancelled with its reason (204 → Cancelled).
+3. `/beneficiaries/list?open=` still opens the drawer; `/beneficiaries/needs` still lands on the needs tab.
+4. The sponsorship card: `SPN_000047` (the fixture beneficiary, fixture donor) shows in «الكفالات» for **Admin** — the
+   Accountant and the FinanceManager hold `Finance.Sponsorships.View` but not `Inventory.Beneficiaries.View`, so the page
+   is not theirs (logged, skipped); the InventoryManager (no Finance permission) has no «الكفالات» tab.
+5. Storekeeper: the vendor's panel «الاستلامات» lists `RCV_000206`, which opens its InvDoc page; «إذن استلام جديد» opens
+   the receipt form with «KPROOF-مورد …» preset; `RCV_000207` saved from there (201, supplier = the vendor).
+6. Axe 0 serious and sweep 390/768/1440 on the profile, the beneficiaries list, the supplier panel, the suppliers list;
+   screenshots `e2e/cloud/out/d5-*-1440.png` next to Beneficiaries / Beneficiary / Suppliers.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 527 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 568 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+`d4` failed once in this run («categories and units shown»): the proof read the tab panel's text right after
+`networkidle`, before the lazily loaded «التصنيفات والوحدات» screen had rendered (the text was empty, not wrong). The
+proof now waits for that content; re-run alone 50 / 0 (the row above). A step fails on any 403 or visible GUID, so
+0 failures = 0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 169 tests.
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **The sponsorship card is proven as Admin**, not the Accountant the plan row names: the card lives on the beneficiary
+  page, which (like the list it comes from) needs `Inventory.Beneficiaries.View`, and no seeded finance role holds it.
+  Granting it to the Accountant would change a role's permissions for a proof; the gate itself (`Finance.Sponsorships.View`)
+  is proven both ways (Admin sees it, the InventoryManager has no tab).
+- **Recent receipts in the panel use the receipts list read** with `supplierId` (no new API), so the Storekeeper sees
+  only the receipts of its warehouses — the list's own scope.
+- **«إذن استلام جديد» reuses the receipts list's form** through `?new=1&supplier=` (D4's pattern), not a second form.
+- **Detail pages match GUIDs only**, so every old `/<module>/<word>` URL keeps its redirect.
+
+### Deferred to local
+
+- Nothing new.
+
+## D6 — design v2: Kitchen (today, the order and plan pages, «جديد» menus)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D6 with D-4 (the meal-cost tab kept). Branch `design-v2` @ D5 `c21829a`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| KitToday `/kitchen` | «المطبخ اليوم» — header kitchen · long date and «خطة إنتاج جديدة» (with `Kitchen.Plans.Create`, → the plans tab's form through `?new=1`); the active-season banner; «ما يلزم الآن» (the kitchen's counts, each row only linking to a tab the role may open); «الوجبات الجاهزة الآن» with portion meters; «مسار الإنتاج» — three stages (`data-stage` waiting / ready / produced) from the orders the dashboard already reads, each card opening the order page. Every block with its permission; same reads as before (no new API) |
+| Order page `/kitchen/production/:id` | Generic `layout/detail/detail-page.ts` (`detail()` in `app.pages.ts`, GUID-only, guarded like the list tab): breadcrumb, «أمر إنتاج» + number, then the production drawer inline — «الأمر» and **«تكلفة الوجبة»** (D-4) tabs, status flow, «إنتاج» and every action unchanged |
+| KitPlan `/kitchen/plans/:id` | The same over the plan drawer, which gained **«تقدّم الخطة»** (`ui/stepper`, also in the drawer): اعتماد الخطة → تحويل إلى أوامر إنتاج → المواد والاستلام → الإنتاج → إغلاق الخطة, derived from the plan's status and its lines' live order statuses (no new read); then lines, «اعتماد» on a Draft, «إغلاق الخطة», «تقرير الخطة» past Draft (with `Kitchen.Reports.View`, → the unchanged `/kitchen/plans/:id/report` — not a GUID-only match, so it keeps its route) |
+| «جديد» menus | IA `actions` on «الإنتاج» (أمر إنتاج / خطة إنتاج) and «مواد المطبخ» (طلب مواد), each with its create permission; the three lists open their form on `?new=1` (`openOnNewParam` now also takes a signal-backed permission check) |
+| Drawers | The production and plan drawers gained «فتح كصفحة» |
+| Meals, materials, store, recipes, setup | Unchanged screens in their v2 hub pages (D1) — POs and the FU-1 draft links included |
+
+### Proof — e2e/cloud/d6.mjs (39 steps, **0 failures**)
+
+1. KitchenManager «المطبخ اليوم»: header = the fixture kitchen · today; the season banner names the active season;
+   every «ما يلزم الآن» row links into the kitchen pages; Arabic only; «خطة إنتاج جديدة» opens the plan form (`new`
+   dropped).
+2. `KPL_000085` on its page: the plan drawer inline, no scrim; Draft → «اعتماد», no report; «تقدّم الخطة» = step 1 current,
+   the rest to do. Released → `KPO_000142` in
+   «مسار الإنتاج» (awaiting materials); the page now offers «تقرير الخطة», which opens the plan report. Materials issued
+   and received → the order under «جاهز للإنتاج»; its card → the order page: «الأمر» | «تكلفة الوجبة» inline;
+   «إنتاج» → Produced (204 = the API); «تكلفة الوجبة» shows the cost. Back on the plan page «تقدّم الخطة» = every step
+   done — the API closes the plan with its last order (Closed), which the stepper follows.
+3. «جديد» on «الإنتاج» = order, plan; on «مواد المطبخ» = request; the Cook (no `Kitchen.Plans.Create`) has no
+   «خطة إنتاج جديدة».
+4. Axe 0 serious and sweep 390/768/1440 on KitToday, the plan page, the order page; screenshots
+   `e2e/cloud/out/d6-*-1440.png` next to KitToday / KitPlan / KitProduction.
+
+The rest of the plan row's chain runs on the v2 pages through the redirects (the table below): meal distribution and
+waste (`w1`, `w6`), the season close check (`w6`), purchase orders, receipt against a PO, close-short and the FU-1 draft
+links (`w5`, `w6`, `fu1`), the recipe availability check → production request (`w5`).
+
+The first run failed one check of the proof itself: it expected «تقرير الخطة» on the fixture's Draft plan, which the
+drawer (rightly, W6) shows only past Draft. The proof now expects «اعتماد» on the Draft and proves the report after
+release. A later run expected «إغلاق الخطة» to be the current step after production; the API had already closed the
+plan (its only order produced), so the check now follows the plan's own status from the API.
+
+### Fix found on the way — `?ids=` batches of 200 answered 414
+
+The first D6 suite run failed two `w0` R1 checks (`GET /api/suppliers/lookup?ids=` as the KitchenManager and the
+FinanceManager → **414**). The dev database now holds more than 200 KPROOF suppliers, so the lookup's 200 results fed
+back as 200 `ids=` make an ~8.2 KB query string, over Kestrel's default 8 KB request line; the API rejects it before the
+endpoint runs (probe: 150 GUIDs → 401 unauthenticated, 190 → 401, 200 → 414). The web batched `resolve*` at the API's cap
+of 200 (`reference-store.ts` `BATCH_CHUNK_SIZE`, `finance-names.store.ts` `CHUNK`), so any screen with 200 distinct ids
+of one kind would have shown unresolved names (R1). Both now batch **150** (~6.2 KB); `reference-store.spec.ts`
+expects 450 → 150/150/150 and pins a full batch under 8 KB (and 200 over it); `w0` sends ≤ 150 ids like the web;
+CLAUDE.md R1 says «chunked ≤ 150» and why. The API's 200-id validator is unchanged (DA adds reads only).
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 527 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 568 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+Run in three parts across two container restarts (bring-up retry 1 of 3 each time succeeded): d0–d6, w0–w4; then w2 alone;
+then w5–fu1 — all on this tree (after the `?ids=` fix). `w2` crashed once in the second part at its own
+`selectByPrefix` («no option … in []»): the helper read the beneficiary picker's options before its lookup had filled
+them. It now waits (10 s) for the wanted option; re-run 28 / 0. A step fails on any 403 or visible GUID, so 0 failures =
+0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 170 tests (`ia.spec.ts`: pages with actions; the request-line spec).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **One generic detail page** (`layout/detail/`) for the order, plan and (D7) sponsorship pages: route data names the
+  read, the number field, the drawer and its id input; the guard is the list tab's own `anyOf`.
+- **The pipeline is built from the orders KitToday already reads** (no board API); «تم الإنتاج» shows today's produced
+  orders only.
+- **«تقدّم الخطة» has five steps, not the artboard's seven**: the plan detail carries its orders' statuses, not the
+  material requests', so «صرف المواد» and «استلام المواد» are one step «المواد والاستلام»; meal distribution / waste is
+  per batch, not per plan, so it is not a plan step. No new read.
+- **The plan report keeps its own route** (`/kitchen/plans/:id/report`, the R1 page), reached from the plan page.
+
+### Deferred to local
+
+- The API accepts 200 `ids` per lookup but its host rejects the request line past 8 KB: either lower the validator to
+  150 or raise `Kestrel:Limits:MaxRequestLineSize` in the API — an API decision, left to the owner; the web no longer
+  depends on it.
+
+## D7 — design v2: Finance (overview, «تسجيل حركة», the sponsorship page)
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D7 with R3. Branch `design-v2` @ D6 `397918d`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| FinOverview `/finance` | «الحسابات»: two stat cards (cash in the safes, bank balances — the dashboard read, over the caller's funds), one card per fund, «تحتاج انتباهك» (pending approvals — linking to the approvals tab only with `Finance.Transactions.Approve` —, overdue installments, drafts awaiting an account, needs review; only the non-zero counts), the stale-account list, and the header menu «تسجيل حركة» (with `Finance.Transactions.Create`). Same read (`GET /api/finance/dashboard`); money suffixed once |
+| «تسجيل حركة» | IA `actions` on the transactions page — إيراد / مصروف / تحويل — each opening the register's own «… جديد» drawer through `?new=1&kind=<Kind>` (an action may now carry extra query, `IaAction.query`); `new` / `kind` are dropped after |
+| FinSponsorship `/finance/sponsorships/:id` | The generic detail page (D6) over the sponsorship drawer: header «كفالة» + number, then الكفالة, جدول الاستحقاقات, المدفوعات, sponsor settings and every action inline. Fund-scoped: a sponsorship outside the caller's funds is the API's 404 and reads **«غير موجود أو خارج صناديقك»** (R3; `DetailRouteData.missingText`). The list's rows open the page; `?open=` keeps the drawer; the drawer gained «فتح كصفحة» |
+| FinTx, FinSponsorships, FinAccounts | Unchanged screens in their v2 hub pages (D1): register + approvals, vendor-receipt drafts, the FU-1 totals, accounts + reconciliation (cash count / bank match) |
+
+### Proof — e2e/cloud/d7.mjs (39 steps, **0 failures**)
+
+1. FinanceManager, Accountant, KitchenAccountant — «الحسابات»: the cash / bank cards = the dashboard read for each
+   (the KitchenAccountant's = its kitchen fund only); every fund in scope has its card; «تحتاج انتباهك» = exactly the
+   non-zero counts; the approvals row links only with `Finance.Transactions.Approve`; «تسجيل حركة» iff
+   `Finance.Transactions.Create`; Arabic only.
+2. Accountant «تسجيل حركة › مصروف» → the register's «مصروف جديد» drawer, `new` / `kind` dropped.
+3. Accountant: the sponsorships row `SPN_000063` opens its page — the drawer inline with its schedule; `?open=` still
+   opens the drawer. KitchenAccountant (kitchen fund only) opening that General-fund sponsorship's page: the API's 404
+   → «غير موجود أو خارج صناديقك» (R3), no toast, no empty drawer.
+4. Axe 0 serious and sweep 390/768/1440 on the overview and the sponsorship page; screenshots
+   `e2e/cloud/out/d7-*-1440.png` next to FinOverview / FinSponsorship.
+
+The plan row's scenarios — W9 (SelfApproval), W10, W11 (PeriodReconciled, SnapshotChanged) — run unchanged on the v2 pages
+through the redirects (`w9`, `w10`, `w11` below).
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 527 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| d7 | 39 | 0 | 0 | 0 |
+| w0 | 244 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 568 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+Run in two parts (d0–d7, w0–w4; then d4, w1, w5–fu1). The dev database now holds 52 open kitchen requests, past the
+Inventory queue's first page (50, earliest «needed by» first), so a request created by a proof is no longer on page 1: `d4` (3d)
+and `w1` (G4) timed out looking for theirs. Both now pick their kitchen in the queue's own «المطبخ» filter first (as
+`w3` already did) — and `w1` waits for that filtered read before it starts counting request-list fetches (its G4 check
+is «no request-list fetch on the issue page»; the first retry counted the filter's own read, now excluded). Re-runs:
+d4 50 / 0, w1 39 / 0 (the rows above). A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 170 tests (`ia.spec.ts`: the pages with actions now include `ftx`).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **«تسجيل حركة» opens the register's existing drawers** (`?new=1&kind=`), not a new form: the kinds' rules
+  (accounts, funds, categories, attachments, SelfApproval downstream) stay today's.
+- **The overview's approvals row is a link only with `Finance.Transactions.Approve`**; otherwise it is a count (no path to
+  a screen the role cannot act on).
+- **The sponsorship page's 404 text is R3's**, set per route (`missingText`), so the generic detail page keeps
+  «غير موجود أو خارج نطاقك» for the non-fund pages.
+
+### Deferred to local
+
+- Nothing new.
+
+## D8 — design v2 + DA: global search, «آخر النشاط», the documents union list
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D8, over association_api `design-reads` (DA, draft PR lotfi029/association_api#15 —
+the :5280 API runs that branch for this session). Branch `design-v2` @ D7 `bc59125`.
+
+### Coverage
+
+| Item | Result |
+|---|---|
+| Global search | `layout/search/search-dialog.ts` in the topbar (the field, or Ctrl K / ⌘K): from 2 characters, 250 ms debounce, `GET /api/search` (DA-2) — every group already filtered by the caller's permissions and scope on the server; groups in the API's order (employees, beneficiaries, suppliers, products, documents, sponsorships, …), ≤ 5 each; ↑ / ↓ / Enter / Escape, `combobox` + `listbox` ARIA. A hit opens the record's v2 page when it has one (employee, beneficiary, InvDoc, production order / plan, sponsorship), else its list's drawer (`?open=` — supplier, product, financial document). Nothing is searched on the client; `data/reference/discovery-api.service.ts` (the topbar may only reach `data/reference`) |
+| Home «آخر النشاط» | `features/home/activity/home-activity.ts`: `GET /api/activity?take=8` (DA-3) — leave requests, stock ledger events, production-order and financial-document status changes, each only with its permission and scope; actor names from the API; each row links to the record (`?open=`). Its own component (Home's stylesheet stays in its 4 kB budget) |
+| InvDocs «الكل» | `features/inventory/documents/documents-list.*`: the first InvDocs tab (visible with any of the six document `.View` permissions or `Kitchen.Store.View`) — `GET /api/inventory/documents` (DA-1) paged on the server (20 / 50 / 100 a page), filters: number search, type (only the kinds the API returned for the caller), status, from / to, «المسودات فقط», «مسح التصفية»; the header warehouse scope is passed; a row opens its InvDoc page |
+| Per-type tabs | Kept after «الكل» (receipts … returns): they hold each kind's create form («مستند جديد» / `?new=1`), the old `?tab=` / `?open=` links and every old proof |
+
+### Proof — e2e/cloud/d8.mjs (52 steps, **0 failures**)
+
+1. Search — HR: Ctrl K opens the dialog; `EMP_0006` → «الموظفون» (= the API), no documents / products / sponsorships group;
+   ↓ Enter → `/employees/:id` renders; one character → «اكتب حرفين على الأقل» (nothing called); Escape closes. The
+   Storekeeper: `RCV_000551` → «المستندات» (kind receipt), no employees group; the hit → its InvDoc page. The
+   InventoryManager: the fixture beneficiary → «المستفيدون» → «ملف المستفيد».
+2. Activity — HR's rows = the API (8), every link `/leaves`; the Storekeeper's = the API, every link inventory; the
+   FinanceManager's every link finance; the Cook's kitchen only.
+3. The union list — Admin: «الكل» first and selected; 339 documents (> 200); page size 100, two «الصفحة التالية» →
+   «عرض 201–300 من 339» with rows = the API's page 3; «المسودات فقط» = the API (108, all Draft); a row → its InvDoc page;
+   `?tab=receipts` still opens the receipts list. The Storekeeper: its list = the API (15; kinds receipt, distribution,
+   transfer, return, kitchen issue), the type filter offers exactly those.
+4. Axe 0 serious on the open search dialog; axe and sweep 390/768/1440 on Home with «آخر النشاط» and «كل المستندات»; screenshots
+   `e2e/cloud/out/d8-*-1440.png` next to Main (activity) / InvDocs; the search dialog next to the topbar artboard.
+
+### Fix found on the way — a product / meal id on screen before its list loaded
+
+The first `d8` run failed one step: the Storekeeper reaching a receipt's InvDoc page straight from search saw the line's
+product **id** for a moment — `productName()` fell back to the id while `ReferenceStore.products()` was still loading
+(pages opened from a list had it loaded already). The same `?? productId` / `?? mealId` / `?? row.productId` fallback sat
+in 20 places (the inventory document drawers, the kitchen drawers, KitToday, the stock / batches / transactions /
+kitchen-stock lists, the kitchen requests queue); each now reads «—» until the name arrives (the codebase's own
+placeholder, R1). Re-run 52 / 0.
+
+### Old proofs re-run through the redirects
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 532 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| d7 | 39 | 0 | 0 | 0 |
+| d8 | 52 | 0 | 0 | 0 |
+| w0 | 249 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 584 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+
+Run in two parts (d0–d8, w0–w2; then w3–fu1) against the `design-reads` API, with no failure. `d1`, `w0` and `w12` gained
+steps (the search trigger, «آخر النشاط» and «الكل» are new visible UI); `d2` now asserts «آخر النشاط» on Home for every
+role. A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 170 tests (`ia.spec.ts`: the `all` tab).
+- `ng build --configuration production` offline: clean (Home's stylesheet within its budget); `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Decisions taken
+
+- **The per-type document tabs stay** beside «الكل» (the plan said remove them): they carry each kind's create form, the
+  `?tab=` / `?open=` deep links and the old proofs; «الكل» is the list the artboard shows and the tab the hub opens first.
+- **The union list follows the header warehouse scope and the API's `kind=Main` default** — the per-type lists' own
+  default — so a kitchen-store document stays on the kitchen-store page.
+- **A search hit without a v2 page opens its list's drawer** (supplier, product, financial document), the record's
+  existing screen.
+- **The activity panel always renders for a signed-in role** (empty text when the API returns nothing): the API decides
+  what a role may see; the web shows no module guess.
+
+### Deferred to local
+
+- Nothing new.
+
+## D9 — design v2 close-out: removals, the full sweep, docs
+
+Plan: `docs/DESIGN-V2-PLAN.md` §2 D9, owner note N6. Branch `design-v2` @ D8 `847cf8c`.
+
+### Removed (N6: nothing imports them; every old proof passes without them)
+
+| Removed | Replaced by |
+|---|---|
+| `layout/nav.config.ts` | `core/nav/ia.ts` (D1) |
+| `ui/sidebar/sidebar.ts`, `.html`, `.scss` | `layout/shell/app-sidebar.ts` (D1) |
+| `ui/header/header.ts`, `.scss` | `layout/shell/app-topbar.ts` (D1; the D8 search in it) |
+| `features/{beneficiaries,departments,employees,finance,inventory,kitchen,leaves,lookups,permissions,roles,settings,suppliers}/*.routes.ts` (12) | `app.pages.ts` (`hubRoutes()` / `detailRoutes()`, D1–D7) + `core/router/legacy-routes.ts` (every old URL, D1). `auth.routes.ts` and `design-system.routes.ts` stay (still loaded) |
+
+Found unimported but **left**: they were already unused on `origin/master`, so not design v2's to remove (and not
+components the plan replaced) — `core/permissions/has-permission.directive.ts`, `ui/route-shell-page/route-shell-page.ts`,
+`data/finance/finance-dashboard-api.service.ts`, `data/inventory/dashboard-api.service.ts`,
+`data/inventory/transactions-api.service.ts`, `data/kitchen/kitchen-staff-api.service.ts`,
+`data/kitchen/kitchen-stock-api.service.ts`. `core/router/legacy-routes.fixture.ts` is test data (the spec and `d1`).
+
+### The full sweep — e2e/cloud/d9.mjs (every nav page × tab × role)
+
+For each of the nine roles, the pages its rendered sidebar shows and every tab of each: the step (403 on the screen's
+calls, visible GUIDs), Arabic only (w12's allowances), axe (serious + critical, WCAG 2.0/2.1 A + AA) and the responsive
+sweep (390 / 768 / 1440, no horizontal scroll; screenshots `e2e/cloud/out/d9-<role>-<page>[-<tab>]-<width>.png`).
+
+| Role | Lands on | Pages | Page × tab | Axe serious | Overflow (×3 widths) | Latin | 403 | GUIDs | Steps / failures |
+|---|---|---|---|---|---|---|---|---|---|
+| Admin | `/home` | 25 | 66 | 0 | 0 | 0 | 0 | 0 | 396 / 0 |
+| HR | `/home` | 4 | 6 | 0 | 0 | 0 | 0 | 0 | 36 / 0 |
+| InventoryManager | `/home` | 13 | 28 | 0 | 0 | 0 | 0 | 0 | 168 / 0 |
+| Storekeeper | `/home` | 10 | 23 | 0 | 0 | 0 | 0 | 0 | 138 / 0 |
+| KitchenManager | `/home` | 10 | 22 | 0 | 0 | 0 | 0 | 0 | 132 / 0 |
+| Cook | `/home` | 10 | 22 | 0 | 0 | 0 | 0 | 0 | 132 / 0 |
+| Accountant | `/home` | 7 | 9 | 0 | 0 | 0 | 0 | 0 | 54 / 0 |
+| KitchenAccountant | `/home` | 7 | 10 | 0 | 0 | 0 | 0 | 0 | 60 / 0 |
+| FinanceManager | `/home` | 7 | 10 | 0 | 0 | 0 | 0 | 0 | 60 / 0 |
+| **total** | | **93** | **196** | **0** | **0** | **0** | **0** | **0** | **1176 / 0** |
+
+Every role lands on `/home` (`w12`, N2). The first sweep found **6 serious axe issues as Admin** on four tabs the
+D-proofs had not opened: «الإعدادات › المخزون» and «… › الحسابات» (settings fields with no accessible name: `label`,
+`select-name`) and «التقارير › الحسابات», «الإعدادات › الصناديق» (a horizontally scrolling table region the keyboard
+could not reach: `scrollable-region-focusable`). Fixed: each settings field takes its row's label as `aria-label`; every
+scrolling table wrapper (`ui/table`'s and the 36 `.table-wrap` regions) is a named, focusable region
+(`tabindex="0" role="region"`, the global focus ring). The sweep above is the re-run on the final code, all nine roles.
+
+### Old proofs (final run)
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 532 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| d7 | 39 | 0 | 0 | 0 |
+| d8 | 52 | 0 | 0 | 0 |
+| w0 | 249 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 584 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+| d9 (9 roles) | 1176 | 0 | 0 | 0 |
+
+Final run on this commit's code, in two parts (d0–d8, w0–w2; then d1, d6, w0 again after the sidebar fix below, and
+w3–fu1), against the `design-reads` API. A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+**Sidebar fix found on the screenshots:** the plan page (`/kitchen/plans/:id`) and the R2 season report
+(`/kitchen/seasons/:id/report`) lit «اليوم» (KitToday's `/kitchen` prefix). `IaPage.ownsPaths` lets a page own other
+prefixes — `/kitchen/plans` → «الإنتاج», `/kitchen/seasons` → «المطابخ والطاقم والمواسم» (`ia.spec.ts`); the header
+scope is unchanged (kitchen on both). `d1`, `d6` and `w0` re-ran after it (rows above); the sweep's pages are hub pages,
+which this does not touch.
+
+### Screenshots next to the artboards (1440, `e2e/cloud/out/`, git-ignored)
+
+| Artboard (`design/v2/`) | Screenshot(s) at 1440 |
+|---|---|
+| Main | `d2-home`, `d8-home-activity-hr`, `d9-Admin-home` |
+| Sidebar | `d1-home` (the shell), every `d9-*` |
+| Topbar | `d8-search-hr` (search open), every `d9-*` |
+| DesignSystem | `d0-design-system` |
+| HrEmployees | `d3-employees-list`, `d9-Admin-emps-list` |
+| HrEmployee | `d3-employee-profile` |
+| HrLeave | `d3-leaves`, `d9-Admin-leave` |
+| HrOrg | `d3-departments`, `d9-Admin-org` |
+| HrRoles | `d3-roles`, `d9-Admin-roles-info` |
+| InvOverview | `d4-inventory-overview`, `d9-Admin-invov` |
+| InvDocs | `d8-documents-all`, `d9-Admin-invdocs-all` |
+| InvDoc | `d4-inventory-document` |
+| InvDocNew | `d9-invdocnew` (the receipt form opened by `/inventory/documents/new?type=receipt`) |
+| InvKitchenReqs | `d9-Admin-kreqs-requests` |
+| InvStock | `d9-Admin-stock-stock`, `d4-batch-trace` |
+| InvProducts | `d4-products`, `d9-Admin-products-products` |
+| Beneficiaries | `d5-beneficiaries`, `d9-Admin-bens-list` |
+| Beneficiary | `d5-beneficiary-profile` |
+| Suppliers | `d5-suppliers`, `d5-supplier-panel` |
+| KitToday | `d6-kitchen-today`, `d9-Admin-ktoday-today` |
+| KitProduction | `d9-Admin-kprod-orders`, `d6-order-page` |
+| KitPlan | `d6-plan-page` |
+| KitMeals | `d9-Admin-kmeals-batches` |
+| KitMaterials | `d9-Admin-kmat-requests` |
+| KitStore | `d9-Admin-kstore-store` |
+| KitRecipes | `d9-Admin-krecipes` |
+| KitSetup | `d9-Admin-ksetup-kitchens` |
+| FinOverview | `d7-finance-overview`, `d9-Admin-fov` |
+| FinTx | `d9-Admin-ftx-register`, `d9-Admin-ftx-approvals` |
+| FinSponsorships | `d9-Admin-fspn` |
+| FinSponsorship | `d7-sponsorship-page` |
+| FinAccounts | `d9-Admin-facc-accounts`, `d9-Admin-facc-reconciliations` |
+| Reports | `d2-reports`, `d9-Admin-reports-inventory` |
+| Settings | `d2-settings`, `d9-Admin-settings-inventory` |
+
+34 artboards, each with at least one 1440 screenshot of the built page (`e2e/cloud/out/<name>-1440.png`); the
+`d9-<role>-…` set holds every page × tab × role at 390 / 768 / 1440.
+
+
+### Docs
+
+- README: «Modules and navigation (design v2)» — the 25-item IA by group (from `ia.ts`), routing (hub pages, `?tab=`,
+  `?open=`, `?new=1`, the GUID detail pages, the redirects of the 68 old routes), search / activity / union list (DA);
+  the testing hooks (`data-mod-id`, `data-nav-id`, `data-tab-id`) and the d-proofs.
+- CLAUDE.md: «Design v2» rules — the one IA table, tokens only / self-hosted fonts / light only, pages reuse drawers
+  (`amsDrawerPage`, `?new=1`), a name never falls back to its id; R1 «chunked ≤ 150» (D6).
+
+### Gates
+
+- `ng lint` clean; `ng test` 11 files / 170 tests.
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0.
+- `scripts/hex-gate.sh` 0; secret gate 0.
+
+### Honest status
+
+- **Done:** D0–D9 as planned, every session committed and pushed on `design-v2`; DA on association_api
+  `design-reads` (draft PR lotfi029/association_api#15). No feature lost: the 68 old routes ± `?open=` redirect to
+  pages that render (127 URLs, `d1`); every old proof (w0–w12, fu1) passes unchanged in intent on the new pages.
+- **The web now depends on DA's three reads** (search, activity, the union list): merge association_api#15 before or with
+  this branch, or those three surfaces read nothing (the search shows «لا نتائج», «آخر النشاط» its empty text, «الكل» no
+  rows) — every other screen works on the API's `master`.
+- **Kept, not removed (plan deviations, each recorded in its session):** the per-type document tabs beside «الكل» (D8);
+  the KitPlan stepper has five steps, not the artboard's seven (D6); the sponsorship card on the beneficiary page is
+  proven as Admin (no seeded finance role holds `Inventory.Beneficiaries.View`, D5).
+- **Proof-only adjustments made on the way** (the dev database grew past one page): `d4`/`w1` filter the kitchen queue,
+  `w0` sends ≤ 150 ids, `w2` waits for its picker; no assertion was weakened.
+
+### Decisions taken
+
+- **Only design v2's own leftovers were removed** (N6): files unused since before this plan stay and are listed, for the
+  owner to decide.
+- **The sweep walks the rendered sidebar** (as `w12`), so a page a role cannot see is never visited — the IA's own
+  gating is what `d1` / `w0` prove.
+
+### Deferred to local
+
+- The API accepts 200 `?ids=` per lookup but its host rejects a request line past 8 KB (D6): lower the validator to 150 or
+  raise `Kestrel:Limits:MaxRequestLineSize` — an API decision for the owner; the web batches 150.
+- Nothing else; the local Windows run of the d-proofs is the same scripts (`e2e/cloud/d<n>.mjs`) against a local API.
+
 ## RV-WEB — the web follow-ups of the API review fixes (RV1-RV6)
 
 Plan: the «Deferred» web items of `accosiation_api` PROGRESS `## RV1` … `## RV6` (draft PR lotfi029/association_api#16).
@@ -4332,3 +5363,56 @@ No 403, no 5xx, no visible GUID; Latin check clean on every touched page and dra
   accessible name) — found while writing the proof; not changed here.
 - `KitchenPlanIndex` keeps the newest 60 plans of the header kitchen; with «كل المطابخ» and many plans an order's plan may
   not resolve (the drawer then shows «من خطة إنتاج»).
+
+## Merge of `master` (RV-WEB) into design-v2 (2026-10-03)
+
+lotfi029/association_web#5 (RV-WEB, the web follow-ups of the API review fixes RV1–RV6) landed on `master` after D9, so
+#4 showed a merge conflict. `origin/master` (`abde284`) is merged into `design-v2` (a merge commit; no rebase). The API
+side moved the same way: `design-reads` merged association_api `master` (#16, RV0–RV6) — kproof **240 / 240** there,
+`da1` included (association_api PROGRESS «DA — merge of master»).
+
+### Conflicts and how they were resolved
+
+- **PROGRESS.md** (the only textual conflict): both sides appended sections — D0–D9 kept, then `## RV-WEB`, in date order.
+- **12 files changed on both sides merged cleanly** and were checked one by one:
+  - the five lists RV moved to `ams-paged-table` / `util/server-paging.ts` (Inventory adjustments, distributions,
+    transfers; Kitchen plans, requests) keep design v2's `openOnNewParam` (`?new=1`, «مستند جديد» / «جديد»);
+  - the six drawers keep both RV's «إلغاء المسودة», plan notes and corrected dialog labels and design v2's «فتح كصفحة»
+    (`pageLink`) and «—» name fallbacks.
+- **RV's new code checked against the design-v2 rules:** no hex (gate 0), no name falling back to an id, every
+  `.table-wrap` a focusable region; RV's lists render inside the v2 hub tabs unchanged (same components).
+
+### Proofs
+
+Against the merged API (`design-reads` + association_api `master`) on :5280, before the push — the proofs that cover
+the files both sides changed:
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| rv (RV-WEB's own) | 50 | 0 | 0 | 0 |
+| d4 | 50 | 0 | 0 | 0 |
+| d6 | 39 | 0 | 0 | 0 |
+| d8 | 52 | 0 | 0 | 0 |
+| w1 | 39 | 0 | 0 | 0 |
+| w2 | 28 | 0 | 0 | 0 |
+| w3 | 42 | 0 | 0 | 0 |
+| w5 | 59 | 0 | 0 | 0 |
+| w6 | 53 | 0 | 0 | 0 |
+
+Proof-only adjustments on the way (no app change):
+- **`rv.mjs`** (written against `master`'s UI): the pager's «الصفحة التالية» is now `button[aria-label=…]` — design v2's
+  `ams-button` (D0) carries the label onto the inner `<button>` as well (the gap RV-WEB itself recorded: «icon-only
+  buttons have no accessible name on the inner `<button>`»), so the bare `[aria-label]` matched two elements; and
+  «فتح المواسم» → `/kitchen/seasons` now lands on its v2 tab `/kitchen/setup?tab=seasons` (the D1 redirect), which the
+  proof's wait accepts. First cloud run of `rv.mjs` (it documents a CLOUD mode with `kproof.admin@local`).
+- **`d8.mjs`**: HR's «آخر النشاط» now quotes employees the API repo's RV kproof created — `rvlib.mjs` names them
+  «KPROOF-RV <label> <tag>» with English labels («race», «owner manager»…) in the Arabic name fields. Stored names are
+  allowed Latin (CLAUDE.md), so the Arabic-only check exempts the names the API itself returns in the activity rows (the
+  employee after «—» and the actor); everything else on the panel stays checked.
+
+The rest of the suite (d0–d3, d5, d7, d9 × 9 roles, w0, w4, w7–w12, fu1) runs after the push; its results follow.
+
+### Gates
+
+- `ng lint` clean; `ng test` 12 files / **174** tests (170 + RV's `server-paging.spec.ts`).
+- `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0. Hex gate 0; secret gate 0.

@@ -1,4 +1,4 @@
-<ams-drawer [open]="issueId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" (closed)="onClose()">
+<ams-drawer [open]="issueId() !== null" [title]="detail.value()?.number ?? ''" [tabs]="[]" [pageLink]="issueId() ? '/inventory/documents/kitchen-issue/' + issueId() : null" (closed)="onClose()">
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {

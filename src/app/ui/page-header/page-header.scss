@@ -1,0 +1,69 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-page-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s4);
+  flex-wrap: wrap;
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    align-self: flex-start;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    color: var(--text-2);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent);
+    }
+  }
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    flex-wrap: wrap;
+  }
+
+  h1 {
+    font-size: var(--fs-page);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    color: var(--text);
+
+    @include bp.bp-phone {
+      font-size: 22px;
+    }
+  }
+
+  p {
+    margin: 0;
+    font-size: var(--fs-desc);
+    color: var(--text-2);
+    max-width: 72ch;
+  }
+
+  &__actions {
+    display: flex;
+    gap: var(--s2);
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: var(--s1);
+
+    &:empty {
+      display: none;
+    }
+  }
+}

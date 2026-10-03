@@ -1,3 +1,4 @@
+import { openOnNewParam } from '@core/router/new-param';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
@@ -86,6 +87,14 @@ export class TransactionsPage {
   protected readonly pageSize = signal(50);
 
   constructor() {
+    // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
+    const kind = inject(ActivatedRoute).snapshot.queryParamMap.get('kind');
+    openOnNewParam(
+      () => this.canCreate(),
+      () => true,
+      () => this.openNew(kind === 'Expense' || kind === 'Transfer' ? kind : 'Income'),
+      ['kind'],
+    );
     this.fundScope.ensureLoaded();
     const q = inject(ActivatedRoute).snapshot.queryParamMap;
     const pick = (key: string, allowed?: readonly string[]) => {

@@ -80,7 +80,7 @@
       [pageSize]="pageSize()"
       [totalCount]="totalCount()"
       (pageChanged)="onPage($event)"
-      (rowClicked)="drawer.open($event.id)"
+      (rowClicked)="openPage($event.id)"
     >
       <ng-template amsCellTemplate="overdue" let-row>
         @if (row.totals.overdue > 0) {

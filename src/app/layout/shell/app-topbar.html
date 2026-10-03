@@ -1,0 +1,103 @@
+<header class="tb">
+  <button type="button" class="tb__menu" aria-label="القائمة" (click)="menuToggled.emit()">
+    <ams-icon name="menu" [size]="20" />
+  </button>
+
+  <!-- D8 (DA-2): the global search — Ctrl K / ⌘K. -->
+  <app-search-dialog class="tb__search" />
+
+  <span class="tb__date" data-testid="topbar-date"><ams-icon name="calendar" [size]="14" />{{ date() }}</span>
+
+  @switch (scope()) {
+    @case ('warehouse') {
+      @if (scopeStore.warehouseScopeError()) {
+        <button type="button" class="tb__retry" (click)="scopeStore.ensureWarehouseScopeLoaded()">تعذّر تحميل النطاق — إعادة المحاولة</button>
+      } @else {
+        <label class="tb__scope" for="app-shell-warehouse-scope">
+          المخزن
+          <select id="app-shell-warehouse-scope" (change)="onWarehouse($event)">
+            @if (scopeStore.warehouseScope().hasAll) {
+              <option value="all" [selected]="scopeStore.selectedWarehouseId() === null">كل المخازن</option>
+            }
+            @for (warehouse of scopeStore.warehouseScope().warehouses; track warehouse.id) {
+              <option [value]="warehouse.id" [selected]="warehouse.id === scopeStore.selectedWarehouseId()">{{ warehouse.nameAr }}</option>
+            }
+          </select>
+        </label>
+      }
+      <span class="tb__divider" aria-hidden="true"></span>
+    }
+    @case ('kitchen') {
+      @if (scopeStore.kitchenScopeError()) {
+        <button type="button" class="tb__retry" (click)="scopeStore.ensureKitchenScopeLoaded()">تعذّر تحميل النطاق — إعادة المحاولة</button>
+      } @else {
+        <label class="tb__scope" for="app-shell-kitchen-scope">
+          المطبخ
+          <select id="app-shell-kitchen-scope" (change)="onKitchen($event)">
+            @if (scopeStore.kitchenScope().hasAll) {
+              <option value="all" [selected]="scopeStore.selectedKitchenId() === null">كل المطابخ</option>
+            }
+            @for (kitchen of scopeStore.kitchenScope().kitchens; track kitchen.id) {
+              <option [value]="kitchen.id" [selected]="kitchen.id === scopeStore.selectedKitchenId()">{{ kitchen.nameAr }}</option>
+            }
+          </select>
+        </label>
+        @if (activeSeasons.selected(); as season) {
+          <span class="tb__season" data-testid="active-season">الموسم: {{ season.nameAr }}</span>
+        } @else if (activeSeasons.selected() === null) {
+          <span class="tb__season tb__season--none" data-testid="active-season">لا يوجد موسم نشط</span>
+        }
+      }
+      <span class="tb__divider" aria-hidden="true"></span>
+    }
+    @case ('fund') {
+      @if (fundScope.canRead()) {
+        @if (fundScope.error()) {
+          <button type="button" class="tb__retry" (click)="fundScope.reload()">تعذّر تحميل النطاق — إعادة المحاولة</button>
+        } @else {
+          <label class="tb__scope" for="app-shell-fund-scope">
+            الصندوق
+            <select id="app-shell-fund-scope" (change)="onFund($event)">
+              @if (fundScope.hasAll()) {
+                <option value="all" [selected]="fundScope.selectedFundId() === null">كل الصناديق</option>
+              }
+              @for (fund of fundScope.funds(); track fund.id) {
+                <option [value]="fund.id" [selected]="fund.id === fundScope.selectedFundId()">{{ fund.nameAr }}</option>
+              }
+            </select>
+          </label>
+        }
+        <span class="tb__divider" aria-hidden="true"></span>
+      }
+    }
+  }
+
+  <div class="tb__bellwrap">
+    <button
+      type="button"
+      class="tb__icon"
+      data-testid="bell"
+      [attr.aria-label]="bellLabel()"
+      aria-haspopup="true"
+      [attr.aria-expanded]="bellOpen()"
+      (click)="bellOpen.set(!bellOpen())"
+    >
+      <ams-icon name="bell" [size]="18" />
+      @if (bellTotal()) {
+        <span class="tb__dot" aria-hidden="true"></span>
+      }
+    </button>
+    <!-- The list stays in the DOM while closed (hidden), so a count is readable without opening it. -->
+    <div class="tb__pop" role="dialog" aria-label="التنبيهات" [hidden]="!bellOpen()">
+      <b class="tb__pop-title">بحاجة إلى إجراء</b>
+      @for (item of bell(); track item.key) {
+        <a class="tb__pop-item" [routerLink]="item.path" [queryParams]="item.query" [attr.data-bell-key]="item.key" (click)="bellOpen.set(false)">
+          <span>{{ item.label }}</span>
+          <span class="tb__pop-count num">{{ item.count }}</span>
+        </a>
+      } @empty {
+        <span class="tb__pop-empty">لا شيء بحاجة إلى إجراء الآن.</span>
+      }
+    </div>
+  </div>
+</header>

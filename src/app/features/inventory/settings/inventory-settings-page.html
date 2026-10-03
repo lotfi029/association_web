@@ -21,7 +21,7 @@
           </div>
           <div class="row__value">
             @if (editorKindFor(item.key) === 'number') {
-              <ams-field kind="number" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) + '')" />
+              <ams-field [aria-label]="textFor(item.key).label" kind="number" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) + '')" />
             } @else if (editorKindFor(item.key) === 'managed-from') {
               <fieldset class="radios" [disabled]="!permissions.has(SettingsPermissions.Update)">
                 <legend class="sr-only">{{ textFor(item.key).label }}</legend>
@@ -33,7 +33,7 @@
                 }
               </fieldset>
             } @else {
-              <ams-field kind="select" [options]="optionsFor(item.key)" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+              <ams-field [aria-label]="textFor(item.key).label" kind="select" [options]="optionsFor(item.key)" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
             }
           </div>
           <div class="row__actions">

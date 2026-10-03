@@ -1,0 +1,46 @@
+<div class="pagehead">
+  <div>
+    <h1>كل المستندات</h1>
+    <p>المسودة لا تؤثر على الرصيد · التأكيد يضيف الكميات أو يخصمها.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  <div class="doc-filters" data-testid="docs-filters">
+    <ams-field placeholder="بحث برقم المستند…" aria-label="بحث برقم المستند" [value]="search()" (valueChange)="set(search, $event)" />
+    <ams-field label="النوع" kind="select" [options]="typeOptions()" [value]="type()" (valueChange)="set(type, $event)" />
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="set(status, $event)" />
+    <ams-field label="من" kind="date" [value]="from()" (valueChange)="set(from, $event)" />
+    <ams-field label="إلى" kind="date" [value]="to()" (valueChange)="set(to, $event)" />
+    <button type="button" class="chip" data-testid="drafts-only" [attr.aria-pressed]="draftsOnly()" (click)="toggleDrafts()">المسودات فقط</button>
+    <button type="button" class="chip chip--ghost" (click)="clear()">مسح التصفية</button>
+  </div>
+
+  @if (result.isLoading() && !result.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا توجد مستندات مطابقة. جرّب بحثًا آخر أو غيّر الحالة أو النوع." />
+  } @else {
+    <ams-paged-table
+      [columns]="columns"
+      [rows]="rows()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="onPage($event)"
+      (rowClicked)="open($event)"
+    >
+      <ng-template amsCellTemplate="number" let-row>
+        <b class="num" dir="ltr" [attr.data-doc]="row.number">{{ row.number }}</b>
+      </ng-template>
+      <ng-template amsCellTemplate="type" let-row>
+        <ams-pill variant="neutral">{{ cellText(row, 'type') }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-paged-table>
+  }
+</ams-card>

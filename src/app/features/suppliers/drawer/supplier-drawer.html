@@ -127,6 +127,34 @@
           <app-supplier-sponsorships [supplierId]="d.id" />
         }
       }
+
+      <!-- D5 (plan §2 D5 «recent receipts»): the supplier's latest receipts in the caller's warehouses, and a new one. -->
+      @case ('rcv') {
+        <div class="tab-receipts" data-testid="supplier-receipts">
+          @if (canCreateReceipt()) {
+            <a class="linkbtn" routerLink="/inventory/documents" [queryParams]="{ tab: 'receipts', new: '1', supplier: d.id }" data-testid="supplier-new-receipt">
+              + إذن استلام جديد من {{ d.nameAr }}
+            </a>
+          }
+          @if (receipts.isLoading()) {
+            <div class="drawer-loading">جارٍ التحميل…</div>
+          } @else if (recentReceipts().length === 0) {
+            <p class="muted">لا استلامات من هذا المورد في مخازنك.</p>
+          } @else {
+            <ul class="rcv-list">
+              @for (r of recentReceipts(); track r.id) {
+                <li>
+                  <a [routerLink]="'/inventory/documents/receipt/' + r.id" [attr.data-receipt]="r.receiptNumber">
+                    <b class="num" dir="ltr">{{ r.receiptNumber }}</b>
+                    <span>{{ referenceStore.warehouses().get(r.warehouseId)?.nameAr ?? '—' }} · <span class="num">{{ r.receiptDate }}</span></span>
+                    <ams-pill [variant]="statusPill(r.status).variant">{{ statusPill(r.status).label }}</ams-pill>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
     }
   }
 </ams-drawer>

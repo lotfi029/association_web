@@ -57,7 +57,7 @@
         @if (sponsors.isLoading() && !sponsors.hasValue()) {
           <div class="drawer-loading">جارٍ التحميل…</div>
         } @else {
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
             <table class="lines">
               <thead>
                 <tr>
@@ -113,7 +113,7 @@
         } @else if (check.value(); as c) {
           @if (c.blockers.length > 0) {
             <p class="note note--warn">{{ c.blockers.length }} عنصر يمنع الإغلاق — عالجها ثم أعد الفحص.</p>
-            <div class="table-wrap">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
               <table class="lines">
                 <thead>
                   <tr>

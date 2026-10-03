@@ -11,7 +11,8 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
+import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsIcon } from '@ui/icon/icon';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
@@ -40,7 +41,7 @@ const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '' };
  */
 @Component({
   selector: 'app-departments-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsField, AmsIcon, AmsPill],
   templateUrl: './departments-page.html',
   styleUrl: './departments-page.scss',
 })

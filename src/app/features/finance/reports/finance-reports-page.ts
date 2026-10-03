@@ -153,7 +153,8 @@ export class FinanceReportsPage {
   // ─── navigation ───────────────────────────────────────────────────────────────────────────────────────────────────
   protected selectReport(key: string): void {
     this.exportError.set(null);
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { r: key }, replaceUrl: true });
+    // D1: keep the Reports hub's module (`m`) while switching report.
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { m: this.query().get('m'), r: key }, replaceUrl: true });
   }
 
   protected setFilter(param: string, value: string | null): void {

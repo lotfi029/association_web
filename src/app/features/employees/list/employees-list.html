@@ -1,20 +1,24 @@
 <div class="pagehead">
-  <h1>الموظفون</h1>
-  <p>{{ totalCount() }} موظف — {{ departments.value()?.length ?? 0 }} قسم</p>
+  <div>
+    <h1>الموظفون</h1>
+    <p>
+      <span class="num">{{ totalCount() }}</span> موظفًا في <span class="num">{{ departments.value()?.length ?? 0 }}</span> أقسام. افتح أي
+      موظف لرؤية ملفه وإجازاته وصلاحية دخوله.
+    </p>
+  </div>
   @if (permissions.has(HrPermissions.Employees.Create)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'موظف جديد' }}
-      </ams-button>
+      <ams-button variant="primary" (click)="showCreateForm.set(true)">موظف جديد</ams-button>
     </div>
   }
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="موظف جديد">
+<!-- D3 (artboard HrEmployees): the create form in a drawer «إضافة موظف». -->
+<ams-drawer [open]="showCreateForm()" title="إضافة موظف" (closed)="showCreateForm.set(false)">
+  @if (showCreateForm()) {
     <app-employee-create-form (created)="onEmployeeCreated()" (cancelled)="showCreateForm.set(false)" />
-  </ams-card>
-}
+  }
+</ams-drawer>
 
 <ams-card [flush]="true">
   @if (employees.isLoading() || departments.isLoading()) {
@@ -33,25 +37,40 @@
     >
       <div amsTableToolbar class="employees-filters">
         <ams-field placeholder="بحث بالاسم أو الرقم الوظيفي…" [value]="searchText()" (valueChange)="onSearchChange($event)" />
-        <select class="filter-select" [value]="departmentFilter()" (change)="onDepartmentChange($any($event.target).value)">
+        <select class="filter-select" [value]="departmentFilter()" (change)="onDepartmentChange($any($event.target).value)" aria-label="كل الأقسام">
           <option value="">كل الأقسام</option>
           @for (dept of departments.value() ?? []; track dept.id) {
             <option [value]="dept.id">{{ dept.nameAr }}</option>
           }
         </select>
-        <select class="filter-select" [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)">
+        <select class="filter-select" [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)" aria-label="كل الحالات">
           <option value="">كل الحالات</option>
           @for (status of employmentStatuses; track status) {
             <option [value]="status">{{ statusLabelsMap[status] }}</option>
           }
         </select>
-        <select class="filter-select" [value]="accessFilter()" (change)="onAccessChange($any($event.target).value)">
+        <select class="filter-select" [value]="accessFilter()" (change)="onAccessChange($any($event.target).value)" aria-label="كل حالات الدخول">
           <option value="">كل حالات الدخول</option>
           <option value="true">لديه صلاحية دخول</option>
           <option value="false">بلا صلاحية دخول</option>
         </select>
       </div>
 
+      <ng-template amsCellTemplate="fullNameAr" let-row>
+        <span class="emp">
+          <span class="emp__avatar" aria-hidden="true">{{ initials(row.fullNameAr) }}</span>
+          <span class="emp__text">
+            <b>{{ row.fullNameAr }}</b>
+            <small class="num" dir="ltr">{{ row.employeeNumber }}</small>
+          </span>
+        </span>
+      </ng-template>
+      <ng-template amsCellTemplate="departmentNameAr" let-row>
+        <span class="emp__text">
+          <span>{{ row.jobTitleNameAr }}</span>
+          <small>{{ row.departmentNameAr }}</small>
+        </span>
+      </ng-template>
       <ng-template amsCellTemplate="employmentStatus" let-row>
         <ams-pill [variant]="statusVariant(row.employmentStatus)">
           {{ statusLabel(row.employmentStatus) }}

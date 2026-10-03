@@ -19,6 +19,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
 import { wholeNumberError } from '@util/quantity';
 
 const TABS: readonly DrawerTab[] = [
@@ -59,7 +60,7 @@ interface OutputOrderRow {
  * client-side so the button can be replaced by a note before the user clicks it). */
 @Component({
   selector: 'app-plan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsStepper],
   templateUrl: './plan-drawer.html',
   styleUrl: './plan-drawer.scss',
 })
@@ -89,17 +90,38 @@ export class PlanDrawer {
     return id ? `/api/production-plans/${id}` : undefined;
   });
 
+  /**
+   * D6 (KitPlan «تقدّم الخطة»): the plan's progress from its own status and its lines' live orders — approved,
+   * turned into orders, materials in, produced, closed. Issue and receipt of the materials are one step (the plan detail
+   * carries the orders' statuses, not the requests'); meal distribution is per batch, not per plan, so it is not a step.
+   */
+  protected readonly progress = computed<readonly StepperStep[]>(() => {
+    const d = this.detail.value();
+    if (!d) return [];
+    const orders = d.lines.map((l) => l.orderStatus).filter((s): s is string => !!s && s !== 'Cancelled');
+    const done = [
+      d.status !== 'Draft',
+      orders.length > 0,
+      orders.length > 0 && orders.every((s) => s === 'Ready' || s === 'Produced'),
+      orders.length > 0 && orders.every((s) => s === 'Produced'),
+      d.status === 'Closed',
+    ];
+    const labels = ['اعتماد الخطة', 'تحويل إلى أوامر إنتاج', 'المواد والاستلام', 'الإنتاج', 'إغلاق الخطة'];
+    const current = done.findIndex((x) => !x);
+    return labels.map((label, i) => ({ label, state: done[i] ? 'done' : i === current ? 'current' : 'todo' }));
+  });
+
   protected readonly requirements = httpResource<readonly ProductionPlanRequirementItem[]>(() => {
     const id = this.planId();
     return id ? `/api/production-plans/${id}/requirements` : undefined;
   });
 
   protected mealName(mealId: string): string {
-    return this.referenceStore.meals().get(mealId)?.nameAr ?? mealId;
+    return this.referenceStore.meals().get(mealId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   // ─── plan tab: lines (Draft only) ────────────────────────────────────────────────────────

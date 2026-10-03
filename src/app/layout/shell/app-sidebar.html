@@ -1,0 +1,104 @@
+<nav class="sb" aria-label="القائمة الرئيسية">
+  <div class="sb__brand">
+    <span class="sb__logo" aria-hidden="true"><ams-icon name="heart" [size]="24" /></span>
+    <div class="sb__brand-text">
+      <b>جمعية الأمل</b>
+      <span>للأعمال الخيرية</span>
+    </div>
+  </div>
+
+  <div class="sb__scroll">
+    <a
+      class="sb__item"
+      [routerLink]="home().path"
+      [attr.data-nav-id]="home().id"
+      [attr.aria-current]="activePageId() === home().id ? 'page' : null"
+      [class.sb__item--active]="activePageId() === home().id"
+      [attr.title]="home().label"
+      (click)="navigated.emit()"
+    >
+      <ams-icon [name]="home().icon" [size]="18" />
+      <span class="sb__label">{{ home().label }}</span>
+      @if (home().badge) {
+        <span class="sb__badge num">{{ home().badge }}</span>
+      }
+    </a>
+
+    @if (modules().length) {
+      <div class="sb__sep" role="presentation"></div>
+      <div class="sb__caption">الوحدات</div>
+    }
+
+    @for (group of modules(); track group.id) {
+      <div class="sb__group" [attr.data-group-id]="group.id">
+        <button
+          type="button"
+          class="sb__item sb__item--module"
+          [class.sb__item--module-open]="isOpen(group.id!)"
+          [attr.data-mod-id]="group.id"
+          [attr.aria-expanded]="isOpen(group.id!)"
+          [attr.aria-controls]="'sb-group-' + group.id"
+          [attr.title]="group.label"
+          (click)="toggle(group.id!)"
+        >
+          <ams-icon [name]="group.icon" [size]="18" />
+          <span class="sb__label">{{ group.label }}</span>
+          @if (!isOpen(group.id!) && groupBadge(group)) {
+            <span class="sb__badge num">{{ groupBadge(group) }}</span>
+          }
+          <span class="sb__chev" aria-hidden="true"><ams-icon name="chevronL" [size]="16" /></span>
+        </button>
+        <div class="sb__sub" [id]="'sb-group-' + group.id" [hidden]="!isOpen(group.id!)">
+          @for (page of group.pages; track page.id) {
+            <a
+              class="sb__subitem"
+              [routerLink]="page.path"
+              [queryParams]="page.query"
+              [attr.data-nav-id]="page.id"
+              [attr.aria-current]="activePageId() === page.id ? 'page' : null"
+              [class.sb__subitem--active]="activePageId() === page.id"
+              [attr.title]="page.label"
+              (click)="navigated.emit()"
+            >
+              <span class="sb__subicon"><ams-icon [name]="page.icon" [size]="16" /></span>
+              <span class="sb__label">{{ page.label }}</span>
+              @if (page.badge) {
+                <span class="sb__badge num">{{ page.badge }}</span>
+              }
+            </a>
+          }
+        </div>
+      </div>
+    }
+
+    @if (roots().length) {
+      <div class="sb__sep" role="presentation"></div>
+    }
+    @for (page of roots(); track page.id) {
+      <a
+        class="sb__item"
+        [routerLink]="page.path"
+        [queryParams]="page.query"
+        [attr.data-nav-id]="page.id"
+        [attr.aria-current]="activePageId() === page.id ? 'page' : null"
+        [class.sb__item--active]="activePageId() === page.id"
+        [attr.title]="page.label"
+        (click)="navigated.emit()"
+      >
+        <ams-icon [name]="page.icon" [size]="18" />
+        <span class="sb__label">{{ page.label }}</span>
+      </a>
+    }
+  </div>
+
+  <div class="sb__user">
+    <span class="sb__avatar" aria-hidden="true">{{ initials() }}</span>
+    <div class="sb__user-text">
+      <b>{{ userName() }}</b>
+      <span>{{ userRole() }}</span>
+    </div>
+    <button type="button" class="sb__signout" aria-label="تسجيل الخروج" title="تسجيل الخروج" (click)="signedOut.emit()">
+      <ams-icon name="logOut" [size]="18" />
+    </button>
+  </div>
+</nav>

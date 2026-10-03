@@ -70,7 +70,7 @@ async function pagingCase(s, label, path, apiPath) {
     // the aria-label sits on the ams-button host, not on an inner element with that accessible name
     const [r2] = await Promise.all([
       s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('page=1')),
-      s.page.locator('.ams-paged-table__nav [aria-label="الصفحة التالية"]').click(),
+      s.page.locator('.ams-paged-table__nav button[aria-label="الصفحة التالية"]').click(),
     ]);
     const summary = await text(s.page.locator('.ams-paged-table__summary'));
     proof.check(`${label}: the next page asks page=1`, new URL(r2.url()).searchParams.get('pageSize') === '50', r2.url());
@@ -197,7 +197,8 @@ try {
   // «Main Site» is the stored location of two older KPROOF kitchens in the list behind the drawer (named stored data)
   await latin(s, 'kitchen drawer', ['Main', 'Site']);
   await s.page.getByRole('button', { name: 'فتح المواسم' }).click();
-  await s.page.waitForURL((u) => u.pathname === '/kitchen/seasons', { timeout: 15000 });
+  // design v2: /kitchen/seasons redirects to its hub tab (/kitchen/setup?tab=seasons, core/router/legacy-routes.ts)
+  await s.page.waitForURL((u) => u.pathname === '/kitchen/seasons' || (u.pathname === '/kitchen/setup' && u.searchParams.get('tab') === 'seasons'), { timeout: 15000 });
   await proof.step(s, '«فتح المواسم»', { expectUrl: '/kitchen/seasons' });
 
   // 8. the finance kitchen report

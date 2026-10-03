@@ -1,0 +1,261 @@
+@use 'breakpoints' as bp;
+
+// D1 (design v2): the topbar (design/v2/Topbar.dc.html) — global like the rest of the chrome, so the component carries
+// no stylesheet of its own.
+.app-topbar {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.tb {
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 0 var(--s6);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+
+  @include bp.bp-narrow {
+    padding: 0 var(--s4);
+    gap: var(--s2);
+  }
+}
+
+.tb__spacer {
+  flex: 1;
+}
+
+.tb__menu {
+  display: none;
+}
+
+.tb__menu,
+.tb__icon {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--text-strong);
+  place-items: center;
+
+  &:hover {
+    background: var(--muted);
+  }
+}
+
+.tb__icon {
+  display: grid;
+}
+
+@include bp.bp-narrow {
+  .tb__menu {
+    display: grid;
+  }
+}
+
+.tb__date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+
+  @include bp.bp-phone {
+    display: none;
+  }
+}
+
+.tb__scope {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+
+  select {
+    height: 34px;
+    max-width: 180px;
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-btn);
+    background: var(--surface);
+    padding: 0 10px;
+    font: inherit;
+    font-size: var(--fs-sm);
+    color: var(--text);
+  }
+
+  @include bp.bp-phone {
+    select {
+      max-width: 120px;
+    }
+  }
+}
+
+.tb__season {
+  font-size: var(--fs-label);
+  font-weight: 500;
+  color: var(--success);
+  white-space: nowrap;
+
+  &--none {
+    color: var(--text-2);
+  }
+
+  @include bp.bp-phone {
+    display: none;
+  }
+}
+
+.tb__retry {
+  border: 1px solid var(--danger-bd);
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-radius: var(--r-btn);
+  height: 34px;
+  padding: 0 var(--s3);
+  font-size: var(--fs-label);
+}
+
+.tb__divider {
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+
+  @include bp.bp-phone {
+    display: none;
+  }
+}
+
+.tb__dot {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--danger-solid);
+  border: 2px solid var(--surface);
+}
+
+.tb__bellwrap {
+  position: relative;
+}
+
+.tb__pop[hidden] {
+  display: none;
+}
+
+.tb__pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(320px, calc(100vw - var(--s6)));
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-modal);
+  padding: var(--s2);
+  display: flex;
+  flex-direction: column;
+  z-index: 60;
+}
+
+.tb__pop-title {
+  font-size: var(--fs-sm);
+  color: var(--heading);
+  padding: var(--s2) var(--s3);
+}
+
+.tb__pop-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-btn);
+  color: var(--text);
+  text-decoration: none;
+  font-size: var(--fs-body);
+
+  span:first-child {
+    flex: 1;
+  }
+
+  &:hover {
+    background: var(--row-hover);
+  }
+}
+
+.tb__pop-count {
+  background: var(--gold);
+  color: var(--on-gold);
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+}
+
+.tb__pop-empty {
+  padding: var(--s3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+// The shell grid: sidebar | (topbar / content).
+.app-shell {
+  display: flex;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.app-shell__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell__content {
+  padding: var(--s6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  width: 100%;
+  min-width: 0;
+
+  @include bp.bp-narrow {
+    padding: var(--s5) var(--s4);
+  }
+}
+
+.app-shell__scrim {
+  display: none;
+
+  @include bp.bp-narrow {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: var(--overlay);
+    z-index: 65;
+  }
+}
+
+// The empty <router-outlet> element would otherwise take a flex gap above every page.
+.app-shell__content > router-outlet {
+  display: none;
+}

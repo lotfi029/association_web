@@ -1,0 +1,261 @@
+import { NgComponentOutlet } from '@angular/common';
+import { Component, computed, effect, inject, signal, Type, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
+import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { IA_PAGES, IaPage, resolveTab, tabAllowed } from '@core/nav/ia';
+import { AmsPageHeader } from '@ui/page-header/page-header';
+import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
+import { AmsTabs, TabItem } from '@ui/tabs/tabs';
+import { HubSide, HubSideGroup, HubSideItem } from './hub-side';
+
+/** One entry of a side-list hub's tab (a report of a module's registry). */
+export interface HubSideEntry {
+  readonly key: string;
+  readonly label: string;
+}
+
+/** A side-list item that opens another page (R1 / plan / R2 → the list their report is launched from). */
+export interface HubSideLink {
+  readonly id: string;
+  readonly label: string;
+  readonly hint: string;
+  readonly path: string;
+  readonly query: Record<string, string> | null;
+  readonly anyOf: readonly string[];
+  readonly allOf?: readonly string[];
+}
+
+/** Route data of a hub page: the IA page id and, per tab id, the lazy loader of the screen that tab hosts. */
+export interface HubRouteData {
+  readonly pageId: string;
+  readonly loaders: Readonly<Record<string, () => Promise<Type<unknown>>>>;
+  /** D2 (Reports): per tab, its entries (lazy — the module's registry) and the query param that picks one. */
+  readonly sideEntries?: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>>;
+  readonly sideParam?: string;
+  readonly sideLinks?: Readonly<Record<string, readonly HubSideLink[]>>;
+}
+
+/**
+ * D1 (design v2): one page of the new IA hosting today's screens as tabs (docs/DESIGN-V2-PLAN.md §1.2, D1 row).
+ * The tab comes from the page's query param (`tab`, `s`, `m`); a tab shows only when the caller holds its old
+ * route's permission (N3) — a URL naming a tab the caller can't open goes to /not-authorized as its old route did; no
+ * tab (or an unknown one) opens the first tab they can. Switching tab
+ * replaces the query (so a drawer's `?open=` of one tab never leaks into the next).
+ *
+ * A page with several tabs renders the v2 header + tab strip and visually tucks the hosted screen's own title under it
+ * (still in the accessibility tree); a single-screen page renders the screen alone. Later sessions (D2–D7) replace a
+ * hub with the artboard's real page, one module at a time.
+ */
+@Component({
+  selector: 'app-hub-page',
+  imports: [NgComponentOutlet, AmsMenuButton, AmsPageHeader, AmsTabs, HubSide],
+  template: `
+    @if (page(); as p) {
+      @if (p.layout === 'side') {
+        <div class="hub hub--side" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null" [attr.data-side-ready]="sideReady() ? '' : null">
+          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
+          <div class="hub__split">
+            <app-hub-side
+              [groups]="sideGroups()"
+              [active]="sideActive()"
+              [label]="p.label"
+              [testId]="data.sideEntries ? 'report-list' : 'section-list'"
+              [searchable]="!!data.sideEntries"
+              searchPlaceholder="ابحث عن تقرير"
+              [emptyText]="data.sideEntries ? 'لا يوجد تقرير بهذا الاسم.' : 'لا يوجد قسم بهذا الاسم.'"
+              (picked)="pick($event)"
+            />
+            <div class="hub__panel hub__panel--side">
+              @if (component(); as c) {
+                <ng-container *ngComponentOutlet="c" />
+              }
+            </div>
+          </div>
+        </div>
+      } @else {
+      <div class="hub" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null">
+        @if (multi()) {
+          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''">
+            @if (actions().length) {
+              <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" />
+            }
+          </ams-page-header>
+          <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="activeTab()?.id ?? ''" [panels]="true" (activeChange)="select($event)" />
+        }
+        @if (component(); as c) {
+          <div
+            class="hub__panel"
+            [class.hub__panel--tabbed]="multi()"
+            [attr.role]="multi() ? 'tabpanel' : null"
+            [attr.id]="multi() ? 'tabpanel-' + activeTab()?.id : null"
+          >
+            <ng-container *ngComponentOutlet="c" />
+          </div>
+        }
+      </div>
+      }
+    }
+  `,
+  styleUrl: './hub-page.scss',
+  host: { style: 'display: contents' },
+})
+export class HubPage {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionService);
+  private readonly badges = inject(NavBadgeService);
+
+  protected readonly data = this.route.snapshot.data as HubRouteData;
+  protected readonly page = signal<IaPage | null>(IA_PAGES.find((p) => p.id === this.data.pageId) ?? null);
+  protected readonly multi = computed(() => (this.page()?.tabs.length ?? 0) > 1);
+
+  private readonly requested = toSignal(this.route.queryParamMap.pipe(map((q) => q.get(this.page()?.tabParam ?? 'tab'))), {
+    initialValue: this.route.snapshot.queryParamMap.get(this.page()?.tabParam ?? 'tab'),
+  });
+
+  private readonly has = (p: string) => this.permissions.has(p);
+
+  protected readonly activeTab = computed(() => {
+    const page = this.page();
+    return page ? resolveTab(page, this.requested(), this.has) : null;
+  });
+
+  protected readonly tabItems = computed<readonly TabItem[]>(() =>
+    (this.page()?.tabs ?? [])
+      .filter((t) => tabAllowed(t, this.has))
+      .map((t) => {
+        const counts = (t.badgeKeys ?? []).map((k) => this.badges.count(k)).filter((n): n is number => n !== null);
+        const total = counts.reduce((a, b) => a + b, 0);
+        return { id: t.id, label: t.label, count: total > 0 ? total : null };
+      }),
+  );
+
+  /** D4: the header's «جديد» actions the caller may use (the create permission and the tab itself). */
+  protected readonly actions = computed<readonly MenuItem[]>(() => {
+    const page = this.page();
+    if (!page?.actions) return [];
+    return page.actions
+      .filter((a) => this.has(a.permission) && page.tabs.some((t) => t.id === a.tab && tabAllowed(t, this.has)))
+      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: page.path, query: { [page.tabParam]: a.tab, new: '1', ...(a.query ?? {}) } }));
+  });
+
+  protected readonly component = signal<Type<unknown> | null>(null);
+  private loadedFor: string | null = null;
+
+  // ─── D2: the side list (Reports / Settings) ────────────────────────────────────────────────────────────────────
+
+  private readonly entries = signal<Readonly<Record<string, readonly HubSideEntry[]>>>({});
+  private readonly sideKey = toSignal(this.route.queryParamMap.pipe(map((q) => (this.data.sideParam ? q.get(this.data.sideParam) : null))), {
+    initialValue: this.data.sideParam ? this.route.snapshot.queryParamMap.get(this.data.sideParam) : null,
+  });
+
+  protected readonly sideGroups = computed<readonly HubSideGroup[]>(() => {
+    const page = this.page();
+    if (page?.layout !== 'side') return [];
+    const allowed = page.tabs.filter((t) => tabAllowed(t, this.has));
+    const param = this.data.sideParam;
+    if (this.data.sideEntries && param) {
+      const entries = this.entries();
+      return allowed.map((t) => {
+        const items: HubSideItem[] = (entries[t.id] ?? []).map((e) => ({
+          id: `${t.id}:${e.key}`,
+          label: e.label,
+          tabId: t.id,
+          report: e.key,
+          query: { [page.tabParam]: t.id, [param]: e.key },
+        }));
+        for (const l of this.data.sideLinks?.[t.id] ?? []) {
+          if (!l.anyOf.some(this.has) || !(l.allOf ?? []).every(this.has)) continue;
+          items.push({ id: l.id, label: l.label, tabId: t.id, report: l.id, query: {}, link: { path: l.path, query: l.query }, hint: l.hint });
+        }
+        return { label: t.label, items };
+      });
+    }
+    const groups: { label: string; items: HubSideItem[] }[] = [];
+    for (const t of allowed) {
+      const label = t.group ?? '';
+      let g = groups.find((x) => x.label === label);
+      if (!g) groups.push((g = { label, items: [] }));
+      g.items.push({ id: t.id, label: t.label, tabId: t.id, query: { [page.tabParam]: t.id } });
+    }
+    return groups;
+  });
+
+  /** Every allowed tab's entries are in (the proofs read the list after this). */
+  protected readonly sideReady = computed(() => {
+    const page = this.page();
+    if (!page || !this.data.sideEntries) return true;
+    const entries = this.entries();
+    return page.tabs.every((t) => !tabAllowed(t, this.has) || !this.data.sideEntries?.[t.id] || !!entries[t.id]);
+  });
+
+  protected readonly sideActive = computed(() => {
+    const tab = this.activeTab();
+    if (!tab) return null;
+    if (!this.data.sideEntries) return tab.id;
+    const key = this.sideKey() ?? this.entries()[tab.id]?.[0]?.key;
+    return key ? `${tab.id}:${key}` : null;
+  });
+
+  protected pick(item: HubSideItem): void {
+    if (item.link) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: item.query });
+  }
+
+  constructor() {
+    for (const t of this.page()?.tabs ?? []) {
+      const load = this.data.sideEntries?.[t.id];
+      if (!load || !tabAllowed(t, this.has)) continue;
+      void load().then((list) => this.entries.update((e) => ({ ...e, [t.id]: list })));
+    }
+    effect(() => {
+      const page = this.page();
+      const tab = this.activeTab();
+      if (!page || !tab) return;
+      const requested = this.requested();
+      // N3: a URL naming a tab whose old screen the caller may not open is refused exactly as its old route was.
+      const named = requested === null ? null : page.tabs.find((t) => t.id === requested);
+      if (named && !tabAllowed(named, this.has)) {
+        void this.router.navigateByUrl('/not-authorized', { replaceUrl: true });
+        return;
+      }
+      // An unknown tab id: settle the URL on the tab actually shown.
+      if (requested !== null && requested !== tab.id) {
+        this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: tab.id }, queryParamsHandling: 'merge', replaceUrl: true });
+      }
+      if (this.loadedFor === tab.id) return;
+      this.loadedFor = tab.id;
+      const loader = this.data.loaders[tab.id];
+      this.component.set(null);
+      loader?.().then((c) => {
+        if (this.loadedFor === tab.id) this.component.set(c);
+      });
+    });
+  }
+
+  /** D4: a «جديد» link to the tab already shown re-creates its screen, which then opens its form (`?new=1`). */
+  private readonly newRequest = toSignal(this.route.queryParamMap.pipe(map((q) => q.get('new'))), {
+    initialValue: this.route.snapshot.queryParamMap.get('new'),
+  });
+  private readonly reopenOnNew = effect(() => {
+    if (this.newRequest() !== '1') return;
+    const tab = this.activeTab();
+    untracked(() => {
+      const c = this.component();
+      if (!c || !tab || this.loadedFor !== tab.id) return;
+      this.component.set(null);
+      queueMicrotask(() => {
+        if (this.loadedFor === tab.id) this.component.set(c);
+      });
+    });
+  });
+
+  protected select(id: string): void {
+    const page = this.page();
+    if (!page || id === this.activeTab()?.id) return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: id } });
+  }
+}

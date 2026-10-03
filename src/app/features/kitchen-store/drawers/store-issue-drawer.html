@@ -4,7 +4,7 @@
       <p class="note">
         صرف الطلب {{ r.number }} من «{{ storeName() }}» — لهذا المطبخ مخزن خاص، والصرف منه فقط. تُخصَّص الدفعات تلقائيًا بالأقرب انتهاءً أولًا.
       </p>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
         <table class="lines">
           <thead>
             <tr>
@@ -59,7 +59,7 @@
       <dd>{{ docStatusPill(d.status).label }}</dd>
     </dl>
     <h3 class="sechead">البنود</h3>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
       <table class="lines">
         <thead>
           <tr>

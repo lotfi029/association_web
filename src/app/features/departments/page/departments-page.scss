@@ -1,54 +1,5 @@
 // .rows/.tree stay local to this feature (the plan's own call) — every other new screen this
 // session builds uses .formgrid/.half/.cell-actions instead, ported globally into styles.scss.
-.rows {
-  display: flex;
-  flex-direction: column;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  padding: var(--s4) var(--s5);
-  border-bottom: 1px solid var(--border);
-
-  &:last-child {
-    border-bottom: 0;
-  }
-
-  b {
-    display: block;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.35;
-  }
-
-  .meta {
-    font-size: 13px;
-    color: var(--text-2);
-  }
-
-  .end {
-    margin-inline-start: auto;
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    flex-wrap: wrap;
-  }
-}
-
-.tree .row.lvl1 {
-  padding-inline-start: var(--s8);
-}
-
-.tree .dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--border-2);
-  flex: none;
-}
-
 .includeinactive {
   display: inline-flex;
   align-items: center;
@@ -95,4 +46,122 @@
 // same horizontal padding explicitly, indented to align under the row's own text column.
 .edit-box {
   padding: 0 var(--s5) var(--s4) calc(var(--s5) + var(--s8));
+}
+
+// D3 (artboard HrOrg): the root card, then one card per department.
+.org-root {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+
+  b {
+    display: block;
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+}
+
+.meta {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.org-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-btn);
+  display: grid;
+  place-items: center;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-tile-bd);
+  color: var(--accent-fg);
+}
+
+.org-heading {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.org-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: var(--s4);
+}
+
+.org-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+
+  &--inactive {
+    opacity: 0.75;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s3);
+  }
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+
+    b {
+      font-size: var(--fs-card);
+      color: var(--heading);
+    }
+  }
+
+  &__manager {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    padding-top: var(--s3);
+    border-top: 1px solid var(--border);
+  }
+
+  &__foot {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
+.org-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  display: grid;
+  place-items: center;
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+
+.linkbtn {
+  border: 0;
+  background: transparent;
+  color: var(--accent-fg);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  padding: 0;
+  margin-inline-start: auto;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.drawer-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
 }

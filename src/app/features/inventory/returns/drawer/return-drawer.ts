@@ -55,7 +55,7 @@ export class ReturnDrawer {
     [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr })),
   );
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? productId;
+    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
   protected partyName(d: ReturnDetail): string {
     if (d.direction === 'FromBeneficiary' && d.beneficiaryId) {

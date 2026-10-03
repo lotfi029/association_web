@@ -8,11 +8,11 @@
 //      (API); «إغلاق بما استُلم» in the drawer → the Arabic refusal plus a link per Draft receipt of this PO; the link opens
 //      /inventory/receipts?open=<draft>.
 //   3. Offline fonts: a context that aborts fonts.googleapis.com / fonts.gstatic.com — after login the page has loaded
-//      «IBM Plex Sans Arabic» from /fonts/…woff2 (document.fonts.check true, a FontFace «loaded»), and nothing asked Google.
+//      «Tajawal» from /fonts/…woff2 (document.fonts.check true, a FontFace «loaded»), and nothing asked Google. (D0, D-7: Plex → Tajawal.)
 // Every UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check; the touched pages
 // get the Latin-word check.
 import { chain, finlib, lib } from './chain.mjs';
-import { latinWords, launch, log, login, Proof, signInOnPage, visit, WEB_URL } from './login.mjs';
+import { atLegacy, latinWords, launch, log, login, Proof, signInOnPage, visit, WEB_URL } from './login.mjs';
 
 const proof = new Proof('fu1');
 const browser = await launch();
@@ -169,7 +169,7 @@ try {
   proof.check('FU-1 the way out lists exactly this PO\'s Draft receipt as a link', linkTexts.length === 1 && linkTexts[0].trim() === draftDetail.receiptNumber, `${boxText} / links ${linkTexts.join(', ')}`);
   await proof.step(skp, 'FU-1 close-short refused → Draft receipt links', { expectUrl: '/inventory/purchase-orders' });
   await latin(skp, 'the PO drawer with the Draft receipt links');
-  await Promise.all([skp.page.waitForURL((u) => u.pathname === '/inventory/receipts'), links.first().click()]);
+  await Promise.all([skp.page.waitForURL(atLegacy('/inventory/receipts')), links.first().click()]);
   await skp.page.waitForLoadState('networkidle');
   await skp.page.waitForTimeout(400);
   const url = new URL(skp.page.url());
@@ -193,16 +193,16 @@ try {
   const state = await page.evaluate(async () => {
     await document.fonts.ready;
     return {
-      check: document.fonts.check('16px "IBM Plex Sans Arabic"'),
-      loaded: [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'IBM Plex Sans Arabic' && f.status === 'loaded').map((f) => `${f.weight}`),
+      check: document.fonts.check('16px "Tajawal"'),
+      loaded: [...document.fonts].filter((f) => f.family.replace(/"/g, '') === 'Tajawal' && f.status === 'loaded').map((f) => `${f.weight}`),
       body: getComputedStyle(document.body).fontFamily,
       googleLinks: document.querySelectorAll('link[href*="fonts.googleapis.com"]').length,
     };
   });
   numbers.fonts = { ...state, requests: fonts, google };
   log(`fonts: ${JSON.stringify(numbers.fonts)}`);
-  proof.check('FU-1 offline: document.fonts.check(\'16px "IBM Plex Sans Arabic"\') is true', state.check === true, JSON.stringify(state));
-  proof.check('FU-1 offline: an IBM Plex Sans Arabic FontFace is loaded', state.loaded.length > 0, state.loaded.join(', '));
+  proof.check('FU-1 offline: document.fonts.check(\'16px "Tajawal"\') is true', state.check === true, JSON.stringify(state));
+  proof.check('FU-1 offline: a Tajawal FontFace is loaded', state.loaded.length > 0, state.loaded.join(', '));
   proof.check('FU-1 offline: the woff2 came from /fonts/ (200) and nothing asked Google',
     fonts.length > 0 && fonts.every((x) => x.startsWith('200 ') && x.endsWith('.woff2')) && google.length === 0 && state.googleLinks === 0, `${fonts.join(', ')} ; google ${google.length}`);
   await context.close();

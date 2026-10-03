@@ -1,18 +1,126 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// D3 (artboard HrRoles): the roles list | the chosen role.
+.roles-split {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: var(--s5);
+  align-items: start;
+
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.roles-list {
+  display: flex;
+  flex-direction: column;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: 20px var(--s5) var(--s3);
+    border-bottom: 1px solid var(--border);
+
+    h2 {
+      font-size: var(--fs-card);
+      font-weight: 700;
+      color: var(--heading);
+    }
+
+    .num {
+      font-size: var(--fs-label);
+      color: var(--text-2);
+    }
+  }
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: var(--s3) var(--s5);
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &:hover {
+      background: var(--row-hover);
+    }
+
+    &[aria-current='true'] {
+      background: var(--accent-bg);
+
+      b {
+        color: var(--accent-fg);
+      }
+    }
+
+    small {
+      font-size: var(--fs-label);
+      color: var(--text-2);
+    }
+  }
+
+  &__name {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+}
+
+.roles-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+
+    h2 {
+      font-size: var(--fs-card);
+      font-weight: 700;
+      color: var(--heading);
+    }
+  }
+}
+
+.drawer-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.hint {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
 .inline-error {
-  margin: 0 var(--s5) var(--s3);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
 .form-actions {
   display: flex;
   gap: var(--s2);
-  padding: 0 var(--s5) var(--s5);
 }
 
 .loading {
-  padding: var(--s8) var(--s5);
+  padding: var(--s6);
   text-align: center;
   color: var(--text-3);
-  font-size: 14px;
 }

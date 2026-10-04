@@ -1,11 +1,8 @@
 <div class="login-shell">
   <form class="login-card" (submit)="$event.preventDefault(); onSubmit()">
     <div class="login-card__brand">
-      <img class="login-card__mark" src="brand/rowad-mark.png" alt="" width="48" height="48" />
-      <div>
-        <b>{{ t('app.name') }}</b>
-        <span>{{ t('app.system') }}</span>
-      </div>
+      <img class="login-card__logo" src="brand/rowad-logo.png" alt="شعار رواد للأعمال الخيرية" width="120" height="170" />
+      <span>{{ t('app.system') }}</span>
     </div>
 
     <h1>{{ t('auth.loginTitle') }}</h1>

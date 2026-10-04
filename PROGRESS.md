@@ -5489,7 +5489,7 @@ grey border). The blue panel is detected and cropped (Pillow, inset a few px); s
 | `index.html` | title «رواد — نظام إدارة الجمعية»; favicon + 192 PNG + apple-touch-icon links |
 | Sidebar brand (`layout/shell/app-sidebar`) | the mark image (the artboard's 48×48 slot, radius 12, `--side-ring`) + «رواد» / «للأعمال الخيرية»; the 1100 px rail shows the image alone |
 | Login card | the full logo (120×170, named «شعار رواد للأعمال الخيرية») over `app.system` — follow-up below |
-| Print letterhead (`ui/print-page`), R2 season report, org-chart root | «رواد للأعمال الخيرية» |
+| Print letterhead (`ui/print-page`), R2 season report, org-chart root | «رواد للأعمال الخيرية»; the two letterheads carry the full logo — follow-up below |
 | `/design-system` | the full logo in the artboard's 84×118 slot; the mark in the identity sample |
 
 The logo images take `alt=""` where the name is written beside them (the design-system hero, alone, is named). No
@@ -5507,3 +5507,13 @@ The owner asked for the full logo on the login page: the card's brand is now `ro
 (radius `--r-card`), named by its alt, with «نظام إدارة الجمعية» under it (the written «رواد» beside a 48 px mark is
 gone — the logo carries the name). `brand.mjs` checks the full logo and its alt: 24 / 0; d0 60 / 0, w12 590 / 0.
 Gates: `ng lint` clean, `ng test` 174, production build offline clean, hex 0, secret 0.
+
+### Follow-up: the logo on the print letterhead (2026-10-04)
+
+The owner asked for the logo on printed pages too. The A4 letterhead of `ams-print-page` (every printed report and
+document: R1 / plan reports, R2, purchase orders) and the R2 thank-you letters' own header now show the full logo
+(`rowad-logo.png`, 56×79, centred, `alt=""` — the name is written under it) above «رواد للأعمال الخيرية». It is an
+`<img>`, so it prints whether or not the browser prints background graphics. `brand.mjs` opens a production report as
+Admin with print media emulated and checks the letterhead logo is decoded at 56×79 and the name under it: 27 / 0
+(screenshot `e2e/cloud/out/brand-print-a4.png`); w5 (the PO print) 59 / 0 and w6 (the thank-you letter) 53 / 0. Gates: `ng lint` clean, `ng test` 174,
+production build offline clean (`googleapis` 0), hex 0, secret 0.

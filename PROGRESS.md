@@ -5410,7 +5410,62 @@ Proof-only adjustments on the way (no app change):
   allowed Latin (CLAUDE.md), so the Arabic-only check exempts the names the API itself returns in the activity rows (the
   employee after «—» and the actor); everything else on the panel stays checked.
 
-The rest of the suite (d0–d3, d5, d7, d9 × 9 roles, w0, w4, w7–w12, fu1) runs after the push; its results follow.
+The rest of the suite (d0–d3, d5, d7, d9 × 9 roles, w0, w4, w7–w12, fu1) ran after the push — the results below.
+
+### Post-merge results (2026-10-03, on `5194d59`, the code #4 merged)
+
+Against the same merged API on :5280. A step fails on any 403 or visible GUID, so 0 failures = 0 / 0.
+
+| Proof | Steps | Failures | 403 | GUIDs |
+|---|---|---|---|---|
+| d0 | 60 | 0 | 0 | 0 |
+| d1 | 534 | 0 | 0 | 0 |
+| d2 | 278 | 0 | 0 | 0 |
+| d3 | 69 | 0 | 0 | 0 |
+| d5 | 37 | 0 | 0 | 0 |
+| d7 | 39 | 0 | 0 | 0 |
+| w0 | 249 | 0 | 0 | 0 |
+| w4 | 86 | 0 | 0 | 0 |
+| w7 | 22 | 0 | 0 | 0 |
+| w8 | 50 | 0 | 0 | 0 |
+| w9 | 71 | 0 | 0 | 0 |
+| w10 | 72 | 0 | 0 | 0 |
+| w11 | 92 | 0 | 0 | 0 |
+| w12 | 590 | 0 | 0 | 0 |
+| fu1 | 23 | 0 | 0 | 0 |
+| d9 (9 roles) | 1176 | 0 | 0 | 0 |
+
+The nine-role sweep (`d9.mjs`: every nav page × tab × role — 403, GUIDs, Arabic only, axe, 390 / 768 / 1440):
+
+| Role | Lands on | Pages | Page × tab | Axe serious | Overflow (×3 widths) | Latin | 403 | GUIDs | Steps / failures |
+|---|---|---|---|---|---|---|---|---|---|
+| Admin | `/home` | 25 | 66 | 0 | 0 | 0 | 0 | 0 | 396 / 0 |
+| HR | `/home` | 4 | 6 | 0 | 0 | 0 | 0 | 0 | 36 / 0 |
+| InventoryManager | `/home` | 13 | 28 | 0 | 0 | 0 | 0 | 0 | 168 / 0 |
+| Storekeeper | `/home` | 10 | 23 | 0 | 0 | 0 | 0 | 0 | 138 / 0 |
+| KitchenManager | `/home` | 10 | 22 | 0 | 0 | 0 | 0 | 0 | 132 / 0 |
+| Cook | `/home` | 10 | 22 | 0 | 0 | 0 | 0 | 0 | 132 / 0 |
+| Accountant | `/home` | 7 | 9 | 0 | 0 | 0 | 0 | 0 | 54 / 0 |
+| KitchenAccountant | `/home` | 7 | 10 | 0 | 0 | 0 | 0 | 0 | 60 / 0 |
+| FinanceManager | `/home` | 7 | 10 | 0 | 0 | 0 | 0 | 0 | 60 / 0 |
+| **total** | | **93** | **196** | **0** | **0** | **0** | **0** | **0** | **1176 / 0** |
+
+With the pre-push proofs above (rv, d4, d6, d8, w1, w2, w3, w5, w6), every web proof — d0–d9, w0–w12, fu1, rv — passes on
+the merged code.
+
+**Re-runs and why.** The first post-merge pass had `d0` 3, `d2` 2 and `w4` 3 failures, all «Arabic only», and `w12`
+aborted on a login 429. The Arabic-only failures were stored test data, not the merged code: running the API repo's RV
+kproof on this database had created employees, departments and products whose *Arabic* name fields held English labels
+(«race», «owner», «manager», «RV2 nudge», «RV2 preferred», «rv6-trace»…), shown on the employee, leave, department,
+product and Home screens. The 429 came from a kproof run logging in at the same time. Fixed at the source, then re-run
+(the rows above):
+- **The data:** 18 employees, 3 departments and 3 products renamed to Arabic through the API (`PUT`, every other field
+  sent back unchanged — BR-007: corrected, never deleted; UTF-8 from Node scripts). The `KPROOF-RV` prefix and run tags
+  stay; finding codes (H3, L3, F5…) stay as identifiers.
+- **The scripts:** association_api `design-reads` `9d51655` (lotfi029/association_api#15) — `rvlib.newEmployee` keeps
+  the ASCII label for the e-mail and English name and writes an Arabic last name from a map of all 18 labels (an
+  unmapped label fails the run); `rv2` / `rv6` department and product labels in Arabic. rv1 7/7, rv2 6/6, rv6 15/15; the
+  employees they created carry Arabic names.
 
 ### Gates
 

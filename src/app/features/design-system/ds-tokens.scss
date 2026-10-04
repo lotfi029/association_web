@@ -118,10 +118,9 @@
   width: 40px;
   height: 40px;
   border-radius: var(--r-btn);
-  background: var(--brand);
-  color: var(--gold);
-  display: grid;
-  place-items: center;
+  display: block;
+  object-fit: cover;
+  flex: none;
 }
 
 .ds__brand-note {

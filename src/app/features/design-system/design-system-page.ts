@@ -68,10 +68,10 @@ interface PagedTableDemoRow {
   template: `
     <div class="ds">
       <header class="ds__head">
-        <span class="ds__logo" aria-hidden="true"><ams-icon name="heart" [size]="40" /></span>
+        <img class="ds__logo" src="brand/rowad-logo.png" alt="شعار رواد للأعمال الخيرية" width="84" height="118" />
         <div class="ds__intro">
           <h1>نظام التصميم — هوية الجمعية</h1>
-          <p>الرموز والمكوّنات المستخدمة في كل شاشات نظام جمعية الأمل، من <code dir="ltr">_tokens.scss</code> — لا لون داخل المكوّنات إلا عبر هذه الرموز.</p>
+          <p>الرموز والمكوّنات المستخدمة في كل شاشات نظام رواد، من <code dir="ltr">_tokens.scss</code> — لا لون داخل المكوّنات إلا عبر هذه الرموز.</p>
         </div>
         <div class="ds__facts">
           <span>الخط: <span dir="ltr">Tajawal</span> · الأرقام: <span dir="ltr">Inter</span></span>

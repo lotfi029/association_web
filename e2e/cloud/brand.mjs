@@ -1,0 +1,96 @@
+// Brand proof: the association's name «رواد» («رواد للأعمال الخيرية») and its logo everywhere the brand shows.
+//   1. Signed out: the tab title, the favicon set served (ico + 192 + apple-touch), the login card's logo image loaded
+//      and the name read from `app.name`; axe 0 serious; the old placeholder name «جمعية الأمل» nowhere.
+//   2. Signed in (Admin, 1440): the sidebar logo loaded at 48×48 beside «رواد» / «للأعمال الخيرية».
+//   3. The collapsed rail (1100): only the logo shows, still loaded.
+//   4. /design-system (full logo + mark sample) and /departments (the org-chart root) carry the new name.
+// Screenshots: e2e/cloud/out/brand-{login,sidebar,rail,design-system}-*.png.
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launch, log, login, Proof, visit, WEB_URL } from './login.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const OUT = join(HERE, 'out');
+mkdirSync(OUT, { recursive: true });
+const proof = new Proof('brand');
+const browser = await launch();
+
+const OLD_NAME = 'الأمل';
+const TITLE = 'رواد — نظام إدارة الجمعية';
+
+/** { loaded, w, h } of the first element matching `sel` (an <img>): decoded and its rendered size. */
+const imgState = (page, sel) =>
+  page.locator(sel).first().evaluate((img) => {
+    const r = img.getBoundingClientRect();
+    return { loaded: img.complete && img.naturalWidth > 0, w: Math.round(r.width), h: Math.round(r.height), visible: r.width > 0 && r.height > 0 };
+  });
+const bodyHasOldName = (page) => page.evaluate((old) => document.body.innerText.includes(old), OLD_NAME);
+
+try {
+  // ─── 1: signed out ────────────────────────────────────────────────────────────────────────────────────────────────
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-EG' });
+  const page = await context.newPage();
+  await page.goto(`${WEB_URL}/login`);
+  await page.locator('.login-card__mark').waitFor();
+  proof.check('tab title', (await page.title()) === TITLE, await page.title());
+  for (const path of ['/favicon.ico', '/brand/icon-192.png', '/brand/apple-touch-icon.png', '/brand/rowad-mark.png', '/brand/rowad-logo.png']) {
+    const res = await page.request.get(`${WEB_URL}${path}`);
+    const type = res.headers()['content-type'] ?? '';
+    proof.check(`served ${path}`, res.status() === 200 && type.startsWith('image/'), `${res.status()} ${type}`);
+  }
+  const icons = await page.$$eval('link[rel~="icon"], link[rel="apple-touch-icon"]', (ls) => ls.map((l) => l.getAttribute('href')));
+  proof.check('favicon links', ['favicon.ico', 'brand/icon-192.png', 'brand/apple-touch-icon.png'].every((h) => icons.includes(h)), icons.join(', '));
+  const mark = await imgState(page, '.login-card__mark');
+  proof.check('login: logo image loaded at 48×48', mark.loaded && mark.w === 48 && mark.h === 48, JSON.stringify(mark));
+  const loginName = (await page.locator('.login-card__brand b').innerText()).trim();
+  proof.check('login: name «رواد»', loginName === 'رواد', loginName);
+  proof.check('login: no «جمعية الأمل»', !(await bodyHasOldName(page)));
+  await proof.axe({ page, role: 'signed-out' }, '/login');
+  await page.screenshot({ path: join(OUT, 'brand-login-1440.png') });
+  await context.close();
+
+  // ─── 2: the sidebar at 1440 ───────────────────────────────────────────────────────────────────────────────────────
+  const adm = await login(browser, 'Admin');
+  await proof.step(adm, 'login');
+  const side = await imgState(adm.page, '.sb__logo');
+  proof.check('sidebar: logo image loaded at 48×48', side.loaded && side.w === 48 && side.h === 48, JSON.stringify(side));
+  const brandText = (await adm.page.locator('.sb__brand-text').innerText()).replace(/\s+/g, ' ').trim();
+  proof.check('sidebar: «رواد» / «للأعمال الخيرية»', brandText === 'رواد للأعمال الخيرية', brandText);
+  proof.check('home: no «جمعية الأمل»', !(await bodyHasOldName(adm.page)));
+  await adm.page.locator('.sb__brand').screenshot({ path: join(OUT, 'brand-sidebar-1440.png') });
+  await adm.page.screenshot({ path: join(OUT, 'brand-home-1440.png') });
+
+  // ─── 3: the collapsed rail ────────────────────────────────────────────────────────────────────────────────────────
+  await adm.page.setViewportSize({ width: 1100, height: 900 });
+  await adm.page.waitForTimeout(300);
+  const rail = await imgState(adm.page, '.sb__logo');
+  proof.check('rail @1100: logo loaded and shown', rail.loaded && rail.visible && rail.w === 48, JSON.stringify(rail));
+  proof.check('rail @1100: the name is hidden', !(await adm.page.locator('.sb__brand-text').isVisible()));
+  await adm.page.screenshot({ path: join(OUT, 'brand-rail-1100.png') });
+  await adm.page.setViewportSize({ width: 1440, height: 900 });
+
+  // ─── 4: design system and the org chart ───────────────────────────────────────────────────────────────────────────
+  await visit(adm.page, '/design-system');
+  await proof.step(adm, 'open /design-system', { expectUrl: '/design-system' });
+  const logo = await imgState(adm.page, '.ds__logo');
+  proof.check('design system: full logo loaded (84×118)', logo.loaded && logo.w === 84 && logo.h === 118, JSON.stringify(logo));
+  const dsMark = await imgState(adm.page, '.ds__mark');
+  proof.check('design system: mark sample loaded', dsMark.loaded, JSON.stringify(dsMark));
+  proof.check('design system: no «جمعية الأمل»', !(await bodyHasOldName(adm.page)));
+  await adm.page.screenshot({ path: join(OUT, 'brand-design-system-1440.png') });
+
+  await visit(adm.page, '/departments');
+  await proof.step(adm, 'open /departments', { expectUrl: '/departments' });
+  const root = adm.page.getByText('رواد للأعمال الخيرية', { exact: true });
+  await root.first().waitFor({ timeout: 10000 }).catch(() => {});
+  proof.check('org chart root «رواد للأعمال الخيرية»', (await root.count()) > 0);
+  proof.check('departments: no «جمعية الأمل»', !(await bodyHasOldName(adm.page)));
+  await adm.context.close();
+} catch (error) {
+  proof.fail(`aborted: ${error?.stack ?? error}`);
+} finally {
+  await browser.close();
+  proof.finish();
+  log('brand done');
+}

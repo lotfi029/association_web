@@ -25,10 +25,8 @@
   width: 84px;
   height: 118px;
   border-radius: var(--r-card);
-  background: var(--brand);
-  color: var(--gold);
-  display: grid;
-  place-items: center;
+  display: block;
+  object-fit: cover;
   flex: none;
 }
 

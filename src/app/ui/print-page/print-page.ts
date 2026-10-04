@@ -3,7 +3,7 @@ import { Component, input } from '@angular/core';
 /**
  * W0 (web chain, rule 6): the printable region of a document or report. On screen it renders its content as-is;
  * on paper (`styles/_print.scss`) it is the only thing printed, on A4, under the association header
- * («جمعية الأمل» + the document title + its number/date line) and above optional signature lines.
+ * («رواد للأعمال الخيرية» + the document title + its number/date line) and above optional signature lines.
  *
  * Usage: wrap the part of a drawer or report that should print, then call `window.print()` from a «طباعة»
  * button outside it.
@@ -13,7 +13,7 @@ import { Component, input } from '@angular/core';
   template: `
     <div class="ams-print">
       <header class="print-only ams-print__head">
-        <b class="ams-print__org">جمعية الأمل</b>
+        <b class="ams-print__org">رواد للأعمال الخيرية</b>
         @if (title()) {
           <div class="ams-print__title">{{ title() }}</div>
         }

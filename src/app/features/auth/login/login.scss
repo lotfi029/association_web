@@ -34,15 +34,11 @@
   }
 
   &__mark {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--r-btn);
-    background: var(--accent);
-    color: var(--on-accent);
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    font-size: 14px;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--s3);
+    display: block;
+    object-fit: cover;
     flex: none;
   }
 

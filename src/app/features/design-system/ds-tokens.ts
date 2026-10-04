@@ -1,13 +1,12 @@
 import { Component } from '@angular/core';
 import { number } from '@core/format/format';
-import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
 
 /** D0: the DesignSystem artboard's token panels (surfaces, identity, tones, type, radii/spacing), read from the live
  * CSS variables — a child of the design-system page so each stylesheet stays inside the component-style budget. */
 @Component({
   selector: 'app-ds-tokens',
-  imports: [AmsIcon, AmsPill],
+  imports: [AmsPill],
   styleUrl: './ds-tokens.scss',
   host: { style: 'display: contents' },
   template: `
@@ -44,8 +43,8 @@ import { AmsPill } from '@ui/pill/pill';
             }
           </div>
           <div class="ds__brand">
-            <span class="ds__mark" aria-hidden="true"><ams-icon name="heart" [size]="20" /></span>
-            <div><b>جمعية الأمل</b><span>للأعمال الخيرية</span></div>
+            <img class="ds__mark" src="brand/rowad-mark.png" alt="" width="40" height="40" />
+            <div><b>رواد</b><span>للأعمال الخيرية</span></div>
             <span class="ds__brand-note">لون الهوية للشعار فقط. كل عناصر الواجهة التفاعلية تستخدم اللون الأساسي.</span>
           </div>
         </section>

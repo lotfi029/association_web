@@ -5471,3 +5471,32 @@ product and Home screens. The 429 came from a kproof run logging in at the same 
 
 - `ng lint` clean; `ng test` 12 files / **174** tests (170 + RV's `server-paging.spec.ts`).
 - `ng build --configuration production` offline: clean; `googleapis` in `dist/` 0. Hex gate 0; secret gate 0.
+
+## Brand — رواد للأعمال الخيرية (2026-10-04)
+
+The association's real name and logo replace design v2's placeholder brand («جمعية الأمل», a heart icon, a «ج» tile,
+Angular's default favicon). Name: «رواد» with «للأعمال الخيرية» under it, as the logo reads; one line where one line fits.
+
+**Assets** — from the owner's logo image, kept untouched as `design/brand/rowad-logo-source.png` (793×800, a photo with a
+grey border). The blue panel is detected and cropped (Pillow, inset a few px); served from `public/brand/`:
+`rowad-logo.png` (the full logo, 520 wide), `rowad-mark.png` (a 256 square of the calligraphy, no text line),
+`icon-192.png`, `apple-touch-icon.png` (180) and `public/favicon.ico` (16/32/48, replaces Angular's).
+
+**Where it shows**
+
+| Place | Now |
+|---|---|
+| `index.html` | title «رواد — نظام إدارة الجمعية»; favicon + 192 PNG + apple-touch-icon links |
+| Sidebar brand (`layout/shell/app-sidebar`) | the mark image (the artboard's 48×48 slot, radius 12, `--side-ring`) + «رواد» / «للأعمال الخيرية»; the 1100 px rail shows the image alone |
+| Login card | the mark (48) + `app.name` «رواد» / `app.system` |
+| Print letterhead (`ui/print-page`), R2 season report, org-chart root | «رواد للأعمال الخيرية» |
+| `/design-system` | the full logo in the artboard's 84×118 slot; the mark in the identity sample |
+
+The logo images take `alt=""` where the name is written beside them (the design-system hero, alone, is named). No
+token, colour or route changed; hex gate 0.
+
+**Proofs** (against association_api `master` with #15): new `e2e/cloud/brand.mjs` 24 / 0 (title, favicon set served,
+logos decoded at their sizes on login / sidebar / rail / design system, the org root, «جمعية الأمل» nowhere, axe on
+`/login` 0 serious); d0 60 / 0, d1 534 / 0, d2 278 / 0, w12 590 / 0 (Arabic only on every page × role).
+
+**Gates:** `ng lint` clean; `ng test` 12 files / 174; production build offline clean, `googleapis` 0; hex 0; secret 0.

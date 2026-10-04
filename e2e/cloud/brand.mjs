@@ -4,10 +4,12 @@
 //   2. Signed in (Admin, 1440): the sidebar logo loaded at 48×48 beside «رواد» / «للأعمال الخيرية».
 //   3. The collapsed rail (1100): only the logo shows, still loaded.
 //   4. /design-system (full logo + mark sample) and /departments (the org-chart root) carry the new name.
-// Screenshots: e2e/cloud/out/brand-{login,sidebar,rail,design-system}-*.png.
+//   5. On paper (print media) a production report's letterhead shows the full logo above «رواد للأعمال الخيرية».
+// Screenshots: e2e/cloud/out/brand-{login,sidebar,rail,design-system,print}-*.png.
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { must } from './api.mjs';
 import { launch, log, login, Proof, visit, WEB_URL } from './login.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -86,6 +88,21 @@ try {
   await root.first().waitFor({ timeout: 10000 }).catch(() => {});
   proof.check('org chart root «رواد للأعمال الخيرية»', (await root.count()) > 0);
   proof.check('departments: no «جمعية الأمل»', !(await bodyHasOldName(adm.page)));
+
+  // ─── 5: the print letterhead ──────────────────────────────────────────────────────────────────────────────────────
+  const orders = await must('Admin', 'GET', '/api/production-orders?pageSize=1');
+  const orderId = (orders.items ?? orders)[0]?.id;
+  if (!orderId) throw new Error('no production order to open a report for');
+  await visit(adm.page, `/kitchen/production/${orderId}/report`);
+  await adm.page.locator('.ams-print__head').waitFor({ state: 'attached' });
+  await proof.step(adm, 'open a production report', { expectUrl: `/kitchen/production/${orderId}/report` });
+  await adm.page.emulateMedia({ media: 'print' });
+  const head = await imgState(adm.page, '.ams-print__head .ams-print__logo');
+  proof.check('print: letterhead logo loaded at 56×79', head.loaded && head.visible && head.w === 56 && head.h === 79, JSON.stringify(head));
+  const org = (await adm.page.locator('.ams-print__org').innerText()).trim();
+  proof.check('print: letterhead name «رواد للأعمال الخيرية»', org === 'رواد للأعمال الخيرية', org);
+  await adm.page.screenshot({ path: join(OUT, 'brand-print-a4.png') });
+  await adm.page.emulateMedia({ media: 'screen' });
   await adm.context.close();
 } catch (error) {
   proof.fail(`aborted: ${error?.stack ?? error}`);

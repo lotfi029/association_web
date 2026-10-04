@@ -1,6 +1,6 @@
 // Brand proof: the association's name «رواد» («رواد للأعمال الخيرية») and its logo everywhere the brand shows.
-//   1. Signed out: the tab title, the favicon set served (ico + 192 + apple-touch), the login card's logo image loaded
-//      and the name read from `app.name`; axe 0 serious; the old placeholder name «جمعية الأمل» nowhere.
+//   1. Signed out: the tab title, the favicon set served (ico + 192 + apple-touch), the login card's full logo loaded
+//      (named by its alt); axe 0 serious; the old placeholder name «جمعية الأمل» nowhere.
 //   2. Signed in (Admin, 1440): the sidebar logo loaded at 48×48 beside «رواد» / «للأعمال الخيرية».
 //   3. The collapsed rail (1100): only the logo shows, still loaded.
 //   4. /design-system (full logo + mark sample) and /departments (the org-chart root) carry the new name.
@@ -32,7 +32,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-EG' });
   const page = await context.newPage();
   await page.goto(`${WEB_URL}/login`);
-  await page.locator('.login-card__mark').waitFor();
+  await page.locator('.login-card__logo').waitFor();
   proof.check('tab title', (await page.title()) === TITLE, await page.title());
   for (const path of ['/favicon.ico', '/brand/icon-192.png', '/brand/apple-touch-icon.png', '/brand/rowad-mark.png', '/brand/rowad-logo.png']) {
     const res = await page.request.get(`${WEB_URL}${path}`);
@@ -41,10 +41,10 @@ try {
   }
   const icons = await page.$$eval('link[rel~="icon"], link[rel="apple-touch-icon"]', (ls) => ls.map((l) => l.getAttribute('href')));
   proof.check('favicon links', ['favicon.ico', 'brand/icon-192.png', 'brand/apple-touch-icon.png'].every((h) => icons.includes(h)), icons.join(', '));
-  const mark = await imgState(page, '.login-card__mark');
-  proof.check('login: logo image loaded at 48×48', mark.loaded && mark.w === 48 && mark.h === 48, JSON.stringify(mark));
-  const loginName = (await page.locator('.login-card__brand b').innerText()).trim();
-  proof.check('login: name «رواد»', loginName === 'رواد', loginName);
+  const full = await imgState(page, '.login-card__logo');
+  proof.check('login: full logo loaded at 120×170', full.loaded && full.w === 120 && full.h === 170, JSON.stringify(full));
+  const alt = await page.locator('.login-card__logo').getAttribute('alt');
+  proof.check('login: logo named «شعار رواد للأعمال الخيرية»', alt === 'شعار رواد للأعمال الخيرية', alt);
   proof.check('login: no «جمعية الأمل»', !(await bodyHasOldName(page)));
   await proof.axe({ page, role: 'signed-out' }, '/login');
   await page.screenshot({ path: join(OUT, 'brand-login-1440.png') });

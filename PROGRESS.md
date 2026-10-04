@@ -5488,7 +5488,7 @@ grey border). The blue panel is detected and cropped (Pillow, inset a few px); s
 |---|---|
 | `index.html` | title «رواد — نظام إدارة الجمعية»; favicon + 192 PNG + apple-touch-icon links |
 | Sidebar brand (`layout/shell/app-sidebar`) | the mark image (the artboard's 48×48 slot, radius 12, `--side-ring`) + «رواد» / «للأعمال الخيرية»; the 1100 px rail shows the image alone |
-| Login card | the mark (48) + `app.name` «رواد» / `app.system` |
+| Login card | the full logo (120×170, named «شعار رواد للأعمال الخيرية») over `app.system` — follow-up below |
 | Print letterhead (`ui/print-page`), R2 season report, org-chart root | «رواد للأعمال الخيرية» |
 | `/design-system` | the full logo in the artboard's 84×118 slot; the mark in the identity sample |
 
@@ -5500,3 +5500,10 @@ logos decoded at their sizes on login / sidebar / rail / design system, the org 
 `/login` 0 serious); d0 60 / 0, d1 534 / 0, d2 278 / 0, w12 590 / 0 (Arabic only on every page × role).
 
 **Gates:** `ng lint` clean; `ng test` 12 files / 174; production build offline clean, `googleapis` 0; hex 0; secret 0.
+
+### Follow-up: the full logo on the login page (2026-10-04)
+
+The owner asked for the full logo on the login page: the card's brand is now `rowad-logo.png` centred at 120×170
+(radius `--r-card`), named by its alt, with «نظام إدارة الجمعية» under it (the written «رواد» beside a 48 px mark is
+gone — the logo carries the name). `brand.mjs` checks the full logo and its alt: 24 / 0; d0 60 / 0, w12 590 / 0.
+Gates: `ng lint` clean, `ng test` 174, production build offline clean, hex 0, secret 0.

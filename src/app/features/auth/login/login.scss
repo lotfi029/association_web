@@ -19,27 +19,22 @@
 
   &__brand {
     display: flex;
+    flex-direction: column;
     align-items: center;
     gap: var(--s3);
 
-    b {
-      display: block;
-      font-size: 15px;
-      font-weight: 600;
-    }
     span {
-      font-size: 12px;
+      font-size: 13px;
       color: var(--text-3);
     }
   }
 
-  &__mark {
-    width: 48px;
-    height: 48px;
-    border-radius: var(--s3);
+  &__logo {
+    width: 120px;
+    height: 170px;
+    border-radius: var(--r-card);
     display: block;
     object-fit: cover;
-    flex: none;
   }
 
   h1 {

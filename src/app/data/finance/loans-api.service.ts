@@ -1,0 +1,102 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { downloadFile } from '@core/http/download';
+import type {
+  CollectionRequest,
+  ContactRequest,
+  LoanCollectionPreview,
+  LoanCollectionResult,
+  LoanContactItem,
+  LoanDashboard,
+  LoanDetail,
+  LoanDocumentResult,
+  LoanFundSummary,
+  LoanListFilters,
+  LoanListItem,
+  PayoutRequest,
+  RegisterLoanCommand,
+  UpdateLoanRequest,
+} from './models/loan.model';
+import { queryParams } from './r2-params';
+
+/**
+ * R2W1. `/api/finance/loans` — `Finance.Infrastructure/Endpoints/LoanEndpoints.cs` (+ the write-off in
+ * `EntryEndpoints.cs:102`). Gates (callers gate the call like its button, never a 403):
+ * - reads (list, CSV, get, dashboard, fund summary, contacts): `Finance.Loans.View` (CSV also `Finance.Reports.Export`);
+ * - register, update, cancel, payout: `Finance.Loans.Manage`; approve (concurrent) and review a collection: `…Approve`;
+ * - preview, collect, add a contact: `Finance.Loans.Collect`; write-off: `Finance.Loans.WriteOff`.
+ * Loans are scoped by the caller's FundAccess to the loan fund (404 out of scope); the list pages 0-based with
+ * `X-Total-Count`. A-2 (`/pending`), A-3 (`/collections`) and I-1 (`/opening`) are absent on the target (r2-baseline).
+ */
+@Injectable({ providedIn: 'root' })
+export class LoansApiService {
+  private readonly http = inject(HttpClient);
+
+  list(filters: LoanListFilters) {
+    return this.http.get<readonly LoanListItem[]>('/api/finance/loans', { params: queryParams(filters), observe: 'response' });
+  }
+
+  exportCsv(filters: LoanListFilters): Promise<void> {
+    return downloadFile(this.http, '/api/finance/loans', { params: queryParams({ ...filters, page: null, pageSize: null, format: 'csv' }), fallbackName: 'loans.csv' });
+  }
+
+  get(id: string) {
+    return this.http.get<LoanDetail>(`/api/finance/loans/${id}`);
+  }
+
+  register(command: RegisterLoanCommand) {
+    return this.http.post<{ id: string }>('/api/finance/loans', command);
+  }
+
+  update(id: string, request: UpdateLoanRequest) {
+    return this.http.put<void>(`/api/finance/loans/${id}`, request);
+  }
+
+  approveConcurrent(id: string) {
+    return this.http.post<void>(`/api/finance/loans/${id}/approve`, {});
+  }
+
+  cancel(id: string, reason: string) {
+    return this.http.post<void>(`/api/finance/loans/${id}/cancel`, { reason });
+  }
+
+  payout(id: string, request: PayoutRequest) {
+    return this.http.post<LoanDocumentResult>(`/api/finance/loans/${id}/payout`, request);
+  }
+
+  dashboard(centerId: string | null, villageId: string | null) {
+    return this.http.get<LoanDashboard>('/api/finance/loans/dashboard', { params: queryParams({ centerId, villageId }) });
+  }
+
+  fundSummary(from: string | null, to: string | null, accountId: string | null) {
+    return this.http.get<LoanFundSummary>('/api/finance/loans/fund-summary', { params: queryParams({ from, to, accountId }) });
+  }
+
+  preview(id: string, amount: number, date: string | null) {
+    return this.http.get<LoanCollectionPreview>(`/api/finance/loans/${id}/collections/preview`, { params: queryParams({ amount, date }) });
+  }
+
+  collect(id: string, request: CollectionRequest) {
+    return this.http.post<LoanCollectionResult>(`/api/finance/loans/${id}/collections`, request);
+  }
+
+  reviewCollection(transactionId: string) {
+    return this.http.post<void>(`/api/finance/loans/collections/${transactionId}/review`, {});
+  }
+
+  contacts(id: string) {
+    return this.http.get<readonly LoanContactItem[]>(`/api/finance/loans/${id}/contacts`);
+  }
+
+  addContact(id: string, request: ContactRequest) {
+    return this.http.post<{ id: string }>(`/api/finance/loans/${id}/contacts`, request);
+  }
+
+  /** `multipart/form-data`: `reason` + an optional `file`; creates the E5 write-off entry (always another approver). */
+  requestWriteOff(id: string, reason: string, file: File | null) {
+    const body = new FormData();
+    body.append('reason', reason);
+    if (file) body.append('file', file, file.name);
+    return this.http.post<{ id: string }>(`/api/finance/loans/${id}/write-off`, body);
+  }
+}

@@ -1,7 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Observable, map, of, switchMap } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { R2_BASELINE } from './r2-baseline';
 import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 
 /** The one field each count needs from `TransactionPage` / `SponsorshipPage` (`Finance.Contracts/Transactions`,
@@ -30,6 +32,29 @@ const MAX_PAGES = 10;
  */
 export function financeBadgeSources(): readonly NavBadgeSource[] {
   const http = inject(HttpClient);
+  const permissions = inject(PermissionService);
+
+  /** The `X-Total-Count` of a 0-based rev. 2 list asked for one row. */
+  const totalOf = (url: string, params: Record<string, string | number>): Observable<number> =>
+    http.get<unknown[]>(url, { params: { ...params, page: 0, pageSize: 1 }, observe: 'response' }).pipe(map((r) => Number(r.headers.get('X-Total-Count') ?? 0)));
+  /**
+   * R2W1 `lnAppr` («تنتظر اعتمادك» on the loans page). A-2 (`/loans/pending/count`) is absent on the target, so the
+   * fallback adds the two sections the page can show from existing reads — each read called only with its own
+   * permission: concurrent loans (`GET /loans?lifecycle=AwaitingApproval`, Loans.Approve + Loans.View) and write-offs
+   * waiting for approval (`GET /entries?template=Forgive&status=Pending`, Entries.Approve + Entries.View). A role with
+   * only Transactions.Approve sees 0 here (its payouts and collections are in `fAppr`).
+   */
+  const loansPending = (): Observable<number> => {
+    if (R2_BASELINE.a2LoansPending) return http.get<number>('/api/finance/loans/pending/count');
+    const parts: Observable<number>[] = [];
+    if (permissions.has(FinancePermissions.Loans.Approve) && permissions.has(FinancePermissions.Loans.View)) {
+      parts.push(totalOf('/api/finance/loans', { lifecycle: 'AwaitingApproval' }));
+    }
+    if (permissions.has(FinancePermissions.Entries.Approve) && permissions.has(FinancePermissions.Entries.View)) {
+      parts.push(totalOf('/api/finance/entries', { template: 'Forgive', status: 'Pending' }));
+    }
+    return parts.length ? forkJoin(parts).pipe(map((ns) => ns.reduce((a, b) => a + b, 0))) : of(0);
+  };
 
   const overduePage = (page: number): Observable<OverdueSponsorshipPage> =>
     http.get<OverdueSponsorshipPage>('/api/finance/sponsorships', { params: { overdueOnly: true, page, size: PAGE } });
@@ -59,6 +84,11 @@ export function financeBadgeSources(): readonly NavBadgeSource[] {
       key: 'fOver',
       permission: FinancePermissions.Sponsorships.View,
       load: () => overdueFrom(1, 0),
+    },
+    {
+      key: 'lnAppr',
+      permission: [FinancePermissions.Loans.Approve, FinancePermissions.Entries.Approve],
+      load: loansPending,
     },
   ];
 }

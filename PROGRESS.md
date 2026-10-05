@@ -5564,3 +5564,29 @@ words are in `enum-labels.ts` (`loanInstallmentState`, `loanPaymentCheck`, `borr
 **Proof** `e2e/cloud/r2w0.mjs`: **60 steps, 0 failures** — FinanceManager (39 permissions), Accountant (25),
 LoansOfficer (3: Home + «القرض الحسن» only), KitchenAccountant (25): nav = the IA, every new page × tab opens with 0 403;
 Admin: the permission matrix = 200 rows and names «القرض الحسن / التسويات البسيطة / الأصول الثابتة / ترحيل الرواتب».
+
+## R2W1 — Finance rev. 2 data layer: 7 clients, models, `lnAppr`, the loan setup store, pure utilities (2026-10-05)
+
+**Built** (`src/app/data/finance/`)
+- Models copied from the contracts (each file names its source): `models/loan.model.ts` (list, figures, detail,
+  schedule, payments, contacts, register/update/payout/collection/contact requests, preview, dashboard, fund summary),
+  `loan-setup.model.ts` (centers, villages, projects, products, settings, borrowers, lookups), `entry.model.ts`,
+  `asset.model.ts`, `payroll.model.ts`, `position.model.ts`.
+- Clients, each with its gates in the doc comment: `loans-api` (+ CSV, write-off multipart), `borrowers-api`,
+  `loan-setup-api`, `entries-api` (+ CSV, attachment), `assets-api` (+ CSV), `payroll-api`, `position-api` (+ CSV);
+  `r2-params.ts` builds the query strings (0-based `page`, `X-Total-Count` read by `ServerPaging`).
+- `loan-setup.store.ts` (C5): centers / villages / projects for pickers, once per session with Loans.View.
+- `finance-badge-sources.ts` + `lnAppr`: A-2 absent → the fallback sum of `GET /loans?lifecycle=AwaitingApproval`
+  (only with Loans.Approve + Loans.View) and `GET /entries?template=Forgive&status=Pending` (only with Entries.Approve
+  + Entries.View); Transactions.Approve alone → no call, 0. `badge-invalidation.interceptor.ts`: loan / entry /
+  payroll writes invalidate `lnAppr` (+ `fAppr`, `fRev`).
+- `util/loan-terms.ts` (the API `LoanMath.Terms`: net = round2(amount × (1 − rate)), installment = round2(net ÷ n),
+  last = net − installment × (n − 1), half away from zero), `util/phone.ts` (C8: `wa.me/20` + digits without the 0),
+  `util/national-id.ts`; three specs.
+
+**Data:** the API's fin12 / fin13 / fin14 ran for the entry, asset and payroll fixtures: 41/42 — fin12 10 needs an
+approved General-fund reconciliation, which this fresh database doesn't have (a precondition, not a regression).
+
+**Proof** `e2e/cloud/r2w1.mjs` (node, FinanceManager, read-only): every client's GET diffed key-by-key against the
+TypeScript model read from source — **45 checks, 0 failures** (extra 0, missing 0 everywhere; the I-5 coverage line has
+no `paidBefore`, as the baseline says).

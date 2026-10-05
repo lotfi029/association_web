@@ -23,9 +23,14 @@ const numbers = {};
 const table = [];
 const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
 
-// The three registries, read from their source (the hub reads them unchanged): [{ key, label }].
+// The three registries, read from their source (the hub reads them unchanged): [{ key, label, permission }]. R2W9: an
+// entry may carry its own `permission` (listed only with it) and `noCsv` between `path` and `label`.
 const registry = (rel) =>
-  [...readFileSync(new URL(`../../src/app/features/${rel}`, import.meta.url), 'utf8').matchAll(/^ {4}key: '([^']+)',\n(?: {4}path: '[^']+',\n)? {4}label: '([^']+)'/gm)].map((m) => ({ key: m[1], label: m[2] }));
+  [
+    ...readFileSync(new URL(`../../src/app/features/${rel}`, import.meta.url), 'utf8').matchAll(
+      /^ {4}key: '([^']+)',\n(?: {4}path: '[^']+',\n)?(?: {4}permission: '([^']+)',\n)?(?: {4}noCsv: true,\n)? {4}label: '([^']+)'/gm,
+    ),
+  ].map((m) => ({ key: m[1], permission: m[2] ?? null, label: m[3] }));
 const REPORTS = {
   inventory: registry('inventory/reports/report-registry.ts'),
   kitchen: registry('kitchen/reports/report-registry.ts'),
@@ -143,7 +148,7 @@ try {
       const mods = REPORTS_PAGE.tabs.filter((t) => tabAllowed(t, has));
       proof.check(`${role}: Reports groups = its modules`, eq(st.groups, mods.map((t) => t.label)), st.groups.join(' | '));
       for (const t of mods) {
-        const want = [...REPORTS[t.id].map((r) => r.key), ...(LINKS[t.id] ?? []).filter(([, p]) => has(p) && has('Kitchen.Reports.View')).map(([id]) => id)];
+        const want = [...REPORTS[t.id].filter((r) => !r.permission || has(r.permission)).map((r) => r.key), ...(LINKS[t.id] ?? []).filter(([, p]) => has(p) && has('Kitchen.Reports.View')).map(([id]) => id)];
         const got = st.items.filter((i) => i.tab === t.id || (i.link && t.id === 'kitchen' && i.report?.startsWith('r'))).map((i) => i.report);
         proof.check(`${role}: Reports › ${t.label} = its registry (${REPORTS[t.id].length})${t.id === 'kitchen' ? ' + R1/R2 links' : ''}`, eq(got, want), `${got.join(',')} want ${want.join(',')}`);
       }

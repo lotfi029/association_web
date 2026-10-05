@@ -5,6 +5,9 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { PaymentMethod } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
+import { EntriesApiService } from '@data/finance/entries-api.service';
+import type { EntryItem } from '@data/finance/models/entry.model';
+import { money } from '@core/format/format';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -24,7 +27,19 @@ import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTr
     <ams-drawer [open]="type() !== null" [title]="title()" (closed)="closed.emit()">
       @if (type(); as t) {
         <p class="hint">يُنشأ مسودة، ثم تُرسل للاعتماد. التحويلات ليست إيرادًا ولا مصروفًا.</p>
-        <app-transaction-form [type]="t" [fundId]="fundId()" [(value)]="form" />
+        @if (settlesEntryId()) {
+          @if (settles(); as e) {
+            <div class="settles-banner" data-testid="settles-banner">
+              <strong>{{ t === 'Expense' ? 'يسدد' : 'يحصّل' }}: {{ e.number }} (المتبقي {{ money(e.openAmount ?? 0) }})</strong>
+              <span>الجهة: {{ e.partyName ?? '—' }} — البند يُحدد تلقائيًا ({{ t === 'Expense' ? 'سداد مستحقات' : 'تحصيل مستحقات' }}).</span>
+            </div>
+          } @else if (settlesError(); as msg) {
+            <p class="inline-error">{{ msg }}</p>
+          } @else {
+            <p class="hint">جارٍ تحميل المستحق…</p>
+          }
+        }
+        <app-transaction-form [type]="t" [fundId]="formFundId()" [settling]="settlesEntryId() !== null" [(value)]="form" />
         <div class="form-actions">
           <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="create()">إنشاء المسودة</ams-button>
           <ams-button variant="ghost" size="sm" (click)="closed.emit()">إغلاق</ams-button>
@@ -42,16 +57,24 @@ export class TransactionCreateDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  private readonly entries = inject(EntriesApiService);
+  protected readonly money = money;
 
   readonly type = input<EditableTransactionType | null>(null);
   /** The header fund (`null` = every fund in scope). */
   readonly fundId = input<string | null>(null);
+  /** R2W6: the open entry this income / expense settles (`?settles=`), or `null`. */
+  readonly settlesEntryId = input<string | null>(null);
   readonly closed = output<void>();
   readonly created = output<string>();
 
   protected readonly form = signal<TransactionFormValue>(emptyTransactionForm());
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly settles = signal<EntryItem | null>(null);
+  protected readonly settlesError = signal<string | null>(null);
+  /** A settlement's accounts come from the entry's own fund (`Entry.SettlementInvalid` otherwise). */
+  protected readonly formFundId = computed(() => this.settles()?.fundId ?? this.fundId());
   protected readonly title = computed(() => {
     const t = this.type();
     return t ? `${enumLabel('transactionType', t)} جديد` : '';
@@ -65,13 +88,35 @@ export class TransactionCreateDrawer {
         this.error.set(null);
       });
     });
+    effect(() => {
+      const id = this.settlesEntryId();
+      const open = this.type() !== null;
+      untracked(() => {
+        this.settles.set(null);
+        this.settlesError.set(null);
+        if (id && open) void this.loadSettles(id);
+      });
+    });
+  }
+
+  private async loadSettles(id: string): Promise<void> {
+    try {
+      const entry = await firstValueFrom(this.entries.get(id));
+      if (this.settlesEntryId() !== id) return;
+      this.settles.set(entry);
+      this.form.update((f) => ({ ...f, amount: entry.openAmount, partyText: entry.partyName ?? '' }));
+    } catch (error: unknown) {
+      this.settlesError.set(transactionErrorMessage(error, this.errorDisplay).message);
+    }
   }
 
   protected async create(): Promise<void> {
     const type = this.type();
     const f = this.form();
     if (!type || !this.permissions.has(FinancePermissions.Transactions.Create)) return;
-    const problem = validate(type, f);
+    const settlesEntryId = this.settlesEntryId();
+    if (settlesEntryId && !this.settles()) return;
+    const problem = validate(type, f, settlesEntryId !== null);
     if (problem) {
       this.error.set(problem);
       return;
@@ -93,29 +138,31 @@ export class TransactionCreateDrawer {
                 date: f.date,
                 amount,
                 accountId: f.accountId ?? '',
-                categoryId: f.categoryId ?? '',
+                categoryId: settlesEntryId ? NO_CATEGORY : (f.categoryId ?? ''),
                 paymentMethod: method,
-                sourceSupplierId: f.supplierId,
-                sourceText: f.partyText.trim() || null,
+                sourceSupplierId: settlesEntryId ? null : f.supplierId,
+                sourceText: settlesEntryId ? null : f.partyText.trim() || null,
                 reference,
                 notes,
                 kitchenId,
                 seasonId,
+                settlesEntryId,
               })
             : this.api.createExpense({
                 date: f.date,
                 amount,
                 accountId: f.accountId ?? '',
-                categoryId: f.categoryId ?? '',
+                categoryId: settlesEntryId ? NO_CATEGORY : (f.categoryId ?? ''),
                 paymentMethod: method,
-                payeeSupplierId: f.supplierId,
-                payeeBeneficiaryId: f.beneficiaryId,
-                payeeText: f.partyText.trim() || null,
+                payeeSupplierId: settlesEntryId ? null : f.supplierId,
+                payeeBeneficiaryId: settlesEntryId ? null : f.beneficiaryId,
+                payeeText: settlesEntryId ? null : f.partyText.trim() || null,
                 reference,
                 notes,
                 kitchenId,
                 seasonId,
                 productionOrderId: null,
+                settlesEntryId,
               }),
       );
       this.toast.show('أُنشئت المسودة.', 'success');
@@ -128,13 +175,16 @@ export class TransactionCreateDrawer {
   }
 }
 
-function validate(type: EditableTransactionType, f: TransactionFormValue): string | null {
+/** `CategoryId` is a non-nullable `Guid` on the command; with `SettlesEntryId` the API ignores it (forces its own). */
+const NO_CATEGORY = '00000000-0000-0000-0000-000000000000';
+
+function validate(type: EditableTransactionType, f: TransactionFormValue, settling: boolean): string | null {
   if (type === 'Transfer') {
     if (!f.fromAccountId || !f.toAccountId) return 'اختر حساب المصدر وحساب الوجهة.';
     if (f.fromAccountId === f.toAccountId) return 'التحويل يحتاج حسابين مختلفين.';
   } else {
     if (!f.accountId) return 'اختر الحساب.';
-    if (!f.categoryId) return 'اختر البند.';
+    if (!f.categoryId && !settling) return 'اختر البند.';
   }
   if (!f.date) return 'التاريخ مطلوب.';
   if (!isMoney(f.amount, false)) return 'أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.';

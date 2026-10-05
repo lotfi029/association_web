@@ -8,10 +8,23 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
-  it('has the design sidebar: Home + 22 module pages in 5 groups + Reports + Settings = 25', () => {
-    expect(IA_PAGES.length).toBe(25);
+  it('has the design sidebar: Home + 25 module pages in 5 groups + Reports + Settings = 28 (R2W0: +3 Finance)', () => {
+    expect(IA_PAGES.length).toBe(28);
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(25);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
+    expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
+  });
+
+  it('R2W0: the loan tabs are unscoped (R3), entries/assets carry the header fund, payroll does not (C3)', () => {
+    expect(page('floan').tabs.every((t) => t.scope === null)).toBe(true);
+    expect(page('fpay').tabs.every((t) => t.scope === null)).toBe(true);
+    expect(page('fasset').tabs.every((t) => t.scope === 'fund')).toBe(true);
+    expect(page('ftx').tabs.filter((t) => t.id === 'entries' || t.id === 'open').every((t) => t.scope === 'fund')).toBe(true);
+    const pending = page('floan').tabs.find((t) => t.id === 'pending')!;
+    expect(tabAllowed(pending, holder('Finance.Transactions.Approve'))).toBe(false);
+    expect(tabAllowed(pending, holder('Finance.Loans.View', 'Finance.Transactions.Approve'))).toBe(true);
+    expect(pageForPath('/finance/loans/abc')?.id).toBe('floan');
+    expect(pageForPath('/finance/payroll/abc')?.id).toBe('fpay');
   });
 
   it('shows a page when any of its tabs is allowed, and only those tabs', () => {
@@ -67,7 +80,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(184);
+    expect(catalog.size).toBe(200);
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });
@@ -79,7 +92,7 @@ describe('IA (D4)', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     const withActions = IA_PAGES.filter((p) => p.actions?.length);
-    expect(withActions.map((p) => p.id)).toEqual(['invdocs', 'kprod', 'kmat', 'ftx']);
+    expect(withActions.map((p) => p.id)).toEqual(['invdocs', 'kprod', 'kmat', 'ftx', 'floan', 'fasset', 'fpay']);
     for (const p of withActions) {
       for (const a of p.actions!) {
         expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);

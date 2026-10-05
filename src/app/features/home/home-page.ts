@@ -47,6 +47,9 @@ const COUNT_ROWS: Readonly<
   fAppr: { title: 'حركات مالية بانتظار الاعتماد', tag: 'اعتماد مالي', tone: 'warning' },
   fRev: { title: 'حركات تلقائية تحتاج مراجعة', tag: 'مراجعة', tone: 'warning' },
   fOver: { title: 'أقساط كفالات متأخرة', tag: 'متأخر', tone: 'danger' },
+  // R2W5: the loans workspace (G9-B) and the late borrowers of the dashboard's month KPI (N7).
+  lnAppr: { title: 'تحتاج اعتمادك — القرض الحسن', tag: 'قرض', tone: 'warning' },
+  lnLate: { title: 'مستفيدون متأخرون في القرض الحسن', tag: 'متأخر', tone: 'danger' },
 };
 
 const MODULE_OF_GROUP: Readonly<Record<string, ModuleId>> = {

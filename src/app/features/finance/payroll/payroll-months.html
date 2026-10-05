@@ -1,0 +1,79 @@
+<div class="pagehead">
+  <div>
+    <h1>الرواتب</h1>
+    <p>
+      مسير شهري بإجماليات الأقسام فقط — الأقسام وعدد الموظفين من الموارد البشرية، والمالية لا ترى
+      راتب كل موظف. الترحيل يُنشئ مصروف صافي لكل صندوق، والتأمينات والضرائب «مستحقات علينا».
+    </p>
+  </div>
+</div>
+
+<div class="year-switch" role="group" aria-label="السنة">
+  <button
+    type="button"
+    class="seg"
+    data-testid="year-prev"
+    aria-label="السنة السابقة"
+    (click)="year.set(year() - 1)"
+  >
+    ‹ {{ year() - 1 }}
+  </button>
+  <strong class="num" data-testid="year-current">{{ year() }}</strong>
+  <button
+    type="button"
+    class="seg"
+    data-testid="year-next"
+    aria-label="السنة التالية"
+    (click)="year.set(year() + 1)"
+  >
+    {{ year() + 1 }} ›
+  </button>
+</div>
+
+@if (sheets.isLoading() && !sheets.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (listError(); as msg) {
+  <ams-empty [message]="msg" />
+} @else {
+  <div class="month-cards" data-testid="payroll-months">
+    @for (c of cards(); track c.month) {
+      <div
+        class="month-card"
+        [class.month-card--on]="highlight() === c.month"
+        [attr.data-month]="c.month"
+      >
+        <div class="month-card__head">
+          <strong>{{ c.label }}</strong>
+          @if (c.sheet; as s) {
+            <ams-pill [variant]="pill(s.status, s.noPayroll)">{{ statusText(s) }}</ams-pill>
+          } @else {
+            <span class="hint">—</span>
+          }
+        </div>
+        @if (c.sheet; as s) {
+          <button type="button" class="btn-link" [attr.data-sheet]="s.number" (click)="open(s)">
+            <span dir="ltr">{{ s.number }}</span
+            >&nbsp;· الصافي <span class="num">{{ money(s.net) }}</span>
+          </button>
+          @if (c.reversedCount) {
+            <span class="hint">معكوس من قبل: {{ c.reversedCount }}</span>
+          }
+        }
+        @if (canCreate(c)) {
+          <button
+            type="button"
+            class="btn-link"
+            data-testid="payroll-create"
+            [disabled]="busy() === c.month"
+            (click)="create(c.month)"
+          >
+            + إنشاء المسير
+          </button>
+        }
+      </div>
+    }
+  </div>
+  @if (error(); as msg) {
+    <p class="inline-error" data-testid="payroll-months-error">{{ msg }}</p>
+  }
+}

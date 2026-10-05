@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { ENUM_LABELS, enumLabel, enumOptions } from './enum-labels';
 
 describe('enum-labels registry (W0)', () => {
-  it('labels every permission module and entity of the 184-permission catalog in Arabic', () => {
+  it('labels every permission module and entity of the 200-permission catalog in Arabic', () => {
     expect(enumLabel('permissionModule', 'Finance')).toBe('الحسابات');
     expect(enumLabel('permissionEntity', 'Kitchen.Seasons')).toBe('مواسم المطبخ');
     expect(Object.keys(ENUM_LABELS.permissionModule)).toHaveLength(6);
-    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(52);
+    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(56);
   });
 
   it('never falls back to the raw Latin value', () => {

@@ -1,5 +1,7 @@
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
+import type { LoanFundSummary } from '@data/finance/models/loan.model';
+import type { PositionReport } from '@data/finance/models/position.model';
 import type {
   AccountMovement,
   AccountStatement,
@@ -79,17 +81,26 @@ export interface FinanceReportView {
   readonly notes?: readonly string[];
 }
 
+/** R2W8: what a report's view may need beyond the reply — the header fund (C4: the position report marks its row). */
+export interface FinanceReportContext {
+  readonly headerFundId: string | null;
+}
+
 export interface FinanceReportDef {
   /** The `?r=` key (prototype `FREPS` ids). */
   readonly key: string;
-  /** The route segment under `/api/finance/reports/`. */
+  /** The route segment under `/api/finance/reports/`, or (R2W8) an absolute API path starting with `/`. */
   readonly path: string;
+  /** R2W8: a read gated other than `Finance.Reports.View` — the entry is listed and run only with it (never a 403). */
+  readonly permission?: string;
+  /** R2W8: the endpoint has no `?format=csv`. */
+  readonly noCsv?: boolean;
   readonly label: string;
   readonly description: string;
   readonly filters: readonly FinanceReportFilterDef[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
   readonly paged?: boolean;
-  view(data: unknown): FinanceReportView;
+  view(data: unknown, context?: FinanceReportContext): FinanceReportView;
   /** Total rows of a paged reply. */
   totalCount?(data: unknown): number;
 }
@@ -583,6 +594,122 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               cancelled: who(x.cancelledByAr, x.cancelledAtUtc),
             })),
             empty: 'لا مستندات مطابقة.',
+          },
+        ],
+      };
+    },
+  },
+  // ─── R2W8: Finance rev. 2 ───────────────────────────────────────────────────────────────────────────────────────
+  {
+    // D-15 «ما نملكه وما علينا»: `GET /reports/position?asOf` (Reports.View; CSV with Reports.Export). No `fundId` (C4):
+    // the rows are the caller's funds, the header fund's row is marked, the total is the API's.
+    key: 'position',
+    path: 'position',
+    label: 'ما نملكه وما علينا',
+    description: 'النقدية والقروض لدى المستفيدين وقيمة الأصول والمستحقات لنا وعلينا، لكل صندوق في تاريخ.',
+    filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }],
+    view: (data, context) => {
+      const r = data as PositionReport;
+      return {
+        metrics: [
+          { label: 'النقدية', value: money(r.cash) },
+          { label: 'القروض لدى المستفيدين', value: money(r.loans) },
+          { label: 'قيمة الأصول', value: money(r.assets) },
+          { label: 'مستحقات لنا', value: money(r.owedToUs) },
+          { label: 'مستحقات علينا', value: money(r.weOwe) },
+          { label: 'الصافي', value: money(r.net), detail: `في ${formatDateOnly(r.asOf)}` },
+        ],
+        tables: [
+          {
+            columns: [
+              { key: 'fund', label: 'الصندوق' },
+              { key: 'cash', label: 'النقدية', numeric: true },
+              { key: 'loans', label: 'القروض', numeric: true },
+              { key: 'assets', label: 'الأصول', numeric: true },
+              { key: 'owedToUs', label: 'لنا', numeric: true },
+              { key: 'weOwe', label: 'علينا', numeric: true },
+              { key: 'net', label: 'الصافي', numeric: true },
+            ],
+            rows: r.funds.map((f) => ({
+              fund: f.fundId === context?.headerFundId ? `${f.fundNameAr} ◀ صندوق رأس الصفحة` : f.fundNameAr,
+              cash: money(f.cash),
+              loans: money(f.loans),
+              assets: money(f.assets),
+              owedToUs: money(f.owedToUs),
+              weOwe: money(f.weOwe),
+              net: money(f.net),
+            })),
+            footer: {
+              fund: 'الإجمالي',
+              cash: money(r.cash),
+              loans: money(r.loans),
+              assets: money(r.assets),
+              owedToUs: money(r.owedToUs),
+              weOwe: money(r.weOwe),
+              net: money(r.net),
+            },
+            empty: 'لا صناديق في نطاقك.',
+          },
+        ],
+        notes: ['الصافي = النقدية + القروض + الأصول + مستحقات لنا − مستحقات علينا. كل بند حتى تاريخه، ويُحسب حتى تاريخ عكسه إن عُكس.'],
+      };
+    },
+  },
+  {
+    // «صندوق القرض الحسن»: `GET /api/finance/loans/fund-summary?from&to` (Loans.View — listed only with it; no CSV). The
+    // same figures as the loan dashboard's «صندوق القرض» tab; «مصروفات أخرى من صندوق القرض» on its own line (R10).
+    key: 'loan-fund',
+    path: '/api/finance/loans/fund-summary',
+    permission: 'Finance.Loans.View',
+    noCsv: true,
+    label: 'صندوق القرض الحسن',
+    description: 'رصيد أول المدة + التبرعات + التحصيلات − الصرف ± الباقي = رصيد آخر المدة، ثم ما لدى المستفيدين والمنح والإعفاءات والمتبرعون.',
+    filters: [FROM, TO],
+    view: (data) => {
+      const s = data as LoanFundSummary;
+      const line = (label: string, value: number) => ({ item: label, amount: money(value) });
+      return {
+        metrics: [
+          { label: 'رصيد أول المدة', value: money(s.openingCash), detail: period(s.from, s.to) },
+          { label: 'رصيد آخر المدة', value: money(s.closingCash) },
+          { label: 'لدى المستفيدين (متبقٍ)', value: money(s.outstandingWithBorrowers) },
+        ],
+        tables: [
+          {
+            title: 'حركة النقدية',
+            columns: [
+              { key: 'item', label: 'البند' },
+              { key: 'amount', label: 'المبلغ', numeric: true },
+            ],
+            rows: [
+              line('رصيد أول المدة', s.openingCash),
+              line('+ تبرعات للصندوق', s.donations),
+              line('+ تحصيلات الأقساط', s.collections),
+              line('− صرف القروض', s.payouts),
+              line('+ إيرادات أخرى', s.otherIncome),
+              line('− مصروفات أخرى من صندوق القرض', s.otherExpenses),
+              line('± تحويلات وتسويات', s.transfersAndAdjustments),
+              line('± عكس مستندات', s.reversals),
+            ],
+            footer: { item: 'رصيد آخر المدة', amount: money(s.closingCash) },
+          },
+          {
+            title: 'خارج النقدية',
+            columns: [
+              { key: 'item', label: 'البند' },
+              { key: 'amount', label: 'المبلغ', numeric: true },
+            ],
+            rows: [line('لدى المستفيدين (متبقٍ)', s.outstandingWithBorrowers), line('منح (خصومات القروض)', s.grants), line('إعفاءات', s.writeOffs)],
+          },
+          {
+            title: 'المتبرعون للصندوق',
+            columns: [
+              { key: 'name', label: 'المتبرع' },
+              { key: 'amount', label: 'المبلغ', numeric: true },
+              { key: 'count', label: 'عدد التبرعات', numeric: true },
+            ],
+            rows: s.donors.map((d) => ({ name: d.name, amount: money(d.amount), count: number(d.count) })),
+            empty: 'لا تبرعات في الفترة.',
           },
         ],
       };

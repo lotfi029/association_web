@@ -22,10 +22,11 @@ export interface TabItem {
           type="button"
           role="tab"
           class="ams-tabs__tab"
-          [id]="'tab-' + tab.id"
-          [attr.data-tab-id]="tab.id"
+          [id]="'tab-' + idPrefix() + tab.id"
+          [attr.data-tab-id]="idPrefix() ? null : tab.id"
+          [attr.data-inner-tab-id]="idPrefix() ? tab.id : null"
           [attr.aria-selected]="tab.id === active()"
-          [attr.aria-controls]="panels() ? 'tabpanel-' + tab.id : null"
+          [attr.aria-controls]="panels() ? 'tabpanel-' + idPrefix() + tab.id : null"
           [attr.tabindex]="tab.id === active() ? 0 : -1"
           (click)="active.set(tab.id)"
           (keydown)="onKey($event, i)"
@@ -47,6 +48,9 @@ export class AmsTabs {
   readonly label = input<string>('');
   /** True when the page renders `role="tabpanel"` elements with `id="tabpanel-<id>"` (then each tab controls one). */
   readonly panels = input(false);
+  /** R2W2: a tab strip nested inside a hub page (a card's sections) — its ids get this prefix (no clash with the
+   * page's `tab-<id>`) and it carries `data-inner-tab-id` instead of `data-tab-id` (the page's tabs only). */
+  readonly idPrefix = input('');
 
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 

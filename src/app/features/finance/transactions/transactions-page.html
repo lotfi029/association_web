@@ -67,6 +67,9 @@
             @if (row.isSystemGenerated) {
               <ams-pill variant="info">آلي</ams-pill>
             }
+            @if (categoryKinds.badgeOf(row.categoryId); as kind) {
+              <ams-pill variant="accent" data-testid="kind-badge">{{ kind }}</ams-pill>
+            }
             @if (row.needsReview) {
               <ams-pill variant="warning">مراجعة</ams-pill>
             }
@@ -95,5 +98,5 @@
   </ams-card>
 }
 
-<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" (closed)="newType.set(null)" (created)="onCreated($event)" />
+<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (created)="onCreated($event)" />
 <app-transaction-drawer [transactionId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" (openOther)="drawer.open($event)" />

@@ -1,0 +1,83 @@
+@if (request()) {
+  <div class="ams-scrim" role="dialog" aria-modal="true" aria-labelledby="collect-title" data-testid="collect-dialog">
+    <div class="collect">
+      <h2 id="collect-title">
+        تحصيل قسط
+        @if (loaded(); as d) {
+          من {{ d.loan.borrowerName }}
+        }
+      </h2>
+
+      @if (picking() && !loanId()) {
+        <section data-testid="collect-picker" aria-label="اختيار المستفيد">
+          <ams-field label="الرقم القومي أو الاسم أو التليفون" hint="ابدأ الكتابة واختر من القائمة — تظهر القرية بجانب الاسم لتجنب تشابه الأسماء" [value]="query()" (valueChange)="onQuery($any($event))" />
+          <ul class="picker">
+            @for (b of hits(); track b.id) {
+              <li>
+                <button type="button" class="picker__item" (click)="pickBorrower(b)">
+                  <b>{{ b.fullName }}</b> — {{ b.villageNameAr }} · <span dir="ltr">{{ b.nationalId }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          @if (pickedBorrower() && borrowerLoans().length > 1) {
+            <p class="muted">للمستفيد أكثر من قرض نشط — اختر القرض:</p>
+            <ul class="picker">
+              @for (l of borrowerLoans(); track l.id) {
+                <li>
+                  <button type="button" class="picker__item" (click)="loanId.set(l.id)"><span dir="ltr">{{ l.number }}</span> · {{ l.productNameAr }}</button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+
+      @if (loaded(); as d) {
+        <p class="muted">{{ d.loan.centerNameAr }} — {{ d.loan.villageNameAr }} · <span dir="ltr">{{ d.loan.number }}</span> · المتبقي {{ money(d.loan.figures.remaining) }}</p>
+        <div class="formgrid">
+          <ams-field label="قيمة القسط المدفوع" kind="number" hint="اكتب المبلغ المستلم كما هو — لو أكثر أو أقل من القسط يوزَّع على الأقدم أولًا" [minValue]="0" [(value)]="amount" />
+          <ams-field label="تاريخ التحصيل" kind="date" hint="يوم استلام المبلغ فعلًا. لا تاريخ مستقبلي ولا داخل شهر مقفل" [(value)]="date" />
+          <ams-field label="أين وُضع المبلغ؟" kind="select" hint="الخزينة أو البنك الذي دخله المبلغ (حسابات صندوق القرض)" [options]="accountOptions()" [value]="accountId() ?? ''" (valueChange)="accountId.set($any($event))" />
+          <ams-field label="طريقة الدفع" kind="select" [optional]="true" [options]="methodOptions" [value]="method() ?? ''" (valueChange)="method.set($any($event))" />
+          <ams-field label="ملاحظات" hint="اختياري — مثل «دفع عن شهرين»" [optional]="true" [(value)]="notes" />
+        </div>
+
+        @if (shownPreview(); as p) {
+          <section class="preview" data-testid="collect-preview" aria-label="محسوب تلقائيًا">
+            <dl class="deflist">
+              <dt>القسط المقرر</dt>
+              <dd class="num">{{ money(p.scheduledInstallment) }}</dd>
+              <dt>رقم القسط</dt>
+              <dd class="num">{{ p.nextInstallmentNo }}</dd>
+              <dt>أقساط متبقية بعد الدفع</dt>
+              <dd class="num">{{ p.installmentsLeftAfter }}</dd>
+              <dt>المتبقي بعده</dt>
+              <dd class="num" data-testid="collect-remaining-after">{{ money(p.remainingAfter) }}</dd>
+            </dl>
+            @if (blocking(); as b) {
+              <p class="status status--bad" data-testid="collect-blocking">⚠ {{ b }} — <b>لا يمكن الحفظ</b></p>
+            } @else {
+              <p class="sentence" data-testid="collect-sentence">{{ p.sentence }}</p>
+              @if (p.check === 'AmountDiffers') {
+                <p class="status status--warn" data-testid="collect-check">
+                  <ams-pill variant="warning">⚠ المبلغ يختلف عن القسط</ams-pill> يُحفظ ويظهر في «تحتاج مراجعة»
+                </p>
+              } @else {
+                <p class="status" data-testid="collect-check"><ams-pill variant="success">✔ سليم</ams-pill></p>
+              }
+            }
+          </section>
+        }
+      }
+
+      @if (error(); as e) {
+        <p class="inline-error" role="alert" data-testid="collect-error">{{ e }}</p>
+      }
+      <div class="form-actions">
+        <ams-button variant="ghost" (click)="closed.emit()">إلغاء</ams-button>
+        <ams-button variant="primary" data-testid="collect-save" [disabled]="busy() || !canSave()" (click)="save()">حفظ — يرسل للاعتماد</ams-button>
+      </div>
+    </div>
+  </div>
+}

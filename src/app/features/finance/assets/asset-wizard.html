@@ -1,0 +1,209 @@
+<ams-drawer [open]="open()" title="إضافة أصل" (closed)="closed.emit()">
+  @if (open()) {
+    <div class="asset-wizard" data-testid="asset-wizard">
+      <ams-stepper label="خطوات إضافة أصل" [steps]="steps()" />
+
+      @if (step() === 1) {
+        <div
+          class="money-question"
+          role="radiogroup"
+          aria-label="مصدر الأصل"
+          data-testid="asset-source"
+        >
+          @for (s of sourceOptions(); track s.id) {
+            <button
+              type="button"
+              role="radio"
+              class="seg"
+              [class.seg--on]="source() === s.id"
+              [attr.aria-checked]="source() === s.id"
+              [disabled]="s.disabled"
+              [attr.data-source]="s.id"
+              (click)="chooseSource(s.id)"
+            >
+              {{ s.label }}
+            </button>
+          }
+        </div>
+        @if (!purchaseId()) {
+          <p class="hint">
+            ⓘ «من مشتريات معتمدة»: افتح مصروف «شراء أصل» المعتمد من «الحركات المالية» واضغط «سجّل
+            الأصل» — المبلغ والتاريخ والصندوق يُملؤون تلقائيًا.
+          </p>
+        }
+        <div class="formgrid">
+          @if (source() === 'Purchase') {
+            @if (purchase(); as p) {
+              <dl class="kv" data-testid="asset-purchase">
+                <dt>عملية الشراء</dt>
+                <dd>
+                  <span dir="ltr">{{ p.number }}</span>
+                </dd>
+                <dt>المبلغ</dt>
+                <dd class="num">{{ money(p.amount) }}</dd>
+                <dt>التاريخ</dt>
+                <dd>{{ formatDateOnly(p.date) }}</dd>
+                <dt>الصندوق</dt>
+                <dd>{{ p.fundNameAr }}</dd>
+              </dl>
+              <p class="hint">ⓘ التكلفة والتاريخ والصندوق من عملية الشراء نفسها ولا تُعدَّل هنا.</p>
+            } @else {
+              <p class="hint">جارٍ تحميل عملية الشراء…</p>
+            }
+          } @else {
+            @if (source() === 'InKind') {
+              <div class="picker-wrap">
+                <ams-supplier-lookup-picker
+                  label="المتبرع (اختياري)"
+                  type="Donor"
+                  [search]="searchDonors"
+                  [selectedLabel]="donorLabel()"
+                  [value]="donorId()"
+                  (valueChange)="setDonor($event)"
+                />
+                <span class="ams-fgroup__hint">ⓘ لا تتحرك فلوس — تُسجَّل القيمة التقديرية</span>
+              </div>
+            }
+            <ams-field
+              label="التكلفة / القيمة"
+              kind="number"
+              [step]="0.01"
+              [minValue]="0"
+              hint="ⓘ سعر الشراء أو القيمة التقديرية للتبرع"
+              [value]="$any(cost())"
+              (valueChange)="cost.set($any($event))"
+            />
+            <ams-field
+              label="تاريخ الاقتناء"
+              kind="date"
+              hint="ⓘ يبدأ نقص القيمة من الشهر التالي"
+              [value]="acquiredOn()"
+              (valueChange)="acquiredOn.set($any($event) ?? '')"
+            />
+            @if (fundId()) {
+              <ams-field
+                label="الصندوق"
+                hint="ⓘ صندوق رأس الصفحة"
+                [value]="fundScope.funds().find((f) => f.id === assetFundId())?.nameAr ?? '—'"
+                [disabled]="true"
+              />
+            } @else {
+              <ams-field
+                label="الصندوق"
+                kind="select"
+                hint="ⓘ الصندوق الذي يملك الأصل"
+                [options]="fundOptions()"
+                [value]="assetFundId() ?? ''"
+                (valueChange)="assetFundId.set($any($event) || null)"
+              />
+            }
+            @if (source() === 'Opening') {
+              <ams-field
+                label="الإهلاك حتى يوم بدء النظام"
+                kind="number"
+                [step]="0.01"
+                [minValue]="0"
+                hint="ⓘ كم فقد الأصل من قيمته قبل بدء النظام"
+                [value]="$any(openingDepreciation())"
+                (valueChange)="openingDepreciation.set($any($event))"
+              />
+            }
+          }
+        </div>
+        <p class="hint">
+          ⓘ {{ minValue() ? 'أقل من ' + minValue() : 'أقل من الحد الأدنى' }} يُعامل كمصروف عادي ولا
+          يُسجَّل أصلًا.
+        </p>
+        <div class="form-actions">
+          <ams-button variant="primary" size="sm" data-testid="asset-next" (click)="next()"
+            >التالي</ams-button
+          >
+          <ams-button variant="ghost" size="sm" (click)="closed.emit()">إغلاق</ams-button>
+        </div>
+      } @else {
+        <div class="formgrid">
+          <ams-field
+            label="اسم الأصل"
+            hint="ⓘ اسم يعرفه الجميع، مثل «طابعة ليزر — الاستقبال»"
+            [value]="name()"
+            (valueChange)="name.set($any($event) ?? '')"
+          />
+          <ams-field
+            label="الفئة"
+            kind="select"
+            hint="ⓘ تحدد العمر المعتاد تلقائيًا"
+            [options]="categoryOptions()"
+            [value]="categoryId() ?? ''"
+            (valueChange)="pickCategory($any($event))"
+          />
+          <ams-field
+            label="العمر (سنوات)"
+            kind="number"
+            [step]="1"
+            [minValue]="0"
+            [maxValue]="50"
+            hint="ⓘ كم سنة سيُستخدم تقريبًا. 0 = لا يفقد قيمته (أرض)"
+            [value]="$any(lifeYears())"
+            (valueChange)="lifeYears.set($any($event))"
+          />
+          <ams-field
+            label="المكان"
+            hint="ⓘ أين يوجد الأصل"
+            [value]="location()"
+            (valueChange)="location.set($any($event) ?? '')"
+          />
+          @if (canPickCustodian()) {
+            <div class="picker-wrap">
+              <app-finance-employee-picker
+                label="المسؤول عن العهدة"
+                [value]="custodianId()"
+                [selectedLabel]="custodianLabel()"
+                (picked)="setCustodian($event)"
+              />
+              <span class="ams-fgroup__hint">ⓘ موظف من قائمة الموارد البشرية</span>
+            </div>
+          }
+          <ams-field
+            label="ملاحظات"
+            hint="ⓘ أي تفاصيل تفيد لاحقًا (الرقم التسلسلي مثلًا)"
+            [value]="notes()"
+            (valueChange)="notes.set($any($event) ?? '')"
+          />
+        </div>
+        <div class="auto-box" data-testid="asset-auto">
+          <strong>⚡ محسوب تلقائيًا</strong>
+          <div>
+            <span>نقص القيمة الشهري</span
+            ><b class="num" data-testid="asset-monthly">{{ money(monthly()) }}</b>
+          </div>
+          <div><span>يبدأ من</span><b>الشهر التالي للاقتناء</b></div>
+          <div>
+            <span>تنتهي قيمته بعد</span
+            ><b data-testid="asset-months">{{
+              months() === null ? 'لا تنتهي' : months() + ' شهر'
+            }}</b>
+          </div>
+        </div>
+        <p class="hint">
+          ⓘ «نقص القيمة الشهري» (الإهلاك) = التكلفة ÷ (العمر × 12). النظام يحسبه وحده للشهور
+          المكتملة.
+        </p>
+        <div class="form-actions">
+          <ams-button
+            variant="primary"
+            size="sm"
+            data-testid="asset-save"
+            [disabled]="busy()"
+            (click)="save()"
+            >حفظ الأصل</ams-button
+          >
+          <ams-button variant="secondary" size="sm" (click)="back()">السابق</ams-button>
+          <ams-button variant="ghost" size="sm" (click)="closed.emit()">إغلاق</ams-button>
+        </div>
+      }
+      @if (error(); as msg) {
+        <p class="inline-error" data-testid="asset-error">{{ msg }}</p>
+      }
+    </div>
+  }
+</ams-drawer>

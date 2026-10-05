@@ -1,12 +1,13 @@
 <div class="pagehead">
   <div>
     <h1>التقارير المالية</h1>
-    <p>كل التقارير من سجل الحركات المعتمدة، مقصورة على صناديق نطاقك. سجل المستندات يعرض كل الحالات.</p>
+    <p>
+      كل التقارير من سجل الحركات المعتمدة، مقصورة على صناديق نطاقك. سجل المستندات يعرض كل الحالات.
+    </p>
   </div>
 </div>
 
 <div class="repgrid">
-
   <div class="repbody">
     <ams-card [heading]="report().label" [subheading]="report().description">
       @if (canExport()) {
@@ -20,7 +21,12 @@
         @for (f of report().filters; track f.param) {
           @switch (f.kind) {
             @case ('date') {
-              <ams-field [label]="f.label" kind="date" [value]="valueOf(f)" (valueChange)="setFilter(f.param, $any($event))" />
+              <ams-field
+                [label]="f.label"
+                kind="date"
+                [value]="valueOf(f)"
+                (valueChange)="setFilter(f.param, $any($event))"
+              />
             }
             @case ('sponsor') {
               @if (canLookupSuppliers()) {
@@ -65,8 +71,12 @@
       }
     </ams-card>
 
-    @if (missing().length > 0) {
-      <ams-card><ams-empty [message]="'اختر ' + missing().join(' و') + ' لعرض التقرير.'" /></ams-card>
+    @if (!allowed()) {
+      <ams-card><ams-empty message="هذا التقرير لمن يملك صلاحية عرض القرض الحسن." /></ams-card>
+    } @else if (missing().length > 0) {
+      <ams-card
+        ><ams-empty [message]="'اختر ' + missing().join(' و') + ' لعرض التقرير.'"
+      /></ams-card>
     } @else if (result.isLoading() && !result.hasValue()) {
       <div class="loading">جارٍ التحميل…</div>
     } @else if (resultError(); as msg) {
@@ -82,7 +92,12 @@
         }
         @for (t of v.tables; track $index) {
           <ams-card [heading]="t.title ?? ''" [flush]="true">
-            <div class="table-wrap" tabindex="0" role="region" [attr.aria-label]="t.title || 'جدول التقرير'">
+            <div
+              class="table-wrap"
+              tabindex="0"
+              role="region"
+              [attr.aria-label]="t.title || 'جدول التقرير'"
+            >
               <table class="lines report-table">
                 <thead>
                   <tr>
@@ -100,7 +115,9 @@
                     </tr>
                   } @empty {
                     <tr>
-                      <td class="empty" [attr.colspan]="t.columns.length">{{ t.empty ?? 'لا بيانات.' }}</td>
+                      <td class="empty" [attr.colspan]="t.columns.length">
+                        {{ t.empty ?? 'لا بيانات.' }}
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -121,8 +138,15 @@
           <div class="pager">
             <span>صفحة {{ page() }} من {{ pageCount() }}</span>
             <div class="pager__actions">
-              <ams-button size="sm" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">السابق</ams-button>
-              <ams-button size="sm" [disabled]="page() >= pageCount()" (click)="goToPage(page() + 1)">التالي</ams-button>
+              <ams-button size="sm" [disabled]="page() <= 1" (click)="goToPage(page() - 1)"
+                >السابق</ams-button
+              >
+              <ams-button
+                size="sm"
+                [disabled]="page() >= pageCount()"
+                (click)="goToPage(page() + 1)"
+                >التالي</ams-button
+              >
             </div>
           </div>
         }

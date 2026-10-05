@@ -1,0 +1,373 @@
+<ams-drawer [open]="payrollId() !== null" [title]="title()" (closed)="closed.emit()">
+  @if (payrollId()) {
+    @if (sheet.isLoading() && !p()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (loadError(); as msg) {
+      <p class="inline-error" data-testid="payroll-load-error">{{ msg }}</p>
+    } @else if (p(); as s) {
+      <div data-testid="payroll-drawer">
+        <div class="month-card__head">
+          <ams-pill
+            [variant]="
+              s.noPayroll
+                ? 'neutral'
+                : s.status === 'Posted'
+                  ? 'success'
+                  : s.status === 'Draft'
+                    ? 'warning'
+                    : 'archived'
+            "
+          >
+            {{ s.noPayroll ? 'لا رواتب' : enumLabel('payrollStatus', s.status) }}
+          </ams-pill>
+          <span dir="ltr" class="num">{{ s.number }}</span>
+        </div>
+
+        @if (editable() && !result()) {
+          <ams-stepper label="خطوات ترحيل الرواتب" [steps]="steps()" />
+
+          @if (step() === 1) {
+            <p class="hint">
+              ⓘ الأقسام وعدد الموظفين من الموارد البشرية. الصافي = الإجمالي − الاستقطاعات. التأمينات
+              والضرائب تُسجَّل «مستحقات علينا» حتى تُدفع.
+            </p>
+            <div class="table-wrap">
+              <table class="sheet" data-testid="payroll-lines">
+                <thead>
+                  <tr>
+                    <th scope="col">القسم</th>
+                    <th scope="col">العدد</th>
+                    <th scope="col">إجمالي الرواتب</th>
+                    <th scope="col">تأمينات (حصة الموظف)</th>
+                    <th scope="col">ضرائب</th>
+                    <th scope="col">سلف وجزاءات</th>
+                    <th scope="col">حصة الجمعية في التأمينات</th>
+                    <th scope="col">الصافي</th>
+                    <th scope="col">على صندوق</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of lines(); track l.id; let i = $index) {
+                    <tr [attr.data-department]="l.departmentName">
+                      <th scope="row">{{ l.departmentName }}</th>
+                      <td class="num">{{ l.headcount }}</td>
+                      @for (k of numberKeys; track k) {
+                        <td>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            [attr.data-key]="k"
+                            [attr.aria-label]="keyLabels[k] + ' — ' + l.departmentName"
+                            [value]="l[k]"
+                            (input)="setNumber(i, k, $any($event.target).value)"
+                          />
+                        </td>
+                      }
+                      <td class="num" data-testid="line-net">{{ money(net(l)) }}</td>
+                      <td>
+                        <select
+                          [attr.aria-label]="'الصندوق — ' + l.departmentName"
+                          (change)="setFund(i, $any($event.target).value)"
+                        >
+                          @for (f of fundOptions(); track f.id) {
+                            <option [value]="f.id" [selected]="f.id === l.fundId">
+                              {{ f.nameAr }}
+                            </option>
+                          }
+                        </select>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>الإجمالي</td>
+                    <td class="num">{{ totals().headcount }}</td>
+                    <td class="num">{{ money(totals().gross) }}</td>
+                    <td class="num">{{ money(totals().insurance) }}</td>
+                    <td class="num">{{ money(totals().tax) }}</td>
+                    <td class="num">{{ money(totals().other) }}</td>
+                    <td class="num">{{ money(totals().employerShare) }}</td>
+                    <td class="num" data-testid="total-net">{{ money(totals().net) }}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="form-actions">
+              <ams-button
+                variant="primary"
+                size="sm"
+                data-testid="payroll-next"
+                [disabled]="busy()"
+                (click)="toAccounts()"
+                >التالي: الحسابات</ams-button
+              >
+              <ams-button
+                variant="secondary"
+                size="sm"
+                data-testid="payroll-save"
+                [disabled]="busy() || !dirty()"
+                (click)="saveLines()"
+                >حفظ</ams-button
+              >
+              <ams-button
+                variant="ghost"
+                size="sm"
+                data-testid="payroll-none"
+                (click)="confirmNoPayroll.set(true)"
+                >لا رواتب هذا الشهر</ams-button
+              >
+            </div>
+            @if (confirmNoPayroll()) {
+              <section class="panel" aria-label="لا رواتب هذا الشهر">
+                <p>يُغلق الشهر بلا رواتب ولا مستندات. هل تريد المتابعة؟</p>
+                <div class="form-actions">
+                  <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="noPayroll()"
+                    >تأكيد</ams-button
+                  >
+                  <ams-button variant="ghost" size="sm" (click)="confirmNoPayroll.set(false)"
+                    >رجوع</ams-button
+                  >
+                </div>
+              </section>
+            }
+          } @else if (step() === 2) {
+            <p class="hint">ⓘ حساب واحد لكل صندوق — يُصرف منه صافي رواتب أقسام هذا الصندوق.</p>
+            @if (!canReadAccounts()) {
+              <p class="note">اختيار الحسابات يحتاج صلاحية عرض الحركات المالية.</p>
+            } @else {
+              <div class="fund-accounts" data-testid="payroll-accounts">
+                @for (f of payingFunds(); track f.fundId) {
+                  <div
+                    class="fund-account"
+                    [class.fund-mark]="markedFunds().has(f.fundId)"
+                    [attr.data-fund]="f.fundNameAr"
+                  >
+                    <label [for]="'acc-' + f.fundId"
+                      >{{ f.fundNameAr }} — الصافي
+                      <span class="num">{{ money(f.net) }}</span></label
+                    >
+                    <select
+                      [id]="'acc-' + f.fundId"
+                      (change)="choose(f.fundId, $any($event.target).value)"
+                    >
+                      <option value="" [selected]="!chosen().get(f.fundId)">— اختر الحساب —</option>
+                      @for (a of accountsByFund().get(f.fundId) ?? []; track a.id) {
+                        <option [value]="a.id" [selected]="chosen().get(f.fundId) === a.id">
+                          {{ a.nameAr }} — الرصيد {{ money(a.balance) }}
+                        </option>
+                      }
+                    </select>
+                    <span class="hint">ⓘ الرصيد لا يشمل المصروفات المعلقة.</span>
+                  </div>
+                }
+              </div>
+            }
+            <div class="form-actions">
+              <ams-button
+                variant="primary"
+                size="sm"
+                data-testid="payroll-review"
+                (click)="toReview()"
+                >التالي: المراجعة</ams-button
+              >
+              <ams-button variant="secondary" size="sm" (click)="step.set(1)">السابق</ams-button>
+            </div>
+          } @else {
+            <ul class="review" data-testid="payroll-review-list">
+              @for (f of byFund(); track f.fundId) {
+                <li [attr.data-fund]="f.fundNameAr">
+                  @if (f.net > 0) {
+                    <div>
+                      يُنشأ مصروف «صافي رواتب {{ s.month }}/{{ s.year }}» بمبلغ
+                      <span class="num">{{ money(f.net) }}</span> من «{{ accountName(f.fundId) }}»
+                      في {{ f.fundNameAr }} — ينتظر الاعتماد.
+                    </div>
+                  }
+                  @if (f.insurance > 0) {
+                    <div class="hint">
+                      مستحقات علينا — التأمينات الاجتماعية
+                      <span class="num">{{ money(f.insurance) }}</span>
+                    </div>
+                  }
+                  @if (f.tax > 0) {
+                    <div class="hint">
+                      مستحقات علينا — مصلحة الضرائب <span class="num">{{ money(f.tax) }}</span>
+                    </div>
+                  }
+                  @if (f.share > 0) {
+                    <div class="hint">
+                      مستحقات علينا — حصة الجمعية في التأمينات
+                      <span class="num">{{ money(f.share) }}</span>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+            @if (totals().other > 0) {
+              <p class="hint">
+                السلف والجزاءات ({{ money(totals().other) }}) تُخصم من الصافي فقط ولا تصبح مستحقة
+                لأحد.
+              </p>
+            }
+            <div class="form-actions">
+              <ams-button
+                variant="primary"
+                size="sm"
+                data-testid="payroll-post"
+                [disabled]="busy()"
+                (click)="post()"
+                >ترحيل رواتب {{ s.month }}/{{ s.year }}</ams-button
+              >
+              <ams-button variant="secondary" size="sm" (click)="step.set(2)">السابق</ams-button>
+            </div>
+          }
+        } @else {
+          <dl class="kv">
+            <dt>الإجمالي</dt>
+            <dd class="num">{{ money(s.gross) }}</dd>
+            <dt>الاستقطاعات</dt>
+            <dd class="num">{{ money(s.insurance + s.tax + s.other) }}</dd>
+            <dt>حصة الجمعية في التأمينات</dt>
+            <dd class="num">{{ money(s.employerShare) }}</dd>
+            <dt>الصافي</dt>
+            <dd class="num" data-testid="sheet-net">{{ money(s.net) }}</dd>
+            @if (s.postedAtUtc) {
+              <dt>رُحّل في</dt>
+              <dd>{{ formatInstantCairo(s.postedAtUtc) }}</dd>
+            }
+            @if (s.reversedAtUtc) {
+              <dt>عُكس في</dt>
+              <dd>{{ formatInstantCairo(s.reversedAtUtc) }} — {{ s.reverseReason }}</dd>
+            }
+          </dl>
+          @if (s.lines.length && !s.noPayroll) {
+            <div class="table-wrap">
+              <table class="sheet">
+                <thead>
+                  <tr>
+                    <th scope="col">القسم</th>
+                    <th scope="col">العدد</th>
+                    <th scope="col">الإجمالي</th>
+                    <th scope="col">الاستقطاعات</th>
+                    <th scope="col">الصافي</th>
+                    <th scope="col">الصندوق</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of s.lines; track l.id) {
+                    <tr>
+                      <th scope="row">{{ l.departmentName }}</th>
+                      <td class="num">{{ l.headcount }}</td>
+                      <td class="num">{{ money(l.gross) }}</td>
+                      <td class="num">{{ money(l.insurance + l.tax + l.other) }}</td>
+                      <td class="num">{{ money(l.net) }}</td>
+                      <td>{{ l.fundNameAr }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (s.documents.length) {
+            <h3 class="entry-step">المستندات</h3>
+            <ul class="review" data-testid="payroll-documents">
+              @for (d of s.documents; track d.id) {
+                <li [attr.data-kind]="d.kind">
+                  {{ docKind(d.kind) }} —
+                  @if (d.kind === 'Payment') {
+                    <a
+                      routerLink="/finance/transactions"
+                      [queryParams]="{ tab: 'register', open: d.id }"
+                      ><span dir="ltr">{{ d.number }}</span></a
+                    >
+                  } @else {
+                    <a routerLink="/finance/transactions" [queryParams]="{ tab: 'open' }"
+                      ><span dir="ltr">{{ d.number }}</span></a
+                    >
+                    {{ d.partyText }}
+                  }
+                  — <span class="num">{{ money(d.amount) }}</span> —
+                  {{ docStatus(d.kind, d.status) }}
+                </li>
+              }
+            </ul>
+          }
+          @if (s.status === 'Posted' && canPost()) {
+            <div class="form-actions">
+              <ams-button
+                variant="danger"
+                size="sm"
+                data-testid="payroll-reverse"
+                (click)="reversing.set(!reversing())"
+                >عكس الترحيل</ams-button
+              >
+            </div>
+            @if (reversing()) {
+              <section class="panel" aria-label="عكس الترحيل">
+                <p class="hint">
+                  يُلغى ما ينتظر الاعتماد من مصروفات الصافي وتُعكس المستحقات؛ يُرفض إن اعتُمد مصروف
+                  صافٍ لم يُعكس.
+                </p>
+                <ams-field
+                  label="سبب العكس"
+                  kind="textarea"
+                  hint="ⓘ إجباري — يظهر في السجل"
+                  [value]="reverseReason()"
+                  (valueChange)="reverseReason.set($any($event) ?? '')"
+                />
+                <div class="form-actions">
+                  <ams-button
+                    variant="danger"
+                    size="sm"
+                    data-testid="payroll-reverse-save"
+                    [disabled]="busy()"
+                    (click)="reverse()"
+                    >عكس</ams-button
+                  >
+                  <ams-button variant="ghost" size="sm" (click)="reversing.set(false)"
+                    >رجوع</ams-button
+                  >
+                </div>
+              </section>
+            }
+          }
+        }
+
+        @if (result(); as r) {
+          <section class="panel" data-testid="payroll-result" aria-label="نتيجة الترحيل">
+            <strong>✓ رُحّلت الرواتب</strong>
+            <ul class="review">
+              @for (d of r.payments; track d.transactionId) {
+                <li>
+                  مصروف صافي رواتب — {{ d.fundNameAr }} —
+                  <a
+                    routerLink="/finance/transactions"
+                    [queryParams]="{ tab: 'register', open: d.transactionId }"
+                    data-testid="result-payment"
+                    ><span dir="ltr">{{ d.number }}</span></a
+                  >
+                  — <span class="num">{{ money(d.amount) }}</span> — ينتظر الاعتماد
+                </li>
+              }
+              @for (e of r.owed; track e.entryId) {
+                <li data-testid="result-owed">
+                  مستحقات علينا — {{ e.partyText }} — {{ e.fundNameAr }} —
+                  <span class="num">{{ money(e.amount) }}</span> —
+                  <a routerLink="/finance/transactions" [queryParams]="{ tab: 'open' }"
+                    >في المستحقات</a
+                  >
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (error(); as msg) {
+          <p class="inline-error" data-testid="payroll-error">{{ msg }}</p>
+        }
+      </div>
+    }
+  }
+</ams-drawer>

@@ -74,6 +74,11 @@ export const ENUM_LABELS = {
     'Finance.Reports': 'التقارير المالية',
     'Finance.Sponsorships': 'الكفالات',
     'Finance.Transactions': 'الحركات المالية',
+    // R2W0: Finance rev. 2
+    'Finance.Loans': 'القرض الحسن',
+    'Finance.Entries': 'التسويات البسيطة',
+    'Finance.Assets': 'الأصول الثابتة',
+    'Finance.Payroll': 'ترحيل الرواتب',
   },
   /** W6 (SE-W W3): `LinkedRequestItem.purpose` (SE-A2 F2). */
   requestPurpose: {
@@ -150,6 +155,7 @@ export const ENUM_LABELS = {
     Employee: 'موظف',
     Accountant: 'محاسب',
     FinanceManager: 'مدير مالي',
+    LoansOfficer: 'مسؤول القروض',
   },
   /** KS-W1 (D8): HR `EmploymentStatus` as sent in `RoleMember.employmentStatus`. */
   employmentStatus: {
@@ -236,11 +242,12 @@ export const ENUM_LABELS = {
     MealDistribution: 'صرف وجبات',
   },
   // ─── W8–W11 Finance (prototype v3.5 `fin` maps; the API sends the enum names, Finance.Domain/Enums) ─────────────
-  fundKind: { General: 'عام', Kitchen: 'المطبخ', Other: 'أخرى' },
+  // R2W0: the API wording wins (`FinanceEnumLabels.cs:69-78`) — «آخر», and the applies-to labels below.
+  fundKind: { General: 'عام', Kitchen: 'المطبخ', Other: 'آخر', Loan: 'القرض الحسن' },
   accountType: { Cash: 'خزينة نقدية', Bank: 'حساب بنكي' },
   categoryDirection: { Income: 'إيراد', Expense: 'مصروف' },
   /** prototype `FAPT` */
-  categoryAppliesTo: { AnyFund: 'كل الصناديق', General: 'العام فقط', Kitchen: 'المطبخ فقط' },
+  categoryAppliesTo: { AnyFund: 'أي صندوق', General: 'الصندوق العام', Kitchen: 'صندوق المطبخ', Loan: 'صندوق القرض الحسن' },
   /** prototype `FTT` */
   transactionType: { Income: 'إيراد', Expense: 'مصروف', Transfer: 'تحويل', Adjustment: 'تسوية', Reversal: 'عكس' },
   /** prototype `FST` */
@@ -274,6 +281,62 @@ export const ENUM_LABELS = {
   overpaymentPolicy: { Reject: 'رفض الزيادة', Credit: 'رصيد دائن للكافل' },
   reconciliationKind: { CashCount: 'جرد نقدية', BankStatement: 'كشف حساب بنكي' },
   reconciliationStatus: { Draft: 'مسودة', PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمدة', Cancelled: 'ملغاة' },
+  // ─── R2W0 Finance rev. 2 — copied verbatim from association_api `FinanceEnumLabels.cs:79-147` (the API wording wins) ─
+  categoryKind: { Normal: 'عادي', LoanPayout: 'صرف قرض', LoanRepayment: 'سداد قرض', AssetPurchase: 'شراء أصل', Payroll: 'رواتب', Settlement: 'سداد مستحقات' },
+  /** The stored loan lifecycle (`LoanStatus`). */
+  loanStatus: {
+    Draft: 'مسودة',
+    AwaitingApproval: 'بانتظار موافقة المدير',
+    PayoutPending: 'بانتظار اعتماد الصرف',
+    Active: 'نشط',
+    Paid: 'مسدد',
+    WrittenOff: 'معفى',
+    Cancelled: 'ملغي',
+  },
+  /** The sheet's computed status (`LoanDisplayStatus`). */
+  loanDisplayStatus: { NotStarted: 'لم يبدأ', Regular: 'منتظم', Late: 'متأخر', Paid: 'مسدد بالكامل', WrittenOff: 'معفى', Cancelled: 'ملغي' },
+  contactReason: { Overdue: 'متأخر', DueThisMonth: 'مستحق هذا الشهر', EndingSoon: 'ينتهي قريبًا', Other: 'أخرى' },
+  contactOutcome: {
+    Promised: 'وعد بالسداد',
+    NoAnswer: 'لا يرد',
+    AlreadyPaid: 'سدد بالفعل',
+    TravellingOrIll: 'مسافر / مريض',
+    Refuses: 'يرفض',
+    WillRenew: 'سيجدد',
+    WillStop: 'سيتوقف',
+  },
+  entryTemplate: {
+    Bill: 'فاتورة لم تُدفع',
+    OwedToUs: 'مبلغ مستحق لنا',
+    Retype: 'تصحيح نوع عملية',
+    Opening: 'أرصدة البداية',
+    Forgive: 'إعفاء',
+    Free: 'تسوية حرة',
+    Payroll: 'مستحقات الرواتب',
+  },
+  entryPlace: {
+    ExpenseType: 'نوع صرف',
+    IncomeType: 'نوع وارد',
+    WeOwe: 'مستحقات علينا',
+    OwedToUs: 'مستحقات لنا',
+    Assets: 'الأصول الثابتة',
+    Loans: 'قروض لدى المستفيدين',
+    Opening: 'أرصدة البداية',
+  },
+  entryStatus: { Draft: 'مسودة', Pending: 'بانتظار الاعتماد', Approved: 'معتمدة', Rejected: 'مرفوضة', Cancelled: 'ملغاة', Reversed: 'معكوسة' },
+  assetSource: { Purchase: 'شراء', InKind: 'تبرع عيني', Opening: 'رصيد افتتاحي' },
+  assetStatus: { Active: 'قائم', Disposed: 'مستبعد' },
+  disposalType: { Sold: 'بيع', Scrapped: 'تكهين', Donated: 'تبرع', Lost: 'فقد' },
+  payrollStatus: { Draft: 'مسودة', Posted: 'مرحّل', Reversed: 'معكوس' },
+  // ─── R2W0 web-only labels (C7: no API label table yet — recorded in PROGRESS «follow-ups for the API») ─────────
+  /** `LoanInstallmentItem.state` (derived, `LoanReads.cs:146-148`); wording from prototype `lnstmt`. */
+  loanInstallmentState: { Paid: 'مدفوع', Partial: 'جزئي', Late: 'متأخر', Due: 'مستحق هذا الشهر', Upcoming: 'قادم' },
+  /** `LoanPaymentItem.check` / `LoanCollectionPreview.check` (the two non-error values); prototype `lncol`. */
+  loanPaymentCheck: { Ok: '✔ سليم', AmountDiffers: '⚠ المبلغ يختلف عن القسط' },
+  /** `BorrowerDetail.status`: a loan display status, or `NoFunding`. */
+  borrowerStatus: { NotStarted: 'لم يبدأ', Regular: 'منتظم', Late: 'متأخر', Paid: 'مسدد بالكامل', WrittenOff: 'معفى', Cancelled: 'ملغي', NoFunding: 'بدون تمويل' },
+  /** `PayrollDocumentItem.kind`. */
+  payrollDocumentKind: { Payment: 'مصروف الصافي', Owed: 'مستحقات علينا' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

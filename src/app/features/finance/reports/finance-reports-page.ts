@@ -66,7 +66,12 @@ export class FinanceReportsPage {
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   protected readonly report = computed(() => findFinanceReport(this.query().get('r')));
   protected readonly page = computed(() => Math.max(1, Number.parseInt(this.query().get('page') ?? '1', 10) || 1));
-  protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export));
+  protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export) && !this.report().noCsv);
+  /** R2W8: a report gated beyond Reports.View (the loan fund's Loans.View) is not run without it — never a 403. */
+  protected readonly allowed = computed(() => {
+    const p = this.report().permission;
+    return !p || this.permissions.has(p);
+  });
 
   constructor() {
     this.fundScope.ensureLoaded();
@@ -110,6 +115,7 @@ export class FinanceReportsPage {
 
   protected readonly request = computed<ReportRequest | undefined>(() => {
     const def = this.report();
+    if (!this.allowed()) return undefined;
     if (def.filters.some((f) => f.defaultValue === 'headerFund') && !this.fundScope.ready()) return undefined;
     if (this.missing().length > 0) return undefined;
     const params: Record<string, string | number> = {};
@@ -140,7 +146,7 @@ export class FinanceReportsPage {
   protected readonly view = computed<FinanceReportView | null>(() => {
     const data = safeValue(this.result);
     const req = this.request();
-    return data !== undefined && req ? req.def.view(data) : null;
+    return data !== undefined && req ? req.def.view(data, { headerFundId: this.fundScope.fundIdParam() }) : null;
   });
   protected readonly totalCount = computed(() => {
     const data = safeValue(this.result);

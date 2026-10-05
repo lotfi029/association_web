@@ -1,0 +1,39 @@
+import { FINANCE_REPORTS, findFinanceReport } from './finance-report-registry';
+
+describe('Finance rev. 2 reports in the registry (R2W8)', () => {
+  it('«ما نملكه وما علينا» runs under /reports with Reports.View', () => {
+    const r = findFinanceReport('position');
+    expect(r.key).toBe('position');
+    expect(r.path).toBe('position');
+    expect(r.permission).toBeUndefined();
+  });
+
+  it('«صندوق القرض الحسن» is the loan fund summary, gated on Loans.View, with no CSV', () => {
+    const r = FINANCE_REPORTS.find((x) => x.key === 'loan-fund')!;
+    expect(r.path).toBe('/api/finance/loans/fund-summary');
+    expect(r.permission).toBe('Finance.Loans.View');
+    expect(r.noCsv).toBe(true);
+  });
+
+  it('the position view marks the header fund and keeps the API totals', () => {
+    const view = findFinanceReport('position').view(
+      {
+        asOf: '2026-10-05',
+        funds: [
+          { fundId: 'a', fundNameAr: 'صندوق أ', fundKind: 'General', cash: 10, loans: 0, assets: 5, owedToUs: 1, weOwe: 2, net: 14 },
+          { fundId: 'b', fundNameAr: 'صندوق ب', fundKind: 'Kitchen', cash: 1, loans: 0, assets: 0, owedToUs: 0, weOwe: 0, net: 1 },
+        ],
+        cash: 11,
+        loans: 0,
+        assets: 5,
+        owedToUs: 1,
+        weOwe: 2,
+        net: 15,
+      },
+      { headerFundId: 'b' },
+    );
+    expect(view.tables[0].rows[1]['fund']).toContain('صندوق رأس الصفحة');
+    expect(view.tables[0].rows[0]['fund']).toBe('صندوق أ');
+    expect(view.tables[0].footer?.['net']).toContain('15');
+  });
+});

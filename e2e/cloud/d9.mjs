@@ -15,7 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const roles = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ROLES);
 const proof = new Proof(`d9-${roles.join('-')}`);
 const browser = await launch();
-const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock', 'suite']; // w12's: stored data words (seeded names, notes)
+const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock', 'suite', 'position']; // w12's: stored data words (seeded names, notes)
 const walkthrough = [];
 
 async function navLinks(page) {

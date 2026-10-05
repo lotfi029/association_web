@@ -149,6 +149,8 @@ export interface CreateIncomeCommand {
   readonly notes: string | null;
   readonly kitchenId: string | null;
   readonly seasonId: string | null;
+  /** Rev. 2 (R2W6): collects an approved OwedToUs entry — the API forces the category «تحصيل مستحقات» and the party. */
+  readonly settlesEntryId?: string | null;
 }
 
 /** `CreateExpenseCommand` (`POST /expenses`, Draft). */
@@ -166,6 +168,8 @@ export interface CreateExpenseCommand {
   readonly kitchenId: string | null;
   readonly seasonId: string | null;
   readonly productionOrderId: string | null;
+  /** Rev. 2 (R2W6): pays an approved WeOwe entry — the API forces the category «سداد مستحقات» and the party. */
+  readonly settlesEntryId?: string | null;
 }
 
 /** `CreateTransferCommand` (`POST /transfers`, Draft) — no category, no payment-method rule (D-FIN-14). */

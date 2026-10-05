@@ -1,0 +1,65 @@
+// R2W4 (G4-B): the quick collection dialog — the reason dialog's scrim, wider, scrolling inside at 390px.
+.ams-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s4);
+}
+
+.collect {
+  width: min(640px, 100%);
+  max-height: calc(100dvh - 2 * var(--s4));
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: var(--r-modal);
+  box-shadow: var(--shadow-modal);
+  padding: var(--s5);
+
+  h2 {
+    margin: 0 0 var(--s3);
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+}
+
+.preview {
+  margin-top: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+}
+
+.status {
+  margin: var(--s2) 0 0;
+
+  &--bad {
+    color: var(--danger);
+  }
+
+  &--warn {
+    color: var(--warning);
+  }
+}
+
+.picker {
+  list-style: none;
+  margin: var(--s2) 0;
+  padding: 0;
+
+  &__item {
+    width: 100%;
+    text-align: start;
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-input);
+    background: var(--surface);
+    margin-bottom: var(--s1);
+    font: inherit;
+    color: inherit;
+  }
+}

@@ -5,7 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { SettingsPermissions } from '@core/permissions/permissions';
 import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
-import { FINANCE_SETTING_KEYS, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
+import { FINANCE_SETTING_KEYS, FINANCE_SETTING_NO_DATE, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
 import { enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -14,7 +14,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 
-type EditorKind = 'bool' | 'number' | 'policy' | 'extensions' | 'text';
+type EditorKind = 'bool' | 'number' | 'money' | 'date' | 'policy' | 'extensions' | 'text';
 
 interface SettingText {
   readonly label: string;
@@ -72,6 +72,34 @@ const SETTING_TEXT: Record<string, SettingText> = {
     editor: 'text',
     order: 6,
   },
+  [FINANCE_SETTING_KEYS.LoansDaysToExecution]: {
+    label: 'أيام حتى تنفيذ القرض',
+    group: 'القرض الحسن',
+    description: 'عدد الأيام من تسجيل القرض حتى تاريخ تنفيذه (من 0 إلى 365) — يبدأ القسط الأول بعده بشهر.',
+    editor: 'number',
+    order: 7,
+  },
+  [FINANCE_SETTING_KEYS.LoansLateGraceDays]: {
+    label: 'مهلة تأخر القسط (يوم)',
+    group: 'القرض الحسن',
+    description: 'بعدها يُعد القسط غير المدفوع متأخرًا (من 0 إلى 365). الحالات تُحسب عند العرض، فالتغيير يسري على كل القروض فورًا.',
+    editor: 'number',
+    order: 8,
+  },
+  [FINANCE_SETTING_KEYS.AssetsMinValue]: {
+    label: 'الحد الأدنى لقيمة الأصل الثابت',
+    group: 'الأصول الثابتة',
+    description: 'أقل من هذه القيمة يُسجَّل مصروفًا عاديًا ولا يُسجَّل أصلًا — لكل مصادر الأصل.',
+    editor: 'money',
+    order: 9,
+  },
+  [FINANCE_SETTING_KEYS.EntriesOpeningBalancesUntil]: {
+    label: 'آخر تاريخ لأرصدة البداية',
+    group: 'التسويات البسيطة',
+    description: 'تسويات «أرصدة البداية» تُقبل بتاريخ حتى هذا اليوم فقط. «مقفلة» ترفض كل أرصدة البداية.',
+    editor: 'date',
+    order: 10,
+  },
 };
 
 const BOOL_OPTIONS: readonly FieldOption[] = [
@@ -107,6 +135,7 @@ export class FinanceSettingsPage {
   protected readonly boolOptions = BOOL_OPTIONS;
   protected readonly policyOptions: readonly FieldOption[] = enumOptions('overpaymentPolicy');
   protected readonly extensions = EXTENSIONS;
+  protected readonly noDate = FINANCE_SETTING_NO_DATE;
 
   protected readonly settings = httpResource<readonly FinanceSettingItem[]>(() => '/api/finance/settings');
   protected readonly items = computed(() =>

@@ -1,0 +1,184 @@
+// R2W8 (G8-B): the payroll screens' own bits on top of `shared/finance.scss`; everything wraps at 390px.
+.year-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  margin-block-end: var(--s4);
+}
+
+.seg {
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &--on {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+    font-weight: 700;
+  }
+}
+
+.month-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: var(--s3);
+}
+
+.month-card {
+  display: grid;
+  align-content: start;
+  gap: var(--s1);
+  padding: var(--s3);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  background: var(--surface);
+
+  &--on {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+}
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.table-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+.sheet {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: var(--s2);
+    border-top: 1px solid var(--border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--text-2);
+    font-weight: 600;
+  }
+
+  input,
+  select {
+    width: 100%;
+    min-width: 80px;
+    min-height: 36px;
+    padding: 0 var(--s2);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+
+  tfoot td {
+    font-weight: 700;
+  }
+}
+
+.fund-mark {
+  outline: 2px solid var(--warning);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+.fund-accounts {
+  display: grid;
+  gap: var(--s3);
+}
+
+.fund-account {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+
+  label {
+    font-weight: 600;
+  }
+
+  select {
+    min-height: 40px;
+    padding: 0 var(--s3);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-input);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+}
+
+.review {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    padding: var(--s2) 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) 1fr;
+  gap: var(--s2) var(--s4);
+  margin: var(--s3) 0;
+
+  dt {
+    color: var(--text-2);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+  }
+}
+
+.panel {
+  margin-block-start: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+}
+
+.entry-step {
+  margin: var(--s4) 0 var(--s2);
+  font-size: var(--fs-desc);
+}

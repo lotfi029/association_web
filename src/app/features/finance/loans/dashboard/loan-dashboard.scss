@@ -1,0 +1,110 @@
+// R2W5 (G2-B): the worklist's contact menu and the analytics bars (no chart library: CSS bars, the ui/meter idea).
+.sub-h {
+  margin: var(--s4) 0 var(--s2);
+  font-size: 15px;
+  color: var(--heading);
+}
+
+.bad {
+  color: var(--danger);
+}
+
+.contact {
+  position: relative;
+  display: inline-block;
+
+  &__menu {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 100%;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    min-width: 160px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-input);
+    box-shadow: var(--shadow-modal);
+
+    button {
+      padding: var(--s2) var(--s3);
+      border: 0;
+      background: transparent;
+      text-align: start;
+      font: inherit;
+      color: inherit;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--muted);
+      }
+    }
+  }
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s1);
+  height: 200px;
+  padding-top: var(--s3);
+  overflow-x: auto;
+
+  &__col {
+    flex: 1 0 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    gap: 4px;
+  }
+
+  &__val {
+    font-size: 10px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+
+  &__bar {
+    display: block;
+    width: 100%;
+    max-width: 28px;
+    border-radius: var(--r-sm) var(--r-sm) 0 0;
+    background: var(--accent);
+  }
+
+  &__lbl {
+    font-size: 10px;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+}
+
+.hbars {
+  list-style: none;
+  margin: var(--s3) 0 0;
+  padding: 0;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 2fr);
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s2) 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  &__track {
+    height: 8px;
+    border-radius: var(--r-pill);
+    background: var(--muted);
+    overflow: hidden;
+
+    i {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+    }
+  }
+}

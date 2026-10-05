@@ -16,7 +16,7 @@ export class FinanceReportsApiService {
 
   /** `path` is the report's route segment (`fund-statement`, `register`, …). */
   get<T>(path: string, params: FinanceReportParams) {
-    return this.http.get<T>(`/api/finance/reports/${path}`, { params: { ...params } });
+    return this.http.get<T>(path.startsWith('/') ? path : `/api/finance/reports/${path}`, { params: { ...params } });
   }
 
   /** Downloads the report as CSV (`?format=csv`). */

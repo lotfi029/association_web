@@ -5,6 +5,7 @@ import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
+import { CategoryKindStore } from '@data/finance/category-kind.store';
 import { FinancePermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
@@ -51,6 +52,8 @@ const COLUMNS: readonly TableColumn[] = [
   styleUrls: ['../shared/finance.scss', '../transactions/transactions.scss'],
 })
 export class ApprovalsPage {
+  /** R2W5 (A-1 fallback): «قرض» / «تسوية» / «رواتب» / «شراء أصل» by the row's category kind. */
+  protected readonly categoryKinds = inject(CategoryKindStore);
   private readonly api = inject(TransactionsApiService);
   private readonly lookups = inject(FinanceLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
@@ -113,6 +116,7 @@ export class ApprovalsPage {
   private readonly employeeNames = signal<ReadonlyMap<string, string>>(new Map());
 
   constructor() {
+    this.categoryKinds.ensureLoaded();
     effect(() => this.loadBalances(this.rows()));
     effect(() => {
       const ids = [...new Set(this.rows().map((r) => r.createdBy).filter((id): id is string => !!id))];

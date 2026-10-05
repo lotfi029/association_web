@@ -33,6 +33,8 @@ export const ROLES = {
   Accountant: 'kproof.accountant@local',
   KitchenAccountant: 'kproof.kitchenaccountant@local',
   FinanceManager: 'kproof.financemanager@local',
+  // R2W0 (Finance rev. 2): the API's `scripts/kproof/users.json` LoansOfficer (Loans.View/Manage/Collect).
+  LoansOfficer: 'kproof.loansofficer@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

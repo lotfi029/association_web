@@ -165,6 +165,16 @@ const isUsed = (r) => {
 
 // ---- 5. session / not-for-web rules --------------------------------------------------------------------------------
 const SESSION_RULES = [
+  // R2W0 (Finance rev. 2, docs/FINANCE-R2-WEB-PLAN.md §3): the step that builds each rev. 2 route. First match wins.
+  [/^\w+ \/api\/finance\/reports\/position/, 'R2W8'],
+  [/^\w+ \/api\/finance\/payroll/, 'R2W8'],
+  [/^\w+ \/api\/finance\/loans\/fund-summary/, 'R2W8'],
+  [/^\w+ \/api\/finance\/assets/, 'R2W7'],
+  [/^\w+ \/api\/finance\/entries/, 'R2W6'],
+  [/^\w+ \/api\/finance\/loans\/(dashboard|\{\}\/contacts|\{\}\/write-off|collections\/\{\}\/review)/, 'R2W5'],
+  [/^\w+ \/api\/finance\/loans\/\{\}\/collections/, 'R2W4'],
+  [/^(POST|PUT) \/api\/finance\/loans(\/\{\})?$|^POST \/api\/finance\/loans\/\{\}\/(approve|cancel|payout)$/, 'R2W3'],
+  [/^\w+ \/api\/finance\/(loans|borrowers)/, 'R2W2'],
   [/^GET \/api\/finance\/lookups\/employees/, 'WA'],
   [/^\w+ \/api\/finance\/(funds|accounts|categories|settings|dashboard|lookups)/, 'W8'],
   [/^\w+ \/api\/finance\/(transactions|incomes|expenses|transfers|approvals)/, 'W9'],
@@ -197,6 +207,20 @@ const NOT_FOR_WEB = [
   [/^GET \/api\/me$/, 'diagnostic echo of the caller id (Program.cs); the web reads the JWT'],
   [/^GET \/api\/employees\/me$/, 'no self-profile screen in prototype v3.5'],
   [/^GET \/api\/(job-titles|contract-types)\/\{\}$/, 'the list row carries every field the edit form needs'],
+  [/^GET \/api\/finance\/loans\/\{\}\/statement$/, 'R2W2: the loan page and its print read `GET /loans/{id}` (the same schedule, payments and figures)'],
+];
+// R2W9 (N8): the reads the web uses only because the API target lacks a rev. 2 read (`data/finance/r2-baseline.ts`).
+// Each is temporary: it goes when the API serves the read it stands in for (PROGRESS «R2W-FU»).
+const TEMPORARY_FALLBACKS = [
+  ['A-1', 'links on transaction rows', 'GET /api/finance/categories?includeInactive=true', 'the row badge «قرض / تسوية / رواتب / شراء أصل» from the category kind (`CategoryKindStore`), no link back'],
+  ['A-2', 'GET /loans/pending (+ /count)', 'GET /api/finance/loans?lifecycle=AwaitingApproval · GET /api/finance/entries?template=Forgive&status=Pending', '«تنتظر اعتمادك»: concurrent loans + write-offs; `lnAppr` = the sum of their `X-Total-Count`; payouts and collections stay in «الاعتمادات»'],
+  ['A-2', '(collection review)', 'GET /api/finance/transactions?needsReview=true&type=Income', '«تمت المراجعة»: the needs-review incomes whose category kind is LoanRepayment'],
+  ['A-3', 'GET /loans/collections', '—', 'no «التحصيلات» tab'],
+  ['A-4', 'GET /assets/purchase-candidates', 'GET /api/finance/transactions/{id}', '«من مشتريات معتمدة» only through «سجّل الأصل» on the expense'],
+  ['A-5', 'GET /payroll/{id}/accounts', 'GET /api/finance/lookups/accounts?fundId=', 'payroll step 2: the balance without pending outflows («الرصيد لا يشمل المصروفات المعلقة»)'],
+  ['A-6', 'employee lookup for the Accountant', '—', '«نقل عهدة» only with Funds.AssignAccess | Accounts.Manage; the Accountant sees the custodian read-only'],
+  ['I-1', 'POST /loans/opening', '—', 'no «قرض قائم» action'],
+  ['I-5', 'CoverageLineItem.PaidBefore', '—', 'the server sentence as sent'],
 ];
 // Web calls whose path is built from a variable (`/api/${resource}` in lookup-api.service.ts), listed by hand.
 const DYNAMIC_USES = [
@@ -270,6 +294,9 @@ for (const mod of ['HR / Identity', 'Inventory / Suppliers / Beneficiaries / Kit
   }
   md += '\n';
 }
+md += `## Temporary fallback reads (Finance rev. 2 — until the API serves the read)\n\nEach row is **temporary** (N8): the web uses the existing read only because the target API lacks the one named; remove the fallback when \`r2-baseline.ts\` flips.\n\n| Item | Missing read | Fallback read used | Effect |\n|---|---|---|---|\n`;
+for (const [id, missing, fallback, effect] of TEMPORARY_FALLBACKS) md += `| ${id} | ${esc(missing)} | ${esc(fallback)} | ${esc(effect)} — **temporary** |\n`;
+md += '\n';
 writeFileSync(OUT, md);
 console.log(JSON.stringify({ ...summary, bySession }, null, 2));
 if (summary.noPermission.length) {

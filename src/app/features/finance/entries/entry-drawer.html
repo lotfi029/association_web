@@ -1,0 +1,195 @@
+<ams-drawer [open]="entryId() !== null" [title]="title()" (closed)="closed.emit()">
+  @if (entryId()) {
+    @if (entry.isLoading() && !value()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (loadError(); as msg) {
+      <p class="inline-error" data-testid="entry-load-error">{{ msg }}</p>
+    } @else if (value(); as e) {
+      <div data-testid="entry-drawer">
+        <div class="entry-head">
+          <ams-pill [variant]="entryStatusPill(e.status)">{{
+            enumLabel('entryStatus', e.status)
+          }}</ams-pill>
+          <span dir="ltr" class="num">{{ e.number }}</span>
+          @if (e.isSystemGenerated) {
+            <ams-pill variant="info">من النظام</ams-pill>
+          }
+        </div>
+        <p class="entry-sentence" data-testid="entry-drawer-sentence">{{ e.sentence }}</p>
+        <dl class="kv">
+          <dt>القالب</dt>
+          <dd>{{ enumLabel('entryTemplate', e.template) }}</dd>
+          <dt>من خانة</dt>
+          <dd>
+            {{ enumLabel('entryPlace', e.fromPlace)
+            }}{{ e.fromCategoryNameAr ? ' — ' + e.fromCategoryNameAr : '' }}
+          </dd>
+          <dt>إلى خانة</dt>
+          <dd>
+            {{ enumLabel('entryPlace', e.toPlace)
+            }}{{ e.toCategoryNameAr ? ' — ' + e.toCategoryNameAr : '' }}
+          </dd>
+          <dt>المبلغ</dt>
+          <dd class="num">{{ money(e.amount) }}</dd>
+          @if (e.openAmount !== null) {
+            <dt>المتبقي المفتوح</dt>
+            <dd class="num" data-testid="entry-open-amount">{{ money(e.openAmount) }}</dd>
+          }
+          <dt>التاريخ</dt>
+          <dd>{{ formatDateOnly(e.date) }}</dd>
+          <dt>الصندوق</dt>
+          <dd>{{ e.fundNameAr }}</dd>
+          <dt>الطرف</dt>
+          <dd>{{ e.partyName ?? '—' }}</dd>
+          <dt>الوصف</dt>
+          <dd>{{ e.description }}</dd>
+          @if (e.reason) {
+            <dt>السبب</dt>
+            <dd>{{ e.reason }}</dd>
+          }
+          @if (e.reference) {
+            <dt>المرجع</dt>
+            <dd>{{ e.reference }}</dd>
+          }
+          @if (e.rejectReason) {
+            <dt>سبب الرفض</dt>
+            <dd>{{ e.rejectReason }}</dd>
+          }
+          <dt>المستند</dt>
+          <dd>
+            @if (e.hasAttachment) {
+              <button type="button" class="btn-link" (click)="download(e)">
+                {{ e.attachmentFileName ?? 'تنزيل المستند' }}
+              </button>
+            } @else {
+              —
+            }
+          </dd>
+          @if (e.loanId) {
+            <dt>القرض</dt>
+            <dd><a [routerLink]="['/finance/loans', e.loanId]">صفحة القرض</a></dd>
+          }
+          @if (e.payrollPostingId) {
+            <dt>الرواتب</dt>
+            <dd><a [routerLink]="['/finance/payroll', e.payrollPostingId]">مسير الرواتب</a></dd>
+          }
+        </dl>
+
+        <div class="form-actions" data-testid="entry-actions">
+          @if (canEdit()) {
+            <ams-button
+              size="sm"
+              variant="secondary"
+              data-testid="entry-edit"
+              (click)="edit.emit(e.id)"
+              >تعديل</ams-button
+            >
+            <ams-button
+              size="sm"
+              variant="primary"
+              data-testid="entry-submit"
+              [disabled]="busy()"
+              (click)="submit(e)"
+              >إرسال للاعتماد</ams-button
+            >
+          }
+          @if (e.status === 'Pending' && canApprove()) {
+            <ams-button
+              size="sm"
+              variant="primary"
+              data-testid="entry-approve"
+              [disabled]="busy()"
+              (click)="approve(e)"
+              >اعتماد</ams-button
+            >
+            <ams-button
+              size="sm"
+              variant="secondary"
+              data-testid="entry-reject"
+              (click)="openPanel('reject')"
+              >رفض</ams-button
+            >
+          }
+          @if (
+            (e.status === 'Draft' && canEdit()) ||
+            (e.status === 'Pending' && (canApprove() || canWrite()))
+          ) {
+            <ams-button
+              size="sm"
+              variant="ghost"
+              data-testid="entry-cancel"
+              [disabled]="busy()"
+              (click)="cancel(e)"
+              >إلغاء</ams-button
+            >
+          }
+          @if (e.status === 'Approved' && canWrite() && !e.isSystemGenerated) {
+            <ams-button
+              size="sm"
+              variant="secondary"
+              data-testid="entry-reverse"
+              (click)="openPanel('reverse')"
+              >عكس</ams-button
+            >
+          }
+          @if (
+            e.status === 'Approved' &&
+            e.toPlace === 'OwedToUs' &&
+            (e.openAmount ?? 0) > 0 &&
+            canFree()
+          ) {
+            <ams-button
+              size="sm"
+              variant="ghost"
+              data-testid="entry-forgive"
+              (click)="forgive.emit(e.id)"
+              >إعفاء</ams-button
+            >
+          }
+        </div>
+
+        @if (panel(); as p) {
+          <section class="panel" [attr.aria-label]="p === 'reject' ? 'رفض' : 'عكس'">
+            @if (p === 'reverse') {
+              <p class="hint">
+                العكس يُنشئ تسوية معاكسة بنفس المبلغ، يعتمدها شخص آخر. التسوية الأصلية لا تُعدَّل.
+              </p>
+            }
+            <ams-field
+              [label]="p === 'reject' ? 'سبب الرفض' : 'سبب العكس'"
+              kind="textarea"
+              hint="ⓘ إجباري — يظهر في السجل"
+              [value]="reason()"
+              (valueChange)="reason.set($any($event) ?? '')"
+            />
+            <div class="form-actions">
+              @if (p === 'reject') {
+                <ams-button
+                  size="sm"
+                  variant="primary"
+                  data-testid="entry-reject-save"
+                  [disabled]="busy()"
+                  (click)="reject(e)"
+                  >رفض</ams-button
+                >
+              } @else {
+                <ams-button
+                  size="sm"
+                  variant="primary"
+                  data-testid="entry-reverse-save"
+                  [disabled]="busy()"
+                  (click)="reverse(e)"
+                  >إنشاء العكس</ams-button
+                >
+              }
+              <ams-button size="sm" variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
+            </div>
+          </section>
+        }
+        @if (error(); as msg) {
+          <p class="inline-error" data-testid="entry-action-error">{{ msg }}</p>
+        }
+      </div>
+    }
+  }
+</ams-drawer>

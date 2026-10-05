@@ -48,7 +48,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   A role without a module's whole list (`Suppliers.View`, `Inventory.Products.View`, …) resolves through the
   lookups' `?ids=` (`resolveSuppliers` / `resolveProducts` / … — chunked ≤ 150: the API accepts 200, but 200 GUIDs pass Kestrel's 8 KB request line → 414); a page showing rows calls the
   matching `resolve*` for the ids it renders. Proofs fail on any visible GUID.
-- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**184**); a new API
+- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**200** since Finance rev. 2); a new API
   permission is added there before any screen gates on it, and every call is gated like its button (zero 403).
 - **R3 — Finance pickers and scope.** Employees for Finance come from `GET /api/finance/lookups/employees` (never
   `/api/employees`); fund-scoped lists pass the header fund (`data/reference/fund-scope.store.ts`), and a 404 on a
@@ -58,3 +58,25 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs`, CSV-1): change a word in one, change it in the other.
 - **Arabic only**, enforced live: `e2e/cloud/w12.mjs` sweeps every nav page and a drawer per list as every role with
   `latinWords()`; Latin is allowed only inside `dir="ltr"` (codes, units, file extensions) and in named stored data.
+
+## Finance rev. 2 (`docs/FINANCE-R2-WEB-EXEC-PLAN.md`, R2W0–R2W9)
+
+- **Pages**: `floan` القرض الحسن, `fasset` الأصول الثابتة, `fpay` الرواتب, `ftx` gains «التسويات البسيطة» / «المستحقات المفتوحة»,
+  Settings «فئات الأصول», Reports «ما نملكه وما علينا» / «صندوق القرض الحسن». Detail pages `/finance/loans/:id`,
+  `/finance/payroll/:id`. Loans and payroll are `scope: null` (loans = the loan fund, payroll spans funds — FundAccess on
+  the API); entries and assets pass the header fund as `fundId` (a query parameter, never a header).
+- **No loan-fund access** (empty `/loans/lookups/accounts` and no loan) reads «ليس لديك وصول إلى صندوق القرض الحسن — اطلب
+  من المدير المالي إضافتك», never an empty list.
+- **Missing API reads are flags, not guesses**: `data/finance/r2-baseline.ts` records which of A-1 … A-6, I-1, I-5 the API
+  target serves; a fallback read is marked temporary in `docs/WEB-CHAIN-CONTRACTS.md` and listed under PROGRESS
+  «R2W-FU». Flip a flag only from the route list of the API commit you run against.
+- **Labels**: the rev. 2 enums in `util/enum-labels.ts` are copied from `FinanceEnumLabels.cs`; the web-only ones
+  (`loanInstallmentState`, `loanPaymentCheck`, `borrowerStatus.NoFunding`, `payrollDocumentKind`) have no API twin yet —
+  listed in PROGRESS «follow-ups for the API»; the both-repos rule applies to them once the API adds them. Pills are local
+  (`STATUS_MAP` stays untouched).
+- **One collection form** (`loans/collect-dialog`), **one entry form** (`entries/entry-form-drawer`), the settles mode of
+  the income / expense drawer (`?settles=`) — never a second copy. The loan / entry / asset / payroll way-out texts live
+  beside their screens (`*-errors.ts`).
+- **Proofs never complete a delete** (BR-007): the asset «حذف» and «إلغاء آخر تشغيل» are proved by their refusal or by
+  the confirm then «رجوع»; payroll proofs use a far-future year (2097+).
+

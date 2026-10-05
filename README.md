@@ -60,10 +60,10 @@ Arabic only, axe, 390/768/1440)
 The UI follows design v2 (`docs/DESIGN-V2-PLAN.md`, the artboards in `design/v2/`): Tajawal + Inter (self-hosted,
 `public/fonts/`), the tokens in `src/styles/_tokens.scss` (components use tokens only — `scripts/hex-gate.sh`), light
 theme only. The navigation is one table, **`core/nav/ia.ts`** (pure data): Home, five groups, Reports and Settings —
-**25 nav items**, each a *hub page* whose tabs host the screens (63 tabs). A page shows when any of its tabs is allowed;
+**28 nav items**, each a *hub page* whose tabs host the screens (74 tabs). A page shows when any of its tabs is allowed;
 a tab shows only with its old route's own guard (`anyOf` / `allOf`), so the permissions per screen are unchanged
 (`canMatch: permissionGuard(...)` on every route, every call gated like its button — zero 403). The permission catalog is
-184 (`core/permissions/permissions.ts`).
+200 (`core/permissions/permissions.ts`; Finance rev. 2 added 16).
 
 | Group | Pages (path, tabs) |
 |---|---|
@@ -72,18 +72,30 @@ a tab shows only with its old route's own guard (`anyOf` / `allOf`), so the perm
 | **المخزون** `inv` | نظرة عامة `/inventory` (1) · المستندات `/inventory/documents` (8: «الكل» + one per kind) · طلبات المطابخ `/inventory/kitchen-requests` (3) · الأرصدة والحركات `/inventory/stock` (3) · الأصناف `/inventory/products` (2) |
 | **المستفيدون والموردون** `bensup` | المستفيدون `/beneficiaries` (2) · الموردون والمتبرعون `/suppliers` (2) |
 | **المطبخ** `kit` | اليوم `/kitchen` (2) · الإنتاج `/kitchen/production` (2) · الوجبات الجاهزة والصرف `/kitchen/meals` (3) · المواد `/kitchen/materials` (5) · مخزن المطبخ والشراء `/kitchen/store` (2) · الوجبات والوصفات `/kitchen/recipes` (1) · المطابخ والطاقم والمواسم `/kitchen/setup` (2) |
-| **الحسابات** `fin` | نظرة عامة `/finance` (1) · الحركات والاعتمادات `/finance/transactions` (2) · الكفالات `/finance/sponsorships` (1) · الخزائن والبنوك `/finance/accounts` (2) |
-| **التقارير / الإعدادات** | `/reports?m=` (3 modules' registries + R1/R2) · `/settings?s=` (10 sections) |
+| **الحسابات** `fin` | نظرة عامة `/finance` (1) · الحركات والاعتمادات `/finance/transactions` (4: + التسويات البسيطة، المستحقات المفتوحة) · القرض الحسن `/finance/loans` (4) · الأصول الثابتة `/finance/assets` (3) · الرواتب `/finance/payroll` (1) · الكفالات `/finance/sponsorships` (1) · الخزائن والبنوك `/finance/accounts` (2) |
+| **التقارير / الإعدادات** | `/reports?m=` (3 modules' registries + R1/R2) · `/settings?s=` (11 sections, + فئات الأصول) |
 
 **Routing.** `app.routes.ts` → `app.pages.ts` (app-root, may reach every feature): one route per hub page
 (`layout/hub/hub-page.ts`, its tab from `?tab=` — `?m=` / `?s=` on Reports / Settings —, resolved by `ia.ts` `resolveTab`), `?open=<id>` opens a list's drawer
 (`core/router/drawer-param.ts`), `?new=1` its create form (`core/router/new-param.ts`; the IA `actions` — «مستند جديد»,
 «جديد», «تسجيل حركة» — link there). **Detail pages** render today's drawer inline (`ui/drawer` `amsDrawerPage`), GUID-only
 routes guarded like their list: `/employees/:id`, `/beneficiaries/:id`, `/inventory/documents/:type/:id`,
-`/kitchen/production/:id`, `/kitchen/plans/:id`, `/finance/sponsorships/:id` (generic `layout/detail/detail-page.ts`); a
+`/kitchen/production/:id`, `/kitchen/plans/:id`, `/finance/sponsorships/:id`, `/finance/loans/:id`, `/finance/payroll/:id`
+(generic `layout/detail/detail-page.ts`); a
 record outside the caller's scope reads «غير موجود أو خارج نطاقك» («… صناديقك» for Finance, R3). **Every old URL** of the
 pre-v2 router (68 leaf routes, ± `?open=`) redirects to its page + tab with its query (`core/router/legacy-routes.ts`
 over `legacy-map.ts`; `legacy-routes.spec.ts` and `e2e/cloud/d1.mjs` prove all of them).
+
+**Finance rev. 2** (`docs/FINANCE-R2-WEB-PLAN.md`, run R2W0–R2W9): القرض الحسن (G1-B workspace: لوحة with the
+center → village filter and the worklist, the loans sheet, «تنتظر اعتمادك», setup; the register wizard G3-B, the one
+collection dialog G4-B, the loan page G5-B with print), التسويات البسيطة (G6-A: «هل دخلت أو خرجت فلوس…؟» → template cards
+with an ⓘ line per field and the API's sentence; open amounts settled through the income / expense drawer's settles mode),
+الأصول الثابتة (G7-B cards, two-step wizard, «سجّل الأصل» from an asset-purchase expense, the monthly depreciation run),
+الرواتب (G8-B months timeline + three-step sheet, one account per fund). The loan pages are `scope: null` (the loan fund,
+FundAccess on the API); a caller outside it reads «ليس لديك وصول إلى صندوق القرض الحسن — اطلب من المدير المالي إضافتك».
+Payroll is `scope: null` too (a sheet spans funds); entries and assets pass the header fund as `fundId`. Where the API
+target lacks a read (A-1 … A-6, I-1, I-5 — `data/finance/r2-baseline.ts`), the screen uses a temporary fallback read or
+leaves the part out (PROGRESS «R2W-FU»).
 
 **Search and activity** (association_api `design-reads`, DA): the topbar search (Ctrl K) reads `GET /api/search` and Home
 «آخر النشاط» `GET /api/activity` — both filtered by the caller's permissions and scope on the server
@@ -98,7 +110,7 @@ Kitchen meal-distribution (FEFO-consumed) / meal-waste.
 **Reports** (hosted by the `/reports?m=` hub since design v2; the old `reports/:key` URLs redirect there) share one generic, config-driven page per
 module (`features/inventory/reports/report-registry.ts`, `features/kitchen/reports/report-registry.ts`)
 rather than one bespoke component per report (Finance has its own registry,
-`features/finance/reports/finance-report-registry.ts`, for its 10 statement-shaped reports with server CSV) — 13 + 9 report definitions, each declaring its own
+`features/finance/reports/finance-report-registry.ts`, for its 12 statement-shaped reports — server CSV except «صندوق القرض الحسن», which is listed only with `Finance.Loans.View`) — 13 + 9 report definitions, each declaring its own
 filters/columns/fetch call. Every report supports CSV export (`…Reports.Export`-gated), written
 client-side with a UTF-8 BOM so Arabic text opens correctly in Excel (`core/csv/csv.ts`).
 

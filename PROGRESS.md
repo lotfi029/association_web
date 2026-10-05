@@ -5517,3 +5517,447 @@ document: R1 / plan reports, R2, purchase orders) and the R2 thank-you letters' 
 Admin with print media emulated and checks the letterhead logo is decoded at 56×79 and the name under it: 27 / 0
 (screenshot `e2e/cloud/out/brand-print-a4.png`); w5 (the PO print) 59 / 0 and w6 (the thank-you letter) 53 / 0. Gates: `ng lint` clean, `ng test` 174,
 production build offline clean (`googleapis` 0), hex 0, secret 0.
+
+## R2W0 — Finance rev. 2 baseline: API target, permissions 200, IA placeholders, labels (2026-10-05)
+
+Run in the cloud on branch `finance-r2-web` (from `master` @ `12648a6`). Spec: `docs/FINANCE-R2-WEB-PLAN.md` + the
+approved execution plan `docs/FINANCE-R2-WEB-EXEC-PLAN.md` (C1–C19) + the run amendments N1–N8
+(`docs/FINANCE-R2-WEB-RUN-PROMPT.md`).
+
+**API target.** `association_api` has no `finance-r2-fix1` on the remote (`git ls-remote` empty), so the run is on
+**`finance-r2` @ `e761607`** (code = R2-L8 `2f45c62` + docs) and takes the **fallback** column of the plan's §6 for every
+A/I read. `AMS_API_TARGET_BRANCH` is `master` (no rev. 2 code) — the C1 override is the API checkout itself.
+Facts per read, by route list only (N2, no write call): `docs/FINANCE-R2-WEB-BASELINE.md`; flags in
+`src/app/data/finance/r2-baseline.ts` — A-1…A-5, I-1, I-5 all absent; A-6 (`/lookups/employees` as the Accountant) 403.
+
+**N1:** `run.mjs fin10 fin11` (`AMS_KPROOF_CONFIRM=ams_modular`): first run 24/28 (all 4 «AMS_API_LOG is not set»);
+with `AMS_API_LOG=/root/ams-api.log` **28/28**.
+
+**Built**
+- `core/permissions/permissions.ts`: +16 (`Finance.Loans.*` ×6, `Entries.*` ×4, `Assets.*` ×4, `Payroll.*` ×2) → 200;
+  `ia.spec.ts`, `enum-labels.spec.ts`, `e2e/cloud/w0.mjs` now assert 200.
+- `core/nav/ia.ts`: pages `floan` (tabs dashboard, loans, pending, setup — `scope: null`; `pending` = anyOf
+  Loans.Approve | Transactions.Approve | Entries.Approve, allOf Loans.View, badge `lnAppr`), `fasset` (assets,
+  register, depreciation — `fund`), `fpay` (months — `null`, C3); `ftx` + `entries` «التسويات البسيطة» (C17) and `open`
+  «المستحقات المفتوحة» (`fund`); Settings + `asset-categories` «فئات الأصول». Loan actions «تحصيل قسط» / «قرض جديد»;
+  no «قرض قائم» (I-1 absent). New icon `handCoins` (Lucide hand-coins). Nav items 25 → 28, tabs 63 → 75.
+- `app.pages.ts`: every new tab loads `features/finance/r2/placeholder-tab.ts` («قيد الإنشاء») until its step.
+- `util/enum-labels.ts`: the rev. 2 maps copied from `FinanceEnumLabels.cs:69-147` (categoryKind, loanStatus,
+  loanDisplayStatus, contactReason/Outcome, entryTemplate/Place/Status, assetSource/Status, disposalType,
+  payrollStatus), `fundKind.Loan`, `categoryAppliesTo.Loan`; permission entities Loans/Entries/Assets/Payroll; role
+  LoansOfficer «مسؤول القروض». C7 web-only maps: `loanInstallmentState`, `loanPaymentCheck`, `borrowerStatus`
+  (+ `NoFunding` «بدون تمويل»), `payrollDocumentKind`.
+- `e2e/cloud/login.mjs`: `ROLES.LoansOfficer` (10 roles).
+- `scripts/contract-inventory.mjs`: rev. 2 step rules → `docs/WEB-CHAIN-CONTRACTS.md` (491 routes, 158 Finance;
+  81 rev. 2 to build: R2W2 32, R2W3 5, R2W4 2, R2W5 5, R2W6 14, R2W7 14, R2W8 9).
+- `docs/` + `design/`: the plan, prompt, run prompt, review, exec plan, variations and the rev. 2 prototype.
+
+**Decisions taken**
+- The API wording wins over two v1 labels the web already had: `fundKind.Other` «أخرى» → «آخر»; `categoryAppliesTo`
+  «كل الصناديق / العام فقط / المطبخ فقط» → «أي صندوق / الصندوق العام / صندوق المطبخ» (`FinanceEnumLabels.cs:72-78`).
+- The «تسوية جديدة» `ftx` action lands in R2W6 with its form (a header action must not open a placeholder).
+
+**Follow-ups for the API (C7):** `FinanceEnumLabels` has no label for installment `State` (Paid/Partial/Late/Due/
+Upcoming), payment `Check` (Ok/AmountDiffers), borrower `NoFunding`, payroll document `Kind` (Payment/Owed); the web
+words are in `enum-labels.ts` (`loanInstallmentState`, `loanPaymentCheck`, `borrowerStatus`, `payrollDocumentKind`).
+
+**Proof** `e2e/cloud/r2w0.mjs`: **60 steps, 0 failures** — FinanceManager (39 permissions), Accountant (25),
+LoansOfficer (3: Home + «القرض الحسن» only), KitchenAccountant (25): nav = the IA, every new page × tab opens with 0 403;
+Admin: the permission matrix = 200 rows and names «القرض الحسن / التسويات البسيطة / الأصول الثابتة / ترحيل الرواتب».
+
+## R2W1 — Finance rev. 2 data layer: 7 clients, models, `lnAppr`, the loan setup store, pure utilities (2026-10-05)
+
+**Built** (`src/app/data/finance/`)
+- Models copied from the contracts (each file names its source): `models/loan.model.ts` (list, figures, detail,
+  schedule, payments, contacts, register/update/payout/collection/contact requests, preview, dashboard, fund summary),
+  `loan-setup.model.ts` (centers, villages, projects, products, settings, borrowers, lookups), `entry.model.ts`,
+  `asset.model.ts`, `payroll.model.ts`, `position.model.ts`.
+- Clients, each with its gates in the doc comment: `loans-api` (+ CSV, write-off multipart), `borrowers-api`,
+  `loan-setup-api`, `entries-api` (+ CSV, attachment), `assets-api` (+ CSV), `payroll-api`, `position-api` (+ CSV);
+  `r2-params.ts` builds the query strings (0-based `page`, `X-Total-Count` read by `ServerPaging`).
+- `loan-setup.store.ts` (C5): centers / villages / projects for pickers, once per session with Loans.View.
+- `finance-badge-sources.ts` + `lnAppr`: A-2 absent → the fallback sum of `GET /loans?lifecycle=AwaitingApproval`
+  (only with Loans.Approve + Loans.View) and `GET /entries?template=Forgive&status=Pending` (only with Entries.Approve
+  + Entries.View); Transactions.Approve alone → no call, 0. `badge-invalidation.interceptor.ts`: loan / entry /
+  payroll writes invalidate `lnAppr` (+ `fAppr`, `fRev`).
+- `util/loan-terms.ts` (the API `LoanMath.Terms`: net = round2(amount × (1 − rate)), installment = round2(net ÷ n),
+  last = net − installment × (n − 1), half away from zero), `util/phone.ts` (C8: `wa.me/20` + digits without the 0),
+  `util/national-id.ts`; three specs.
+
+**Data:** the API's fin12 / fin13 / fin14 ran for the entry, asset and payroll fixtures: 41/42 — fin12 10 needs an
+approved General-fund reconciliation, which this fresh database doesn't have (a precondition, not a regression).
+
+**Proof** `e2e/cloud/r2w1.mjs` (node, FinanceManager, read-only): every client's GET diffed key-by-key against the
+TypeScript model read from source — **45 checks, 0 failures** (extra 0, missing 0 everywhere; the I-5 coverage line has
+no `paidBefore`, as the baseline says).
+
+## R2W2 — Loans: setup, the list, the loan page (G5-B) and its printed sheet (2026-10-05)
+
+**Built** (`src/app/features/finance/loans/`)
+- `setup/loan-setup-page.ts` — tab `floan.setup` «أنواع التمويل والإعدادات» (prototype `lnset`), sections in a nested
+  `ams-tabs`: funding types (borrowers / collected / remaining, «🔒 مستخدم», new / edit / «نسخ كنوع جديد» / active),
+  centers → villages (two levels: add, rename, active), projects, settings (`PUT /loans/settings`, the prototype's
+  hints). Reads Loans.View; every write button only with Loans.Setup.
+- `setup/loan-product-drawer.ts` — the live terms (`util/loan-terms`), the server's values after save;
+  `Loan.ProductLocked` → «النوع مستخدم في قروض — انسخه نوعًا جديدًا» + «نسخ كنوع جديد» (copy mode, «(نسخة)» name).
+- `list/loans-list.ts` — tab `floan.loans` (prototype `lnlist`): filters center → village, project, product, display
+  status, lifecycle, search (300 ms); `ServerPaging` (0-based, `X-Total-Count`); the sheet's 22 columns with a chooser
+  (10 shown by default, kept per viewer in `localStorage` inside try/catch); CSV with Reports.Export; a row opens the loan
+  page, `?open=` the drawer; no loan-fund access → «ليس لديك وصول إلى صندوق القرض الحسن — اطلب من المدير المالي إضافتك».
+- `drawer/loan-drawer.ts` — G5-B: header (borrower, display + lifecycle pills, number, «قرض متزامن», chips to the
+  borrower's other loans from `GET /borrowers/{id}`), KPI strip (remaining, late, first unpaid, ratio + meter), tabs
+  «ملخص» (terms, dates, guarantor, `tel:` / `wa.me` links, the sheet's three figure rows) / «الأقساط» / «المدفوعات»
+  (collection order, check, review flag, document link with Transactions.View, reversed) / «التواصل» / «الإجراءات»;
+  «طباعة الكشف» prints the G5-A sheet through `ams-print-page` (A4, the letterhead logo). Every figure is the API's.
+- `app.pages.ts`: `detail('finance/loans', …)` (the loan page, `missingText` R3); C11: `layout/detail/detail-page.ts`
+  reads a dotted `numberKey` (`loan.number`).
+- `ui/tabs`: `idPrefix` input — a tab strip nested in a hub page gets prefixed ids and `data-inner-tab-id` (the
+  page's own tabs keep `data-tab-id`, which the hub, the IA proofs and the d9 sweep read).
+- `shared/loan-view.ts` (C6 local pills), `shared/loan-errors.ts` (the loan codes with a way out,
+  `extensions.borrowerId` of `Loan.NationalIdTaken`), `shared/loans.scss`.
+
+**Decisions taken**
+- Nested section tabs use `ams-tabs` with `idPrefix` (not a second tab component): one look, no clash with the hub.
+- `.table-wrap { position: relative }` in the loan styles: an `.sr-only` caption / header inside a scrolling table
+  otherwise escapes into the page width (seen at 390 px: 899 px wide).
+- The write-off entry has no read by loan (no `loanId` filter on `GET /entries`), so «الإجراءات» shows the written-off
+  amount, not a link to the entry (→ Deferred).
+
+**Proof** `e2e/cloud/r2w2.mjs`: **44 steps, 0 failures** (FinanceManager, LoansOfficer; KPROOF-R2W2 data):
+- type 12,000 / 10 % / 12 → 10,800 / 900 / 900 before save, the API's after save;
+- the used type → the «انسخه» message (shown, and the 409 on save) → «نسخ كنوع جديد» → a new type;
+- center → village filter = that center's villages only;
+- search by a fin11 national ID → that loan (LN_000016); CSV with Arabic headers;
+- the fin11 loan page: net / collected / remaining / paid / late / month / KPI = `GET /loans/{id}`; schedule 12, payments
+  5, contacts, actions = the API's; print media: the sheet (24 rows) + the decoded logo (`out/r2w2-loan-sheet-a4.pdf`);
+- axe 0 serious on the loan page, the list and setup; 390 / 768 / 1440 without horizontal scroll;
+- LoansOfficer with the loan-fund access taken off (PUT of the access list) → the access message; restored → the list;
+  setup read-only.
+
+## R2W3 — The register wizard (G3-B), payout request, cancel, concurrent approval (2026-10-05)
+
+**Built**
+- `features/finance/loans/wizard/loan-wizard.ts` — a wide drawer (`--drawer-w: 880px`) with `ams-stepper`, opened by
+  «قرض جديد» / `?new=1` on `floan.loans` (Loans.Manage):
+  1. the national ID (14 digits, live message) → `GET /borrowers?search=<nid>` (exact match) → the borrower card and its
+     loans (`GET /borrowers/{id}`) with «قرض متزامن — يحتاج موافقة المدير» when one is Active or PayoutPending; else the
+     new-borrower fields (name, phone, center → its active villages, notes);
+  2. an active funding type (terms read-only from `/loans/lookups/products`), project, registration date, the
+     execution override («فارغ = التسجيل + N يوم», N from `/loans/settings`), the guarantor (collapsed);
+  3. the plain sentence, «حفظ» → `POST /loans`; then «طلب الصرف الآن» (account from `/loans/lookups/accounts` + date)
+     → `POST /loans/{id}/payout`; a concurrent loan reads «بانتظار موافقة المدير» and gets no payout step.
+  Codes: `Loan.NationalIdTaken` → the existing borrower («found», `extensions.borrowerId`); `VillageNotInCenter` /
+  `BorrowerInactive` → step 1; `ProductInactive` / `ProjectInactive` → step 2; the rest the way-out text.
+- The loan page's actions (`LoanDrawer`), each gated by permission × lifecycle like its button: «اعتماد القرض المتزامن»
+  (AwaitingApproval, Loans.Approve → `POST /approve`), «طلب صرف» (Draft, Loans.Manage → account + date + reference →
+  `POST /payout`), «تعديل» (Draft / AwaitingApproval → `PUT /loans/{id}`), «إلغاء» (Draft / AwaitingApproval /
+  PayoutPending → a reason → `POST /cancel`). A LoansOfficer on an awaiting loan reads «بانتظار موافقة المدير على القرض
+  المتزامن» and no approve button.
+- No opening mode and no «قرض قائم» action: I-1 is absent on the API target (`r2-baseline.ts`).
+- `e2e/cloud/r2lib.mjs`: the rev. 2 KPROOF helpers (a funded loan-fund account, a loan world, register / payout, the
+  approval from the transaction drawer, `field()`).
+
+**Proof** `e2e/cloud/r2w3.mjs`: **30 steps, 0 failures** (LoansOfficer, FinanceManager; KPROOF-R2W3 data):
+- LoansOfficer: a new borrower + loan in the wizard; the sentence (12,000 · the name · صندوق القرض الحسن · 12 × 900 ·
+  الخصم 1,200); payout requested (EXP_…, PayoutPending) → FinanceManager approves it from «الاعتمادات» → Active, 12
+  installments on the loan page;
+- the same national ID → the card + «قرض متزامن»; saved «بانتظار موافقة المدير» (no payout step; the API:
+  AwaitingApproval, isConcurrent); the LoansOfficer has no approve / payout button; FinanceManager approves on the page
+  (Draft) → «طلب صرف» → approved → Active;
+- an inactive borrower's national ID (left out by the search) → 409 → the wizard shows that borrower;
+- the page actions are «تحصيل قسط» + «قرض جديد», no «قرض قائم»; a Draft loan cancelled with a reason → «ملغي»;
+- axe 0 serious on the wizard; 390 / 768 / 1440 without horizontal scroll.
+
+## R2W4 — The collect dialog (G4-B) everywhere; no collections tab (A-3 absent) (2026-10-05)
+
+**Built**
+- `features/finance/loans/collect-dialog/collect-dialog.ts` — the one collection form (plan §4 rule 2), a modal over the
+  reason dialog's scrim: amount (the row's amount this month, else the next installment's open part), date (≤ today),
+  account (`/loans/lookups/accounts`; the last one used kept per user in `localStorage` inside try/catch), method,
+  notes; the live preview (`GET /loans/{id}/collections/preview`, 300 ms) with the installment, its number, the remaining
+  after, the server's coverage sentence as-is (I-5 absent) and the check «✔ سليم» / «⚠ المبلغ يختلف عن القسط — يُحفظ
+  ويظهر في «تحتاج مراجعة»». C9: a blocking `check` (`Loan.Overpaid` + «المتبقي على المستفيد X فقط» from `remaining −
+  pendingCollections`, `Loan.NotActive`, `Loan.NotPaidOut`, `Finance.FutureDate`) disables «حفظ». Save `POST
+  /loans/{id}/collections` (Loans.Collect) → «سُجّل INC_… — ينتظر الاعتماد» (+ «سيظهر في «تحتاج مراجعة»»).
+- Openers: a loans-list row's «تحصيل» (Active, Loans.Collect), the loan page's «تحصيل», and the page action «تحصيل قسط»
+  (`?new=1&kind=collect`) with the borrower picker (national ID, name or phone; the village beside each name; one
+  active loan → picked, several → choose). The badges `lnAppr` / `fAppr` follow through the invalidation interceptor.
+- A-3 absent → the «التحصيلات» tab is not in `ia.ts` (Deferred, R2W-FU).
+
+**Decisions taken**
+- The dashboard worklist's «تحصيل» comes with the dashboard (R2W5); R2W4 proves the other three openers and R2W5 the
+  worklist one, so every opener is proved once.
+
+**Proof** `e2e/cloud/r2w4.mjs`: **20 steps, 0 failures** (LoansOfficer on its KPROOF-R2W4 loan, 900 installments):
+- a list row: 900 → «✔ سليم» → INC_… PendingApproval (check Ok), the toast names it;
+- the loan page: 1,200 → the warn chip; the sentence «يغطي القسط 1 كاملًا و 300 من القسط 2» = the API preview's →
+  saved with needsReview / AmountDiffers;
+- 99,999 → «حفظ» disabled, «… المتبقي على المستفيد 8,700.00 ج.م. فقط» (API `Loan.Overpaid`); a future date → disabled;
+- the page action: the picker finds the borrower by phone (the village beside the name) and loads its loan;
+- axe 0 serious on the dialog; 390 / 768 / 1440 without horizontal scroll.
+
+## R2W5 — Dashboard (G2-B), «تنتظر اعتمادك» (G9-B, A-2 fallback), badges, Home, write-off (2026-10-05)
+
+**Built**
+- `loans/dashboard/loan-dashboard.ts` — tab `floan.dashboard` (prototype `lndash`): center → village filter on every
+  block, kept in the URL (`center`, `village`); 6 overall + 6 month KPIs (`ams-stat-card`); «المطلوب منهم هذا الشهر»
+  (client pages of 20) with the loan link, national ID (ltr), `tel:` / `wa.me` (C8; «لا يوجد رقم» + edit link),
+  «تحصيل» (the collect dialog) and «نتيجة التواصل» (an outcome → `POST /loans/{id}/contacts`, reason Overdue when the
+  row is late else DueThisMonth → «آخر تواصل: …»); analytics in a nested `ams-tabs` (center / village / project tables,
+  the last 12 months as CSS bars, statuses with bars, top late, «صندوق القرض»).
+- `loans/dashboard/loan-fund-summary.ts` — the fund summary (`GET /loans/fund-summary`, the cash identity, outstanding,
+  grants, write-offs, donors); reused by the R2W8 report.
+- `loans/pending/loans-pending.ts` — tab `floan.pending` from existing reads (A-2 absent), each section with the
+  permissions of its reads and actions: concurrent loans (`GET /loans?lifecycle=AwaitingApproval` → approve; the
+  borrower's live loans on demand; `Loan.SelfApproval` → «أنشأته أنت — يعتمده شخص آخر»), collections needing review (the
+  register's `needsReview` incomes whose category kind is LoanRepayment → «تمت المراجعة» `POST /loans/collections/{id}/
+  review`), write-offs (`GET /entries?template=Forgive&status=Pending` → approve / reject {reason}; own → «أنشأته أنت»,
+  A3), and a link to «الاعتمادات» for payouts and collections. After an action: reload + invalidate `lnAppr`/`fAppr`/`fRev`.
+- The loan page: «طلب إعفاء» (Active, Loans.WriteOff → reason + optional file, multipart) and «إضافة» in «التواصل»
+  (Loans.Collect → reason, outcome, follow-up, note).
+- `data/finance/category-kind.store.ts` (A-1 fallback): register and approvals rows show «قرض» / «تسوية» / «رواتب» /
+  «شراء أصل» by the category `kind` (Categories.View); `category.model.ts` gains `kind` and AppliesTo `Loan`.
+- Badges: `lnLate` (Loans.View → `/loans/dashboard` month.lateBorrowers, the 30 s badge TTL — N7) on the dashboard tab;
+  Home rows «تحتاج اعتمادك — القرض الحسن» (`lnAppr`) and «مستفيدون متأخرون في القرض الحسن» (`lnLate`).
+
+**Decisions taken**
+- «تمت المراجعة» is offered in the fallback too: the review endpoint exists and the register's `needsReview` + the
+  category kind identify the loan collections — no A-2 read needed. Approving payouts and collections stays in the general
+  queue (the link) until A-2.
+- A concurrent loan's own-ness can't be read (no `createdBy` on `LoanListItem`), so «أنشأته أنت» shows after the
+  server's `Loan.SelfApproval`; write-offs (`EntryItem.createdBy`) show it up front with no button.
+
+**Proof** `e2e/cloud/r2w5.mjs`: **48 steps, 0 failures** (FinanceManager, LoansOfficer, Admin, HR):
+- dashboard KPIs = the API; the fin11 center → the API's figures, and the plan's literal 4 borrowers / 16,200 hold; the
+  center in the URL; the villages follow the center; `tel:01000000008` / `https://wa.me/201000000008`; all 7 analytics
+  tabs; axe 0 serious; 390 / 768 / 1440;
+- LoansOfficer on its own late KPROOF loan: «نتيجة التواصل» → «آخر تواصل: وعد بالسداد» (Overdue / Promised on the API)
+  and in the loan's «التواصل»; the worklist «تحصيل» → 1,200 needing review;
+- FinanceManager: «تمت المراجعة» clears it; RequireDifferentApprover on (set + restored) → its own concurrent loan reads
+  «أنشأته أنت»; restored → approved, the `lnAppr` badge 1 → 0; the approvals link;
+- N4 on the R2W3 loan: the LoansOfficer has no «طلب إعفاء»; FinanceManager requests; its own request reads «أنشأته
+  أنت»; Admin approves → «معفى»; the E5 entry reversed (FinanceManager makes, Admin approves) → Active again;
+- Home: the late-borrowers row; N7: HR (no Loans.View) makes no `/loans/dashboard` call.
+
+## R2W6 — Simple entries (G6-A), open amounts, the settlement drawers (2026-10-05)
+
+**Built**
+- `entries/entries-tab.ts` — tab `ftx.entries` «التسويات البسيطة» (C17): `GET /entries?template&status&fundId&from&to`
+  with `ServerPaging` (0-based, `X-Total-Count`), the header fund as `fundId` (C2), the effect sentence column, CSV
+  (Reports.Export); «كيف أستخدمها؟» (the prototype's 5 steps, collapsible); the strip «تنتظر الاعتماد» (Entries.Approve →
+  approve / reject {reason}); `?new=1` opens the form, `?new=1&forgive=<id>` opens E5 (Entries.Free), `?open=` the drawer.
+- `entries/entry-form-drawer.ts` (G6-A) — the yellow question «هل دخلت أو خرجت فلوس من خزينة أو بنك؟»: «نعم» → the
+  three «تسجيل حركة» links (إيراد / مصروف / تحويل, `?new=1&kind=`); «لا» → the template cards (E1–E4 with
+  Entries.Create, E6 with Entries.Free; E5 only from an owed-to-us amount). Fields by template with an ⓘ line under
+  each (prototype wording); the party through the supplier lookup or free text; E3 picks the approved document
+  (`GET /transactions?status=Approved&search`, Transactions.View) and offers that direction's categories; E4 offers only
+  «مستحقات علينا» / «مستحقات لنا» (C18); E6 hides Assets / Loans (C18). The sentence is `POST /entries/preview`, debounced
+  400 ms, shown as-is — a refusal shows its way out there already. «حفظ كمسودة» = create / `PUT`; «إرسال للاعتماد» = save +
+  the attachment (`PUT /{id}/attachment`) + submit; E4/E5/E6 ask for the file before submit.
+- `entries/entry-drawer.ts` — one entry: the sentence, places, party, fund, open amount, attachment download, links to the
+  loan / payroll; Draft «تعديل» / «إرسال» / «إلغاء»; Pending «اعتماد» / «رفض» / «إلغاء»; Approved «عكس» {reason};
+  an open owed-to-us amount «إعفاء» (Free → E5).
+- `entries/open-amounts-tab.ts` — tab `ftx.open`: two cards from `GET /entries/open?side=weOwe|owedToUs&fundId` with
+  totals; «سداد الآن» → `/finance/transactions?tab=register&new=1&kind=Expense&settles=<id>`, «تحصيل الآن» →
+  `kind=Income`; «إعفاء» (Free, not on a loan's amount).
+- Settles mode in `TransactionCreateDrawer` / `TransactionForm` / `TransactionsPage`: `?settles=` (an `openOnNewParam`
+  extra key) → the drawer fetches `GET /entries/{id}`, prefills the amount (`openAmount`), lists accounts of the entry's
+  fund, hides the category and the payee fields, shows «يسدد: <number> (المتبقي X)» + the party, and sends
+  `settlesEntryId` (`CreateIncome/ExpenseCommand.settlesEntryId`, optional). `categoryId` is a non-nullable `Guid` on
+  the API, so the empty Guid is sent and ignored there.
+- `entries/entry-errors.ts` — the way-out texts (OpeningClosed, HasSettlements, OverSettled, SettlementInvalid,
+  InvalidPlaces, SelfApproval, AttachmentRequired, CategoryMismatch, RetypeExceedsOriginal, NotPermitted,
+  PeriodReconciled, SystemCategory, CategoryReserved); `TRANSACTION_WAY_OUT` gains the two settlement codes.
+- `ftx` action «تسوية جديدة» (Entries.Create, tab entries).
+
+**Decisions taken**
+- The type lists hide categories of a system-only kind (LoanPayout, LoanRepayment, Settlement — `Finance.SystemCategory`)
+  when the caller can read the kinds (`CategoryKindStore`, Categories.View); reserved codes (SPONSOR, RECON-*) stay
+  listed and the API's refusal shows its way out.
+- The entity picker shows its hint only in its dropdown, so the form puts the party / document pickers' ⓘ line beside
+  them (`.picker-wrap`) — no change to the shared picker.
+- With «كل الصناديق» in the header the form asks for the fund (the category lists follow it); with a header fund the
+  fund is fixed. E3 / E5 take the fund of the document they start from.
+
+**Proof** `e2e/cloud/r2w6.mjs`: **46 steps, 0 failures** (Accountant, FinanceManager):
+- the question; «نعم» → «لا تستخدم تسوية» + 3 links, «مصروف» opens the expense drawer; the Accountant gets E1–E4, no E6;
+- E1 3,250 (KPROOF party, «مصروفات عامة», صندوق الخير العام): 9 fields, each with its ⓘ; the sentence = `POST /entries/
+  preview` for the same body; sent → Pending; FinanceManager approves in the strip → Approved, open 3,250;
+- «المستحقات المفتوحة» 3,250 → «سداد الآن» → settles mode (banner, no category or payee field, amount 3,250) → 2,000 →
+  Draft `سداد مستحقات` → approved → open 1,250; «سداد الآن» 1,500 → the OverSettled message;
+- E4 → «أرصدة البداية مقفلة — اطلب من المدير المالي …» in the preview and on «حفظ كمسودة» (setting `(none)`);
+- reversing the E1 with a settlement → «سُدد جزء منها — اعكس السداد أولًا»;
+- axe 0 serious on the form, the tab + strip, open amounts and the drawer; 390 / 768 / 1440 no horizontal scroll;
+  screenshot `out/r2w-entries-1440.png`.
+
+**Gates**: lint 0, tests 184/184, prod build 0 (googleapis 0), hex 0, secret 0.
+
+## R2W7 — Fixed assets (G7-B), categories in Settings, «سجّل الأصل», the depreciation run (2026-10-05)
+
+**Built**
+- `assets/assets-cards.ts` — tab `fasset.assets` (G7-B): the category tabs (`GET /assets/categories`), 4 totals from
+  `AssetRegister` (the whole filter), a card per asset (`GET /assets?fundId&categoryId&status&custodianId&search`, first
+  200 — the register pages the rest) with its custodian, a value bar (book / cost) and the monthly; status / search
+  filters, the custodian filter only with the employee lookup's gate (C12). A card opens the drawer (`?open=`); «+ أصل»
+  (Assets.Manage, `?new=1`, `&purchase=<id>`).
+- `assets/asset-wizard.ts` — two steps (`ams-stepper`): the source («من مشتريات معتمدة» only with `?purchase=` — the
+  purchase's number, amount, date and fund from `GET /transactions/{id}`, A-4 absent; «تبرع عيني» with the donor picker;
+  «رصيد افتتاحي» with the depreciation before the system started), then the asset (name, category → its default life,
+  life, location, custodian with C12's gate, notes) with «⚡ محسوب تلقائيًا»: the monthly = ROUND(cost ÷ (life × 12), 2)
+  (`FixedAsset.Monthly`) and «تنتهي قيمته بعد N شهر». Every field has its ⓘ line.
+- `assets/asset-drawer.ts` — details, «نقص القيمة» (the last 24 months) and «السجل» (`/assets/{id}/history`: the audit
+  action and the changed columns in Arabic; an unknown column is left out, never shown in Latin). «نقل عهدة»
+  (`PUT /assets/{id}` with the custodian and the location; C12), «استبعاد» (Assets.Dispose; «بيع» picks an approved income
+  of the asset's fund → book value, sale, gain / loss), «استعادة», «حذف» (Assets.Manage, a confirm first).
+- `assets/asset-register.ts` — tab `fasset.register`: the paged table (`ServerPaging`), the totals, CSV.
+- `assets/depreciation-tab.ts` — tab `fasset.depreciation`: «آخر شهر محسوب» (C14 — the latest `lastYear/lastMonth`
+  over the register, paged by 200); «تشغيل شهر» (Assets.Depreciate) — the current month listed but disabled «الشهر
+  الحالي لم يكتمل», the last 24 completed months; the result lines; «إلغاء آخر تشغيل» behind a confirm.
+- `settings/asset-categories-list.ts` — Settings › «فئات الأصول» (Assets.View; writes Assets.Manage): add, edit, stop /
+  resume.
+- «سجّل الأصل» on the transaction drawer (an approved, unreversed expense whose category kind is AssetPurchase —
+  `CategoryKindStore`, C13 — with Assets.Manage) → `/finance/assets?tab=assets&new=1&purchase=<id>`.
+- «إعدادات الحسابات» gains the four rev. 2 keys in Arabic (they read «إعداد آخر» before): «أيام حتى تنفيذ القرض»,
+  «مهلة تأخر القسط (يوم)», «الحد الأدنى لقيمة الأصل الثابت» (money) and «آخر تاريخ لأرصدة البداية» (a date editor;
+  `(none)` reads «مقفلة» with «إقفال») — the OpeningClosed way-out (R2W6) now points at a real setting.
+
+**Decisions taken**
+- **N5:** «إلغاء آخر تشغيل» deletes a month for every asset in scope, not only the proof's tagged ones, so the proof opens
+  the confirm and takes «رجوع» — no undo was completed. «حذف» is proved only by its refusal (`Asset.HasDepreciation`) on
+  an asset that already has a month run (BR-007).
+- `Asset.BelowMinValue` names the minimum when the caller can read the finance settings (Settings.View); the Accountant
+  gets the general text.
+- The history's changed columns are mapped to Arabic labels (a fixed list); anything else is omitted.
+
+**Proof** `e2e/cloud/r2w7.mjs`: **51 steps, 0 failures** (FinanceManager, Admin, Accountant):
+- FinanceManager adds «KPROOF-أجهزة <tag>» (3 years) in Settings; Admin sees the rev. 2 setting labels, «مقفلة»;
+- Accountant: a KPROOF «شراء أصل» expense 7,500 (approved in node) → «سجّل الأصل» → the wizard prefilled (number,
+  7,500, صندوق الخير العام) → life 3 from the category, monthly 208.33, 36 months, every ⓘ → saved, linked to the
+  purchase; «تبرع عيني» 4,000 → the BelowMinValue message; the category tabs; the card with its bar and 7,500 / 7,500;
+  the register;
+- FinanceManager: «نقل عهدة» → the custodian on the drawer, «تعديل — العهدة، المكان» in «السجل»; depreciation: the
+  current month disabled, September 2026 run (15 lines, the proof's opening asset among them), «آخر شهر محسوب» =
+  سبتمبر 2026, «إلغاء آخر تشغيل» → confirm → «رجوع» (still run); «استبعاد» «بيع» with a KPROOF sale income → book 7,500,
+  sale 8,000, gain 500; «حذف» on the opening asset → «للأصل نقص قيمة محسوب …», the asset kept;
+- axe 0 serious everywhere; 390 / 768 / 1440 on the wizard, the cards, the register and the drawer.
+
+**Gates**: lint 0, tests 186/186, prod build 0 (googleapis 0), hex 0, secret 0.
+
+## R2W8 — Payroll (G8-B), the payroll page, «ما نملكه وما علينا», «صندوق القرض الحسن» (2026-10-05)
+
+**Built**
+- `payroll/payroll-months.ts` — tab `fpay.months` (G8-B): a year switcher (`?year=` for a link) and 12 month cards from
+  `GET /payroll?year` (Payroll.View; no `fundId` — C3): the live sheet's status (مسودة / مرحّل / معكوس / لا رواتب) and net,
+  how many were reversed; a click opens `/finance/payroll/:id`; an empty or reversed month offers «+ إنشاء المسير»
+  (Payroll.Post → `POST /payroll` → the page). `?new=1` («مسير جديد») highlights the current month.
+- `payroll/payroll-drawer.ts` — the sheet, inline on its page (`detail('finance/payroll')`, `numberKey: 'number'`): a Draft is
+  a 3-step wizard — the lines (department and headcount read-only; gross, the employee's insurance, tax, advances and
+  penalties, the association's share, the live net = gross − insurance − tax − other, the paying fund), «حفظ» (`PUT /lines`),
+  «لا رواتب هذا الشهر» (asks first); one account per paying fund (N6: the fund's active accounts from `GET /lookups/
+  accounts?fundId` with their balance and «الرصيد لا يشمل المصروفات المعلقة»); the review (a net-pay sentence per fund, the
+  owed insurance / tax / share) and «ترحيل» → the documents linked to «الحركات» (`?open=`) and the owed amounts linked to
+  «المستحقات المفتوحة». Posted: read-only, the documents with their status, «عكس الترحيل» {reason}. Never an employee name.
+  `Payroll.AccountFundMismatch` marks the funds in `extensions.funds` (back to step 2); `Finance.PeriodReconciled` /
+  `InsufficientBalance` name `extensions.fundNameAr`; `Payroll.HasApprovedPayments` → «اعكس مصروف الصافي المعتمد أولًا».
+- Reports hub, «الحسابات»: «ما نملكه وما علينا» (`GET /reports/position?asOf`, Reports.View, CSV; the header fund's row
+  marked «◀ صندوق رأس الصفحة» — C4; the totals are the API's) and «صندوق القرض الحسن» (`GET /loans/fund-summary?from&to`,
+  Loans.View, no CSV). The registry gains `permission` (the entry is listed and run only with it — `HubSideEntry.anyOf`,
+  `sideEntryVisible`), `noCsv`, an absolute `path`, and a view context (the header fund).
+- The R2W0 placeholder tab is gone (every rev. 2 tab has its screen).
+
+**Decisions taken**
+- The dev HR has 3 active departments (13 / 0 / 0 employees), so the proof enters the prototype's five departments' amounts
+  summed per fund (General 7,000 / 710 / 210; Kitchen 3,100 / 340 / 0 / 100) — the same net 8,740, insurance 1,050 and
+  tax 210 the plan names; with five or more departments it enters them per department.
+- The loan fund report has no account filter (the endpoint's `accountId` takes a loan-fund account; the generic account
+  filter lists every fund's) — the dashboard's «صندوق القرض» shows the same figures.
+- No fixture role holds Reports.View without Loans.View, so the entry's hiding is a unit spec (`hub-entries.spec.ts`,
+  `finance-report-registry.spec.ts`), not a live check.
+- A first run of the proof stopped after creating the 2097-01 sheet (the fund picker hadn't loaded); that KPROOF Draft is
+  left as it is (BR-007: no delete) and the proof takes the next year whose January is free.
+
+**Proof** `e2e/cloud/r2w8.mjs`: **48 steps, 0 failures** (FinanceManager, payroll 2098-01):
+- 12 month cards; «إنشاء المسير» → the page; the 3 departments and headcounts = the API; no employee name; the live net
+  8,740; «التالي» saved it (API net 8,740); two funds, each with the fund's active accounts (12 / 2) and the N6 hint;
+- the review (6,080 / 2,660 + the owed lines) → «ترحيل» → EXP pending ×2 with `?open=` links; owed insurance 1,050, tax 210;
+- January reads «مرحّل» with no «إنشاء المسير»; `POST /payroll` again → 409 `Payroll.MonthAlreadyPosted`;
+- one net-pay expense approved → «عكس الترحيل» → «اعكس مصروف الصافي المعتمد أولًا»; that expense reversed (FinanceManager
+  makes, Admin approves) → «عكس الترحيل» → «معكوس»;
+- «ما نملكه وما علينا»: every fund row and all six totals = `GET /reports/position`; «صندوق القرض الحسن» = the API
+  (opening, closing, outstanding), its identity opening + in − out = closing holds on the API's own fields, no CSV button;
+- axe 0 serious; 390 / 768 / 1440 on the months, the sheet, the accounts step and the position report.
+
+**Gates**: lint 0, tests 191/191, prod build 0 (googleapis 0), hex 0, secret 0.
+
+## R2W9 — Close-out: the 10-role sweep, every proof re-run, docs, the draft PR (2026-10-05)
+
+**API target**: `association_api` `finance-r2` @ `e761607` (R2-FIX-1 is on no remote branch — `docs/FINANCE-R2-WEB-BASELINE.md`).
+Every A-x / I-x read absent → the fallback column (`r2-baseline.ts`, all flags false; A-6 = 403 for the Accountant).
+
+**Done**
+- d9 sweeps every nav page × tab × **10 roles** (LoansOfficer added in R2W0); w12's forbidden URLs are a list per role,
+  incl. the rev. 2 pages and the LoansOfficer (`/employees`, `/finance/transactions`, `/finance/assets`, `/finance/payroll`).
+- README «Modules and navigation» (28 nav items, 74 tabs, catalog 200, the detail pages, the rev. 2 paragraph); CLAUDE.md
+  «Finance rev. 2»; `docs/WEB-CHAIN-CONTRACTS.md` re-generated: 491 routes, 486 used, **0 to build**, 5 not for the web
+  (+ `GET /loans/{id}/statement` — the loan page reads `GET /loans/{id}`), and a «Temporary fallback reads» section (N8).
+- Proof fixes found by the re-run (proof scripts only): d2 reads a registry entry's own `permission`; w11 expects no
+  badge when the API count is 0; w12 / d9 allow the stored word «position» (the API fin14 fixture's entry descriptions);
+  r2w8 picks the payroll account by option value.
+
+**Re-run of every proof** (one sequence; the second / third pass after the proof fixes above):
+
+| Proof | Result | Proof | Result | Proof | Result |
+|---|---|---|---|---|---|
+| d0 | 60 / 0 | w0 | 290 / 0 | r2w0 | 62 / 0 |
+| d1 | 598 / 0 (3rd pass) | w1 | 39 / **3** (data) | r2w1 | 45 / 0 |
+| d2 | 301 / 0 (2nd pass) | w2 | 28 / 0 | r2w2 | 44 / 0 |
+| d3 | 69 / 0 | w3 | 42 / 0 | r2w3 | 30 / 0 |
+| d4 | 50 / 0 | w4 | 86 / 0 | r2w4 | 20 / 0 |
+| d5 | 37 / 0 | w5 | 59 / 0 | r2w5 | 48 / 0 |
+| d6 | 39 / 0 | w6 | 53 / 0 | r2w6 | 46 / 0 |
+| d7 | 38 / 0 | w7 | 22 / 0 | r2w7 | 51 / 0 |
+| d8 | 40 / **2** (data) | w8 | 50 / 0 | r2w8 | 48 / 0 (2nd pass) |
+| d9 | **1458 / 0** (10 roles) | w9 | 71 / 0 | fu1 | 23 / 0 |
+| rv | 46 / 0 (2nd pass) | w10 | 72 / 0 | brand | 27 / 0 |
+|  |  | w11 | 92 / 0 (2nd pass) |  |  |
+|  |  | w12 | 726 / 0 (2nd pass) |  |  |
+
+d9 per role (axe serious, sweep failures ×3 widths, Latin, 403, GUIDs all **0**): Admin 28 pages / 77 page×tab, HR 4/6,
+InventoryManager 13/28, Storekeeper 10/23, KitchenManager 10/22, Cook 10/22, Accountant 10/19, KitchenAccountant 10/21,
+FinanceManager 10/21, LoansOfficer 2/4.
+
+**Known gaps**
+- **w1 (3) and d8 (2) fail on this cloud dev database's inventory data, not on a rev. 2 screen**: the Storekeeper's kept
+  warehouses hold no stock (w1's stock sweep finds no table) and the inventory documents list has 8 rows (d8 wants more
+  than 200 for its paging check, then times out on the next page). Same proofs, same screens as on master; untouched here.
+- rv needs `AMS_ADMIN_USER` / `AMS_ADMIN_PASSWORD` in the environment (CLOUD: kproof.admin + `$AMS_TEST_PASSWORD`) and has
+  no login-rate-limit retry — run it a minute after another proof.
+- KPROOF leftovers (BR-007, never deleted): the 2097-01 payroll Draft (PRL from R2W8's first crashed run), the 2098-01
+  Draft PRL_000007 (the r2w8 re-run that crashed), the reversed 2098-01 / 2099-01 sheets, the R2W6/7 entries and assets.
+- The asset page shows «+ أصل» twice (the hub action and the tab's own button), like «قرض جديد» on the loans list.
+
+**Deferred — R2W-FU (the next session's scope; each needs the API read first)**
+- A-2: «تنتظر اعتمادك» from `GET /loans/pending` (+ `/count` for `lnAppr`) — the four sections incl. payouts and
+  collections with their loan context; drop the two fallback reads.
+- A-3: the «التحصيلات» tab (`GET /loans/collections`, filters, links to the transaction and the loan).
+- A-1: real «قرض / تسوية / رواتب» badges and the link back from the transaction rows (drop the category-kind fallback).
+- A-4: the asset wizard's purchase-candidate picker (`GET /assets/purchase-candidates`).
+- A-5: payroll step 2's balance less pending outflows (`GET /payroll/{id}/accounts`); drop the N6 hint.
+- A-6: «نقل عهدة» for the Accountant (an employee lookup it may call).
+- I-1: «قرض قائم» — the wizard's opening mode (`POST /loans/opening`) and the page action.
+- I-5: the coverage line's «كاملًا» wording from `PaidBefore`.
+- The asset depreciation run history (C14: only «آخر شهر محسوب» today).
+
+**Follow-ups for the API (C7 — web-only labels, add their twins to `FinanceEnumLabels.cs`)**
+- `loanInstallmentState`: مدفوع / جزئي / متأخر / مستحق هذا الشهر / قادم.
+- `loanPaymentCheck`: «✔ سليم» / «⚠ المبلغ يختلف عن القسط».
+- `borrowerStatus.NoFunding`: «بدون تمويل».
+- `payrollDocumentKind`: مصروف الصافي / مستحقات علينا.
+- The asset history's column names (`COLUMN_LABELS`, asset-drawer) — an API label or an Arabic audit read would remove
+  the web's fixed list.
+
+**Counts (§6, fallback column)**: catalog 200 (FinanceManager 39, Accountant 25, LoansOfficer 3); new nav items 3
+(floan, fasset, fpay); new tabs 11 (floan 4, ftx +2, fasset 3, fpay 1, settings +1) — no «التحصيلات» (A-3); detail routes
+2; roles swept 10; page actions: «قرض قائم» absent (I-1).
+
+**Gates**: lint 0, tests 191/191, prod build 0 (googleapis 0), hex 0, secret 0.

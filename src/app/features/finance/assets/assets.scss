@@ -1,0 +1,211 @@
+// R2W7 (G7-B): the asset screens' own bits on top of `shared/finance.scss`; everything wraps at 390px.
+.money-question {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  padding: var(--s1);
+  margin: var(--s3) 0;
+  border-radius: var(--r-btn);
+  background: var(--muted);
+}
+
+.seg {
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &--on {
+    background: var(--surface);
+    font-weight: 700;
+    box-shadow: var(--shadow-seg);
+  }
+
+  &:disabled {
+    color: var(--text-3);
+    cursor: not-allowed;
+  }
+}
+
+.picker-wrap {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) 1fr;
+  gap: var(--s2) var(--s4);
+  margin: var(--s3) 0;
+
+  dt {
+    color: var(--text-2);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.auto-box {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s4) 0 var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-input);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bd);
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+}
+
+.cat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-block-end: var(--s3);
+}
+
+.asset-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: var(--s3);
+}
+
+.asset-card {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+
+  &__sub {
+    color: var(--text-2);
+    font-size: 13px;
+  }
+
+  &__figs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s2);
+    font-size: 13px;
+  }
+}
+
+// The book / cost bar (G7-B): what is left of the asset's value.
+.value-bar {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--muted);
+  overflow: hidden;
+
+  > i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: var(--s3);
+  margin-block-end: var(--s4);
+}
+
+.panel {
+  margin-block-start: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+}
+
+.table-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+.dep-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: var(--s2);
+    border-top: 1px solid var(--border);
+    text-align: start;
+  }
+
+  th {
+    color: var(--text-2);
+    font-weight: 600;
+  }
+}
+
+.filters-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: 0 var(--s4) var(--s3);
+}
+
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    padding: var(--s2) 0;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+  }
+}
+
+.dep-select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-input);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.dep-last {
+  margin: 0;
+  font-size: var(--fs-card);
+  font-weight: 700;
+}

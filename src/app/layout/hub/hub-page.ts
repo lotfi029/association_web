@@ -15,6 +15,13 @@ import { HubSide, HubSideGroup, HubSideItem } from './hub-side';
 export interface HubSideEntry {
   readonly key: string;
   readonly label: string;
+  /** R2W8: the entry is listed only with one of these (a report gated beyond its tab, e.g. `Finance.Loans.View`). */
+  readonly anyOf?: readonly string[];
+}
+
+/** R2W8: a side entry is listed when it names no permission or the caller holds one of its `anyOf`. */
+export function sideEntryVisible(entry: HubSideEntry, has: (permission: string) => boolean): boolean {
+  return !entry.anyOf || entry.anyOf.some(has);
 }
 
 /** A side-list item that opens another page (R1 / plan / R2 → the list their report is launched from). */
@@ -160,7 +167,7 @@ export class HubPage {
     if (this.data.sideEntries && param) {
       const entries = this.entries();
       return allowed.map((t) => {
-        const items: HubSideItem[] = (entries[t.id] ?? []).map((e) => ({
+        const items: HubSideItem[] = (entries[t.id] ?? []).filter((e) => sideEntryVisible(e, this.has)).map((e) => ({
           id: `${t.id}:${e.key}`,
           label: e.label,
           tabId: t.id,

@@ -1,0 +1,351 @@
+<ams-drawer [open]="open()" [title]="title()" (closed)="closed.emit()">
+  @if (open()) {
+    <div class="entry-form" data-testid="entry-form">
+      @if (!entryId() && !sourceEntryId()) {
+        <div class="money-question" data-testid="entry-money-question">
+          <p class="money-question__q">هل دخلت أو خرجت فلوس من خزينة أو بنك؟</p>
+          <div class="money-question__opts" role="radiogroup" aria-label="هل تحركت فلوس؟">
+            <button
+              type="button"
+              role="radio"
+              class="seg"
+              [class.seg--on]="moved() === 'yes'"
+              [attr.aria-checked]="moved() === 'yes'"
+              data-testid="moved-yes"
+              (click)="chooseMoved('yes')"
+            >
+              نعم
+            </button>
+            <button
+              type="button"
+              role="radio"
+              class="seg"
+              [class.seg--on]="moved() === 'no'"
+              [attr.aria-checked]="moved() === 'no'"
+              data-testid="moved-no"
+              (click)="chooseMoved('no')"
+            >
+              لا
+            </button>
+          </div>
+          @if (moved() === 'yes') {
+            <div class="money-question__yes" data-testid="moved-yes-panel">
+              <p>
+                ← لا تستخدم تسوية. سجّل حركة (إيراد / مصروف / تحويل) — حتى مصاريف البنك وفوائده.
+              </p>
+              <div class="card-actions">
+                <a
+                  class="btn-link"
+                  routerLink="/finance/transactions"
+                  [queryParams]="{ tab: 'register', new: 1, kind: 'Income' }"
+                  data-testid="moved-income"
+                  >إيراد</a
+                >
+                <a
+                  class="btn-link"
+                  routerLink="/finance/transactions"
+                  [queryParams]="{ tab: 'register', new: 1, kind: 'Expense' }"
+                  data-testid="moved-expense"
+                  >مصروف</a
+                >
+                <a
+                  class="btn-link"
+                  routerLink="/finance/transactions"
+                  [queryParams]="{ tab: 'register', new: 1, kind: 'Transfer' }"
+                  data-testid="moved-transfer"
+                  >تحويل</a
+                >
+              </div>
+            </div>
+          } @else if (moved() === 'no') {
+            <p class="hint">
+              جيد — التسوية للحالات التي لم تتحرك فيها فلوس لكن يجب أن تظهر في الحسابات.
+            </p>
+          }
+        </div>
+      }
+
+      @if (moved() === 'no') {
+        @if (!entryId() && !sourceEntryId()) {
+          <h3 class="entry-step">1. اختر ما حدث</h3>
+          <div class="tpl-cards" data-testid="entry-templates">
+            @for (c of cards(); track c.id) {
+              <button
+                type="button"
+                class="tpl-card"
+                [class.tpl-card--on]="template() === c.id"
+                [attr.data-template]="c.id"
+                [attr.aria-pressed]="template() === c.id"
+                (click)="chooseTemplate(c.id)"
+              >
+                <span class="tpl-card__title"
+                  ><span dir="ltr">{{ c.code }}</span> · {{ c.title }}</span
+                >
+                @if (c.free) {
+                  <span class="tpl-card__tag">المدير المالي فقط</span>
+                }
+                <span class="tpl-card__ex">{{ c.example }}</span>
+              </button>
+            }
+          </div>
+        }
+
+        @if (template(); as t) {
+          <h3 class="entry-step">
+            2. {{ card()?.title ?? (t === 'Forgive' ? 'إعفاء من مبلغ مستحق لنا' : '') }}
+          </h3>
+          @if (t === 'Forgive' && source(); as src) {
+            <p class="settles-note" data-testid="forgive-source">
+              إعفاء من <span dir="ltr">{{ src.number }}</span> — {{ src.partyName ?? '—' }} (المتبقي
+              {{ money(src.openAmount ?? 0) }}) — {{ src.fundNameAr }}
+            </p>
+          }
+          <div class="formgrid" data-testid="entry-fields">
+            @if (t === 'Bill' || t === 'Opening' || (t === 'Free' && needsParty())) {
+              <div class="picker-wrap">
+                <ams-supplier-lookup-picker
+                  label="المورد / الجهة"
+                  hint="اكتب جزءًا من الاسم"
+                  [search]="searchSuppliers"
+                  [selectedLabel]="state().partyLabel"
+                  [value]="state().partySupplierId"
+                  (valueChange)="setParty($event)"
+                />
+                <span class="ams-fgroup__hint"
+                  >ⓘ من سندفع له لاحقًا — اختره من الموردين، أو اكتب اسمه في الخانة التالية</span
+                >
+              </div>
+              <ams-field
+                label="أو جهة غير مسجلة"
+                hint="ⓘ اسم الجهة إن لم تكن في قائمة الموردين"
+                [value]="state().partyText"
+                (valueChange)="set('partyText', $any($event) ?? '')"
+              />
+            }
+            @if (t === 'OwedToUs') {
+              <div class="picker-wrap">
+                <ams-supplier-lookup-picker
+                  label="مَن مدين لنا؟"
+                  hint="اكتب جزءًا من الاسم"
+                  [search]="searchSuppliers"
+                  [selectedLabel]="state().partyLabel"
+                  [value]="state().partySupplierId"
+                  (valueChange)="setParty($event)"
+                />
+                <span class="ams-fgroup__hint"
+                  >ⓘ الجهة التي ستدفع لنا — اختر من القائمة أو اكتب اسمها في الخانة التالية</span
+                >
+              </div>
+              <ams-field
+                label="أو جهة غير مسجلة"
+                hint="ⓘ اسم الجهة إن لم تكن مسجلة"
+                [value]="state().partyText"
+                (valueChange)="set('partyText', $any($event) ?? '')"
+              />
+              <ams-field
+                label="نوع الوارد"
+                kind="select"
+                hint="ⓘ لماذا يدفع لنا"
+                [options]="categoryOptions('IncomeType')"
+                [value]="state().fromCategoryId ?? ''"
+                (valueChange)="set('fromCategoryId', $any($event) || null)"
+              />
+            }
+            @if (t === 'Bill') {
+              <ams-field
+                label="في ماذا؟ (نوع الصرف)"
+                kind="select"
+                hint="ⓘ نفس الأنواع في «صرفت مبلغًا»"
+                [options]="categoryOptions('ExpenseType')"
+                [value]="state().toCategoryId ?? ''"
+                (valueChange)="set('toCategoryId', $any($event) || null)"
+              />
+            }
+            @if (t === 'Retype') {
+              @if (canSearchRelated()) {
+                <div class="picker-wrap">
+                  <ams-entity-picker
+                    label="العملية المعتمدة"
+                    hint="ⓘ اختر العملية التي سُجلت بنوع خطأ (إيراد أو مصروف معتمد)"
+                    placeholder="ابحث برقم العملية…"
+                    [loading]="relatedLoading()"
+                    [options]="relatedOptions()"
+                    [selectedLabel]="state().relatedLabel"
+                    [value]="state().relatedTransactionId"
+                    (valueChange)="setRelated($event)"
+                    (searchChanged)="searchRelated($event)"
+                  />
+                  <span class="ams-fgroup__hint"
+                    >ⓘ اختر العملية التي سُجلت بنوع خطأ (إيراد أو مصروف معتمد)</span
+                  >
+                </div>
+              }
+              @if (state().relatedType; as rt) {
+                <ams-field
+                  label="النوع الصحيح"
+                  kind="select"
+                  hint="ⓘ المبلغ ينتقل للنوع الصحيح في نفس الصندوق"
+                  [options]="categoryOptions(rt === 'Income' ? 'IncomeType' : 'ExpenseType')"
+                  [value]="state().toCategoryId ?? ''"
+                  (valueChange)="set('toCategoryId', $any($event) || null)"
+                />
+              }
+            }
+            @if (t === 'Opening') {
+              <ams-field
+                label="ماذا تسجّل؟"
+                kind="select"
+                hint="ⓘ الأرصدة الموجودة يوم بدء النظام (الأصول والقروض من شاشتيهما)"
+                [options]="openingOptions"
+                [value]="state().openingSide"
+                (valueChange)="set('openingSide', $any($event) === 'due' ? 'due' : 'owe')"
+              />
+            }
+            @if (t === 'Free') {
+              <ams-field
+                label="من خانة"
+                kind="select"
+                hint="ⓘ فكّر فيها كنقل قيمة: تخرج من هذه الخانة…"
+                [options]="freePlaceOptions"
+                [value]="state().fromPlace"
+                (valueChange)="set('fromPlace', $any($event))"
+              />
+              @if (isTypePlace(state().fromPlace)) {
+                <ams-field
+                  label="نوع خانة «من»"
+                  kind="select"
+                  hint="ⓘ النوع الذي تخرج منه القيمة"
+                  [options]="categoryOptions(state().fromPlace)"
+                  [value]="state().fromCategoryId ?? ''"
+                  (valueChange)="set('fromCategoryId', $any($event) || null)"
+                />
+              }
+              <ams-field
+                label="إلى خانة"
+                kind="select"
+                hint="ⓘ …وتدخل هذه. اقرأ الجملة بالأسفل لتتأكد"
+                [options]="freePlaceOptions"
+                [value]="state().toPlace"
+                (valueChange)="set('toPlace', $any($event))"
+              />
+              @if (isTypePlace(state().toPlace)) {
+                <ams-field
+                  label="نوع خانة «إلى»"
+                  kind="select"
+                  hint="ⓘ النوع الذي تدخل إليه القيمة"
+                  [options]="categoryOptions(state().toPlace)"
+                  [value]="state().toCategoryId ?? ''"
+                  (valueChange)="set('toCategoryId', $any($event) || null)"
+                />
+              }
+            }
+            <ams-field
+              label="المبلغ (جنيه)"
+              kind="number"
+              [step]="0.01"
+              [minValue]="0"
+              hint="ⓘ المبلغ كله في خانة واحدة — لا مدين ولا دائن"
+              [value]="$any(state().amount)"
+              (valueChange)="set('amount', $any($event))"
+            />
+            <ams-field
+              label="التاريخ"
+              kind="date"
+              hint="ⓘ تاريخ حدوث الشيء (تاريخ الفاتورة مثلًا)، لا تاريخ اليوم"
+              [value]="state().date"
+              (valueChange)="set('date', $any($event) ?? '')"
+            />
+            @if (t !== 'Retype' && t !== 'Forgive') {
+              @if (fundLocked()) {
+                <ams-field
+                  label="الصندوق"
+                  hint="ⓘ الصندوق الذي يتحمل التكلفة أو يستفيد — صندوق رأس الصفحة"
+                  [value]="fundScope.funds().find((f) => f.id === state().fundId)?.nameAr ?? '—'"
+                  [disabled]="true"
+                />
+              } @else {
+                <ams-field
+                  label="الصندوق"
+                  kind="select"
+                  hint="ⓘ الصندوق الذي يتحمل التكلفة أو يستفيد"
+                  [options]="fundOptions()"
+                  [value]="state().fundId ?? ''"
+                  (valueChange)="set('fundId', $any($event) || null)"
+                />
+              }
+            }
+            <ams-field
+              label="الوصف"
+              hint="ⓘ ما حدث بكلمات قليلة — يظهر في السجل"
+              [value]="state().description"
+              (valueChange)="set('description', $any($event) ?? '')"
+            />
+            @if (needsReason()) {
+              <ams-field
+                label="السبب"
+                hint="ⓘ إجباري — يظهر في التقارير"
+                [value]="state().reason"
+                (valueChange)="set('reason', $any($event) ?? '')"
+              />
+            }
+            <ams-field
+              label="مرجع (اختياري)"
+              hint="ⓘ رقم الفاتورة أو الخطاب إن وُجد"
+              [value]="state().reference"
+              (valueChange)="set('reference', $any($event) ?? '')"
+            />
+            <div class="ams-fgroup">
+              <label for="entry-file">المستند</label>
+              <input
+                id="entry-file"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png"
+                data-testid="entry-file"
+                (change)="onFile($event)"
+              />
+              <span class="ams-fgroup__hint"
+                >ⓘ صورة الفاتورة أو الخطاب{{ attachmentRequired() ? ' — إجباري هنا' : ''
+                }}{{
+                  editing()?.hasAttachment ? ' (مرفق: ' + editing()?.attachmentFileName + ')' : ''
+                }}</span
+              >
+            </div>
+          </div>
+
+          <h3 class="entry-step">3. ستتغير الأرقام هكذا</h3>
+          @if (sentence(); as s) {
+            <p class="entry-sentence" data-testid="entry-sentence">{{ s }}</p>
+          } @else if (previewError(); as msg) {
+            <p class="inline-error" data-testid="entry-preview-error">{{ msg }}</p>
+          } @else {
+            <p class="hint">املأ الخانات لتظهر الجملة.</p>
+          }
+
+          <h3 class="entry-step">4. الإرسال</h3>
+          <div class="form-actions">
+            <ams-button
+              variant="primary"
+              size="sm"
+              data-testid="entry-send"
+              [disabled]="busy()"
+              (click)="save(true)"
+              >إرسال للاعتماد</ams-button
+            >
+            <ams-button
+              variant="secondary"
+              size="sm"
+              data-testid="entry-draft"
+              [disabled]="busy()"
+              (click)="save(false)"
+              >حفظ كمسودة</ams-button
+            >
+            <ams-button variant="ghost" size="sm" (click)="closed.emit()">إغلاق</ams-button>
+          </div>
+        }
+      }
+      @if (error(); as msg) {
+        <p class="inline-error" data-testid="entry-error">{{ msg }}</p>
+      }
+    </div>
+  }
+</ams-drawer>

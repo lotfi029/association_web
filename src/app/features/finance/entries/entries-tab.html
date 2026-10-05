@@ -1,0 +1,175 @@
+<div class="pagehead">
+  <div>
+    <h1>التسويات البسيطة</h1>
+    <p>
+      بديل القيود اليدوية: قالب جاهز أو «من خانة ← إلى خانة»، مبلغ واحد، وجملة توضح الأثر قبل
+      الإرسال. لا مدين ولا دائن، ولا تلمس أي خزينة أو بنك.
+    </p>
+  </div>
+  <div class="pagehead__actions">
+    @if (canWrite()) {
+      <ams-button variant="primary" data-testid="entry-new" (click)="openForm(null)"
+        >تسوية جديدة</ams-button
+      >
+    }
+    <ams-button variant="ghost" data-testid="entries-open-link" (click)="goOpen()"
+      >المستحقات المفتوحة</ams-button
+    >
+    @if (canExport()) {
+      <ams-button variant="secondary" [disabled]="exporting()" (click)="exportCsv()"
+        >تصدير CSV</ams-button
+      >
+    }
+  </div>
+</div>
+
+<ams-card>
+  <button
+    type="button"
+    class="btn-link"
+    data-testid="entries-how-toggle"
+    [attr.aria-expanded]="howOpen()"
+    (click)="howOpen.set(!howOpen())"
+  >
+    كيف أستخدمها؟ — 5 خطوات {{ howOpen() ? '▴' : '▾' }}
+  </button>
+  @if (howOpen()) {
+    <ol class="how" data-testid="entries-how">
+      @for (step of how; track $index) {
+        <li>{{ step }}</li>
+      }
+    </ol>
+    <p class="note">
+      التسوية لا تلمس أي خزينة أو بنك أبدًا، لذلك رصيد الخزائن الذي تراه دائمًا حقيقي.
+    </p>
+  }
+</ams-card>
+
+@if (canApprove() && pendingRows().length) {
+  <ams-card [flush]="true" [heading]="'تنتظر الاعتماد (' + pendingTotal() + ')'">
+    <ul class="pending-strip" data-testid="entries-pending">
+      @for (row of pendingRows(); track row.id) {
+        <li [attr.data-entry]="row.number">
+          <div class="pending-strip__main">
+            <strong dir="ltr">{{ row.number }}</strong> ·
+            {{ enumLabel('entryTemplate', row.template) }} ·
+            <span class="num">{{ money(row.amount) }}</span>
+            <div class="hint">{{ row.sentence }}</div>
+          </div>
+          <ams-button
+            size="sm"
+            variant="primary"
+            data-testid="strip-approve"
+            [disabled]="stripBusy() === row.id"
+            (click)="approve(row)"
+            >اعتماد</ams-button
+          >
+          <ams-button
+            size="sm"
+            variant="secondary"
+            data-testid="strip-reject"
+            (click)="startReject(row)"
+            >رفض</ams-button
+          >
+          <ams-button size="sm" variant="ghost" (click)="open(row)">التفاصيل</ams-button>
+          @if (rejecting() === row.id) {
+            <div class="inline-add">
+              <ams-field
+                label="سبب الرفض"
+                hint="ⓘ إجباري"
+                [value]="rejectReason()"
+                (valueChange)="rejectReason.set($any($event) ?? '')"
+              />
+              <ams-button size="sm" variant="primary" (click)="reject(row)">رفض</ams-button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (stripError(); as msg) {
+      <p class="inline-error" data-testid="strip-error">{{ msg }}</p>
+    }
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <div class="filters">
+    <ams-field
+      label="القالب"
+      kind="select"
+      [options]="templateOptions"
+      [value]="template() ?? ''"
+      (valueChange)="setFilter(template, $any($event))"
+    />
+    <ams-field
+      label="الحالة"
+      kind="select"
+      [options]="statusOptions"
+      [value]="status() ?? ''"
+      (valueChange)="setFilter(status, $any($event))"
+    />
+    <ams-field
+      label="من تاريخ"
+      kind="date"
+      [value]="from()"
+      (valueChange)="from.set($any($event) ?? '')"
+    />
+    <ams-field
+      label="إلى تاريخ"
+      kind="date"
+      [value]="to()"
+      (valueChange)="to.set($any($event) ?? '')"
+    />
+  </div>
+  <div class="filters-foot">
+    <ams-button variant="ghost" size="sm" (click)="clear()">مسح التصفية</ams-button>
+  </div>
+</ams-card>
+
+<ams-card [flush]="true">
+  @if (entries.isLoading() && !entries.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (listError(); as msg) {
+    <ams-empty [message]="msg" />
+  } @else if (total() === 0) {
+    <ams-empty message="لا تسويات بهذه التصفية." />
+  } @else {
+    <ams-paged-table
+      data-testid="entries-table"
+      [columns]="columns"
+      [rows]="rows()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+      (rowClicked)="open($event)"
+    >
+      <ng-template amsCellTemplate="number" let-row
+        ><span dir="ltr">{{ row.number }}</span></ng-template
+      >
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="entryStatusPill(row.status)">{{
+          enumLabel('entryStatus', row.status)
+        }}</ams-pill>
+      </ng-template>
+    </ams-paged-table>
+  }
+</ams-card>
+
+<app-entry-drawer
+  [entryId]="drawer.id()"
+  (closed)="drawer.close()"
+  (changed)="reload()"
+  (edit)="openForm($event)"
+  (forgive)="onForgive($event)"
+/>
+<app-entry-form-drawer
+  [open]="formOpen()"
+  [entryId]="formEntryId()"
+  [sourceEntryId]="formSourceId()"
+  [fundId]="fundScope.fundIdParam()"
+  (closed)="closeForm()"
+  (saved)="onSaved($event)"
+/>

@@ -8,6 +8,8 @@ import { IA_GROUPS, IA_PAGES, IaPage } from '@core/nav/ia';
 
 type Loader = () => Promise<Type<unknown>>;
 
+/** R2W0: a rev. 2 tab not built yet. */
+
 /**
  * D1 (design v2): which of today's screens each tab of the new IA hosts (docs/DESIGN-V2-PLAN.md §1.2). App-root, so it
  * may reach every feature (the boundary rule); `layout/hub/hub-page.ts` stays feature-agnostic and only receives
@@ -97,7 +99,22 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   ftx: {
     register: () => import('@features/finance/transactions/transactions-page').then((m) => m.TransactionsPage),
     approvals: () => import('@features/finance/approvals/approvals-page').then((m) => m.ApprovalsPage),
+    entries: () => import('@features/finance/entries/entries-tab').then((m) => m.EntriesTab),
+    open: () => import('@features/finance/entries/open-amounts-tab').then((m) => m.OpenAmountsTab),
   },
+  // Finance rev. 2 (R2W0 placeholders; each step swaps in its screen)
+  floan: {
+    dashboard: () => import('@features/finance/loans/dashboard/loan-dashboard').then((m) => m.LoanDashboardPage),
+    loans: () => import('@features/finance/loans/list/loans-list').then((m) => m.LoansListPage),
+    pending: () => import('@features/finance/loans/pending/loans-pending').then((m) => m.LoansPendingPage),
+    setup: () => import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
+  },
+  fasset: {
+    assets: () => import('@features/finance/assets/assets-cards').then((m) => m.AssetsCards),
+    register: () => import('@features/finance/assets/asset-register').then((m) => m.AssetRegisterTab),
+    depreciation: () => import('@features/finance/assets/depreciation-tab').then((m) => m.DepreciationTab),
+  },
+  fpay: { months: () => import('@features/finance/payroll/payroll-months').then((m) => m.PayrollMonthsPage) },
   fspn: { sponsorships: () => import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage) },
   facc: {
     accounts: () => import('@features/finance/accounts/accounts-list').then((m) => m.AccountsListPage),
@@ -120,11 +137,13 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     'ben-lookups': () => import('@features/beneficiaries/lookups/beneficiary-lookups-page').then((m) => m.BeneficiaryLookupsPage),
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () => import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
+    'asset-categories': () => import('@features/finance/settings/asset-categories-list').then((m) => m.AssetCategoriesList),
     finance: () => import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
   },
 };
 
-const entries = (list: readonly { key: string; label: string }[]): readonly HubSideEntry[] => list.map((r) => ({ key: r.key, label: r.label }));
+const entries = (list: readonly { key: string; label: string; permission?: string }[]): readonly HubSideEntry[] =>
+  list.map((r) => ({ key: r.key, label: r.label, ...(r.permission ? { anyOf: [r.permission] } : {}) }));
 
 /** D2 (artboard Reports): the hub's report list reads the three registries unchanged (lazily — only when the hub opens). */
 const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>> = {
@@ -293,6 +312,28 @@ export function detailRoutes(): Route[] {
       idInput: 'sponsorshipId',
       missingText: 'غير موجود أو خارج صناديقك.',
       drawer: () => import('@features/finance/sponsorships/sponsorship-drawer').then((m) => m.SponsorshipDrawer),
+    }),
+    // R2W2 (G5-B): the loan page — `LoanDrawer` inline (R3: the loan fund is FundAccess-scoped, a 404 reads «… صناديقك»).
+    detail('finance/loans', {
+      title: 'قرض حسن',
+      pageId: 'floan',
+      tabId: 'loans',
+      read: (id) => `/api/finance/loans/${id}`,
+      numberKey: 'loan.number',
+      idInput: 'loanId',
+      missingText: 'غير موجود أو خارج صناديقك.',
+      drawer: () => import('@features/finance/loans/drawer/loan-drawer').then((m) => m.LoanDrawer),
+    }),
+    // R2W8 (G8-B): the payroll month's page — `PayrollDrawer` inline (C3: `scope: null`; a 404 reads «… صناديقك»).
+    detail('finance/payroll', {
+      title: 'مسير رواتب',
+      pageId: 'fpay',
+      tabId: 'months',
+      read: (id) => `/api/finance/payroll/${id}`,
+      numberKey: 'number',
+      idInput: 'payrollId',
+      missingText: 'غير موجود أو خارج صناديقك.',
+      drawer: () => import('@features/finance/payroll/payroll-drawer').then((m) => m.PayrollDrawer),
     }),
     // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
     {

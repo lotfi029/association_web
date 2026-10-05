@@ -1,11 +1,13 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { CategoryKindStore } from '@data/finance/category-kind.store';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import type { PaymentMethod, TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
@@ -41,7 +43,7 @@ type ReasonAction = 'cancel' | 'reject' | 'reverse';
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [AmsButton, AmsDrawer, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStatusFlow, TransactionForm],
+  imports: [AmsButton, AmsDrawer, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStatusFlow, TransactionForm, RouterLink],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
@@ -126,6 +128,21 @@ export class TransactionDrawer {
     return (s === 'Draft' || s === 'PendingApproval') && this.has(FinancePermissions.Transactions.Cancel);
   });
   protected readonly canApprove = computed(() => this.d()?.status === 'PendingApproval' && this.has(FinancePermissions.Transactions.Approve));
+  /** R2W7 (C13): an approved, unreversed expense of a category of kind «شراء أصل» → «سجّل الأصل» (Assets.Manage). The
+   * kind comes from `CategoryKindStore` (Categories.View) — without it the link is simply not offered. */
+  private readonly categoryKinds = inject(CategoryKindStore);
+  protected readonly canRegisterAsset = computed(() => {
+    const d = this.d();
+    return (
+      !!d &&
+      d.type === 'Expense' &&
+      d.status === 'Approved' &&
+      !d.reversedByTransactionId &&
+      this.categoryKinds.kindOf(d.categoryId) === 'AssetPurchase' &&
+      this.permissions.has(FinancePermissions.Assets.Manage)
+    );
+  });
+
   protected readonly canReverse = computed(() => {
     const d = this.d();
     return !!d && d.status === 'Approved' && !d.reversedByTransactionId && d.type !== 'Reversal' && this.has(FinancePermissions.Transactions.Reverse);
@@ -166,6 +183,7 @@ export class TransactionDrawer {
   });
 
   constructor() {
+    this.categoryKinds.ensureLoaded();
     effect(() => {
       this.transactionId();
       untracked(() => {

@@ -1,0 +1,170 @@
+// R2W2: the loan screens' own bits on top of `shared/finance.scss`. Grids collapse at 390px; tables scroll inside
+// `.table-wrap`, never the page.
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+}
+
+.inline-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s2);
+  margin: var(--s2) 0 var(--s3);
+
+  > ams-field {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+}
+
+.tree {
+  border-top: 1px solid var(--border);
+  padding: var(--s3) 0;
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 36px;
+
+    > ams-field {
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+  }
+
+  &__children {
+    list-style: none;
+    margin: var(--s2) 0 0;
+    padding-inline-start: var(--s5);
+
+    &--flat {
+      padding-inline-start: 0;
+    }
+  }
+}
+
+.row-actions {
+  white-space: nowrap;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+
+.ln-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+
+  h2 {
+    margin: 0;
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.ratio {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s2) 0 var(--s4);
+
+  > ams-meter {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.sentence {
+  margin: var(--s3) 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+  line-height: 1.9;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.column-chooser {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
+  gap: var(--s2);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 13px;
+}
+
+.filters-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: 0 var(--s4) var(--s3);
+}
+
+
+// An absolutely positioned child (`.sr-only`) must not escape the scroll container into the page's width.
+.table-wrap {
+  position: relative;
+}
+
+.chip-link {
+  padding: 2px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  font-size: 12px;
+}
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--s3);
+  font-weight: 600;
+}
+
+.pending-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s3) var(--s4);
+    border-top: 1px solid var(--border);
+  }
+
+  &__main {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+}

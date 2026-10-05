@@ -1,0 +1,246 @@
+// R2W6 (G6-A): the entry screens' own bits on top of `shared/finance.scss`. Everything wraps at 390px.
+.money-question {
+  padding: var(--s3) var(--s4);
+  margin-block-end: var(--s4);
+  border-radius: var(--r-input);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-bd);
+
+  &__q {
+    margin: 0 0 var(--s2);
+    font-weight: 700;
+  }
+
+  &__opts {
+    display: inline-flex;
+    gap: var(--s1);
+    padding: var(--s1);
+    border-radius: var(--r-btn);
+    background: var(--muted);
+  }
+
+  &__yes {
+    margin-block-start: var(--s2);
+  }
+}
+
+.seg {
+  min-height: 36px;
+  min-width: 64px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &--on {
+    background: var(--surface);
+    font-weight: 700;
+    box-shadow: var(--shadow-seg);
+  }
+}
+
+.entry-step {
+  margin: var(--s4) 0 var(--s2);
+  font-size: var(--fs-desc);
+}
+
+.tpl-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: var(--s2);
+}
+
+.tpl-card {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &--on {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+
+  &__title {
+    font-weight: 700;
+  }
+
+  &__tag {
+    justify-self: start;
+    padding: 0 var(--s2);
+    border-radius: var(--r-pill);
+    background: var(--warning-bg);
+    color: var(--warning);
+    font-size: 12px;
+  }
+
+  &__ex {
+    color: var(--text-2);
+    font-size: 13px;
+  }
+}
+
+.entry-sentence {
+  margin: 0;
+  padding: var(--s3);
+  border-radius: var(--r-input);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bd);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.settles-note {
+  margin: 0 0 var(--s2);
+  color: var(--text-2);
+}
+
+.how {
+  margin: 0;
+  padding-inline-start: var(--s5);
+
+  li {
+    margin-block-end: var(--s2);
+  }
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--s3);
+  font-weight: 600;
+}
+
+.table-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+.open-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: var(--s4);
+}
+
+.open-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    padding: var(--s3) var(--s4);
+    border-top: 1px solid var(--border);
+  }
+
+  &__main {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+
+  &__total {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--s3) var(--s4);
+    border-top: 1px solid var(--border);
+    font-weight: 700;
+  }
+}
+
+.pending-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    padding: var(--s3) var(--s4);
+    border-top: 1px solid var(--border);
+  }
+
+  &__main {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+}
+
+.entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-block-end: var(--s3);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) 1fr;
+  gap: var(--s2) var(--s4);
+  margin: var(--s4) 0;
+
+  dt {
+    color: var(--text-2);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.panel {
+  margin-block-start: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+}
+
+.filters-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: 0 var(--s4) var(--s3);
+}
+
+.inline-add {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s2);
+
+  > ams-field {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+}
+
+.picker-wrap {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}

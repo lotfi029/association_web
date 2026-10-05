@@ -123,7 +123,13 @@ export class DetailPage {
     const id = this.id();
     return id && this.allowed ? this.data.read(id) : undefined;
   });
-  protected readonly number = computed(() => (this.head.hasValue() ? String(this.head.value()[this.data.numberKey] ?? '') : ''));
+  /** R2W2 (C11): `numberKey` may be a dotted path (`loan.number` — the loan detail nests its list row). */
+  protected readonly number = computed(() => {
+    if (!this.head.hasValue()) return '';
+    let value: unknown = this.head.value();
+    for (const key of this.data.numberKey.split('.')) value = value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
+    return value === undefined || value === null ? '' : String(value);
+  });
   protected readonly notFound = computed(() => {
     const e = this.head.error() as { status?: number } | undefined;
     return !!e && (e.status === 404 || e.status === 403);

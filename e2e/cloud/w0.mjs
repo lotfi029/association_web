@@ -1,7 +1,7 @@
 // W0 live proof (docs/WEB-CHAIN-PLAN.md §3 W0.8): each of the 8 roles (+ the Kitchen-only accountant) logs in through
 // the real /login; for each: the nav equals the app's IA for that role's permissions (D1, design v2: `core/nav/ia.ts`
 // replaced prototype v3.5's `MODS`), the landing route is «الرئيسية» (N2), every nav page — and every tab it shows —
-// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 184-permission catalog, the R1 supplier lookup
+// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 200-permission catalog, the R1 supplier lookup
 // resolves names for a Kitchen role, the HR regression pages render, and the N5 responsive sweep passes.
 import { collectNav, expectedNav, hubTabs, launch, log, login, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 import { api } from './api.mjs';
@@ -58,9 +58,9 @@ try {
       await s.page.waitForSelector('.ams-pm__row');
       const rows = await s.page.locator('.ams-pm__row').count();
       const heads = await s.page.locator('.ams-pm__module h3').allInnerTexts();
-      proof.check('Admin: /permissions matrix rows = catalog 184', rows === 184, `${rows} rows; modules ${heads.join(' / ')}`);
+      proof.check('Admin: /permissions matrix rows = catalog 200', rows === 200, `${rows} rows; modules ${heads.join(' / ')}`);
       proof.check('Admin: permission matrix module headings are Arabic', heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));
-      await proof.step(s, 'permissions matrix (184)');
+      await proof.step(s, 'permissions matrix (200)');
 
       // HR regression + N5 sweep on the three HR pages and a finance placeholder
       for (const [path, table] of [['/employees', true], ['/leaves', null], ['/roles', null], ['/finance/dashboard', null]]) {

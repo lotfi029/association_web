@@ -97,8 +97,9 @@ try {
     const options = (await box.locator('option').allInnerTexts()).filter((o) => !o.startsWith('—'));
     proof.check(`N6: ${fund.nameAr} — the options = the fund's active accounts from the lookup (${lookup.length})`, options.length === lookup.length, `${options.length}`);
     proof.check(`N6: ${fund.nameAr} — «الرصيد لا يشمل المصروفات المعلقة»`, (await box.innerText()).includes('الرصيد لا يشمل المصروفات المعلقة'), '');
-    const option = (await box.locator('option').allInnerTexts()).find((o) => o.includes(`KPROOF-${label} ${TAG}`));
-    await box.locator('select').selectOption({ label: option });
+    // by value: the option's text carries the template's whitespace
+    const value = await box.locator('option', { hasText: `KPROOF-${label} ${TAG}` }).first().getAttribute('value');
+    await box.locator('select').selectOption(value);
   }
   await proof.sweep(fm, 'r2w8-payroll-accounts');
   await proof.step(fm, 'payroll › accounts (step 2)');

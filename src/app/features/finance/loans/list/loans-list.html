@@ -4,9 +4,6 @@
     <p>كل أعمدة شيت «المستفيدين» — مع فلتر المركز والقرية والحالة والبحث. «المحصلة» تُعدّ بالمبلغ لا بعدد سطور التحصيل؛ ✎ = تاريخ تنفيذ معدّل يدويًا.</p>
   </div>
   <div class="pagehead__actions">
-    @if (canManage()) {
-      <ams-button variant="primary" data-testid="loan-new" (click)="openWizard('new')">قرض جديد</ams-button>
-    }
     <ams-button variant="ghost" data-testid="columns-toggle" (click)="chooserOpen.set(!chooserOpen())">الأعمدة ({{ shown().length }})</ams-button>
     @if (canExport()) {
       <ams-button variant="secondary" data-testid="loans-csv" [disabled]="exporting()" (click)="exportCsv()">تصدير CSV</ams-button>

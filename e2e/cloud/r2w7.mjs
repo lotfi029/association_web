@@ -121,8 +121,8 @@ try {
   await proof.step(ac, 'assets › saved from the purchase');
 
   // ─── 2. in-kind 4,000 → BelowMinValue ──────────────────────────────────────────────────────────────────
-  await visit(ac.page, '/finance/assets?tab=assets');
-  await ac.page.locator('[data-testid="asset-new"]').click();
+  // R2W-FU7 (W-6): the tab's own «+ أصل» is gone; the hub action «أصل» (`?new=1`) opens the wizard.
+  await visit(ac.page, '/finance/assets?tab=assets&new=1');
   await wiz.waitFor({ timeout: 10000 });
   await wiz.locator('[data-source="InKind"]').click();
   await fill(wiz, 'التكلفة / القيمة', 4000);

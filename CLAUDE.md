@@ -59,7 +59,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 - **Arabic only**, enforced live: `e2e/cloud/w12.mjs` sweeps every nav page and a drawer per list as every role with
   `latinWords()`; Latin is allowed only inside `dir="ltr"` (codes, units, file extensions) and in named stored data.
 
-## Finance rev. 2 (`docs/FINANCE-R2-WEB-EXEC-PLAN.md`, R2W0–R2W9)
+## Finance rev. 2 (`docs/FINANCE-R2-WEB-EXEC-PLAN.md`, R2W0–R2W9; R2W-FU on the real reads)
 
 - **Pages**: `floan` القرض الحسن, `fasset` الأصول الثابتة, `fpay` الرواتب, `ftx` gains «التسويات البسيطة» / «المستحقات المفتوحة»,
   Settings «فئات الأصول», Reports «ما نملكه وما علينا» / «صندوق القرض الحسن». Detail pages `/finance/loans/:id`,
@@ -67,13 +67,17 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   the API); entries and assets pass the header fund as `fundId` (a query parameter, never a header).
 - **No loan-fund access** (empty `/loans/lookups/accounts` and no loan) reads «ليس لديك وصول إلى صندوق القرض الحسن — اطلب
   من المدير المالي إضافتك», never an empty list.
-- **Missing API reads are flags, not guesses**: `data/finance/r2-baseline.ts` records which of A-1 … A-6, I-1, I-5 the API
-  target serves; a fallback read is marked temporary in `docs/WEB-CHAIN-CONTRACTS.md` and listed under PROGRESS
-  «R2W-FU». Flip a flag only from the route list of the API commit you run against.
-- **Labels**: the rev. 2 enums in `util/enum-labels.ts` are copied from `FinanceEnumLabels.cs`; the web-only ones
-  (`loanInstallmentState`, `loanPaymentCheck`, `borrowerStatus.NoFunding`, `payrollDocumentKind`) have no API twin yet —
-  listed in PROGRESS «follow-ups for the API»; the both-repos rule applies to them once the API adds them. Pills are local
-  (`STATUS_MAP` stays untouched).
+- **The real reads (R2W-FU)**: `data/finance/r2-baseline.ts` records that API master (f8110ac) serves every A-1 … A-6, I-1,
+  I-5 read — all true, no fallback read left. A future missing read is a flag set from the route list of the API commit
+  you run against, never a guess. The contracts: `/loans/pending` (null sections, `canApprove`), `/loans/collections`
+  (**1-based** `page` — `ServerPaging` with `firstPage: 1`), the A-1 links on transaction rows, `POST /loans/opening` +
+  `PUT /{id}/opening` (Loans.Setup — FinanceManager / Admin only), `/assets/purchase-candidates`, `/payroll/{id}/accounts`
+  (Payroll.Post), the employee lookup with Assets.Manage (A-6), `openingLoans` in the two reports. A row the caller may
+  not act on (`canApprove` false) reads «أنشأتها أنت — يعتمدها شخص آخر» with no buttons; the coverage wording is always the
+  server's `sentence`.
+- **Labels**: the rev. 2 enums in `util/enum-labels.ts` are copied from `FinanceEnumLabels.cs`; since R2-FIX-2 the API
+  also holds `loanInstallmentState`, `loanPaymentCheck`, `borrowerStatus.NoFunding`, `payrollDocumentKind`
+  (`FinanceEnumLabels.Code`) — the both-repos rule applies to them. Pills are local (`STATUS_MAP` stays untouched).
 - **One collection form** (`loans/collect-dialog`), **one entry form** (`entries/entry-form-drawer`), the settles mode of
   the income / expense drawer (`?settles=`) — never a second copy. The loan / entry / asset / payroll way-out texts live
   beside their screens (`*-errors.ts`).

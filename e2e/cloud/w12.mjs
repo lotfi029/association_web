@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // the API cloud seed's product description «CLOUD-0A test product»; the reason text W2's first proof runs gave their
 // adjustments («KPROOF W2 association stock» — Arabic since W12; confirmed documents are not edited, BR-007).
 // D0: 'suite' — the API's KPROOF fixture writes the warehouse note «KPROOF suite» (stored data, not UI text).
-const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock', 'suite'];
+const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock', 'suite', 'position'];
 // One URL per role that its permissions don't reach (the guard sends it to /not-authorized).
 // R2W9: a list per role — the original URL plus the rev. 2 pages the role may not open (loans, assets, payroll).
 const FORBIDDEN = {

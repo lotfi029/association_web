@@ -11,6 +11,8 @@ export interface PositionFundRow {
   readonly owedToUs: number;
   readonly weOwe: number;
   readonly net: number;
+  /** R2-FIX-1 (I-1 / W-3): the part of `loans` that is existing loans («منها قروض قائمة عند البدء»). */
+  readonly openingLoans: number;
 }
 
 export interface PositionReport {
@@ -22,4 +24,6 @@ export interface PositionReport {
   readonly owedToUs: number;
   readonly weOwe: number;
   readonly net: number;
+  /** Inside `loans` (and `net`), as of `asOf`. */
+  readonly openingLoans: number;
 }

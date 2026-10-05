@@ -36,6 +36,7 @@ import { safeValue } from '../../shared/finance-errors';
             <tr><th scope="row">± عكس مستندات</th><td class="num">{{ money(s.reversals) }}</td></tr>
             <tr class="total"><th scope="row">رصيد آخر المدة</th><td class="num" data-testid="fs-closing">{{ money(s.closingCash) }}</td></tr>
             <tr><th scope="row">لدى المستفيدين (متبقٍ)</th><td class="num" data-testid="fs-outstanding">{{ money(s.outstandingWithBorrowers) }}</td></tr>
+            <tr><th scope="row">منها قروض قائمة عند البدء</th><td class="num" data-testid="fs-opening-loans">{{ money(s.openingLoans) }}</td></tr>
             <tr><th scope="row">منح (خصومات القروض)</th><td class="num">{{ money(s.grants) }}</td></tr>
             <tr><th scope="row">إعفاءات</th><td class="num">{{ money(s.writeOffs) }}</td></tr>
           </tbody>

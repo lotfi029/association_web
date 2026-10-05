@@ -613,7 +613,11 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       return {
         metrics: [
           { label: 'النقدية', value: money(r.cash) },
-          { label: 'القروض لدى المستفيدين', value: money(r.loans) },
+          {
+            label: 'القروض لدى المستفيدين',
+            value: money(r.loans),
+            detail: `منها قروض قائمة عند البدء ${money(r.openingLoans)}`,
+          },
           { label: 'قيمة الأصول', value: money(r.assets) },
           { label: 'مستحقات لنا', value: money(r.owedToUs) },
           { label: 'مستحقات علينا', value: money(r.weOwe) },
@@ -625,6 +629,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'fund', label: 'الصندوق' },
               { key: 'cash', label: 'النقدية', numeric: true },
               { key: 'loans', label: 'القروض', numeric: true },
+              { key: 'openingLoans', label: 'منها قروض قائمة عند البدء', numeric: true },
               { key: 'assets', label: 'الأصول', numeric: true },
               { key: 'owedToUs', label: 'لنا', numeric: true },
               { key: 'weOwe', label: 'علينا', numeric: true },
@@ -634,6 +639,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               fund: f.fundId === context?.headerFundId ? `${f.fundNameAr} ◀ صندوق رأس الصفحة` : f.fundNameAr,
               cash: money(f.cash),
               loans: money(f.loans),
+              openingLoans: money(f.openingLoans),
               assets: money(f.assets),
               owedToUs: money(f.owedToUs),
               weOwe: money(f.weOwe),
@@ -643,6 +649,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               fund: 'الإجمالي',
               cash: money(r.cash),
               loans: money(r.loans),
+              openingLoans: money(r.openingLoans),
               assets: money(r.assets),
               owedToUs: money(r.owedToUs),
               weOwe: money(r.weOwe),
@@ -651,7 +658,10 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             empty: 'لا صناديق في نطاقك.',
           },
         ],
-        notes: ['الصافي = النقدية + القروض + الأصول + مستحقات لنا − مستحقات علينا. كل بند حتى تاريخه، ويُحسب حتى تاريخ عكسه إن عُكس.'],
+        notes: [
+          'الصافي = النقدية + القروض + الأصول + مستحقات لنا − مستحقات علينا. كل بند حتى تاريخه، ويُحسب حتى تاريخ عكسه إن عُكس.',
+          '«منها قروض قائمة عند البدء» جزء من القروض (لا يُضاف مرة أخرى): ما بقي على القروض التي بدأت قبل النظام.',
+        ],
       };
     },
   },
@@ -699,7 +709,12 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'item', label: 'البند' },
               { key: 'amount', label: 'المبلغ', numeric: true },
             ],
-            rows: [line('لدى المستفيدين (متبقٍ)', s.outstandingWithBorrowers), line('منح (خصومات القروض)', s.grants), line('إعفاءات', s.writeOffs)],
+            rows: [
+              line('لدى المستفيدين (متبقٍ)', s.outstandingWithBorrowers),
+              line('منها قروض قائمة عند البدء', s.openingLoans),
+              line('منح (خصومات القروض)', s.grants),
+              line('إعفاءات', s.writeOffs),
+            ],
           },
           {
             title: 'المتبرعون للصندوق',

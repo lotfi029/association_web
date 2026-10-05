@@ -102,12 +102,18 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     entries: () => import('@features/finance/entries/entries-tab').then((m) => m.EntriesTab),
     open: () => import('@features/finance/entries/open-amounts-tab').then((m) => m.OpenAmountsTab),
   },
-  // Finance rev. 2 (R2W0 placeholders; each step swaps in its screen)
+  // Finance rev. 2 (R2W0–R2W8, R2W-FU)
   floan: {
     dashboard: () => import('@features/finance/loans/dashboard/loan-dashboard').then((m) => m.LoanDashboardPage),
     loans: () => import('@features/finance/loans/list/loans-list').then((m) => m.LoansListPage),
-    pending: () => import('@features/finance/loans/pending/loans-pending').then((m) => m.LoansPendingPage),
-    setup: () => import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
+    collections: () =>
+      import('@features/finance/loans/collections/loan-collections').then(
+        (m) => m.LoanCollectionsPage,
+      ),
+    pending: () =>
+      import('@features/finance/loans/pending/loans-pending').then((m) => m.LoansPendingPage),
+    setup: () =>
+      import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
   },
   fasset: {
     assets: () => import('@features/finance/assets/assets-cards').then((m) => m.AssetsCards),

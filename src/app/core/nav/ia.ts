@@ -429,7 +429,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [
           tab('dashboard', 'اللوحة', ['Finance.Loans.View'], null, { badgeKeys: ['lnLate'] }),
           tab('loans', 'المستفيدون والقروض', ['Finance.Loans.View'], null),
-          // G9-B: three approve permissions; the reads need Loans.View as well.
+          // R2W-FU2 (A-3): the collections register, `GET /loans/collections` (Loans.View).
+          tab('collections', 'التحصيلات', ['Finance.Loans.View'], null),
+          // G9-B / R2W-FU1: `GET /loans/pending` takes any of the three approve permissions; Loans.View for the workspace.
           tab('pending', 'تنتظر اعتمادك', ['Finance.Loans.Approve', 'Finance.Transactions.Approve', 'Finance.Entries.Approve'], null, {
             allOf: ['Finance.Loans.View'],
             badgeKeys: ['lnAppr'],

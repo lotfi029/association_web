@@ -34,6 +34,9 @@
     </div>
 
     <div class="doc-actions" data-testid="loan-actions">
+      @if (mayCollect()) {
+        <ams-button variant="primary" data-testid="loan-collect" (click)="openCollect()">تحصيل</ams-button>
+      }
       @if (mayApprove()) {
         <ams-button variant="primary" data-testid="loan-approve" [disabled]="busy()" (click)="approveConcurrent()">اعتماد القرض المتزامن</ams-button>
       }
@@ -284,4 +287,5 @@
     </ams-print-page>
   }
 </ams-drawer>
+<app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />
 <ams-reason-dialog [(open)]="cancelOpen" title="إلغاء القرض" description="يُلغى القرض ومستند الصرف المعلّق إن وُجد." confirmLabel="إلغاء القرض" (confirmed)="cancelLoan($event)" />

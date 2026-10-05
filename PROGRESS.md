@@ -5667,3 +5667,31 @@ no `paidBefore`, as the baseline says).
 - an inactive borrower's national ID (left out by the search) → 409 → the wizard shows that borrower;
 - the page actions are «تحصيل قسط» + «قرض جديد», no «قرض قائم»; a Draft loan cancelled with a reason → «ملغي»;
 - axe 0 serious on the wizard; 390 / 768 / 1440 without horizontal scroll.
+
+## R2W4 — The collect dialog (G4-B) everywhere; no collections tab (A-3 absent) (2026-10-05)
+
+**Built**
+- `features/finance/loans/collect-dialog/collect-dialog.ts` — the one collection form (plan §4 rule 2), a modal over the
+  reason dialog's scrim: amount (the row's amount this month, else the next installment's open part), date (≤ today),
+  account (`/loans/lookups/accounts`; the last one used kept per user in `localStorage` inside try/catch), method,
+  notes; the live preview (`GET /loans/{id}/collections/preview`, 300 ms) with the installment, its number, the remaining
+  after, the server's coverage sentence as-is (I-5 absent) and the check «✔ سليم» / «⚠ المبلغ يختلف عن القسط — يُحفظ
+  ويظهر في «تحتاج مراجعة»». C9: a blocking `check` (`Loan.Overpaid` + «المتبقي على المستفيد X فقط» from `remaining −
+  pendingCollections`, `Loan.NotActive`, `Loan.NotPaidOut`, `Finance.FutureDate`) disables «حفظ». Save `POST
+  /loans/{id}/collections` (Loans.Collect) → «سُجّل INC_… — ينتظر الاعتماد» (+ «سيظهر في «تحتاج مراجعة»»).
+- Openers: a loans-list row's «تحصيل» (Active, Loans.Collect), the loan page's «تحصيل», and the page action «تحصيل قسط»
+  (`?new=1&kind=collect`) with the borrower picker (national ID, name or phone; the village beside each name; one
+  active loan → picked, several → choose). The badges `lnAppr` / `fAppr` follow through the invalidation interceptor.
+- A-3 absent → the «التحصيلات» tab is not in `ia.ts` (Deferred, R2W-FU).
+
+**Decisions taken**
+- The dashboard worklist's «تحصيل» comes with the dashboard (R2W5); R2W4 proves the other three openers and R2W5 the
+  worklist one, so every opener is proved once.
+
+**Proof** `e2e/cloud/r2w4.mjs`: **20 steps, 0 failures** (LoansOfficer on its KPROOF-R2W4 loan, 900 installments):
+- a list row: 900 → «✔ سليم» → INC_… PendingApproval (check Ok), the toast names it;
+- the loan page: 1,200 → the warn chip; the sentence «يغطي القسط 1 كاملًا و 300 من القسط 2» = the API preview's →
+  saved with needsReview / AmountDiffers;
+- 99,999 → «حفظ» disabled, «… المتبقي على المستفيد 8,700.00 ج.م. فقط» (API `Loan.Overpaid`); a future date → disabled;
+- the page action: the picker finds the borrower by phone (the village beside the name) and loads its loan;
+- axe 0 serious on the dialog; 390 / 768 / 1440 without horizontal scroll.

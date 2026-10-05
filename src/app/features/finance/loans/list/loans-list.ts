@@ -24,6 +24,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { LoanDrawer } from '../drawer/loan-drawer';
 import { LoanWizard } from '../wizard/loan-wizard';
+import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { NO_LOAN_FUND_ACCESS, displayStatusPill, loanStatusPill, percent } from '../shared/loan-view';
 
 /** The sheet's columns (prototype `lnlist`); the first 10 are shown by default (the column chooser keeps the rest). */
@@ -73,7 +74,7 @@ function storedColumns(): readonly string[] {
  */
 @Component({
   selector: 'app-loans-list',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard, CollectDialog],
   templateUrl: './loans-list.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
@@ -90,6 +91,9 @@ export class LoansListPage {
   protected readonly allColumns = ALL_COLUMNS;
   protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export));
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
+  protected readonly canCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect));
+  /** R2W4: the collection dialog (G4-B) — a row's «تحصيل», or the page action with the borrower picker. */
+  protected readonly collect = signal<CollectRequest | null>(null);
   /** R2W3: the register wizard (G3-B). */
   protected readonly wizardOpen = signal(false);
 
@@ -145,7 +149,10 @@ export class LoansListPage {
 
   // ─── columns ─────────────────────────────────────────────────────────────────────────────
   protected readonly shown = signal<readonly string[]>(storedColumns());
-  protected readonly columns = computed(() => ALL_COLUMNS.filter((c) => this.shown().includes(c.key)));
+  protected readonly columns = computed(() => [
+    ...ALL_COLUMNS.filter((c) => this.shown().includes(c.key)),
+    ...(this.canCollect() ? [{ key: 'act', label: 'تحصيل' } as TableColumn] : []),
+  ]);
   protected readonly chooserOpen = signal(false);
   protected toggleColumn(key: string): void {
     const next = this.shown().includes(key) ? this.shown().filter((k) => k !== key) : [...this.shown(), key];
@@ -162,10 +169,21 @@ export class LoansListPage {
     void this.store.ensureLoaded();
     // «قرض جديد» (`?new=1`) opens the wizard; `kind=collect` is the collection dialog (R2W4).
     const kind = inject(ActivatedRoute).snapshot.queryParamMap.get('kind');
-    if (kind !== 'collect') openOnNewParam(() => this.canManage(), () => true, () => this.wizardOpen.set(true), ['kind']);
+    if (kind === 'collect') openOnNewParam(() => this.canCollect(), () => true, () => this.collect.set({ loanId: null }), ['kind']);
+    else openOnNewParam(() => this.canManage(), () => true, () => this.wizardOpen.set(true), ['kind']);
   }
 
   protected onWizardSaved(): void {
+    this.loans.reload();
+  }
+
+  protected openCollect(row: LoanListItem, event: Event): void {
+    event.stopPropagation();
+    if (this.canCollect() && row.status === 'Active') this.collect.set({ loanId: row.id, prefillAmount: row.figures.amountThisMonth || null });
+  }
+
+  protected onCollected(): void {
+    this.collect.set(null);
     this.loans.reload();
   }
 
@@ -251,6 +269,8 @@ export class LoansListPage {
         return formatDateOnly(f.lastInstallmentDate);
       case 'lifecycle':
         return loanStatusPill(row.status).label;
+      case 'act':
+        return '';
       default:
         return '';
     }

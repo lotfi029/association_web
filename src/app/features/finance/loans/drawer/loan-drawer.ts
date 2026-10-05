@@ -24,6 +24,7 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { checkPill, displayStatusPill, installmentPill, loanStatusPill, percent } from '../shared/loan-view';
+import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'summary', label: 'ملخص' },
@@ -48,7 +49,7 @@ const TABS: readonly DrawerTab[] = [
  */
 @Component({
   selector: 'app-loan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, CollectDialog, RouterLink],
   templateUrl: './loan-drawer.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-drawer.scss'],
 })
@@ -120,6 +121,17 @@ export class LoanDrawer {
   protected readonly mayCancel = computed(() => this.canManage() && !!this.has('Draft', 'AwaitingApproval', 'PayoutPending'));
   protected readonly mayApprove = computed(() => this.canApprove() && !!this.has('AwaitingApproval'));
   protected readonly mayEdit = computed(() => this.canManage() && !!this.has('Draft', 'AwaitingApproval'));
+  protected readonly mayCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect) && !!this.has('Active'));
+  /** R2W4: the one collection dialog (G4-B). */
+  protected readonly collect = signal<CollectRequest | null>(null);
+  protected openCollect(): void {
+    const d = this.has('Active');
+    if (d && this.mayCollect()) this.collect.set({ loanId: d.loan.id, prefillAmount: d.loan.figures.amountThisMonth || null });
+  }
+  protected onCollected(): void {
+    this.collect.set(null);
+    this.reload();
+  }
 
   // payout
   protected readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.panel() === 'payout' ? '/api/finance/loans/lookups/accounts' : undefined));

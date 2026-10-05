@@ -1,0 +1,231 @@
+import { httpResource } from '@angular/common/http';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { formatDateOnly, todayCairo } from '@core/date/date';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
+import { FinancePermissions } from '@core/permissions/permissions';
+import { BorrowersApiService } from '@data/finance/borrowers-api.service';
+import { LoansApiService } from '@data/finance/loans-api.service';
+import type { LoanCollectionPreview, LoanCollectionResult, LoanDetail, LoanListItem } from '@data/finance/models/loan.model';
+import type { BorrowerItem, LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
+import { enumOptions } from '@util/enum-labels';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsPill } from '@ui/pill/pill';
+import { safeValue } from '../../shared/finance-errors';
+import { loanErrorMessage } from '../shared/loan-errors';
+
+/** How the dialog is opened: for one loan (a row, the loan page) or with the borrower picker (the page action). */
+export interface CollectRequest {
+  readonly loanId: string | null;
+  /** The row's `amountThisMonth`, or null → the next installment. */
+  readonly prefillAmount?: number | null;
+}
+
+const ACCOUNT_KEY = 'ams.loans.collect.account.';
+
+/** The preview `check` codes that block «حفظ» (C9: the preview is 200 with a code, not an error). */
+const BLOCKING: Readonly<Record<string, string>> = {
+  'Loan.Overpaid': 'زيادة عن عدد الأقساط — المتبقي على المستفيد',
+  'Loan.NotActive': 'لا يوجد قرض نشط للمستفيد — لا يمكن التحصيل.',
+  'Loan.NotPaidOut': 'القرض لم يُصرف بعد — لا يمكن التحصيل قبل اعتماد الصرف.',
+  'Finance.FutureDate': 'تاريخ في المستقبل — اختر تاريخ اليوم أو قبله.',
+};
+
+/**
+ * R2W4 (G4-B, prototype `lncol`): the one collection form (plan §4 rule 2) — every «تحصيل» button opens it: the dashboard
+ * worklist, the loans list, the loan page, and the page action «تحصيل قسط» (which adds the borrower picker: national ID,
+ * name or phone, the village beside each name).
+ * Fields: amount (the row's amount this month, else the next installment), date (≤ today), account (the loan-fund
+ * accounts of `/loans/lookups/accounts`; the last one used is kept per user in `localStorage`, in try/catch), method,
+ * notes. The live preview `GET /loans/{id}/collections/preview` (300 ms) shows the installment, its number, the server's
+ * coverage sentence, the remaining after and the check: «✔ سليم» or «⚠ المبلغ يختلف عن القسط …». A blocking check
+ * (`Loan.Overpaid` with the remaining, `Loan.NotActive`, `Loan.NotPaidOut`, `Finance.FutureDate`) disables «حفظ».
+ * Save: `POST /loans/{id}/collections` (`Finance.Loans.Collect`) → «سُجّل INC_… — ينتظر الاعتماد».
+ */
+@Component({
+  selector: 'app-collect-dialog',
+  imports: [AmsButton, AmsField, AmsPill],
+  templateUrl: './collect-dialog.html',
+  styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './collect-dialog.scss'],
+  host: { style: 'display: contents' },
+})
+export class CollectDialog {
+  private readonly loans = inject(LoansApiService);
+  private readonly borrowers = inject(BorrowersApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly permissions = inject(PermissionService);
+  protected readonly money = money;
+  protected readonly formatDateOnly = formatDateOnly;
+  protected readonly today = todayCairo();
+  protected readonly methodOptions: readonly FieldOption[] = enumOptions('paymentMethod');
+
+  readonly request = input<CollectRequest | null>(null);
+  readonly closed = output<void>();
+  readonly saved = output<LoanCollectionResult>();
+
+  protected readonly canCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect));
+  protected readonly loanId = signal<string | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  // ─── the borrower picker (page action) ───────────────────────────────────────────────────────
+  protected readonly picking = computed(() => !!this.request() && !this.request()!.loanId);
+  protected readonly query = signal('');
+  protected readonly hits = signal<readonly BorrowerItem[]>([]);
+  protected readonly borrowerLoans = signal<readonly LoanListItem[]>([]);
+  protected readonly pickedBorrower = signal<BorrowerItem | null>(null);
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected onQuery(value: string | null): void {
+    this.query.set(value ?? '');
+    if (this.searchTimer !== null) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => void this.searchBorrowers(), 300);
+  }
+
+  private async searchBorrowers(): Promise<void> {
+    const q = this.query().trim();
+    if (q.length < 2) {
+      this.hits.set([]);
+      return;
+    }
+    try {
+      this.hits.set(await firstValueFrom(this.borrowers.search({ search: q, page: 0, pageSize: 10 })));
+    } catch (error: unknown) {
+      this.error.set(loanErrorMessage(error, this.errorDisplay));
+    }
+  }
+
+  protected async pickBorrower(b: BorrowerItem): Promise<void> {
+    this.pickedBorrower.set(b);
+    this.hits.set([]);
+    const detail = await firstValueFrom(this.borrowers.get(b.id));
+    const active = detail.loans.filter((l) => l.status === 'Active');
+    this.borrowerLoans.set(active);
+    if (active.length === 1) this.loanId.set(active[0].id);
+    else if (active.length === 0) this.error.set('لا يوجد قرض نشط للمستفيد — لا يمكن التحصيل.');
+  }
+
+  // ─── the loan and its form ──────────────────────────────────────────────────────────────────
+  protected readonly loan = httpResource<LoanDetail>(() => (this.loanId() ? `/api/finance/loans/${this.loanId()}` : undefined));
+  protected readonly loaded = computed(() => safeValue(this.loan) ?? null);
+  private readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.request() ? '/api/finance/loans/lookups/accounts' : undefined));
+  protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
+  protected readonly amount = signal<number | null>(null);
+  protected readonly date = signal(todayCairo());
+  protected readonly accountId = signal<string | null>(null);
+  protected readonly method = signal<string | null>(null);
+  protected readonly notes = signal('');
+
+  // live preview (300 ms debounce)
+  private readonly previewKey = signal<{ id: string; amount: number; date: string } | null>(null);
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+  protected readonly preview = httpResource<LoanCollectionPreview>(() => {
+    const k = this.previewKey();
+    return k ? { url: `/api/finance/loans/${k.id}/collections/preview`, params: { amount: k.amount, date: k.date } } : undefined;
+  });
+  protected readonly shownPreview = computed(() => safeValue(this.preview) ?? null);
+  /** The blocking message (C9), or null when the check is Ok / AmountDiffers. */
+  protected readonly blocking = computed(() => {
+    const p = this.shownPreview();
+    if (!p || p.check === 'Ok' || p.check === 'AmountDiffers') return null;
+    const base = BLOCKING[p.check] ?? 'لا يمكن الحفظ.';
+    return p.check === 'Loan.Overpaid' ? `${base} ${money(p.remaining - p.pendingCollections)} فقط` : base;
+  });
+  protected readonly canSave = computed(
+    () => this.canCollect() && !!this.loaded() && !!this.shownPreview() && !this.blocking() && !!this.accountId() && (this.amount() ?? 0) > 0 && !!this.date() && this.date() <= this.today && !this.preview.isLoading(),
+  );
+
+  constructor() {
+    effect(() => {
+      const r = this.request();
+      untracked(() => this.reset(r));
+    });
+    // prefill the amount once the loan is loaded: the row's amount this month, else the next installment
+    effect(() => {
+      const d = this.loaded();
+      if (!d) return;
+      untracked(() => {
+        if (this.amount() !== null) return;
+        const p = this.request()?.prefillAmount;
+        const next = d.schedule.find((i) => i.paidAmount < i.amount);
+        this.amount.set(p && p > 0 ? p : next ? Math.round((next.amount - next.paidAmount) * 100) / 100 : d.loan.installmentAmount);
+      });
+    });
+    effect(() => {
+      const id = this.loanId();
+      const amount = this.amount();
+      const date = this.date();
+      untracked(() => {
+        if (this.previewTimer !== null) clearTimeout(this.previewTimer);
+        if (!id || !amount || amount <= 0 || !date) {
+          this.previewKey.set(null);
+          return;
+        }
+        this.previewTimer = setTimeout(() => this.previewKey.set({ id, amount, date }), 300);
+      });
+    });
+    effect(() => {
+      const options = this.accountOptions();
+      untracked(() => {
+        if (this.accountId() || options.length === 0) return;
+        const stored = this.storedAccount();
+        this.accountId.set(options.some((o) => o.value === stored) ? stored : options.length === 1 ? options[0].value : null);
+      });
+    });
+  }
+
+  private reset(r: CollectRequest | null): void {
+    this.loanId.set(r?.loanId ?? null);
+    this.amount.set(null);
+    this.date.set(todayCairo());
+    this.accountId.set(null);
+    this.method.set(null);
+    this.notes.set('');
+    this.error.set(null);
+    this.query.set('');
+    this.hits.set([]);
+    this.borrowerLoans.set([]);
+    this.pickedBorrower.set(null);
+    this.previewKey.set(null);
+  }
+
+  private storedAccount(): string | null {
+    try {
+      return localStorage.getItem(ACCOUNT_KEY + (this.permissions.employeeId() ?? '')) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private rememberAccount(id: string): void {
+    try {
+      localStorage.setItem(ACCOUNT_KEY + (this.permissions.employeeId() ?? ''), id);
+    } catch {
+      // per-viewer convenience only
+    }
+  }
+
+  protected async save(): Promise<void> {
+    const id = this.loanId();
+    if (!id || !this.canSave()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const result = await firstValueFrom(
+        this.loans.collect(id, { date: this.date(), amount: Number(this.amount()), accountId: this.accountId()!, method: this.method(), notes: this.notes().trim() || null }),
+      );
+      this.rememberAccount(this.accountId()!);
+      this.toast.show(`سُجّل ${result.number} — ينتظر الاعتماد${result.needsReview ? ' · سيظهر في «تحتاج مراجعة»' : ''}`, 'success');
+      this.saved.emit(result);
+    } catch (error: unknown) {
+      this.error.set(loanErrorMessage(error, this.errorDisplay));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

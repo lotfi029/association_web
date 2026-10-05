@@ -9,7 +9,6 @@ import { IA_GROUPS, IA_PAGES, IaPage } from '@core/nav/ia';
 type Loader = () => Promise<Type<unknown>>;
 
 /** R2W0: a rev. 2 tab not built yet. */
-const r2Placeholder = () => import('@features/finance/r2/placeholder-tab').then((m) => m.R2PlaceholderTab);
 
 /**
  * D1 (design v2): which of today's screens each tab of the new IA hosts (docs/DESIGN-V2-PLAN.md §1.2). App-root, so it
@@ -115,7 +114,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     register: () => import('@features/finance/assets/asset-register').then((m) => m.AssetRegisterTab),
     depreciation: () => import('@features/finance/assets/depreciation-tab').then((m) => m.DepreciationTab),
   },
-  fpay: { months: () => r2Placeholder() },
+  fpay: { months: () => import('@features/finance/payroll/payroll-months').then((m) => m.PayrollMonthsPage) },
   fspn: { sponsorships: () => import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage) },
   facc: {
     accounts: () => import('@features/finance/accounts/accounts-list').then((m) => m.AccountsListPage),
@@ -143,7 +142,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
 };
 
-const entries = (list: readonly { key: string; label: string }[]): readonly HubSideEntry[] => list.map((r) => ({ key: r.key, label: r.label }));
+const entries = (list: readonly { key: string; label: string; permission?: string }[]): readonly HubSideEntry[] =>
+  list.map((r) => ({ key: r.key, label: r.label, ...(r.permission ? { anyOf: [r.permission] } : {}) }));
 
 /** D2 (artboard Reports): the hub's report list reads the three registries unchanged (lazily — only when the hub opens). */
 const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>> = {
@@ -323,6 +323,17 @@ export function detailRoutes(): Route[] {
       idInput: 'loanId',
       missingText: 'غير موجود أو خارج صناديقك.',
       drawer: () => import('@features/finance/loans/drawer/loan-drawer').then((m) => m.LoanDrawer),
+    }),
+    // R2W8 (G8-B): the payroll month's page — `PayrollDrawer` inline (C3: `scope: null`; a 404 reads «… صناديقك»).
+    detail('finance/payroll', {
+      title: 'مسير رواتب',
+      pageId: 'fpay',
+      tabId: 'months',
+      read: (id) => `/api/finance/payroll/${id}`,
+      numberKey: 'number',
+      idInput: 'payrollId',
+      missingText: 'غير موجود أو خارج صناديقك.',
+      drawer: () => import('@features/finance/payroll/payroll-drawer').then((m) => m.PayrollDrawer),
     }),
     // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
     {

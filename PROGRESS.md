@@ -5842,3 +5842,49 @@ no `paidBefore`, as the baseline says).
 - axe 0 serious everywhere; 390 / 768 / 1440 on the wizard, the cards, the register and the drawer.
 
 **Gates**: lint 0, tests 186/186, prod build 0 (googleapis 0), hex 0, secret 0.
+
+## R2W8 — Payroll (G8-B), the payroll page, «ما نملكه وما علينا», «صندوق القرض الحسن» (2026-10-05)
+
+**Built**
+- `payroll/payroll-months.ts` — tab `fpay.months` (G8-B): a year switcher (`?year=` for a link) and 12 month cards from
+  `GET /payroll?year` (Payroll.View; no `fundId` — C3): the live sheet's status (مسودة / مرحّل / معكوس / لا رواتب) and net,
+  how many were reversed; a click opens `/finance/payroll/:id`; an empty or reversed month offers «+ إنشاء المسير»
+  (Payroll.Post → `POST /payroll` → the page). `?new=1` («مسير جديد») highlights the current month.
+- `payroll/payroll-drawer.ts` — the sheet, inline on its page (`detail('finance/payroll')`, `numberKey: 'number'`): a Draft is
+  a 3-step wizard — the lines (department and headcount read-only; gross, the employee's insurance, tax, advances and
+  penalties, the association's share, the live net = gross − insurance − tax − other, the paying fund), «حفظ» (`PUT /lines`),
+  «لا رواتب هذا الشهر» (asks first); one account per paying fund (N6: the fund's active accounts from `GET /lookups/
+  accounts?fundId` with their balance and «الرصيد لا يشمل المصروفات المعلقة»); the review (a net-pay sentence per fund, the
+  owed insurance / tax / share) and «ترحيل» → the documents linked to «الحركات» (`?open=`) and the owed amounts linked to
+  «المستحقات المفتوحة». Posted: read-only, the documents with their status, «عكس الترحيل» {reason}. Never an employee name.
+  `Payroll.AccountFundMismatch` marks the funds in `extensions.funds` (back to step 2); `Finance.PeriodReconciled` /
+  `InsufficientBalance` name `extensions.fundNameAr`; `Payroll.HasApprovedPayments` → «اعكس مصروف الصافي المعتمد أولًا».
+- Reports hub, «الحسابات»: «ما نملكه وما علينا» (`GET /reports/position?asOf`, Reports.View, CSV; the header fund's row
+  marked «◀ صندوق رأس الصفحة» — C4; the totals are the API's) and «صندوق القرض الحسن» (`GET /loans/fund-summary?from&to`,
+  Loans.View, no CSV). The registry gains `permission` (the entry is listed and run only with it — `HubSideEntry.anyOf`,
+  `sideEntryVisible`), `noCsv`, an absolute `path`, and a view context (the header fund).
+- The R2W0 placeholder tab is gone (every rev. 2 tab has its screen).
+
+**Decisions taken**
+- The dev HR has 3 active departments (13 / 0 / 0 employees), so the proof enters the prototype's five departments' amounts
+  summed per fund (General 7,000 / 710 / 210; Kitchen 3,100 / 340 / 0 / 100) — the same net 8,740, insurance 1,050 and
+  tax 210 the plan names; with five or more departments it enters them per department.
+- The loan fund report has no account filter (the endpoint's `accountId` takes a loan-fund account; the generic account
+  filter lists every fund's) — the dashboard's «صندوق القرض» shows the same figures.
+- No fixture role holds Reports.View without Loans.View, so the entry's hiding is a unit spec (`hub-entries.spec.ts`,
+  `finance-report-registry.spec.ts`), not a live check.
+- A first run of the proof stopped after creating the 2097-01 sheet (the fund picker hadn't loaded); that KPROOF Draft is
+  left as it is (BR-007: no delete) and the proof takes the next year whose January is free.
+
+**Proof** `e2e/cloud/r2w8.mjs`: **48 steps, 0 failures** (FinanceManager, payroll 2098-01):
+- 12 month cards; «إنشاء المسير» → the page; the 3 departments and headcounts = the API; no employee name; the live net
+  8,740; «التالي» saved it (API net 8,740); two funds, each with the fund's active accounts (12 / 2) and the N6 hint;
+- the review (6,080 / 2,660 + the owed lines) → «ترحيل» → EXP pending ×2 with `?open=` links; owed insurance 1,050, tax 210;
+- January reads «مرحّل» with no «إنشاء المسير»; `POST /payroll` again → 409 `Payroll.MonthAlreadyPosted`;
+- one net-pay expense approved → «عكس الترحيل» → «اعكس مصروف الصافي المعتمد أولًا»; that expense reversed (FinanceManager
+  makes, Admin approves) → «عكس الترحيل» → «معكوس»;
+- «ما نملكه وما علينا»: every fund row and all six totals = `GET /reports/position`; «صندوق القرض الحسن» = the API
+  (opening, closing, outstanding), its identity opening + in − out = closing holds on the API's own fields, no CSV button;
+- axe 0 serious; 390 / 768 / 1440 on the months, the sheet, the accounts step and the position report.
+
+**Gates**: lint 0, tests 191/191, prod build 0 (googleapis 0), hex 0, secret 0.

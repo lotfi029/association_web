@@ -1,0 +1,135 @@
+<div class="pagehead">
+  <div>
+    <h1>نقص القيمة الشهري</h1>
+    <p>
+      يحسبه النظام وحده للشهور المكتملة: التكلفة ÷ (العمر × 12) لكل أصل، من الشهر التالي للاقتناء.
+      لا أحد يدخله يدويًا.
+    </p>
+  </div>
+</div>
+
+<ams-card heading="آخر شهر محسوب">
+  <p class="dep-last" data-testid="dep-last">
+    @switch (last()) {
+      @case (undefined) {
+        جارٍ التحميل…
+      }
+      @case (null) {
+        لم يُحسب أي شهر بعد.
+      }
+      @default {
+        {{ monthName(last()!.year, last()!.month) }}
+      }
+    }
+  </p>
+  <p class="hint">ⓘ سجل الشهور السابقة كاملًا غير متاح بعد؛ يظهر آخر شهر من سجل الأصول.</p>
+</ams-card>
+
+@if (canRun()) {
+  <ams-card heading="تشغيل شهر">
+    <div class="formgrid">
+      <div class="ams-fgroup">
+        <label for="dep-month">الشهر</label>
+        <select
+          id="dep-month"
+          class="dep-select"
+          data-testid="dep-month"
+          [value]="chosen()"
+          (change)="chosen.set($any($event.target).value)"
+        >
+          @for (m of months; track m.value) {
+            <option [value]="m.value" [disabled]="m.disabled" [selected]="m.value === chosen()">
+              {{ m.label }}
+            </option>
+          }
+        </select>
+        <span class="ams-fgroup__hint"
+          >ⓘ يُحسب كل شهر ناقص حتى الشهر المختار. الشهر الحالي لم يكتمل بعد.</span
+        >
+      </div>
+    </div>
+    <div class="form-actions">
+      <ams-button
+        variant="primary"
+        size="sm"
+        data-testid="dep-run"
+        [disabled]="busy()"
+        (click)="run()"
+        >تشغيل</ams-button
+      >
+      @if (last()) {
+        <ams-button
+          variant="ghost"
+          size="sm"
+          data-testid="dep-undo"
+          [disabled]="busy()"
+          (click)="confirmUndo.set(true)"
+          >إلغاء آخر تشغيل</ams-button
+        >
+      }
+    </div>
+    @if (confirmUndo() && last(); as l) {
+      <section class="panel" aria-label="إلغاء آخر تشغيل" data-testid="dep-undo-confirm">
+        <p>
+          يُحذف نقص القيمة المحسوب لشهر {{ monthName(l.year, l.month) }} لكل الأصول، ويمكن تشغيله من
+          جديد. هل تريد المتابعة؟
+        </p>
+        <div class="form-actions">
+          <ams-button
+            variant="danger"
+            size="sm"
+            data-testid="dep-undo-yes"
+            [disabled]="busy()"
+            (click)="undo()"
+            >تأكيد الإلغاء</ams-button
+          >
+          <ams-button
+            variant="ghost"
+            size="sm"
+            data-testid="dep-undo-no"
+            (click)="confirmUndo.set(false)"
+            >رجوع</ams-button
+          >
+        </div>
+      </section>
+    }
+    @if (result(); as r) {
+      <div data-testid="dep-result">
+        <p>
+          <strong>{{ r.rows }}</strong> سطرًا بإجمالي <span class="num">{{ money(r.total) }}</span>
+        </p>
+        @if (r.assets.length) {
+          <div class="table-wrap">
+            <table class="dep-table">
+              <thead>
+                <tr>
+                  <th scope="col">الأصل</th>
+                  <th scope="col">الشهور</th>
+                  <th scope="col">المبلغ</th>
+                  <th scope="col">المتراكم بعده</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of r.assets; track a.assetId) {
+                  <tr>
+                    <td>
+                      <span dir="ltr">{{ a.number }}</span> — {{ a.nameAr }}
+                    </td>
+                    <td class="num">{{ a.months }}</td>
+                    <td class="num">{{ money(a.amount) }}</td>
+                    <td class="num">{{ money(a.accumulatedAfter) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+    @if (error(); as msg) {
+      <p class="inline-error" data-testid="dep-error">{{ msg }}</p>
+    }
+  </ams-card>
+} @else {
+  <p class="hint">تشغيل نقص القيمة للمدير المالي.</p>
+}

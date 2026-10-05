@@ -1,7 +1,10 @@
 <div class="pagehead">
   <div>
     <h1>إعدادات الحسابات</h1>
-    <p>القيم الافتراضية لوحدة الحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة الكفالة. التعديل إعدادًا إعدادًا.</p>
+    <p>
+      القيم الافتراضية لوحدة الحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة
+      الكفالة. التعديل إعدادًا إعدادًا.
+    </p>
   </div>
 </div>
 
@@ -24,33 +27,100 @@
           <div class="row__value">
             @switch (textFor(item.key).editor) {
               @case ('bool') {
-                <ams-field [aria-label]="textFor(item.key).label" kind="select" [options]="boolOptions" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+                <ams-field
+                  [aria-label]="textFor(item.key).label"
+                  kind="select"
+                  [options]="boolOptions"
+                  [disabled]="!canUpdate()"
+                  [value]="valueFor(item)"
+                  (valueChange)="setValue(item.key, $any($event) ?? '')"
+                />
               }
               @case ('policy') {
-                <ams-field [aria-label]="textFor(item.key).label" kind="select" [options]="policyOptions" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+                <ams-field
+                  [aria-label]="textFor(item.key).label"
+                  kind="select"
+                  [options]="policyOptions"
+                  [disabled]="!canUpdate()"
+                  [value]="valueFor(item)"
+                  (valueChange)="setValue(item.key, $any($event) ?? '')"
+                />
               }
               @case ('number') {
-                <ams-field [aria-label]="textFor(item.key).label" kind="number" [step]="1" [minValue]="0" [disabled]="!canUpdate()" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) === null ? '' : $any($event) + '')" />
+                <ams-field
+                  [aria-label]="textFor(item.key).label"
+                  kind="number"
+                  [step]="1"
+                  [minValue]="0"
+                  [disabled]="!canUpdate()"
+                  [value]="$any(valueFor(item))"
+                  (valueChange)="setValue(item.key, $any($event) === null ? '' : $any($event) + '')"
+                />
+              }
+              @case ('money') {
+                <ams-field
+                  [aria-label]="textFor(item.key).label"
+                  kind="number"
+                  [step]="0.01"
+                  [minValue]="0"
+                  [disabled]="!canUpdate()"
+                  [value]="$any(valueFor(item))"
+                  (valueChange)="setValue(item.key, $any($event) === null ? '' : $any($event) + '')"
+                />
+              }
+              @case ('date') {
+                <div class="date-setting">
+                  <ams-field
+                    [aria-label]="textFor(item.key).label"
+                    kind="date"
+                    [disabled]="!canUpdate()"
+                    [value]="valueFor(item) === noDate ? '' : valueFor(item)"
+                    (valueChange)="setValue(item.key, $any($event) || noDate)"
+                  />
+                  <span class="meta" data-testid="date-setting-state">{{
+                    valueFor(item) === noDate ? 'مقفلة' : 'مفتوحة حتى هذا التاريخ'
+                  }}</span>
+                  @if (canUpdate() && valueFor(item) !== noDate) {
+                    <ams-button variant="ghost" size="sm" (click)="setValue(item.key, noDate)"
+                      >إقفال</ams-button
+                    >
+                  }
+                </div>
               }
               @case ('extensions') {
                 <fieldset class="checks" [disabled]="!canUpdate()">
                   <legend class="sr-only">{{ textFor(item.key).label }}</legend>
                   @for (ext of extensions; track ext.value) {
                     <label class="check-row">
-                      <input type="checkbox" [checked]="hasExtension(item, ext.value)" (change)="toggleExtension(item, ext.value, $any($event.target).checked)" />
+                      <input
+                        type="checkbox"
+                        [checked]="hasExtension(item, ext.value)"
+                        (change)="toggleExtension(item, ext.value, $any($event.target).checked)"
+                      />
                       {{ ext.label }}
                     </label>
                   }
                 </fieldset>
               }
               @default {
-                <ams-field [aria-label]="textFor(item.key).label" [disabled]="!canUpdate()" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
+                <ams-field
+                  [aria-label]="textFor(item.key).label"
+                  [disabled]="!canUpdate()"
+                  [value]="valueFor(item)"
+                  (valueChange)="setValue(item.key, $any($event) ?? '')"
+                />
               }
             }
           </div>
           <div class="row__actions">
             @if (canUpdate()) {
-              <ams-button variant="secondary" size="sm" [disabled]="!isDirty(item) || savingKey() === item.key" (click)="save(item)">حفظ</ams-button>
+              <ams-button
+                variant="secondary"
+                size="sm"
+                [disabled]="!isDirty(item) || savingKey() === item.key"
+                (click)="save(item)"
+                >حفظ</ams-button
+              >
             }
           </div>
         </div>

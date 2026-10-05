@@ -1,0 +1,288 @@
+<ams-drawer
+  [open]="assetId() !== null"
+  [title]="title()"
+  [tabs]="tabs"
+  [(activeTabId)]="activeTab"
+  (closed)="closed.emit()"
+>
+  @if (assetId()) {
+    @if (detail.isLoading() && !d()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (loadError(); as msg) {
+      <p class="inline-error" data-testid="asset-load-error">{{ msg }}</p>
+    } @else if (d(); as dd) {
+      <div data-testid="asset-drawer">
+        @if (activeTab() === 'info') {
+          <div class="asset-card__head">
+            <ams-pill [variant]="dd.asset.status === 'Active' ? 'success' : 'archived'">{{
+              enumLabel('assetStatus', dd.asset.status)
+            }}</ams-pill>
+            <span dir="ltr" class="num">{{ dd.asset.number }}</span>
+          </div>
+          <div class="value-bar" aria-hidden="true">
+            <i
+              [style.width.%]="dd.asset.cost > 0 ? (dd.asset.bookValue / dd.asset.cost) * 100 : 0"
+            ></i>
+          </div>
+          <dl class="kv">
+            <dt>الفئة</dt>
+            <dd>{{ dd.asset.categoryNameAr }}</dd>
+            <dt>الصندوق</dt>
+            <dd>{{ dd.asset.fundNameAr }}</dd>
+            <dt>المصدر</dt>
+            <dd>
+              {{ enumLabel('assetSource', dd.asset.source) }}
+              @if (dd.asset.purchaseNumber) {
+                — <span dir="ltr">{{ dd.asset.purchaseNumber }}</span>
+              }
+              @if (dd.asset.donorNameAr) {
+                — {{ dd.asset.donorNameAr }}
+              }
+            </dd>
+            <dt>تاريخ الاقتناء</dt>
+            <dd>{{ formatDateOnly(dd.asset.acquiredOn) }}</dd>
+            <dt>التكلفة</dt>
+            <dd class="num">{{ money(dd.asset.cost) }}</dd>
+            <dt>العمر</dt>
+            <dd>{{ dd.asset.lifeYears ? dd.asset.lifeYears + ' سنوات' : 'لا يُهلك' }}</dd>
+            <dt>نقص القيمة الشهري</dt>
+            <dd class="num">{{ money(dd.asset.monthly) }}</dd>
+            <dt>نقص حتى الآن</dt>
+            <dd class="num">{{ money(dd.asset.accumulated) }}</dd>
+            <dt>القيمة الحالية</dt>
+            <dd class="num" data-testid="asset-book">{{ money(dd.asset.bookValue) }}</dd>
+            <dt>العهدة</dt>
+            <dd data-testid="asset-custodian">{{ dd.asset.custodianNameAr ?? '—' }}</dd>
+            <dt>المكان</dt>
+            <dd>{{ dd.asset.location ?? '—' }}</dd>
+            @if (dd.asset.status === 'Disposed') {
+              <dt>الاستبعاد</dt>
+              <dd>
+                {{ enumLabel('disposalType', dd.asset.disposalType ?? '') }} —
+                {{ formatDateOnly(dd.asset.disposedOn) }} — {{ dd.asset.disposalReason }}
+              </dd>
+            }
+            @if (dd.asset.notes) {
+              <dt>ملاحظات</dt>
+              <dd>{{ dd.asset.notes }}</dd>
+            }
+          </dl>
+
+          <div class="form-actions" data-testid="asset-actions">
+            @if (dd.asset.status === 'Active') {
+              @if (canCustody()) {
+                <ams-button
+                  size="sm"
+                  variant="secondary"
+                  data-testid="asset-custody"
+                  (click)="openPanel('custody')"
+                  >نقل عهدة</ams-button
+                >
+              }
+              @if (canDispose()) {
+                <ams-button
+                  size="sm"
+                  variant="secondary"
+                  data-testid="asset-dispose"
+                  (click)="openPanel('dispose')"
+                  >استبعاد</ams-button
+                >
+              }
+              @if (canManage()) {
+                <ams-button
+                  size="sm"
+                  variant="ghost"
+                  data-testid="asset-remove"
+                  (click)="openPanel('remove')"
+                  >حذف</ams-button
+                >
+              }
+            } @else if (canDispose()) {
+              <ams-button
+                size="sm"
+                variant="secondary"
+                data-testid="asset-restore"
+                [disabled]="busy()"
+                (click)="restore()"
+                >استعادة</ams-button
+              >
+            }
+          </div>
+
+          @switch (panel()) {
+            @case ('custody') {
+              <section class="panel" aria-label="نقل عهدة" data-testid="custody-panel">
+                <div class="formgrid">
+                  <div class="picker-wrap">
+                    <app-finance-employee-picker
+                      label="المسؤول الجديد عن العهدة"
+                      [value]="custodianId()"
+                      [selectedLabel]="custodianLabel()"
+                      (picked)="setCustodian($event)"
+                    />
+                    <span class="ams-fgroup__hint">ⓘ موظف من قائمة الموارد البشرية</span>
+                  </div>
+                  <ams-field
+                    label="المكان"
+                    hint="ⓘ أين يوجد الأصل الآن"
+                    [value]="location()"
+                    (valueChange)="location.set($any($event) ?? '')"
+                  />
+                </div>
+                <div class="form-actions">
+                  <ams-button
+                    size="sm"
+                    variant="primary"
+                    data-testid="custody-save"
+                    [disabled]="busy()"
+                    (click)="saveCustody()"
+                    >حفظ</ams-button
+                  >
+                  <ams-button size="sm" variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
+                </div>
+              </section>
+            }
+            @case ('dispose') {
+              <section class="panel" aria-label="استبعاد" data-testid="dispose-panel">
+                <div class="formgrid">
+                  <ams-field
+                    label="تاريخ الاستبعاد"
+                    kind="date"
+                    hint="ⓘ لا يسبق آخر شهر محسوب"
+                    [value]="disposeDate()"
+                    (valueChange)="disposeDate.set($any($event) ?? '')"
+                  />
+                  <ams-field
+                    label="نوع الاستبعاد"
+                    kind="select"
+                    hint="ⓘ بيع أو تكهين أو تبرع أو فقد"
+                    [options]="disposalOptions"
+                    [value]="disposeType()"
+                    (valueChange)="disposeType.set($any($event))"
+                  />
+                  @if (disposeType() === 'Sold') {
+                    <div class="picker-wrap">
+                      <ams-entity-picker
+                        label="إيراد البيع"
+                        placeholder="ابحث برقم الإيراد…"
+                        [loading]="saleLoading()"
+                        [options]="saleOptions()"
+                        [selectedLabel]="saleLabel()"
+                        [value]="saleId()"
+                        (valueChange)="setSale($event)"
+                        (searchChanged)="searchSales($event)"
+                      />
+                      <span class="ams-fgroup__hint"
+                        >ⓘ «إيراد» معتمد من صندوق الأصل سجّلت فيه ثمن البيع</span
+                      >
+                    </div>
+                  }
+                  <ams-field
+                    label="السبب"
+                    kind="textarea"
+                    hint="ⓘ إجباري — يظهر في السجل"
+                    [value]="disposeReason()"
+                    (valueChange)="disposeReason.set($any($event) ?? '')"
+                  />
+                </div>
+                <div class="form-actions">
+                  <ams-button
+                    size="sm"
+                    variant="danger"
+                    data-testid="dispose-save"
+                    [disabled]="busy()"
+                    (click)="dispose()"
+                    >استبعاد</ams-button
+                  >
+                  <ams-button size="sm" variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
+                </div>
+                @if (disposal(); as r) {
+                  <dl class="kv" data-testid="dispose-result">
+                    <dt>القيمة الدفترية</dt>
+                    <dd class="num">{{ money(r.bookValue) }}</dd>
+                    @if (r.saleAmount !== null) {
+                      <dt>ثمن البيع</dt>
+                      <dd class="num">{{ money(r.saleAmount) }}</dd>
+                    }
+                    @if (r.gainOrLoss !== null) {
+                      <dt>{{ r.gainOrLoss >= 0 ? 'ربح البيع' : 'خسارة البيع' }}</dt>
+                      <dd class="num" data-testid="dispose-gain">{{ money(r.gainOrLoss) }}</dd>
+                    }
+                  </dl>
+                }
+              </section>
+            }
+            @case ('remove') {
+              <section class="panel" aria-label="حذف الأصل" data-testid="remove-panel">
+                <p>
+                  يُحذف الأصل من السجل (يبقى في سجل التدقيق). لا يُحذف أصل له نقص قيمة محسوب —
+                  استبعده بدل ذلك.
+                </p>
+                <div class="form-actions">
+                  <ams-button
+                    size="sm"
+                    variant="danger"
+                    data-testid="remove-confirm"
+                    [disabled]="busy()"
+                    (click)="remove()"
+                    >تأكيد الحذف</ams-button
+                  >
+                  <ams-button
+                    size="sm"
+                    variant="ghost"
+                    data-testid="remove-cancel"
+                    (click)="panel.set(null)"
+                    >إلغاء</ams-button
+                  >
+                </div>
+              </section>
+            }
+          }
+        } @else if (activeTab() === 'dep') {
+          @if (lastRows().length === 0) {
+            <p class="hint">
+              لم يُحسب نقص قيمة لهذا الأصل بعد — يبدأ من الشهر التالي للاقتناء، للشهور المكتملة فقط.
+            </p>
+          } @else {
+            <div class="table-wrap">
+              <table class="dep-table" data-testid="asset-dep-rows">
+                <thead>
+                  <tr>
+                    <th scope="col">الشهر</th>
+                    <th scope="col">المبلغ</th>
+                    <th scope="col">المتراكم بعده</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of lastRows(); track r.year * 100 + r.month) {
+                    <tr>
+                      <td class="num">{{ r.month }}/{{ r.year }}</td>
+                      <td class="num">{{ money(r.amount) }}</td>
+                      <td class="num">{{ money(r.accumulatedAfter) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        } @else {
+          <ul class="history" data-testid="asset-history">
+            @for (h of historyRows(); track $index) {
+              <li>
+                <strong>{{ h.action }}</strong> — {{ h.who }} — {{ h.at }}
+                @if (h.columns) {
+                  <div class="hint">{{ h.columns }}</div>
+                }
+              </li>
+            } @empty {
+              <li>لا سجل بعد.</li>
+            }
+          </ul>
+        }
+        @if (error(); as msg) {
+          <p class="inline-error" data-testid="asset-action-error">{{ msg }}</p>
+        }
+      </div>
+    }
+  }
+</ams-drawer>

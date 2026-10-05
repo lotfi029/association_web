@@ -130,3 +130,12 @@ ams-card + ams-empty {
   display: block;
   margin-top: var(--s4);
 }
+
+// R2W6/R2W7: a link that reads as a button (a route with query params — «سداد الآن», «سجّل الأصل»).
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--s3);
+  font-weight: 600;
+}

@@ -20,4 +20,12 @@ export const FINANCE_SETTING_KEYS = {
   AttachmentMaxMb: 'Finance.AttachmentMaxMb',
   AttachmentAllowedExtensions: 'Finance.AttachmentAllowedExtensions',
   CashDenominations: 'Finance.CashDenominations',
+  // Rev. 2 (D-R2-18; R2W7 — before, these four read «إعداد آخر»).
+  LoansDaysToExecution: 'Finance.Loans.DaysToExecution',
+  LoansLateGraceDays: 'Finance.Loans.LateGraceDays',
+  AssetsMinValue: 'Finance.Assets.MinValue',
+  EntriesOpeningBalancesUntil: 'Finance.Entries.OpeningBalancesUntil',
 } as const;
+
+/** The stored form of "no date" (`FinanceSettingKeys.NoDate`): the API refuses a blank value. */
+export const FINANCE_SETTING_NO_DATE = '(none)';

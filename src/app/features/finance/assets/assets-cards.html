@@ -1,0 +1,127 @@
+<div class="pagehead">
+  <div>
+    <h1>الأصول الثابتة</h1>
+    <p>
+      سجل ما تملكه الجمعية ويُستخدم سنوات: أين هو، ومع من، وكم قيمته الآن. نقص القيمة الشهري يحسبه
+      النظام وحده للشهور المكتملة.
+    </p>
+  </div>
+  <div class="pagehead__actions">
+    @if (canManage()) {
+      <ams-button variant="primary" data-testid="asset-new" (click)="openWizard()"
+        >+ أصل</ams-button
+      >
+    }
+  </div>
+</div>
+
+@if (reg(); as r) {
+  <div class="kpis" data-testid="asset-kpis">
+    <ams-stat-card label="عدد الأصول" [value]="total()" />
+    <ams-stat-card label="التكلفة" [value]="money(r.totalCost)" />
+    <ams-stat-card label="نقص القيمة حتى الآن" [value]="money(r.totalAccumulated)" tone="warning" />
+    <ams-stat-card
+      label="القيمة الحالية"
+      [value]="money(r.totalBookValue)"
+      caption="تدخل في «ما نملكه وما علينا»"
+    />
+  </div>
+}
+
+<div class="cat-tabs" role="group" aria-label="الفئات" data-testid="asset-category-tabs">
+  @for (c of categoryTabs(); track c.id) {
+    <button
+      type="button"
+      class="seg"
+      [class.seg--on]="categoryId() === c.id"
+      [attr.aria-pressed]="categoryId() === c.id"
+      (click)="categoryId.set(c.id)"
+    >
+      {{ c.label }}
+    </button>
+  }
+</div>
+
+<ams-card [flush]="true">
+  <div class="filters">
+    <ams-field
+      label="الحالة"
+      kind="select"
+      [options]="statusOptions"
+      [value]="status() ?? ''"
+      (valueChange)="status.set($any($event) || null)"
+    />
+    <ams-field
+      label="بحث"
+      placeholder="اسم الأصل أو رقمه"
+      [value]="searchText()"
+      (valueChange)="onSearch($any($event))"
+    />
+    @if (canFilterCustodian()) {
+      <app-finance-employee-picker
+        label="العهدة"
+        [value]="custodianId()"
+        [selectedLabel]="custodianLabel()"
+        (picked)="setCustodian($event)"
+      />
+    }
+  </div>
+</ams-card>
+
+@if (register.isLoading() && !register.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (listError(); as msg) {
+  <ams-empty [message]="msg" />
+} @else if (items().length === 0) {
+  <ams-empty message="لا أصول بهذه التصفية." />
+} @else {
+  <div class="asset-cards" data-testid="asset-cards">
+    @for (a of items(); track a.id) {
+      <button
+        type="button"
+        class="asset-card"
+        [attr.data-asset]="a.number"
+        (click)="drawer.open(a.id)"
+      >
+        <span class="asset-card__head">
+          <strong>{{ a.nameAr }}</strong>
+          @if (a.status !== 'Active') {
+            <ams-pill variant="archived">{{ enumLabel('assetStatus', a.status) }}</ams-pill>
+          }
+        </span>
+        <span class="asset-card__sub"
+          ><span dir="ltr">{{ a.number }}</span> · {{ a.categoryNameAr }} ·
+          {{ a.custodianNameAr ? 'مع ' + a.custodianNameAr : 'بلا عهدة' }}</span
+        >
+        <span
+          class="value-bar"
+          role="img"
+          [attr.aria-label]="'تبقى ' + left(a).toFixed(0) + '٪ من القيمة'"
+          ><i [style.width.%]="left(a)"></i
+        ></span>
+        <span class="asset-card__figs">
+          <span
+            ><b class="num" data-testid="card-book">{{ money(a.bookValue) }}</b> /
+            <span class="num">{{ money(a.cost) }}</span></span
+          >
+          <span>{{ a.lifeYears ? 'شهريًا ' + money(a.monthly) : 'لا يُهلك' }}</span>
+        </span>
+      </button>
+    }
+  </div>
+  @if (total() > items().length) {
+    <p class="hint">
+      تُعرض أول {{ cardLimit }} بطاقة من {{ total() }} —
+      <button type="button" class="btn-link" (click)="goRegister()">افتح السجل الكامل</button>
+    </p>
+  }
+}
+
+<app-asset-drawer [assetId]="drawer.id()" (closed)="drawer.close()" (changed)="register.reload()" />
+<app-asset-wizard
+  [open]="wizardOpen()"
+  [purchaseId]="purchaseId()"
+  [fundId]="fundScope.fundIdParam()"
+  (closed)="closeWizard()"
+  (saved)="onSaved($event)"
+/>

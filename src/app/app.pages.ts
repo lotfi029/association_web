@@ -111,9 +111,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     setup: () => import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
   },
   fasset: {
-    assets: () => r2Placeholder(),
-    register: () => r2Placeholder(),
-    depreciation: () => r2Placeholder(),
+    assets: () => import('@features/finance/assets/assets-cards').then((m) => m.AssetsCards),
+    register: () => import('@features/finance/assets/asset-register').then((m) => m.AssetRegisterTab),
+    depreciation: () => import('@features/finance/assets/depreciation-tab').then((m) => m.DepreciationTab),
   },
   fpay: { months: () => r2Placeholder() },
   fspn: { sponsorships: () => import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage) },
@@ -138,7 +138,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     'ben-lookups': () => import('@features/beneficiaries/lookups/beneficiary-lookups-page').then((m) => m.BeneficiaryLookupsPage),
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () => import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
-    'asset-categories': () => r2Placeholder(),
+    'asset-categories': () => import('@features/finance/settings/asset-categories-list').then((m) => m.AssetCategoriesList),
     finance: () => import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
   },
 };

@@ -5791,3 +5791,54 @@ no `paidBefore`, as the baseline says).
   screenshot `out/r2w-entries-1440.png`.
 
 **Gates**: lint 0, tests 184/184, prod build 0 (googleapis 0), hex 0, secret 0.
+
+## R2W7 — Fixed assets (G7-B), categories in Settings, «سجّل الأصل», the depreciation run (2026-10-05)
+
+**Built**
+- `assets/assets-cards.ts` — tab `fasset.assets` (G7-B): the category tabs (`GET /assets/categories`), 4 totals from
+  `AssetRegister` (the whole filter), a card per asset (`GET /assets?fundId&categoryId&status&custodianId&search`, first
+  200 — the register pages the rest) with its custodian, a value bar (book / cost) and the monthly; status / search
+  filters, the custodian filter only with the employee lookup's gate (C12). A card opens the drawer (`?open=`); «+ أصل»
+  (Assets.Manage, `?new=1`, `&purchase=<id>`).
+- `assets/asset-wizard.ts` — two steps (`ams-stepper`): the source («من مشتريات معتمدة» only with `?purchase=` — the
+  purchase's number, amount, date and fund from `GET /transactions/{id}`, A-4 absent; «تبرع عيني» with the donor picker;
+  «رصيد افتتاحي» with the depreciation before the system started), then the asset (name, category → its default life,
+  life, location, custodian with C12's gate, notes) with «⚡ محسوب تلقائيًا»: the monthly = ROUND(cost ÷ (life × 12), 2)
+  (`FixedAsset.Monthly`) and «تنتهي قيمته بعد N شهر». Every field has its ⓘ line.
+- `assets/asset-drawer.ts` — details, «نقص القيمة» (the last 24 months) and «السجل» (`/assets/{id}/history`: the audit
+  action and the changed columns in Arabic; an unknown column is left out, never shown in Latin). «نقل عهدة»
+  (`PUT /assets/{id}` with the custodian and the location; C12), «استبعاد» (Assets.Dispose; «بيع» picks an approved income
+  of the asset's fund → book value, sale, gain / loss), «استعادة», «حذف» (Assets.Manage, a confirm first).
+- `assets/asset-register.ts` — tab `fasset.register`: the paged table (`ServerPaging`), the totals, CSV.
+- `assets/depreciation-tab.ts` — tab `fasset.depreciation`: «آخر شهر محسوب» (C14 — the latest `lastYear/lastMonth`
+  over the register, paged by 200); «تشغيل شهر» (Assets.Depreciate) — the current month listed but disabled «الشهر
+  الحالي لم يكتمل», the last 24 completed months; the result lines; «إلغاء آخر تشغيل» behind a confirm.
+- `settings/asset-categories-list.ts` — Settings › «فئات الأصول» (Assets.View; writes Assets.Manage): add, edit, stop /
+  resume.
+- «سجّل الأصل» on the transaction drawer (an approved, unreversed expense whose category kind is AssetPurchase —
+  `CategoryKindStore`, C13 — with Assets.Manage) → `/finance/assets?tab=assets&new=1&purchase=<id>`.
+- «إعدادات الحسابات» gains the four rev. 2 keys in Arabic (they read «إعداد آخر» before): «أيام حتى تنفيذ القرض»,
+  «مهلة تأخر القسط (يوم)», «الحد الأدنى لقيمة الأصل الثابت» (money) and «آخر تاريخ لأرصدة البداية» (a date editor;
+  `(none)` reads «مقفلة» with «إقفال») — the OpeningClosed way-out (R2W6) now points at a real setting.
+
+**Decisions taken**
+- **N5:** «إلغاء آخر تشغيل» deletes a month for every asset in scope, not only the proof's tagged ones, so the proof opens
+  the confirm and takes «رجوع» — no undo was completed. «حذف» is proved only by its refusal (`Asset.HasDepreciation`) on
+  an asset that already has a month run (BR-007).
+- `Asset.BelowMinValue` names the minimum when the caller can read the finance settings (Settings.View); the Accountant
+  gets the general text.
+- The history's changed columns are mapped to Arabic labels (a fixed list); anything else is omitted.
+
+**Proof** `e2e/cloud/r2w7.mjs`: **51 steps, 0 failures** (FinanceManager, Admin, Accountant):
+- FinanceManager adds «KPROOF-أجهزة <tag>» (3 years) in Settings; Admin sees the rev. 2 setting labels, «مقفلة»;
+- Accountant: a KPROOF «شراء أصل» expense 7,500 (approved in node) → «سجّل الأصل» → the wizard prefilled (number,
+  7,500, صندوق الخير العام) → life 3 from the category, monthly 208.33, 36 months, every ⓘ → saved, linked to the
+  purchase; «تبرع عيني» 4,000 → the BelowMinValue message; the category tabs; the card with its bar and 7,500 / 7,500;
+  the register;
+- FinanceManager: «نقل عهدة» → the custodian on the drawer, «تعديل — العهدة، المكان» in «السجل»; depreciation: the
+  current month disabled, September 2026 run (15 lines, the proof's opening asset among them), «آخر شهر محسوب» =
+  سبتمبر 2026, «إلغاء آخر تشغيل» → confirm → «رجوع» (still run); «استبعاد» «بيع» with a KPROOF sale income → book 7,500,
+  sale 8,000, gain 500; «حذف» on the opening asset → «للأصل نقص قيمة محسوب …», the asset kept;
+- axe 0 serious everywhere; 390 / 768 / 1440 on the wizard, the cards, the register and the drawer.
+
+**Gates**: lint 0, tests 186/186, prod build 0 (googleapis 0), hex 0, secret 0.

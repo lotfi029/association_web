@@ -209,3 +209,42 @@
   font-size: var(--fs-card);
   font-weight: 700;
 }
+
+// R2W-FU5 (A-4): the purchase candidates.
+.candidates {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: var(--s2);
+}
+
+.candidate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &--on {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-seg);
+    font-weight: 600;
+  }
+
+  &--below {
+    color: var(--text-2);
+    cursor: not-allowed;
+  }
+
+  &__below {
+    margin-inline-start: auto;
+    font-size: 12px;
+  }
+}

@@ -23,6 +23,7 @@ import { safeValue } from '../shared/finance-errors';
 import { AssetDrawer } from './asset-drawer';
 import { assetErrorMessage } from './asset-errors';
 import { AssetWizard } from './asset-wizard';
+import { R2_BASELINE } from '@data/finance/r2-baseline';
 
 /** Cards shown at most (the «السجل» tab pages the whole register). */
 const CARD_LIMIT = 200;
@@ -51,8 +52,19 @@ export class AssetsCards {
   protected readonly enumLabel = enumLabel;
   protected readonly cardLimit = CARD_LIMIT;
 
-  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Assets.Manage));
-  protected readonly canFilterCustodian = computed(() => this.permissions.hasAny([FinancePermissions.Funds.AssignAccess, FinancePermissions.Accounts.Manage]));
+  protected readonly canManage = computed(() =>
+    this.permissions.has(FinancePermissions.Assets.Manage),
+  );
+  /** The employee lookup's gate — `Assets.Manage` too since R2-FIX-2 (A-6). */
+  protected readonly canFilterCustodian = computed(
+    () =>
+      (R2_BASELINE.a6EmployeeLookupForAccountant &&
+        this.permissions.has(FinancePermissions.Assets.Manage)) ||
+      this.permissions.hasAny([
+        FinancePermissions.Funds.AssignAccess,
+        FinancePermissions.Accounts.Manage,
+      ]),
+  );
 
   protected readonly categoryId = signal<string | null>(null);
   protected readonly status = signal<string | null>('Active');

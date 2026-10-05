@@ -7,9 +7,12 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
-import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
-import type { PayrollItem, PayrollLineInput, PayrollPostResult } from '@data/finance/models/payroll.model';
+import type {
+  PayrollAccountOption,
+  PayrollItem,
+  PayrollLineInput,
+  PayrollPostResult,
+} from '@data/finance/models/payroll.model';
 import { PayrollApiService } from '@data/finance/payroll-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel } from '@util/enum-labels';
@@ -61,9 +64,8 @@ const KEY_LABELS: Readonly<Record<NumberKey, string>> = {
  *   1. «المسير» — department, headcount (from HR, read-only), gross, the employee's insurance, tax, advances and
  *      penalties, the association's insurance share, the net (live: gross − insurance − tax − other; the server's after
  *      «حفظ») and the paying fund. «حفظ» = `PUT /payroll/{id}/lines`; «لا رواتب هذا الشهر» = `no-payroll` (asks first).
- *   2. «حساب لكل صندوق» — one active account per paying fund (A1). A-5 is absent, so the accounts are the fund's active ones
- *      from `GET /lookups/accounts?fundId` (Transactions.View) with their balance, and the hint «الرصيد لا يشمل المصروفات
- *      المعلقة» (N6).
+ *   2. «حساب لكل صندوق» — one active account per paying fund (A1), from `GET /payroll/{id}/accounts` (R2W-FU5, A-5,
+ *      Payroll.Post — the step's own gate) with «المتاح» = the balance less the account's pending documents.
  *   3. «مراجعة وترحيل» — per fund: the net-pay expense (it waits for approval) and the owed insurance / tax / share;
  *      «ترحيل» = `POST /post` → the documents (links to «الحركات») and the owed entries (link to «المستحقات المفتوحة»).
  * A Posted month is read-only with «عكس» (a reason). Department totals only — never an employee name. Gates: reads
@@ -77,7 +79,6 @@ const KEY_LABELS: Readonly<Record<NumberKey, string>> = {
 })
 export class PayrollDrawer {
   private readonly api = inject(PayrollApiService);
-  private readonly lookups = inject(FinanceLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly fundScope = inject(FundScopeStore);
@@ -92,8 +93,9 @@ export class PayrollDrawer {
   readonly closed = output<void>();
   readonly changed = output<void>();
 
-  protected readonly canPost = computed(() => this.permissions.has(FinancePermissions.Payroll.Post));
-  protected readonly canReadAccounts = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
+  protected readonly canPost = computed(() =>
+    this.permissions.has(FinancePermissions.Payroll.Post),
+  );
 
   protected readonly sheet = httpResource<PayrollItem>(() => {
     const id = this.payrollId();
@@ -158,7 +160,9 @@ export class PayrollDrawer {
   protected readonly payingFunds = computed(() => this.byFund().filter((f) => f.net > 0));
 
   // ─── step 2: one account per fund ───────────────────────────────────────────────────────────────
-  protected readonly accountsByFund = signal<ReadonlyMap<string, readonly AccountLookupItem[]>>(new Map());
+  protected readonly accountsByFund = signal<ReadonlyMap<string, readonly PayrollAccountOption[]>>(
+    new Map(),
+  );
   protected readonly chosen = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly markedFunds = signal<ReadonlySet<string>>(new Set());
 
@@ -254,17 +258,14 @@ export class PayrollDrawer {
     }
     this.error.set(null);
     this.step.set(2);
-    if (!this.canReadAccounts()) return;
-    const map = new Map(this.accountsByFund());
-    for (const f of this.payingFunds()) {
-      if (map.has(f.fundId)) continue;
-      try {
-        map.set(f.fundId, await firstValueFrom(this.lookups.accounts({ fundId: f.fundId })));
-      } catch {
-        map.set(f.fundId, []);
-      }
+    const id = this.payrollId();
+    if (!id || !this.canPost()) return;
+    try {
+      const funds = await firstValueFrom(this.api.accounts(id));
+      this.accountsByFund.set(new Map(funds.map((f) => [f.fundId, f.accounts])));
+    } catch (error: unknown) {
+      this.error.set(payrollErrorMessage(error, this.errorDisplay));
     }
-    this.accountsByFund.set(map);
   }
 
   protected choose(fundId: string, accountId: string): void {

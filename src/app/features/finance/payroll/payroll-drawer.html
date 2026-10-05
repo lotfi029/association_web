@@ -135,8 +135,8 @@
             }
           } @else if (step() === 2) {
             <p class="hint">ⓘ حساب واحد لكل صندوق — يُصرف منه صافي رواتب أقسام هذا الصندوق.</p>
-            @if (!canReadAccounts()) {
-              <p class="note">اختيار الحسابات يحتاج صلاحية عرض الحركات المالية.</p>
+            @if (!canPost()) {
+              <p class="note">اختيار الحسابات للمدير المالي (ترحيل الرواتب).</p>
             } @else {
               <div class="fund-accounts" data-testid="payroll-accounts">
                 @for (f of payingFunds(); track f.fundId) {
@@ -156,11 +156,14 @@
                       <option value="" [selected]="!chosen().get(f.fundId)">— اختر الحساب —</option>
                       @for (a of accountsByFund().get(f.fundId) ?? []; track a.id) {
                         <option [value]="a.id" [selected]="chosen().get(f.fundId) === a.id">
-                          {{ a.nameAr }} — الرصيد {{ money(a.balance) }}
+                          {{ a.nameAr }} — المتاح {{ money(a.available) }} (الرصيد
+                          {{ money(a.balance) }})
                         </option>
                       }
                     </select>
-                    <span class="hint">ⓘ الرصيد لا يشمل المصروفات المعلقة.</span>
+                    <span class="hint"
+                      >ⓘ المتاح = الرصيد ناقص المصروفات التي تنتظر الاعتماد من هذا الحساب.</span
+                    >
                   </div>
                 }
               </div>

@@ -83,3 +83,20 @@ export interface PayrollItem {
   readonly lines: readonly PayrollLineItem[];
   readonly documents: readonly PayrollDocumentItem[];
 }
+
+/** R2-FIX-1 A-5 `GET /payroll/{id}/accounts` (Payroll.Post): per paying fund, its active accounts; `available` = the
+ * balance less the outflow of the account's pending documents. */
+export interface PayrollAccountOption {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly type: string;
+  readonly balance: number;
+  readonly available: number;
+}
+
+export interface PayrollFundAccounts {
+  readonly fundId: string;
+  readonly fundNameAr: string;
+  readonly net: number;
+  readonly accounts: readonly PayrollAccountOption[];
+}

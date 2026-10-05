@@ -147,3 +147,20 @@ export interface DepreciationRunResult {
   readonly total: number;
   readonly assets: readonly DepreciationRunLine[];
 }
+
+/** R2-FIX-1 A-4 `GET /assets/purchase-candidates?fundId` (Assets.Manage): approved expenses an asset may be registered
+ * from (a purchase with a live reversal or already an asset is excluded); `meetsMinValue` false = below
+ * `Finance.Assets.MinValue` (creating it answers 409 `Asset.BelowMinValue`). */
+export interface AssetPurchaseCandidate {
+  readonly transactionId: string;
+  readonly number: string;
+  readonly date: string;
+  readonly amount: number;
+  readonly fundId: string;
+  readonly fundNameAr: string;
+  readonly categoryId: string | null;
+  readonly categoryNameAr: string | null;
+  readonly payeeText: string | null;
+  readonly notes: string | null;
+  readonly meetsMinValue: boolean;
+}

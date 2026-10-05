@@ -1,14 +1,14 @@
-// R2W5 live proof (Finance rev. 2: the dashboard G2-B, «تنتظر اعتمادك» G9-B fallback, badges, Home, the write-off),
+// R2W5 live proof (Finance rev. 2: the dashboard G2-B, «تنتظر اعتمادك» G9-B — A-2 since R2W-FU1, badges, Home, the write-off),
 // through the real /login. KPROOF-R2W5 data through the API in node; the fin11 loans are read by tag, never acted on (N3).
 //   1. FinanceManager: the dashboard KPIs = the API read; the fin11 center filter = the API's figures (the plan's literal
 //      4 borrowers / 16,200 checked against it); the village list follows the center; `tel:` / `wa.me` hrefs (C8).
 //   2. LoansOfficer: on its own late loan in the worklist, «نتيجة التواصل» → «آخر تواصل» on the row and in the loan's
 //      «التواصل» tab; the worklist «تحصيل» opens the collect dialog (1,200 → needs review).
 //   3. FinanceManager «تنتظر اعتمادك»: «تمت المراجعة» clears the warned collection; with RequireDifferentApprover on
-//      (set + restored) its own concurrent loan reads «أنشأته أنت»; after the restore it approves it; the `lnAppr`
-//      badge goes down after the action; the approvals link reaches the general queue.
+//      (set + restored) its own concurrent loan reads «أنشأتها أنت» with no button; after the restore it approves it; the `lnAppr`
+//      badge goes down after the action.
 //   4. N4: the write-off on the R2W3 KPROOF loan — LoansOfficer has no «طلب إعفاء»; FinanceManager requests; its own
-//      request reads «أنشأته أنت»; Admin approves → «معفى»; the write-off entry reversed (another approver) → Active.
+//      request reads «أنشأتها أنت»; Admin approves → «معفى»; the write-off entry reversed (another approver) → Active.
 //   5. Home: FinanceManager's «تحتاج اعتمادك — القرض الحسن» + late-borrowers rows; N7: a role without Loans.View makes no
 //      `/loans/dashboard` call.
 import { api, must } from './api.mjs';
@@ -107,6 +107,13 @@ try {
   await proof.step(lo, 'worklist › collect 1,200');
 
   // ─── 3. «تنتظر اعتمادك»: review; own concurrent loan with the setting on; the badge ──────────────────────
+  // R2W-FU1: «تحصيلات تحتاج مراجعة» lists APPROVED collections flagged needsReview (A-2 `reviewed`) — approve it first.
+  await must(
+    'FinanceManager',
+    'POST',
+    `/api/finance/transactions/${warned.transactionId}/approve`,
+    {},
+  );
   await visit(fm.page, '/finance/loans?tab=pending');
   const reviewRow = fm.page.locator(`[data-testid="pending-review"] li[data-number="${warned.number}"]`);
   await reviewRow.waitFor({ timeout: 10000 });
@@ -122,14 +129,24 @@ try {
   const concNumber = (await must('FinanceManager', 'GET', `/api/finance/loans/${conc}`)).loan.number;
   await visit(fm.page, '/finance/loans?tab=pending');
   await fm.page.waitForTimeout(500);
-  const before = await tabCount(fm.page, 'pending');
-  const concRow = fm.page.locator(`[data-testid="pending-concurrent"] li[data-loan="${concNumber}"]`);
-  await concRow.locator('[data-testid="approve-concurrent"]').click();
-  await fm.page.waitForTimeout(800);
-  proof.check('RequireDifferentApprover on: its own concurrent loan → «أنشأته أنت — يعتمده شخص آخر»', (await concRow.innerText()).includes('أنشأته أنت'), '');
+  const concRow = fm.page.locator(
+    `[data-testid="pending-concurrent"] li[data-loan="${concNumber}"]`,
+  );
+  await concRow.waitFor({ timeout: 10000 });
+  // R2W-FU1: `canApprove` false → no button, «أنشأتها أنت — يعتمدها شخص آخر» (the API's A-2 decides).
+  proof.check(
+    'RequireDifferentApprover on: its own concurrent loan → no button, «أنشأتها أنت — يعتمدها شخص آخر»',
+    (await concRow.locator('[data-testid="approve-concurrent"]').count()) === 0 &&
+      (await concRow.innerText()).includes('أنشأتها أنت'),
+    '',
+  );
   await proof.step(fm, 'pending › own loan (setting on)');
   await must('Admin', 'PUT', '/api/finance/settings/Finance.RequireDifferentApprover', { value: restoreSetting });
   restoreSetting = null;
+  await visit(fm.page, '/finance/loans?tab=pending');
+  await fm.page.waitForTimeout(800);
+  // A-2's count is the actionable rows only, so the badge is read once the row is actionable again (setting restored).
+  const before = await tabCount(fm.page, 'pending');
   await concRow.locator('[data-testid="approve-concurrent"]').click();
   await fm.page.waitForTimeout(1200);
   await visit(fm.page, '/finance/loans?tab=pending');
@@ -137,10 +154,6 @@ try {
   const after = await tabCount(fm.page, 'pending');
   proof.check('setting restored → approved; the `lnAppr` badge went down', (await must('FinanceManager', 'GET', `/api/finance/loans/${conc}`)).loan.status === 'Draft' && after === before - 1, `badge ${before} → ${after}`);
   await proof.step(fm, 'pending › approve concurrent');
-  await fm.page.click('[data-testid="approvals-link"] a');
-  await fm.page.waitForLoadState('networkidle');
-  proof.check('the approvals link → «الاعتمادات»', fm.page.url().includes('tab=approvals'), fm.page.url());
-  await proof.step(fm, 'pending › link to approvals');
 
   // ─── 4. N4: the write-off on the R2W3 KPROOF loan ────────────────────────────────────────────────────────
   const r3 = (await must('FinanceManager', 'GET', `/api/finance/loans?search=${encodeURIComponent('KPROOF-مستفيد R2W3-')}&lifecycle=Active&page=0&pageSize=50`)).filter((l) => l.borrowerName.startsWith('KPROOF-مستفيد R2W3-')).at(-1);
@@ -156,7 +169,15 @@ try {
   proof.check('FinanceManager requested the write-off (a pending E5 entry for the loan)', !!wo, wo?.number);
   await proof.step(fm, 'loan page › request write-off');
   await visit(fm.page, '/finance/loans?tab=pending');
-  proof.check('its own request reads «أنشأته أنت — يعتمده شخص آخر» (A3)', (await fm.page.locator(`[data-testid="pending-writeoffs"] li[data-number="${wo.number}"]`).innerText()).includes('أنشأته أنت'), '');
+  proof.check(
+    'its own request reads «أنشأتها أنت — يعتمدها شخص آخر» (A3)',
+    (
+      await fm.page
+        .locator(`[data-testid="pending-writeoffs"] li[data-number="${wo.number}"]`)
+        .innerText()
+    ).includes('أنشأتها أنت'),
+    '',
+  );
   await proof.step(fm, 'pending › own write-off');
   const ad = await login(browser, 'Admin');
   await visit(ad.page, '/finance/loans?tab=pending');

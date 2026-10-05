@@ -53,6 +53,9 @@ export interface LoanListItem {
   readonly guarantorPhone: string | null;
   readonly payoutTransactionId: string | null;
   readonly figures: LoanFigures;
+  /** I-1: an existing loan entered with what was collected before the system (`POST /loans/opening`). */
+  readonly isOpeningBalance: boolean;
+  readonly openingAsOfDate: string | null;
 }
 
 export interface LoanInstallmentItem {
@@ -75,6 +78,8 @@ export interface LoanPaymentItem {
   readonly needsReview: boolean;
   readonly notes: string | null;
   readonly check: string;
+  /** The first installment of its live allocations (R2-FIX-1). */
+  readonly installmentNo: number | null;
 }
 
 export interface LoanContactItem {
@@ -97,6 +102,10 @@ export interface LoanDetail {
   readonly schedule: readonly LoanInstallmentItem[];
   readonly payments: readonly LoanPaymentItem[];
   readonly contacts: readonly LoanContactItem[];
+  /** I-1: the collected-before-the-system figure, its date, and the server's line «محصّل قبل البدء — … حتى …». */
+  readonly openingCollected: number;
+  readonly openingAsOfDate: string | null;
+  readonly openingLine: string | null;
 }
 
 export interface LoanListFilters {
@@ -143,6 +152,24 @@ export interface RegisterLoanCommand {
   readonly notes: string | null;
 }
 
+/** I-1 `POST /loans/opening` (`RegisterOpeningLoanCommand`, Loans.Setup): 0 ≤ `collectedToDate` < netDue; `asOfDate`
+ * not in the future and not before the execution date. No payout — the money left before the system. */
+export interface RegisterOpeningLoanCommand extends RegisterLoanCommand {
+  readonly collectedToDate: number;
+  readonly asOfDate: string;
+}
+
+/** I-1 `PUT /loans/{id}/opening` (`OpeningRequest`, Loans.Setup) → 204 / 409 `Loan.OpeningLocked`. */
+export interface OpeningRequest {
+  readonly projectId: string;
+  readonly registrationDate: string;
+  readonly executionDateOverride: string | null;
+  readonly guarantor: GuarantorInput | null;
+  readonly notes: string | null;
+  readonly collectedToDate: number;
+  readonly asOfDate: string;
+}
+
 /** `PUT /loans/{id}` (`LoanEndpoints.LoanRequest`). */
 export interface UpdateLoanRequest {
   readonly projectId: string;
@@ -165,10 +192,103 @@ export interface LoanDocumentResult {
   readonly number: string;
 }
 
+/** One installment a collection covers; `paidBefore` = what it already had (I-5). The wording is the server's
+ * `sentence` («يغطي باقي القسط 5 (600) و 300 من القسط 6») — the web never builds it. */
 export interface CoverageLineItem {
   readonly seqNo: number;
   readonly applied: number;
   readonly completes: boolean;
+  readonly paidBefore: number;
+}
+
+// ─── A-2 «تنتظر اعتمادك» (`GET /loans/pending`, R2-FIX-1 `LoanPendingWork`) ─────────────────────────────────────
+
+/** A section is `null` when the caller lacks its permission; `count` = the actionable rows only. */
+export interface LoanPendingWork {
+  readonly payouts: readonly PendingLoanPayout[] | null;
+  readonly collections: readonly PendingLoanCollection[] | null;
+  readonly reviewed: readonly ReviewPendingCollection[] | null;
+  readonly concurrentLoans: readonly PendingConcurrentLoan[] | null;
+  readonly writeOffs: readonly PendingLoanWriteOff[] | null;
+  readonly count: number;
+}
+
+export interface PendingLoanPayout {
+  readonly transactionId: string;
+  readonly number: string;
+  readonly date: string;
+  readonly loanId: string;
+  readonly loanNumber: string;
+  readonly borrowerName: string;
+  readonly amount: number;
+  readonly installmentCount: number;
+  readonly installmentAmount: number;
+  readonly canApprove: boolean;
+}
+
+export interface PendingLoanCollection {
+  readonly transactionId: string;
+  readonly number: string;
+  readonly date: string;
+  readonly loanId: string;
+  readonly loanNumber: string;
+  readonly borrowerName: string;
+  readonly amount: number;
+  readonly scheduledInstallment: number;
+  readonly coverage: readonly CoverageLineItem[];
+  readonly sentence: string;
+  readonly needsReview: boolean;
+  readonly otherPendingOnLoan: number;
+  readonly canApprove: boolean;
+}
+
+/** An approved collection flagged `needsReview` — acted on with `POST /loans/collections/{id}/review`. */
+export interface ReviewPendingCollection {
+  readonly transactionId: string;
+  readonly number: string;
+  readonly date: string;
+  readonly loanId: string;
+  readonly loanNumber: string;
+  readonly borrowerName: string;
+  readonly amount: number;
+  readonly scheduledInstallment: number;
+  readonly reason: string | null;
+  readonly canApprove: boolean;
+}
+
+export interface BorrowerOtherLoan {
+  readonly loanId: string;
+  readonly number: string;
+  readonly status: string;
+  readonly netDue: number;
+  readonly remaining: number;
+}
+
+export interface PendingConcurrentLoan {
+  readonly loanId: string;
+  readonly number: string;
+  readonly borrowerId: string;
+  readonly borrowerName: string;
+  readonly productNameAr: string;
+  readonly amount: number;
+  readonly netDue: number;
+  readonly registrationDate: string;
+  readonly isOpeningBalance: boolean;
+  readonly otherLoans: readonly BorrowerOtherLoan[];
+  readonly canApprove: boolean;
+}
+
+export interface PendingLoanWriteOff {
+  readonly entryId: string;
+  readonly number: string;
+  readonly date: string;
+  readonly loanId: string;
+  readonly loanNumber: string;
+  readonly borrowerName: string;
+  readonly amount: number;
+  readonly remainingNow: number;
+  readonly stale: boolean;
+  readonly canApprove: boolean;
 }
 
 /** `GET /loans/{id}/collections/preview` — always 200; `check` is Ok, AmountDiffers or a blocking code (C9). */
@@ -309,4 +429,37 @@ export interface LoanFundSummary {
   readonly grants: number;
   readonly writeOffs: number;
   readonly donors: readonly LoanDonorRow[];
+  /** R2-FIX-1 (I-1 / W-3): the existing loans' part of `outstandingWithBorrowers`, as of `to`. */
+  readonly openingLoans: number;
+}
+
+// ─── A-3 «التحصيلات» (`GET /loans/collections`, R2-FIX-1 `LoanCollectionPage`; `check` = Ok | AmountDiffers, R2-FIX-2) ──
+
+export interface LoanCollectionRow {
+  readonly transactionId: string;
+  readonly number: string;
+  readonly date: string;
+  readonly loanId: string;
+  readonly loanNumber: string;
+  readonly borrowerId: string;
+  readonly borrowerName: string;
+  readonly nationalId: string;
+  readonly villageId: string;
+  readonly villageNameAr: string;
+  readonly installmentNo: number | null;
+  readonly amount: number;
+  readonly scheduledInstallment: number;
+  readonly check: string;
+  /** The document's TransactionStatus. */
+  readonly status: string;
+  readonly needsReview: boolean;
+  readonly reversed: boolean;
+}
+
+/** 1-based `page` (≥ 1), `pageSize` 1–200 (default 50); `X-Total-Count` = `totalCount`. */
+export interface LoanCollectionPage {
+  readonly items: readonly LoanCollectionRow[];
+  readonly totalCount: number;
+  readonly page: number;
+  readonly pageSize: number;
 }

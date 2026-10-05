@@ -29,13 +29,6 @@
   align-items: center;
 }
 
-.chip-link {
-  padding: 2px var(--s2);
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  font-size: 12px;
-}
-
 .sheet-rows {
   display: flex;
   flex-direction: column;
@@ -89,4 +82,11 @@
 tr.reversed td {
   text-decoration: line-through;
   color: var(--text-3);
+}
+
+.panel {
+  margin: var(--s3) 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
 }

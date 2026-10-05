@@ -1,12 +1,13 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanListItem } from '@data/finance/models/loan.model';
@@ -22,6 +23,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { LoanDrawer } from '../drawer/loan-drawer';
+import { LoanWizard } from '../wizard/loan-wizard';
 import { NO_LOAN_FUND_ACCESS, displayStatusPill, loanStatusPill, percent } from '../shared/loan-view';
 
 /** The sheet's columns (prototype `lnlist`); the first 10 are shown by default (the column chooser keeps the rest). */
@@ -71,7 +73,7 @@ function storedColumns(): readonly string[] {
  */
 @Component({
   selector: 'app-loans-list',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard],
   templateUrl: './loans-list.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
@@ -87,6 +89,9 @@ export class LoansListPage {
   protected readonly loanStatusPill = loanStatusPill;
   protected readonly allColumns = ALL_COLUMNS;
   protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export));
+  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
+  /** R2W3: the register wizard (G3-B). */
+  protected readonly wizardOpen = signal(false);
 
   // ─── filters ─────────────────────────────────────────────────────────────────────────────
   protected readonly centerId = signal<string | null>(null);
@@ -155,6 +160,13 @@ export class LoansListPage {
 
   constructor() {
     void this.store.ensureLoaded();
+    // «قرض جديد» (`?new=1`) opens the wizard; `kind=collect` is the collection dialog (R2W4).
+    const kind = inject(ActivatedRoute).snapshot.queryParamMap.get('kind');
+    if (kind !== 'collect') openOnNewParam(() => this.canManage(), () => true, () => this.wizardOpen.set(true), ['kind']);
+  }
+
+  protected onWizardSaved(): void {
+    this.loans.reload();
   }
 
   protected setCenter(value: string | null): void {

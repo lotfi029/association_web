@@ -5633,3 +5633,37 @@ no `paidBefore`, as the baseline says).
 - axe 0 serious on the loan page, the list and setup; 390 / 768 / 1440 without horizontal scroll;
 - LoansOfficer with the loan-fund access taken off (PUT of the access list) → the access message; restored → the list;
   setup read-only.
+
+## R2W3 — The register wizard (G3-B), payout request, cancel, concurrent approval (2026-10-05)
+
+**Built**
+- `features/finance/loans/wizard/loan-wizard.ts` — a wide drawer (`--drawer-w: 880px`) with `ams-stepper`, opened by
+  «قرض جديد» / `?new=1` on `floan.loans` (Loans.Manage):
+  1. the national ID (14 digits, live message) → `GET /borrowers?search=<nid>` (exact match) → the borrower card and its
+     loans (`GET /borrowers/{id}`) with «قرض متزامن — يحتاج موافقة المدير» when one is Active or PayoutPending; else the
+     new-borrower fields (name, phone, center → its active villages, notes);
+  2. an active funding type (terms read-only from `/loans/lookups/products`), project, registration date, the
+     execution override («فارغ = التسجيل + N يوم», N from `/loans/settings`), the guarantor (collapsed);
+  3. the plain sentence, «حفظ» → `POST /loans`; then «طلب الصرف الآن» (account from `/loans/lookups/accounts` + date)
+     → `POST /loans/{id}/payout`; a concurrent loan reads «بانتظار موافقة المدير» and gets no payout step.
+  Codes: `Loan.NationalIdTaken` → the existing borrower («found», `extensions.borrowerId`); `VillageNotInCenter` /
+  `BorrowerInactive` → step 1; `ProductInactive` / `ProjectInactive` → step 2; the rest the way-out text.
+- The loan page's actions (`LoanDrawer`), each gated by permission × lifecycle like its button: «اعتماد القرض المتزامن»
+  (AwaitingApproval, Loans.Approve → `POST /approve`), «طلب صرف» (Draft, Loans.Manage → account + date + reference →
+  `POST /payout`), «تعديل» (Draft / AwaitingApproval → `PUT /loans/{id}`), «إلغاء» (Draft / AwaitingApproval /
+  PayoutPending → a reason → `POST /cancel`). A LoansOfficer on an awaiting loan reads «بانتظار موافقة المدير على القرض
+  المتزامن» and no approve button.
+- No opening mode and no «قرض قائم» action: I-1 is absent on the API target (`r2-baseline.ts`).
+- `e2e/cloud/r2lib.mjs`: the rev. 2 KPROOF helpers (a funded loan-fund account, a loan world, register / payout, the
+  approval from the transaction drawer, `field()`).
+
+**Proof** `e2e/cloud/r2w3.mjs`: **30 steps, 0 failures** (LoansOfficer, FinanceManager; KPROOF-R2W3 data):
+- LoansOfficer: a new borrower + loan in the wizard; the sentence (12,000 · the name · صندوق القرض الحسن · 12 × 900 ·
+  الخصم 1,200); payout requested (EXP_…, PayoutPending) → FinanceManager approves it from «الاعتمادات» → Active, 12
+  installments on the loan page;
+- the same national ID → the card + «قرض متزامن»; saved «بانتظار موافقة المدير» (no payout step; the API:
+  AwaitingApproval, isConcurrent); the LoansOfficer has no approve / payout button; FinanceManager approves on the page
+  (Draft) → «طلب صرف» → approved → Active;
+- an inactive borrower's national ID (left out by the search) → 409 → the wizard shows that borrower;
+- the page actions are «تحصيل قسط» + «قرض جديد», no «قرض قائم»; a Draft loan cancelled with a reason → «ملغي»;
+- axe 0 serious on the wizard; 390 / 768 / 1440 without horizontal scroll.

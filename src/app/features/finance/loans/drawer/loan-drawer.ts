@@ -1,20 +1,26 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { RouterLink } from '@angular/router';
-import { formatDateOnly, formatInstantCairo } from '@core/date/date';
+import { formatDateOnly, formatInstantCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { LoanSetupStore } from '@data/finance/loan-setup.store';
+import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanDetail } from '@data/finance/models/loan.model';
-import type { BorrowerDetail } from '@data/finance/models/loan-setup.model';
+import type { BorrowerDetail, LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
 import { enumLabel } from '@util/enum-labels';
 import { telHref, waHref } from '@util/phone';
+import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsMeter } from '@ui/meter/meter';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsPrintPage } from '@ui/print-page/print-page';
+import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { checkPill, displayStatusPill, installmentPill, loanStatusPill, percent } from '../shared/loan-view';
@@ -42,11 +48,14 @@ const TABS: readonly DrawerTab[] = [
  */
 @Component({
   selector: 'app-loan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsMeter, AmsPill, AmsPrintPage, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, RouterLink],
   templateUrl: './loan-drawer.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-drawer.scss'],
 })
 export class LoanDrawer {
+  private readonly api = inject(LoansApiService);
+  private readonly store = inject(LoanSetupStore);
+  private readonly toast = inject(ToastBus);
   private readonly errorDisplay = inject(ErrorDisplayService);
   protected readonly permissions = inject(PermissionService);
   protected readonly money = money;
@@ -95,10 +104,123 @@ export class LoanDrawer {
     return d && b ? b.loans.filter((l) => l.id !== d.loan.id) : [];
   });
 
+  // ─── actions (R2W3): by permission × lifecycle; each call is gated like its button ─────────────────────────
+  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
+  protected readonly canApprove = computed(() => this.permissions.has(FinancePermissions.Loans.Approve));
+  protected readonly busy = signal(false);
+  protected readonly actionError = signal<string | null>(null);
+  protected readonly panel = signal<'payout' | 'edit' | null>(null);
+  protected readonly cancelOpen = signal(false);
+
+  private has(...statuses: readonly string[]): LoanDetail | null {
+    const d = this.loaded();
+    return d && statuses.includes(d.loan.status) ? d : null;
+  }
+  protected readonly mayPayout = computed(() => this.canManage() && !!this.has('Draft'));
+  protected readonly mayCancel = computed(() => this.canManage() && !!this.has('Draft', 'AwaitingApproval', 'PayoutPending'));
+  protected readonly mayApprove = computed(() => this.canApprove() && !!this.has('AwaitingApproval'));
+  protected readonly mayEdit = computed(() => this.canManage() && !!this.has('Draft', 'AwaitingApproval'));
+
+  // payout
+  protected readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.panel() === 'payout' ? '/api/finance/loans/lookups/accounts' : undefined));
+  protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
+  protected readonly payoutAccount = signal<string | null>(null);
+  protected readonly payoutDate = signal(todayCairo());
+  protected readonly payoutReference = signal('');
+
+  protected async requestPayout(): Promise<void> {
+    const d = this.has('Draft');
+    if (!d || !this.canManage() || !this.payoutAccount()) return;
+    await this.run(async () => {
+      const doc = await firstValueFrom(this.api.payout(d.loan.id, { accountId: this.payoutAccount()!, date: this.payoutDate() || null, method: null, reference: this.payoutReference().trim() || null }));
+      this.toast.show(`أُنشئ مستند الصرف ${doc.number} — ينتظر الاعتماد`, 'success');
+      this.panel.set(null);
+    });
+  }
+
+  protected async cancelLoan(reason: string): Promise<void> {
+    const d = this.has('Draft', 'AwaitingApproval', 'PayoutPending');
+    if (!d || !this.canManage()) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.cancel(d.loan.id, reason));
+      this.toast.show('أُلغي القرض', 'success');
+    });
+  }
+
+  protected async approveConcurrent(): Promise<void> {
+    const d = this.has('AwaitingApproval');
+    if (!d || !this.canApprove()) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.approveConcurrent(d.loan.id));
+      this.toast.show('وُوفق على القرض المتزامن — يمكن طلب الصرف', 'success');
+    });
+  }
+
+  // edit (Draft / AwaitingApproval): project, dates, guarantor, notes
+  protected readonly projectOptions = computed<readonly FieldOption[]>(() => this.store.activeProjects().map((p) => ({ value: p.id, label: p.nameAr })));
+  protected readonly editProject = signal<string | null>(null);
+  protected readonly editRegistration = signal('');
+  protected readonly editOverride = signal('');
+  protected readonly editGuarantor = signal('');
+  protected readonly editGuarantorNid = signal('');
+  protected readonly editGuarantorPhone = signal('');
+  protected readonly editNotes = signal('');
+
+  protected openEdit(): void {
+    const d = this.has('Draft', 'AwaitingApproval');
+    if (!d) return;
+    void this.store.ensureLoaded();
+    this.editProject.set(d.loan.projectId);
+    this.editRegistration.set(d.loan.registrationDate);
+    this.editOverride.set(d.loan.executionDateOverride ?? '');
+    this.editGuarantor.set(d.loan.guarantorName ?? '');
+    this.editGuarantorNid.set(d.loan.guarantorNationalId ?? '');
+    this.editGuarantorPhone.set(d.loan.guarantorPhone ?? '');
+    this.editNotes.set(d.notes ?? '');
+    this.panel.set('edit');
+  }
+
+  protected async saveEdit(): Promise<void> {
+    const d = this.has('Draft', 'AwaitingApproval');
+    if (!d || !this.canManage() || !this.editProject() || !this.editRegistration()) return;
+    await this.run(async () => {
+      await firstValueFrom(
+        this.api.update(d.loan.id, {
+          projectId: this.editProject()!,
+          registrationDate: this.editRegistration(),
+          executionDateOverride: this.editOverride() || null,
+          guarantor: this.editGuarantor().trim() ? { name: this.editGuarantor().trim(), nationalId: this.editGuarantorNid().trim() || null, phone: this.editGuarantorPhone().trim() || null } : null,
+          notes: this.editNotes().trim() || null,
+        }),
+      );
+      this.toast.show('حُفظ القرض', 'success');
+      this.panel.set(null);
+    });
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    this.busy.set(true);
+    this.actionError.set(null);
+    try {
+      await action();
+      this.reload();
+    } catch (error: unknown) {
+      this.actionError.set(loanErrorMessage(error, this.errorDisplay));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   constructor() {
     effect(() => {
       this.loanId();
-      untracked(() => this.activeTabId.set('summary'));
+      untracked(() => {
+        this.activeTabId.set('summary');
+        this.panel.set(null);
+        this.actionError.set(null);
+        this.payoutAccount.set(null);
+        this.payoutDate.set(todayCairo());
+      });
     });
   }
 

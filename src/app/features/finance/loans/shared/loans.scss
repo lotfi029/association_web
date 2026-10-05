@@ -133,3 +133,18 @@
 .table-wrap {
   position: relative;
 }
+
+.chip-link {
+  padding: 2px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  font-size: 12px;
+}
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--s3);
+  font-weight: 600;
+}

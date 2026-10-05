@@ -1,0 +1,136 @@
+<ams-drawer [open]="open()" title="قرض جديد" (closed)="closed.emit()">
+  <ams-stepper label="خطوات تسجيل القرض" [steps]="steps()" />
+
+  @if (error(); as e) {
+    <p class="inline-error" role="alert" data-testid="wizard-error">{{ e }}</p>
+  }
+
+  @switch (step()) {
+    @case (0) {
+      <section data-testid="wizard-step-borrower" aria-label="المستفيد">
+        <div class="inline-add">
+          <ams-field label="الرقم القومي" hint="14 رقم — لا يتكرر. يُستخدم للبحث والتحصيل" [value]="nid()" (valueChange)="onNid($any($event))" />
+          <ams-button variant="secondary" data-testid="wizard-lookup" [disabled]="busy() || nidMessage() !== '' || !nid()" (click)="lookup()">بحث</ams-button>
+        </div>
+        @if (nidMessage(); as m) {
+          <p class="inline-error" data-testid="nid-message">{{ m }}</p>
+        }
+        @if (searched()) {
+          @if (found(); as f) {
+            <div class="note" data-testid="wizard-found">
+              <b>{{ f.borrower.fullName }}</b> — {{ f.borrower.centerNameAr }} — {{ f.borrower.villageNameAr }} · <span dir="ltr">{{ f.borrower.phone ?? '' }}</span>
+              @if (!f.borrower.isActive) {
+                <ams-pill variant="archived">غير نشط</ams-pill>
+              }
+              <div class="chips">
+                @for (l of f.loans; track l.id) {
+                  <a class="chip-link" [routerLink]="['/finance/loans', l.id]"><span dir="ltr">{{ l.number }}</span> · {{ loanStatusPill(l.status).label }}</a>
+                } @empty {
+                  <span class="muted">لا قروض سابقة.</span>
+                }
+              </div>
+              @if (concurrent()) {
+                <p data-testid="wizard-concurrent"><ams-pill variant="warning">قرض متزامن — يحتاج موافقة المدير</ams-pill></p>
+              }
+              @if (!f.borrower.isActive) {
+                <p class="inline-error">المستفيد غير نشط — فعّله أولًا من قائمة المستفيدين.</p>
+              }
+            </div>
+          } @else {
+            <div class="formgrid" data-testid="wizard-new-borrower">
+              <ams-field label="الاسم" hint="الاسم رباعي كما في البطاقة" [(value)]="newName" />
+              <ams-field label="تليفون" hint="للتواصل والواتساب من هاتف الموظف" [optional]="true" [(value)]="newPhone" />
+              <ams-field label="المركز" kind="select" hint="من قائمة الإعدادات" [options]="centerOptions()" [value]="newCenter() ?? ''" (valueChange)="setCenter($any($event))" />
+              <ams-field label="القرية" kind="select" hint="تظهر قرى المركز المختار فقط" [options]="villageOptions()" [value]="newVillage() ?? ''" (valueChange)="newVillage.set($any($event))" />
+              <ams-field label="ملاحظات" kind="textarea" [optional]="true" [(value)]="newNotes" />
+            </div>
+          }
+        }
+      </section>
+    }
+    @case (1) {
+      <section data-testid="wizard-step-funding" aria-label="التمويل">
+        <div class="formgrid">
+          <ams-field label="نوع التمويل" kind="select" hint="القيمة والخصم وعدد الأقساط تُنسخ من النوع ولا تتغير بعد ذلك" [options]="productOptions()" [value]="productId() ?? ''" (valueChange)="productId.set($any($event))" />
+          <ams-field label="اسم المشروع" kind="select" hint="النشاط الذي يموّله القرض" [options]="projectOptions()" [value]="projectId() ?? ''" (valueChange)="projectId.set($any($event))" />
+          <ams-field label="تاريخ التسجيل" kind="date" hint="تاريخ تقديم الطلب" [(value)]="registrationDate" />
+          <ams-field label="تعديل تاريخ التنفيذ (اختياري)" kind="date" [hint]="'فارغ = التسجيل + ' + daysToExecution() + ' يوم (من الإعدادات)'" [optional]="true" [(value)]="executionOverride" />
+          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [(value)]="notes" />
+        </div>
+        @if (product(); as p) {
+          <dl class="deflist" data-testid="wizard-terms">
+            <dt>قيمة التمويل</dt>
+            <dd class="num">{{ money(p.amount) }}</dd>
+            <dt>نسبة الخصم</dt>
+            <dd class="num">{{ percent(p.discountRate) }}</dd>
+            <dt>صافي المستحق</dt>
+            <dd class="num">{{ money(p.netDue) }}</dd>
+            <dt>عدد الأقساط</dt>
+            <dd class="num">{{ p.months }}</dd>
+            <dt>القسط المقرر</dt>
+            <dd class="num" data-testid="wizard-installment">{{ money(p.installment) }}</dd>
+            <dt>القسط الأخير</dt>
+            <dd class="num">{{ money(p.lastInstallment) }}</dd>
+            <dt>تاريخ التنفيذ</dt>
+            <dd>{{ formatDateOnly(executionDate()) }}</dd>
+          </dl>
+        }
+        <ams-button variant="ghost" size="sm" (click)="showGuarantor.set(!showGuarantor())">{{ showGuarantor() ? 'إخفاء الضامن' : 'إضافة ضامن (اختياري)' }}</ams-button>
+        @if (showGuarantor()) {
+          <div class="formgrid">
+            <ams-field label="اسم الضامن" [(value)]="guarantorName" />
+            <ams-field label="الرقم القومي للضامن" [optional]="true" [(value)]="guarantorNid" />
+            <ams-field label="تليفون الضامن" [optional]="true" [(value)]="guarantorPhone" />
+          </div>
+        }
+      </section>
+    }
+    @case (2) {
+      <section data-testid="wizard-step-review" aria-label="مراجعة وحفظ">
+        @if (product(); as p) {
+          <p class="sentence" data-testid="wizard-sentence">
+            سيُصرف <b class="num">{{ money(p.amount) }}</b> لـ <b>{{ borrowerName() }}</b> من <b>صندوق القرض الحسن</b> يوم {{ formatDateOnly(executionDate()) }}، ويسدد
+            <b class="num">{{ p.months }}</b> قسطًا × <b class="num">{{ money(p.installment) }}</b> بإجمالي <b class="num">{{ money(p.netDue) }}</b>، والخصم
+            <b class="num">{{ money(p.amount - p.netDue) }}</b> منحة من الجمعية.
+          </p>
+        }
+        @if (concurrent() && !savedId()) {
+          <p class="note"><ams-pill variant="warning">قرض متزامن — يحتاج موافقة المدير</ams-pill> لن يُطلب الصرف قبل موافقة المدير.</p>
+        }
+        @if (savedId(); as id) {
+          @if (savedStatus() === 'AwaitingApproval') {
+            <p class="note" data-testid="wizard-awaiting"><ams-pill variant="warning">بانتظار موافقة المدير</ams-pill> قرض متزامن — يوافق عليه مدير من «تنتظر اعتمادك» ثم يُطلب الصرف.</p>
+          } @else if (payoutNumber(); as n) {
+            <p class="note" data-testid="wizard-payout-done">أُنشئ مستند الصرف <span dir="ltr">{{ n }}</span> — ينتظر اعتماد المدير المالي. جدول الأقساط يُنشأ بعد الاعتماد.</p>
+          } @else {
+            <div class="formgrid" data-testid="wizard-payout">
+              <ams-field label="الحساب" kind="select" hint="حسابات صندوق القرض الحسن المتاحة لك" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
+              <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
+            </div>
+            <p class="hint">الصرف عملية «صرفت مبلغًا» عادية: يعتمدها شخص آخر، ولا يُسمح برصيد سالب.</p>
+          }
+          <div class="form-actions">
+            @if (savedStatus() === 'Draft' && !payoutNumber()) {
+              <ams-button variant="primary" data-testid="wizard-payout-request" [disabled]="busy() || !payoutAccount()" (click)="requestPayout()">طلب الصرف الآن</ams-button>
+            }
+            <a class="btn-link" [routerLink]="['/finance/loans', id]" data-testid="wizard-open-loan">فتح صفحة القرض</a>
+            <ams-button variant="ghost" (click)="closed.emit()">إغلاق</ams-button>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  @if (!savedId()) {
+    <div class="form-actions">
+      @if (step() > 0) {
+        <ams-button variant="ghost" (click)="back()">السابق</ams-button>
+      }
+      @if (step() < 2) {
+        <ams-button variant="primary" data-testid="wizard-next" [disabled]="step() === 0 ? !step1Valid() : !step2Valid()" (click)="next()">التالي</ams-button>
+      } @else {
+        <ams-button variant="primary" data-testid="wizard-save" [disabled]="busy()" (click)="save()">حفظ</ams-button>
+      }
+    </div>
+  }
+</ams-drawer>

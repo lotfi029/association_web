@@ -34,8 +34,56 @@
     </div>
 
     <div class="doc-actions" data-testid="loan-actions">
+      @if (mayApprove()) {
+        <ams-button variant="primary" data-testid="loan-approve" [disabled]="busy()" (click)="approveConcurrent()">اعتماد القرض المتزامن</ams-button>
+      }
+      @if (mayPayout()) {
+        <ams-button variant="primary" data-testid="loan-payout" [disabled]="busy()" (click)="panel.set(panel() === 'payout' ? null : 'payout')">طلب صرف</ams-button>
+      }
+      @if (mayEdit()) {
+        <ams-button variant="secondary" data-testid="loan-edit" [disabled]="busy()" (click)="openEdit()">تعديل</ams-button>
+      }
+      @if (mayCancel()) {
+        <ams-button variant="danger" data-testid="loan-cancel" [disabled]="busy()" (click)="cancelOpen.set(true)">إلغاء</ams-button>
+      }
       <ams-button variant="secondary" data-testid="loan-print" (click)="print()">طباعة الكشف</ams-button>
     </div>
+    @if (d.loan.status === 'AwaitingApproval' && !mayApprove()) {
+      <p class="note" data-testid="loan-awaiting-note">بانتظار موافقة المدير على القرض المتزامن.</p>
+    }
+    @if (actionError(); as e) {
+      <p class="inline-error" role="alert" data-testid="loan-action-error">{{ e }}</p>
+    }
+    @if (panel() === 'payout') {
+      <section class="panel" data-testid="loan-payout-form" aria-label="طلب صرف">
+        <div class="formgrid">
+          <ams-field label="الحساب" kind="select" hint="حسابات صندوق القرض الحسن المتاحة لك" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
+          <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
+          <ams-field label="المرجع" [optional]="true" [(value)]="payoutReference" />
+        </div>
+        <div class="form-actions">
+          <ams-button variant="primary" data-testid="loan-payout-save" [disabled]="busy() || !payoutAccount()" (click)="requestPayout()">إنشاء مستند الصرف</ams-button>
+          <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
+        </div>
+      </section>
+    }
+    @if (panel() === 'edit') {
+      <section class="panel" data-testid="loan-edit-form" aria-label="تعديل القرض">
+        <div class="formgrid">
+          <ams-field label="اسم المشروع" kind="select" [options]="projectOptions()" [value]="editProject() ?? ''" (valueChange)="editProject.set($any($event))" />
+          <ams-field label="تاريخ التسجيل" kind="date" [(value)]="editRegistration" />
+          <ams-field label="تعديل تاريخ التنفيذ (اختياري)" kind="date" [optional]="true" [(value)]="editOverride" />
+          <ams-field label="اسم الضامن" [optional]="true" [(value)]="editGuarantor" />
+          <ams-field label="الرقم القومي للضامن" [optional]="true" [(value)]="editGuarantorNid" />
+          <ams-field label="تليفون الضامن" [optional]="true" [(value)]="editGuarantorPhone" />
+          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [(value)]="editNotes" />
+        </div>
+        <div class="form-actions">
+          <ams-button variant="primary" [disabled]="busy()" (click)="saveEdit()">حفظ</ams-button>
+          <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
+        </div>
+      </section>
+    }
 
     @switch (activeTabId()) {
       @case ('summary') {
@@ -236,3 +284,4 @@
     </ams-print-page>
   }
 </ams-drawer>
+<ams-reason-dialog [(open)]="cancelOpen" title="إلغاء القرض" description="يُلغى القرض ومستند الصرف المعلّق إن وُجد." confirmLabel="إلغاء القرض" (confirmed)="cancelLoan($event)" />

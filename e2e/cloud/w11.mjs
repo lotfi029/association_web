@@ -227,10 +227,12 @@ try {
     overCount += p.items.reduce((s, x) => s + x.totals.overdueCount, 0);
     if (page * 200 >= p.totalCount) break;
   }
+  // R2W9: a zero badge is not drawn (it reads `null`) — an API count of 0 expects no badge.
+  const shownCount = (n) => (n > 0 ? n : null);
   await visit(fms.page, '/finance/dashboard');
   await fms.page.waitForTimeout(1500);
   const fmBadges = { fAppr: await badge(fms.page, 'fappr'), fRev: await badge(fms.page, 'ftx'), fOver: await badge(fms.page, 'fspn') };
-  proof.check('W11 FinanceManager: nav badges fAppr / fRev / fOver match the API counts', fmBadges.fAppr === apprCount && fmBadges.fRev === revCount && fmBadges.fOver === overCount,
+  proof.check('W11 FinanceManager: nav badges fAppr / fRev / fOver match the API counts', fmBadges.fAppr === shownCount(apprCount) && fmBadges.fRev === shownCount(revCount) && fmBadges.fOver === shownCount(overCount),
     `badges ${JSON.stringify(fmBadges)} vs API ${JSON.stringify({ fAppr: apprCount, fRev: revCount, fOver: overCount })}`);
   await proof.step(fms, 'W11 FinanceManager badges');
   await visit(as.page, '/finance/dashboard');
@@ -238,7 +240,7 @@ try {
   const accBadges = { fAppr: await badge(as.page, 'fappr'), fRev: await badge(as.page, 'ftx'), fOver: await badge(as.page, 'fspn') };
   const accApprItem = await as.page.locator('[data-nav-id="fappr"]').count();
   proof.check('W11 Accountant: fRev and fOver shown, no «الاعتمادات» item (no Transactions.Approve) so no fAppr and no approvals call',
-    accApprItem === 0 && accBadges.fAppr === null && accBadges.fRev === revCount && accBadges.fOver === overCount && !as.net.some((c) => c.path.startsWith('/api/finance/approvals')),
+    accApprItem === 0 && accBadges.fAppr === null && accBadges.fRev === shownCount(revCount) && accBadges.fOver === shownCount(overCount) && !as.net.some((c) => c.path.startsWith('/api/finance/approvals')),
     JSON.stringify(accBadges));
   await proof.step(as, 'W11 Accountant badges');
   // the in-period document stayed pending so fAppr counted it; cancelled now (BR-007: cancel, never delete)

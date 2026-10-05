@@ -15,16 +15,18 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // D0: 'suite' — the API's KPROOF fixture writes the warehouse note «KPROOF suite» (stored data, not UI text).
 const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock', 'suite'];
 // One URL per role that its permissions don't reach (the guard sends it to /not-authorized).
+// R2W9: a list per role — the original URL plus the rev. 2 pages the role may not open (loans, assets, payroll).
 const FORBIDDEN = {
-  Admin: null,
-  HR: '/finance/settings',
-  InventoryManager: '/employees',
-  Storekeeper: '/inventory/settings',
-  KitchenManager: '/employees',
-  Cook: '/finance/dashboard',
-  Accountant: '/employees',
-  KitchenAccountant: '/inventory/receipts',
-  FinanceManager: '/employees',
+  Admin: [],
+  HR: ['/finance/settings', '/finance/loans', '/finance/assets', '/finance/payroll'],
+  InventoryManager: ['/employees', '/finance/loans', '/finance/payroll'],
+  Storekeeper: ['/inventory/settings', '/finance/assets'],
+  KitchenManager: ['/employees', '/finance/loans', '/finance/payroll'],
+  Cook: ['/finance/dashboard', '/finance/loans', '/finance/assets'],
+  Accountant: ['/employees'],
+  KitchenAccountant: ['/inventory/receipts'],
+  FinanceManager: ['/employees'],
+  LoansOfficer: ['/employees', '/finance/transactions', '/finance/assets', '/finance/payroll'],
 };
 
 const roles = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ROLES);
@@ -96,12 +98,14 @@ try {
         }
       }
     }
-    if (FORBIDDEN[role]) {
-      const landed = await visit(s.page, FORBIDDEN[role]);
-      row.forbidden = `${FORBIDDEN[role]} → ${landed}`;
-      proof.check(`${role}: ${FORBIDDEN[role]} is refused (→ /not-authorized)`, landed.startsWith('/not-authorized'), landed);
-      await proof.step(s, `forbidden ${FORBIDDEN[role]}`);
+    const refused = [];
+    for (const url of FORBIDDEN[role] ?? []) {
+      const landed = await visit(s.page, url);
+      refused.push(`${url} → ${landed}`);
+      proof.check(`${role}: ${url} is refused (→ /not-authorized)`, landed.startsWith('/not-authorized'), landed);
+      await proof.step(s, `forbidden ${url}`);
     }
+    row.forbidden = refused.length ? refused.join('; ') : null;
     row.failures = proof.failures.length - before;
     table.push(row);
     log(`${role}: landing ${row.landing}, ${row.pages} pages, ${row.drawers} drawers, 403 ${row.r403}, GUIDs ${row.guids}, failures ${row.failures}`);

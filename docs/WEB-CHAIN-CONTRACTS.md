@@ -11,12 +11,12 @@ API: `../association_api` @ finance-r2 @ e761607.
 |---|---|
 | API routes (method + path, `/api/**`) | 491 |
 | of which Finance (`/api/finance/**`) | 158 |
-| used by the web | 406 |
-| to build (a named session) | 81 |
-| not for the web | 4 |
+| used by the web | 486 |
+| to build (a named session) | 0 |
+| not for the web | 5 |
 | to review | 0 |
 
-To build, per session: R2W2 32, R2W3 5, R2W4 2, R2W5 5, R2W6 14, R2W7 14, R2W8 9.
+To build, per session: —.
 
 ## HR / Identity (68)
 
@@ -371,45 +371,45 @@ To build, per session: R2W2 32, R2W3 5, R2W4 2, R2W5 5, R2W6 14, R2W7 14, R2W8 9
 | PUT | `/api/finance/accounts/{id}` | FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | used |
 | POST | `/api/finance/accounts/{id}/status` | FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Accounts/AccountContracts.cs` | used |
 | GET | `/api/finance/approvals` | FinancePermissions.Transactions.Approve | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | used |
-| GET | `/api/finance/assets` | FinancePermissions.Assets.View | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| POST | `/api/finance/assets` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| DELETE | `/api/finance/assets/{id}` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| GET | `/api/finance/assets/{id}` | FinancePermissions.Assets.View | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| PUT | `/api/finance/assets/{id}` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| POST | `/api/finance/assets/{id}/dispose` | FinancePermissions.Assets.Dispose | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| GET | `/api/finance/assets/{id}/history` | FinancePermissions.Assets.View | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| POST | `/api/finance/assets/{id}/restore` | FinancePermissions.Assets.Dispose | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| GET | `/api/finance/assets/categories` | FinancePermissions.Assets.View | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| POST | `/api/finance/assets/categories` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| PUT | `/api/finance/assets/categories/{id}` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| POST | `/api/finance/assets/categories/{id}/status` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| POST | `/api/finance/assets/depreciation` | FinancePermissions.Assets.Depreciate | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
-| DELETE | `/api/finance/assets/depreciation/{year}/{month}` | FinancePermissions.Assets.Depreciate | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | to build (R2W7) |
+| GET | `/api/finance/assets` | FinancePermissions.Assets.View | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| POST | `/api/finance/assets` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| DELETE | `/api/finance/assets/{id}` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| GET | `/api/finance/assets/{id}` | FinancePermissions.Assets.View | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| PUT | `/api/finance/assets/{id}` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| POST | `/api/finance/assets/{id}/dispose` | FinancePermissions.Assets.Dispose | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| GET | `/api/finance/assets/{id}/history` | FinancePermissions.Assets.View | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| POST | `/api/finance/assets/{id}/restore` | FinancePermissions.Assets.Dispose | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| GET | `/api/finance/assets/categories` | FinancePermissions.Assets.View | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| POST | `/api/finance/assets/categories` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| PUT | `/api/finance/assets/categories/{id}` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| POST | `/api/finance/assets/categories/{id}/status` | FinancePermissions.Assets.Manage | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| POST | `/api/finance/assets/depreciation` | FinancePermissions.Assets.Depreciate | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
+| DELETE | `/api/finance/assets/depreciation/{year}/{month}` | FinancePermissions.Assets.Depreciate | `src/Modules/Finance/Finance.Contracts/Assets/AssetContracts.cs` | used |
 | GET | `/api/finance/beneficiaries/{beneficiaryId}/sponsorships` | FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Sponsorships/SponsorshipContracts.cs` | used |
-| GET | `/api/finance/borrowers` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/borrowers` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/borrowers/{id}` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W2) |
-| PUT | `/api/finance/borrowers/{id}` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/borrowers/{id}/status` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
+| GET | `/api/finance/borrowers` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/borrowers` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/borrowers/{id}` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| PUT | `/api/finance/borrowers/{id}` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/borrowers/{id}/status` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
 | GET | `/api/finance/categories` | FinancePermissions.Categories.View | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | used |
 | POST | `/api/finance/categories` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | used |
 | PUT | `/api/finance/categories/{id}` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | used |
 | POST | `/api/finance/categories/{id}/status` | FinancePermissions.Categories.Manage | `src/Modules/Finance/Finance.Contracts/Categories/CategoryContracts.cs` | used |
 | GET | `/api/finance/dashboard` | FinancePermissions.Dashboard.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | used |
-| GET | `/api/finance/entries` | FinancePermissions.Entries.View | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| POST | `/api/finance/entries` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| GET | `/api/finance/entries/{id}` | FinancePermissions.Entries.View | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| PUT | `/api/finance/entries/{id}` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| POST | `/api/finance/entries/{id}/approve` | FinancePermissions.Entries.Approve | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| DELETE | `/api/finance/entries/{id}/attachment` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| GET | `/api/finance/entries/{id}/attachment` | FinancePermissions.Entries.View | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| PUT | `/api/finance/entries/{id}/attachment` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| POST | `/api/finance/entries/{id}/cancel` | any of [.. write, FinancePermissions.Entries.Approve] | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| POST | `/api/finance/entries/{id}/reject` | FinancePermissions.Entries.Approve | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| POST | `/api/finance/entries/{id}/reverse` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| POST | `/api/finance/entries/{id}/submit` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| GET | `/api/finance/entries/open` | FinancePermissions.Entries.View | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
-| POST | `/api/finance/entries/preview` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W6) |
+| GET | `/api/finance/entries` | FinancePermissions.Entries.View | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| POST | `/api/finance/entries` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| GET | `/api/finance/entries/{id}` | FinancePermissions.Entries.View | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| PUT | `/api/finance/entries/{id}` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| POST | `/api/finance/entries/{id}/approve` | FinancePermissions.Entries.Approve | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| DELETE | `/api/finance/entries/{id}/attachment` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| GET | `/api/finance/entries/{id}/attachment` | FinancePermissions.Entries.View | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| PUT | `/api/finance/entries/{id}/attachment` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| POST | `/api/finance/entries/{id}/cancel` | any of [.. write, FinancePermissions.Entries.Approve] | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| POST | `/api/finance/entries/{id}/reject` | FinancePermissions.Entries.Approve | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| POST | `/api/finance/entries/{id}/reverse` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| POST | `/api/finance/entries/{id}/submit` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| GET | `/api/finance/entries/open` | FinancePermissions.Entries.View | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| POST | `/api/finance/entries/preview` | any of write | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
 | POST | `/api/finance/expenses` | FinancePermissions.Transactions.Create | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | used |
 | GET | `/api/finance/funds` | FinancePermissions.Funds.View | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
 | POST | `/api/finance/funds` | FinancePermissions.Funds.Manage | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
@@ -419,59 +419,59 @@ To build, per session: R2W2 32, R2W3 5, R2W4 2, R2W5 5, R2W6 14, R2W7 14, R2W8 9
 | PUT | `/api/finance/funds/{id}/access` | FinancePermissions.Funds.AssignAccess | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
 | POST | `/api/finance/funds/{id}/status` | FinancePermissions.Funds.Manage | `src/Modules/Finance/Finance.Contracts/Funds/FundContracts.cs` | used |
 | POST | `/api/finance/incomes` | FinancePermissions.Transactions.Create | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | used |
-| GET | `/api/finance/loans` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | to build (R2W3) |
-| GET | `/api/finance/loans/{id}` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W2) |
-| PUT | `/api/finance/loans/{id}` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | to build (R2W3) |
-| POST | `/api/finance/loans/{id}/approve` | FinancePermissions.Loans.Approve | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | to build (R2W3) |
-| POST | `/api/finance/loans/{id}/cancel` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | to build (R2W3) |
-| POST | `/api/finance/loans/{id}/collections` | FinancePermissions.Loans.Collect | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W4) |
-| GET | `/api/finance/loans/{id}/collections/preview` | FinancePermissions.Loans.Collect | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W4) |
-| GET | `/api/finance/loans/{id}/contacts` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W5) |
-| POST | `/api/finance/loans/{id}/contacts` | FinancePermissions.Loans.Collect | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W5) |
-| POST | `/api/finance/loans/{id}/payout` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | to build (R2W3) |
-| GET | `/api/finance/loans/{id}/statement` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/{id}/write-off` | FinancePermissions.Loans.WriteOff | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | to build (R2W5) |
-| GET | `/api/finance/loans/centers` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/centers` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| PUT | `/api/finance/loans/centers/{id}` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/centers/{id}/status` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/collections/{transactionId}/review` | FinancePermissions.Loans.Approve | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W5) |
-| GET | `/api/finance/loans/dashboard` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W5) |
-| GET | `/api/finance/loans/fund-summary` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | to build (R2W8) |
-| GET | `/api/finance/loans/lookups/accounts` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/lookups/centers` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/lookups/products` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/lookups/projects` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/lookups/villages` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/products` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/products` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/products/{id}` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| PUT | `/api/finance/loans/products/{id}` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/products/{id}/status` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/projects` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/projects` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| PUT | `/api/finance/loans/projects/{id}` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/projects/{id}/status` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/settings` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| PUT | `/api/finance/loans/settings` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| GET | `/api/finance/loans/villages` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/villages` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| PUT | `/api/finance/loans/villages/{id}` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
-| POST | `/api/finance/loans/villages/{id}/status` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | to build (R2W2) |
+| GET | `/api/finance/loans` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| POST | `/api/finance/loans` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | used |
+| GET | `/api/finance/loans/{id}` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| PUT | `/api/finance/loans/{id}` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | used |
+| POST | `/api/finance/loans/{id}/approve` | FinancePermissions.Loans.Approve | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | used |
+| POST | `/api/finance/loans/{id}/cancel` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | used |
+| POST | `/api/finance/loans/{id}/collections` | FinancePermissions.Loans.Collect | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| GET | `/api/finance/loans/{id}/collections/preview` | FinancePermissions.Loans.Collect | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| GET | `/api/finance/loans/{id}/contacts` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| POST | `/api/finance/loans/{id}/contacts` | FinancePermissions.Loans.Collect | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| POST | `/api/finance/loans/{id}/payout` | FinancePermissions.Loans.Manage | `src/Modules/Finance/Finance.Contracts/Loans/LoanContracts.cs` | used |
+| GET | `/api/finance/loans/{id}/statement` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | not for the web: R2W2: the loan page and its print read `GET /loans/{id}` (the same schedule, payments and figures) |
+| POST | `/api/finance/loans/{id}/write-off` | FinancePermissions.Loans.WriteOff | `src/Modules/Finance/Finance.Contracts/Entries/EntryContracts.cs` | used |
+| GET | `/api/finance/loans/centers` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/centers` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| PUT | `/api/finance/loans/centers/{id}` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/centers/{id}/status` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/collections/{transactionId}/review` | FinancePermissions.Loans.Approve | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| GET | `/api/finance/loans/dashboard` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| GET | `/api/finance/loans/fund-summary` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanReadContracts.cs` | used |
+| GET | `/api/finance/loans/lookups/accounts` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/lookups/centers` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/lookups/products` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/lookups/projects` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/lookups/villages` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/products` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/products` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/products/{id}` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| PUT | `/api/finance/loans/products/{id}` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/products/{id}/status` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/projects` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/projects` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| PUT | `/api/finance/loans/projects/{id}` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/projects/{id}/status` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/settings` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| PUT | `/api/finance/loans/settings` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| GET | `/api/finance/loans/villages` | FinancePermissions.Loans.View | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/villages` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| PUT | `/api/finance/loans/villages/{id}` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
+| POST | `/api/finance/loans/villages/{id}/status` | FinancePermissions.Loans.Setup | `src/Modules/Finance/Finance.Contracts/Loans/LoanSetupContracts.cs` | used |
 | GET | `/api/finance/lookups/accounts` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
 | GET | `/api/finance/lookups/beneficiaries` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
 | GET | `/api/finance/lookups/categories` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
 | GET | `/api/finance/lookups/employees` | any of FinancePermissions.Funds.AssignAccess, FinancePermissions.Accounts.Manage | `src/Modules/Finance/Finance.Contracts/Lookups/EmployeeLookupContracts.cs` | used |
 | GET | `/api/finance/lookups/kitchens` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
 | GET | `/api/finance/lookups/seasons` | any of FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View | `src/Modules/Finance/Finance.Contracts/Lookups/FinanceLookupContracts.cs` | used |
-| GET | `/api/finance/payroll` | FinancePermissions.Payroll.View | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | to build (R2W8) |
-| POST | `/api/finance/payroll` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | to build (R2W8) |
-| GET | `/api/finance/payroll/{id}` | FinancePermissions.Payroll.View | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | to build (R2W8) |
-| PUT | `/api/finance/payroll/{id}/lines` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | to build (R2W8) |
-| POST | `/api/finance/payroll/{id}/no-payroll` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | to build (R2W8) |
-| POST | `/api/finance/payroll/{id}/post` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | to build (R2W8) |
-| POST | `/api/finance/payroll/{id}/reverse` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | to build (R2W8) |
+| GET | `/api/finance/payroll` | FinancePermissions.Payroll.View | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | used |
+| POST | `/api/finance/payroll` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | used |
+| GET | `/api/finance/payroll/{id}` | FinancePermissions.Payroll.View | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | used |
+| PUT | `/api/finance/payroll/{id}/lines` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | used |
+| POST | `/api/finance/payroll/{id}/no-payroll` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | used |
+| POST | `/api/finance/payroll/{id}/post` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | used |
+| POST | `/api/finance/payroll/{id}/reverse` | FinancePermissions.Payroll.Post | `src/Modules/Finance/Finance.Contracts/Payroll/PayrollContracts.cs` | used |
 | GET | `/api/finance/reconciliations` | FinancePermissions.Reconciliation.View | `src/Modules/Finance/Finance.Contracts/Reconciliations/ReconciliationContracts.cs` | used |
 | POST | `/api/finance/reconciliations` | FinancePermissions.Reconciliation.Prepare | `src/Modules/Finance/Finance.Contracts/Reconciliations/ReconciliationContracts.cs` | used |
 | GET | `/api/finance/reconciliations/{id}` | FinancePermissions.Reconciliation.View | `src/Modules/Finance/Finance.Contracts/Reconciliations/ReconciliationContracts.cs` | used |
@@ -491,7 +491,7 @@ To build, per session: R2W2 32, R2W3 5, R2W4 2, R2W5 5, R2W6 14, R2W7 14, R2W8 9
 | GET | `/api/finance/reports/income-expense` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | used |
 | GET | `/api/finance/reports/kitchen` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | used |
 | GET | `/api/finance/reports/overdue-aging` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | used |
-| GET | `/api/finance/reports/position` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/PositionContracts.cs` | to build (R2W8) |
+| GET | `/api/finance/reports/position` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/PositionContracts.cs` | used |
 | GET | `/api/finance/reports/register` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | used |
 | GET | `/api/finance/reports/sponsorships` | FinancePermissions.Reports.View | `src/Modules/Finance/Finance.Contracts/Reports/ReportContracts.cs` | used |
 | GET | `/api/finance/settings` | BorrowedSettingsPermissions.View | `src/Modules/Finance/Finance.Contracts/Settings/FinanceSettingContracts.cs` | used |
@@ -523,4 +523,20 @@ To build, per session: R2W2 32, R2W3 5, R2W4 2, R2W5 5, R2W6 14, R2W7 14, R2W8 9
 | POST | `/api/finance/transactions/{id}/reverse` | FinancePermissions.Transactions.Reverse | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | used |
 | POST | `/api/finance/transactions/{id}/submit` | FinancePermissions.Transactions.Submit | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | used |
 | POST | `/api/finance/transfers` | FinancePermissions.Transactions.Create | `src/Modules/Finance/Finance.Contracts/Transactions/TransactionContracts.cs` | used |
+
+## Temporary fallback reads (Finance rev. 2 — until the API serves the read)
+
+Each row is **temporary** (N8): the web uses the existing read only because the target API lacks the one named; remove the fallback when `r2-baseline.ts` flips.
+
+| Item | Missing read | Fallback read used | Effect |
+|---|---|---|---|
+| A-1 | links on transaction rows | GET /api/finance/categories?includeInactive=true | the row badge «قرض / تسوية / رواتب / شراء أصل» from the category kind (`CategoryKindStore`), no link back — **temporary** |
+| A-2 | GET /loans/pending (+ /count) | GET /api/finance/loans?lifecycle=AwaitingApproval · GET /api/finance/entries?template=Forgive&status=Pending | «تنتظر اعتمادك»: concurrent loans + write-offs; `lnAppr` = the sum of their `X-Total-Count`; payouts and collections stay in «الاعتمادات» — **temporary** |
+| A-2 | (collection review) | GET /api/finance/transactions?needsReview=true&type=Income | «تمت المراجعة»: the needs-review incomes whose category kind is LoanRepayment — **temporary** |
+| A-3 | GET /loans/collections | — | no «التحصيلات» tab — **temporary** |
+| A-4 | GET /assets/purchase-candidates | GET /api/finance/transactions/{id} | «من مشتريات معتمدة» only through «سجّل الأصل» on the expense — **temporary** |
+| A-5 | GET /payroll/{id}/accounts | GET /api/finance/lookups/accounts?fundId= | payroll step 2: the balance without pending outflows («الرصيد لا يشمل المصروفات المعلقة») — **temporary** |
+| A-6 | employee lookup for the Accountant | — | «نقل عهدة» only with Funds.AssignAccess \| Accounts.Manage; the Accountant sees the custodian read-only — **temporary** |
+| I-1 | POST /loans/opening | — | no «قرض قائم» action — **temporary** |
+| I-5 | CoverageLineItem.PaidBefore | — | the server sentence as sent — **temporary** |
 

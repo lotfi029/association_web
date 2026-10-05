@@ -46,6 +46,9 @@
       @if (mayEdit()) {
         <ams-button variant="secondary" data-testid="loan-edit" [disabled]="busy()" (click)="openEdit()">تعديل</ams-button>
       }
+      @if (mayWriteOff()) {
+        <ams-button variant="secondary" data-testid="loan-writeoff" [disabled]="busy()" (click)="panel.set(panel() === 'writeoff' ? null : 'writeoff')">طلب إعفاء</ams-button>
+      }
       @if (mayCancel()) {
         <ams-button variant="danger" data-testid="loan-cancel" [disabled]="busy()" (click)="cancelOpen.set(true)">إلغاء</ams-button>
       }
@@ -66,6 +69,22 @@
         </div>
         <div class="form-actions">
           <ams-button variant="primary" data-testid="loan-payout-save" [disabled]="busy() || !payoutAccount()" (click)="requestPayout()">إنشاء مستند الصرف</ams-button>
+          <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
+        </div>
+      </section>
+    }
+    @if (panel() === 'writeoff') {
+      <section class="panel" data-testid="loan-writeoff-form" aria-label="طلب إعفاء">
+        <p class="hint">يُعفى المستفيد من المتبقي ({{ money(d.loan.figures.remaining) }}) — يعتمده دائمًا شخص غيرك، ويُرفض إن تغيّر الرصيد قبل الاعتماد.</p>
+        <div class="formgrid">
+          <ams-field label="السبب" kind="textarea" hint="إجباري — يظهر في التقارير" [(value)]="writeOffReason" />
+          <div class="ams-fgroup">
+            <label for="writeoff-file">المستند (اختياري)</label>
+            <input id="writeoff-file" type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="onWriteOffFile($event)" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <ams-button variant="primary" data-testid="loan-writeoff-save" [disabled]="busy() || !writeOffReason().trim()" (click)="requestWriteOff()">إرسال طلب الإعفاء</ams-button>
           <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
         </div>
       </section>
@@ -216,6 +235,24 @@
         </div>
       }
       @case ('contacts') {
+        @if (mayContact()) {
+          @if (panel() === 'contact') {
+            <section class="panel" data-testid="loan-contact-form" aria-label="إضافة تواصل">
+              <div class="formgrid">
+                <ams-field label="سبب التواصل" kind="select" [options]="reasonOptions" [value]="contactReason() ?? ''" (valueChange)="contactReason.set($any($event))" />
+                <ams-field label="النتيجة" kind="select" [options]="outcomeOptions" [value]="contactOutcome() ?? ''" (valueChange)="contactOutcome.set($any($event))" />
+                <ams-field label="متابعة في" kind="date" [optional]="true" [(value)]="contactFollowUp" />
+                <ams-field label="ملاحظة" [optional]="true" [(value)]="contactNote" />
+              </div>
+              <div class="form-actions">
+                <ams-button variant="primary" data-testid="loan-contact-save" [disabled]="busy() || !contactReason() || !contactOutcome()" (click)="addContact()">حفظ</ams-button>
+                <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
+              </div>
+            </section>
+          } @else {
+            <ams-button variant="secondary" size="sm" data-testid="loan-contact-add" (click)="panel.set('contact')">إضافة</ams-button>
+          }
+        }
         <ul class="contact-log" data-testid="loan-contacts">
           @for (c of d.contacts; track c.id) {
             <li>

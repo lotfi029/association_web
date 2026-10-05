@@ -105,9 +105,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
   // Finance rev. 2 (R2W0 placeholders; each step swaps in its screen)
   floan: {
-    dashboard: () => r2Placeholder(),
+    dashboard: () => import('@features/finance/loans/dashboard/loan-dashboard').then((m) => m.LoanDashboardPage),
     loans: () => import('@features/finance/loans/list/loans-list').then((m) => m.LoansListPage),
-    pending: () => r2Placeholder(),
+    pending: () => import('@features/finance/loans/pending/loans-pending').then((m) => m.LoansPendingPage),
     setup: () => import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
   },
   fasset: {

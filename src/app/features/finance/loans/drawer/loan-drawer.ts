@@ -11,7 +11,7 @@ import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanDetail } from '@data/finance/models/loan.model';
 import type { BorrowerDetail, LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
-import { enumLabel } from '@util/enum-labels';
+import { enumLabel, enumOptions } from '@util/enum-labels';
 import { telHref, waHref } from '@util/phone';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -110,7 +110,7 @@ export class LoanDrawer {
   protected readonly canApprove = computed(() => this.permissions.has(FinancePermissions.Loans.Approve));
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
-  protected readonly panel = signal<'payout' | 'edit' | null>(null);
+  protected readonly panel = signal<'payout' | 'edit' | 'writeoff' | 'contact' | null>(null);
   protected readonly cancelOpen = signal(false);
 
   private has(...statuses: readonly string[]): LoanDetail | null {
@@ -121,6 +121,44 @@ export class LoanDrawer {
   protected readonly mayCancel = computed(() => this.canManage() && !!this.has('Draft', 'AwaitingApproval', 'PayoutPending'));
   protected readonly mayApprove = computed(() => this.canApprove() && !!this.has('AwaitingApproval'));
   protected readonly mayEdit = computed(() => this.canManage() && !!this.has('Draft', 'AwaitingApproval'));
+  // R2W5: write-off (Active, Loans.WriteOff — always another approver, A3) and the contact log (Loans.Collect)
+  protected readonly mayWriteOff = computed(() => this.permissions.has(FinancePermissions.Loans.WriteOff) && !!this.has('Active'));
+  protected readonly mayContact = computed(() => this.permissions.has(FinancePermissions.Loans.Collect) && !!this.loaded());
+  protected readonly writeOffReason = signal('');
+  protected readonly writeOffFile = signal<File | null>(null);
+  protected onWriteOffFile(event: Event): void {
+    this.writeOffFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
+  }
+  protected async requestWriteOff(): Promise<void> {
+    const d = this.has('Active');
+    if (!d || !this.mayWriteOff() || !this.writeOffReason().trim()) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.requestWriteOff(d.loan.id, this.writeOffReason().trim(), this.writeOffFile()));
+      this.toast.show('أُرسل طلب الإعفاء — يعتمده شخص آخر', 'success');
+      this.panel.set(null);
+      this.writeOffReason.set('');
+      this.writeOffFile.set(null);
+    });
+  }
+  protected readonly reasonOptions = enumOptions('contactReason');
+  protected readonly outcomeOptions = enumOptions('contactOutcome');
+  protected readonly contactReason = signal<string | null>(null);
+  protected readonly contactOutcome = signal<string | null>(null);
+  protected readonly contactFollowUp = signal('');
+  protected readonly contactNote = signal('');
+  protected async addContact(): Promise<void> {
+    const d = this.loaded();
+    if (!d || !this.mayContact() || !this.contactReason() || !this.contactOutcome()) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.addContact(d.loan.id, { reason: this.contactReason()!, outcome: this.contactOutcome()!, followUpOn: this.contactFollowUp() || null, note: this.contactNote().trim() || null }));
+      this.toast.show('سُجّل التواصل', 'success');
+      this.panel.set(null);
+      this.contactReason.set(null);
+      this.contactOutcome.set(null);
+      this.contactFollowUp.set('');
+      this.contactNote.set('');
+    });
+  }
   protected readonly mayCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect) && !!this.has('Active'));
   /** R2W4: the one collection dialog (G4-B). */
   protected readonly collect = signal<CollectRequest | null>(null);

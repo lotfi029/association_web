@@ -4,7 +4,7 @@
  * create); `appliesTo` is `AnyFund`, `General` or `Kitchen`. The list takes `direction`, `appliesTo`, `includeInactive`.
  */
 export type CategoryDirection = 'Income' | 'Expense';
-export type CategoryAppliesTo = 'AnyFund' | 'General' | 'Kitchen';
+export type CategoryAppliesTo = 'AnyFund' | 'General' | 'Kitchen' | 'Loan';
 
 /** `CategorySummary`. */
 export interface FinanceCategorySummary {
@@ -17,6 +17,8 @@ export interface FinanceCategorySummary {
   readonly parentId: string | null;
   readonly isSystem: boolean;
   readonly isActive: boolean;
+  /** Rev. 2 (`CategorySummary.Kind`): Normal, LoanPayout, LoanRepayment, AssetPurchase, Payroll or Settlement. */
+  readonly kind: string;
 }
 
 /** `CreateCategoryCommand` (`POST /categories`). The screen never shows an English name — it sends `nameEn: null`. */

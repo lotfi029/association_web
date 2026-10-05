@@ -425,7 +425,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           { id: 'loan', label: 'قرض جديد', detail: 'تسجيل مستفيد وقرض', tab: 'loans', permission: 'Finance.Loans.Manage' },
         ],
         tabs: [
-          tab('dashboard', 'اللوحة', ['Finance.Loans.View'], null),
+          tab('dashboard', 'اللوحة', ['Finance.Loans.View'], null, { badgeKeys: ['lnLate'] }),
           tab('loans', 'المستفيدون والقروض', ['Finance.Loans.View'], null),
           // G9-B: three approve permissions; the reads need Loans.View as well.
           tab('pending', 'تنتظر اعتمادك', ['Finance.Loans.Approve', 'Finance.Transactions.Approve', 'Finance.Entries.Approve'], null, {

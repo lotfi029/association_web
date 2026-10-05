@@ -5695,3 +5695,46 @@ no `paidBefore`, as the baseline says).
 - 99,999 → «حفظ» disabled, «… المتبقي على المستفيد 8,700.00 ج.م. فقط» (API `Loan.Overpaid`); a future date → disabled;
 - the page action: the picker finds the borrower by phone (the village beside the name) and loads its loan;
 - axe 0 serious on the dialog; 390 / 768 / 1440 without horizontal scroll.
+
+## R2W5 — Dashboard (G2-B), «تنتظر اعتمادك» (G9-B, A-2 fallback), badges, Home, write-off (2026-10-05)
+
+**Built**
+- `loans/dashboard/loan-dashboard.ts` — tab `floan.dashboard` (prototype `lndash`): center → village filter on every
+  block, kept in the URL (`center`, `village`); 6 overall + 6 month KPIs (`ams-stat-card`); «المطلوب منهم هذا الشهر»
+  (client pages of 20) with the loan link, national ID (ltr), `tel:` / `wa.me` (C8; «لا يوجد رقم» + edit link),
+  «تحصيل» (the collect dialog) and «نتيجة التواصل» (an outcome → `POST /loans/{id}/contacts`, reason Overdue when the
+  row is late else DueThisMonth → «آخر تواصل: …»); analytics in a nested `ams-tabs` (center / village / project tables,
+  the last 12 months as CSS bars, statuses with bars, top late, «صندوق القرض»).
+- `loans/dashboard/loan-fund-summary.ts` — the fund summary (`GET /loans/fund-summary`, the cash identity, outstanding,
+  grants, write-offs, donors); reused by the R2W8 report.
+- `loans/pending/loans-pending.ts` — tab `floan.pending` from existing reads (A-2 absent), each section with the
+  permissions of its reads and actions: concurrent loans (`GET /loans?lifecycle=AwaitingApproval` → approve; the
+  borrower's live loans on demand; `Loan.SelfApproval` → «أنشأته أنت — يعتمده شخص آخر»), collections needing review (the
+  register's `needsReview` incomes whose category kind is LoanRepayment → «تمت المراجعة» `POST /loans/collections/{id}/
+  review`), write-offs (`GET /entries?template=Forgive&status=Pending` → approve / reject {reason}; own → «أنشأته أنت»,
+  A3), and a link to «الاعتمادات» for payouts and collections. After an action: reload + invalidate `lnAppr`/`fAppr`/`fRev`.
+- The loan page: «طلب إعفاء» (Active, Loans.WriteOff → reason + optional file, multipart) and «إضافة» in «التواصل»
+  (Loans.Collect → reason, outcome, follow-up, note).
+- `data/finance/category-kind.store.ts` (A-1 fallback): register and approvals rows show «قرض» / «تسوية» / «رواتب» /
+  «شراء أصل» by the category `kind` (Categories.View); `category.model.ts` gains `kind` and AppliesTo `Loan`.
+- Badges: `lnLate` (Loans.View → `/loans/dashboard` month.lateBorrowers, the 30 s badge TTL — N7) on the dashboard tab;
+  Home rows «تحتاج اعتمادك — القرض الحسن» (`lnAppr`) and «مستفيدون متأخرون في القرض الحسن» (`lnLate`).
+
+**Decisions taken**
+- «تمت المراجعة» is offered in the fallback too: the review endpoint exists and the register's `needsReview` + the
+  category kind identify the loan collections — no A-2 read needed. Approving payouts and collections stays in the general
+  queue (the link) until A-2.
+- A concurrent loan's own-ness can't be read (no `createdBy` on `LoanListItem`), so «أنشأته أنت» shows after the
+  server's `Loan.SelfApproval`; write-offs (`EntryItem.createdBy`) show it up front with no button.
+
+**Proof** `e2e/cloud/r2w5.mjs`: **48 steps, 0 failures** (FinanceManager, LoansOfficer, Admin, HR):
+- dashboard KPIs = the API; the fin11 center → the API's figures, and the plan's literal 4 borrowers / 16,200 hold; the
+  center in the URL; the villages follow the center; `tel:01000000008` / `https://wa.me/201000000008`; all 7 analytics
+  tabs; axe 0 serious; 390 / 768 / 1440;
+- LoansOfficer on its own late KPROOF loan: «نتيجة التواصل» → «آخر تواصل: وعد بالسداد» (Overdue / Promised on the API)
+  and in the loan's «التواصل»; the worklist «تحصيل» → 1,200 needing review;
+- FinanceManager: «تمت المراجعة» clears it; RequireDifferentApprover on (set + restored) → its own concurrent loan reads
+  «أنشأته أنت»; restored → approved, the `lnAppr` badge 1 → 0; the approvals link;
+- N4 on the R2W3 loan: the LoansOfficer has no «طلب إعفاء»; FinanceManager requests; its own request reads «أنشأته
+  أنت»; Admin approves → «معفى»; the E5 entry reversed (FinanceManager makes, Admin approves) → Active again;
+- Home: the late-borrowers row; N7: HR (no Loans.View) makes no `/loans/dashboard` call.

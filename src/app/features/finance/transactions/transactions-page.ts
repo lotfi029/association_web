@@ -12,6 +12,7 @@ import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.mod
 import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
+import { CategoryKindStore } from '@data/finance/category-kind.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
@@ -56,6 +57,8 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
 export class TransactionsPage {
+  /** R2W5 (A-1 fallback): «قرض» / «تسوية» / «رواتب» / «شراء أصل» by the row's category kind. */
+  protected readonly categoryKinds = inject(CategoryKindStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly financeNames = inject(FinanceNamesStore);
   protected readonly fundScope = inject(FundScopeStore);
@@ -87,6 +90,7 @@ export class TransactionsPage {
   protected readonly pageSize = signal(50);
 
   constructor() {
+    this.categoryKinds.ensureLoaded();
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
     const kind = inject(ActivatedRoute).snapshot.queryParamMap.get('kind');
     openOnNewParam(

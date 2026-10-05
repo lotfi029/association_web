@@ -86,6 +86,13 @@ export function financeBadgeSources(): readonly NavBadgeSource[] {
       load: () => overdueFrom(1, 0),
     },
     {
+      // N7: Home's late-borrowers row — `/loans/dashboard` only with Loans.View (the service never calls a source
+      // the user lacks), refreshed at most once per 30 s like every badge.
+      key: 'lnLate',
+      permission: FinancePermissions.Loans.View,
+      load: () => http.get<{ readonly month: { readonly lateBorrowers: number } }>('/api/finance/loans/dashboard').pipe(map((d) => d.month.lateBorrowers)),
+    },
+    {
       key: 'lnAppr',
       permission: [FinancePermissions.Loans.Approve, FinancePermissions.Entries.Approve],
       load: loansPending,

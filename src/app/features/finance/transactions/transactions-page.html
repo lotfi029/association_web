@@ -67,6 +67,9 @@
             @if (row.isSystemGenerated) {
               <ams-pill variant="info">آلي</ams-pill>
             }
+            @if (categoryKinds.badgeOf(row.categoryId); as kind) {
+              <ams-pill variant="accent" data-testid="kind-badge">{{ kind }}</ams-pill>
+            }
             @if (row.needsReview) {
               <ams-pill variant="warning">مراجعة</ams-pill>
             }

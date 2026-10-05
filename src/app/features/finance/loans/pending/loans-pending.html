@@ -1,0 +1,101 @@
+<div class="pagehead">
+  <div>
+    <h1>تنتظر اعتمادك</h1>
+    <p>المدير يرى سياق القرض قبل الاعتماد: القروض المتزامنة، التحصيلات بمبلغ مختلف، وطلبات الإعفاء.</p>
+  </div>
+</div>
+
+@if (showApprovalsLink()) {
+  <p class="note" data-testid="approvals-link">
+    صرف القروض وتحصيلاتها مستندات عادية —
+    <a routerLink="/finance/transactions" [queryParams]="{ tab: 'approvals' }">اعتمدها من «الاعتمادات» العامة</a>.
+  </p>
+}
+
+@if (showConcurrent()) {
+  <ams-card [flush]="true" heading="قروض متزامنة" subheading="للمستفيد قرض آخر قائم — يلزم موافقة المدير قبل الصرف.">
+    @if (concurrentRows().length === 0) {
+      <ams-empty message="لا قروض متزامنة بانتظار الموافقة." />
+    } @else {
+      <ul class="pending-list" data-testid="pending-concurrent">
+        @for (r of concurrentRows(); track r.id) {
+          <li [attr.data-loan]="r.number">
+            <div class="pending-list__main">
+              <a [routerLink]="['/finance/loans', r.id]"><b>{{ r.borrowerName }}</b></a>
+              <span class="muted"> · {{ r.productNameAr }} · {{ money(r.amount) }} · <span dir="ltr">{{ r.number }}</span></span>
+              <ams-pill variant="warning">يحتاج موافقة</ams-pill>
+              @if (others()[r.borrowerId]; as o) {
+                <div class="muted">قروض قائمة: @for (x of o; track x.id) {<a class="chip-link" [routerLink]="['/finance/loans', x.id]" dir="ltr">{{ x.number }}</a> } @if (o.length === 0) { لا شيء }</div>
+              } @else {
+                <ams-button size="sm" variant="ghost" (click)="loadOthers(r)">قروضه القائمة</ams-button>
+              }
+              @if (rowError()[r.id]; as e) {
+                <p class="inline-error" role="alert">{{ e }}</p>
+              }
+            </div>
+            <ams-button variant="primary" size="sm" data-testid="approve-concurrent" [disabled]="busyId() !== null" (click)="approveLoan(r)">اعتماد</ams-button>
+          </li>
+        }
+      </ul>
+    }
+  </ams-card>
+}
+
+@if (showReview()) {
+  <ams-card [flush]="true" heading="تحصيلات تحتاج مراجعة" subheading="مبلغ يختلف عن القسط — راجعه ثم اضغط «تمت المراجعة».">
+    @if (reviewRows().length === 0) {
+      <ams-empty message="لا تحصيلات تحتاج مراجعة." />
+    } @else {
+      <ul class="pending-list" data-testid="pending-review">
+        @for (t of reviewRows(); track t.id) {
+          <li [attr.data-number]="t.number">
+            <div class="pending-list__main">
+              <span dir="ltr">{{ t.number }}</span>
+              <span class="muted"> · {{ formatDateOnly(t.date) }} · {{ money(t.amount) }}</span>
+              <ams-pill variant="warning">⚠ مبلغ مختلف</ams-pill>
+              @if (rowError()[t.id]; as e) {
+                <p class="inline-error" role="alert">{{ e }}</p>
+              }
+            </div>
+            <ams-button variant="secondary" size="sm" data-testid="mark-reviewed" [disabled]="busyId() !== null" (click)="markReviewed(t)">تمت المراجعة</ams-button>
+          </li>
+        }
+      </ul>
+    }
+  </ams-card>
+}
+
+@if (showWriteOffs()) {
+  <ams-card [flush]="true" heading="إعفاءات" subheading="إعفاء من باقي قرض أو مستحق — يعتمده دائمًا شخص غير من طلبه.">
+    @if (writeOffRows().length === 0) {
+      <ams-empty message="لا طلبات إعفاء." />
+    } @else {
+      <ul class="pending-list" data-testid="pending-writeoffs">
+        @for (e of writeOffRows(); track e.id) {
+          <li [attr.data-number]="e.number">
+            <div class="pending-list__main">
+              <b dir="ltr">{{ e.number }}</b>
+              <span class="muted"> · {{ e.partyName ?? e.description }} · {{ money(e.amount) }} · {{ formatDateOnly(e.date) }}</span>
+              @if (e.reason) {
+                <div class="muted">السبب: {{ e.reason }}</div>
+              }
+              @if (rowError()[e.id]; as m) {
+                <p class="inline-error" role="alert">{{ m }}</p>
+              }
+            </div>
+            @if (e.createdBy === me()) {
+              <span class="muted" data-testid="own-entry">{{ own }}</span>
+            } @else {
+              <span class="row-actions">
+                <ams-button variant="primary" size="sm" data-testid="approve-writeoff" [disabled]="busyId() !== null" (click)="approveEntry(e)">اعتماد</ams-button>
+                <ams-button variant="ghost" size="sm" [disabled]="busyId() !== null" (click)="askReject(e)">رفض</ams-button>
+              </span>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </ams-card>
+}
+
+<ams-reason-dialog [(open)]="rejectOpen" title="رفض الطلب" confirmLabel="رفض" (confirmed)="reject($event)" />

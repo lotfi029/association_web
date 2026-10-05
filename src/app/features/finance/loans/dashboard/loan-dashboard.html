@@ -1,0 +1,190 @@
+<div class="pagehead">
+  <div>
+    <h1>لوحة القرض الحسن</h1>
+    <p>نفس لوحة تحكم الشيت — تُحسب تلقائيًا من القروض والتحصيلات المعتمدة.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  <div class="filters" data-testid="dash-filters">
+    <ams-field label="المركز" kind="select" [options]="centerOptions()" [value]="centerId() ?? ''" (valueChange)="setCenter($any($event))" />
+    <ams-field label="القرية" kind="select" [options]="villageOptions()" [value]="villageId() ?? ''" (valueChange)="setVillage($any($event))" />
+  </div>
+</ams-card>
+
+@if (noAccess(); as msg) {
+  <p class="note" data-testid="no-loan-access">{{ msg }}</p>
+} @else if (dashboard.isLoading() && !dashboard.hasValue()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else if (d(); as d) {
+  <div class="kpis" data-testid="dash-overall">
+    <ams-stat-card label="عدد المستفيدين" [value]="d.overall.borrowers" caption="مستفيد مسجل" icon="users" data-testid="k-borrowers" />
+    <ams-stat-card label="إجمالي التمويل" [value]="money(d.overall.funding)" data-testid="k-funding" />
+    <ams-stat-card label="صافي المستحق" [value]="money(d.overall.netDue)" caption="بعد الخصم" />
+    <ams-stat-card label="إجمالي المحصل" [value]="money(d.overall.collected)" tone="success" data-testid="k-collected" />
+    <ams-stat-card label="الرصيد المتبقي" [value]="money(d.overall.remaining)" tone="warning" />
+    <ams-stat-card label="نسبة التحصيل" [value]="percent(d.overall.collectionRate)" caption="المحصل ÷ المستحق" />
+  </div>
+  <h2 class="sub-h">تحصيلات الشهر</h2>
+  <div class="kpis" data-testid="dash-month">
+    <ams-stat-card label="مطلوب منهم الدفع" [value]="d.month.borrowersRequired" caption="مستفيد هذا الشهر" />
+    <ams-stat-card label="المبلغ المطلوب" [value]="money(d.month.amountRequired)" tone="danger" caption="لم يُحصَّل بعد" />
+    <ams-stat-card label="تم تحصيله" [value]="money(d.month.collectedThisMonth)" tone="success" caption="خلال الشهر الحالي" />
+    <ams-stat-card label="إنجاز الشهر" [value]="percent(d.month.achievement)" caption="المحصل ÷ (المحصل + المطلوب)" />
+    <ams-stat-card label="عملاء متأخرين" [value]="d.month.lateBorrowers" tone="danger" caption="عليهم أقساط فائتة" data-testid="k-late" />
+    <ams-stat-card label="تحتاج مراجعة" [value]="d.month.needingReview" [tone]="d.month.needingReview ? 'warning' : 'neutral'" caption="تحصيلات بمبلغ مختلف" />
+  </div>
+
+  <ams-card [flush]="true" heading="المطلوب منهم هذا الشهر" subheading="مرتبين بالمبلغ — يشمل قسط الشهر الحالي + أي أقساط متأخرة لم تُدفع. الاتصال والواتساب من هاتفك — النظام لا يرسل رسائل.">
+    @if (required().length === 0) {
+      <ams-empty message="لا أحد." />
+    } @else {
+      <div class="table-wrap">
+        <table class="lines" data-testid="worklist">
+          <thead>
+            <tr>
+              <th scope="col">الاسم</th>
+              <th scope="col">الرقم القومي</th>
+              <th scope="col">القرية</th>
+              <th scope="col">نوع التمويل</th>
+              <th scope="col" class="num">أقساط مطلوبة</th>
+              <th scope="col" class="num">منها متأخرة</th>
+              <th scope="col" class="num">المبلغ المطلوب</th>
+              <th scope="col" class="num">مدفوع الشهر</th>
+              <th scope="col">أول قسط غير مدفوع</th>
+              <th scope="col">تواصل</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of pageRows(); track r.loanId) {
+              <tr [attr.data-loan]="r.number">
+                <td><a [routerLink]="['/finance/loans', r.loanId]">{{ r.borrowerName }}</a></td>
+                <td dir="ltr" class="ltr-cell">{{ r.nationalId }}</td>
+                <td>{{ r.villageNameAr }}</td>
+                <td>{{ r.productNameAr }}</td>
+                <td class="num">{{ r.requiredThisMonth }}</td>
+                <td class="num" [class.bad]="r.late > 0">{{ r.late }}</td>
+                <td class="num"><b>{{ money(r.amountThisMonth) }}</b></td>
+                <td class="num">{{ money(r.paidThisMonth) }}</td>
+                <td>{{ formatDateOnly(r.firstUnpaid) }}</td>
+                <td class="row-actions">
+                  @if (telHref(r.phone); as tel) {
+                    <a class="chip-link" [href]="tel" data-testid="tel-link">اتصال</a>
+                    @if (waHref(r.phone); as wa) {
+                      <a class="chip-link" [href]="wa" target="_blank" rel="noopener" data-testid="wa-link">واتساب</a>
+                    }
+                  } @else {
+                    <span class="muted">لا يوجد رقم</span>
+                    <a class="chip-link" [routerLink]="['/finance/loans', r.loanId]">تعديل المستفيد</a>
+                  }
+                  @if (canCollect()) {
+                    <ams-button size="sm" variant="secondary" data-testid="worklist-collect" (click)="openCollect(r)">تحصيل</ams-button>
+                    <span class="contact">
+                      <ams-button size="sm" variant="ghost" data-testid="contact-toggle" (click)="contactMenu.set(contactMenu() === r.loanId ? null : r.loanId)">نتيجة التواصل</ams-button>
+                      @if (contactMenu() === r.loanId) {
+                        <span class="contact__menu" role="group" aria-label="نتيجة التواصل">
+                          @for (o of outcomes; track o.value) {
+                            <button type="button" [attr.data-outcome]="o.value" (click)="contact(r, o.value)">{{ o.label }}</button>
+                          }
+                        </span>
+                      }
+                    </span>
+                  }
+                  @if (lastContact()[r.loanId]; as lc) {
+                    <span class="muted" data-testid="last-contact">آخر تواصل: {{ lc }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (pages() > 1) {
+        <div class="filters-foot">
+          <ams-button size="sm" variant="ghost" [disabled]="page() === 0" (click)="page.set(page() - 1)">السابق</ams-button>
+          <span class="muted num">{{ page() + 1 }} / {{ pages() }}</span>
+          <ams-button size="sm" variant="ghost" [disabled]="page() + 1 >= pages()" (click)="page.set(page() + 1)">التالي</ams-button>
+        </div>
+      }
+    }
+  </ams-card>
+
+  <ams-card heading="التحليل">
+    <ams-tabs label="تبويبات التحليل" idPrefix="lndash-" [tabs]="analyticsTabs" [(active)]="analytics" />
+    @switch (analytics()) {
+      @case ('months') {
+        <div class="bars" data-testid="dash-months" role="img" aria-label="التحصيل الشهري — آخر 12 شهر">
+          @for (m of months(); track m.year * 100 + m.month) {
+            <div class="bars__col" [title]="m.label + ': ' + money(m.amount)">
+              <span class="bars__val num">{{ m.amount ? money(m.amount) : '' }}</span>
+              <i class="bars__bar" [style.height.%]="m.height"></i>
+              <span class="bars__lbl">{{ m.label }}</span>
+            </div>
+          }
+        </div>
+      }
+      @case ('statuses') {
+        <ul class="hbars" data-testid="dash-statuses">
+          @for (s of statuses(); track s.status) {
+            <li>
+              <span class="hbars__lbl">{{ displayStatusPill(s.status).label }}</span>
+              <b class="num">{{ s.n }}</b>
+              <span class="hbars__track"><i [style.width.%]="s.width"></i></span>
+            </li>
+          }
+        </ul>
+      }
+      @case ('late') {
+        <div class="table-wrap">
+          <table class="lines" data-testid="dash-top-late">
+            <thead><tr><th scope="col">الاسم</th><th scope="col">تليفون</th><th scope="col" class="num">أقساط متأخرة</th><th scope="col" class="num">الرصيد المتبقي</th><th scope="col">أول قسط غير مدفوع</th></tr></thead>
+            <tbody>
+              @for (r of d.topLate; track r.loanId) {
+                <tr>
+                  <td><a [routerLink]="['/finance/loans', r.loanId]">{{ r.borrowerName }}</a></td>
+                  <td dir="ltr">{{ r.phone ?? '' }}</td>
+                  <td class="num bad">{{ r.late }}</td>
+                  <td class="num">{{ money(r.remaining) }}</td>
+                  <td>{{ formatDateOnly(r.firstUnpaid) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="empty">لا يوجد متأخرون</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('fund') {
+        <app-loan-fund-summary />
+      }
+      @default {
+        <div class="table-wrap">
+          <table class="lines" data-testid="dash-groups">
+            <thead>
+              <tr><th scope="col">الاسم</th><th scope="col" class="num">عدد</th><th scope="col" class="num">التمويل</th><th scope="col" class="num">المستحق</th><th scope="col" class="num">المحصل</th><th scope="col" class="num">المتبقي</th><th scope="col" class="num">النسبة</th><th scope="col" class="num">مطلوب الشهر</th><th scope="col" class="num">متأخرين</th></tr>
+            </thead>
+            <tbody>
+              @for (g of groups(); track g.id) {
+                <tr>
+                  <td>{{ g.nameAr }}</td>
+                  <td class="num">{{ g.count }}</td>
+                  <td class="num">{{ money(g.funding) }}</td>
+                  <td class="num">{{ money(g.netDue) }}</td>
+                  <td class="num">{{ money(g.collected) }}</td>
+                  <td class="num">{{ money(g.remaining) }}</td>
+                  <td class="num">{{ percent(g.collectionRate) }}</td>
+                  <td class="num">{{ money(g.requiredThisMonth) }}</td>
+                  <td class="num bad">{{ g.late }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="9" class="empty">لا بيانات.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </ams-card>
+}
+
+<app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />

@@ -1,0 +1,112 @@
+<div class="pagehead">
+  <div>
+    <h1>التحصيلات</h1>
+    <p>سجل سندات تحصيل القروض — الأحدث أولًا. السند يفتح المستند، والقرض يفتح صفحة القرض.</p>
+  </div>
+</div>
+
+<ams-card [flush]="true">
+  <div class="filters" data-testid="collections-filters">
+    <ams-field
+      label="من"
+      kind="date"
+      [value]="from() ?? ''"
+      (valueChange)="from.set($any($event) || null)"
+    />
+    <ams-field
+      label="إلى"
+      kind="date"
+      [value]="to() ?? ''"
+      (valueChange)="to.set($any($event) || null)"
+    />
+    <ams-field
+      label="الحالة"
+      kind="select"
+      [options]="statusOptions"
+      [value]="status() ?? ''"
+      (valueChange)="status.set($any($event) || null)"
+    />
+    <ams-field
+      label="المركز"
+      kind="select"
+      [options]="centerOptions()"
+      [value]="centerId() ?? ''"
+      (valueChange)="setCenter($any($event))"
+    />
+    <ams-field
+      label="القرية"
+      kind="select"
+      [options]="villageOptions()"
+      [value]="villageId() ?? ''"
+      (valueChange)="villageId.set($any($event) || null)"
+    />
+    <ams-field
+      label="بحث"
+      placeholder="الاسم أو الرقم القومي أو رقم القرض أو رقم السند"
+      [value]="searchText()"
+      (valueChange)="onSearch($any($event))"
+    />
+  </div>
+  <div class="filters-foot">
+    <label class="check"
+      ><input
+        type="checkbox"
+        data-testid="needs-review-filter"
+        [checked]="needsReview()"
+        (change)="needsReview.set($any($event.target).checked)"
+      />
+      تحتاج مراجعة فقط</label
+    >
+    <ams-button variant="ghost" size="sm" (click)="clear()">مسح التصفية</ams-button>
+  </div>
+</ams-card>
+
+<ams-card [flush]="true">
+  @if (result.isLoading() && !result.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (listError(); as msg) {
+    <ams-empty [message]="msg" />
+  } @else if (total() === 0) {
+    <ams-empty message="لا تحصيلات بهذه التصفية." />
+  } @else {
+    <p class="muted collections-count" data-testid="collections-count">{{ total() }} سند</p>
+    <ams-paged-table
+      data-testid="collections-table"
+      [columns]="columns"
+      [rows]="rows()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+    >
+      <ng-template amsCellTemplate="number" let-row>
+        @if (canViewTransactions()) {
+          <a [routerLink]="['/finance/transactions']" [queryParams]="{ open: row.transactionId }" data-testid="collection-doc"><span dir="ltr">{{ row.number }}</span></a>
+        } @else {
+          <span dir="ltr" data-testid="collection-doc">{{ row.number }}</span>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="loan" let-row>
+        <a [routerLink]="['/finance/loans', row.loanId]" data-testid="collection-loan"
+          ><span dir="ltr">{{ row.loanNumber }}</span></a
+        >
+      </ng-template>
+      <ng-template amsCellTemplate="check" let-row>
+        <ams-pill [variant]="row.check === 'Ok' ? 'success' : 'warning'">{{
+          enumLabel('loanPaymentCheck', row.check)
+        }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        @if (row.reversed) {
+          <ams-pill variant="archived" data-testid="reversed-pill">معكوس</ams-pill>
+        } @else {
+          <ams-pill [variant]="statusPill(row.status).variant">{{
+            statusPill(row.status).label
+          }}</ams-pill>
+        }
+      </ng-template>
+    </ams-paged-table>
+  }
+</ams-card>

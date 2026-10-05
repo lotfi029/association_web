@@ -60,7 +60,7 @@ Arabic only, axe, 390/768/1440)
 The UI follows design v2 (`docs/DESIGN-V2-PLAN.md`, the artboards in `design/v2/`): Tajawal + Inter (self-hosted,
 `public/fonts/`), the tokens in `src/styles/_tokens.scss` (components use tokens only — `scripts/hex-gate.sh`), light
 theme only. The navigation is one table, **`core/nav/ia.ts`** (pure data): Home, five groups, Reports and Settings —
-**28 nav items**, each a *hub page* whose tabs host the screens (74 tabs). A page shows when any of its tabs is allowed;
+**28 nav items**, each a *hub page* whose tabs host the screens (75 tabs). A page shows when any of its tabs is allowed;
 a tab shows only with its old route's own guard (`anyOf` / `allOf`), so the permissions per screen are unchanged
 (`canMatch: permissionGuard(...)` on every route, every call gated like its button — zero 403). The permission catalog is
 200 (`core/permissions/permissions.ts`; Finance rev. 2 added 16).
@@ -86,16 +86,18 @@ record outside the caller's scope reads «غير موجود أو خارج نطا
 pre-v2 router (68 leaf routes, ± `?open=`) redirects to its page + tab with its query (`core/router/legacy-routes.ts`
 over `legacy-map.ts`; `legacy-routes.spec.ts` and `e2e/cloud/d1.mjs` prove all of them).
 
-**Finance rev. 2** (`docs/FINANCE-R2-WEB-PLAN.md`, run R2W0–R2W9): القرض الحسن (G1-B workspace: لوحة with the
+**Finance rev. 2** (`docs/FINANCE-R2-WEB-PLAN.md`, run R2W0–R2W9 + R2W-FU): القرض الحسن (G1-B workspace: لوحة with the
 center → village filter and the worklist, the loans sheet, «تنتظر اعتمادك», setup; the register wizard G3-B, the one
 collection dialog G4-B, the loan page G5-B with print), التسويات البسيطة (G6-A: «هل دخلت أو خرجت فلوس…؟» → template cards
 with an ⓘ line per field and the API's sentence; open amounts settled through the income / expense drawer's settles mode),
 الأصول الثابتة (G7-B cards, two-step wizard, «سجّل الأصل» from an asset-purchase expense, the monthly depreciation run),
 الرواتب (G8-B months timeline + three-step sheet, one account per fund). The loan pages are `scope: null` (the loan fund,
 FundAccess on the API); a caller outside it reads «ليس لديك وصول إلى صندوق القرض الحسن — اطلب من المدير المالي إضافتك».
-Payroll is `scope: null` too (a sheet spans funds); entries and assets pass the header fund as `fundId`. Where the API
-target lacks a read (A-1 … A-6, I-1, I-5 — `data/finance/r2-baseline.ts`), the screen uses a temporary fallback read or
-leaves the part out (PROGRESS «R2W-FU»).
+Payroll is `scope: null` too (a sheet spans funds); entries and assets pass the header fund as `fundId`. R2W-FU (API
+master with R2-FIX-1 + R2-FIX-2) put every screen on the real reads — no fallback read is left: «تنتظر اعتمادك» from
+`/loans/pending`, the «التحصيلات» register, the document links (قرض / سداد مستحق / رواتب), «قرض قائم» (existing loans, the
+wizard's opening mode), the asset purchase picker, payroll «المتاح», «نقل عهدة» for the Accountant, and «منها قروض قائمة
+عند البدء» in the two reports.
 
 **Search and activity** (association_api `design-reads`, DA): the topbar search (Ctrl K) reads `GET /api/search` and Home
 «آخر النشاط» `GET /api/activity` — both filtered by the caller's permissions and scope on the server

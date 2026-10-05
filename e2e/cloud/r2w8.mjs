@@ -3,8 +3,7 @@
 // year (2097, or the next one whose January is free) so it never meets a real month. Nothing is deleted (BR-007).
 //   1. «الرواتب» ?year= → January «+ إنشاء المسير» → the sheet's page: HR's departments and headcounts (= the API);
 //      the prototype's five departments' amounts (the rest 0) → the live net 8,740; funds per the prototype.
-//   2. «التالي: الحسابات» saves and lists two paying funds, one account each (N6: the fund's active accounts from the
-//      lookup used, with «الرصيد لا يشمل المصروفات المعلقة»).
+//   2. «التالي: الحسابات» saves and lists two paying funds, one account each (A-5: `/payroll/{id}/accounts`, «المتاح»).
 //   3. The review sentences → «ترحيل» → two pending net-pay expenses (links) + the owed amounts: insurance 1,050, tax 210.
 //   4. A second sheet for the month: no «إنشاء المسير» on the card, and `POST /payroll` → 409 MonthAlreadyPosted.
 //   5. One net-pay expense approved (node) → «عكس الترحيل» → «اعكس مصروف الصافي المعتمد أولًا»; that expense reversed
@@ -93,10 +92,24 @@ try {
   proof.check('two paying funds, one account picker each', funds.length === 2 && funds.includes(general.nameAr) && funds.includes(kitchen.nameAr), funds.join(', '));
   for (const [fund, label] of [[general, 'رواتب عام'], [kitchen, 'رواتب مطبخ']]) {
     const box = accounts.locator(`[data-fund="${fund.nameAr}"]`);
-    const lookup = await must(FM, 'GET', `/api/finance/lookups/accounts?fundId=${fund.id}`);
-    const options = (await box.locator('option').allInnerTexts()).filter((o) => !o.startsWith('—'));
-    proof.check(`N6: ${fund.nameAr} — the options = the fund's active accounts from the lookup (${lookup.length})`, options.length === lookup.length, `${options.length}`);
-    proof.check(`N6: ${fund.nameAr} — «الرصيد لا يشمل المصروفات المعلقة»`, (await box.innerText()).includes('الرصيد لا يشمل المصروفات المعلقة'), '');
+    // R2W-FU5 (A-5): the options are the fund's accounts of `GET /payroll/{id}/accounts`, each with «المتاح».
+    const lookup =
+      (await must(FM, 'GET', `/api/finance/payroll/${sheetId}/accounts`)).find(
+        (g) => g.fundId === fund.id,
+      )?.accounts ?? [];
+    const options = (await box.locator('option').allInnerTexts()).filter(
+      (o) => !o.trim().startsWith('—'),
+    );
+    proof.check(
+      `A-5: ${fund.nameAr} — the options = the fund's accounts of /payroll/{id}/accounts (${lookup.length})`,
+      options.length === lookup.length,
+      `${options.length}`,
+    );
+    proof.check(
+      `A-5: ${fund.nameAr} — each option shows «المتاح»`,
+      options.every((o) => o.includes('المتاح')),
+      '',
+    );
     // by value: the option's text carries the template's whitespace
     const value = await box.locator('option', { hasText: `KPROOF-${label} ${TAG}` }).first().getAttribute('value');
     await box.locator('select').selectOption(value);

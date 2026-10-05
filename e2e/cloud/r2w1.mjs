@@ -1,6 +1,7 @@
 // R2W1 proof (Finance rev. 2 data layer, node only): one GET per new client against the dev API as FinanceManager; each
 // reply's JSON keys are diffed against the TypeScript model the client declares (`src/app/data/finance/models/*.ts`,
-// read from source — one truth). Any extra or missing key is a failure. Nothing is written.
+// read from source — one truth). Any extra or missing key is a failure. Nothing is written. R2W-FU adds the R2-FIX-1 /
+// R2-FIX-2 reads (pending, collections, purchase candidates, payroll accounts).
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -121,6 +122,28 @@ try {
   const pos = await get('/api/finance/reports/position');
   diff('GET /reports/position', pos, 'PositionReport');
   diff('… funds[0]', pos.funds[0], 'PositionFundRow');
+
+  // R2W-FU (API master f8110ac): the R2-FIX-1 / R2-FIX-2 reads the web now uses
+  const pending = await get('/api/finance/loans/pending');
+  diff('GET /loans/pending', pending, 'LoanPendingWork');
+  for (const [key, iface] of [['payouts', 'PendingLoanPayout'], ['collections', 'PendingLoanCollection'], ['reviewed', 'ReviewPendingCollection'], ['concurrentLoans', 'PendingConcurrentLoan'], ['writeOffs', 'PendingLoanWriteOff']]) {
+    if (pending[key]?.[0]) diff(`… ${key}[0]`, pending[key][0], iface);
+    else log(`/loans/pending ${key}: no row to compare`);
+  }
+  if (pending.concurrentLoans?.[0]?.otherLoans?.[0]) diff('… concurrentLoans[0].otherLoans[0]', pending.concurrentLoans[0].otherLoans[0], 'BorrowerOtherLoan');
+  const cols = await get('/api/finance/loans/collections?page=1&pageSize=1');
+  diff('GET /loans/collections', cols, 'LoanCollectionPage');
+  diff('… items[0]', cols.items[0], 'LoanCollectionRow');
+  const candidates = await get('/api/finance/assets/purchase-candidates');
+  if (candidates[0]) diff('GET /assets/purchase-candidates [0]', candidates[0], 'AssetPurchaseCandidate');
+  else log('/assets/purchase-candidates: no row to compare');
+  let draft = null;
+  for (let y = 2090; y <= 2105 && !draft; y++) draft = (await get(`/api/finance/payroll?year=${y}`)).find((p) => p.status === 'Draft' && p.net > 0) ?? null;
+  if (draft) {
+    const groups = await get(`/api/finance/payroll/${draft.id}/accounts`);
+    diff('GET /payroll/{id}/accounts [0]', groups[0], 'PayrollFundAccounts');
+    if (groups[0]?.accounts[0]) diff('… accounts[0]', groups[0].accounts[0], 'PayrollAccountOption');
+  } else log('/payroll/{id}/accounts: no Draft sheet with a net to compare');
 
   // X-Total-Count on the 0-based lists (ServerPaging)
   const r = await api(FM, 'GET', '/api/finance/loans?page=0&pageSize=1');

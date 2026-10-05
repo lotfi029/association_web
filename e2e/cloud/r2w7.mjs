@@ -5,7 +5,7 @@
 //   0. FinanceManager: Settings › «فئات الأصول» adds «KPROOF-أجهزة <tag>» (3 years); Admin: «إعدادات الحسابات» shows the
 //      rev. 2 keys in Arabic («آخر تاريخ لأرصدة البداية» … «مقفلة»).
 //   1. Accountant: a KPROOF «شراء أصل» expense (approved by FinanceManager in node) → its drawer «سجّل الأصل» → the wizard
-//      prefilled from the purchase (number, 7,500) → step 2 (name, category → life 3; monthly 208.33, 36 months) → saved.
+//      with the purchase's candidate row preselected (number, 7,500) → step 2 (name, category → life 3; monthly 208.33, 36 months) → saved.
 //   2. Accountant: «تبرع عيني» 4,000 → the BelowMinValue message.
 //   3. The cards: the category tabs, one card per asset with its value bar, book / cost.
 //   4. FinanceManager: «نقل عهدة» → the custodian on the drawer and «تعديل — العهدة» in «السجل».
@@ -95,10 +95,15 @@ try {
   await proof.step(ac, 'register › purchase drawer («سجّل الأصل»)');
   await reg.click();
   const wiz = ac.page.locator('[data-testid="asset-wizard"]');
-  const p = wiz.locator('[data-testid="asset-purchase"]');
+  // R2W-FU5 (A-4): `?purchase=` preselects the expense's row in the candidate picker.
+  const p = wiz.locator('[data-testid="asset-candidates"] .candidate--on');
   await p.waitFor({ timeout: 10000 });
   const pText = await p.innerText();
-  proof.check('the wizard opens from the purchase, prefilled (number, 7,500, the fund)', pText.includes(purchaseNo) && pText.includes('7,500') && pText.includes(general.nameAr), pText.replace(/\s+/g, ' '));
+  proof.check(
+    'the wizard opens from the purchase, its candidate row preselected (number, 7,500, the fund)',
+    pText.includes(purchaseNo) && pText.includes('7,500') && pText.includes(general.nameAr),
+    pText.replace(/\s+/g, ' '),
+  );
   await wiz.locator('[data-testid="asset-next"]').click();
   const assetName = `KPROOF-طابعة ليزر ${TAG}`;
   await fill(wiz, 'اسم الأصل', assetName);
@@ -116,8 +121,8 @@ try {
   await proof.step(ac, 'assets › saved from the purchase');
 
   // ─── 2. in-kind 4,000 → BelowMinValue ──────────────────────────────────────────────────────────────────
-  await visit(ac.page, '/finance/assets?tab=assets');
-  await ac.page.locator('[data-testid="asset-new"]').click();
+  // R2W-FU7 (W-6): the tab's own «+ أصل» is gone; the hub action «أصل» (`?new=1`) opens the wizard.
+  await visit(ac.page, '/finance/assets?tab=assets&new=1');
   await wiz.waitFor({ timeout: 10000 });
   await wiz.locator('[data-source="InKind"]').click();
   await fill(wiz, 'التكلفة / القيمة', 4000);

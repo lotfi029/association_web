@@ -20,6 +20,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { safeValue } from '../shared/finance-errors';
 import { assetErrorMessage } from './asset-errors';
+import { R2_BASELINE } from '@data/finance/r2-baseline';
 
 type Panel = 'custody' | 'dispose' | 'remove' | null;
 
@@ -47,7 +48,7 @@ const ACTION_LABELS: Readonly<Record<string, string>> = { Create: 'تسجيل ا
 /**
  * R2W7 (G7-B «درج تفاصيل»): one asset — figures, depreciation months, history (`/assets/{id}/history`, the audit trail in
  * Arabic). Actions: «نقل عهدة» (`PUT /assets/{id}` with the custodian and the location; Assets.Manage AND the employee
- * lookup's gate `Funds.AssignAccess` | `Accounts.Manage` — C12; otherwise the custodian is read-only); «استبعاد»
+ * lookup's gate: `Assets.Manage` since R2-FIX-2 (A-6), before that `Funds.AssignAccess` | `Accounts.Manage` — C12); «استبعاد»
  * (Assets.Dispose: date, type, the sale income for «بيع» from `GET /transactions?type=Income&status=Approved&fundId=` —
  * Transactions.View — and a reason → book value, sale, gain / loss); «استعادة» (Assets.Dispose); «حذف» (Assets.Manage,
  * a confirm first; refused with `Asset.HasDepreciation` once a month ran).
@@ -103,10 +104,22 @@ export class AssetDrawer {
   );
   protected readonly lastRows = computed(() => [...(this.d()?.depreciation ?? [])].reverse().slice(0, 24));
 
-  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Assets.Manage));
-  protected readonly canDispose = computed(() => this.permissions.has(FinancePermissions.Assets.Dispose));
+  protected readonly canManage = computed(() =>
+    this.permissions.has(FinancePermissions.Assets.Manage),
+  );
+  protected readonly canDispose = computed(() =>
+    this.permissions.has(FinancePermissions.Assets.Dispose),
+  );
+  /** R2W-FU5 (A-6): «نقل عهدة» needs the employee lookup — since R2-FIX-2 F-1 it admits `Assets.Manage` (the Accountant);
+   * before that only `Funds.AssignAccess` | `Accounts.Manage` (C12). */
   protected readonly canCustody = computed(
-    () => this.canManage() && this.permissions.hasAny([FinancePermissions.Funds.AssignAccess, FinancePermissions.Accounts.Manage]),
+    () =>
+      this.canManage() &&
+      (R2_BASELINE.a6EmployeeLookupForAccountant ||
+        this.permissions.hasAny([
+          FinancePermissions.Funds.AssignAccess,
+          FinancePermissions.Accounts.Manage,
+        ])),
   );
 
   protected readonly panel = signal<Panel>(null);

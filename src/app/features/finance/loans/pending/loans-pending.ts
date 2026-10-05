@@ -6,15 +6,11 @@ import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
-import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions } from '@core/permissions/permissions';
-import { CategoryKindStore } from '@data/finance/category-kind.store';
 import { EntriesApiService } from '@data/finance/entries-api.service';
 import { LoansApiService } from '@data/finance/loans-api.service';
-import type { EntryItem } from '@data/finance/models/entry.model';
-import type { LoanListItem } from '@data/finance/models/loan.model';
-import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
-import { R2_BASELINE } from '@data/finance/r2-baseline';
+import type { LoanPendingWork } from '@data/finance/models/loan.model';
+import { TransactionsApiService } from '@data/finance/transactions-api.service';
+import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -24,20 +20,27 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { problemCode, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 
-const OWN = 'أنشأته أنت — يعتمده شخص آخر';
+/** The one text for a row the caller may not act on (`canApprove` false: its own document, or a write-off it asked for). */
+export const OWN_ROW = 'أنشأتها أنت — يعتمدها شخص آخر';
+
+interface RejectTarget {
+  readonly kind: 'transaction' | 'entry';
+  readonly id: string;
+  readonly number: string;
+}
 
 /**
- * R2W5 (G9-B «تنتظر اعتمادك», A-2 fallback — `r2-baseline.ts`): what a manager approves inside the loans workspace,
- * from the reads the API already has. Each section only with the permissions of its reads and its actions:
- * - «قروض متزامنة» (Loans.Approve + Loans.View): `GET /loans?lifecycle=AwaitingApproval` → `POST /loans/{id}/approve`,
- *   the borrower's other loans beside it; `Loan.SelfApproval` → «أنشأته أنت — يعتمده شخص آخر».
- * - «تحصيلات تحتاج مراجعة» (Loans.Approve + Transactions.View + Categories.View): the register's `needsReview` rows
- *   whose category kind is LoanRepayment → «تمت المراجعة» (`POST /loans/collections/{id}/review`).
- * - «إعفاءات» (Entries.Approve + Entries.View): `GET /entries?template=Forgive&status=Pending` → approve / reject
- *   {reason}; own entries read «أنشأته أنت» with no button (A3: always another approver); `Loan.WriteOffStale` →
- *   «الرصيد تغيّر — يجب إعادة الطلب».
- * - Payouts and collections waiting for approval are ordinary documents: a link to «الاعتمادات» (Transactions.Approve).
- * After an action the section reloads and the `lnAppr` / `fAppr` / `fRev` badges are invalidated.
+ * R2W-FU1 (G9-B «تنتظر اعتمادك», A-2): what a manager approves inside the loans workspace, from one read —
+ * `GET /api/finance/loans/pending` (any of Loans.Approve / Transactions.Approve / Entries.Approve; the tab's IA gate is
+ * the same any-of + Loans.View, so the page never calls it without one). The server decides everything shown:
+ * - a section is `null` when the caller lacks its permission → not drawn;
+ * - `canApprove` false (own document, or a write-off the caller requested — A3) → no buttons, «أنشأتها أنت — يعتمدها شخص آخر»;
+ * - payouts and collections are approved / rejected as documents (`POST /transactions/{id}/approve|reject`); a
+ *   collection shows the server's coverage `sentence`, ⚠ when `needsReview`, «مع {n} تحصيل آخر معلّق»;
+ * - «تمت المراجعة» (`POST /loans/collections/{id}/review`) on the reviewed collections;
+ * - concurrent loans (`POST /loans/{id}/approve`), «قرض قائم» for an opening loan, with the borrower's other loans;
+ * - write-offs (`POST /entries/{id}/approve|reject`), «تغيّر المتبقي» when `stale`.
+ * After an action the read reloads and the `lnAppr` / `fAppr` / `fRev` badges are invalidated.
  */
 @Component({
   selector: 'app-loans-pending',
@@ -47,87 +50,64 @@ const OWN = 'أنشأته أنت — يعتمده شخص آخر';
 })
 export class LoansPendingPage {
   private readonly loans = inject(LoansApiService);
+  private readonly transactions = inject(TransactionsApiService);
   private readonly entries = inject(EntriesApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly badges = inject(NavBadgeService);
-  protected readonly categoryKinds = inject(CategoryKindStore);
-  protected readonly permissions = inject(PermissionService);
   protected readonly money = money;
   protected readonly formatDateOnly = formatDateOnly;
-  protected readonly own = OWN;
-  protected readonly fallback = !R2_BASELINE.a2LoansPending;
+  protected readonly enumLabel = enumLabel;
+  protected readonly own = OWN_ROW;
 
-  private readonly has = (p: string) => this.permissions.has(p);
-  protected readonly showConcurrent = computed(() => this.has(FinancePermissions.Loans.Approve) && this.has(FinancePermissions.Loans.View));
-  protected readonly showReview = computed(
-    () => this.has(FinancePermissions.Loans.Approve) && this.has(FinancePermissions.Transactions.View) && this.has(FinancePermissions.Categories.View),
-  );
-  protected readonly showWriteOffs = computed(() => this.has(FinancePermissions.Entries.Approve) && this.has(FinancePermissions.Entries.View));
-  protected readonly showApprovalsLink = computed(() => this.has(FinancePermissions.Transactions.Approve));
-  protected readonly me = computed(() => this.permissions.employeeId());
+  protected readonly work = httpResource<LoanPendingWork>(() => '/api/finance/loans/pending');
+  protected readonly data = computed(() => safeValue(this.work));
+  protected readonly loadError = computed(() => {
+    const e = this.work.error();
+    return e ? loanErrorMessage(e, this.errorDisplay) : null;
+  });
 
-  // ─── concurrent loans ─────────────────────────────────────────────────────────────────────
-  protected readonly concurrent = httpResource<readonly LoanListItem[]>(() =>
-    this.showConcurrent() ? { url: '/api/finance/loans', params: { lifecycle: 'AwaitingApproval', page: 0, pageSize: 100 } } : undefined,
-  );
-  protected readonly concurrentRows = computed(() => safeValue(this.concurrent) ?? []);
-  /** The borrowers' other loans (one read per borrower on screen). */
-  protected readonly others = signal<Readonly<Record<string, readonly LoanListItem[]>>>({});
   protected readonly rowError = signal<Readonly<Record<string, string>>>({});
   protected readonly busyId = signal<string | null>(null);
-
-  protected async loadOthers(row: LoanListItem): Promise<void> {
-    if (this.others()[row.borrowerId]) return;
-    const loans = await firstValueFrom(this.loans.list({ borrowerId: row.borrowerId, page: 0, pageSize: 20 }));
-    this.others.update((m) => ({ ...m, [row.borrowerId]: (loans.body ?? []).filter((l) => l.id !== row.id && ['Active', 'PayoutPending'].includes(l.status)) }));
-  }
-
-  protected async approveLoan(row: LoanListItem): Promise<void> {
-    if (!this.showConcurrent()) return;
-    await this.act(row.id, () => firstValueFrom(this.loans.approveConcurrent(row.id)), 'وُوفق على القرض المتزامن', () => this.concurrent.reload());
-  }
-
-  // ─── collections that need review ─────────────────────────────────────────────────────────
-  private readonly reviewPage = httpResource<TransactionPage>(() =>
-    this.showReview() ? { url: '/api/finance/transactions', params: { type: 'Income', needsReview: true, page: 1, size: 100 } } : undefined,
-  );
-  protected readonly reviewRows = computed(() => (safeValue(this.reviewPage)?.items ?? []).filter((t) => this.categoryKinds.kindOf(t.categoryId) === 'LoanRepayment'));
-
-  protected async markReviewed(row: TransactionSummary): Promise<void> {
-    if (!this.showReview()) return;
-    await this.act(row.id, () => firstValueFrom(this.loans.reviewCollection(row.id)), 'تمت المراجعة', () => this.reviewPage.reload());
-  }
-
-  // ─── write-offs ───────────────────────────────────────────────────────────────────────────
-  protected readonly writeOffs = httpResource<readonly EntryItem[]>(() =>
-    this.showWriteOffs() ? { url: '/api/finance/entries', params: { template: 'Forgive', status: 'Pending', page: 0, pageSize: 100 } } : undefined,
-  );
-  protected readonly writeOffRows = computed(() => safeValue(this.writeOffs) ?? []);
-  protected readonly rejecting = signal<EntryItem | null>(null);
+  protected readonly rejecting = signal<RejectTarget | null>(null);
   protected readonly rejectOpen = signal(false);
 
-  protected async approveEntry(row: EntryItem): Promise<void> {
-    if (!this.showWriteOffs() || row.createdBy === this.me()) return;
-    await this.act(row.id, () => firstValueFrom(this.entries.approve(row.id)), `اعتُمد ${row.number}`, () => this.writeOffs.reload());
+  protected approveDocument(id: string, number: string): Promise<void> {
+    return this.act(id, () => firstValueFrom(this.transactions.approve(id)), `اعتُمد ${number}`);
   }
 
-  protected askReject(row: EntryItem): void {
-    this.rejecting.set(row);
+  protected markReviewed(id: string): Promise<void> {
+    return this.act(id, () => firstValueFrom(this.loans.reviewCollection(id)), 'تمت المراجعة');
+  }
+
+  protected approveLoan(id: string): Promise<void> {
+    return this.act(
+      id,
+      () => firstValueFrom(this.loans.approveConcurrent(id)),
+      'وُوفق على القرض المتزامن',
+    );
+  }
+
+  protected approveEntry(id: string, number: string): Promise<void> {
+    return this.act(id, () => firstValueFrom(this.entries.approve(id)), `اعتُمد ${number}`);
+  }
+
+  protected askReject(target: RejectTarget): void {
+    this.rejecting.set(target);
     this.rejectOpen.set(true);
   }
 
   protected async reject(reason: string): Promise<void> {
-    const row = this.rejecting();
-    if (!row || !this.showWriteOffs()) return;
-    await this.act(row.id, () => firstValueFrom(this.entries.reject(row.id, reason)), `رُفض ${row.number}`, () => this.writeOffs.reload());
+    const t = this.rejecting();
+    if (!t) return;
+    const call =
+      t.kind === 'entry'
+        ? () => firstValueFrom(this.entries.reject(t.id, reason))
+        : () => firstValueFrom(this.transactions.reject(t.id, reason));
+    await this.act(t.id, call, `رُفض ${t.number}`);
   }
 
-  constructor() {
-    this.categoryKinds.ensureLoaded();
-  }
-
-  private async act(id: string, call: () => Promise<unknown>, success: string, reload: () => void): Promise<void> {
+  private async act(id: string, call: () => Promise<unknown>, success: string): Promise<void> {
     this.busyId.set(id);
     this.rowError.update((m) => ({ ...m, [id]: '' }));
     try {
@@ -135,12 +115,17 @@ export class LoansPendingPage {
       this.toast.show(success, 'success');
     } catch (error: unknown) {
       const code = problemCode(error);
-      const msg = code === 'Loan.SelfApproval' || code === 'Entry.SelfApproval' || code === 'Finance.SelfApproval' ? OWN : loanErrorMessage(error, this.errorDisplay);
+      const msg =
+        code === 'Loan.SelfApproval' ||
+        code === 'Entry.SelfApproval' ||
+        code === 'Finance.SelfApproval'
+          ? OWN_ROW
+          : loanErrorMessage(error, this.errorDisplay);
       this.rowError.update((m) => ({ ...m, [id]: msg }));
       if (!(error instanceof HttpErrorResponse)) throw error;
     } finally {
       this.busyId.set(null);
-      reload();
+      this.work.reload();
       this.badges.invalidateMany(['lnAppr', 'fAppr', 'fRev']);
     }
   }

@@ -12,7 +12,6 @@ import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.mod
 import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
-import { CategoryKindStore } from '@data/finance/category-kind.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
@@ -28,6 +27,7 @@ import { TransactionCreateDrawer } from './transaction-create-drawer';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType } from './transaction-form';
 import { accountCell, fundCell, fundParam, statusPill, typePill } from './transaction-labels';
+import { TransactionLinksChips } from '../shared/transaction-links';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -52,13 +52,24 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsTable, ListPager, AmsPill, AmsCellTemplateDirective, TransactionCreateDrawer, TransactionDrawer, AccountPicker],
+  imports: [
+    TransactionLinksChips,
+    AmsButton,
+    AmsCard,
+    AmsEmpty,
+    AmsField,
+    AmsTable,
+    ListPager,
+    AmsPill,
+    AmsCellTemplateDirective,
+    TransactionCreateDrawer,
+    TransactionDrawer,
+    AccountPicker,
+  ],
   templateUrl: './transactions-page.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
 export class TransactionsPage {
-  /** R2W5 (A-1 fallback): «قرض» / «تسوية» / «رواتب» / «شراء أصل» by the row's category kind. */
-  protected readonly categoryKinds = inject(CategoryKindStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly financeNames = inject(FinanceNamesStore);
   protected readonly fundScope = inject(FundScopeStore);
@@ -90,7 +101,6 @@ export class TransactionsPage {
   protected readonly pageSize = signal(50);
 
   constructor() {
-    this.categoryKinds.ensureLoaded();
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
     // R2W6: `&settles=<entryId>` (from «المستحقات المفتوحة») opens it in settles mode — an expense pays a WeOwe entry,
     // an income collects an OwedToUs one.

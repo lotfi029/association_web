@@ -22,6 +22,7 @@ import { AmsStatusFlow } from '@ui/status-flow/status-flow';
 import { NOT_IN_SCOPE, TRANSACTION_EDIT_CODES, financeErrorMessage, isMoney, safeValue, transactionErrorMessage } from '../shared/finance-errors';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm } from './transaction-form';
 import { auditLine, statusPill, typePill } from './transaction-labels';
+import { TransactionLinksChips } from '../shared/transaction-links';
 
 const FLOW = ['Draft', 'PendingApproval', 'Approved'] as const;
 type ReasonAction = 'cancel' | 'reject' | 'reverse';
@@ -43,7 +44,17 @@ type ReasonAction = 'cancel' | 'reject' | 'reverse';
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [AmsButton, AmsDrawer, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStatusFlow, TransactionForm, RouterLink],
+  imports: [
+    AmsButton,
+    AmsDrawer,
+    AmsFileDrop,
+    AmsPill,
+    AmsReasonDialog,
+    AmsStatusFlow,
+    TransactionForm,
+    RouterLink,
+    TransactionLinksChips,
+  ],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })

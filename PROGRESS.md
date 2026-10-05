@@ -5961,3 +5961,155 @@ FinanceManager 10/21, LoansOfficer 2/4.
 2; roles swept 10; page actions: «قرض قائم» absent (I-1).
 
 **Gates**: lint 0, tests 191/191, prod build 0 (googleapis 0), hex 0, secret 0.
+
+## R2W-FU — Finance rev. 2 on the real API reads (A-1 … A-6, I-1, I-5; review-2 W-1 … W-6) (2026-10-05)
+
+Branch `finance-r2-fu` from `origin/master` @ `bbc1ef4`. API: `association_api` **`master` @ `f8110ac`** (R2-FIX-1 #19 +
+R2-FIX-2 #22), the cloud database `ams_modular` (:5544) kept from the R2W sessions — `kproof.admin` logs in with
+`AMS_TEST_PASSWORD`, so no fresh database was needed (FU0 step 0). Spec: `docs/FINANCE-R2W-FU-PROMPT.md` and
+`docs/FINANCE-R2-IMPLEMENTATION-REVIEW-2.md` §2 (both added in FU0).
+
+**Commits (one per step, pushed):** FU0 `c3dbd00` · FU1 `59bd10b` · FU2 `dea2f8e` · FU3 `0128798` · FU4 `314c8da` ·
+FU5 `9bca154` · FU6 `a1373ce` · FU7 (this entry). Each intermediate commit was checked out on its own and built with
+`ng build --configuration production`: all 7 exit 0.
+
+**FU0 — the baseline (no feature code)**
+- API runners: `run.mjs fin10 fin11 fin15` (`AMS_KPROOF_CONFIRM=ams_modular`) → **51 / 51, exit 0** (fin15 18–22 =
+  R2-FIX-2).
+- The old web proofs, unchanged, on API master (W-2):
+
+| Proof | Before (FU0, old code) | Cause |
+|---|---|---|
+| r2w0 | 62 / 0 | — |
+| r2w1 | 45 / **7** | expected contract change: the new fields `isOpeningBalance`/`openingAsOfDate` (LoanListItem), `openingCollected`/`openingAsOfDate`/`openingLine` (LoanDetail), `installmentNo` (LoanPaymentItem), `paidBefore` (CoverageLineItem), `openingLoans` (LoanFundSummary, PositionReport, PositionFundRow) → FU1/FU4/FU6 models |
+| r2w2 | 44 / 0 | — |
+| r2w3 | 30 / 0 | (asserts no «قرض قائم» — still true on the old code) |
+| r2w4 | 20 / 0 | — |
+| r2w5 | 48 / 0 | — |
+| r2w6 | 46 / 0 | — |
+| r2w7 | 51 / 0 | — |
+| r2w8 | 48 / 0 | — |
+| w11 | 92 / 0 | — |
+| w12 | 730 / 0 | — |
+| d9 (10 roles) | 1458 / **3** | a bug: `floan` dashboard at 390 px — `scrollWidth 412/390` for Accountant, FinanceManager, LoansOfficer. A long KPI money value («644,716.67 ج.م.», the loan data grew) could not shrink inside its card → fixed in FU7 (`ui/stat-card`: the value wraps) |
+
+- Flags (N2, route list only): `GET /openapi/v1.json` (409 paths, 65 rev. 2) + `grep Map*`; A-6 by one read-only `GET
+  /lookups/employees` (Accountant 200, LoansOfficer 403). All eight flags **true** (`docs/FINANCE-R2-WEB-BASELINE.md` «FU»).
+- Flipping A-2 alone would have shown an object in `lnAppr` (`/pending/count` answers `{count}`) — the badge source was
+  fixed in the same commit.
+
+**Steps and their proofs** (`e2e/cloud/r2wfu<n>.mjs`, through the real `/login`, KPROOF-R2W-FU* data only)
+
+| Step | What | Proof |
+|---|---|---|
+| FU1 (A-2) | «تنتظر اعتمادك» from `GET /loans/pending`: five sections drawn when non-null; the collection's server sentence, ⚠ needsReview, «مع n تحصيل آخر معلّق»; «قرض قائم» on a concurrent opening loan; «تغيّر المتبقي»; buttons only with `canApprove`, else «أنشأتها أنت — يعتمدها شخص آخر»; `lnAppr` = `/pending/count`. The two fallback reads and the approvals link are gone. | r2wfu1 **25 / 0**: FinanceManager — five sections, badge = count (and follows three actions); `RequireDifferentApprover` on → own payout has no buttons (restored in `finally`); Accountant and LoansOfficer — no tab, 0 `/loans/pending*` requests in the network log |
+| FU2 (A-3) | «التحصيلات» tab (Loans.View): from/to/status/needsReview/center→village/search, **1-based** server paging (`ServerPaging({ firstPage: 1 })`), loan link, document link (with Transactions.View), `loanPaymentCheck` pill, «معكوس» | r2wfu2 **20 / 0**: LoansOfficer sees the tab; count = X-Total-Count = 213; page 1 ≠ page 2 (= API page=2); needsReview → 24 rows, all flagged; this run's 3 rows, the reversed one «معكوس»; the LoansOfficer gets the number as text (no Transactions.View) |
+| FU3 (A-1) | The document's own links on the register, «الاعتمادات» and the drawer: «قرض LN_… · borrower», «سداد مستحق», «رواتب». The category-kind badge is gone. | r2wfu3 **13 / 0**: a pending collection in «الاعتمادات» → its loan; a payroll payment's drawer → its sheet; a settlement → its entry; 0 kind badges |
+| FU4 (I-1, W-4) | «قرض قائم» page action (Loans.Setup); the wizard's opening mode (the step «ما تم تحصيله حتى الآن», live checks, no payout, the preview with the first installments filled) → `POST /loans/opening`; the list badge; `openingLine` on the loan page and the printed sheet; «تعديل البيانات الافتتاحية» → 409 text; the collect date bounded at `openingAsOfDate` (+ 400 `Loan.CollectionBeforeOpening` on the field); `Loan.ReverseWriteOffFirst` on the reversal | r2wfu4 **28 / 0** (FinanceManager — the LoansOfficer's three permissions do not include Loans.Setup): §3.2 loan 1 as of today with 3,600 → Q 4, the opening line, list badge, sheet line; a date 4 days back refused under the field; 900 → Q 5; edit → «سُجّل عليه تحصيل أو إعفاء — لا يمكن التعديل»; a concurrent existing loan (entered by Admin) → «تنتظر اعتمادك» with «قرض قائم» → FinanceManager approves → Active |
+| FU5 (A-4, A-5, A-6) | The asset wizard's «من مصروف مسجّل» picker (below MinValue greyed «أقل من حد الأصل»; `?purchase=` preselects); payroll step 2 «المتاح» from `/payroll/{id}/accounts` (the N6 hint gone); «نقل عهدة» and the custodian pickers with Assets.Manage | r2wfu5 **14 / 0**: Accountant links a 7,500 expense → asset FA_… → it leaves the candidates; a 2,500 one greyed (MinValue 5,000); Accountant changes a custodian; 2097-06 sheet: available 19,700 = 20,000 − 300 pending (the pending expense cancelled afterwards) |
+| FU6 (W-3, I-5) | «منها قروض قائمة عند البدء»: the position report's per-fund column + footer + the loans metric, the loan-fund report and the dashboard's «صندوق القرض» tab; the coverage text is the server's | r2wfu6 **10 / 0**: an existing loan of 7,200 left → the loan fund's line 82,500 → 89,700, the total too, loans +7,200; Σ funds = total for every column before and after; the page = the API; the dialog's sentence = the server's; 0 «كاملًا» in loans web code |
+| FU7 (W-5, W-6) | The duplicate tab buttons («+ أصل», «قرض جديد») removed — the hub actions stay; `docs/WEB-CHAIN-CONTRACTS.md` regenerated (498 routes, 493 used, **0 to build**, 5 not for the web, **no fallback section**); README / CLAUDE.md; the stat-card wrap (the FU0 d9 bug); r2w1 also compares the new reads' shapes | the FU7 table below |
+
+**Old proofs updated to the real behaviour:** r2w3 (three page actions), r2w5 (the A-2 own-row text, a collection is
+approved before «تمت المراجعة», the badge read when the row is actionable), r2w7 (the candidate row preselected; the hub
+action instead of the tab button), r2w8 (the A-5 options with «المتاح»), r2w1 (+10 shape checks for the new reads).
+
+**Fallback code removed:** `loans-pending` (the three fallback reads, the approvals link, `fallback` field), the
+`lnAppr` sum of two `X-Total-Count`s, `CategoryKindStore.badgeOf` and its row badges, the asset wizard's
+`GET /transactions/{id}` purchase path, payroll's `GET /lookups/accounts` + the N6 hint, the C12-only custody gate, the
+contract inventory's `TEMPORARY_FALLBACKS`.
+
+**FU7 — every proof re-run on the final code** (`ng serve` of `finance-r2-fu`, API master f8110ac):
+
+| Proof | Steps / failures | Note |
+|---|---|---|
+| d0 | 60 / 0 |  |
+| d1 | 605 / 0 |  |
+| d2 | 301 / 0 |  |
+| d3 | 69 / 0 |  |
+| d4 | 50 / 0 |  |
+| d5 | 37 / 0 |  |
+| d6 | 39 / 0 |  |
+| d7 | 39 / 0 |  |
+| d8 | 40 / 2 | W-8: this database holds 41 inventory documents, d8 wants > 200 (its paging check then times out) — data, not a rev. 2 screen; R2W9 had the same 2 |
+| w0 | 296 / 0 |  |
+| w1 | 39 / 3 | W-8: the Storekeeper's warehouses hold no stock (no table) — data; R2W9 had the same 3 |
+| w2 | 28 / 0 |  |
+| w3 | 42 / 0 |  |
+| w4 | 86 / 0 |  |
+| w5 | 59 / 0 |  |
+| w6 | 53 / 0 |  |
+| w7 | 22 / 0 |  |
+| w8 | 50 / 0 |  |
+| w9 | 71 / 0 |  |
+| w10 | 72 / 0 |  |
+| w11 | 92 / 0 |  |
+| w12 | 740 / 0 |  |
+| fu1 | 23 / 0 |  |
+| brand | 27 / 0 |  |
+| r2w0 | 66 / 0 |  |
+| r2w1 | 55 / 0 |  |
+| r2w2 | 44 / 0 |  |
+| r2w3 | 30 / 0 |  |
+| r2w4 | 20 / 0 |  |
+| r2w5 | 46 / 0 |  |
+| r2w6 | 46 / 0 |  |
+| r2w7 | 51 / 0 |  |
+| r2w8 | 48 / 0 |  |
+| r2wfu1 | 25 / 0 |  |
+| r2wfu2 | 20 / 0 |  |
+| r2wfu3 | 13 / 0 |  |
+| r2wfu4 | 28 / 0 |  |
+| r2wfu5 | 14 / 0 |  |
+| r2wfu6 | 10 / 0 |  |
+| d9 | 1488 / 0 | 10 roles; the FU0 390 px overflow is gone |
+| rv | 46 / 0 | AMS_ADMIN_USER=kproof.admin@local |
+
+Total: 41 proofs, 4990 steps, 5 failures — all 5 in d8 / w1 (W-8, this database's inventory data).
+
+
+**Gates (final state):** lint 0, `ng test` 192 / 192, offline prod build OK (googleapis 0), hex gate 0, secret grep 0.
+**Counts:** 28 nav items, **75 tabs** (+ `floan.collections`), `floan` page actions 3 (+ «قرض قائم»), catalog 200,
+API routes 498 (493 used, 0 to build, 5 not for the web).
+
+**Decisions taken**
+- Review-2 §2 mapping: W-1 = FU0 flags + FU1–FU5; W-2 = FU0; W-3 = FU6; W-4 = FU4; W-5/W-6 = FU7; **W-7 left as a gap** —
+  API master has only `POST /assets/depreciation` and `DELETE /assets/depreciation/{y}/{m}`, no run-history read; W-8
+  (w1 / d8 inventory data) no action.
+- The dev database was kept (the admin login works); `ng serve` needs Node ≥ 22.22.3 (Angular CLI 22.1.8) — Node 22.23.3
+  unpacked under `$HOME` for the web only.
+- The shared models (`loan.model.ts`) and the loans API service land whole in FU1 (every R2-FIX-1/2 shape); `ia.ts`,
+  `loans-list.html` and `r2w7.mjs` were staged as hand-built intermediate versions so each step's commit holds only its
+  own change there.
+- A-2: «أنشأتها أنت — يعتمدها شخص آخر» replaces R2W5's «أنشأته أنت — يعتمده شخص آخر» (the prompt's wording); the `lnAppr`
+  gate is the endpoint's any-of (Loans.Approve / Transactions.Approve / Entries.Approve); the tab keeps `allOf: Loans.View`.
+- A-3: the API pages from 1 → `ServerPaging` gained `firstPage: 1` (opt-in, the RV6 lists unchanged, + a spec). The
+  document link shows only with Transactions.View (the LoansOfficer reads the number).
+- A-1: the entry link opens `/finance/transactions?tab=entries&open=<entryId>` (the entries tab's drawer param).
+  `CategoryKindStore` stays for its two rules only: the entry form's system kinds and the expense drawer's «سجّل الأصل».
+- I-1: `Loans.Setup` is FinanceManager / Admin only → FU4's creator is FinanceManager; the concurrent existing loan is
+  entered by Admin so that FinanceManager may approve it (a loan is never approved by its registrar). The review step
+  previews amounts only (the first installments filled by the amount, «Q by amount»); the due dates are the server's,
+  after saving — the web derives no date rule. «تعديل البيانات الافتتاحية» shows for an opening loan Active /
+  AwaitingApproval; the lock is the server's (409), the web never guesses it; the plain «تعديل» is hidden for an opening
+  loan (it would answer 409 `Loan.InvalidTransition`).
+- `Loan.HasPendingCollections` (I-4) got a way-out text on the reversal message: «على القرض تحصيلات تنتظر الاعتماد —
+  اعتمدها أو ارفضها أولًا ثم اعكس الصرف.»
+- A-4: the expense drawer's «سجّل الأصل» link is kept as the shortcut that preselects the row; the picker is the main path.
+- A-5: payroll step 2 is gated on Payroll.Post (the endpoint's gate), no longer Transactions.View.
+- A-6: the flag is set from the API commit (the route did not change); the asset wizard's and the register's custodian
+  pickers follow the same widened gate.
+- W-3: the dashboard's «صندوق القرض» tab shows the line too (the same fund summary).
+- FU7: the 390 px overflow is fixed once in `ui/stat-card` (`min-width: 0; overflow-wrap: anywhere` on the value).
+
+**Known gaps**
+- W-7: the depreciation run history (no API read).
+- W-8: w1 (the Storekeeper's warehouses hold no stock) and d8 (8 inventory documents where it wants more than 200) are
+  this cloud database's inventory data.
+- The intermediate commits were built, not each re-proved live; the proofs ran on the final state of each step's files.
+- KPROOF leftovers (never deleted, BR-007): R2W-FU borrowers / loans (LN_000093 … ), the asset FA_000016, the 2097-06
+  payroll Draft, a cancelled pending expense.
+
+**Follow-ups for the API**
+- A depreciation-run history read (W-7).
+- No new web-only enum label: «قرض قائم», «المتاح», «معكوس» are fixed texts, not enum values.

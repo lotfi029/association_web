@@ -7,10 +7,12 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { AssetsApiService } from '@data/finance/assets-api.service';
-import type { AssetCategoryItem, CreateAssetCommand } from '@data/finance/models/asset.model';
+import type {
+  AssetCategoryItem,
+  AssetPurchaseCandidate,
+  CreateAssetCommand,
+} from '@data/finance/models/asset.model';
 import type { FinanceSettingItem } from '@data/finance/models/finance-setting.model';
-import type { TransactionDetail } from '@data/finance/models/transaction.model';
-import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
@@ -22,16 +24,18 @@ import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } fr
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { isMoney, safeValue } from '../shared/finance-errors';
 import { assetErrorMessage, monthlyDepreciation, monthsLeft } from './asset-errors';
+import { R2_BASELINE } from '@data/finance/r2-baseline';
 
 type Source = 'Purchase' | 'InKind' | 'Opening';
 
 /**
- * R2W7 (G7-B, prototype v3 `assets` «إضافة أصل»): a two-step drawer. Step 1 — the source: «من مشتريات معتمدة» (only with
- * `purchaseId`, from the expense's «سجّل الأصل»: amount, date and fund come from `GET /transactions/{id}` and the API takes
- * them from the purchase — A-4's candidate list is absent), «تبرع عيني» (the donor, the estimated value), «رصيد افتتاحي»
+ * R2W7 (G7-B, prototype v3 `assets` «إضافة أصل»): a two-step drawer. Step 1 — the source: «من مصروف مسجّل» (R2W-FU5,
+ * A-4: the picker of `GET /assets/purchase-candidates?fundId` — a row below `Finance.Assets.MinValue` is greyed with
+ * «أقل من حد الأصل»; the expense's «سجّل الأصل» preselects its row with `?purchase=`; amount, date and fund are the
+ * purchase's own and the API takes them from it), «تبرع عيني» (the donor, the estimated value), «رصيد افتتاحي»
  * (+ the depreciation until the system started). Step 2 — the asset: name, category (its default life), life, location,
- * custodian (only with `Funds.AssignAccess` | `Accounts.Manage`, the employee lookup's gate — C12), notes; the monthly
- * depreciation and «تنتهي قيمته بعد N شهر» live. `POST /assets` (`Finance.Assets.Manage`). Every field has its ⓘ line.
+ * custodian (the employee lookup admits `Assets.Manage` since R2-FIX-2 — A-6), notes; the monthly depreciation and
+ * «تنتهي قيمته بعد N شهر» live. `POST /assets` (`Finance.Assets.Manage`). Every field has its ⓘ line.
  */
 @Component({
   selector: 'app-asset-wizard',
@@ -41,7 +45,6 @@ type Source = 'Purchase' | 'InKind' | 'Opening';
 })
 export class AssetWizard {
   private readonly api = inject(AssetsApiService);
-  private readonly transactions = inject(TransactionsApiService);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -51,20 +54,27 @@ export class AssetWizard {
   protected readonly formatDateOnly = formatDateOnly;
 
   readonly open = input(false);
-  /** An approved asset-purchase expense (`?purchase=`). */
+  /** An approved expense to preselect among the candidates (`?purchase=`, from the expense's «سجّل الأصل»). */
   readonly purchaseId = input<string | null>(null);
   /** The header fund (`null` = every fund in scope). */
   readonly fundId = input<string | null>(null);
   readonly closed = output<void>();
   readonly saved = output<string>();
 
-  protected readonly canPickCustodian = computed(() =>
-    this.permissions.hasAny([FinancePermissions.Funds.AssignAccess, FinancePermissions.Accounts.Manage]),
+  /** A-6 (R2-FIX-2 F-1): the employee lookup admits `Assets.Manage` — the wizard's own permission (flag `a6…`). */
+  protected readonly canPickCustodian = computed(
+    () =>
+      (R2_BASELINE.a6EmployeeLookupForAccountant &&
+        this.permissions.has(FinancePermissions.Assets.Manage)) ||
+      this.permissions.hasAny([
+        FinancePermissions.Funds.AssignAccess,
+        FinancePermissions.Accounts.Manage,
+      ]),
   );
 
   protected readonly step = signal<1 | 2>(1);
   protected readonly source = signal<Source>('InKind');
-  protected readonly purchase = signal<TransactionDetail | null>(null);
+  protected readonly purchase = signal<AssetPurchaseCandidate | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -92,8 +102,16 @@ export class AssetWizard {
     (safeValue(this.categories) ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: `${c.nameAr} (${c.defaultLifeYears} سنوات)` })),
   );
   protected readonly fundOptions = computed<readonly FieldOption[]>(() => this.fundScope.funds().map((f) => ({ value: f.id, label: f.nameAr })));
+  /** A-4: the candidates of the header fund (every fund in scope when none). */
+  protected readonly candidates = httpResource<readonly AssetPurchaseCandidate[]>(() => {
+    if (!this.open()) return undefined;
+    const fundId = this.fundId();
+    const params: Record<string, string> = fundId ? { fundId } : {};
+    return { url: '/api/finance/assets/purchase-candidates', params };
+  });
+  protected readonly candidateRows = computed(() => safeValue(this.candidates) ?? []);
   protected readonly sourceOptions = computed(() => [
-    { id: 'Purchase' as const, label: 'من مشتريات معتمدة', disabled: !this.purchaseId() },
+    { id: 'Purchase' as const, label: 'من مصروف مسجّل', disabled: false },
     { id: 'InKind' as const, label: 'تبرع عيني', disabled: false },
     { id: 'Opening' as const, label: 'رصيد افتتاحي', disabled: false },
   ]);
@@ -112,11 +130,18 @@ export class AssetWizard {
 
   constructor() {
     effect(() => {
-      const open = this.open();
-      const purchaseId = this.purchaseId();
+      this.open();
+      this.purchaseId();
+      untracked(() => this.reset());
+    });
+    // `?purchase=` preselects its row once the candidates are on hand.
+    effect(() => {
+      const rows = this.candidateRows();
+      const id = this.purchaseId();
       untracked(() => {
-        this.reset();
-        if (open && purchaseId) void this.loadPurchase(purchaseId);
+        if (!id || this.purchase()) return;
+        const row = rows.find((r) => r.transactionId === id);
+        if (row?.meetsMinValue) this.pickCandidate(row);
       });
     });
   }
@@ -141,22 +166,17 @@ export class AssetWizard {
     this.notes.set('');
   }
 
-  private async loadPurchase(id: string): Promise<void> {
-    try {
-      const t = await firstValueFrom(this.transactions.get(id));
-      if (this.purchaseId() !== id) return;
-      this.purchase.set(t);
-      this.cost.set(t.amount);
-      this.acquiredOn.set(t.date);
-      this.assetFundId.set(t.fundId);
-      this.notes.set(t.notes ?? '');
-    } catch (error: unknown) {
-      this.error.set(assetErrorMessage(error, this.errorDisplay));
-    }
+  protected pickCandidate(row: AssetPurchaseCandidate): void {
+    if (!row.meetsMinValue) return;
+    this.purchase.set(row);
+    this.cost.set(row.amount);
+    this.acquiredOn.set(row.date);
+    this.assetFundId.set(row.fundId);
+    if (!this.notes()) this.notes.set(row.notes ?? '');
+    this.error.set(null);
   }
 
   protected chooseSource(s: Source): void {
-    if (s === 'Purchase' && !this.purchaseId()) return;
     this.source.set(s);
     this.error.set(null);
     if (s !== 'Purchase' && this.purchase()) {
@@ -164,7 +184,6 @@ export class AssetWizard {
       this.cost.set(null);
       this.acquiredOn.set(todayCairo());
     }
-    if (s === 'Purchase' && this.purchaseId() && !this.purchase()) void this.loadPurchase(this.purchaseId()!);
   }
 
   protected pickCategory(id: string | null): void {
@@ -191,7 +210,7 @@ export class AssetWizard {
 
   private stepOneProblem(): string | null {
     const s = this.source();
-    if (s === 'Purchase') return this.purchase() ? null : 'افتح مصروف «شراء أصل» معتمدًا واضغط «سجّل الأصل».';
+    if (s === 'Purchase') return this.purchase() ? null : 'اختر المصروف من القائمة.';
     if (!this.assetFundId()) return 'اختر الصندوق.';
     if (!this.acquiredOn()) return 'تاريخ الاقتناء مطلوب.';
     if (this.acquiredOn() > todayCairo()) return 'تاريخ الاقتناء لا يكون بعد اليوم.';
@@ -232,7 +251,7 @@ export class AssetWizard {
       cost: s === 'Purchase' ? null : this.cost(),
       openingDepreciation: s === 'Opening' ? (this.openingDepreciation() ?? 0) : 0,
       lifeYears: life,
-      purchaseTransactionId: s === 'Purchase' ? this.purchaseId() : null,
+      purchaseTransactionId: s === 'Purchase' ? (this.purchase()?.transactionId ?? null) : null,
       donorSupplierId: s === 'InKind' ? this.donorId() : null,
       location: this.location().trim() || null,
       custodianEmployeeId: this.custodianId(),

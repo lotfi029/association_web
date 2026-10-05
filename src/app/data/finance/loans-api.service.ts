@@ -13,8 +13,11 @@ import type {
   LoanFundSummary,
   LoanListFilters,
   LoanListItem,
+  LoanPendingWork,
+  OpeningRequest,
   PayoutRequest,
   RegisterLoanCommand,
+  RegisterOpeningLoanCommand,
   UpdateLoanRequest,
 } from './models/loan.model';
 import { queryParams } from './r2-params';
@@ -26,7 +29,7 @@ import { queryParams } from './r2-params';
  * - register, update, cancel, payout: `Finance.Loans.Manage`; approve (concurrent) and review a collection: `…Approve`;
  * - preview, collect, add a contact: `Finance.Loans.Collect`; write-off: `Finance.Loans.WriteOff`.
  * Loans are scoped by the caller's FundAccess to the loan fund (404 out of scope); the list pages 0-based with
- * `X-Total-Count`. A-2 (`/pending`), A-3 (`/collections`) and I-1 (`/opening`) are absent on the target (r2-baseline).
+ * `X-Total-Count`. R2W-FU (API master f8110ac): A-2 `/pending`, A-3 `/collections`, I-1 `/opening`.
  */
 @Injectable({ providedIn: 'root' })
 export class LoansApiService {
@@ -46,6 +49,16 @@ export class LoansApiService {
 
   register(command: RegisterLoanCommand) {
     return this.http.post<{ id: string }>('/api/finance/loans', command);
+  }
+
+  /** I-1 (Loans.Setup): an existing loan with what was collected before the system — no payout. */
+  registerOpening(command: RegisterOpeningLoanCommand) {
+    return this.http.post<{ id: string }>('/api/finance/loans/opening', command);
+  }
+
+  /** I-1 (Loans.Setup): 409 `Loan.OpeningLocked` once a collection or a write-off exists. */
+  updateOpening(id: string, request: OpeningRequest) {
+    return this.http.put<void>(`/api/finance/loans/${id}/opening`, request);
   }
 
   update(id: string, request: UpdateLoanRequest) {
@@ -78,6 +91,11 @@ export class LoansApiService {
 
   collect(id: string, request: CollectionRequest) {
     return this.http.post<LoanCollectionResult>(`/api/finance/loans/${id}/collections`, request);
+  }
+
+  /** A-2: Loans.Approve | Transactions.Approve | Entries.Approve; a section the caller lacks comes back `null`. */
+  pending() {
+    return this.http.get<LoanPendingWork>('/api/finance/loans/pending');
   }
 
   reviewCollection(transactionId: string) {

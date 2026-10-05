@@ -16,17 +16,20 @@ export const TOTAL_COUNT_HEADER = 'X-Total-Count';
 export class ServerPaging {
   readonly page = signal(1);
   readonly pageSize = signal(LIST_PAGE_SIZE);
+  /** The wire's first page: 0 (the RV6 lists, the default) or 1 (e.g. R2-FIX-1's `GET /loans/collections`). */
+  private readonly firstPage: 0 | 1;
 
-  constructor(reset: () => unknown) {
+  constructor(reset: () => unknown, options: { readonly firstPage?: 0 | 1 } = {}) {
+    this.firstPage = options.firstPage ?? 0;
     effect(() => {
       reset();
       untracked(() => this.page.set(1));
     });
   }
 
-  /** The query parameters for the current page (0-based on the wire). */
+  /** The query parameters for the current page (0-based on the wire unless `firstPage: 1`). */
   params(): Record<string, string> {
-    return { page: String(this.page() - 1), pageSize: String(this.pageSize()) };
+    return { page: String(this.page() - 1 + this.firstPage), pageSize: String(this.pageSize()) };
   }
 
   /** `ams-paged-table`'s `pageChanged`. */

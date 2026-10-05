@@ -25,31 +25,48 @@
             </button>
           }
         </div>
-        @if (!purchaseId()) {
-          <p class="hint">
-            ⓘ «من مشتريات معتمدة»: افتح مصروف «شراء أصل» المعتمد من «الحركات المالية» واضغط «سجّل
-            الأصل» — المبلغ والتاريخ والصندوق يُملؤون تلقائيًا.
-          </p>
-        }
         <div class="formgrid">
           @if (source() === 'Purchase') {
-            @if (purchase(); as p) {
-              <dl class="kv" data-testid="asset-purchase">
-                <dt>عملية الشراء</dt>
-                <dd>
-                  <span dir="ltr">{{ p.number }}</span>
-                </dd>
-                <dt>المبلغ</dt>
-                <dd class="num">{{ money(p.amount) }}</dd>
-                <dt>التاريخ</dt>
-                <dd>{{ formatDateOnly(p.date) }}</dd>
-                <dt>الصندوق</dt>
-                <dd>{{ p.fundNameAr }}</dd>
-              </dl>
-              <p class="hint">ⓘ التكلفة والتاريخ والصندوق من عملية الشراء نفسها ولا تُعدَّل هنا.</p>
-            } @else {
-              <p class="hint">جارٍ تحميل عملية الشراء…</p>
-            }
+            <div
+              class="candidates"
+              data-testid="asset-candidates"
+              role="radiogroup"
+              aria-label="المصروف"
+            >
+              <p class="hint">
+                ⓘ المصروفات المعتمدة التي لم يُسجل منها أصل — التكلفة والتاريخ والصندوق من المصروف
+                نفسه ولا تُعدَّل هنا.
+              </p>
+              @for (c of candidateRows(); track c.transactionId) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="candidate"
+                  [class.candidate--on]="purchase()?.transactionId === c.transactionId"
+                  [class.candidate--below]="!c.meetsMinValue"
+                  [attr.aria-checked]="purchase()?.transactionId === c.transactionId"
+                  [disabled]="!c.meetsMinValue"
+                  [attr.data-number]="c.number"
+                  (click)="pickCandidate(c)"
+                >
+                  <span dir="ltr">{{ c.number }}</span> · {{ formatDateOnly(c.date) }} ·
+                  <span class="num">{{ money(c.amount) }}</span> · {{ c.fundNameAr }}
+                  @if (c.categoryNameAr) {
+                    · {{ c.categoryNameAr }}
+                  }
+                  @if (c.payeeText) {
+                    · {{ c.payeeText }}
+                  }
+                  @if (!c.meetsMinValue) {
+                    <span class="candidate__below" data-testid="below-min">أقل من حد الأصل</span>
+                  }
+                </button>
+              } @empty {
+                <p class="hint" data-testid="asset-candidates-empty">
+                  لا مصروفات معتمدة متاحة لتسجيل أصل منها.
+                </p>
+              }
+            </div>
           } @else {
             @if (source() === 'InKind') {
               <div class="picker-wrap">

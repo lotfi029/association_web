@@ -20,8 +20,30 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
       {
         asOf: '2026-10-05',
         funds: [
-          { fundId: 'a', fundNameAr: 'صندوق أ', fundKind: 'General', cash: 10, loans: 0, assets: 5, owedToUs: 1, weOwe: 2, net: 14 },
-          { fundId: 'b', fundNameAr: 'صندوق ب', fundKind: 'Kitchen', cash: 1, loans: 0, assets: 0, owedToUs: 0, weOwe: 0, net: 1 },
+          {
+            fundId: 'a',
+            fundNameAr: 'صندوق أ',
+            fundKind: 'General',
+            cash: 10,
+            loans: 0,
+            assets: 5,
+            owedToUs: 1,
+            weOwe: 2,
+            net: 14,
+            openingLoans: 0,
+          },
+          {
+            fundId: 'b',
+            fundNameAr: 'صندوق ب',
+            fundKind: 'Kitchen',
+            cash: 1,
+            loans: 0,
+            assets: 0,
+            owedToUs: 0,
+            weOwe: 0,
+            net: 1,
+            openingLoans: 0,
+          },
         ],
         cash: 11,
         loans: 0,
@@ -29,11 +51,13 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
         owedToUs: 1,
         weOwe: 2,
         net: 15,
+        openingLoans: 0,
       },
       { headerFundId: 'b' },
     );
     expect(view.tables[0].rows[1]['fund']).toContain('صندوق رأس الصفحة');
     expect(view.tables[0].rows[0]['fund']).toBe('صندوق أ');
     expect(view.tables[0].footer?.['net']).toContain('15');
+    expect(view.tables[0].columns.map((c) => c.label)).toContain('منها قروض قائمة عند البدء');
   });
 });

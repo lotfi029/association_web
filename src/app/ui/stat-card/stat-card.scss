@@ -72,6 +72,9 @@ a.ams-stat:hover {
   gap: 6px;
 
   b {
+    // R2W-FU7: a long money value («644,716.67 ج.م.») wraps inside its card at 390px instead of widening the page.
+    min-width: 0;
+    overflow-wrap: anywhere;
     font-size: var(--fs-kpi);
     font-weight: 700;
     letter-spacing: -0.025em;

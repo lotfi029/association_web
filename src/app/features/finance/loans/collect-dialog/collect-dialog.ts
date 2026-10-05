@@ -15,7 +15,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { safeValue } from '../../shared/finance-errors';
+import { financeErrorMessage, problemCode, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 
 /** How the dialog is opened: for one loan (a row, the loan page) or with the borrower picker (the page action). */
@@ -33,6 +33,8 @@ const BLOCKING: Readonly<Record<string, string>> = {
   'Loan.NotActive': 'لا يوجد قرض نشط للمستفيد — لا يمكن التحصيل.',
   'Loan.NotPaidOut': 'القرض لم يُصرف بعد — لا يمكن التحصيل قبل اعتماد الصرف.',
   'Finance.FutureDate': 'تاريخ في المستقبل — اختر تاريخ اليوم أو قبله.',
+  // R2W-FU4 (R2-FIX-2 F-2): the date's lower bound is shown under the date field (`dateMessage`).
+  'Loan.CollectionBeforeOpening': 'تاريخ التحصيل قبل تاريخ إدخال القرض القائم — اختر تاريخًا بعده.',
 };
 
 /**
@@ -117,6 +119,10 @@ export class CollectDialog {
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
   protected readonly amount = signal<number | null>(null);
   protected readonly date = signal(todayCairo());
+  protected onDate(value: string | null): void {
+    this.date.set(value ?? '');
+    this.dateError.set(null);
+  }
   protected readonly accountId = signal<string | null>(null);
   protected readonly method = signal<string | null>(null);
   protected readonly notes = signal('');
@@ -136,8 +142,29 @@ export class CollectDialog {
     const base = BLOCKING[p.check] ?? 'لا يمكن الحفظ.';
     return p.check === 'Loan.Overpaid' ? `${base} ${money(p.remaining - p.pendingCollections)} فقط` : base;
   });
+  /** R2W-FU4 (I-1, R2-FIX-2 F-2): an existing loan's collections start on its `openingAsOfDate` — the date's lower bound
+   * (what was collected before it is already in the opening figure). The server's 400 `Loan.CollectionBeforeOpening`
+   * lands on the same field (`dateError`). */
+  protected readonly minDate = computed(() => this.loaded()?.openingAsOfDate ?? null);
+  protected readonly dateError = signal<string | null>(null);
+  protected readonly dateMessage = computed(() => {
+    const min = this.minDate();
+    if (min && this.date() && this.date() < min)
+      return `قرض قائم — لا يسبق التحصيل ${formatDateOnly(min)} (ما قبله داخل المبلغ الافتتاحي).`;
+    return this.dateError();
+  });
   protected readonly canSave = computed(
-    () => this.canCollect() && !!this.loaded() && !!this.shownPreview() && !this.blocking() && !!this.accountId() && (this.amount() ?? 0) > 0 && !!this.date() && this.date() <= this.today && !this.preview.isLoading(),
+    () =>
+      this.canCollect() &&
+      !!this.loaded() &&
+      !!this.shownPreview() &&
+      !this.blocking() &&
+      !!this.accountId() &&
+      (this.amount() ?? 0) > 0 &&
+      !!this.date() &&
+      this.date() <= this.today &&
+      !(this.minDate() && this.date() < this.minDate()!) &&
+      !this.preview.isLoading(),
   );
 
   constructor() {
@@ -183,6 +210,7 @@ export class CollectDialog {
     this.loanId.set(r?.loanId ?? null);
     this.amount.set(null);
     this.date.set(todayCairo());
+    this.dateError.set(null);
     this.accountId.set(null);
     this.method.set(null);
     this.notes.set('');
@@ -223,7 +251,9 @@ export class CollectDialog {
       this.toast.show(`سُجّل ${result.number} — ينتظر الاعتماد${result.needsReview ? ' · سيظهر في «تحتاج مراجعة»' : ''}`, 'success');
       this.saved.emit(result);
     } catch (error: unknown) {
-      this.error.set(loanErrorMessage(error, this.errorDisplay));
+      if (problemCode(error) === 'Loan.CollectionBeforeOpening')
+        this.dateError.set(financeErrorMessage(error, this.errorDisplay));
+      else this.error.set(loanErrorMessage(error, this.errorDisplay));
     } finally {
       this.busy.set(false);
     }

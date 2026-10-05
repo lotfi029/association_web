@@ -425,11 +425,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
         actions: [
           { id: 'collect', label: 'تحصيل قسط', detail: 'تحصيل من مستفيد', tab: 'loans', permission: 'Finance.Loans.Collect', query: { kind: 'collect' } },
           { id: 'loan', label: 'قرض جديد', detail: 'تسجيل مستفيد وقرض', tab: 'loans', permission: 'Finance.Loans.Manage' },
+          // R2W-FU4 (I-1): an existing loan entered with what was collected before the system (`POST /loans/opening`).
+          { id: 'existing', label: 'قرض قائم', detail: 'قرض بدأ قبل النظام', tab: 'loans', permission: 'Finance.Loans.Setup', query: { mode: 'opening' } },
         ],
         tabs: [
           tab('dashboard', 'اللوحة', ['Finance.Loans.View'], null, { badgeKeys: ['lnLate'] }),
           tab('loans', 'المستفيدون والقروض', ['Finance.Loans.View'], null),
-          // G9-B: three approve permissions; the reads need Loans.View as well.
+          // R2W-FU2 (A-3): the collections register, `GET /loans/collections` (Loans.View).
+          tab('collections', 'التحصيلات', ['Finance.Loans.View'], null),
+          // G9-B / R2W-FU1: `GET /loans/pending` takes any of the three approve permissions; Loans.View for the workspace.
           tab('pending', 'تنتظر اعتمادك', ['Finance.Loans.Approve', 'Finance.Transactions.Approve', 'Finance.Entries.Approve'], null, {
             allOf: ['Finance.Loans.View'],
             badgeKeys: ['lnAppr'],

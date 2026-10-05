@@ -12,7 +12,13 @@
       @if (d.loan.isConcurrent) {
         <ams-pill variant="warning" data-testid="loan-concurrent">قرض متزامن</ams-pill>
       }
+      @if (d.loan.isOpeningBalance) {
+        <ams-pill variant="neutral" data-testid="loan-opening">قرض قائم</ams-pill>
+      }
     </div>
+    @if (d.openingLine) {
+      <p class="note" data-testid="loan-opening-line">{{ d.openingLine }}</p>
+    }
     @if (otherLoans().length) {
       <div class="chips other-loans" data-testid="other-loans">
         <span class="muted">قروض أخرى للمستفيد:</span>
@@ -45,6 +51,15 @@
       }
       @if (mayEdit()) {
         <ams-button variant="secondary" data-testid="loan-edit" [disabled]="busy()" (click)="openEdit()">تعديل</ams-button>
+      }
+      @if (mayEditOpening()) {
+        <ams-button
+          variant="secondary"
+          data-testid="loan-edit-opening"
+          [disabled]="busy()"
+          (click)="openEditOpening()"
+          >تعديل البيانات الافتتاحية</ams-button
+        >
       }
       @if (mayWriteOff()) {
         <ams-button variant="secondary" data-testid="loan-writeoff" [disabled]="busy()" (click)="panel.set(panel() === 'writeoff' ? null : 'writeoff')">طلب إعفاء</ams-button>
@@ -85,6 +100,50 @@
         </div>
         <div class="form-actions">
           <ams-button variant="primary" data-testid="loan-writeoff-save" [disabled]="busy() || !writeOffReason().trim()" (click)="requestWriteOff()">إرسال طلب الإعفاء</ams-button>
+          <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
+        </div>
+      </section>
+    }
+    @if (panel() === 'opening') {
+      <section class="panel" data-testid="loan-opening-form" aria-label="تعديل البيانات الافتتاحية">
+        <p class="hint">ممكن ما دام لم يُسجل على القرض تحصيل ولا إعفاء في النظام.</p>
+        <div class="formgrid">
+          <ams-field
+            label="ما تم تحصيله حتى الآن"
+            hint="صفر أو أكثر وأقل من صافي المستحق"
+            [(value)]="editCollected"
+          />
+          <ams-field
+            label="حتى تاريخ"
+            kind="date"
+            hint="لا يسبق تاريخ التنفيذ ولا يتجاوز اليوم"
+            [(value)]="editAsOf"
+          />
+          <ams-field
+            label="اسم المشروع"
+            kind="select"
+            [options]="projectOptions()"
+            [value]="editProject() ?? ''"
+            (valueChange)="editProject.set($any($event))"
+          />
+          <ams-field label="تاريخ التسجيل" kind="date" [(value)]="editRegistration" />
+          <ams-field
+            label="تعديل تاريخ التنفيذ (اختياري)"
+            kind="date"
+            [optional]="true"
+            [(value)]="editOverride"
+          />
+          <ams-field label="اسم الضامن" [optional]="true" [(value)]="editGuarantor" />
+          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [(value)]="editNotes" />
+        </div>
+        <div class="form-actions">
+          <ams-button
+            variant="primary"
+            data-testid="loan-opening-save"
+            [disabled]="busy()"
+            (click)="saveOpening()"
+            >حفظ</ams-button
+          >
           <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
         </div>
       </section>
@@ -302,6 +361,9 @@
           </tbody>
         </table>
         <p>نسبة السداد: {{ percent(d.loan.figures.paymentRatio) }}</p>
+        @if (d.openingLine) {
+          <p data-testid="loan-sheet-opening">قرض قائم — {{ d.openingLine }}</p>
+        }
         <h3>سجل الأقساط المدفوعة</h3>
         <table>
           <thead><tr><th scope="col">رقم</th><th scope="col">تاريخ التحصيل</th><th scope="col">المدفوع</th><th scope="col">المقرر</th><th scope="col">التحقق</th></tr></thead>

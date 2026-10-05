@@ -115,6 +115,10 @@
               <dd>{{ enumLabel('paymentMethod', d.paymentMethod) }}</dd>
             }
           }
+          @if (d.loanId || d.settlesEntryId || d.payrollPostingId) {
+            <dt>مرتبط بـ</dt>
+            <dd class="cellpills" data-testid="tx-links"><app-transaction-links [doc]="d" /></dd>
+          }
           @if (d.type === 'Reversal' && d.reversesNumber) {
             <dt>يعكس</dt>
             <dd>

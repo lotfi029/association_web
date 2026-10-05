@@ -9,7 +9,7 @@ export type TransactionStatus = 'Draft' | 'PendingApproval' | 'Approved' | 'Reje
 export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Cheque' | 'Card' | 'MobileWallet';
 
 /** `TransactionSummary` — one row of the register (`GET /transactions`) and of the approvals queue (`GET /approvals`). */
-export interface TransactionSummary {
+export interface TransactionSummary extends TransactionLinks {
   readonly id: string;
   readonly number: string;
   readonly type: TransactionType;
@@ -41,6 +41,16 @@ export interface TransactionSummary {
   readonly approvedAtUtc: string | null;
 }
 
+/** R2-FIX-1 (A-1): the document's links (null when not set) — a loan payout / collection / their reversal carries the
+ * loan; a settlement (`?settles=`) the entry it settles; a payroll document its sheet. */
+export interface TransactionLinks {
+  readonly loanId?: string | null;
+  readonly loanNumber?: string | null;
+  readonly borrowerName?: string | null;
+  readonly settlesEntryId?: string | null;
+  readonly payrollPostingId?: string | null;
+}
+
 /** `TransactionPage` — `page` is 1-based; `size` ≤ 200. */
 export interface TransactionPage {
   readonly items: readonly TransactionSummary[];
@@ -51,7 +61,7 @@ export interface TransactionPage {
 
 /** `TransactionDetail` — every field with the names resolved server-side; `hasAttachment` downloads at
  * `GET /transactions/{id}/attachment`; `reversesNumber` / `reversedByNumber` are the reversal links. */
-export interface TransactionDetail {
+export interface TransactionDetail extends TransactionLinks {
   readonly id: string;
   readonly number: string;
   readonly type: TransactionType;

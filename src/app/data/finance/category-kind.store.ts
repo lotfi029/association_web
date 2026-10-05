@@ -5,10 +5,10 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { FinanceCategoriesApiService } from './finance-categories-api.service';
 
 /**
- * R2W5 (A-1 fallback, `r2-baseline.ts`): each category's rev. 2 `kind`, so a transaction row can say «قرض» / «تسوية» /
- * «رواتب» / «شراء أصل» without the A-1 links the API doesn't send yet. Loaded once per session from
- * `GET /api/finance/categories?includeInactive=true` — only with `Finance.Categories.View` (that read's gate); a role
- * without it simply gets no badge (never an id).
+ * Each category's rev. 2 `kind`, for the two RULES that depend on it (never a display badge — since R2W-FU3 the rows
+ * show the document's own A-1 links, `features/finance/shared/transaction-links.ts`): the entry form leaves out the
+ * system kinds (D-1), and the expense drawer offers «سجّل الأصل» on an `AssetPurchase` expense. Loaded once per session
+ * from `GET /api/finance/categories?includeInactive=true` — only with `Finance.Categories.View` (that read's gate).
  */
 @Injectable({ providedIn: 'root' })
 export class CategoryKindStore {
@@ -27,22 +27,5 @@ export class CategoryKindStore {
 
   kindOf(categoryId: string | null | undefined): string | null {
     return categoryId ? (this.kinds().get(categoryId) ?? null) : null;
-  }
-
-  /** The row badge of a document by its category kind, or null for an ordinary one. */
-  badgeOf(categoryId: string | null | undefined): string | null {
-    switch (this.kindOf(categoryId)) {
-      case 'LoanPayout':
-      case 'LoanRepayment':
-        return 'قرض';
-      case 'Settlement':
-        return 'تسوية';
-      case 'Payroll':
-        return 'رواتب';
-      case 'AssetPurchase':
-        return 'شراء أصل';
-      default:
-        return null;
-    }
   }
 }

@@ -106,9 +106,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Finance rev. 2 (R2W0 placeholders; each step swaps in its screen)
   floan: {
     dashboard: () => r2Placeholder(),
-    loans: () => r2Placeholder(),
+    loans: () => import('@features/finance/loans/list/loans-list').then((m) => m.LoansListPage),
     pending: () => r2Placeholder(),
-    setup: () => r2Placeholder(),
+    setup: () => import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
   },
   fasset: {
     assets: () => r2Placeholder(),
@@ -312,6 +312,17 @@ export function detailRoutes(): Route[] {
       idInput: 'sponsorshipId',
       missingText: 'غير موجود أو خارج صناديقك.',
       drawer: () => import('@features/finance/sponsorships/sponsorship-drawer').then((m) => m.SponsorshipDrawer),
+    }),
+    // R2W2 (G5-B): the loan page — `LoanDrawer` inline (R3: the loan fund is FundAccess-scoped, a 404 reads «… صناديقك»).
+    detail('finance/loans', {
+      title: 'قرض حسن',
+      pageId: 'floan',
+      tabId: 'loans',
+      read: (id) => `/api/finance/loans/${id}`,
+      numberKey: 'loan.number',
+      idInput: 'loanId',
+      missingText: 'غير موجود أو خارج صناديقك.',
+      drawer: () => import('@features/finance/loans/drawer/loan-drawer').then((m) => m.LoanDrawer),
     }),
     // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
     {

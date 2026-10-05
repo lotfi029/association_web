@@ -1,0 +1,76 @@
+<div class="pagehead">
+  <div>
+    <h1>المستفيدون والقروض</h1>
+    <p>كل أعمدة شيت «المستفيدين» — مع فلتر المركز والقرية والحالة والبحث. «المحصلة» تُعدّ بالمبلغ لا بعدد سطور التحصيل؛ ✎ = تاريخ تنفيذ معدّل يدويًا.</p>
+  </div>
+  <div class="pagehead__actions">
+    <ams-button variant="ghost" data-testid="columns-toggle" (click)="chooserOpen.set(!chooserOpen())">الأعمدة ({{ shown().length }})</ams-button>
+    @if (canExport()) {
+      <ams-button variant="secondary" data-testid="loans-csv" [disabled]="exporting()" (click)="exportCsv()">تصدير CSV</ams-button>
+    }
+  </div>
+</div>
+
+@if (chooserOpen()) {
+  <ams-card heading="الأعمدة الظاهرة">
+    <div class="column-chooser" data-testid="column-chooser">
+      @for (c of allColumns; track c.key) {
+        <label class="check"><input type="checkbox" [checked]="shown().includes(c.key)" (change)="toggleColumn(c.key)" /> {{ c.label }}</label>
+      }
+    </div>
+  </ams-card>
+}
+
+<ams-card [flush]="true">
+  <div class="filters">
+    <ams-field label="المركز" kind="select" [options]="centerOptions()" [value]="centerId() ?? ''" (valueChange)="setCenter($any($event))" />
+    <ams-field label="القرية" kind="select" [options]="villageOptions()" [value]="villageId() ?? ''" (valueChange)="villageId.set($any($event) || null)" />
+    <ams-field label="المشروع" kind="select" [options]="projectOptions()" [value]="projectId() ?? ''" (valueChange)="projectId.set($any($event) || null)" />
+    <ams-field label="نوع التمويل" kind="select" [options]="productOptions()" [value]="productId() ?? ''" (valueChange)="productId.set($any($event) || null)" />
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status() ?? ''" (valueChange)="status.set($any($event) || null)" />
+    <ams-field label="حالة القرض" kind="select" [options]="lifecycleOptions" [value]="lifecycle() ?? ''" (valueChange)="lifecycle.set($any($event) || null)" />
+    <ams-field label="بحث" placeholder="الاسم أو الرقم القومي أو التليفون أو رقم القرض" [value]="searchText()" (valueChange)="onSearch($any($event))" />
+  </div>
+  <div class="filters-foot">
+    <ams-button variant="ghost" size="sm" (click)="clear()">مسح التصفية</ams-button>
+  </div>
+</ams-card>
+
+<ams-card [flush]="true">
+  @if (loans.isLoading() && !loans.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (listError(); as msg) {
+    <ams-empty [message]="msg" />
+  } @else if (noAccess(); as msg) {
+    <p class="note" data-testid="no-loan-access">{{ msg }}</p>
+  } @else if (total() === 0) {
+    <ams-empty message="لا قروض بهذه التصفية." />
+  } @else {
+    <ams-paged-table
+      data-testid="loans-table"
+      [columns]="columns()"
+      [rows]="rows()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+      (rowClicked)="open($event)"
+    >
+      <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
+      <ng-template amsCellTemplate="nid" let-row><span dir="ltr">{{ row.nationalId }}</span></ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="displayStatusPill(row.figures.displayStatus).variant">{{ displayStatusPill(row.figures.displayStatus).label }}</ams-pill>
+        @if (row.status === 'PayoutPending') {
+          <ams-pill variant="warning">الصرف ينتظر الاعتماد</ams-pill>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="lifecycle" let-row>
+        <ams-pill [variant]="loanStatusPill(row.status).variant">{{ loanStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-paged-table>
+  }
+</ams-card>
+
+<app-loan-drawer [loanId]="drawer.id()" (closed)="drawer.close()" (changed)="loans.reload()" />

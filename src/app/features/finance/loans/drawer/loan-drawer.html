@@ -1,0 +1,238 @@
+<ams-drawer [open]="loanId() !== null" [title]="title()" [tabs]="tabs" [(activeTabId)]="activeTabId" [pageLink]="loanId() ? '/finance/loans/' + loanId() : null" (closed)="closed.emit()">
+  @if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detailError(); as msg) {
+    <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
+  } @else if (loaded(); as d) {
+    <div class="ln-head" data-testid="loan-head">
+      <h2>{{ d.loan.borrowerName }}</h2>
+      <ams-pill [variant]="displayStatusPill(d.loan.figures.displayStatus).variant" data-testid="loan-display-status">{{ displayStatusPill(d.loan.figures.displayStatus).label }}</ams-pill>
+      <ams-pill [variant]="loanStatusPill(d.loan.status).variant" data-testid="loan-lifecycle">{{ loanStatusPill(d.loan.status).label }}</ams-pill>
+      <span class="muted" dir="ltr">{{ d.loan.number }}</span>
+      @if (d.loan.isConcurrent) {
+        <ams-pill variant="warning" data-testid="loan-concurrent">قرض متزامن</ams-pill>
+      }
+    </div>
+    @if (otherLoans().length) {
+      <div class="chips other-loans" data-testid="other-loans">
+        <span class="muted">قروض أخرى للمستفيد:</span>
+        @for (o of otherLoans(); track o.id) {
+          <a class="chip-link" [routerLink]="['/finance/loans', o.id]"><span dir="ltr">{{ o.number }}</span> · {{ loanStatusPill(o.status).label }}</a>
+        }
+      </div>
+    }
+
+    <div class="kpis" data-testid="loan-kpis">
+      <div class="kpi"><span class="kpi__label">المتبقي</span><b class="kpi__value num" data-testid="kpi-remaining">{{ money(d.loan.figures.remaining) }}</b></div>
+      <div class="kpi"><span class="kpi__label">أقساط متأخرة</span><b class="kpi__value num" [class.kpi__value--danger]="d.loan.figures.late > 0" data-testid="kpi-late">{{ d.loan.figures.late }}</b></div>
+      <div class="kpi"><span class="kpi__label">أول قسط غير مدفوع</span><b class="kpi__value" data-testid="kpi-first-unpaid">{{ formatDateOnly(d.loan.figures.firstUnpaid) }}</b></div>
+      <div class="kpi"><span class="kpi__label">نسبة السداد</span><b class="kpi__value num" data-testid="kpi-ratio">{{ percent(d.loan.figures.paymentRatio) }}</b></div>
+    </div>
+    <div class="ratio">
+      <b>نسبة السداد</b>
+      <ams-meter [used]="d.loan.figures.collected" [total]="d.loan.netDue" />
+    </div>
+
+    <div class="doc-actions" data-testid="loan-actions">
+      <ams-button variant="secondary" data-testid="loan-print" (click)="print()">طباعة الكشف</ams-button>
+    </div>
+
+    @switch (activeTabId()) {
+      @case ('summary') {
+        <section data-testid="loan-summary" aria-label="ملخص">
+          <dl class="deflist">
+            <dt>الرقم القومي</dt>
+            <dd dir="ltr" class="ltr-cell">{{ d.loan.nationalId }}</dd>
+            <dt>المركز — القرية</dt>
+            <dd>{{ d.loan.centerNameAr }} — {{ d.loan.villageNameAr }}</dd>
+            <dt>تليفون</dt>
+            <dd>
+              @if (telHref(d.loan.phone); as tel) {
+                <a [href]="tel" dir="ltr">{{ d.loan.phone }}</a>
+                @if (waHref(d.loan.phone); as wa) {
+                  · <a [href]="wa" target="_blank" rel="noopener">واتساب</a>
+                }
+              } @else {
+                لا يوجد رقم
+              }
+            </dd>
+            <dt>اسم المشروع</dt>
+            <dd>{{ d.loan.projectNameAr }}</dd>
+            <dt>نوع التمويل</dt>
+            <dd>{{ d.loan.productNameAr }}</dd>
+            <dt>تاريخ التسجيل</dt>
+            <dd>{{ formatDateOnly(d.loan.registrationDate) }}</dd>
+            <dt>تاريخ التنفيذ</dt>
+            <dd>{{ formatDateOnly(d.loan.executionDate) }}{{ d.loan.executionDateOverride ? ' (معدّل يدويًا)' : '' }}</dd>
+            <dt>الضامن</dt>
+            <dd>{{ d.loan.guarantorName ?? '—' }}@if (d.loan.guarantorNationalId) { · <span dir="ltr">{{ d.loan.guarantorNationalId }}</span>}@if (d.loan.guarantorPhone) { · <span dir="ltr">{{ d.loan.guarantorPhone }}</span>}</dd>
+            @if (d.notes) {
+              <dt>ملاحظات</dt>
+              <dd>{{ d.notes }}</dd>
+            }
+          </dl>
+          <div class="sheet-rows" data-testid="loan-figures">
+            <div class="sheet-row">
+              <div class="box"><span>قيمة التمويل</span><b class="num" data-testid="fig-amount">{{ money(d.loan.amount) }}</b></div>
+              <div class="box"><span>نسبة الخصم</span><b class="num">{{ percent(d.loan.discountRate) }}</b></div>
+              <div class="box"><span>صافي المستحق</span><b class="num" data-testid="fig-net">{{ money(d.loan.netDue) }}</b></div>
+              <div class="box"><span>القسط المقرر</span><b class="num" data-testid="fig-installment">{{ money(d.loan.installmentAmount) }}</b></div>
+              <div class="box"><span>عدد الأقساط</span><b class="num">{{ d.loan.installmentCount }}</b></div>
+              <div class="box"><span>القسط الأخير</span><b class="num">{{ money(d.loan.lastInstallmentAmount) }}</b></div>
+            </div>
+            <div class="sheet-row">
+              <div class="box"><span>الأقساط المحصلة</span><b class="num ok" data-testid="fig-paid-count">{{ d.loan.figures.paidCount }}</b></div>
+              <div class="box"><span>الأقساط المتبقية</span><b class="num">{{ d.loan.figures.remainingCount }}</b></div>
+              <div class="box"><span>المبلغ المحصل</span><b class="num ok" data-testid="fig-collected">{{ money(d.loan.figures.collected) }}</b></div>
+              <div class="box"><span>الرصيد المتبقي</span><b class="num warn" data-testid="fig-remaining">{{ money(d.loan.figures.remaining) }}</b></div>
+              <div class="box"><span>مستحقة حتى اليوم</span><b class="num">{{ d.loan.figures.dueToDate }}</b></div>
+              <div class="box"><span>أقساط متأخرة</span><b class="num" [class.bad]="d.loan.figures.late > 0" data-testid="fig-late">{{ d.loan.figures.late }}</b></div>
+            </div>
+            <div class="sheet-row">
+              <div class="box"><span>المطلوب هذا الشهر</span><b class="num" data-testid="fig-month">{{ money(d.loan.figures.amountThisMonth) }}</b></div>
+              <div class="box"><span>المدفوع هذا الشهر</span><b class="num">{{ money(d.loan.figures.paidThisMonth) }}</b></div>
+              <div class="box"><span>أول قسط غير مدفوع</span><b>{{ formatDateOnly(d.loan.figures.firstUnpaid) }}</b></div>
+              <div class="box"><span>تاريخ آخر قسط</span><b>{{ formatDateOnly(d.loan.figures.lastInstallmentDate) }}</b></div>
+              @if (d.loan.writtenOffAmount > 0) {
+                <div class="box"><span>المعفى</span><b class="num">{{ money(d.loan.writtenOffAmount) }}</b></div>
+              }
+            </div>
+          </div>
+        </section>
+      }
+      @case ('schedule') {
+        <div class="table-wrap">
+          <table class="lines" data-testid="loan-schedule">
+            <caption class="sr-only">جدول الأقساط</caption>
+            <thead>
+              <tr><th scope="col">القسط</th><th scope="col">تاريخ الاستحقاق</th><th scope="col" class="num">المبلغ</th><th scope="col" class="num">المدفوع</th><th scope="col">الحالة</th></tr>
+            </thead>
+            <tbody>
+              @for (i of d.schedule; track i.seqNo) {
+                <tr>
+                  <td class="num">{{ i.seqNo }}</td>
+                  <td>{{ formatDateOnly(i.dueDate) }}</td>
+                  <td class="num">{{ money(i.amount) }}</td>
+                  <td class="num">{{ money(i.paidAmount) }}</td>
+                  <td><ams-pill [variant]="installmentPill(i.state).variant">{{ installmentPill(i.state).label }}</ams-pill></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="empty">جدول الأقساط يُنشأ بعد اعتماد الصرف.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('payments') {
+        <div class="table-wrap">
+          <table class="lines" data-testid="loan-payments">
+            <caption class="sr-only">سجل الأقساط المدفوعة</caption>
+            <thead>
+              <tr><th scope="col">رقم</th><th scope="col">تاريخ التحصيل</th><th scope="col">المستند</th><th scope="col" class="num">المدفوع</th><th scope="col" class="num">المقرر</th><th scope="col">التحقق</th><th scope="col">الحالة</th></tr>
+            </thead>
+            <tbody>
+              @for (p of d.payments; track p.transactionId) {
+                <tr [class.reversed]="p.reversed">
+                  <td class="num">{{ p.index }}</td>
+                  <td>{{ formatDateOnly(p.date) }}</td>
+                  <td>
+                    @if (canViewTransactions()) {
+                      <a [routerLink]="['/finance/transactions']" [queryParams]="{ open: p.transactionId }" dir="ltr">{{ p.number }}</a>
+                    } @else {
+                      <span dir="ltr">{{ p.number }}</span>
+                    }
+                  </td>
+                  <td class="num">{{ money(p.amount) }}</td>
+                  <td class="num">{{ money(p.scheduled) }}</td>
+                  <td>
+                    <ams-pill [variant]="checkPill(p.check).variant">{{ checkPill(p.check).label }}</ams-pill>
+                    @if (p.needsReview) {
+                      <ams-pill variant="warning">تحتاج مراجعة</ams-pill>
+                    }
+                  </td>
+                  <td>
+                    {{ enumLabel('transactionStatus', p.documentStatus) }}
+                    @if (p.reversed) {
+                      <ams-pill variant="archived">معكوس</ams-pill>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="empty">لا توجد تحصيلات.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('contacts') {
+        <ul class="contact-log" data-testid="loan-contacts">
+          @for (c of d.contacts; track c.id) {
+            <li>
+              <b>{{ enumLabel('contactOutcome', c.outcome) }}</b>
+              <span class="muted"> · {{ enumLabel('contactReason', c.reason) }} · {{ formatInstantCairo(c.contactedAtUtc) }} · {{ c.contactedByName }}</span>
+              @if (c.followUpOn) {
+                <span class="muted"> · متابعة {{ formatDateOnly(c.followUpOn) }}</span>
+              }
+              @if (c.note) {
+                <div>{{ c.note }}</div>
+              }
+            </li>
+          } @empty {
+            <li class="muted">لا يوجد تواصل مسجّل.</li>
+          }
+        </ul>
+      }
+      @case ('actions') {
+        <dl class="deflist" data-testid="loan-actions-log">
+          <dt>مستند الصرف</dt>
+          <dd>
+            @if (d.payoutNumber && d.loan.payoutTransactionId && canViewTransactions()) {
+              <a [routerLink]="['/finance/transactions']" [queryParams]="{ open: d.loan.payoutTransactionId }" dir="ltr">{{ d.payoutNumber }}</a>
+            } @else {
+              <span dir="ltr">{{ d.payoutNumber ?? '—' }}</span>
+            }
+          </dd>
+          <dt>الإعفاء</dt>
+          <dd>{{ d.loan.writtenOffAmount > 0 ? money(d.loan.writtenOffAmount) : '—' }}</dd>
+          <dt>سبب الإلغاء</dt>
+          <dd>{{ d.cancelReason ?? '—' }}</dd>
+        </dl>
+      }
+    }
+
+    <!-- G5-A: the printable sheet («طباعة الكشف») — hidden on screen, the only thing on paper. -->
+    <ams-print-page title="كشف حساب مستفيد" [subtitle]="d.loan.number + ' · ' + d.loan.borrowerName" [signatures]="['توقيع المستفيد', 'توقيع المسؤول']">
+      <div class="print-only loan-sheet" data-testid="loan-sheet">
+        <p><b>{{ d.loan.borrowerName }}</b> — {{ displayStatusPill(d.loan.figures.displayStatus).label }} · {{ d.loan.productNameAr }} · {{ d.loan.centerNameAr }} — {{ d.loan.villageNameAr }} · <span dir="ltr">{{ d.loan.phone ?? '' }}</span></p>
+        <table>
+          <tbody>
+            <tr><th scope="row">الرقم القومي</th><td dir="ltr">{{ d.loan.nationalId }}</td><th scope="row">اسم المشروع</th><td>{{ d.loan.projectNameAr }}</td><th scope="row">قيمة التمويل</th><td>{{ money(d.loan.amount) }}</td></tr>
+            <tr><th scope="row">نسبة الخصم</th><td>{{ percent(d.loan.discountRate) }}</td><th scope="row">صافي المستحق</th><td>{{ money(d.loan.netDue) }}</td><th scope="row">تاريخ التنفيذ</th><td>{{ formatDateOnly(d.loan.executionDate) }}</td></tr>
+            <tr><th scope="row">القسط المقرر</th><td>{{ money(d.loan.installmentAmount) }}</td><th scope="row">عدد الأقساط</th><td>{{ d.loan.installmentCount }}</td><th scope="row">الأقساط المحصلة</th><td>{{ d.loan.figures.paidCount }}</td></tr>
+            <tr><th scope="row">الأقساط المتبقية</th><td>{{ d.loan.figures.remainingCount }}</td><th scope="row">المبلغ المحصل</th><td>{{ money(d.loan.figures.collected) }}</td><th scope="row">الرصيد المتبقي</th><td>{{ money(d.loan.figures.remaining) }}</td></tr>
+            <tr><th scope="row">أقساط متأخرة</th><td>{{ d.loan.figures.late }}</td><th scope="row">المطلوب هذا الشهر</th><td>{{ money(d.loan.figures.amountThisMonth) }}</td><th scope="row">أول قسط غير مدفوع</th><td>{{ formatDateOnly(d.loan.figures.firstUnpaid) }}</td></tr>
+          </tbody>
+        </table>
+        <p>نسبة السداد: {{ percent(d.loan.figures.paymentRatio) }}</p>
+        <h3>سجل الأقساط المدفوعة</h3>
+        <table>
+          <thead><tr><th scope="col">رقم</th><th scope="col">تاريخ التحصيل</th><th scope="col">المدفوع</th><th scope="col">المقرر</th><th scope="col">التحقق</th></tr></thead>
+          <tbody>
+            @for (p of d.payments; track p.transactionId) {
+              <tr><td>{{ p.index }}</td><td>{{ formatDateOnly(p.date) }}</td><td>{{ money(p.amount) }}</td><td>{{ money(p.scheduled) }}</td><td>{{ checkPill(p.check).label }}</td></tr>
+            }
+          </tbody>
+        </table>
+        <h3>جدول الأقساط الكامل</h3>
+        <table>
+          <thead><tr><th scope="col">القسط</th><th scope="col">تاريخ الاستحقاق</th><th scope="col">المبلغ</th><th scope="col">المدفوع</th><th scope="col">الحالة</th></tr></thead>
+          <tbody>
+            @for (i of d.schedule; track i.seqNo) {
+              <tr><td>{{ i.seqNo }}</td><td>{{ formatDateOnly(i.dueDate) }}</td><td>{{ money(i.amount) }}</td><td>{{ money(i.paidAmount) }}</td><td>{{ installmentPill(i.state).label }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ams-print-page>
+  }
+</ams-drawer>

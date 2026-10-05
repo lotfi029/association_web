@@ -1,0 +1,92 @@
+// R2W2 (G5-B): the loan page's KPI strip and the sheet's three figure rows. Grid children are `minmax(0, 1fr)` so the
+// boxes wrap at 390px without a page scroll.
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--surface);
+
+  &__label {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  &__value {
+    font-size: 18px;
+    color: var(--heading);
+
+    &--danger {
+      color: var(--danger);
+    }
+  }
+}
+
+.other-loans {
+  margin-bottom: var(--s3);
+  align-items: center;
+}
+
+.chip-link {
+  padding: 2px var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  font-size: 12px;
+}
+
+.sheet-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+
+.sheet-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  gap: var(--s2);
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+
+  span {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  .ok {
+    color: var(--success);
+  }
+
+  .warn {
+    color: var(--warning);
+  }
+
+  .bad {
+    color: var(--danger);
+  }
+}
+
+.contact-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    padding: var(--s2) 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+tr.reversed td {
+  text-decoration: line-through;
+  color: var(--text-3);
+}

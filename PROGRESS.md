@@ -5590,3 +5590,46 @@ approved General-fund reconciliation, which this fresh database doesn't have (a 
 **Proof** `e2e/cloud/r2w1.mjs` (node, FinanceManager, read-only): every client's GET diffed key-by-key against the
 TypeScript model read from source — **45 checks, 0 failures** (extra 0, missing 0 everywhere; the I-5 coverage line has
 no `paidBefore`, as the baseline says).
+
+## R2W2 — Loans: setup, the list, the loan page (G5-B) and its printed sheet (2026-10-05)
+
+**Built** (`src/app/features/finance/loans/`)
+- `setup/loan-setup-page.ts` — tab `floan.setup` «أنواع التمويل والإعدادات» (prototype `lnset`), sections in a nested
+  `ams-tabs`: funding types (borrowers / collected / remaining, «🔒 مستخدم», new / edit / «نسخ كنوع جديد» / active),
+  centers → villages (two levels: add, rename, active), projects, settings (`PUT /loans/settings`, the prototype's
+  hints). Reads Loans.View; every write button only with Loans.Setup.
+- `setup/loan-product-drawer.ts` — the live terms (`util/loan-terms`), the server's values after save;
+  `Loan.ProductLocked` → «النوع مستخدم في قروض — انسخه نوعًا جديدًا» + «نسخ كنوع جديد» (copy mode, «(نسخة)» name).
+- `list/loans-list.ts` — tab `floan.loans` (prototype `lnlist`): filters center → village, project, product, display
+  status, lifecycle, search (300 ms); `ServerPaging` (0-based, `X-Total-Count`); the sheet's 22 columns with a chooser
+  (10 shown by default, kept per viewer in `localStorage` inside try/catch); CSV with Reports.Export; a row opens the loan
+  page, `?open=` the drawer; no loan-fund access → «ليس لديك وصول إلى صندوق القرض الحسن — اطلب من المدير المالي إضافتك».
+- `drawer/loan-drawer.ts` — G5-B: header (borrower, display + lifecycle pills, number, «قرض متزامن», chips to the
+  borrower's other loans from `GET /borrowers/{id}`), KPI strip (remaining, late, first unpaid, ratio + meter), tabs
+  «ملخص» (terms, dates, guarantor, `tel:` / `wa.me` links, the sheet's three figure rows) / «الأقساط» / «المدفوعات»
+  (collection order, check, review flag, document link with Transactions.View, reversed) / «التواصل» / «الإجراءات»;
+  «طباعة الكشف» prints the G5-A sheet through `ams-print-page` (A4, the letterhead logo). Every figure is the API's.
+- `app.pages.ts`: `detail('finance/loans', …)` (the loan page, `missingText` R3); C11: `layout/detail/detail-page.ts`
+  reads a dotted `numberKey` (`loan.number`).
+- `ui/tabs`: `idPrefix` input — a tab strip nested in a hub page gets prefixed ids and `data-inner-tab-id` (the
+  page's own tabs keep `data-tab-id`, which the hub, the IA proofs and the d9 sweep read).
+- `shared/loan-view.ts` (C6 local pills), `shared/loan-errors.ts` (the loan codes with a way out,
+  `extensions.borrowerId` of `Loan.NationalIdTaken`), `shared/loans.scss`.
+
+**Decisions taken**
+- Nested section tabs use `ams-tabs` with `idPrefix` (not a second tab component): one look, no clash with the hub.
+- `.table-wrap { position: relative }` in the loan styles: an `.sr-only` caption / header inside a scrolling table
+  otherwise escapes into the page width (seen at 390 px: 899 px wide).
+- The write-off entry has no read by loan (no `loanId` filter on `GET /entries`), so «الإجراءات» shows the written-off
+  amount, not a link to the entry (→ Deferred).
+
+**Proof** `e2e/cloud/r2w2.mjs`: **44 steps, 0 failures** (FinanceManager, LoansOfficer; KPROOF-R2W2 data):
+- type 12,000 / 10 % / 12 → 10,800 / 900 / 900 before save, the API's after save;
+- the used type → the «انسخه» message (shown, and the 409 on save) → «نسخ كنوع جديد» → a new type;
+- center → village filter = that center's villages only;
+- search by a fin11 national ID → that loan (LN_000016); CSV with Arabic headers;
+- the fin11 loan page: net / collected / remaining / paid / late / month / KPI = `GET /loans/{id}`; schedule 12, payments
+  5, contacts, actions = the API's; print media: the sheet (24 rows) + the decoded logo (`out/r2w2-loan-sheet-a4.pdf`);
+- axe 0 serious on the loan page, the list and setup; 390 / 768 / 1440 without horizontal scroll;
+- LoansOfficer with the loan-fund access taken off (PUT of the access list) → the access message; restored → the list;
+  setup read-only.

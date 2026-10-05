@@ -1,8 +1,8 @@
 /**
- * The 184 permission strings the API checks (38 HR/Identity/Settings + 115 Inventory/Suppliers/
+ * The 200 permission strings the API checks (184 + Finance rev. 2's 16 in R2W0) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
  * Beneficiaries/Kitchen, added in M0; W0 of the web chain added the 8 Inventory/Kitchen ones the API grew since
  * (`Inventory.PurchaseOrders.*`, `Kitchen.Store.*`, `Kitchen.Seasons.*`, `Kitchen.Costing.*`) and the 23
- * `FinancePermissions` — `GET /api/permissions/catalog` = 184 on the API target), mirrored symbol-for-symbol from the backend's own
+ * `FinancePermissions` — `GET /api/permissions/catalog` = 200 on the API target since Finance rev. 2), mirrored symbol-for-symbol from the backend's own
  * `*Permissions` classes — read verbatim, never retyped from memory:
  * - `HrPermissions`/`IdentityPermissions`/`SettingsPermissions`: `Hr.Contracts` (G3 entry).
  * - `InventoryPermissions`: `Inventory.Contracts/InventoryPermissions.cs` (55 constants).
@@ -348,7 +348,7 @@ export const KitchenPermissions = {
 } as const;
 
 /**
- * W0 (web chain). Mirrored verbatim from `Finance.Contracts/FinancePermissions.cs` — 23 constants
+ * W0 (web chain). Mirrored verbatim from `Finance.Contracts/FinancePermissions.cs` — 39 constants (23 + R2W0's 16)
  * (`FinancePermissionSource.ExpectedCount`). Every non-View action is implied by its group's View;
  * `Funds.AllFunds` is the only dangerous one: it bypasses fund scope (out-of-scope is 404, never 403).
  * Finance settings borrow `Settings.View` / `Settings.Update` (`SettingsPermissions`).
@@ -395,10 +395,43 @@ export const FinancePermissions = {
   Dashboard: {
     View: 'Finance.Dashboard.View',
   },
+  // R2W0 (Finance rev. 2, `FinancePermissions.cs:77-124`): +16.
+  Loans: {
+    View: 'Finance.Loans.View',
+    /** Register loans and borrowers, request payouts, cancel. */
+    Manage: 'Finance.Loans.Manage',
+    /** Collect installments and log contacts. */
+    Collect: 'Finance.Loans.Collect',
+    /** Approve concurrent loans and review collections. */
+    Approve: 'Finance.Loans.Approve',
+    /** Request a write-off of the remaining balance (dangerous). */
+    WriteOff: 'Finance.Loans.WriteOff',
+    /** Loan settings, centers, villages, projects and funding types. */
+    Setup: 'Finance.Loans.Setup',
+  },
+  Entries: {
+    View: 'Finance.Entries.View',
+    /** E1-E4. */
+    Create: 'Finance.Entries.Create',
+    Approve: 'Finance.Entries.Approve',
+    /** E5 forgive and E6 free entry (dangerous). */
+    Free: 'Finance.Entries.Free',
+  },
+  Assets: {
+    View: 'Finance.Assets.View',
+    Manage: 'Finance.Assets.Manage',
+    Dispose: 'Finance.Assets.Dispose',
+    /** Run / undo the monthly depreciation (dangerous). */
+    Depreciate: 'Finance.Assets.Depreciate',
+  },
+  Payroll: {
+    View: 'Finance.Payroll.View',
+    Post: 'Finance.Payroll.Post',
+  },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. 184 total: 38
- * HR/Identity/Settings + 57 Inventory + 8 Suppliers + 9 Beneficiaries + 49 Kitchen + 23 Finance. */
+/** Flattened union of every permission string, for the decoded-token type. 200 total: 38
+ * HR/Identity/Settings + 57 Inventory + 8 Suppliers + 9 Beneficiaries + 49 Kitchen + 39 Finance (R2W0: +16). */
 export type Permission =
   | (typeof HrPermissions.Employees)[keyof typeof HrPermissions.Employees]
   | (typeof HrPermissions.Departments)[keyof typeof HrPermissions.Departments]

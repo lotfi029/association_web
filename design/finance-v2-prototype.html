@@ -1,0 +1,1313 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الحسابات — نموذج v2 المقترح · جمعية الأمل</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{
+  --ground:#F5F3EE; --card:#FFFFFF; --line:#ECE8DF; --line2:#E7E3DA; --line3:#F0EDE6; --soft:#F7F5F0;
+  --ink:#1C2422; --ink2:#45514E; --muted:#5E6966; --faint:#9AA39F;
+  --deep:#0B3F52; --teal:#0E7C86; --teal2:#0B626B; --tealbg:#E6F4F3;
+  --gold:#F2C14E; --goldink:#3B2B00; --goldline:#B7790A; --goldbg:#FFFBF0;
+  --ok:#15803D; --okbg:#F0FDF4; --okbd:#BBF7D0;
+  --warn:#B45309; --warnbg:#FFFBEB; --warnbd:#FDE68A;
+  --bad:#B91C1C; --badbg:#FEF2F2; --badbd:#FECACA;
+  --info:#0E7490; --infobg:#ECFEFF; --infobd:#A5F3FC;
+  --num:'Inter', system-ui, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--ground);font-family:'Tajawal',system-ui,sans-serif;font-size:14px;line-height:1.5;color:var(--ink)}
+a{color:var(--teal);text-decoration:none}a:hover{color:var(--teal2)}
+button{font-family:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.n{font-family:var(--num)}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.end{text-align:end}
+
+/* shell */
+.app{display:flex;min-height:100vh}
+.side{width:256px;flex:none;background:var(--deep);color:#EAF2F3;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:12px;height:76px;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.12)}
+.logo{width:44px;height:44px;border-radius:12px;background:var(--gold);color:var(--goldink);display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.brand b{display:block;font-size:15px}.brand span{font-size:12px;color:#A7C3CA}
+.nav{flex:1;overflow-y:auto;padding:8px 12px 16px;display:flex;flex-direction:column;gap:2px}
+.nav .sec{font-size:11px;font-weight:700;color:#A7C3CA;padding:10px 10px 6px}
+.nav .sep{height:1px;background:rgba(255,255,255,.12);margin:8px 4px}
+.nav button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:9px;font-size:13.5px;color:#A7C3CA;cursor:pointer}
+.nav button.mod{color:#EAF2F3;font-size:14px}
+.nav button.sub{padding-inline-start:26px}
+.nav button:hover{background:rgba(255,255,255,.1)}
+.nav button[aria-current="page"]{background:#fff;color:var(--deep);font-weight:700}
+.nav button.dim{opacity:.55;cursor:default}.nav button.dim:hover{background:none}
+.v2{background:var(--gold);color:var(--goldink);border-radius:999px;font-size:10px;font-weight:800;padding:0 6px;line-height:17px;flex:none}
+.user{border-top:1px solid rgba(255,255,255,.12);padding:12px 16px;display:flex;align-items:center;gap:12px}
+.av{width:36px;height:36px;border-radius:999px;background:var(--gold);color:var(--goldink);display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.user b{display:block;font-size:13px}.user span{font-size:12px;color:#A7C3CA}
+
+.body{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{height:64px;flex:none;background:#fff;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:12px;padding:0 28px;position:sticky;top:0;z-index:5}
+.crumb{flex:1;color:var(--muted)}.crumb b{color:var(--ink)}
+.chip{height:32px;padding:0 12px;border:1px solid #D6D1C6;border-radius:10px;display:inline-flex;align-items:center;gap:8px;font-size:13px;background:#fff}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none}
+.switch input{width:18px;height:18px;accent-color:var(--goldline)}
+.top .menuBtn{display:none!important}
+main{padding:24px 28px 40px;display:flex;flex-direction:column;gap:16px;max-width:1500px;width:100%}
+
+/* atoms */
+h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--deep)}
+h2{margin:0;font-size:16px;font-weight:700;color:var(--deep)}
+.sub{margin:0;font-size:14px;color:var(--muted)}
+.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.head>.t{flex:1;min-width:280px;display:flex;flex-direction:column;gap:4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(28,36,34,.04),0 4px 16px rgba(28,36,34,.05)}
+.pad{padding:16px 20px}
+.new{border:2px dashed var(--goldline)!important;background-color:var(--goldbg)}
+.new.white{background-color:#fff}
+body.nohl .new{border:1px solid var(--line)!important;background-color:#fff}
+body.nohl .hlrow{background:#fff!important}
+body.nohl .v2tag{display:none}
+.v2tag{background:var(--gold);color:var(--goldink);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.kpi{padding:12px 16px;display:flex;flex-direction:column;gap:2px;border-radius:14px}
+.kpi .l{font-size:12px;color:var(--muted)}.kpi .v{font-family:var(--num);font-size:21px;font-weight:700}.kpi .s{font-size:12px;color:var(--muted)}
+a.kpi{color:var(--ink)}a.kpi:hover{filter:brightness(.98)}
+.btn{height:38px;padding:0 16px;border-radius:10px;border:1px solid var(--teal);background:var(--teal);color:#fff;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.btn:hover{background:var(--teal2)}
+.btn.ghost{background:#fff;color:var(--ink);border-color:#D6D1C6}.btn.ghost:hover{background:var(--line3)}
+.btn.sm{height:30px;padding:0 12px;font-size:12px;border-radius:8px}
+.btn[disabled]{background:var(--line2);border-color:var(--line2);color:var(--muted);cursor:not-allowed}
+.seg{display:inline-flex;gap:4px;background:var(--line);border-radius:12px;padding:4px;flex-wrap:wrap}
+.seg button{height:34px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:var(--ink2);font-size:13.5px;font-weight:500;cursor:pointer}
+.seg button[aria-selected="true"],.seg button[aria-checked="true"]{background:#fff;color:var(--deep);font-weight:700}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:500;border:1px solid;white-space:nowrap;justify-self:start}
+.ok{background:var(--okbg);color:var(--ok);border-color:var(--okbd)}.warn{background:var(--warnbg);color:var(--warn);border-color:var(--warnbd)}
+.bad{background:var(--badbg);color:var(--bad);border-color:var(--badbd)}.info{background:var(--infobg);color:var(--info);border-color:var(--infobd)}
+.neu{background:var(--line3);color:var(--ink2);border-color:var(--line2)}
+.bar{height:8px;border-radius:99px;background:var(--line3);overflow:hidden}.bar>i{display:block;height:100%;border-radius:99px}
+
+/* tables */
+.tbl{overflow:hidden;display:flex;flex-direction:column}
+.tbl .scroll{overflow:auto}
+.tr{display:grid;gap:12px;padding:9px 20px;border-bottom:1px solid var(--line3);align-items:center;font-size:13px;min-width:max-content}
+.th{background:var(--soft);font-size:12px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line2)}
+.tr.grp{background:var(--soft);font-weight:800}
+.tr.total{border-top:2px solid var(--deep);font-weight:800;font-size:14px}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tfoot{display:flex;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--line2);flex-wrap:wrap}
+
+/* impact panel */
+.impact{border-radius:14px;padding:14px 18px;display:flex;gap:14px;align-items:flex-start;border:1px solid}
+.impact b{display:block;font-size:13px;margin-bottom:4px}
+.impact p{margin:0;font-size:13px;line-height:1.7}
+.impact.teal{background:var(--infobg);border-color:var(--infobd)}.impact.teal b{color:var(--info)}
+.impact.orange{background:var(--warnbg);border-color:var(--warnbd)}.impact.orange b{color:var(--warn)}
+.impact.red{background:var(--badbg);border-color:var(--badbd)}.impact.red b{color:var(--bad)}
+.impact .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;background:#fff;font-weight:800}
+
+/* map */
+.mapgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.fcard{padding:16px 18px;display:flex;flex-direction:column;gap:10px;border-radius:16px}
+.fcard .no{width:28px;height:28px;border-radius:9px;background:var(--deep);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.fcard h2{flex:1;font-size:16px;font-weight:800}
+.kv{display:grid;grid-template-columns:44px minmax(0,1fr);gap:3px 8px;font-size:13px;line-height:1.5}
+.kv .k{color:var(--muted);font-weight:500}.kv .k2{color:#8A5A00;font-weight:700}
+.tag{font-size:12px;border-radius:8px;padding:2px 8px;border:1px solid}
+.legend{display:flex;flex-direction:column;gap:6px;padding:12px 16px}
+.legend span{display:flex;align-items:center;gap:8px;font-size:13px}
+.sw{width:18px;height:12px;border-radius:4px;display:inline-block}
+
+/* attention list */
+.list .row{display:flex;align-items:center;gap:12px;padding:10px 20px;border-top:1px solid var(--line2)}
+.dot{width:8px;height:8px;border-radius:99px;flex:none}
+
+/* flow strip */
+.flow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 18px;border-radius:14px}
+.flow .box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.flow .box small{font-size:11px;color:var(--muted)}
+.flow .box.nw{border:2px dashed var(--goldline)}.flow .box.nw small{color:#8A5A00;font-weight:700}
+.arrow{color:var(--goldline);font-weight:800}
+
+/* months */
+.month{border-radius:12px;border:1px solid;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.month b{font-size:14px}.month span{font-size:12px}
+
+/* checklist */
+.chk{display:flex;align-items:flex-start;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line3)}
+.chk input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--teal);flex:none}
+.chk label{font-weight:700;cursor:pointer;display:block}
+
+/* radio cards */
+.rcard{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:#fff;text-align:start;cursor:pointer;width:100%}
+.rcard[aria-checked="true"]{border-color:var(--teal);background:var(--tealbg)}
+.rcard .rd{width:16px;height:16px;border-radius:99px;border:2px solid var(--faint);margin-top:2px;flex:none}
+.rcard[aria-checked="true"] .rd{border-color:var(--teal);background:var(--teal)}
+.rcard b{display:block;font-size:14px}.rcard span{font-size:12px;color:var(--muted)}
+
+/* receipt */
+.paperwrap{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.paper{width:600px;max-width:100%;min-height:850px;background:#fff;box-shadow:0 8px 30px rgba(28,36,34,.12);padding:36px 40px;display:flex;flex-direction:column;gap:18px}
+.paper .hd{display:flex;align-items:center;gap:14px;border-bottom:3px solid var(--deep);padding-bottom:14px}
+.paper .hd .logo{width:56px;height:56px;border-radius:14px;background:var(--deep);color:var(--gold);font-size:24px}
+.paper .fields{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 14px;font-size:14px}
+.paper .fields .k{color:var(--muted)}
+.amtbox{border:2px solid var(--deep);border-radius:14px;padding:16px 20px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.sigs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:8px}
+.sigs div{display:flex;flex-direction:column;gap:34px;font-size:13px}
+.sigs .ln{border-top:1px solid var(--faint);padding-top:4px}
+.pfoot{margin-top:auto;display:flex;align-items:flex-end;gap:16px;border-top:1px dashed #D6D1C6;padding-top:16px}
+.qr{width:96px;height:96px;border:2px dashed var(--faint);border-radius:8px;display:grid;place-items:center;font-family:var(--num);font-weight:700;color:var(--muted);flex:none}
+.stamp{width:92px;height:92px;border-radius:99px;border:2px solid;display:grid;place-items:center;text-align:center;font-size:12px;font-weight:700;transform:rotate(-12deg);flex:none;opacity:.85}
+
+/* phone */
+.phone{width:390px;height:844px;border-radius:44px;border:10px solid #1C2422;background:var(--ground);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(28,36,34,.25);flex:none}
+.phone .ph{background:var(--deep);color:#fff;padding:22px 20px 56px}
+.phone .pc{margin:-40px 16px 0;background:#fff;border-radius:18px;box-shadow:0 4px 18px rgba(11,63,82,.12);padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.phone .sec{padding:18px 16px 0;display:flex;flex-direction:column;gap:10px}
+.phone .item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+
+.inp{height:34px;border:1px solid #D6D1C6;border-radius:9px;padding:0 10px;font:inherit;font-size:13px;background:#fff;color:var(--ink);min-width:0}
+.inp:focus{border-color:var(--teal)}
+.status{border-radius:12px;padding:10px 16px;font-size:14px;border:1px solid}
+.bubble{background:#E7F7EE;border-radius:14px 14px 4px 14px;padding:12px 14px;font-size:14px;line-height:1.8}
+
+@media (max-width:1100px){
+  .g6{grid-template-columns:repeat(3,minmax(0,1fr))}.mapgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .split{grid-template-columns:minmax(0,1fr)!important}
+}
+@media (max-width:820px){
+  .side{position:fixed;inset:0 0 0 auto;z-index:20;transform:translateX(100%);transition:transform .2s}
+  body.navopen .side{transform:none}
+  .top .menuBtn{display:inline-flex!important}
+  .crumb{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  main{padding:16px}.top{padding:0 16px}
+  .g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.mapgrid,.g2{grid-template-columns:minmax(0,1fr)}
+  .hideSm{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="side" aria-label="القائمة الرئيسية">
+    <div class="brand"><div class="logo">أ</div><div><b>جمعية الأمل</b><span>للأعمال الخيرية</span></div></div>
+    <div class="nav" id="nav"></div>
+    <div class="user"><div class="av">سع</div><div><b>سامح عبد الغني</b><span>مدير مالي</span></div></div>
+  </nav>
+  <div class="body">
+    <header class="top">
+      <button class="btn ghost sm menuBtn" type="button" data-act="menu" aria-label="فتح القائمة">☰</button>
+      <span class="crumb" id="crumb"></span>
+      <span class="chip hideSm">السنة المالية 2026</span>
+      <label class="switch"><input type="checkbox" id="hl" checked> إظهار علامات الجديد</label>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* ---------- state ---------- */
+  var S = {
+    screen: 'map',
+    ledgerTab: 'coa', je: 0,
+    periods: { c1: false, c2: false, c3: true, c4: true, c5: false },
+    budFund: 'all', budPol: 'warn',
+    bankDec: {}, bankFilter: 'all',
+    reach: { r1: true, r2: true, r3: true, r4: false },
+    payPol: 'col', payOff: {}, payGen: false,
+    assetTab: 'fa',
+    payroll: false, mealSrc: 'paid',
+    rcKind: 'receipt', rcReprint: false,
+    dismissed: {}, payAmt: 5000, allocMode: 'fifo', targets: { 9: true }, creditPol: 'auto',
+    disAmt: 2000, disPol: 'warn', disOverride: false,
+    mj: [{ acc: '5107', fund: 'الخير العام', dr: 3250, cr: 0 }, { acc: '2104', fund: 'الخير العام', dr: 0, cr: 3250 }], mjSent: false,
+    redFrom: 'gen', redTo: 'orph', redAmt: 10000, mfTest: false,
+    lnC: 'all', lnV: 'all', lnSt: 'all', lnQ: '', lnTab: 'list', lnDays: 0, lnLate: 5, stmt: '28501011234567', setTab: 'types',
+    reg: { name: '', nid: '', c: 'إبشواي', v: 'قصر الباسل', ph: '', pj: 'بقالة', t: 'T1', reg: '2026-10-04', ov: '' }, regSaved: false,
+    ft: { name: 'تمويل جديد', v: 8000, r: 10, m: 10 },
+    col: { who: '28501011234567', date: '2026-10-04', amt: 900, acc: 'cash', note: '' }, colList: [],
+    adjTab: 'new', adjFM: false, adj: { moved: 'no', tpl: 'E1', amt: 3250, party: 'شركة الكهرباء', type: 'كهرباء ومياه', fund: 'صندوق الخير العام', date: '2026-09-30', party2: 'شركة النور', itype: 'منح مؤسسات', op: 'EXP_000031', what: 'owe', fwhat: 'lns', reason: '', from: 'exp', to: 'exp', sent: false },
+    fa: { src: 'buy', name: 'طابعة ليزر — الاستقبال', cat: 'أجهزة ومعدات', life: 5, cost: 7500 },
+    prl: [{ dep: 'الإدارة', hc: 4, g: 3600, ins: 400, tax: 150, oth: 0, fund: 'صندوق الخير العام' }, { dep: 'المحاسبة', hc: 2, g: 1900, ins: 210, tax: 60, oth: 0, fund: 'صندوق الخير العام' }, { dep: 'المطبخ — طهاة', hc: 3, g: 2100, ins: 230, tax: 0, oth: 100, fund: 'صندوق المطبخ' }, { dep: 'المطبخ — خدمات', hc: 2, g: 1000, ins: 110, tax: 0, oth: 0, fund: 'صندوق المطبخ' }, { dep: 'الأنشطة والبحث الاجتماعي', hc: 3, g: 1500, ins: 100, tax: 0, oth: 0, fund: 'صندوق الخير العام' }], prlPosted: false, prlAgain: false,
+    cov: {}, q: { type: 'in', amt: 5000, who: 'أ. أحمد محمد سيد', sent: false }, fTab: 'over', fDone: {}, rTab: 'act'
+  };
+
+  function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d }); }
+  function N(t) { return '<span class="n">' + t + '</span>'; }
+  function L(t) { return '<span class="n ltr">' + t + '</span>'; }
+  function pill(cls, t) { return '<span class="pill ' + cls + '">' + t + '</span>'; }
+  function v2() { return '<span class="v2tag">شاشة جديدة v2</span>'; }
+  function bar(pct, color) { return '<div class="bar"><i style="width:' + Math.min(pct, 100) + '%;background:' + color + '"></i></div>'; }
+  function seg(items, cur, act, role) {
+    role = role || 'tab';
+    return '<div class="seg" role="' + (role === 'tab' ? 'tablist' : 'radiogroup') + '">' + items.map(function (i) {
+      var on = i[0] === cur;
+      return '<button type="button" role="' + role + '" ' + (role === 'tab' ? 'aria-selected' : 'aria-checked') + '="' + on + '" data-act="' + act + '" data-v="' + i[0] + '">' + i[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function kpis(list, cls) {
+    return list.map(function (k) {
+      var tag = k.href ? 'a href="#" data-go="' + k.href + '"' : 'div';
+      var close = k.href ? 'a' : 'div';
+      return '<' + tag + ' class="card kpi ' + (cls || '') + '"><span class="l">' + k.l + '</span><span class="v" style="color:' + (k.fg || 'var(--ink)') + '">' + k.v + '</span>' + (k.s ? '<span class="s">' + k.s + '</span>' : '') + '</' + close + '>';
+    }).join('');
+  }
+  function impact(color, title, text) {
+    var ic = color === 'red' ? '!' : color === 'orange' ? '◆' : 'i';
+    return '<section class="impact ' + color + '" aria-label="الأثر التقني"><span class="ic">' + ic + '</span><div><b>' + title + '</b><p>' + text + '</p></div></section>';
+  }
+  function head(title, sub, right) {
+    return '<div class="head"><div class="t"><h1>' + title + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div>' + (right || '') + '</div>';
+  }
+  function table(cols, header, rows, opts) {
+    opts = opts || {};
+    var h = '<div class="tr th" style="grid-template-columns:' + cols + '">' + header.map(function (x) {
+      return '<span' + (x[1] ? ' class="end"' : '') + '>' + x[0] + '</span>';
+    }).join('') + '</div>';
+    return '<div class="scroll"' + (opts.max ? ' style="max-height:' + opts.max + 'px"' : '') + '>' + h + rows.map(function (r) {
+      return '<div class="tr ' + (r.cls || '') + '" style="grid-template-columns:' + cols + (r.bg ? ';background:' + r.bg : '') + '">' + r.c.join('') + '</div>';
+    }).join('') + '</div>';
+  }
+  function cell(t, o) { o = o || {}; return '<span class="' + (o.num ? 'n end ' : '') + (o.ell ? 'ell ' : '') + (o.cls || '') + '" style="' + (o.fg ? 'color:' + o.fg + ';' : '') + (o.b ? 'font-weight:700;' : '') + '">' + t + '</span>'; }
+
+  /* ---------- navigation ---------- */
+  var SCREENS = [
+    { id: 'map', t: 'النطاق المبسّط', crumb: 'v2 المبسّط' },
+    { g: 'اليومي' },
+    { id: 'ov', t: 'الرئيسية', crumb: 'الرئيسية' },
+    { id: 'quick', t: 'عملية جديدة', crumb: 'عملية جديدة', nw: 'جديد' },
+    { id: 'tx', t: 'العمليات والاعتمادات', dim: true },
+    { g: 'الكفالات' },
+    { id: 'follow', t: 'متابعة الكفلاء', crumb: 'متابعة الكفلاء', nw: 'جديد' },
+    { id: 'spdash', t: 'لوحة الكفالات', crumb: 'لوحة الكفالات', nw: 'جديد' },
+    { id: 'spdetail', t: 'تفاصيل كفالة', crumb: 'الكفالات ‹ <b>SPN_000007</b>', nw: 'جديد' },
+    { id: 'payouts', t: 'صرف الكفالات', crumb: 'صرف الكفالات ‹ <b>دفعة أكتوبر 2026</b>', nw: 'جديد' },
+    { id: 'donor', t: 'ملف المتبرع', crumb: 'المتبرعون ‹ <b>أ. خالد إبراهيم</b>', nw: 'جديد' },
+    { id: 'benef', t: 'ملف المستفيد', crumb: 'المستفيدون ‹ <b>مروان أحمد</b>', nw: 'جديد' },
+    { g: 'القرض الحسن' },
+    { id: 'lndash', t: 'لوحة القروض', crumb: 'القرض الحسن ‹ <b>لوحة التحكم</b>', nw: 'من الشيت' },
+    { id: 'lnlist', t: 'المستفيدون والقروض', crumb: 'القرض الحسن ‹ <b>المستفيدين</b>', nw: 'من الشيت' },
+    { id: 'lncol', t: 'تحصيل قسط', crumb: 'القرض الحسن ‹ <b>التحصيلات</b>', nw: 'من الشيت' },
+    { id: 'lnstmt', t: 'كشف حساب', crumb: 'القرض الحسن ‹ <b>كشف حساب</b>', nw: 'من الشيت' },
+    { id: 'lnset', t: 'أنواع التمويل والإعدادات', crumb: 'القرض الحسن ‹ <b>الإعدادات</b>', nw: 'من الشيت' },
+    { g: 'تسويات وأصول ورواتب' },
+    { id: 'adj', t: 'تسويات بسيطة', crumb: 'تسويات بسيطة', nw: 'يعود' },
+    { id: 'assets', t: 'الأصول الثابتة', crumb: 'الأصول الثابتة', nw: 'يعود' },
+    { id: 'payroll', t: 'ترحيل الرواتب', crumb: 'ترحيل الرواتب', nw: 'يعود' },
+    { g: 'المال والتقارير' },
+    { id: 'mfund', t: 'الحساب البنكي الرئيسي', crumb: 'الخزائن والبنوك ‹ <b>البنك الأهلي — الحساب الرئيسي</b>', nw: 'جديد' },
+    { id: 'receipt', t: 'الإيصالات والسندات', crumb: 'الإيصالات والسندات', nw: 'جديد' },
+    { id: 'reports', t: 'التقارير المالية', crumb: 'التقارير المالية', nw: 'جديد' },
+    { id: 'periods', t: 'إقفال الشهر', crumb: 'إقفال الشهر', nw: 'جديد' },
+    { id: 'budgets', t: 'الموازنة', crumb: 'الموازنة', nw: 'اختياري' }
+  ];
+
+  function screenOf(id) { return SCREENS.filter(function (x) { return x.id === id; })[0]; }
+  function renderNav() {
+    var h = '<button type="button" class="mod" data-go="map"' + (S.screen === 'map' ? ' aria-current="page"' : '') + '>النطاق المبسّط</button>';
+    h += '<div class="sep"></div>';
+    SCREENS.slice(1).forEach(function (s) {
+      if (s.g) { h += '<div class="sec">' + s.g + '</div>'; return; }
+      var cur = s.id === S.screen;
+      h += '<button type="button" class="sub' + (s.dim ? ' dim' : '') + '"' + (s.dim ? ' aria-disabled="true" title="شاشة حالية — غير مشمولة في هذا النموذج"' : ' data-go="' + s.id + '"') + (cur ? ' aria-current="page"' : '') + '><span style="flex:1">' + s.t + '</span>' + (s.nw ? '<span class="v2">' + s.nw + '</span>' : '') + '</button>';
+    });
+    document.getElementById('nav').innerHTML = h;
+    var sc = screenOf(S.screen);
+    document.getElementById('crumb').innerHTML = (S.screen === 'map' ? '' : 'الحسابات ‹ ') + (sc.crumb.indexOf('<b>') >= 0 ? sc.crumb : '<b>' + sc.crumb + '</b>');
+  }
+
+  /* ---------- screens ---------- */
+  var V = {};
+
+  V.budgets = function () {
+    var R = {
+      all: [['h', 'الإيرادات'], ['تبرعات نقدية', 260000, 210000, 1], ['كفالات', 200000, 148500, 1], ['زكاة المال', 110000, 95000, 1], ['h', 'المصروفات'], ['مشتريات المطبخ', 140000, 96300, 0], ['الرواتب والأجور', 110000, 84000, 0], ['إعانات المستفيدين', 70000, 61500, 0], ['صيانة المقر', 20000, 23100, 0], ['مصروفات بنكية', 600, 420, 0]],
+      gen: [['h', 'الإيرادات'], ['تبرعات نقدية', 200000, 166000, 1], ['كفالات', 200000, 148500, 1], ['h', 'المصروفات'], ['الرواتب والأجور', 80000, 60750, 0], ['إعانات المستفيدين', 70000, 61500, 0], ['صيانة المقر', 20000, 23100, 0], ['مصروفات بنكية', 600, 420, 0]],
+      kit: [['h', 'الإيرادات'], ['تحويلات واردة من الخير العام', 120000, 85000, 1], ['تبرعات نقدية', 60000, 44000, 1], ['h', 'المصروفات'], ['مشتريات المطبخ', 140000, 96300, 0], ['الرواتب والأجور', 30000, 23250, 0]]
+    }[S.budFund];
+    var ti = 0, te = 0, ai = 0, ae = 0, over = 0;
+    var rows = R.map(function (r) {
+      if (r[0] === 'h') return { cls: 'grp', c: ['<span>' + r[1] + '</span>', '<span></span>', '<span></span>', '<span></span>', '<span></span>', '<span></span>'] };
+      var y = r[1], a = r[2], inc = r[3] === 1, ytd = Math.round(y * .75), p = Math.round(a / y * 100), diff = a - ytd;
+      if (inc) { ti += y; ai += a; } else { te += y; ae += a; }
+      if (!inc && p > 100) over++;
+      var c = (inc ? a < ytd * .9 : p > 100) ? 'var(--bad)' : (!inc && p > 85) ? 'var(--warn)' : 'var(--teal)';
+      return { cls: (!inc && p > 100) ? 'hlrow' : '', bg: (!inc && p > 100) ? '#FEF6F6' : '', c: [cell(r[0]), cell(fmt(y, 0), { num: 1 }), cell(fmt(ytd, 0), { num: 1, fg: 'var(--muted)' }), cell(fmt(a, 0), { num: 1, b: 1 }), cell((diff > 0 ? '+' : '') + fmt(diff, 0), { num: 1, fg: (inc ? diff < 0 : diff > 0) ? 'var(--bad)' : 'var(--ok)' }),
+        '<div style="display:flex;align-items:center;gap:8px"><div style="flex:1">' + bar(p, c) + '</div><b class="n" style="width:40px;text-align:end;color:' + c + '">' + p + '%</b></div>'] };
+    });
+    var P = [['off', 'للمتابعة فقط', 'الموازنة تظهر في التقارير فقط.'], ['warn', 'تنبيه عند التجاوز', 'يظهر تنبيه عند تسجيل صرف يتجاوز البند، ويُسمح بالإرسال.']];
+    var pols = P.map(function (p) { return '<button type="button" role="radio" class="rcard" aria-checked="' + (p[0] === S.budPol) + '" data-act="budPol" data-v="' + p[0] + '"><span class="rd"></span><span><b>' + p[1] + '</b><span>' + p[2] + '</span></span></button>'; }).join('');
+    var W = { off: ['neu', 'لا رقابة على الموازنة', 'إرسال للاعتماد', false], warn: ['warn', 'تنبيه: تجاوز الموازنة', 'إرسال للاعتماد رغم التجاوز', false], block: ['bad', 'مرفوض: البند تجاوز موازنته', 'يحتاج موافقة المدير المالي', true] }[S.budPol];
+    return head('موازنة 2026', 'معتمدة من مجلس الإدارة · 15 يناير 2026 · المتوقع حتى سبتمبر = 75%', v2() + seg([['all', 'كل الصناديق'], ['gen', 'الخير العام'], ['kit', 'المطبخ']], S.budFund, 'budFund')) +
+      '<div class="grid split" style="grid-template-columns:minmax(0,8fr) minmax(0,4fr);align-items:start"><div style="display:flex;flex-direction:column;gap:14px;min-width:0">' +
+      '<div class="grid g3">' + kpis([{ l: 'إيرادات فعلية / موازنة', v: fmt(ai, 0) + ' / ' + fmt(ti, 0) }, { l: 'مصروفات فعلية / موازنة', v: fmt(ae, 0) + ' / ' + fmt(te, 0) }, { l: 'بنود متجاوزة', v: over + ' بند', fg: 'var(--bad)' }]) + '</div>' +
+      '<section class="card tbl new white">' + table('minmax(150px,1.6fr) 100px 100px 100px 100px minmax(150px,1.4fr)', [['البند'], ['السنوية', 1], ['حتى سبتمبر', 1], ['الفعلي', 1], ['الفرق', 1], ['النسبة من السنوية']], rows) + '</section></div>' +
+      '<div style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card pad new white" style="display:flex;flex-direction:column;gap:12px"><h2>سياسة التجاوز</h2><div role="radiogroup" aria-label="سياسة التجاوز" style="display:flex;flex-direction:column;gap:8px">' + pols + '</div><span style="font-size:12px;color:var(--muted)">إعداد جديد ' + L('Finance.BudgetPolicy') + '</span></section>' +
+      '<section class="card" style="overflow:hidden"><div style="padding:12px 18px;border-bottom:1px solid var(--line2);display:flex"><b style="flex:1;font-size:15px">مصروف جديد — معاينة</b><span style="font-size:12px;color:var(--muted)">النافذة الحالية</span></div>' +
+      '<div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px;font-size:13px"><div class="kv" style="grid-template-columns:70px 1fr"><span class="k">البند</span><b>صيانة المقر</b><span class="k">الحساب</span><span>خزينة المقر الرئيسي</span><span class="k">المبلغ</span><b class="n">1,600.00 ج.م</b></div>' +
+      '<div class="status ' + W[0] + '"><b>' + W[1] + '</b><br><span style="color:var(--ink2)">المصروف يرفع «صيانة المقر» إلى 24,700 من 20,000 (124%).</span></div><button type="button" class="btn" style="justify-content:center"' + (W[3] ? ' disabled' : '') + '>' + W[2] + '</button></div></section></div></div>' +
+      impact('teal', 'الأثر التقني', 'جداول: Budgets, BudgetLines (صندوق × بند × شهر). Submit يضيف تنبيه «تجاوز الموازنة» فقط (لا منع) — إعداد بسيط تشغيل/إيقاف. لا يمس السجل أو الأرصدة. تقرير جديد: الموازنة مقابل الفعلي.');
+  };
+
+  V.receipt = function () {
+    var v = S.rcKind === 'voucher';
+    var d = v ? { title: 'سند صرف', short: 'سند الصرف', no: 'PV_2026_000318', accent: '#9F1239', pl: 'المصروف إلى', party: 'شركة النيل للمواد الغذائية (مورد)', memo: 'مشتريات المطبخ — إيصال استلام GRN_000214', fund: 'صندوق المطبخ', method: 'شيك رقم 004512 — بنك مصر', tx: 'EXP_000021', amt: '12,400.00', words: 'اثنا عشر ألفًا وأربعمائة جنيه مصري فقط لا غير', s1: 'أعدّه (المحاسب)' }
+      : { title: 'إيصال استلام نقدية', short: 'الإيصال', no: 'RCP_2026_000123', accent: '#0E7C86', pl: 'استلمنا من', party: 'أ. محمود عبد الرحمن (متبرع)', memo: 'زكاة المال', fund: 'صندوق الزكاة', method: 'تحويل بنكي — بنك فيصل', tx: 'INC_000004', amt: '20,000.00', words: 'عشرون ألف جنيه مصري فقط لا غير', s1: 'المستلم (أمين الصندوق)' };
+    var paper = '<article class="paper" aria-label="' + d.title + '"><div class="hd"><div class="logo">أ</div><div style="flex:1"><b style="font-size:20px;font-weight:800;color:var(--deep);display:block">جمعية الأمل للأعمال الخيرية</b><span style="font-size:12px;color:var(--muted)">مشهرة برقم [رقم الإشهار] · [العنوان] · [الهاتف]</span></div><div style="display:flex;flex-direction:column;align-items:flex-end"><b style="font-size:18px;color:' + d.accent + '">' + d.title + '</b>' + L('<b>' + d.no + '</b>') + '</div></div>' +
+      '<div class="fields"><span class="k">التاريخ</span><b>16 سبتمبر 2026</b><span class="k">' + d.pl + '</span><b>' + d.party + '</b><span class="k">البيان</span><span>' + d.memo + '</span><span class="k">الصندوق</span><span>' + d.fund + '</span><span class="k">طريقة الدفع</span><span>' + d.method + '</span><span class="k">رقم الحركة</span><span>' + L(d.tx) + '</span></div>' +
+      '<div class="amtbox"><div style="display:flex;align-items:baseline;gap:8px"><span style="flex:1;color:var(--muted)">المبلغ</span><b class="n" style="font-size:30px;font-weight:800;color:var(--deep)">' + d.amt + '</b><span style="color:var(--muted)">ج.م</span></div><b style="font-size:15px">' + d.words + '</b></div>' +
+      '<div class="sigs"><div><span style="color:var(--muted)">' + d.s1 + '</span><span class="ln">منى حسن</span></div><div><span style="color:var(--muted)">اعتمده (المدير المالي)</span><span class="ln">سامح عبد الغني</span></div></div>' +
+      '<div class="pfoot"><div class="qr" aria-label="رمز QR للتحقق">QR</div><div style="flex:1;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2)"><b style="font-size:13px;color:var(--ink)">للتحقق من صحة ' + d.short + '</b><span>امسح الرمز أو افتح [رابط التحقق] وأدخل الرقم ' + L(d.no) + '</span><span>يُصدر هذا المستند آليًا عند اعتماد الحركة، ولا يُعدّل بعد إصداره.</span><span>' + (S.rcReprint ? 'نسخة — طُبعت مرة أخرى في 4 أكتوبر 2026' : 'الأصل') + '</span></div><div class="stamp" style="border-color:' + d.accent + ';color:' + d.accent + '">مُعتمد<br>إلكترونيًا</div></div></article>';
+    return head('الإيصالات وسندات الصرف', 'يُصدر المستند عند اعتماد الحركة ويُرقَّم بتسلسل مستقل. المعاينة بحجم الطباعة.', v2() + seg([['receipt', 'إيصال استلام'], ['voucher', 'سند صرف']], S.rcKind, 'rcKind', 'radio') + '<label class="switch"><input type="checkbox" data-act="reprint"' + (S.rcReprint ? ' checked' : '') + '> نسخة مُعادة الطباعة</label><button type="button" class="btn ghost" data-act="print">طباعة</button>') +
+      '<div class="paperwrap">' + paper + '<div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:12px">' +
+      impact('teal', 'الأثر التقني', 'يحتاج محرك تقارير/PDF (غير موجود حاليًا). تسلسل جديد RCP_ / PV_ يُمنح عند الاعتماد فقط. رمز QR يتحقق من الإيصال. إعادة الطباعة تحمل علامة «نسخة».') +
+      '<section class="card pad" style="font-size:13px;color:var(--ink2);display:flex;flex-direction:column;gap:6px"><b style="color:var(--deep)">أين يظهر في الوحدة الحالية</b><span>• زر «طباعة إيصال» في تفاصيل أي إيراد معتمد.</span><span>• زر «سند صرف» في تفاصيل أي مصروف معتمد.</span><span>• يُسلَّم للمتبرع ورقيًا أو يُرسل له PDF يدويًا من الموظف.</span></section></div></div>';
+  };
+
+  V.payouts = function () {
+    var B = [['يتيم — مروان أحمد', 'SPN_000007', 'أ. خالد إبراهيم', 1500, 0, 'محفظة', 1500], ['أسرة عبد السلام', 'SPN_000003', 'أ. محمود عبد الرحمن', 3000, 3000, 'نقدًا', 3000], ['يتيمة — ريم حسن', 'SPN_000011', 'أ. منى عادل', 500, 500, 'محفظة', 500], ['يتيم — عمر سعيد', 'SPN_000012', 'أ. حسام فؤاد', 1000, 400, 'نقدًا', 400], ['أرملة — أم يوسف', 'SPN_000014', 'شركة الفجر للتجارة', 2000, 2000, 'محفظة', 2000], ['طالب — كريم مجدي', 'SPN_000016', 'أ. سارة نبيل', 750, 750, 'محفظة', 750], ['يتيمة — سلمى علي', 'SPN_000019', 'أ. نهى سليم', 600, 0, 'نقدًا', 0], ['أسرة الشافعي', 'SPN_000021', 'جمعية رجال الأعمال', 4000, 4000, 'نقدًا', 4000], ['مسن — الحاج رشاد', 'SPN_000023', 'أ. ياسر كمال', 1200, 1200, 'نقدًا', 1200], ['يتيم — آدم طارق', 'SPN_000025', 'أ. خالد إبراهيم', 1500, 1500, 'محفظة', 1500]];
+    var FUNDS = { gen: { n: 'صندوق الخير العام', acc: [['cash', 'خزينة المقر الرئيسي', 29250], ['nbe', 'البنك الأهلي — حصة الخير العام', 140965]] }, zakat: { n: 'صندوق الزكاة', acc: [['faisal', 'بنك فيصل — الزكاة', 80000]], note: 'مسموح فقط إن كان المستفيد من مصارف الزكاة — يتطلب تأكيدًا' }, kitchen: { n: 'صندوق المطبخ', off: 'مقيد لغرض المطبخ — غير مسموح' }, orph: { n: 'صندوق كفالة الأيتام', off: 'صندوق الكفالة نفسه — رصيدها محسوب بالفعل' } };
+    function cv(i, gap) { if (!S.cov[i]) S.cov[i] = { mode: 'none', amt: gap, fund: 'gen', acc: 'cash', kind: 'grant', reason: '', zk: false }; return S.cov[i]; }
+    var total = 0, sel = 0, te = 0, tc = 0, ta = 0, tcov = 0, ncov = 0, problems = 0;
+    B.forEach(function (b) { ta += b[6]; });
+    var covCards = [];
+    var rows = B.map(function (b, i) {
+      var gap = Math.max(0, b[3] - b[6]), c = gap ? cv(i, gap) : null;
+      var coverAmt = 0, ok = true;
+      if (c && c.mode !== 'none') {
+        coverAmt = c.mode === 'full' ? gap : Math.min(Math.max(0, +c.amt || 0), gap);
+        var f = FUNDS[c.fund], acc = (f.acc || []).filter(function (a) { return a[0] === c.acc; })[0] || (f.acc || [])[0];
+        if (f.off || !acc || coverAmt <= 0 || coverAmt > acc[2] || !c.reason || (c.fund === 'zakat' && !c.zk)) ok = false;
+        if (!ok) problems++;
+      }
+      var pay = b[6] + (ok ? coverAmt : 0), on = !S.payOff[i] && pay > 0;
+      te += b[3]; tc += b[4]; if (on) { total += pay; sel++; } if (ok && coverAmt > 0) { tcov += coverAmt; ncov++; }
+      if (gap) {
+        var f2 = FUNDS[c.fund];
+        var modeBtns = [['none', 'لا تغطية'], ['full', 'تغطية كاملة'], ['part', 'تغطية جزئية']].map(function (m) { return '<button type="button" role="radio" aria-checked="' + (c.mode === m[0]) + '" data-act="covMode" data-v="' + i + ':' + m[0] + '">' + m[1] + '</button>'; }).join('');
+        var body = '';
+        if (c.mode !== 'none') {
+          var fundOpts = Object.keys(FUNDS).map(function (k) { return '<option value="' + k + '"' + (k === c.fund ? ' selected' : '') + (FUNDS[k].off ? ' disabled' : '') + '>' + FUNDS[k].n + (FUNDS[k].off ? ' — ' + FUNDS[k].off : '') + '</option>'; }).join('');
+          var accOpts = (f2.acc || []).map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === c.acc ? ' selected' : '') + '>' + a[1] + ' — متاح ' + fmt(a[2]) + '</option>'; }).join('');
+          var msgs = [];
+          if (c.fund === 'zakat') msgs.push('<label class="switch" style="font-size:12px"><input type="checkbox" data-act="cov" data-v="' + i + ':zk"' + (c.zk ? ' checked' : '') + '> أؤكد أن المستفيد من مصارف الزكاة</label>');
+          if (!c.reason) msgs.push('<span style="color:var(--bad);font-size:12px">السبب مطلوب.</span>');
+          body = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:13px">' +
+            (c.mode === 'part' ? '<label>المبلغ (≤ ' + fmt(gap) + ')<br><input type="number" class="inp" style="width:100%" min="0" max="' + gap + '" step="50" value="' + c.amt + '" data-act="cov" data-v="' + i + ':amt"></label>' : '<div><span style="color:var(--muted)">المبلغ</span><br><b class="n" style="font-size:16px">' + fmt(gap) + '</b></div>') +
+            '<label>من صندوق<br><select class="inp" style="width:100%" data-act="cov" data-v="' + i + ':fund">' + fundOpts + '</select></label>' +
+            '<label>من حساب<br><select class="inp" style="width:100%" data-act="cov" data-v="' + i + ':acc">' + accOpts + '</select></label>' +
+            '<label>نوع التغطية<br><select class="inp" style="width:100%" data-act="cov" data-v="' + i + ':kind"><option value="grant"' + (c.kind === 'grant' ? ' selected' : '') + '>منحة من الجمعية (لا تُسترد)</option><option value="adv"' + (c.kind === 'adv' ? ' selected' : '') + '>سلفة تُسترد عند سداد الكافل</option></select></label>' +
+            '<label style="grid-column:1/-1">السبب (إلزامي)<br><input class="inp" style="width:100%" value="' + (c.reason || '') + '" placeholder="مثال: ظروف الكافل — قرار المدير المالي" data-act="cov" data-v="' + i + ':reason"></label></div>' +
+            (f2.note ? '<span style="font-size:12px;color:var(--warn)">' + f2.note + '</span>' : '') + msgs.join('') +
+            (ok ? '<div class="status ok" style="font-size:12px">ستُنشأ مسودة مصروف منفصلة ' + fmt(coverAmt) + ' من «' + f2.n + '» — ' + (c.kind === 'adv' ? 'وعند سداد الكافل للقسط تُنشأ مسودة إعادة تخصيص تلقائيًا لإرجاع المبلغ للصندوق.' : 'ويبقى قسط الكافل غير مسدد ومتأخرًا كما هو.') + '</div>' : '');
+        }
+        covCards.push('<section class="card pad new white" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="flex:1;font-size:15px">' + b[0] + ' <span class="n ltr" style="color:var(--muted);font-weight:400;font-size:12px">' + b[1] + '</span></b>' +
+          '<span style="font-size:13px">المستحق ' + N(fmt(b[3])) + ' · المتاح ' + N(fmt(b[6])) + ' · <b style="color:var(--bad)">العجز ' + N(fmt(gap)) + '</b></span></div>' +
+          '<span style="font-size:12px;color:var(--muted)">الكافل ' + b[2] + (b[4] ? ' سدّد جزئيًا ' + fmt(b[4]) + ' من ' + fmt(b[3]) : ' لم يسدّد قسط هذا الشهر') + '. القرار للمدير المالي أو مدير النظام فقط.</span>' +
+          '<div class="seg" role="radiogroup" aria-label="قرار التغطية">' + modeBtns + '</div>' + body + '</section>');
+      }
+      var covCell = gap ? (c.mode === 'none' ? pill('neu', 'بلا تغطية') : ok ? pill('warn', '+' + fmt(coverAmt) + ' ' + (c.fund === 'zakat' ? 'زكاة' : 'خير عام')) : pill('bad', 'قرار ناقص')) : '<span style="color:var(--faint)">—</span>';
+      return { bg: pay === 0 ? 'var(--soft)' : (gap && c.mode !== 'none' ? 'var(--goldbg)' : ''), c: ['<input type="checkbox" id="pay' + i + '" aria-label="' + b[0] + '" data-act="pay" data-v="' + i + '"' + (on ? ' checked' : '') + (pay === 0 ? ' disabled' : '') + ' style="width:18px;height:18px;accent-color:var(--teal)">', '<label for="pay' + i + '" class="ell" style="cursor:pointer">' + b[0] + '</label>', cell(L(b[1]), { cls: 'end', fg: 'var(--ink2)' }), cell(fmt(b[3]), { num: 1 }), cell(fmt(b[4]), { num: 1, fg: b[4] < b[3] ? 'var(--bad)' : 'var(--ok)' }), cell(fmt(b[6]), { num: 1, fg: 'var(--deep)', b: 1 }), covCell, cell(fmt(pay), { num: 1, b: 1 }), cell(b[5], { fg: 'var(--ink2)' })] };
+    });
+    return head('دفعة صرف أكتوبر 2026', 'تُصرف لكل مستفيد من الرصيد المتاح لكفالته. إن لم يسدّد الكافل أو سدّد جزئيًا، يقرر المدير المالي: تغطية العجز من أموال الجمعية أم لا، ومن أي صندوق وحساب.', '<span class="v2tag">مُبسَّط</span>') +
+      '<div class="grid g4">' + kpis([{ l: 'المستحق للمستفيدين', v: fmt(te) }, { l: 'المتاح في أرصدة الكفالات', v: fmt(ta), fg: 'var(--deep)', s: 'محصَّل الشهر ' + fmt(tc) + ' + ما تراكم سابقًا' }, { l: 'العجز', v: fmt(te - ta), fg: 'var(--bad)', s: '2 مستفيدَين' }, { l: 'تغطية من الجمعية', v: fmt(tcov), fg: 'var(--warn)', s: ncov + ' قرار تغطية', cls: 'new white' }]) + '</div>' +
+      (S.payGen ? '<div role="status" class="status ok">أُنشئت ' + sel + ' مسودة صرف من أرصدة الكفالات' + (ncov ? ' + ' + ncov + ' مسودة تغطية عجز بإجمالي ' + fmt(tcov) + ' من أموال الجمعية' : '') + ' · كلها بانتظار الاعتماد.</div>' : '') +
+      '<section class="card tbl new white">' + table('30px minmax(140px,1.5fr) 100px 90px 100px 100px 130px 100px 70px', [[''], ['المستفيد'], ['الكفالة'], ['المستحق', 1], ['محصَّل الشهر', 1], ['الرصيد المتاح', 1], ['تغطية العجز'], ['يُصرف', 1], ['الطريقة']], rows) +
+      '<div class="tfoot"><span style="flex:1;min-width:260px;font-size:13px;color:var(--muted)">' + sel + ' مستفيدًا محددًا' + (problems ? ' · <b style="color:var(--bad)">' + problems + ' قرار تغطية ناقص</b>' : '') + '</span><b class="n" style="font-size:18px">' + fmt(total) + ' ج.م</b><button class="btn" data-act="payGen"' + (sel && !problems ? '' : ' disabled') + '>إنشاء مسودات المصروفات</button></div></section>' +
+      '<div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1;font-size:18px">قرارات تغطية العجز</h2>' + pill('info', 'R-A11 · صلاحية Finance.Payouts.CoverShortfall') + '</div>' +
+      '<div class="grid g2 split" style="align-items:start">' + covCards.join('') + '</div>' +
+      impact('teal', 'الأثر التقني', 'جداول: PayoutBatches, PayoutLines + جدول جديد ShortfallCoverages (السطر، المبلغ، الصندوق والحساب المصدر، النوع منحة/سلفة، السبب، من قرر، حالة الاسترداد). التغطية = مسودة مصروف عادية منفصلة من حساب الصندوق المصدر (المستفيد Payee، SponsorshipId، ShortfallCoverageId) تمر بنفس الاعتماد وقيد «لا رصيد سالب». لا تُعفي الكافل: القسط يبقى متأخرًا. السلفة: عند اعتماد سداد الكافل لاحقًا تُنشأ مسودة إعادة تخصيص من صندوق الكفالة إلى الصندوق المصدر.');
+  };
+
+  /* ---------- v2 final recommendation: map ---------- */
+  /* ---------- P1: sponsorship dashboard + notifications ---------- */
+  V.spdash = function () {
+    var K = [{ l: 'نشطة', v: '58', fg: 'var(--ok)' }, { l: 'موقوفة مؤقتًا', v: '3', fg: 'var(--warn)' }, { l: 'مكتملة 2026', v: '12' }, { l: 'ملغاة 2026', v: '4', fg: 'var(--bad)' }];
+    var K2 = [{ l: 'المتوقع — سبتمبر', v: '61,500', s: 'المحصَّل 52,300 · 85%' }, { l: 'المتوقع — منذ بداية السنة', v: '486,000', s: 'المحصَّل 431,200 · 89%', fg: 'var(--deep)' }, { l: 'أقساط متأخرة', v: '14', s: '18,600.00 ج.م', fg: 'var(--bad)', href: 'spdetail' }, { l: 'مستحقة خلال 30 يومًا', v: '52', s: '64,250.00 ج.م' }];
+    var aging = [['1–30 يومًا', 9, 10900], ['31–60 يومًا', 3, 4200], ['61–90 يومًا', 1, 1500], ['أكثر من 90 يومًا', 1, 2000]];
+    var ah = aging.map(function (a) { return '<div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;font-size:13px;gap:8px"><span style="flex:1">' + a[0] + '</span><span class="n" style="color:var(--muted)">' + a[1] + ' قسط</span><b class="n" style="width:90px;text-align:end">' + fmt(a[2]) + '</b></div>' + bar(a[2] / 109, 'var(--bad)') + '</div>'; }).join('');
+    var T = [['ORPHAN', 'كفالة يتيم', 'صندوق كفالة الأيتام', 'كفالات أيتام', 31, 1500, 92], ['FAMILY', 'كفالة أسرة', 'صندوق الخير العام', 'كفالات أسر', 12, 3000, 88], ['STUDENT', 'كفالة طالب علم', 'صندوق الخير العام', 'كفالات تعليم', 7, 750, 95], ['MEDICAL', 'كفالة علاجية', 'صندوق الكفالات العلاجية', 'كفالات علاج', 5, 2000, 71], ['WIDOW', 'كفالة أرملة', 'صندوق الخير العام', 'كفالات أسر', 3, 2000, 84], ['NONE', 'غير مصنف (بيانات v1)', 'صندوق الخير العام', 'كفالات', 0, 0, 0]];
+    var types = T.map(function (t) {
+      var c = t[6] >= 90 ? 'var(--ok)' : t[6] >= 80 ? 'var(--teal)' : 'var(--warn)';
+      return { c: [cell(L(t[0]), { fg: 'var(--muted)', cls: 'end' }), cell(t[1], { b: 1 }), cell(t[2], { ell: 1, fg: 'var(--info)' }), cell(t[3], { ell: 1, fg: 'var(--ink2)' }), cell(t[4] || '—', { num: 1 }), cell(t[5] ? fmt(t[5], 0) : '—', { num: 1 }),
+        t[6] ? '<div style="display:flex;gap:8px;align-items:center"><div style="flex:1">' + bar(t[6], c) + '</div><b class="n" style="width:36px;text-align:end;color:' + c + '">' + t[6] + '%</b></div>' : '<span style="color:var(--faint);font-size:12px">—</span>'] };
+    });
+    var NT = [
+      ['n1', 'bad', 'متأخر جديد', 'SPN_000012 · يتيم — عمر سعيد · قسط سبتمبر 600 متبقٍ', 'منذ يومين', 'spdetail'],
+      ['n2', 'warn', 'تنتهي خلال 60 يومًا', 'SPN_000003 · أسرة عبد السلام · تنتهي 30 نوفمبر (57 يومًا)', 'اليوم', 'spdetail'],
+      ['n3', 'warn', 'تنتهي خلال 60 يومًا', 'SPN_000016 · طالب — كريم مجدي · تنتهي 31 أكتوبر (27 يومًا)', 'اليوم', 'spdetail'],
+      ['n4', 'info', 'استحقاقات خلال 7 أيام', '18 قسطًا · 24,150.00 ج.م · أول أكتوبر', 'اليوم', 'spdash'],
+      ['n5', 'ok', 'اكتملت كفالة', 'SPN_000009 · يتيمة — هدى رأفت · سُدد كامل الجدول 12/12', '30 سبتمبر', 'benef']
+    ];
+    var shown = NT.filter(function (n) { return !S.dismissed[n[0]]; });
+    var nh = shown.length ? shown.map(function (n) {
+      return '<div class="row" style="align-items:flex-start"><span class="pill ' + n[1] + '" style="border-radius:8px;min-width:118px;justify-content:center">' + n[2] + '</span><div style="flex:1;min-width:0"><span style="font-size:13px;display:block">' + n[3] + '</span><span style="font-size:12px;color:var(--muted)">' + n[4] + '</span></div><a href="#" class="btn ghost sm" data-go="' + n[5] + '">فتح</a><button type="button" class="btn ghost sm" data-act="dismiss" data-v="' + n[0] + '" aria-label="إخفاء التنبيه">إخفاء</button></div>';
+    }).join('') : '<div class="row"><span style="color:var(--muted);font-size:13px">لا تنبيهات جديدة.</span></div>';
+    return head('لوحة الكفالات', 'كل الكفالات حسب الحالة والنوع، والتحصيل، والمتأخرات، والتنبيهات اليومية للموظفين.', '<span class="v2tag">مُبسَّط</span><a href="#" class="btn" data-go="spdetail">كفالة جديدة</a>') +
+      '<div class="grid g4">' + kpis(K, 'new white') + '</div>' +
+      '<div class="grid g4">' + kpis(K2, 'new white') + '</div>' +
+      '<div class="grid split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start">' +
+      '<section class="card list new white" style="overflow:hidden"><div style="display:flex;align-items:center;padding:14px 20px 10px;gap:8px"><h2 style="flex:1">تنبيهات الموظفين</h2>' + pill('neu', shown.length + ' جديدة') + '</div>' + nh + '</section>' +
+      '<section class="card pad new white" style="display:flex;flex-direction:column;gap:12px"><h2>أعمار المتأخرات</h2>' + ah + '<span style="font-size:12px;color:var(--muted)">بعد أيام السماح (7 أيام افتراضيًا، أو حسب الكافل).</span></section></div>' +
+      '<section class="card tbl new white"><div style="display:flex;align-items:center;padding:14px 20px 8px;gap:8px"><h2 style="flex:1">أنواع الكفالات</h2><span style="font-size:12px;color:var(--muted)">كل نوع يملأ الصندوق والبند والمبلغ افتراضيًا عند الإنشاء</span><button class="btn ghost sm">نوع جديد</button></div>' +
+      table('80px minmax(120px,1.2fr) minmax(150px,1.4fr) minmax(110px,1fr) 70px 90px minmax(140px,1.2fr)', [['الرمز'], ['النوع'], ['الصندوق الافتراضي'], ['البند الافتراضي'], ['نشطة', 1], ['المبلغ المعتاد', 1], ['نسبة التحصيل']], types) + '</section>' +
+      impact('teal', 'الأثر التقني', 'جدول جديد SponsorshipTypes (رمز، اسم، صندوق وبند افتراضيان، مبلغ معتاد) + عمود TypeId على Sponsorships (الكفالات القديمة = «غير مصنف»). جدول StaffNotifications تملؤه مهمة يومية (مستحق قريبًا، متأخر، تنتهي خلال N يومًا، اكتملت) مع منع التكرار. اللوحة قراءة فقط من الجداول الحالية — لا تغيير على محرك الأموال.');
+  };
+
+  /* ---------- P1: sponsorship detail (schedule, targeted allocation, balance, disbursement) ---------- */
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function spInstallments() {
+    return MONTHS.map(function (m, i) { return { i: i, m: m, due: '1 ' + m, exp: 1500, paid: i < 8 ? 1500 : 0 }; });
+  }
+  function allocate(amount, targets) {
+    var ins = spInstallments(), rem = amount, plan = {};
+    var open = ins.filter(function (x) { return x.paid < x.exp; });
+    var order = open.filter(function (x) { return targets[x.i]; }).concat(open.filter(function (x) { return !targets[x.i]; }));
+    order.forEach(function (x) { var take = Math.min(rem, x.exp - x.paid); if (take > 0) { plan[x.i] = take; rem -= take; } });
+    return { plan: plan, excess: rem };
+  }
+  V.spdetail = function () {
+    var ins = spInstallments();
+    var targeted = S.allocMode === 'target';
+    var al = allocate(S.payAmt, targeted ? S.targets : {});
+    var rows = ins.map(function (x) {
+      var st, cls;
+      if (x.paid >= x.exp) { st = 'مدفوع'; cls = 'ok'; } else if (x.i === 8) { st = 'متأخر 26 يومًا'; cls = 'bad'; } else if (x.i === 9) { st = 'مستحق'; cls = 'warn'; } else { st = 'لم يحن'; cls = 'neu'; }
+      var add = al.plan[x.i] || 0;
+      var chk = x.paid < x.exp ? '<input type="checkbox" data-act="target" data-v="' + x.i + '" aria-label="توجيه الدفعة إلى قسط ' + x.m + '"' + (S.targets[x.i] ? ' checked' : '') + (targeted ? '' : ' disabled') + ' style="width:18px;height:18px;accent-color:var(--teal)">' : '<span></span>';
+      return { bg: add ? 'var(--goldbg)' : '', cls: add ? 'hlrow' : '', c: [chk, cell(x.m + ' 2026'), cell(x.due, { fg: 'var(--muted)' }), cell(fmt(x.exp), { num: 1 }), cell(fmt(x.paid), { num: 1 }), pill(cls, st), cell(add ? '+' + fmt(add) : '—', { num: 1, b: !!add, fg: add ? 'var(--ok)' : 'var(--faint)' })] };
+    });
+    var credit = al.excess > 0 ? '<div class="status ' + 'warn' + '" style="font-size:13px">' + ('الزائد ' + fmt(al.excess) + ' يُحفظ رصيدًا للمتبرع، ويُطبَّق تلقائيًا على أول قسط مستحق في أي من كفالاته.') + '</div>' : '';
+    // designated balance
+    var rec = 12000, dis = 9000, com = 1500, avail = rec - dis - com;
+    var over = S.disAmt > avail;
+    var disMsg = !over ? '<div class="status ok" style="font-size:13px">ضمن الرصيد المتاح — تُنشأ مسودة مصروف بالمستفيد والكفالة.</div>'
+      : '<div class="status bad" style="font-size:13px"><b>المبلغ ' + fmt(S.disAmt) + ' أكبر من المتاح ' + fmt(avail) + '.</b> لا يُصرف إلا بموافقة المدير المالي مع سبب — أو استخدم «تغطية العجز» في دفعة الصرف.</div>';
+    var disBtn = (!over || S.disOverride) ? '' : ' disabled';
+    var balCard = '<section class="card pad new white" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">الرصيد المخصص لهذه الكفالة</h2>' + pill('info', 'R-A4') + '</div>' +
+      '<div class="grid g2" style="gap:10px">' + [['المحصَّل (معتمد)', rec, 'var(--ok)'], ['المصروف للمستفيد', dis, 'var(--bad)'], ['مسودات صرف معلّقة', com, 'var(--warn)'], ['المتاح للصرف', avail, 'var(--deep)']].map(function (k) { return '<div style="background:var(--soft);border-radius:12px;padding:10px 12px"><span style="font-size:12px;color:var(--muted)">' + k[0] + '</span><br><b class="n" style="font-size:20px;color:' + k[2] + '">' + fmt(k[1]) + '</b></div>'; }).join('') + '</div>' +
+      '<span style="font-size:12px;color:var(--muted)">المتاح = المحصَّل − المصروف − المعلّق. نفس الرقم في الكفالة وملف المستفيد ودفعة الصرف والتقارير. إن لم يكفِ المتاح، يقرر المدير المالي في دفعة الصرف تغطية العجز من صندوق آخر أو لا (R-A11).</span></section>';
+    var disCard = '<section class="card pad new white" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">صرف للمستفيد</h2>' + pill('info', 'R-A5') + '</div>' +
+      '<div class="kv" style="grid-template-columns:90px 1fr;font-size:13px"><span class="k">المستفيد</span><b>مروان أحمد</b><span class="k">البند</span><span>إعانات المستفيدين</span><span class="k">التصنيف</span><span>' + pill('neu', 'مرتبط بكفالة') + '</span></div>' +
+      '<label style="font-size:13px;display:flex;align-items:center;gap:10px">المبلغ <input type="number" class="inp" min="0" step="100" value="' + S.disAmt + '" data-act="disAmt"></label>' +
+      disMsg +
+      (over ? '<label class="switch"><input type="checkbox" data-act="disOverride"' + (S.disOverride ? ' checked' : '') + '> تجاوز بصلاحية المدير المالي مع سبب</label>' : '') +
+      '<button type="button" class="btn"' + disBtn + '>إنشاء مسودة الصرف</button></section>';
+    var payCard = '<section class="card pad new white" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">تسجيل دفعة من الكافل</h2>' + pill('info', 'R-A3 · R-A8') + '</div>' +
+      '<label style="font-size:13px;display:flex;align-items:center;gap:10px">المبلغ <input type="number" class="inp" min="0" step="500" value="' + S.payAmt + '" data-act="payAmt"> <span style="color:var(--muted)">جرّب 5,000 أو 7,000</span></label>' +
+      seg([['fifo', 'تلقائي — الأقدم أولًا'], ['target', 'أختار الأشهر بنفسي']], S.allocMode, 'allocMode', 'radio') +
+      '<span style="font-size:12px;color:var(--ink2)">قاعدة ثابتة: الزائد عن كل أقساط الكفالة يُحفظ رصيدًا للمتبرع ويُطبَّق تلقائيًا على أول قسط مستحق في أي من كفالاته.</span>' +
+      credit + '<span style="font-size:12px;color:var(--muted)">المعاينة في عمود «من هذه الدفعة» بالجدول. التوزيع الفعلي يتم عند الاعتماد فقط.</span></section>';
+    return head('كفالة يتيم — مروان أحمد', L('SPN_000007') + ' · الكافل أ. خالد إبراهيم · 1,500 شهريًا · يناير – ديسمبر 2026 · صندوق كفالة الأيتام', '<span class="v2tag">مُبسَّط</span>' + pill('ok', 'نشطة') + '<a href="#" class="btn ghost" data-go="donor">ملف المتبرع</a><a href="#" class="btn ghost" data-go="benef">ملف المستفيد</a>') +
+      '<section class="card pad new white" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px 18px;font-size:13px">' +
+      [['نوع الكفالة', '<b>كفالة يتيم</b> ' + pill('info', 'R-A1')], ['التكرار', 'شهري — أول كل شهر'], ['المدة', 'تنتهي 31 ديسمبر 2026 <span style="color:var(--muted)">(أو: بدون نهاية / مرة واحدة)</span>'], ['الصندوق', 'صندوق كفالة الأيتام ' + pill('warn', 'مقيد مؤقتًا')], ['البند', 'كفالات أيتام'], ['العملة', 'جنيه مصري (ثابت)']].map(function (k) { return '<div><span style="color:var(--muted);font-size:12px;display:block">' + k[0] + '</span>' + k[1] + '</div>'; }).join('') + '</section>' +
+      '<div class="grid split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start">' +
+      '<section class="card tbl"><div style="display:flex;align-items:center;padding:14px 20px 8px"><h2 style="flex:1">جدول الاستحقاقات</h2><span style="font-size:12px;color:var(--muted)">المسدد 12,000 من 18,000</span></div>' +
+      table('28px minmax(90px,1fr) 64px 76px 76px 104px 92px', [[''], ['القسط'], ['الاستحقاق'], ['المتوقع', 1], ['المسدد', 1], ['الحالة'], ['من هذه الدفعة', 1]], rows) + '</section>' +
+      '<div style="display:flex;flex-direction:column;gap:14px;min-width:0">' + payCard + balCard + disCard + '</div></div>' +
+      impact('teal', 'الأثر التقني', 'التوزيع الموجّه: جدول PaymentAllocationTargets (الحركة × القسط) يُقرأ عند الاعتماد قبل FIFO. الرصيد الدائن: جدول DonorCredits (حركات فقط: + زائد، − مطبَّق) بقاعدة ثابتة بلا إعدادات. الرصيد المخصص: حساب مشترك (مثل SponsorshipTotals) من الحركات المعتمدة والمعلّقة التي تحمل SponsorshipId. الصرف فوق المتاح: موافقة المدير المالي بسبب (صلاحية واحدة، بلا إعداد).');
+  };
+
+  /* ---------- P1: donor financial profile ---------- */
+  V.donor = function () {
+    var K = [{ l: 'إجمالي التبرعات 2026', v: '29,000.00', fg: 'var(--deep)' }, { l: 'منها كفالات', v: '24,000.00' }, { l: 'تبرعات عامة', v: '5,000.00' }, { l: 'رصيد دائن', v: '500.00', s: 'يُطبَّق تلقائيًا على أول قسط مستحق', fg: 'var(--ok)' }];
+    var SP = [{ c: [cell(L('SPN_000007'), { cls: 'end' }), cell('كفالة يتيم — مروان أحمد'), cell('1,500 شهريًا', { fg: 'var(--ink2)' }), cell('12,000.00', { num: 1 }), cell('3,000.00', { num: 1, fg: 'var(--bad)' }), pill('bad', 'قسط متأخر'), '<a href="#" data-go="spdetail" style="font-size:13px">فتح</a>'] },
+      { c: [cell(L('SPN_000025'), { cls: 'end' }), cell('كفالة يتيم — آدم طارق'), cell('1,500 شهريًا', { fg: 'var(--ink2)' }), cell('12,000.00', { num: 1 }), cell('0.00', { num: 1, fg: 'var(--ok)' }), pill('ok', 'منتظمة'), '<span></span>'] }];
+    var H = [['30 سبتمبر', 'INC_000044', 'تبرع عام — كسوة الشتاء', 'تبرعات نقدية', 'الخير العام', '3,000.00', 'RCP_2026_000140'], ['1 سبتمبر', 'INC_000040', 'كفالة آدم طارق — سبتمبر', 'كفالات أيتام', 'كفالة الأيتام', '1,500.00', 'RCP_2026_000131'], ['2 أغسطس', 'INC_000032', 'كفالة مروان — أغسطس', 'كفالات أيتام', 'كفالة الأيتام', '1,500.00', 'RCP_2026_000118'], ['1 أغسطس', 'INC_000031', 'كفالة آدم — أغسطس (+500 زائد → رصيد دائن)', 'كفالات أيتام', 'كفالة الأيتام', '2,000.00', 'RCP_2026_000117'], ['20 مارس', 'INC_000012', 'تبرع رمضان', 'تبرعات نقدية', 'الخير العام', '2,000.00', 'RCP_2026_000041'], ['5 يناير', 'INC_000002', 'كفالة مروان — يناير إلى يوليو مقدمًا', 'كفالات أيتام', 'كفالة الأيتام', '10,500.00', 'RCP_2026_000003']];
+    var hr = H.map(function (h) { return { c: [cell(h[0], { fg: 'var(--ink2)' }), cell(L(h[1]), { cls: 'end' }), cell(h[2], { ell: 1 }), cell(h[3], { fg: 'var(--ink2)', ell: 1 }), cell(h[4], { fg: 'var(--info)', ell: 1 }), cell(h[5], { num: 1, b: 1, fg: 'var(--ok)' }), '<a href="#" data-go="receipt" class="n ltr" style="font-size:12px">' + h[6] + '</a>'] }; });
+    var CR = [['+500.00', 'زائد من INC_000031', '1 أغسطس'], ['−0.00', 'لم يُطبَّق بعد — ينتظر أقرب قسط مستحق', '—']];
+    return head('أ. خالد إبراهيم', 'متبرع فرد · كافل منذ 2024 · ' + L('0100 123 4567') + ' · khaled@example.com', '<span class="v2tag">مُبسَّط</span><button class="btn ghost" data-act="print">كشف حساب 2026</button>') +
+      '<div class="grid g4">' + kpis(K, 'new white') + '</div>' +
+      '<section class="card tbl new white"><h2 style="padding:14px 20px 8px">الكفالات</h2>' + table('100px minmax(170px,1.6fr) 110px 110px 110px 110px 60px', [['الرقم'], ['الكفالة'], ['القيمة'], ['المسدد 2026', 1], ['المستحق غير المسدد', 1], ['الحالة'], ['']], SP) + '</section>' +
+      '<div class="grid split" style="grid-template-columns:minmax(0,1fr)">' +
+      '<section class="card tbl new white"><div style="display:flex;padding:14px 20px 8px;align-items:center"><h2 style="flex:1">سجل المساهمات — كل المصادر</h2><span style="font-size:12px;color:var(--muted)">كفالات + تبرعات عامة (كل إيراد مصدره هذا المتبرع)</span></div>' + table('80px 100px minmax(200px,2fr) 110px 100px 100px 130px', [['التاريخ'], ['الحركة'], ['البيان'], ['البند'], ['الصندوق'], ['المبلغ', 1], ['الإيصال']], hr) + '</section>' +
+      '<section class="card pad new white" style="display:flex;flex-direction:column;gap:10px"><h2>الرصيد الدائن للمتبرع</h2><b class="n" style="font-size:28px;color:var(--ok)">500.00</b>' +
+      CR.map(function (c) { return '<div style="display:flex;gap:10px;font-size:13px;border-top:1px solid var(--line3);padding-top:8px"><b class="n" style="width:70px">' + c[0] + '</b><span style="flex:1">' + c[1] + '</span><span style="color:var(--muted)">' + c[2] + '</span></div>'; }).join('') +
+      '<span style="font-size:12px;color:var(--muted)">يُطبَّق تلقائيًا على أول قسط مستحق في أي من كفالات المتبرع، أو يبقى رصيدًا حسب السياسة.</span></section></div>' +
+      impact('teal', 'الأثر التقني', 'قراءة فقط من الجداول الحالية: كل FinancialTransactions المعتمدة التي SourceSupplierId = هذا المتبرع (كفالة أو عامة) + كفالاته + DonorCredits الجديد. تقرير «مساهمات المتبرعين» بنفس الحساب مع CSV. صلاحية جديدة Finance.Donors.ViewFinancials.');
+  };
+
+  /* ---------- P1: beneficiary financial profile ---------- */
+  V.benef = function () {
+    var K = [{ l: 'كفالات نشطة', v: '1', s: 'كفالة يتيم' }, { l: 'المحصَّل له 2026', v: '12,000.00', fg: 'var(--ok)' }, { l: 'المصروف له 2026', v: '9,000.00', fg: 'var(--bad)' }, { l: 'الرصيد المتاح', v: '1,500.00', s: 'بعد مسودة يوليو المعلّقة 1,500', fg: 'var(--deep)' }];
+    var SP = [{ c: [cell(L('SPN_000007'), { cls: 'end' }), cell('أ. خالد إبراهيم'), cell('2026'), pill('ok', 'نشطة'), cell('12,000.00', { num: 1 }), cell('9,000.00', { num: 1 }), cell('1,500.00', { num: 1, b: 1 })] },
+      { c: [cell(L('SPN_000002'), { cls: 'end' }), cell('أ. نادية سمير'), cell('2025'), pill('neu', 'مكتملة'), cell('12,000.00', { num: 1 }), cell('12,000.00', { num: 1 }), cell('0.00', { num: 1, b: 1 })] }];
+    var D = [['1 يوليو', 'EXP_000038', 'إعانة شهر يوليو', 'محفظة', '1,500.00', 'warn', 'بانتظار الاعتماد'], ['1 يونيو', 'EXP_000031', 'إعانة شهر يونيو', 'محفظة', '1,500.00', 'ok', 'معتمد'], ['1 مايو', 'EXP_000027', 'إعانة شهر مايو', 'محفظة', '1,500.00', 'ok', 'معتمد'], ['1 أبريل', 'EXP_000022', 'إعانة شهر أبريل', 'نقدًا', '1,500.00', 'ok', 'معتمد'], ['2 مارس', 'EXP_000016', 'إعانة شهر مارس + زي مدرسي', 'نقدًا', '1,500.00', 'ok', 'معتمد'], ['1 فبراير', 'EXP_000009', 'إعانة شهر فبراير', 'نقدًا', '1,500.00', 'ok', 'معتمد'], ['3 يناير', 'EXP_000003', 'إعانة شهر يناير', 'نقدًا', '1,500.00', 'ok', 'معتمد']];
+    var dr = D.map(function (d) { return { c: [cell(d[0], { fg: 'var(--ink2)' }), cell(L(d[1]), { cls: 'end' }), cell(d[2], { ell: 1 }), cell(d[3], { fg: 'var(--ink2)' }), cell(d[4], { num: 1, b: 1, fg: 'var(--bad)' }), pill(d[5], d[6]), '<a href="#" data-go="receipt" style="font-size:12px">سند</a>'] }; });
+    return head('مروان أحمد — الملف المالي', 'يتيم · 11 سنة · الحالة نشطة في وحدة المستفيدين', '<span class="v2tag">مُبسَّط</span><a href="#" class="btn" data-go="spdetail">صرف للمستفيد</a>') +
+      '<div class="grid g4">' + kpis(K, 'new white') + '</div>' +
+      '<section class="card tbl new white"><h2 style="padding:14px 20px 8px">الكفالات — الحالية والسابقة</h2>' + table('100px minmax(150px,1.4fr) 70px 100px 110px 110px 110px', [['الرقم'], ['الكافل'], ['السنة'], ['الحالة'], ['المحصَّل', 1], ['المصروف', 1], ['المتاح', 1]], SP) + '</section>' +
+      '<section class="card tbl new white"><div style="display:flex;align-items:center;gap:8px;padding:14px 20px 8px"><h2 style="flex:1">تغطية العجز من الجمعية</h2>' + pill('info', 'R-A11') + '<a href="#" class="btn ghost sm" data-go="payouts">قرار لشهر أكتوبر</a></div>' +
+      table('90px minmax(150px,1.4fr) 100px minmax(170px,1.6fr) 90px minmax(140px,1.2fr)', [['الشهر'], ['سبب العجز'], ['القرار'], ['المصدر'], ['النوع'], ['الحالة']], [
+        { c: [cell('أبريل 2026'), cell('الكافل لم يسدّد (سفر)', { ell: 1 }), pill('warn', 'تغطية كاملة 1,500'), cell('الخير العام — خزينة المقر', { fg: 'var(--info)', ell: 1 }), cell('سلفة'), pill('ok', 'استُردت 12 مايو بعد سداد الكافل')] },
+        { c: [cell('سبتمبر 2026'), cell('الكافل لم يسدّد بعد', { ell: 1 }), pill('neu', 'لا تغطية'), cell('—', { fg: 'var(--faint)' }), cell('—'), pill('neu', 'الرصيد المتاح يكفي — لم يُحتج')] }]) +
+      '<p style="margin:0;padding:10px 20px 14px;font-size:12px;color:var(--muted)">التغطية لا تُعفي الكافل: قسطه يبقى مستحقًا. السلفة تعود لصندوقها تلقائيًا عند سداد الكافل، والمنحة تبقى على الجمعية.</p></section>' +
+      '<section class="card tbl new white"><h2 style="padding:14px 20px 8px">سجل الصرف للمستفيد</h2>' + table('80px 100px minmax(180px,2fr) 80px 100px 120px 50px', [['التاريخ'], ['الحركة'], ['البيان'], ['الطريقة'], ['المبلغ', 1], ['الحالة'], ['']], dr) + '</section>' +
+      impact('teal', 'الأثر التقني', 'قراءة فقط: الكفالات بـ BeneficiaryId + المصروفات بـ PayeeBeneficiaryId أو SponsorshipId. الرصيد المتاح من نفس حاسبة الكفالة (R-A4). تخضع لصلاحيات خصوصية المستفيد: Finance.Beneficiaries.ViewFinancials.');
+  };
+
+  /* ---------- P3: multi-fund bank account ---------- */
+  V.mfund = function () {
+    var F = { gen: ['صندوق الخير العام', 140965, 'غير مقيد'], orph: ['صندوق كفالة الأيتام', 45000, 'مقيد مؤقتًا'], med: ['صندوق الكفالات العلاجية', 20000, 'مقيد مؤقتًا'] };
+    var amt = S.redAmt, ok = amt > 0 && amt <= F[S.redFrom][1] && S.redFrom !== S.redTo;
+    var after = {}; Object.keys(F).forEach(function (k) { after[k] = F[k][1] + (ok && k === S.redTo ? amt : 0) - (ok && k === S.redFrom ? amt : 0); });
+    var cards = Object.keys(F).map(function (k) { var f = F[k]; var chg = after[k] - f[1]; return '<div class="card kpi new white"><span class="l">' + f[0] + ' ' + pill(k === 'gen' ? 'neu' : 'warn', f[2]) + '</span><span class="v">' + fmt(after[k]) + '</span><span class="s" style="color:' + (chg > 0 ? 'var(--ok)' : chg < 0 ? 'var(--bad)' : 'var(--muted)') + '">' + (chg ? (chg > 0 ? '+' : '−') + fmt(Math.abs(chg)) + ' بعد إعادة التخصيص' : 'دون تغيير') + '</span>' + bar(after[k] / 2059.65, k === 'gen' ? 'var(--teal)' : 'var(--warn)') + '</div>'; }).join('');
+    var opts = function (sel) { return Object.keys(F).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + F[k][0] + '</option>'; }).join(''); };
+    var Lr = [['30 سبت', 'INC_000043', 'كفالة — تحويل بنكي', 'كفالة الأيتام', '+1,500.00'], ['28 سبت', 'EXP_000035', 'علاج — مستشفى الحسين', 'الكفالات العلاجية', '−2,000.00'], ['22 سبت', 'INC_000036', 'تبرع مجهول', 'الخير العام', '+750.00'], ['18 سبت', 'EXP_000004', 'مصروفات بنكية', 'الخير العام', '−35.00'], ['15 سبت', 'PAY_2026_08', 'رواتب أغسطس', 'الخير العام', '−9,350.00'], ['9 سبت', 'INC_000033', 'تبرع منى — علاج', 'الكفالات العلاجية', '+2,000.00']];
+    var lr = Lr.map(function (r) { var neg = r[4].charAt(0) === '−'; return { c: [cell(r[0], { fg: 'var(--ink2)' }), cell(L(r[1]), { cls: 'end' }), cell(r[2], { ell: 1 }), pill(r[3] === 'الخير العام' ? 'neu' : 'warn', r[3]), cell(L(r[4]), { num: 1, b: 1, fg: neg ? 'var(--bad)' : 'var(--ok)' })] }; });
+    var test = S.mfTest ? '<div class="status bad" style="font-size:13px"><b>409 Finance.InsufficientFundBalance:</b> مصروف 25,000 من «الكفالات العلاجية» مرفوض — رصيد الصندوق في هذا الحساب ' + fmt(after.med) + ' رغم أن رصيد الحساب كله 205,965.00. المال المقيد لا يُصرف لغير غرضه.</div>' : '';
+    return head('البنك الأهلي — الحساب الرئيسي', 'حساب بنكي واحد يحمل أموال ثلاثة صناديق. رصيد الحساب = مجموع أرصدة الصناديق فيه، وكل رصيد صندوق ≥ 0.', '<span class="v2tag">مُبسَّط</span>' + pill('info', 'متعدد الصناديق')) +
+      '<div class="grid g4"><div class="card kpi"><span class="l">رصيد الحساب</span><span class="v" style="color:var(--deep)">205,965.00</span><span class="s">= مجموع الصناديق</span></div>' + cards + '</div>' +
+      '<div class="grid split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start">' +
+      '<section class="card tbl"><h2 style="padding:14px 20px 8px">آخر الحركات — بعمود الصندوق</h2>' + table('60px 92px minmax(120px,1.4fr) 120px 96px', [['التاريخ'], ['الحركة'], ['البيان'], ['الصندوق'], ['المبلغ', 1]], lr) + '</section>' +
+      '<div style="display:flex;flex-direction:column;gap:14px">' +
+      '<section class="card pad new white" style="display:flex;flex-direction:column;gap:10px"><h2>إعادة تخصيص بين الصناديق</h2><span style="font-size:12px;color:var(--muted)">مستند تحويل داخلي بلا حركة نقدية — يمر بالاعتماد. مثال: تبرع عام قرر المجلس تخصيصه للأيتام.</span>' +
+      '<label style="font-size:13px;display:flex;gap:10px;align-items:center">من <select class="inp" data-act="redFrom">' + opts(S.redFrom) + '</select></label>' +
+      '<label style="font-size:13px;display:flex;gap:10px;align-items:center">إلى <select class="inp" data-act="redTo">' + opts(S.redTo) + '</select></label>' +
+      '<label style="font-size:13px;display:flex;gap:10px;align-items:center">المبلغ <input type="number" class="inp" min="0" step="1000" value="' + amt + '" data-act="redAmt"></label>' +
+      (ok ? '<div class="status ok" style="font-size:13px">المعاينة ظاهرة في البطاقات أعلاه. لا يتغير رصيد الحساب.</div>' : '<div class="status bad" style="font-size:13px">' + (S.redFrom === S.redTo ? 'اختر صندوقين مختلفين.' : 'المبلغ يتجاوز رصيد الصندوق المصدر في هذا الحساب.') + '</div>') +
+      '<button class="btn"' + (ok ? '' : ' disabled') + '>إرسال للاعتماد</button></section>' +
+      '<section class="card pad" style="display:flex;flex-direction:column;gap:10px"><h2>جرّب القاعدة</h2><button class="btn ghost" data-act="mfTest">صرف 25,000 من «الكفالات العلاجية»</button>' + test + '</section></div></div>' +
+      impact('orange', 'الأثر التقني — يغيّر D-FIN-9', 'FinancialAccounts.IsMultiFund (بنكي فقط) + جدول AccountFundBalances (الحساب × الصندوق، CHECK >= 0، يكتبه المحرك فقط بنفس التحديث المشروط). السجل يحمل FundId على كل سطر أصلًا، فالتغيير محصور في المحرك. الخزائن النقدية تبقى لصندوق واحد. مستند جديد «إعادة تخصيص» بلا حركة نقدية.');
+  };
+
+  /* ---------- simplified scope map ---------- */
+  V.map = function () {
+    var K = [
+      ['يبقى ويُبسَّط', 'ok', [
+        ['دفعات الكفالة والتوزيع على الأشهر', 'التوزيع تلقائي على الأقدم، واختيار الأشهر خيار إضافي فقط', 'spdetail'],
+        ['الرصيد المتاح لكل كفالة ومستفيد', 'رقم واحد واضح: المحصَّل − المصروف − المعلّق', 'spdetail'],
+        ['الصرف للمستفيد وتغطية العجز', 'التجاوز يحتاج المدير المالي فقط، بلا سياسات متعددة', 'payouts'],
+        ['أنواع الكفالات، ولمرة واحدة، ومفتوحة المدة', 'النوع يملأ الصندوق والبند تلقائيًا', 'spdash'],
+        ['ملف مالي للمتبرع وللمستفيد', 'قراءة فقط من البيانات الحالية', 'donor'],
+        ['الإيصالات وسندات الصرف', 'تُطبع من زر واحد بعد الاعتماد', 'receipt'],
+        ['حساب بنكي واحد لعدة صناديق', 'المستخدم يختار الصندوق فقط، والنظام يحسب الأرصدة', 'mfund'],
+        ['إقفال الشهر', 'قائمة تحقق بسيطة وزر إقفال، بلا قيود إقفال سنوية', 'periods'],
+        ['الموازنة', 'رقم سنوي لكل بند، وتحذير فقط', 'budgets']]],
+      ['يعود ببساطة (مراجعة 2)', 'info', [
+        ['القرض الحسن — من شيت الجمعية', 'أنواع التمويل، المستفيدون، التحصيل بفحوصات الشيت، اللوحة بفلتر المركز والقرية، كشف الحساب', 'lndash'],
+        ['تسويات بسيطة بدل القيود اليدوية', '5 قوالب + «من خانة ← إلى خانة»، مبلغ واحد، وتلميح تحت كل خانة', 'adj'],
+        ['الأصول الثابتة', 'سجل وعهدة، ونقص القيمة يُحسب وحده عند إقفال الشهر', 'assets'],
+        ['ترحيل الرواتب', 'إجماليات الأقسام ← مصروف لكل صندوق + التأمينات كمستحقات', 'payroll']]],
+      ['يُستبدل بشيء أبسط', 'warn', [
+        ['التذكيرات والبوابة والدفع الإلكتروني', '← قائمة «متابعة الكفلاء» في لوحة التحكم ببيانات التواصل، والجمعية تتواصل بنفسها', 'follow'],
+        ['القيود المزدوجة ودليل الحسابات', '← تقارير مالية مبسطة من السجل الحالي + ملف Excel للمحاسب الخارجي', 'reports'],
+        ['شاشات الحركات المحاسبية', '← «عملية جديدة» بلغة بسيطة: استلمت / صرفت / نقلت', 'quick']]],
+      ['يُلغى', 'bad', [
+        ['العملات الأجنبية', 'كل المبالغ بالجنيه المصري دائمًا', ''],
+        ['دخول الكفلاء للنظام', 'الكافل لا يملك حسابًا؛ الجمعية تتواصل معه', ''],
+        ['خدمة إرسال الرسائل (SMS/واتساب)', 'لا تكامل خارجي — روابط اتصال مباشرة فقط', ''],
+        ['استيراد كشوف البنك', 'الجرد البنكي يبقى: إدخال رصيد الكشف ومقارنته', ''],
+        ['السحب على المكشوف', 'لا رصيد سالب أبدًا', '']]]
+    ];
+    var cols = K.map(function (g) {
+      return '<section class="card" style="overflow:hidden"><div style="padding:14px 18px 10px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line2)"><h2 style="flex:1">' + g[0] + '</h2>' + pill(g[1], g[2].length + ' بنود') + '</div>' +
+        g[2].map(function (it) {
+          var inner = '<div style="flex:1;min-width:0"><b style="display:block;font-size:14px">' + it[0] + '</b><span style="font-size:12px;color:var(--muted)">' + it[1] + '</span></div>';
+          return it[2] ? '<a href="#" data-go="' + it[2] + '" style="display:flex;gap:10px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line3);color:var(--ink)">' + inner + '<span style="color:var(--teal);font-size:13px">عرض ←</span></a>' : '<div style="display:flex;gap:10px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line3)">' + inner + '</div>';
+        }).join('') + '</section>';
+    }).join('');
+    var P = [['بلغة الجمعية لا بلغة المحاسبين', 'استلمت مبلغ، صرفت مبلغ، نقلت مبلغ — بدل إيراد/مصروف/قيد.'], ['المحاسبة تعمل في الخلفية', 'الأرصدة والتقارير تُحسب تلقائيًا؛ لا مدين ولا دائن على الشاشة.'], ['لا شيء يُحذف', 'كل حركة مسجلة ومعتمدة وقابلة للتتبع؛ التصحيح بالعكس كما الآن.'], ['قرار واحد بدل الإعدادات', 'قاعدة ثابتة واضحة بدل خيارات سياسات متعددة.']];
+    return '<div class="head"><div class="t"><div style="display:flex;gap:10px;align-items:center"><span class="v2tag" style="display:inline">v2 المبسّط</span><span class="sub" style="font-size:13px">وحدة الكفالات والحسابات · جمعية الأمل</span></div>' +
+      '<h1 style="font-size:30px">أبسط ما يمكن — دون فقد أي بيانات مهمة</h1><p class="sub">للاستخدام من موظفين غير محاسبين. جنيه مصري فقط. الكفلاء لا يدخلون النظام، والجمعية تتواصل معهم من لوحة المتابعة.</p></div>' +
+      '<a href="#" class="btn" data-go="quick">جرّب «عملية جديدة»</a></div>' +
+      '<div class="grid g4">' + P.map(function (p) { return '<div class="card pad new white" style="display:flex;flex-direction:column;gap:4px"><b style="color:var(--deep)">' + p[0] + '</b><span style="font-size:13px;color:var(--ink2)">' + p[1] + '</span></div>'; }).join('') + '</div>' +
+      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start">' + cols + '</div>' +
+      impact('teal', 'كيف تقرأ النموذج', 'الإطار المتقطّع الذهبي = جديد أو مُبسَّط في v2. مفتاح «إظهار علامات الجديد» في الأعلى يُخفيها. أسفل كل شاشة «الأثر التقني». البيانات كلها ما زالت محفوظة: كل حركة لها رقم وصندوق وبند ومن أنشأها ومن اعتمدها.');
+  };
+
+  /* ---------- simplified home ---------- */
+  V.ov = function () {
+    var acts = [['in', 'استلمت مبلغًا', 'تبرع، زكاة، أو أي مبلغ دخل الجمعية', 'var(--ok)'], ['out', 'صرفت مبلغًا', 'فاتورة، مشتريات، إعانة لمستفيد', 'var(--bad)'], ['move', 'نقلت مبلغًا', 'من خزينة إلى بنك أو بين الخزائن', 'var(--info)'], ['spn', 'دفعة كفالة', 'كافل دفع قسطًا أو أكثر', 'var(--warn)']];
+    var ah = acts.map(function (a) { return '<button type="button" class="card new white" data-act="qStart" data-v="' + a[0] + '" style="text-align:start;padding:16px 18px;cursor:pointer;display:flex;flex-direction:column;gap:4px"><b style="font-size:17px;color:' + a[3] + '">+ ' + a[1] + '</b><span style="font-size:13px;color:var(--muted)">' + a[2] + '</span></button>'; }).join('');
+    var funds = [['صندوق الخير العام', '170,215.00', 'غير مقيد', 'neu', 'لكل أغراض الجمعية'], ['صندوق كفالة الأيتام', '45,000.00', 'مقيد', 'warn', 'لكفالات الأيتام فقط'], ['صندوق الكفالات العلاجية', '20,000.00', 'مقيد', 'warn', 'للعلاج فقط'], ['صندوق المطبخ', '52,670.00', 'مقيد', 'warn', 'لنشاط المطبخ فقط'], ['صندوق الزكاة', '80,000.00', 'مقيد', 'warn', 'لمصارف الزكاة فقط']];
+    var fh = funds.map(function (f) { return '<section class="card pad" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;color:var(--ink);font-size:15px">' + f[0] + '</h2>' + pill(f[3], f[2]) + '</div><div><b class="n" style="font-size:24px">' + f[1] + '</b> <span style="color:var(--muted);font-size:13px">ج.م</span></div><span style="font-size:12px;color:var(--muted)">' + f[4] + '</span></section>'; }).join('');
+    var A = [['var(--warn)', 'تنتظر اعتمادك', '3 عمليات · 17,800.00 ج.م', null, 'مراجعة', false], ['var(--bad)', 'كفلاء يحتاجون تواصلًا', '6 كفلاء — 4 متأخرون، 2 تنتهي كفالتهم قريبًا', 'follow', 'المتابعة', true], ['var(--warn)', 'دفعة صرف أكتوبر جاهزة', '10 مستفيدين · 14,850.00 · قراران لتغطية العجز', 'payouts', 'فتح الدفعة', true], ['var(--ink2)', 'مشتريات المطبخ تنتظر اختيار الخزينة', 'عملية واحدة أنشأها النظام من إيصال الاستلام', null, 'إكمال', false], ['var(--warn)', 'إقفال شهر سبتمبر', 'شرطان متبقيان: الجرد واعتماد العمليات', 'periods', 'الإقفال', true]];
+    var lnA = LN.rows.map(calc), lnReq = lnA.filter(function (x) { return x.X > 0; }), lnLate = lnA.filter(function (x) { return x.st === 'متأخر'; });
+    A.splice(2, 0, ['var(--bad)', 'أقساط القرض الحسن المطلوبة هذا الشهر', lnReq.length + ' مستفيدين · ' + fmt(sum(lnReq, function (x) { return x.Y; })) + ' ج.م · ' + lnLate.length + ' متأخرون', 'lndash', 'لوحة القروض', true]);
+    var lh = A.map(function (a) { return '<div class="row' + (a[5] ? ' hlrow' : '') + '" style="' + (a[5] ? 'background:var(--goldbg)' : '') + '"><span class="dot" style="background:' + a[0] + '"></span><div style="flex:1;min-width:0"><b class="ell" style="display:block">' + a[1] + '</b><span class="ell" style="display:block;font-size:12px;color:var(--muted)">' + a[2] + '</span></div>' + (a[3] ? '<a href="#" class="btn ghost sm" data-go="' + a[3] + '">' + a[4] + '</a>' : '<span class="btn ghost sm" style="opacity:.6">' + a[4] + '</span>') + '</div>'; }).join('');
+    var R = [['INC_000044', 'تبرع — كسوة الشتاء', 'أ. خالد إبراهيم', '30 سبتمبر', '+3,000.00', 'var(--ok)'], ['INC_000043', 'دفعة كفالة SPN_000031', 'أ. نادر يوسف', '30 سبتمبر', '+1,500.00', 'var(--ok)'], ['EXP_000035', 'علاج — مستشفى الحسين', 'صندوق الكفالات العلاجية', '28 سبتمبر', '−2,000.00', 'var(--bad)'], ['TRF_000005', 'نقل من خزينة المقر إلى البنك الأهلي', '—', '25 سبتمبر', '10,000.00', 'var(--ink)']];
+    var rh = R.map(function (r) { return '<div class="row"><div style="flex:1;min-width:0"><b class="ell" style="display:block;font-weight:600">' + r[1] + '</b><span style="font-size:12px;color:var(--muted)">' + L(r[0]) + ' · ' + r[3] + ' · ' + r[2] + '</span></div><b class="n" style="color:' + r[5] + '">' + r[4] + '</b></div>'; }).join('');
+    return head('الحسابات', 'كل الأرقام بالجنيه المصري ومن العمليات المعتمدة فقط · 4 أكتوبر 2026', '<a href="#" class="btn ghost" data-go="reports">التقارير</a>') +
+      '<div class="grid g4">' + ah + '</div>' +
+      '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">' + fh + '</div>' +
+      '<div class="grid g2 split" style="align-items:start"><section class="card list" style="overflow:hidden"><h2 style="padding:16px 20px 10px;font-size:17px">تحتاج انتباهك اليوم</h2>' + lh + '</section>' +
+      '<section class="card list" style="overflow:hidden"><h2 style="padding:16px 20px 10px;font-size:17px">آخر العمليات المعتمدة</h2>' + rh + '</section></div>' +
+      impact('teal', 'الأثر التقني', 'أربعة أزرار كبيرة تفتح «عملية جديدة» بلغة بسيطة، وتُنشئ نفس مستندات v1 (إيراد/مصروف/تحويل/دفعة كفالة) بدون تغيير في الـ API. الصناديق تعرض تصنيف التقييد (R-B2) بجملة توضح غرضها.');
+  };
+
+  /* ---------- plain-language transaction wizard ---------- */
+  V.quick = function () {
+    var T = { in: ['استلمت مبلغًا', 'var(--ok)'], out: ['صرفت مبلغًا', 'var(--bad)'], move: ['نقلت مبلغًا', 'var(--info)'], spn: ['دفعة كفالة', 'var(--warn)'] };
+    var q = S.q;
+    var tabs = Object.keys(T).map(function (k) { return '<button type="button" role="radio" aria-checked="' + (q.type === k) + '" data-act="qType" data-v="' + k + '" class="card" style="cursor:pointer;padding:14px 16px;text-align:start;border:' + (q.type === k ? '2px solid ' + T[k][1] : '1px solid var(--line)') + '"><b style="color:' + T[k][1] + ';font-size:16px">' + T[k][0] + '</b></button>'; }).join('');
+    var place = '<option>خزينة المقر الرئيسي</option><option>البنك الأهلي — الحساب الرئيسي</option><option>خزينة المطبخ</option>';
+    var fund = '<option>صندوق الخير العام</option><option>صندوق كفالة الأيتام</option><option>صندوق الزكاة</option><option>صندوق المطبخ</option>';
+    function fld(label, html, hint) { return '<label style="display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600">' + label + html + (hint ? '<span style="font-size:12px;color:var(--muted);font-weight:400">' + hint + '</span>' : '') + '</label>'; }
+    var amount = fld('المبلغ (جنيه)', '<input type="number" class="inp" style="height:44px;font-size:18px" min="0" value="' + q.amt + '" data-act="qf" data-v="amt">');
+    var f = '', sentence = '';
+    if (q.type === 'in') {
+      f = amount + fld('من مَن؟', '<input class="inp" style="height:40px" value="' + q.who + '" data-act="qf" data-v="who">', 'اختر متبرعًا مسجلًا أو اكتب الاسم') + fld('نوع المبلغ', '<select class="inp" style="height:40px"><option>تبرع نقدي</option><option>زكاة مال</option><option>صدقة</option></select>') + fld('أين وُضع المبلغ؟', '<select class="inp" style="height:40px">' + place + '</select>') + fld('لأي غرض؟', '<select class="inp" style="height:40px">' + fund + '</select>', 'إن حدد المتبرع غرضًا (أيتام، علاج، زكاة) اختره هنا — لن يُصرف لغيره');
+      sentence = 'استلام <b>' + fmt(+q.amt || 0) + ' ج.م</b> من <b>' + (q.who || '…') + '</b> في خزينة المقر الرئيسي، لصالح صندوق الخير العام.';
+    } else if (q.type === 'out') {
+      f = amount + fld('لمن صُرف؟', '<input class="inp" style="height:40px" value="' + q.who + '" data-act="qf" data-v="who">', 'مورد، مستفيد، أو جهة') + fld('في ماذا؟', '<select class="inp" style="height:40px"><option>فاتورة كهرباء ومياه</option><option>صيانة المقر</option><option>إعانة لمستفيد</option><option>مستلزمات</option></select>') + fld('من أين دُفع؟', '<select class="inp" style="height:40px">' + place + '</select>', 'الرصيد المتاح يظهر بجانب كل خزينة') + fld('من أي صندوق؟', '<select class="inp" style="height:40px">' + fund + '</select>') + fld('صورة الفاتورة (اختياري)', '<input type="file" class="inp" style="height:40px;padding-top:6px">');
+      sentence = 'صرف <b>' + fmt(+q.amt || 0) + ' ج.م</b> إلى <b>' + (q.who || '…') + '</b> من خزينة المقر الرئيسي، على صندوق الخير العام.';
+    } else if (q.type === 'move') {
+      f = amount + fld('من', '<select class="inp" style="height:40px">' + place + '</select>') + fld('إلى', '<select class="inp" style="height:40px"><option>البنك الأهلي — الحساب الرئيسي</option><option>خزينة المطبخ</option></select>') + fld('لأي صندوق ينتقل؟', '<select class="inp" style="height:40px"><option>يبقى في نفس الصندوق</option><option>من الخير العام إلى المطبخ (تمويل المطبخ)</option></select>');
+      sentence = 'نقل <b>' + fmt(+q.amt || 0) + ' ج.م</b> من خزينة المقر الرئيسي إلى البنك الأهلي. لا يُحسب تبرعًا ولا صرفًا.';
+    } else {
+      f = amount + fld('الكافل', '<input class="inp" style="height:40px" value="أ. خالد إبراهيم" readonly>') + fld('الكفالة', '<select class="inp" style="height:40px"><option>SPN_000007 — كفالة يتيم مروان أحمد (متأخر: سبتمبر، أكتوبر)</option><option>SPN_000025 — كفالة يتيم آدم طارق</option></select>') + fld('أين وُضع المبلغ؟', '<select class="inp" style="height:40px">' + place + '</select>');
+      var al = allocate(+q.amt || 0, {});
+      var covered = Object.keys(al.plan).map(function (k) { return MONTHS[k]; });
+      sentence = 'دفعة <b>' + fmt(+q.amt || 0) + ' ج.م</b> من أ. خالد إبراهيم لكفالة مروان. تغطي: <b>' + (covered.join('، ') || '—') + '</b>' + (al.excess ? '، والباقي <b>' + fmt(al.excess) + '</b> يُحفظ رصيدًا للمتبرع ويُطبَّق تلقائيًا لاحقًا' : '') + '.';
+    }
+    return head('عملية جديدة', 'اختر ما حدث، واملأ الخانات، وراجع الجملة قبل الحفظ. لا مصطلحات محاسبية.', '<span class="v2tag">مُبسَّط</span>') +
+      '<div class="grid g4" role="radiogroup" aria-label="نوع العملية">' + tabs + '</div>' +
+      '<div class="grid split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start">' +
+      '<section class="card pad new white" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">' + f + fld('ملاحظة (اختياري)', '<input class="inp" style="height:40px">') + '</section>' +
+      '<section class="card pad" style="display:flex;flex-direction:column;gap:12px"><h2>ستُسجَّل العملية هكذا</h2><p style="margin:0;font-size:16px;line-height:1.9">' + sentence + '</p>' +
+      (q.sent ? '<div class="status ok">أُرسلت للمدير المالي للاعتماد. لن تؤثر على الأرصدة قبل الاعتماد.</div>' : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="qSend"' + (+q.amt > 0 && !q.sent ? '' : ' disabled') + '>إرسال للاعتماد</button><button class="btn ghost">حفظ كمسودة</button></div>' +
+      '<span style="font-size:12px;color:var(--muted)">بعد الاعتماد: تُطبع الإيصال أو سند الصرف بزر واحد.</span></section></div>' +
+      impact('teal', 'الأثر التقني', 'واجهة فقط — لا جداول جديدة. «استلمت» = Income، «صرفت» = Expense، «نقلت» = Transfer، «دفعة كفالة» = POST /sponsorships/{id}/payments. الصندوق يُستنتج من الخزينة إن كانت لصندوق واحد، ويُسأل عنه فقط في الحساب متعدد الصناديق. نفس قواعد v1: لا تاريخ مستقبلي، لا رصيد سالب، الاعتماد من شخص آخر.');
+  };
+
+  /* ---------- sponsor follow-up (replaces notification service) ---------- */
+  V.follow = function () {
+    var D = [
+      ['f1', 'over', 'أ. خالد إبراهيم', '0100 123 4567', 'khaled@example.com', 'SPN_000007 · مروان أحمد', 'متأخر: سبتمبر + أكتوبر', '3,000.00', '—'],
+      ['f2', 'over', 'أ. حسام فؤاد', '0111 222 3344', '', 'SPN_000012 · عمر سعيد', 'سدّد 400 من 1,000 لشهر سبتمبر', '600.00', '20 سبتمبر — وعد بالسداد'],
+      ['f3', 'over', 'أ. نهى سليم', '0122 987 6543', 'noha@example.com', 'SPN_000019 · سلمى علي', 'متأخر: سبتمبر', '600.00', '—'],
+      ['f4', 'over', 'أ. ياسر كمال', '[رقم غير صحيح]', '', 'SPN_000023 · الحاج رشاد', 'متأخر: أغسطس', '1,200.00', '5 سبتمبر — لا رد'],
+      ['f5', 'end', 'أ. محمود عبد الرحمن', '0109 555 1212', 'mahmoud@example.com', 'SPN_000003 · أسرة عبد السلام', 'تنتهي 30 نوفمبر — هل يجدد؟', '—', '—'],
+      ['f6', 'end', 'أ. سارة نبيل', '0127 444 8899', '', 'SPN_000016 · كريم مجدي', 'تنتهي 31 أكتوبر — هل يجدد؟', '—', '—'],
+      ['f7', 'soon', 'أ. منى عادل', '0114 333 2211', 'mona@example.com', 'SPN_000011 · ريم حسن', 'مستحق 7 أكتوبر', '500.00', '—']
+    ];
+    var tab = S.fTab;
+    var counts = { over: 0, end: 0, soon: 0 };
+    D.forEach(function (d) { if (!S.fDone[d[0]]) counts[d[1]]++; });
+    var tabs = seg([['over', 'متأخرون (' + counts.over + ')'], ['end', 'تنتهي كفالتهم (' + counts.end + ')'], ['soon', 'مستحق خلال 7 أيام (' + counts.soon + ')']], tab, 'fTab');
+    var list = D.filter(function (d) { return d[1] === tab; }).map(function (d) {
+      var done = S.fDone[d[0]];
+      var phoneOk = d[3].charAt(0) !== '[';
+      return '<section class="card pad' + (done ? '' : ' new white') + '" style="display:flex;flex-direction:column;gap:10px;opacity:' + (done ? '.65' : '1') + '"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="flex:1;font-size:16px">' + d[2] + '</b>' + (d[7] !== '—' ? '<b class="n" style="color:var(--bad)">' + d[7] + ' ج.م</b>' : '') + '</div>' +
+        '<span style="font-size:13px">' + d[5] + ' — <span style="color:' + (d[1] === 'over' ? 'var(--bad)' : 'var(--warn)') + '">' + d[6] + '</span></span>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+        (phoneOk ? '<a class="btn ghost sm" href="tel:' + d[3].replace(/ /g, '') + '">اتصال ' + L(d[3]) + '</a><a class="btn ghost sm" href="https://wa.me/2' + d[3].replace(/ /g, '') + '" target="_blank" rel="noopener">واتساب</a>' : '<span class="pill bad">رقم الهاتف غير صحيح — حدّثه في ملف المتبرع</span>') +
+        (d[4] ? '<a class="btn ghost sm" href="mailto:' + d[4] + '">بريد</a>' : '') + '<a href="#" class="btn ghost sm" data-go="donor">ملف المتبرع</a></div>' +
+        '<span style="font-size:12px;color:var(--muted)">آخر تواصل: ' + d[8] + '</span>' +
+        (done ? '<div class="status ok" style="font-size:13px">سُجّل: ' + done + '</div>' :
+          '<div style="display:flex;gap:6px;flex-wrap:wrap"><span style="font-size:12px;color:var(--muted);align-self:center">نتيجة التواصل:</span>' + ['وعد بالسداد', 'لا رد', 'سدّد بالفعل', 'سيجدد', 'لا يرغب في الاستمرار'].map(function (o) { return '<button type="button" class="btn ghost sm" data-act="fDone" data-v="' + d[0] + ':' + o + '">' + o + '</button>'; }).join('') + '</div>') + '</section>';
+    }).join('');
+    return head('متابعة الكفلاء', 'من يجب أن تتواصل معه الجمعية اليوم، مع بيانات التواصل. النظام لا يرسل رسائل — الموظف يتصل أو يرسل من هاتفه.', '<span class="v2tag">بديل التذكيرات</span>') +
+      '<div class="grid g3">' + kpis([{ l: 'متأخرون', v: String(counts.over), fg: 'var(--bad)', s: '5,400.00 ج.م متأخرة' }, { l: 'تنتهي كفالتهم خلال 60 يومًا', v: String(counts.end), fg: 'var(--warn)' }, { l: 'مستحق خلال 7 أيام', v: String(counts.soon) }], 'new white') + '</div>' +
+      tabs + '<div class="grid g2 split" style="align-items:start">' + (list || '<div class="card pad" style="color:var(--muted)">لا أحد في هذه القائمة.</div>') + '</div>' +
+      impact('teal', 'الأثر التقني', 'لا خدمة رسائل ولا بوابة ولا مستخدمين خارجيين. القائمة تُحسب عند الفتح من الأقساط (متأخر بعد أيام السماح، مستحق قريبًا، تنتهي خلال 60 يومًا). بيانات التواصل من ملف المورد/المتبرع الحالي. جدول صغير واحد SponsorContactLog (الكافل، الكفالة، النتيجة، ملاحظة، من، متى) لحفظ نتيجة التواصل وعدم تكرار الاتصال. روابط tel: و wa.me و mailto: تفتح تطبيقات الهاتف فقط.');
+  };
+
+  /* ---------- simplified financial reports (no double-entry) ---------- */
+  V.reports = function () {
+    var tab = S.rTab;
+    var tabs = seg([['act', 'الإيرادات والمصروفات'], ['pos', 'الأرصدة والصناديق'], ['exp', 'ملف للمحاسب الخارجي']], tab, 'rTab');
+    var body = '';
+    if (tab === 'act') {
+      var F = [['صندوق الخير العام', 'غير مقيد', 86485, [['تبرعات نقدية', 166000], ['كفالات', 148500]], [['الرواتب والأجور', 60750], ['إعانات المستفيدين', 61500], ['صيانة المقر', 23100], ['مصروفات بنكية', 420]], -85000],
+        ['صندوق المطبخ', 'مقيد', 43220, [['تبرعات نقدية', 44000]], [['مشتريات المطبخ', 96300], ['الرواتب والأجور', 23250]], 85000],
+        ['صندوق كفالة الأيتام', 'مقيد', 30000, [['كفالات أيتام', 46500]], [['إعانات الأيتام', 31500]], 0],
+        ['صندوق الكفالات العلاجية', 'مقيد', 10000, [['تبرعات للعلاج', 18000]], [['علاج مستفيدين', 8000]], 0],
+        ['صندوق الزكاة', 'مقيد', 0, [['زكاة المال', 95000]], [['إعانات زكاة', 15000]], 0]];
+      body = '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start">' + F.map(function (f) {
+        var ti = 0, te = 0; f[3].forEach(function (x) { ti += x[1]; }); f[4].forEach(function (x) { te += x[1]; });
+        var close = f[2] + ti - te + f[5];
+        function line(a, b, c, bold) { return '<div style="display:flex;gap:8px;font-size:13px;padding:5px 0;' + (bold ? 'font-weight:700;border-top:1px solid var(--line2)' : '') + '"><span style="flex:1">' + a + '</span><span class="n" style="color:' + (c || 'var(--ink)') + '">' + b + '</span></div>'; }
+        return '<section class="card pad" style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h2 style="flex:1">' + f[0] + '</h2>' + pill(f[1] === 'مقيد' ? 'warn' : 'neu', f[1]) + '</div>' +
+          line('الرصيد في 1 يناير', fmt(f[2])) + '<b style="font-size:12px;color:var(--ok);margin-top:6px">ما دخل</b>' + f[3].map(function (x) { return line(x[0], '+' + fmt(x[1]), 'var(--ok)'); }).join('') +
+          '<b style="font-size:12px;color:var(--bad);margin-top:6px">ما صُرف</b>' + f[4].map(function (x) { return line(x[0], '−' + fmt(x[1]), 'var(--bad)'); }).join('') +
+          (f[5] ? line(f[5] > 0 ? 'تمويل وارد من الخير العام' : 'تمويل صادر إلى المطبخ', (f[5] > 0 ? '+' : '−') + fmt(Math.abs(f[5])), 'var(--info)') : '') +
+          line('الفائض / (العجز) من النشاط', fmt(ti - te), ti - te >= 0 ? 'var(--ok)' : 'var(--bad)', true) + line('الرصيد في 30 سبتمبر', fmt(close), 'var(--deep)', true) + '</section>';
+      }).join('') + '</div>';
+    } else if (tab === 'pos') {
+      var rows = [['خزينة المقر الرئيسي', 'نقدية', 29250, 'الخير العام'], ['خزينة المطبخ', 'نقدية', 7050, 'المطبخ'], ['البنك الأهلي — الحساب الرئيسي', 'بنك', 205965, 'الخير العام 140,965 · الأيتام 45,000 · العلاجية 20,000'], ['بنك مصر — المطبخ', 'بنك', 45620, 'المطبخ'], ['بنك فيصل — الزكاة', 'بنك', 80000, 'الزكاة']]
+        .map(function (r) { return { c: [cell(r[0], { b: 1 }), cell(r[1], { fg: 'var(--ink2)' }), cell(r[3], { fg: 'var(--info)', ell: 1 }), cell(fmt(r[2]), { num: 1, b: 1 })] }; });
+      rows.push({ cls: 'total', c: ['<span>الإجمالي — كل ما تملكه الجمعية من نقد</span>', '<span></span>', '<span></span>', cell('367,885.00', { num: 1 })] });
+      body = '<div class="grid g3">' + kpis([{ l: 'أموال غير مقيدة', v: '170,215.00', s: 'يمكن صرفها لأي غرض للجمعية', fg: 'var(--deep)' }, { l: 'أموال مقيدة', v: '197,670.00', s: 'أيتام · علاج · مطبخ · زكاة — لغرضها فقط', fg: 'var(--warn)' }, { l: 'أرصدة دائنة للمتبرعين', v: '500.00', s: 'دُفعت مقدمًا ولم تُطبَّق بعد' }], 'new white') + '</div>' +
+        ownCard() + '<section class="card tbl"><h2 style="padding:14px 20px 8px">أين المال؟ — 30 سبتمبر 2026</h2>' + table('minmax(200px,1.5fr) 80px minmax(220px,2fr) 130px', [['الخزينة / الحساب'], ['النوع'], ['يخص أي صندوق'], ['الرصيد', 1]], rows) + '</section>';
+    } else {
+      body = '<section class="card pad new white" style="display:flex;flex-direction:column;gap:12px;max-width:760px"><h2>ملف Excel للمحاسب الخارجي / المراجع</h2><p style="margin:0;font-size:14px;color:var(--ink2)">بدل أن يمسك موظفو الجمعية دفاتر محاسبية، يُصدَّر هذا الملف شهريًا أو سنويًا للمحاسب الخارجي، وفيه كل ما يحتاجه لعمل القيود والقوائم الرسمية.</p>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:13px"><label>من<br><input class="inp" value="1 يناير 2026" style="width:100%"></label><label>إلى<br><input class="inp" value="30 سبتمبر 2026" style="width:100%"></label></div>' +
+        '<b style="font-size:13px">أوراق الملف:</b>' + ['كل العمليات المعتمدة: الرقم، التاريخ، النوع، المبلغ، الخزينة، الصندوق، البند ورمزه، الطرف، المرجع، من أنشأ ومن اعتمد', 'أرصدة الخزائن والبنوك أول وآخر الفترة', 'ملخص الصناديق (مقيد / غير مقيد)', 'الكفالات: المتوقع والمحصَّل والمتأخر', 'نتائج الجرد والفروقات وأسبابها', '<b>جديد:</b> محفظة القرض الحسن (كل قرض بشروطه والمحصل والمتبقي)', '<b>جديد:</b> سجل الأصول ونقص القيمة الشهري', '<b>جديد:</b> ترحيلات الرواتب بالأقسام', '<b>جديد:</b> التسويات المعتمدة (من خانة ← إلى خانة)'].map(function (x) { return '<span style="font-size:13px">• ' + x + '</span>'; }).join('') +
+        '<div style="display:flex;gap:8px"><button class="btn">تنزيل Excel</button><button class="btn ghost">تنزيل CSV</button></div></section>';
+    }
+    return head('التقارير المالية', 'تقارير مبسطة تُحسب تلقائيًا من العمليات المعتمدة — بدون قيود مزدوجة. للقوائم الرسمية: ملف للمحاسب الخارجي.', '<span class="v2tag">بديل القيود المزدوجة</span>' + tabs) + body +
+      impact('teal', 'الأثر التقني', 'لا جداول جديدة ولا تغيير في محرك الأموال (يبقى قرار D-FIN-1). «الإيرادات والمصروفات» = تقرير قائمة الأنشطة لكل صندوق من MoneyLedger. «الأرصدة» = المركز المالي (النقد بالصناديق، مقيد/غير مقيد عبر Funds.Restriction). «ملف المحاسب» = تصدير السجل والكفالات والجرد. يغطي احتياج القوائم المالية (PR-38) دون أن يحتاج الموظف لمعرفة محاسبية.');
+  };
+
+  /* ---------- simplified month close ---------- */
+  V.periods = function () {
+    var names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    var months = names.map(function (n, i) { var k = i < 8 ? ['var(--line3)', 'var(--ink2)', 'مقفل'] : i === 8 ? ['var(--warn)', '#fff', 'يُقفل الآن'] : ['#fff', 'var(--faint)', 'مفتوح']; return '<div class="month" style="background:' + k[0] + ';color:' + k[1] + ';border-color:var(--line2)"><b>' + n + '</b><span>' + k[2] + '</span></div>'; }).join('');
+    var C = [['c1', 'كل عمليات سبتمبر اعتُمدت أو أُلغيت', '3 عمليات تنتظر الاعتماد'], ['c2', 'جرد الخزائن النقدية وإدخال رصيد كشوف البنوك ليوم 30 سبتمبر', 'خزينة المطبخ لم تُجرد'], ['c5', 'لا توجد عمليات «تحتاج مراجعة» (تشمل تحصيل قسط بمبلغ مختلف، ورواتب الشهر غير مُرحّلة)', 'إيصال مشتريات أُلغي بعد الاعتماد + تحصيل قسط بمبلغ مختلف (محمد رجب) لم يُراجع']];
+    var done = 0;
+    var ch = C.map(function (c) { var d = !!S.periods[c[0]]; if (d) done++; return '<div class="chk"><input type="checkbox" id="' + c[0] + '" data-act="period" data-v="' + c[0] + '"' + (d ? ' checked' : '') + '><div style="flex:1"><label for="' + c[0] + '">' + c[1] + '</label><span style="font-size:12px;color:' + (d ? 'var(--ok)' : 'var(--warn)') + '">' + (d ? 'تم' : c[2]) + '</span></div></div>'; }).join('');
+    var ready = done === C.length;
+    return head('إقفال الشهر', 'بعد الإقفال لا يمكن اعتماد أي عملية بتاريخ داخل الشهر، فتبقى أرقامه ثابتة كما رآها المجلس. التصحيح بعملية عكسية بتاريخ اليوم.', '<span class="v2tag">مُبسَّط</span>') +
+      '<section class="card pad new white"><div class="grid g6" style="gap:10px">' + months + '</div></section>' +
+      '<section class="card new white" style="overflow:hidden;max-width:760px"><div style="padding:16px 20px;border-bottom:1px solid var(--line2)"><h2 style="font-size:18px">إقفال سبتمبر 2026</h2><span style="font-size:13px;color:var(--muted)">' + done + ' من ' + C.length + ' — أشّر لتجربة الإقفال</span></div>' + ch +
+      '<div class="new" style="margin:12px 20px 0;border-radius:10px;padding:10px 14px;font-size:13px">عند الإقفال يُسجَّل تلقائيًا <b>نقص قيمة الأصول</b> لسبتمبر: <b class="n">1,450.00</b> ج.م (3 أصول). لا يُدخله أحد يدويًا.</div>' +
+      '<div style="padding:16px 20px"><button type="button" class="btn" style="height:44px;width:100%;justify-content:center"' + (ready ? ' data-act="closeMonth"' : ' disabled') + '>' + (S.closed ? 'أُقفل سبتمبر ✓' : 'إقفال سبتمبر') + '</button></div></section>' +
+      impact('teal', 'الأثر التقني', 'جدول واحد FinancePeriods (السنة، الشهر، الحالة، من أقفل ومتى، سبب إعادة الفتح). عند الاعتماد: تاريخ داخل شهر مقفل → 409 Finance.PeriodClosed. ثلاثة شروط فقط، ولا قيود إقفال سنوية (لا توجد قيود مزدوجة). إعادة فتح آخر شهر للمدير المالي بسبب.');
+  };
+
+  /* =====================================================================
+     REVISION 2 — interest-free loans (from the association's sheet),
+     simple entries, fixed assets, payroll posting
+     ===================================================================== */
+  var TODAY = '2026-10-04';
+  var AR_M = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function pd(s) { var p = s.split('-'); return { y: +p[0], m: +p[1], d: +p[2] }; }
+  function ds(y, m, d) { return y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d; }
+  function dim(y, m) { return new Date(y, m, 0).getDate(); }
+  function addMonths(s, k) { var a = pd(s), t = a.m - 1 + k, y = a.y + Math.floor(t / 12), m = ((t % 12) + 12) % 12 + 1; return ds(y, m, Math.min(a.d, dim(y, m))); }
+  function addDays(s, k) { var a = pd(s), dt = new Date(Date.UTC(a.y, a.m - 1, a.d + k)); return ds(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()); }
+  function datedifM(a, b) { if (b <= a) return 0; var x = pd(a), y = pd(b), n = (y.y - x.y) * 12 + (y.m - x.m); if (y.d < x.d) n--; return Math.max(0, n); }
+  function calM(a, b) { var x = pd(a), y = pd(b); return Math.max(0, (y.y - x.y) * 12 + (y.m - x.m)); }
+  function fd(s) { if (!s) return '—'; var a = pd(s); return a.d + ' ' + AR_M[a.m - 1] + ' ' + a.y; }
+  function r2(n) { return Math.round(n * 100) / 100; }
+  function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+  function hint(t) { return '<span class="hint" style="font-size:12px;color:var(--muted);font-weight:400;line-height:1.5"><span aria-hidden="true" style="color:var(--teal);font-weight:700">ⓘ </span>' + t + '</span>'; }
+  function fl(label, html, h) { return '<label style="display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600">' + label + html + (h ? hint(h) : '') + '</label>'; }
+  function sel(act, cur, opts, extra) { return '<select class="inp" style="height:38px;width:100%" data-act="' + act + '"' + (extra || '') + '>' + opts.map(function (o) { var v = o.push ? o[0] : o, t = o.push ? o[1] : o; return '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>'; }
+  function inp(act, val, type, extra) { return '<input class="inp" style="height:38px;width:100%" type="' + (type || 'text') + '" value="' + esc(val) + '" data-act="' + act + '"' + (extra || '') + '>'; }
+
+  /* ---------- loan data, shaped exactly like the sheet ---------- */
+  var LN = {
+    centers: { 'إبشواي': ['قصر الباسل', 'أبو دنقاش', 'الشواشنة'], 'يوسف الصديق': ['النزلة', 'قوته'], 'طامية': ['المظاطلي', 'قصر رشوان'] },
+    projects: ['بقالة', 'ماشية', 'خياطة', 'دواجن', 'عربة خضار'],
+    types: {
+      T1: { n: 'مشروع صغير — 12 شهر', v: 12000, r: 0.10, m: 12, note: 'المشروعات الصغيرة' },
+      T2: { n: 'ماشية — 20 شهر', v: 20000, r: 0.05, m: 20, note: 'رأسان ماشية' },
+      T3: { n: 'بقالة — 12 شهر', v: 10000, r: 0, m: 12, note: 'بدون خصم' },
+      T4: { n: 'خياطة — 10 شهور', v: 6000, r: 0, m: 10, note: 'ماكينة خياطة' }
+    },
+    rows: []
+  };
+  function P(list) { return list.map(function (p) { return { d: p[0], a: p[1], note: p[2] || '', rev: p[3] !== false }; }); }
+  function monthly(start, n, amt) { var o = []; for (var i = 0; i < n; i++) o.push([addMonths(start, i), amt]); return o; }
+  LN.rows = [
+    { no: 1, name: 'سعاد محمود عبد الله', nid: '28501011234567', c: 'إبشواي', v: 'قصر الباسل', ph: '01012345678', pj: 'بقالة', t: 'T1', reg: '2026-03-15', ov: '', pay: P(monthly('2026-04-15', 4, 900)) },
+    { no: 2, name: 'فاطمة حسن علي', nid: '29003151234561', c: 'إبشواي', v: 'أبو دنقاش', ph: '01123456789', pj: 'خياطة', t: 'T1', reg: '2026-01-10', ov: '', pay: P(monthly('2026-02-10', 8, 900)) },
+    { no: 3, name: 'محمد رجب سيد', nid: '28207201234562', c: 'يوسف الصديق', v: 'النزلة', ph: '01098765432', pj: 'ماشية', t: 'T2', reg: '2025-11-01', ov: '', pay: P(monthly('2025-12-01', 8, 950).concat([['2026-08-03', 500, 'دفع جزء', true], ['2026-09-02', 1400, 'باقي أغسطس + سبتمبر', false]])) },
+    { no: 4, name: 'أم هاشم عبد الحميد', nid: '29511051234563', c: 'طامية', v: 'المظاطلي', ph: '01234567890', pj: 'دواجن', t: 'T3', reg: '2025-09-20', ov: '', pay: P(monthly('2025-10-20', 11, 833.33).concat([['2026-09-20', 833.37, 'القسط الأخير']])) },
+    { no: 5, name: 'كريمة سعيد محمود', nid: '28812121234564', c: 'طامية', v: 'قصر رشوان', ph: '01555123456', pj: 'عربة خضار', t: 'T1', reg: '2026-05-05', ov: '', pay: P(monthly('2026-06-05', 2, 900)) },
+    { no: 6, name: 'عبد الرحمن فتحي', nid: '28004041234565', c: 'إبشواي', v: 'الشواشنة', ph: '01011112222', pj: 'ماشية', t: 'T2', reg: '2026-09-25', ov: '', pay: [] },
+    { no: 7, name: 'نادية إبراهيم', nid: '29206061234566', c: 'يوسف الصديق', v: 'قوته', ph: '01277788899', pj: 'بقالة', t: 'T3', reg: '2026-10-01', ov: '2026-10-15', pay: [], pending: true },
+    { no: 8, name: 'حسن عبد العزيز', nid: '27909091234568', c: 'إبشواي', v: 'قصر الباسل', ph: '01066677788', pj: 'دواجن', t: 'T1', reg: '2025-12-01', ov: '', pay: P(monthly('2026-01-01', 6, 900)) },
+    { no: 9, name: 'صباح عبد الله', nid: '29404041234569', c: 'طامية', v: 'المظاطلي', ph: '01199988877', pj: 'خياطة', t: 'T1', reg: '2026-02-20', ov: '', pay: P(monthly('2026-03-20', 7, 900).concat([['2026-10-02', 900]])) },
+    { no: 10, name: 'رضا محمد', nid: '28303031234560', c: 'يوسف الصديق', v: 'النزلة', ph: '01500011122', pj: 'ماشية', t: 'T2', reg: '2026-04-10', ov: '', pay: P(monthly('2026-05-10', 5, 950)) }
+  ];
+  function lnNo(r) { return 'LN_' + ('00000' + r.no).slice(-6); }
+
+  /* the sheet's columns K…AC, with the system's two fixes (count by amount, paid-in-full by balance) */
+  function calc(r) {
+    var T = LN.types[r.t], K = T.v, Lr = T.r, M = T.m, O = r2(K * (1 - Lr)), N = r2(O / M), last = r2(O - N * (M - 1));
+    var Pd = r.ov || addDays(r.reg, S.lnDays);
+    var Ssum = 0; r.pay.forEach(function (p) { Ssum += p.a; }); Ssum = r2(Ssum);
+    var sched = []; for (var k = 1; k <= M; k++) sched.push({ k: k, due: addMonths(Pd, k), amt: k === M ? last : N });
+    var left = Ssum, Q = 0;
+    sched.forEach(function (s) { var pay = Math.min(s.amt, Math.max(0, r2(left))); s.paid = r2(pay); left = r2(left - pay); if (s.paid >= s.amt - 0.001) Q++; });
+    var Tb = Math.max(0, r2(O - Ssum)), R = M - Q;
+    var tm = addDays(TODAY, -S.lnLate);
+    var Vd = tm <= Pd ? 0 : Math.min(M, datedifM(Pd, tm));
+    var W = Math.max(0, Vd - Q);
+    var X = Math.max(0, Math.min(M, calM(Pd, TODAY)) - Q);
+    var Y = Math.min(Tb, r2(X * N));
+    var Z = 0; r.pay.forEach(function (p) { if (p.d.slice(0, 7) === TODAY.slice(0, 7)) Z += p.a; });
+    var st = !r.t ? 'بدون تمويل' : Tb <= 0 ? 'مسدد بالكامل' : W > 0 ? 'متأخر' : (Pd > TODAY || r.pending) ? 'لم يبدأ' : 'منتظم';
+    return { K: K, L: Lr, M: M, N: N, last: last, O: O, P: Pd, Q: Q, R: R, S: Ssum, T: Tb, U: O ? Ssum / O : 0, V: Vd, W: W, X: X, Y: Y, Z: r2(Z), AA: R > 0 ? sched[Q].due : '', AB: addMonths(Pd, M), st: st, sched: sched };
+  }
+  function stPill(st) { return pill({ 'منتظم': 'ok', 'متأخر': 'bad', 'مسدد بالكامل': 'info', 'لم يبدأ': 'neu', 'بدون تمويل': 'neu' }[st] || 'neu', st); }
+  function inFilter(r) { return (S.lnC === 'all' || r.c === S.lnC) && (S.lnV === 'all' || r.v === S.lnV); }
+  function rowsF() { return LN.rows.filter(inFilter).map(function (r) { return { r: r, x: calc(r) }; }); }
+  function sum(a, f) { var t = 0; a.forEach(function (o) { t += f(o); }); return r2(t); }
+  function villagesOf(c) { if (c === 'all') { var all = []; Object.keys(LN.centers).forEach(function (k) { all = all.concat(LN.centers[k]); }); return all; } return LN.centers[c] || []; }
+  function filters() {
+    return '<div class="card pad" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end"><label style="font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px">المركز' + sel('lnC', S.lnC, [['all', 'الكل']].concat(Object.keys(LN.centers))) + '</label>' +
+      '<label style="font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px">القرية' + sel('lnV', S.lnV, [['all', 'الكل']].concat(villagesOf(S.lnC))) + '</label>' +
+      hint('الفلتر يطبَّق على كل الأرقام والقوائم في الصفحة — اختر «الكل» لإلغائه (كما في الشيت)') + '</div>';
+  }
+  function waLink(ph) { return 'https://wa.me/2' + ph; }
+
+  /* ---------- loan dashboard (لوحة التحكم) ---------- */
+  V.lndash = function () {
+    var A = rowsF();
+    var cnt = A.length, tot = sum(A, function (o) { return o.x.K; }), net = sum(A, function (o) { return o.x.O; }), col = sum(A, function (o) { return o.x.S; }), rem = sum(A, function (o) { return o.x.T; });
+    var req = A.filter(function (o) { return o.x.X > 0; }), reqAmt = sum(A, function (o) { return o.x.Y; });
+    var colM = 0, revN = 0;
+    A.forEach(function (o) { o.r.pay.forEach(function (p) { if (p.d.slice(0, 7) === TODAY.slice(0, 7)) colM += p.a; if (!p.rev) revN++; }); });
+    var late = A.filter(function (o) { return o.x.st === 'متأخر'; });
+    var k1 = kpis([{ l: '👥 عدد المستفيدين', v: String(cnt), s: 'مستفيد مسجل' }, { l: '💰 إجمالي التمويل', v: fmt(tot), s: 'جنيه' }, { l: '🧮 صافي المستحق', v: fmt(net), s: 'بعد الخصم' }, { l: '✅ إجمالي المحصل', v: fmt(col), s: 'جنيه', fg: 'var(--ok)' }, { l: '⏳ الرصيد المتبقي', v: fmt(rem), s: 'جنيه', fg: 'var(--warn)' }, { l: '📈 نسبة التحصيل', v: (net ? Math.round(col / net * 1000) / 10 : 0) + '%', s: 'المحصل ÷ المستحق' }], 'new white');
+    var k2 = kpis([{ l: '📅 مطلوب منهم الدفع', v: String(req.length), s: 'مستفيد هذا الشهر' }, { l: '💸 المبلغ المطلوب', v: fmt(reqAmt), s: 'لم يُحصَّل بعد', fg: 'var(--bad)' }, { l: '💵 تم تحصيله', v: fmt(colM), s: 'خلال الشهر الحالي', fg: 'var(--ok)' }, { l: '🎯 إنجاز الشهر', v: (colM + reqAmt ? Math.round(colM / (colM + reqAmt) * 100) : 0) + '%', s: 'المحصل ÷ (المحصل + المطلوب)' }, { l: '🚨 عملاء متأخرين', v: String(late.length), s: 'عليهم أقساط فائتة', fg: 'var(--bad)', href: 'lnlist' }, { l: '🔍 تحتاج مراجعة', v: String(revN), s: 'عمليات في التحصيلات', fg: revN ? 'var(--warn)' : 'var(--ink)' }], 'new white');
+    var reqRows = req.sort(function (a, b) { return b.x.Y - a.x.Y; }).map(function (o, i) {
+      return { c: [cell(String(i + 1), { num: 1 }), cell('<a href="#" data-act="stmtGo" data-v="' + o.r.nid + '">' + o.r.name + '</a>', { b: 1 }), cell(L(o.r.nid)), '<span style="display:flex;gap:6px"><a class="btn ghost sm" href="tel:' + o.r.ph + '">' + L(o.r.ph) + '</a><a class="btn ghost sm" href="' + waLink(o.r.ph) + '" target="_blank" rel="noopener">واتساب</a></span>', cell(o.r.c + ' — ' + o.r.v), cell(LN.types[o.r.t].n, { ell: 1 }), cell(String(o.x.X), { num: 1 }), cell(String(o.x.W), { num: 1, fg: o.x.W ? 'var(--bad)' : '' }), cell(fmt(o.x.Y), { num: 1, b: 1 }), cell(fmt(o.x.Z), { num: 1 }), cell(fd(o.x.AA))] };
+    });
+    function grp(key, list) {
+      return list.map(function (g) {
+        var G = A.filter(function (o) { return o.r[key] === g; });
+        var due = sum(G, function (o) { return o.x.O; }), cl = sum(G, function (o) { return o.x.S; });
+        return { c: [cell(g, { b: 1 }), cell(String(G.length), { num: 1 }), cell(fmt(sum(G, function (o) { return o.x.K; }), 0), { num: 1 }), cell(fmt(due, 0), { num: 1 }), cell(fmt(cl, 0), { num: 1 }), cell(fmt(sum(G, function (o) { return o.x.T; }), 0), { num: 1 }), cell(due ? Math.round(cl / due * 100) + '%' : '—', { num: 1 }), cell(fmt(sum(G, function (o) { return o.x.Y; }), 0), { num: 1 }), cell(String(G.filter(function (o) { return o.x.st === 'متأخر'; }).length), { num: 1, fg: 'var(--bad)' })] };
+      });
+    }
+    var gcols = 'minmax(120px,1.4fr) 50px 90px 90px 90px 90px 70px 90px 60px', ghead = [['الاسم'], ['عدد', 1], ['التمويل', 1], ['المستحق', 1], ['المحصل', 1], ['المتبقي', 1], ['النسبة', 1], ['مطلوب الشهر', 1], ['متأخرين', 1]];
+    var centersShown = S.lnC === 'all' ? Object.keys(LN.centers) : [S.lnC];
+    var vill = S.lnV === 'all' ? villagesOf(S.lnC) : [S.lnV];
+    var stc = ['منتظم', 'متأخر', 'مسدد بالكامل', 'لم يبدأ'].map(function (s) { var n = A.filter(function (o) { return o.x.st === s; }).length; return '<div style="display:flex;align-items:center;gap:10px;padding:8px 18px;border-top:1px solid var(--line2)"><span style="flex:1">' + stPill(s) + '</span><b class="n">' + n + '</b><div style="width:120px">' + bar(cnt ? n / cnt * 100 : 0, 'var(--teal)') + '</div></div>'; }).join('');
+    var mth = [], mx = 1;
+    for (var i = 11; i >= 0; i--) { var ms = addMonths('2026-10-01', -i).slice(0, 7), a = 0, n = 0; A.forEach(function (o) { o.r.pay.forEach(function (p) { if (p.d.slice(0, 7) === ms) { a += p.a; n++; } }); }); mth.push([ms, r2(a), n]); mx = Math.max(mx, a); }
+    var chart = '<div style="display:flex;align-items:flex-end;gap:6px;height:150px;padding:10px 18px 0">' + mth.map(function (m) { return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end" title="' + fmt(m[1]) + ' — ' + m[2] + ' عملية"><span class="n" style="font-size:10px;color:var(--muted)">' + (m[1] ? fmt(m[1], 0) : '') + '</span><i style="display:block;width:100%;max-width:26px;border-radius:6px 6px 0 0;background:var(--teal);height:' + Math.max(2, m[1] / mx * 110) + 'px"></i></div>'; }).join('') + '</div><div style="display:flex;gap:6px;padding:4px 18px 14px">' + mth.map(function (m) { return '<span style="flex:1;text-align:center;font-size:10px;color:var(--muted)">' + AR_M[+m[0].slice(5) - 1].slice(0, 3) + '</span>'; }).join('') + '</div>';
+    var top = late.sort(function (a, b) { return b.x.W - a.x.W || b.x.T - a.x.T; }).slice(0, 10).map(function (o, i) { return { c: [cell(String(i + 1), { num: 1 }), cell('<a href="#" data-act="stmtGo" data-v="' + o.r.nid + '">' + o.r.name + '</a>', { b: 1 }), cell(L(o.r.nid)), '<a class="btn ghost sm" href="tel:' + o.r.ph + '">' + L(o.r.ph) + '</a>', cell(o.r.c), cell(LN.types[o.r.t].n, { ell: 1 }), cell(String(o.x.W), { num: 1, fg: 'var(--bad)', b: 1 }), cell(fmt(o.x.T), { num: 1 }), cell(fd(o.x.AA))] }; });
+    return head('لوحة القرض الحسن', 'نفس لوحة تحكم الشيت — تُحسب تلقائيًا من القروض والتحصيلات المعتمدة · ' + fd(TODAY), '<span class="v2tag">يعود — من الشيت</span><a href="#" class="btn" data-go="lncol">+ تحصيل قسط</a>') +
+      filters() + '<div class="grid g6">' + k1 + '</div>' +
+      '<h2 style="margin:4px 0 -4px;font-size:16px">تحصيلات الشهر — ' + AR_M[pd(TODAY).m - 1] + ' ' + pd(TODAY).y + '</h2><div class="grid g6">' + k2 + '</div>' +
+      '<section class="card tbl new white"><div style="padding:14px 20px 4px"><h2>📅 المطلوب منهم الدفع هذا الشهر</h2>' + hint('مرتبين بالمبلغ — يشمل قسط الشهر الحالي + أي أقساط متأخرة لم تُدفع. الاتصال والواتساب من هاتفك — النظام لا يرسل رسائل.') + '</div>' +
+      table('34px minmax(150px,1.3fr) 130px 220px 160px 150px 60px 60px 100px 90px 120px', [['#'], ['الاسم'], ['الرقم القومي'], ['تليفون'], ['المركز — القرية'], ['نوع التمويل'], ['أقساط مطلوبة', 1], ['منها متأخرة', 1], ['المبلغ المطلوب', 1], ['مدفوع الشهر', 1], ['أول قسط غير مدفوع']], reqRows.length ? reqRows : [{ c: ['<span style="color:var(--muted)">لا أحد</span>'] }]) + '</section>' +
+      '<div class="grid g2 split" style="align-items:start"><section class="card tbl"><h2 style="padding:14px 20px 8px">🏢 الأداء حسب المركز</h2>' + table(gcols, [['المركز']].concat(ghead.slice(1)), grp('c', centersShown)) + '</section>' +
+      '<section class="card tbl"><h2 style="padding:14px 20px 8px">🏘️ الأداء حسب القرية' + (S.lnC === 'all' ? '' : ' — مركز ' + S.lnC) + '</h2>' + table(gcols, [['القرية']].concat(ghead.slice(1)), grp('v', vill)) + '</section></div>' +
+      '<div class="grid g2 split" style="align-items:start"><section class="card tbl"><h2 style="padding:14px 20px 8px">🧰 الأداء حسب المشروع</h2>' + table(gcols, [['المشروع']].concat(ghead.slice(1)), grp('pj', LN.projects)) + '</section>' +
+      '<div style="display:flex;flex-direction:column;gap:14px"><section class="card" style="overflow:hidden"><h2 style="padding:14px 18px 8px">🏷️ حالات المستفيدين</h2>' + stc + '</section>' +
+      '<section class="card" style="overflow:hidden"><h2 style="padding:14px 18px 0">📆 التحصيل الشهري — آخر 12 شهر</h2>' + chart + '</section></div></div>' +
+      '<section class="card tbl"><h2 style="padding:14px 20px 8px">🚨 أكثر 10 مستفيدين تأخرًا</h2>' + table('34px minmax(150px,1.3fr) 130px 130px 110px 150px 80px 110px 120px', [['#'], ['الاسم'], ['الرقم القومي'], ['تليفون'], ['المركز'], ['نوع التمويل'], ['أقساط متأخرة', 1], ['الرصيد المتبقي', 1], ['أول قسط غير مدفوع']], top.length ? top : [{ c: ['<span style="color:var(--muted)">لا يوجد متأخرون</span>'] }]) + '</section>' +
+      impact('teal', 'الأثر التقني', 'نفس كتل لوحة الشيت (6 مؤشرات عامة + 6 للشهر + المطلوب هذا الشهر + حسب المركز/القرية/المشروع + الحالات + آخر 12 شهر + أكثر 10 تأخرًا)، والفلتران يطبَّقان على كل شيء. حدود الشيت (أعلى 40 / أول 15 قرية) لا تلزم في النظام. الحسابات من Loans + LoanInstallments + LoanRepayments المعتمدة فقط. عمود «تحتاج مراجعة» = تحصيلات بمبلغ يختلف عن القسط ولم يراجعها المدير المالي.');
+  };
+
+  /* ---------- borrowers & loans (المستفيدين) ---------- */
+  V.lnlist = function () {
+    var tab = S.lnTab;
+    var tabs = seg([['list', 'القائمة'], ['reg', 'تسجيل قرض جديد']], tab, 'lnTab');
+    var body;
+    if (tab === 'list') {
+      var A = rowsF().filter(function (o) { return S.lnSt === 'all' || o.x.st === S.lnSt; }).filter(function (o) { var q = S.lnQ.trim(); return !q || o.r.name.indexOf(q) >= 0 || o.r.nid.indexOf(q) >= 0 || o.r.ph.indexOf(q) >= 0; });
+      var rows = A.map(function (o) {
+        var x = o.x;
+        return { c: [cell(L(lnNo(o.r))), cell('<a href="#" data-act="stmtGo" data-v="' + o.r.nid + '">' + o.r.name + '</a>', { b: 1 }), cell(L(o.r.nid)), cell(o.r.c + ' — ' + o.r.v, { ell: 1 }), cell(o.r.pj), cell(LN.types[o.r.t].n, { ell: 1 }), cell(fmt(x.K, 0), { num: 1 }), cell(Math.round(x.L * 100) + '%', { num: 1 }), cell(fmt(x.N), { num: 1 }), cell(fmt(x.O), { num: 1 }), cell(fd(x.P) + (o.r.ov ? ' ✎' : '')), cell(x.Q + ' / ' + x.M, { num: 1 }), cell(fmt(x.S), { num: 1, fg: 'var(--ok)' }), cell(fmt(x.T), { num: 1, b: 1 }), cell(String(x.V), { num: 1 }), cell(String(x.W), { num: 1, fg: x.W ? 'var(--bad)' : '' }), cell(String(x.X), { num: 1 }), cell(fmt(x.Y), { num: 1 }), cell(fd(x.AA)), cell(fd(x.AB)), stPill(x.st) + (o.r.pending ? ' ' + pill('warn', 'الصرف ينتظر الاعتماد') : '')] };
+      });
+      body = filters() + '<div class="card pad" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">' +
+        '<label style="font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px;flex:1;min-width:220px">بحث' + inp('lnQ', S.lnQ, 'search', ' placeholder="الاسم أو الرقم القومي أو التليفون"') + '</label>' +
+        '<label style="font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px">الحالة' + sel('lnSt', S.lnSt, [['all', 'الكل'], 'منتظم', 'متأخر', 'مسدد بالكامل', 'لم يبدأ']) + '</label></div>' +
+        '<section class="card tbl new white">' + table('90px minmax(150px,1.3fr) 130px 170px 80px 150px 70px 50px 80px 90px 120px 60px 90px 90px 60px 60px 60px 90px 115px 115px 170px', [['رقم القرض'], ['الاسم'], ['الرقم القومي'], ['المركز — القرية'], ['المشروع'], ['نوع التمويل'], ['القيمة', 1], ['الخصم', 1], ['القسط', 1], ['صافي المستحق', 1], ['تاريخ التنفيذ'], ['المحصلة', 1], ['المحصل', 1], ['المتبقي', 1], ['مستحقة', 1], ['متأخرة', 1], ['مطلوبة الشهر', 1], ['مبلغ الشهر', 1], ['أول قسط غير مدفوع'], ['آخر قسط'], ['الحالة']], rows.length ? rows : [{ c: ['<span style="color:var(--muted)">لا نتائج</span>'] }], { max: 560 }) +
+        '<div class="tfoot">' + hint('نفس أعمدة شيت المستفيدين. ✎ = تاريخ تنفيذ معدّل يدويًا. «المحصلة» تُعدّ بالمبلغ لا بعدد سطور التحصيل.') + '</div></section>';
+    } else {
+      var g = S.reg, T = LN.types[g.t], O = r2(T.v * (1 - T.r)), N = r2(O / T.m), last = r2(O - N * (T.m - 1));
+      var exec = g.ov || (g.reg ? addDays(g.reg, S.lnDays) : '');
+      var nidOk = /^\d{14}$/.test(g.nid), nidDup = LN.rows.some(function (r) { return r.nid === g.nid; });
+      var nidMsg = !g.nid ? '' : !nidOk ? pill('bad', 'الرقم القومي لازم 14 رقم') : nidDup ? pill('bad', 'الرقم القومي مسجل بالفعل — افتح كشف حسابه') : pill('ok', '✔ سليم');
+      var ok = g.name.trim() && nidOk && !nidDup && g.reg && g.ph;
+      body = '<div class="grid split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start">' +
+        '<section class="card pad new white" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">' +
+        '<h2 style="grid-column:1/-1">👤 بيانات المستفيد</h2>' +
+        fl('الاسم', inp('reg', g.name, 'text', ' data-v="name"'), 'الاسم رباعي كما في البطاقة') +
+        fl('الرقم القومي', inp('reg', g.nid, 'text', ' data-v="nid" inputmode="numeric" maxlength="14"') + nidMsg, '14 رقم — لا يتكرر. يُستخدم للبحث والتحصيل') +
+        fl('المركز', sel('reg', g.c, Object.keys(LN.centers), ' data-v="c"'), 'من قائمة الإعدادات') +
+        fl('القرية', sel('reg', g.v, LN.centers[g.c], ' data-v="v"'), 'تظهر قرى المركز المختار فقط') +
+        fl('تليفون', inp('reg', g.ph, 'tel', ' data-v="ph"'), 'للتواصل والواتساب من هاتف الموظف') +
+        fl('اسم المشروع', sel('reg', g.pj, LN.projects, ' data-v="pj"'), 'النشاط الذي يموّله القرض') +
+        '<h2 style="grid-column:1/-1;margin-top:6px">💼 التمويل</h2>' +
+        fl('نوع التمويل', sel('reg', g.t, Object.keys(LN.types).map(function (k) { return [k, LN.types[k].n]; }), ' data-v="t"'), 'القيمة والخصم وعدد الأقساط تُنسخ من النوع ولا تتغير بعد ذلك') +
+        fl('تاريخ التسجيل', inp('reg', g.reg, 'date', ' data-v="reg"'), 'تاريخ تقديم الطلب') +
+        fl('تعديل تاريخ التنفيذ (اختياري)', inp('reg', g.ov, 'date', ' data-v="ov"'), 'اتركه فارغًا ليُحسب: التسجيل + ' + S.lnDays + ' يوم (من الإعدادات)') + '</section>' +
+        '<section class="card pad" style="display:flex;flex-direction:column;gap:10px"><h2>⚡ تفاصيل التمويل — محسوبة تلقائيًا</h2>' +
+        '<div style="display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px">' +
+        [['قيمة التمويل', fmt(T.v)], ['نسبة الخصم', Math.round(T.r * 100) + '% = ' + fmt(T.v * T.r)], ['صافي المستحق', fmt(O)], ['عدد الأقساط', String(T.m)], ['القسط المقرر', fmt(N)], ['القسط الأخير', fmt(last) + (last !== N ? ' (يمتص فرق التقريب)' : '')], ['تاريخ التنفيذ', fd(exec)], ['أول قسط', fd(exec ? addMonths(exec, 1) : '')], ['آخر قسط', fd(exec ? addMonths(exec, T.m) : '')]].map(function (p) { return '<span style="color:var(--muted)">' + p[0] + '</span><b class="n end">' + p[1] + '</b>'; }).join('') + '</div>' +
+        '<p style="margin:0;font-size:14px;line-height:1.9;background:var(--soft);border-radius:10px;padding:10px 12px">سيُصرف <b>' + fmt(T.v) + ' ج.م</b> لـ <b>' + (g.name || '…') + '</b> من <b>صندوق القرض الحسن</b> يوم ' + fd(exec) + '، ويسدد <b>' + T.m + '</b> قسطًا شهريًا <b>' + fmt(N) + '</b> بإجمالي <b>' + fmt(O) + '</b>. الخصم ' + fmt(T.v * T.r) + ' منحة من الجمعية.</p>' +
+        (S.regSaved ? '<div class="status ok">سُجّل ' + L('LN_000011') + ' وأُنشئت مسودة «صرفت مبلغًا» ' + fmt(T.v) + ' تنتظر اعتماد المدير المالي. جدول الأقساط يُنشأ بعد الاعتماد.</div>' : '') +
+        '<button class="btn" data-act="regSave"' + (ok && !S.regSaved ? '' : ' disabled') + '>حفظ وإنشاء مسودة الصرف</button>' +
+        hint('الصرف عملية «صرفت مبلغًا» عادية: يعتمدها شخص آخر، ولا يُسمح برصيد سالب.') + '</section></div>';
+    }
+    return head('مستفيدو القرض الحسن', 'كل أعمدة شيت «المستفيدين» — مع فلتر المركز والقرية والحالة والبحث', '<span class="v2tag">يعود — من الشيت</span>' + tabs) + body +
+      impact('teal', 'الأثر التقني', 'Borrowers (مرة واحدة لكل رقم قومي) + Loans (شروط النوع منسوخة: القيمة، الخصم، الأقساط، القسط، القسط الأخير) + LoanInstallments (القسط k مستحق في التنفيذ + k شهر). الصرف = FinancialTransaction مصروف بالبند «صرف قرض حسن» من صندوق القرض الحسن. الحالة بنفس ترتيب الشيت، لكن «مسدد بالكامل» بالرصيد لا بعدد السطور (ملاحظة I-2).');
+  };
+
+  /* ---------- collections (التحصيلات) ---------- */
+  function findBorrower(q) {
+    q = (q || '').trim(); if (!q) return { none: true };
+    var byId = LN.rows.filter(function (r) { return r.nid === q; });
+    if (byId.length) return { r: byId[0] };
+    var byName = LN.rows.filter(function (r) { return r.name === q; });
+    if (byName.length > 1) return { dup: true };
+    if (byName.length) return { r: byName[0] };
+    return { missing: true };
+  }
+  function colCheck() {
+    var c = S.col, f = findBorrower(c.who), res = { block: '', warn: '', ok: false, f: f };
+    if (f.none) return res;
+    if (f.missing) { res.block = '⚠ غير مسجل في المستفيدين — اختر من القائمة'; return res; }
+    if (f.dup) { res.block = '⚠ الاسم مكرر — استخدم الرقم القومي'; return res; }
+    var r = f.r, x = calc(r); res.x = x;
+    if (!r.t) { res.block = '⚠ المستفيد بدون نوع تمويل'; return res; }
+    if (r.pending) { res.block = '⚠ القرض لم يُصرف بعد — لا يمكن التحصيل قبل اعتماد الصرف'; return res; }
+    if (x.T <= 0) { res.block = '⚠ مسدد بالكامل — لا يوجد مبلغ متبقٍ'; return res; }
+    if (!c.date) { res.block = '⚠ أدخل التاريخ'; return res; }
+    if (c.date > TODAY) { res.block = '⚠ تاريخ في المستقبل'; return res; }
+    if (c.date < '2026-09-01') { res.block = '⚠ التاريخ داخل شهر مقفل'; return res; }
+    if (!(c.amt > 0)) { res.block = '⚠ المبلغ لازم أكبر من صفر'; return res; }
+    if (c.amt > x.T + 0.001) { res.block = '⚠ زيادة عن عدد الأقساط — المتبقي على المستفيد ' + fmt(x.T) + ' فقط'; return res; }
+    if (Math.abs(c.amt - x.N) > 0.5) res.warn = '⚠ المبلغ يختلف عن القسط (' + fmt(x.N) + ')';
+    res.ok = true;
+    // what this amount covers (oldest unpaid first)
+    var left = c.amt, parts = [], after = x.Q;
+    x.sched.forEach(function (s) { if (left <= 0.001) return; var open = r2(s.amt - s.paid); if (open <= 0.001) return; var p = Math.min(open, left); left = r2(left - p); if (p >= open - 0.001) { parts.push('القسط ' + s.k + (s.paid > 0 ? ' (الباقي ' + fmt(p) + ')' : ' كاملًا')); after++; } else parts.push(fmt(p) + ' من القسط ' + s.k); });
+    res.covers = parts.join(' و '); res.leftAfter = x.M - after; res.instNo = x.Q + 1;
+    return res;
+  }
+  V.lncol = function () {
+    var c = S.col, k = colCheck(), r = k.f && k.f.r, x = k.x;
+    var opts = LN.rows.map(function (b) { return '<option value="' + b.nid + '">' + b.name + ' — ' + b.v + '</option>'; }).join('');
+    var auto = r ? [['الرقم القومي', L(r.nid)], ['الاسم', r.name], ['المركز', r.c + ' — ' + r.v], ['نوع التمويل', LN.types[r.t].n], ['القسط المقرر', fmt(x.N)], ['رقم القسط', k.ok ? String(k.instNo) : '—'], ['أقساط متبقية بعد الدفع', k.ok ? String(k.leftAfter) : '—'], ['الرصيد المتبقي الآن', fmt(x.T)]] : [];
+    var verdict = k.f && k.f.none ? '' : k.block ? '<div class="status" style="background:var(--badbg);border-color:var(--badbd);color:var(--bad)">' + k.block + ' — <b>لا يمكن الحفظ</b></div>' : k.warn ? '<div class="status" style="background:var(--warnbg);border-color:var(--warnbd);color:var(--warn)">' + k.warn + ' — يمكن الحفظ، وسيظهر في «تحتاج مراجعة»</div>' : '<div class="status ok">✔ سليم</div>';
+    var pend = S.colList.map(function (p) { return '<div class="row" style="display:flex;gap:10px;padding:9px 18px;border-top:1px solid var(--line2);font-size:13px;align-items:center"><span class="n ltr" style="width:84px">' + p.no + '</span><span style="flex:1">' + p.name + ' · ' + fd(p.date) + (p.warn ? ' ' + pill('warn', 'مبلغ مختلف') : '') + '</span><b class="n">' + fmt(p.amt) + '</b>' + (p.ok ? pill('ok', 'معتمد · ' + p.rcp) : '<button class="btn sm" data-act="colApprove" data-v="' + p.no + '">اعتماد (تجربة)</button>') + '</div>'; }).join('');
+    return head('تحصيل قسط', 'سطر لكل تحصيل: التاريخ + الرقم القومي أو الاسم + المبلغ. الباقي يُملأ تلقائيًا، وتظهر فحوصات الشيت قبل الحفظ.', '<span class="v2tag">يعود — من الشيت</span>') +
+      '<div class="grid split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start">' +
+      '<section class="card pad new white" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">' +
+      '<h2 style="grid-column:1/-1">✏️ بيانات التحصيل</h2>' +
+      fl('الرقم القومي أو الاسم', '<input class="inp" style="height:40px;width:100%" list="borrowers" value="' + esc(c.who) + '" data-act="col" data-v="who"><datalist id="borrowers">' + opts + '</datalist>', 'ابدأ الكتابة واختر من القائمة — تظهر القرية بجانب الاسم لتجنب تشابه الأسماء') +
+      fl('تاريخ التحصيل', inp('col', c.date, 'date', ' data-v="date"'), 'يوم استلام المبلغ فعلًا. لا تاريخ مستقبلي ولا داخل شهر مقفل') +
+      fl('قيمة القسط المدفوع', '<input class="inp n" style="height:44px;font-size:18px;width:100%" type="number" min="0" step="0.01" value="' + c.amt + '" data-act="col" data-v="amt">', 'اكتب المبلغ المستلم كما هو — لو أكثر أو أقل من القسط يوزَّع على الأقدم أولًا') +
+      fl('أين وُضع المبلغ؟', sel('col', c.acc, [['cash', 'خزينة المقر الرئيسي'], ['nbe', 'البنك الأهلي — الحساب الرئيسي'], ['field', 'خزينة المحصل الميداني']], ' data-v="acc"'), 'الخزينة أو البنك الذي دخله المبلغ') +
+      fl('ملاحظات', inp('col', c.note, 'text', ' data-v="note"'), 'اختياري — مثل «دفع عن شهرين»') +
+      '<div style="grid-column:1/-1;display:flex;flex-direction:column;gap:10px">' + verdict +
+      (k.ok && k.covers ? '<p style="margin:0;font-size:14px;line-height:1.9;background:var(--soft);border-radius:10px;padding:10px 12px">تحصيل <b>' + fmt(c.amt) + ' ج.م</b> من <b>' + r.name + '</b>، يغطي: <b>' + k.covers + '</b>. يتبقى عليه <b>' + fmt(r2(x.T - c.amt)) + '</b>.</p>' : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="colSave"' + (k.ok ? '' : ' disabled') + '>حفظ — يرسل للاعتماد</button>' + (r ? '<a href="#" class="btn ghost" data-act="stmtGo" data-v="' + r.nid + '">كشف حسابه</a>' : '') + '</div></div></section>' +
+      '<div style="display:flex;flex-direction:column;gap:14px"><section class="card pad" style="display:flex;flex-direction:column;gap:8px"><h2>⚡ محسوب تلقائيًا</h2>' + (auto.length ? '<div style="display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px">' + auto.map(function (p) { return '<span style="color:var(--muted)">' + p[0] + '</span><b class="end">' + p[1] + '</b>'; }).join('') + '</div>' : '<span style="color:var(--muted);font-size:13px">اختر المستفيد ليظهر هنا</span>') + '</section>' +
+      '<section class="card pad" style="display:flex;flex-direction:column;gap:6px;font-size:13px"><h2>فحوصات الشيت</h2>' + [['غير مسجل في المستفيدين', 'لا يحدث — الاختيار من القائمة'], ['الاسم مكرر', 'لا يحدث — يظهر الرقم القومي والقرية'], ['بدون نوع تمويل / لم يُصرف', 'يمنع الحفظ'], ['زيادة عن عدد الأقساط', 'يمنع الحفظ إن زاد عن المتبقي'], ['أدخل التاريخ', 'إجباري + لا مستقبل + لا شهر مقفل'], ['المبلغ يختلف عن القسط (> 0.50)', 'تحذير فقط + مراجعة المدير المالي'], ['✔ سليم', 'جاهز للحفظ']].map(function (p) { return '<span>• <b>' + p[0] + '</b> — ' + p[1] + '</span>'; }).join('') + '</section>' +
+      '<section class="card" style="overflow:hidden"><h2 style="padding:14px 18px 8px">تحصيلات اليوم</h2>' + (pend || '<div style="padding:4px 18px 14px;color:var(--muted);font-size:13px">لا شيء بعد — جرّب: سعاد محمود 28501011234567 بمبلغ 900 أو 1,200</div>') + '</section></div></div>' +
+      impact('teal', 'الأثر التقني', 'كل تحصيل = FinancialTransaction وارد بالبند «سداد قرض حسن» في صندوق القرض الحسن + LoanRepayments + LoanRepaymentAllocations (الأقدم أولًا). عند الاعتماد: يُحدَّث PaidAmount في الأقساط ويُطبع إيصال RCP. المبلغ المختلف يُحفظ CheckResult = AmountDiffers ويدخل «تحتاج مراجعة» في إقفال الشهر. التصحيح بالعكس فقط.');
+  };
+
+  /* ---------- account statement (كشف حساب) ---------- */
+  V.lnstmt = function () {
+    var r = LN.rows.filter(function (b) { return b.nid === S.stmt; })[0] || LN.rows[0], x = calc(r);
+    function box(items) { return '<div class="grid g6" style="gap:10px">' + items.map(function (i) { return '<div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:var(--muted)">' + i[0] + '</span><b class="n" style="font-size:16px;color:' + (i[2] || 'var(--ink)') + '">' + i[1] + '</b></div>'; }).join('') + '</div>'; }
+    var pays = [], acc = 0;
+    var sch = x.sched.map(function (s) {
+      var st = s.paid >= s.amt - 0.001 ? ['ok', 'مدفوع'] : s.paid > 0 ? ['warn', 'جزئي'] : addDays(s.due, S.lnLate) < TODAY ? ['bad', 'متأخر'] : s.due.slice(0, 7) === TODAY.slice(0, 7) ? ['info', 'مستحق هذا الشهر'] : ['neu', 'قادم'];
+      return { c: [cell(String(s.k), { num: 1 }), cell(fd(s.due)), cell(fmt(s.amt), { num: 1 }), cell(fmt(s.paid), { num: 1 }), pill(st[0], st[1])] };
+    });
+    r.pay.forEach(function (p, i) { acc++; pays.push({ c: [cell(String(i + 1), { num: 1 }), cell(fd(p.d)), cell(fmt(p.a), { num: 1, b: 1 }), cell(fmt(x.N), { num: 1 }), cell(p.note || ''), Math.abs(p.a - x.N) > 0.5 && !(i === r.pay.length - 1 && Math.abs(p.a - x.last) <= 0.5) ? pill('warn', '⚠ المبلغ يختلف عن القسط') : pill('ok', '✔ سليم')] }); });
+    var pct = Math.round(x.U * 100);
+    return head('كشف حساب مستفيد', 'ابحث بالرقم القومي أو الاسم لعرض الملف الكامل وكل الأقساط', '<span class="v2tag">يعود — من الشيت</span><button class="btn ghost" data-act="print">طباعة / PDF</button>') +
+      '<div class="card pad" style="display:flex;gap:12px;align-items:end;flex-wrap:wrap"><label style="font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px;min-width:280px">🔎 بحث' + sel('stmt', r.nid, LN.rows.map(function (b) { return [b.nid, b.name + ' — ' + b.nid]; })) + '</label></div>' +
+      '<section class="card pad new white" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="font-size:20px;flex:1">👤 ' + r.name + '</h2>' + stPill(x.st) + '</div><span style="font-size:13px;color:var(--ink2)">' + LN.types[r.t].n + ' • ' + r.c + ' — ' + r.v + ' • 📞 ' + L(r.ph) + ' <a class="btn ghost sm" href="tel:' + r.ph + '">اتصال</a> <a class="btn ghost sm" href="' + waLink(r.ph) + '" target="_blank" rel="noopener">واتساب</a></span></section>' +
+      box([['الرقم القومي', r.nid], ['اسم المشروع', r.pj], ['قيمة التمويل', fmt(x.K)], ['نسبة الخصم', Math.round(x.L * 100) + '%'], ['صافي المستحق', fmt(x.O)], ['تاريخ التنفيذ', fd(x.P)]]) +
+      box([['القسط المقرر', fmt(x.N)], ['عدد الأقساط', String(x.M)], ['الأقساط المحصلة', String(x.Q), 'var(--ok)'], ['الأقساط المتبقية', String(x.R)], ['المبلغ المحصل', fmt(x.S), 'var(--ok)'], ['الرصيد المتبقي', fmt(x.T), 'var(--warn)']]) +
+      box([['أقساط متأخرة', String(x.W), x.W ? 'var(--bad)' : ''], ['المطلوب هذا الشهر', fmt(x.Y)], ['المدفوع هذا الشهر', fmt(x.Z)], ['أول قسط غير مدفوع', fd(x.AA)], ['تاريخ آخر قسط', fd(x.AB)], ['تاريخ التسجيل', fd(r.reg)]]) +
+      '<section class="card pad" style="display:flex;align-items:center;gap:14px"><b style="white-space:nowrap">نسبة السداد</b><div style="flex:1">' + bar(pct, 'var(--ok)') + '</div><b class="n">' + pct + '%</b></section>' +
+      '<div class="grid g2 split" style="align-items:start"><section class="card tbl"><h2 style="padding:14px 20px 8px">📋 سجل الأقساط المدفوعة</h2>' + table('60px 120px 90px 90px minmax(120px,1fr) 170px', [['رقم'], ['تاريخ التحصيل'], ['المدفوع', 1], ['المقرر', 1], ['ملاحظات'], ['التحقق']], pays.length ? pays : [{ c: ['<span style="color:var(--muted)">لا توجد تحصيلات</span>'] }]) + '</section>' +
+      '<section class="card tbl new white"><h2 style="padding:14px 20px 8px">🗓️ جدول الأقساط الكامل <span class="pill info">جديد في النظام</span></h2>' + table('50px 130px 90px 90px 140px', [['القسط'], ['تاريخ الاستحقاق'], ['المبلغ', 1], ['المدفوع', 1], ['الحالة']], sch, { max: 420 }) + '</section></div>' +
+      impact('teal', 'الأثر التقني', 'نفس تخطيط شيت «كشف حساب» (الرأس + 3 صفوف بيانات + شريط النسبة + سجل الأقساط)، مع إضافة جدول الأقساط الكامل من LoanInstallments وزر طباعة PDF. «رقم القسط» في السجل هو ترتيب التحصيل كما في الشيت؛ أما «المحصلة» فتُحسب بالمبلغ.');
+  };
+
+  /* ---------- settings & funding types ---------- */
+  V.lnset = function () {
+    var tab = S.setTab, tabs = seg([['types', 'أنواع التمويل'], ['lists', 'الإعدادات والقوائم']], tab, 'setTab'), body;
+    if (tab === 'types') {
+      var rows = Object.keys(LN.types).map(function (k, i) {
+        var t = LN.types[k], O = r2(t.v * (1 - t.r)), N = r2(O / t.m), used = LN.rows.filter(function (r) { return r.t === k; });
+        var colT = 0, remT = 0; used.forEach(function (r) { var x = calc(r); colT += x.S; remT += x.T; });
+        return { c: [cell(String(i + 1), { num: 1 }), cell(t.n, { b: 1 }), cell(fmt(t.v, 0), { num: 1 }), cell(Math.round(t.r * 100) + '%', { num: 1 }), cell(String(t.m), { num: 1 }), cell(t.note, { ell: 1, fg: 'var(--muted)' }), cell(fmt(t.v * t.r), { num: 1 }), cell(fmt(O), { num: 1 }), cell(fmt(N), { num: 1, b: 1 }), cell(String(used.length), { num: 1 }), cell(fmt(colT), { num: 1 }), cell(fmt(remT), { num: 1 }), used.length ? pill('neu', '🔒 مقفل — انسخه') : pill('ok', 'قابل للتعديل')] };
+      });
+      var f = S.ft, O2 = r2(f.v * (1 - f.r / 100)), N2 = f.m >= 1 ? r2(O2 / f.m) : 0, last2 = r2(O2 - N2 * (f.m - 1));
+      var dup = Object.keys(LN.types).some(function (k) { return LN.types[k].n === f.name.trim(); });
+      var okF = f.name.trim() && !dup && f.v > 0 && f.r >= 0 && f.r <= 100 && f.m >= 1 && f.m <= 120 && Math.floor(f.m) === +f.m;
+      body = '<section class="card tbl new white">' + table('34px minmax(160px,1.4fr) 80px 60px 60px 120px 80px 90px 80px 60px 90px 90px 130px', [['م'], ['اسم التمويل'], ['القيمة', 1], ['الخصم', 1], ['الشهور', 1], ['ملاحظات'], ['قيمة الخصم', 1], ['صافي المستحق', 1], ['القسط المقرر', 1], ['المستفيدين', 1], ['المحصل', 1], ['المتبقي', 1], ['']], rows) + '</section>' +
+        '<div class="grid split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start"><section class="card pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px"><h2 style="grid-column:1/-1">✏️ نوع تمويل جديد</h2>' +
+        fl('اسم التمويل', inp('ft', f.name, 'text', ' data-v="name"') + (dup ? pill('bad', 'اسم التمويل مكرر') : ''), 'اسم واضح يظهر في قائمة المستفيدين، مثل «ماشية — 20 شهر»') +
+        fl('قيمة التمويل (جنيه)', inp('ft', f.v, 'number', ' data-v="v" min="0"'), 'المبلغ الذي يُصرف للمستفيد') +
+        fl('نسبة الخصم %', inp('ft', f.r, 'number', ' data-v="r" min="0" max="100"'), 'الجزء الذي تتحمله الجمعية ولا يُسدَّد. اكتب 0 لو لا يوجد') +
+        fl('فترة السداد (شهور)', inp('ft', f.m, 'number', ' data-v="m" min="1" max="120"') + (f.m < 1 || f.m > 120 ? pill('bad', 'من 1 إلى 120 شهر') : ''), 'القسط الأول بعد شهر من التنفيذ، ثم شهريًا') + '</section>' +
+        '<section class="card pad" style="display:flex;flex-direction:column;gap:10px"><h2>⚡ محسوب تلقائيًا</h2><div style="display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px">' + [['قيمة الخصم', fmt(f.v * f.r / 100)], ['صافي المستحق', fmt(O2)], ['القسط المقرر', fmt(N2)], ['القسط الأخير', fmt(last2)]].map(function (p) { return '<span style="color:var(--muted)">' + p[0] + '</span><b class="n end">' + p[1] + '</b>'; }).join('') + '</div>' +
+        hint('بعد أول قرض على هذا النوع يُقفل، حتى لا تتغير حسابات القدامى. للتغيير: انسخه نوعًا جديدًا.') + '<button class="btn"' + (okF ? '' : ' disabled') + '>حفظ النوع</button></section></div>';
+    } else {
+      var cl = Object.keys(LN.centers).map(function (c) { return '<div style="display:flex;gap:10px;padding:8px 18px;border-top:1px solid var(--line2);font-size:13px"><b style="width:110px">' + c + '</b><span style="flex:1;color:var(--ink2)">' + LN.centers[c].join('، ') + '</span></div>'; }).join('');
+      body = '<div class="grid g2 split" style="align-items:start"><section class="card pad new white" style="display:flex;flex-direction:column;gap:14px"><h2>⚙️ إعدادات الحساب</h2>' +
+        fl('عدد الأيام من التسجيل حتى التنفيذ', '<input class="inp n" style="height:38px;width:140px" type="number" min="0" value="' + S.lnDays + '" data-act="lnDays">', 'تاريخ التنفيذ = تاريخ التسجيل + هذا العدد (ما لم يُعدَّل يدويًا). غيّره وشاهد القائمة تتغير') +
+        fl('أيام السماح قبل اعتبار القسط متأخرًا', '<input class="inp n" style="height:38px;width:140px" type="number" min="0" value="' + S.lnLate + '" data-act="lnLate">', 'القسط الأول بعد شهر من التنفيذ، ثم شهريًا. بعد الاستحقاق + هذه الأيام يصبح «متأخر»') +
+        fl('الصندوق الذي يصرف القروض', sel('x', 'qh', [['qh', 'صندوق القرض الحسن (مقيد)']]), 'التحصيلات تعود لنفس الصندوق فيدور المال (سؤال Q-L2)') + '</section>' +
+        '<div style="display:flex;flex-direction:column;gap:14px"><section class="card" style="overflow:hidden"><h2 style="padding:14px 18px 8px">🏢 المراكز و🏘️ القرى التابعة</h2>' + cl + '<div class="tfoot">' + hint('القرية يجب أن تكون في القائمة — يضيفها المسؤول من هنا فورًا') + '</div></section>' +
+        '<section class="card pad"><h2>🧰 المشروعات</h2><p style="margin:6px 0 0;font-size:13px">' + LN.projects.join(' · ') + '</p></section></div></div>';
+    }
+    return head('إعدادات القرض الحسن', 'ابدأ هنا كما في دليل الشيت: الإعدادات والقوائم ← أنواع التمويل ← المستفيدين ← التحصيلات', '<span class="v2tag">يعود — من الشيت</span>' + tabs) + body +
+      impact('teal', 'الأثر التقني', 'LoanCenters / LoanVillages / LoanProjects + LoanProducts (Name فريد، Months 1–120، القسط = ROUND(صافي ÷ شهور، 2)، IsLocked بعد أول قرض). الإعدادان Finance.Loans.DaysToExecution = 0 و Finance.Loans.LateGraceDays = 5 في جدول Settings.');
+  };
+
+  /* ---------- simple entries (تسويات بسيطة) ---------- */
+  var TPL = {
+    E1: { t: 'فاتورة وصلت ولم تُدفع بعد', ex: 'مثال: فاتورة كهرباء سبتمبر 3,250 وصلت وستُدفع في أكتوبر', fm: false },
+    E2: { t: 'مبلغ مستحق لنا', ex: 'مثال: شركة النور أكدت منحة 25,000 تصل الشهر القادم', fm: false },
+    E3: { t: 'تصحيح نوع عملية', ex: 'مثال: صيانة تكييف سُجلت «مستلزمات» والصحيح «صيانة المقر»', fm: false },
+    E4: { t: 'أرصدة البداية', ex: 'مثال: عند بدء النظام كان علينا 8,000 لمورد الأثاث', fm: false },
+    E5: { t: 'إعفاء من مبلغ مستحق لنا', ex: 'مثال: إعفاء مستفيد من باقي القرض بعد وفاته', fm: true },
+    E6: { t: 'تسوية حرة', ex: 'لما لا تغطيه القوالب — غالبًا بطلب المحاسب الخارجي', fm: true }
+  };
+  var PLACES = { exp: 'نوع صرف', inc: 'نوع وارد', owe: 'مستحقات علينا', due: 'مستحقات لنا', ast: 'الأصول الثابتة', lns: 'قروض لدى المستفيدين', open: 'أرصدة البداية' };
+  function effect(place, side, amt, ref) {
+    var a = fmt(amt);
+    var M = { exp: [' ستزيد مصروفات «' + ref + '»', ' ستقل مصروفات «' + ref + '»'], inc: [' سيقل وارد «' + ref + '»', ' سيزيد وارد «' + ref + '»'], owe: [' ستقل المستحقات علينا' + (ref ? ' لـ ' + ref : ''), ' ستزيد المستحقات علينا' + (ref ? ' لـ ' + ref : '')], due: [' ستزيد المستحقات لنا' + (ref ? ' عند ' + ref : ''), ' ستقل المستحقات لنا' + (ref ? ' عند ' + ref : '')], ast: [' ستزيد قيمة الأصول', ' ستقل قيمة الأصول'], lns: [' ستزيد القروض لدى المستفيدين', ' ستقل القروض لدى المستفيدين' + (ref ? ' (' + ref + ')' : '')], open: [' تُسجَّل كأرصدة بداية', ' تُسجَّل كأرصدة بداية'] };
+    return M[place][side === 'to' ? 0 : 1] + ' بمبلغ <b>' + a + '</b>';
+  }
+  V.adj = function () {
+    var A = S.adj, tab = S.adjTab;
+    var tabs = seg([['new', 'تسوية جديدة'], ['open', 'المستحقات المفتوحة'], ['how', 'كيف أستخدمها؟']], tab, 'adjTab');
+    var body = '';
+    if (tab === 'how') {
+      body = '<section class="card pad new white" style="display:flex;flex-direction:column;gap:12px;max-width:820px;font-size:14px;line-height:1.9"><h2>كيف أتعامل مع التسويات؟ — 5 خطوات</h2>' +
+        ['<b>اسأل نفسك أولًا:</b> هل دخلت أو خرجت فلوس من خزينة أو بنك؟ <b>نعم</b> ← لا تستخدم تسوية؛ استخدم «عملية جديدة» (استلمت / صرفت / نقلت) — حتى مصاريف البنك وفوائده. <b>لا</b> ← كمّل.',
+          '<b>اختر القالب الأقرب</b> لما حدث. كل قالب مكتوب تحته مثال. 9 من كل 10 حالات تُغطى بالقوالب الخمسة.',
+          '<b>املأ 3–4 خانات فقط.</b> تحت كل خانة سطر ⓘ يشرحها. المبلغ يُكتب مرة واحدة — لا مدين ولا دائن، فالتسوية متوازنة دائمًا.',
+          '<b>اقرأ الجملة الملونة</b> «ستتغير الأرقام هكذا». إن لم تفهمها أو بدت خطأ، لا ترسل واسأل المدير المالي.',
+          '<b>أرسل للاعتماد</b> وأرفق صورة المستند. يعتمدها شخص غيرك. بعد الاعتماد لا تُعدَّل؛ الخطأ يُصلح بزر «عكس».'].map(function (s, i) { return '<div style="display:flex;gap:12px"><span class="logo" style="width:30px;height:30px;font-size:14px;border-radius:9px">' + (i + 1) + '</span><span>' + s + '</span></div>'; }).join('') +
+        '<div class="status" style="background:var(--infobg);border-color:var(--infobd)">التسوية <b>لا تلمس أي خزينة أو بنك أبدًا</b>. لذلك رصيد الخزائن الذي تراه دائمًا حقيقي.</div></section>';
+    } else if (tab === 'open') {
+      var OW = [['ADJ_000006', 'شركة الكهرباء', 'فاتورة كهرباء سبتمبر', '30 سبتمبر', 3250], ['PAY_09_2026', 'التأمينات الاجتماعية', 'استقطاعات رواتب سبتمبر', '30 سبتمبر', 1050], ['PAY_09_2026', 'مصلحة الضرائب', 'ضريبة رواتب سبتمبر', '30 سبتمبر', 210]];
+      var DU = [['ADJ_000004', 'شركة النور', 'منحة مؤكدة — خطاب 12 سبتمبر', '12 سبتمبر', 25000]];
+      function lst(rows, btn, color) { var t = 0; return rows.map(function (r) { t += r[4]; return '<div class="row" style="display:flex;gap:10px;padding:10px 18px;border-top:1px solid var(--line2);font-size:13px;align-items:center;flex-wrap:wrap"><span class="n ltr" style="width:100px">' + r[0] + '</span><div style="flex:1;min-width:160px"><b>' + r[1] + '</b><span style="display:block;color:var(--muted);font-size:12px">' + r[2] + ' · ' + r[3] + '</span></div><b class="n" style="color:' + color + '">' + fmt(r[4]) + '</b><a href="#" class="btn ghost sm" data-act="qStart" data-v="' + (btn === 'سداد الآن' ? 'out' : 'in') + '">' + btn + '</a></div>'; }).join('') + '<div class="row" style="display:flex;padding:10px 18px;border-top:2px solid var(--deep);font-weight:800"><span style="flex:1">الإجمالي</span><span class="n">' + fmt(t) + '</span></div>'; }
+      body = '<div class="grid g2 split" style="align-items:start"><section class="card new white" style="overflow:hidden"><h2 style="padding:14px 18px 8px;color:var(--bad)">مستحقات علينا (لم ندفعها بعد)</h2>' + lst(OW, 'سداد الآن', 'var(--bad)') + '</section>' +
+        '<section class="card new white" style="overflow:hidden"><h2 style="padding:14px 18px 8px;color:var(--ok)">مستحقات لنا (لم نستلمها بعد)</h2>' + lst(DU, 'تحصيل الآن', 'var(--ok)') + '</section></div>' +
+        '<div class="status" style="background:var(--infobg);border-color:var(--infobd);font-size:13px">«سداد الآن» يفتح «صرفت مبلغًا» مربوطًا بالمستحق، فلا يُحسب المصروف مرتين. استقطاعات الرواتب تظهر هنا تلقائيًا بعد ترحيل الرواتب.</div>';
+    } else {
+      var cards = Object.keys(TPL).map(function (k) { var t = TPL[k], on = A.tpl === k; return '<button type="button" class="rcard" role="radio" aria-checked="' + on + '" data-act="adjTpl" data-v="' + k + '"><span class="rd"></span><div><b>' + k + ' · ' + t.t + (t.fm ? ' <span class="pill warn" style="font-size:11px">المدير المالي فقط</span>' : '') + '</b><span>' + t.ex + '</span></div></button>'; }).join('');
+      var expT = ['كهرباء ومياه', 'صيانة المقر', 'مستلزمات', 'إعانات المستفيدين', 'إعفاءات وديون معدومة'], incT = ['تبرعات نقدية', 'منح مؤسسات', 'إيجارات'], funds = ['صندوق الخير العام', 'صندوق المطبخ', 'صندوق كفالة الأيتام', 'صندوق القرض الحسن'];
+      var F = '', sent = '', from = '', to = '', fRef = '', tRef = '';
+      var amtF = fl('المبلغ (جنيه)', '<input class="inp n" style="height:44px;font-size:18px;width:100%" type="number" min="0" value="' + A.amt + '" data-act="adj" data-v="amt">', 'المبلغ كله في خانة واحدة — لا مدين ولا دائن');
+      var dateF = fl('التاريخ', inp('adj', A.date, 'date', ' data-v="date"'), 'تاريخ حدوث الشيء (تاريخ الفاتورة مثلًا)، لا تاريخ اليوم');
+      var fundF = fl('الصندوق', sel('adj', A.fund, funds, ' data-v="fund"'), 'الصندوق الذي يتحمل التكلفة أو يستفيد');
+      var attF = fl('المستند', '<button type="button" class="btn ghost" style="height:38px">📎 إرفاق صورة</button>', 'صورة الفاتورة أو الخطاب' + (A.tpl === 'E4' || A.tpl === 'E5' || A.tpl === 'E6' ? ' — <b>إجباري هنا</b>' : ''));
+      if (A.tpl === 'E1') { F = fl('المورد / الجهة', inp('adj', A.party, 'text', ' data-v="party"'), 'من سندفع له لاحقًا') + fl('في ماذا؟ (نوع الصرف)', sel('adj', A.type, expT, ' data-v="type"'), 'نفس الأنواع في «صرفت مبلغًا»') + amtF + dateF + fundF + attF; from = 'owe'; fRef = A.party; to = 'exp'; tRef = A.type; }
+      else if (A.tpl === 'E2') { F = fl('مَن مدين لنا؟', inp('adj', A.party2, 'text', ' data-v="party2"'), 'الجهة التي ستدفع لنا') + fl('نوع الوارد', sel('adj', A.itype, incT, ' data-v="itype"'), 'لماذا يدفع لنا') + amtF + dateF + fundF + attF; from = 'inc'; fRef = A.itype; to = 'due'; tRef = A.party2; }
+      else if (A.tpl === 'E3') { F = fl('العملية المعتمدة', sel('adj', A.op, [['EXP_000031', 'EXP_000031 — صيانة تكييف 4,000 (مستلزمات)'], ['EXP_000029', 'EXP_000029 — طباعة 1,200 (صيانة المقر)']], ' data-v="op"'), 'اختر العملية التي سُجلت بنوع خطأ') + fl('النوع الصحيح', sel('adj', A.type, expT, ' data-v="type"'), 'المبلغ ينتقل للنوع الصحيح في نفس الصندوق') + amtF + dateF; var oldT = A.op === 'EXP_000031' ? 'مستلزمات' : 'صيانة المقر'; from = 'exp'; fRef = oldT; to = 'exp'; tRef = A.type; }
+      else if (A.tpl === 'E4') { F = fl('ماذا تسجّل؟', sel('adj', A.what, [['owe', 'مستحقات علينا'], ['due', 'مستحقات لنا'], ['ast', 'أصول (يُفضَّل من شاشة الأصول)'], ['lns', 'قروض لدى المستفيدين (يُفضَّل الاستيراد)']], ' data-v="what"'), 'الأرصدة الموجودة يوم بدء النظام') + fl('الطرف', inp('adj', A.party, 'text', ' data-v="party"'), 'إن وُجد') + amtF + dateF + fundF + attF; if (A.what === 'owe') { from = 'owe'; fRef = A.party; to = 'open'; } else { from = 'open'; to = A.what; tRef = A.party; } }
+      else if (A.tpl === 'E5') { F = fl('ما الذي نُعفي منه؟', sel('adj', A.fwhat, [['lns', 'باقي قرض حسن — سعاد محمود'], ['due', 'مستحق لنا — شركة النور']], ' data-v="fwhat"'), 'للقرض: يبدأ عادة من شاشة المستفيد') + amtF + dateF + fl('السبب', inp('adj', A.reason, 'text', ' data-v="reason"'), 'إجباري — يظهر في التقارير') + attF; from = A.fwhat; fRef = A.fwhat === 'lns' ? 'سعاد محمود' : 'شركة النور'; to = 'exp'; tRef = 'إعفاءات وديون معدومة'; }
+      else { var pl = Object.keys(PLACES).map(function (k) { return [k, PLACES[k]]; }); F = fl('من خانة', sel('adj', A.from, pl, ' data-v="from"'), 'فكّر فيها كنقل قيمة: تخرج من هذه الخانة…') + fl('إلى خانة', sel('adj', A.to, pl, ' data-v="to"'), '…وتدخل هذه. اقرأ الجملة بالأسفل لتتأكد') + amtF + dateF + fundF + fl('السبب', inp('adj', A.reason, 'text', ' data-v="reason"'), 'إجباري') + attF; from = A.from; to = A.to; fRef = PLACES[A.from] === 'نوع صرف' ? 'صيانة المقر' : ''; tRef = PLACES[A.to] === 'نوع صرف' ? 'مستلزمات' : ''; }
+      var same = from === to && fRef === tRef;
+      sent = same ? '<span style="color:var(--bad)">الخانتان متطابقتان — لن يتغير شيء.</span>' : 'بعد الاعتماد:' + effect(to, 'to', A.amt, tRef) + '،' + effect(from, 'from', A.amt, fRef) + (A.tpl !== 'E3' ? ' في ' + A.fund : '') + '. <b>لن تتغير أي خزينة أو بنك.</b>';
+      var canSend = A.amt > 0 && !same && !A.sent && (!TPL[A.tpl].fm || S.adjFM);
+      body = '<section class="card pad" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--goldbg);border-color:var(--goldline)"><b style="font-size:15px">هل دخلت أو خرجت فلوس من خزينة أو بنك؟</b>' + seg([['yes', 'نعم'], ['no', 'لا']], A.moved, 'adjMoved', 'radio') +
+        (A.moved === 'yes' ? '<span style="font-size:14px">← لا تستخدم تسوية. <a href="#" data-go="quick"><b>افتح «عملية جديدة»</b></a> (استلمت / صرفت / نقلت) — حتى مصاريف البنك.</span>' : '<span style="font-size:13px;color:var(--ink2)">جيد — التسوية للحالات التي لم تتحرك فيها فلوس لكن يجب أن تظهر في الحسابات.</span>') + '</section>' +
+        (A.moved === 'yes' ? '' : '<div class="grid split" style="grid-template-columns:minmax(0,4fr) minmax(0,8fr);align-items:start"><section class="card pad" style="display:flex;flex-direction:column;gap:8px" role="radiogroup" aria-label="القالب"><h2>1. اختر ما حدث</h2>' + cards + '</section>' +
+          '<section class="card pad new white" style="display:flex;flex-direction:column;gap:14px"><h2>2. ' + TPL[A.tpl].t + '</h2><span style="font-size:13px;color:var(--muted);margin-top:-8px">' + TPL[A.tpl].ex + '</span>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">' + F + '</div>' +
+          '<h2>3. ستتغير الأرقام هكذا</h2><p style="margin:0;font-size:15px;line-height:2;background:var(--tealbg);border-radius:12px;padding:12px 14px">' + sent + '</p>' +
+          (TPL[A.tpl].fm ? '<label class="switch" style="font-size:13px"><input type="checkbox" data-act="adjFM"' + (S.adjFM ? ' checked' : '') + '> أنا المدير المالي (للتجربة)</label>' : '') +
+          (A.sent ? '<div class="status warn" style="background:var(--warnbg);border-color:var(--warnbd)">' + L('ADJ_000007') + ' أُرسلت — بانتظار اعتماد شخص آخر. بعد الاعتماد لا تُعدَّل؛ التصحيح بزر «عكس».</div>' : '') +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="adjSend"' + (canSend ? '' : ' disabled') + '>4. إرسال للاعتماد</button><button class="btn ghost">حفظ كمسودة</button></div></section></div>');
+    }
+    return head('تسويات بسيطة', 'بديل القيود اليدوية: قالب جاهز أو «من خانة ← إلى خانة»، مبلغ واحد، وجملة توضح الأثر قبل الإرسال. لا مدين ولا دائن.', '<span class="v2tag">يعود — مبسّط</span>' + tabs) + body +
+      impact('teal', 'الأثر التقني', 'جدول واحد SimpleEntries (القالب، المبلغ، FromPlace/ToPlace + المرجع، الصندوق، الحالة، المنشئ والمعتمد، ReversalOfId). «من ← إلى» = دائن ← مدين داخليًا، فهي متوازنة دائمًا (PR-28). الخزائن والبنوك غير متاحة إطلاقًا — المال يتحرك عبر المستندات فقط، فيبقى MoneyLedger مصدر الحقيقة. E5 و E6 للمدير المالي فقط. ترقيم ADJ_. تُرفض في الشهر المقفل.');
+  };
+
+  /* ---------- fixed assets ---------- */
+  var ASSETS = [
+    { no: 'FA_000001', n: 'لابتوب Dell — المحاسبة', cat: 'أجهزة كمبيوتر', life: 3, cost: 18000, on: '2025-10-15', src: 'تبرع عيني', fund: 'الخير العام', loc: 'المقر — المحاسبة', cus: 'أ. منى سالم' },
+    { no: 'FA_000002', n: 'ثلاجة عرض للمطبخ', cat: 'معدات مطبخ', life: 5, cost: 45000, on: '2024-06-01', src: 'شراء EXP_000012', fund: 'المطبخ', loc: 'المطبخ', cus: 'أ. سمير فوزي' },
+    { no: 'FA_000003', n: 'أثاث مكتب الاستقبال', cat: 'أثاث', life: 5, cost: 12000, on: '2023-01-10', src: 'رصيد افتتاحي', fund: 'الخير العام', loc: 'المقر — الاستقبال', cus: 'أ. هدى كمال' },
+    { no: 'FA_000004', n: 'أرض المقر', cat: 'أراضٍ', life: 0, cost: 350000, on: '2019-03-01', src: 'رصيد افتتاحي', fund: 'الخير العام', loc: 'المقر', cus: '—' }
+  ];
+  var CATS = { 'أجهزة كمبيوتر': 3, 'أثاث': 5, 'أجهزة ومعدات': 5, 'معدات مطبخ': 5, 'سيارات': 5, 'مبانٍ': 20, 'أراضٍ': 0 };
+  function dep(a, upto) { if (!a.life) return { m: 0, acc: 0, bv: a.cost }; var m = r2(a.cost / (a.life * 12)), n = calM(a.on.slice(0, 8) + '01', upto.slice(0, 8) + '01'); var acc = Math.min(a.cost, r2(m * n)); return { m: m, acc: acc, bv: r2(a.cost - acc) }; }
+  V.assets = function () {
+    var upto = '2026-08-31';
+    var tc = 0, ta = 0, tb = 0, sep = 0;
+    var rows = ASSETS.map(function (a) { var d = dep(a, upto); tc += a.cost; ta += d.acc; tb += d.bv; if (d.bv > 0) sep += Math.min(d.m, d.bv); return { c: [cell(L(a.no)), cell(a.n, { b: 1 }), cell(a.cat), cell(a.life ? a.life + ' سنوات' : 'لا يُهلك'), cell(fd(a.on)), cell(a.src, { fg: 'var(--ink2)' }), cell(a.fund), cell(a.loc, { ell: 1 }), cell(a.cus), cell(fmt(a.cost), { num: 1 }), cell(fmt(d.m), { num: 1 }), cell(fmt(d.acc), { num: 1 }), cell(fmt(d.bv), { num: 1, b: 1 }), '<span style="display:flex;gap:4px"><button class="btn ghost sm">نقل عهدة</button><button class="btn ghost sm">استبعاد</button></span>'] }; });
+    var f = S.fa, life = f.life, mon = life ? r2(f.cost / (life * 12)) : 0;
+    var srcs = seg([['buy', 'من مشتريات معتمدة'], ['kind', 'تبرع عيني'], ['open', 'رصيد افتتاحي']], f.src, 'faSrc', 'radio');
+    var srcF = f.src === 'buy' ? fl('عملية الشراء', sel('fa', 'EXP_000036', [['EXP_000036', 'EXP_000036 — طابعة ليزر 7,500 · 28 سبتمبر']], ' data-v="op"'), 'المصروفات بالبند «شراء أصل» تظهر هنا بعد اعتمادها — المبلغ والتاريخ والصندوق يُملؤون تلقائيًا') : f.src === 'kind' ? fl('المتبرع', inp('fa', 'م. وليد عبد الله', 'text', ' data-v="donor"'), 'لا تتحرك فلوس — تُسجَّل القيمة التقديرية') : fl('الإهلاك حتى يوم بدء النظام', inp('fa', 0, 'number', ' data-v="od"'), 'كم فقد الأصل من قيمته قبل بدء النظام');
+    return head('الأصول الثابتة', 'سجل ما تملكه الجمعية ويُستخدم سنوات: أين هو، ومع من، وكم قيمته الآن. نقص القيمة الشهري يحسبه النظام وحده عند إقفال الشهر.', '<span class="v2tag">يعود — مبسّط</span>') +
+      '<div class="grid g4">' + kpis([{ l: 'عدد الأصول', v: String(ASSETS.length) }, { l: 'التكلفة', v: fmt(tc) }, { l: 'نقص القيمة حتى أغسطس', v: fmt(ta), fg: 'var(--warn)' }, { l: 'القيمة الحالية', v: fmt(tb), fg: 'var(--deep)', s: 'تدخل في «ما نملكه وما علينا»' }], 'new white') + '</div>' +
+      '<div class="status" style="background:var(--infobg);border-color:var(--infobd);font-size:13px">عند إقفال سبتمبر سيُسجَّل نقص القيمة تلقائيًا: <b class="n">' + fmt(sep) + '</b> ج.م لـ 3 أصول (الأرض لا تُهلك). لا أحد يدخله يدويًا.</div>' +
+      '<section class="card tbl">' + table('90px minmax(160px,1.4fr) 110px 80px 115px 120px 80px 130px 100px 90px 80px 90px 90px 150px', [['الرقم'], ['الأصل'], ['الفئة'], ['العمر'], ['تاريخ الاقتناء'], ['المصدر'], ['الصندوق'], ['المكان'], ['العهدة'], ['التكلفة', 1], ['شهريًا', 1], ['نقص حتى الآن', 1], ['القيمة الحالية', 1], ['']], rows) + '</section>' +
+      '<div class="grid split" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:start"><section class="card pad new white" style="display:flex;flex-direction:column;gap:14px"><h2>إضافة أصل</h2>' + srcs +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px">' + srcF +
+      fl('اسم الأصل', inp('fa', f.name, 'text', ' data-v="name"'), 'اسم يعرفه الجميع، مثل «طابعة ليزر — الاستقبال»') +
+      fl('الفئة', sel('fa', f.cat, Object.keys(CATS), ' data-v="cat"'), 'تحدد العمر المعتاد تلقائيًا') +
+      fl('العمر (سنوات)', inp('fa', f.life, 'number', ' data-v="life" min="0"'), 'كم سنة سيُستخدم تقريبًا. 0 = لا يفقد قيمته (أرض)') +
+      fl('التكلفة / القيمة', inp('fa', f.cost, 'number', ' data-v="cost" min="0"'), 'سعر الشراء أو القيمة التقديرية للتبرع') +
+      fl('المسؤول عن العهدة', sel('fa', 'أ. هدى كمال', ['أ. هدى كمال', 'أ. منى سالم', 'أ. سمير فوزي'], ' data-v="cus"'), 'موظف من قائمة الموارد البشرية') +
+      fl('المكان', inp('fa', 'المقر — الاستقبال', 'text', ' data-v="loc"'), 'أين يوجد الأصل') + '</div></section>' +
+      '<section class="card pad" style="display:flex;flex-direction:column;gap:10px"><h2>⚡ محسوب تلقائيًا</h2><div style="display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px">' + [['نقص القيمة الشهري', fmt(mon)], ['يبدأ من', 'الشهر التالي للاقتناء'], ['تنتهي قيمته بعد', life ? life * 12 + ' شهر' : 'لا تنتهي']].map(function (p) { return '<span style="color:var(--muted)">' + p[0] + '</span><b class="n end">' + p[1] + '</b>'; }).join('') + '</div>' +
+      hint('«نقص القيمة الشهري» (الإهلاك) = التكلفة ÷ (العمر × 12). الأصل يفقد جزءًا من قيمته كل شهر، والنظام يحسبه وحده عند إقفال الشهر.') +
+      hint('أقل من ' + fmt(5000, 0) + ' ج.م يُعامل كمصروف عادي ولا يُسجَّل أصلًا (إعداد Finance.AssetMinValue).') +
+      '<button class="btn"' + (f.cost >= 5000 && f.name.trim() ? '' : ' disabled') + '>حفظ الأصل</button></section></div>' +
+      impact('teal', 'الأثر التقني', 'AssetCategories + FixedAssets + AssetDepreciation (سطر لكل أصل لكل شهر يُكتب عند إقفال الشهر ويُحذف عند إعادة فتحه). الشراء = «صرفت مبلغًا» بالبند Kind = AssetPurchase، فلا يتغير محرك الأموال. لا قيود. الاستبعاد (بيع/تكهين/تبرع/فقد) للمدير المالي، والبيع مربوط بـ «استلمت مبلغًا».');
+  };
+
+  /* ---------- payroll posting ---------- */
+  V.payroll = function () {
+    var D = S.prl, gG = 0, gN = 0, gI = 0, gT = 0, gO = 0, byFund = {};
+    var rows = D.map(function (d, i) {
+      var net = r2(d.g - d.ins - d.tax - d.oth); gG += d.g; gN += net; gI += d.ins; gT += d.tax; gO += d.oth; byFund[d.fund] = r2((byFund[d.fund] || 0) + net);
+      function ni(k) { return '<input class="inp n" style="width:100%" type="number" min="0" value="' + d[k] + '" data-act="prl" data-v="' + i + ':' + k + '"' + (S.prlPosted ? ' disabled' : '') + '>'; }
+      return { c: [cell(d.dep, { b: 1 }), cell(String(d.hc), { num: 1 }), ni('g'), ni('ins'), ni('tax'), ni('oth'), cell(fmt(net), { num: 1, b: 1 }), '<select class="inp" style="width:100%" data-act="prl" data-v="' + i + ':fund"' + (S.prlPosted ? ' disabled' : '') + '>' + ['صندوق الخير العام', 'صندوق المطبخ'].map(function (f) { return '<option' + (f === d.fund ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select>'] };
+    });
+    rows.push({ cls: 'total', c: ['<span>الإجمالي</span>', cell(String(D.reduce(function (a, d) { return a + d.hc; }, 0)), { num: 1 }), cell(fmt(gG), { num: 1 }), cell(fmt(gI), { num: 1 }), cell(fmt(gT), { num: 1 }), cell(fmt(gO), { num: 1 }), cell(fmt(gN), { num: 1 }), '<span></span>'] });
+    var res = S.prlPosted ? '<section class="card pad new white" style="display:flex;flex-direction:column;gap:8px"><h2>✓ رُحّلت رواتب سبتمبر 2026</h2>' +
+      Object.keys(byFund).map(function (f, i) { return '<div style="display:flex;gap:10px;font-size:14px"><span class="n ltr">EXP_00004' + (i + 1) + '</span><span style="flex:1">مسودة «صرفت مبلغًا» صافي رواتب — ' + f + '</span><b class="n">' + fmt(byFund[f]) + '</b>' + pill('warn', 'تنتظر الاعتماد') + '</div>'; }).join('') +
+      '<div style="display:flex;gap:10px;font-size:14px"><span style="flex:1">مستحقات علينا — التأمينات الاجتماعية</span><b class="n">' + fmt(gI) + '</b><a href="#" class="btn ghost sm" data-act="adjOpen">في المستحقات</a></div>' +
+      '<div style="display:flex;gap:10px;font-size:14px"><span style="flex:1">مستحقات علينا — مصلحة الضرائب</span><b class="n">' + fmt(gT) + '</b><a href="#" class="btn ghost sm" data-act="adjOpen">في المستحقات</a></div>' +
+      (gO ? '<span style="font-size:13px;color:var(--muted)">الاستقطاعات الأخرى (' + fmt(gO) + ': سلف وجزاءات) تُخصم من الصافي فقط ولا تُصبح مستحقة لأحد.</span>' : '') +
+      (S.prlAgain ? '<div class="status" style="background:var(--badbg);border-color:var(--badbd);color:var(--bad)">مرفوض: رواتب سبتمبر رُحّلت بالفعل. للتعديل اعكس الترحيل أولًا.</div>' : '<button class="btn ghost" data-act="prlAgain">جرّب الترحيل مرة أخرى</button>') + '</section>' : '';
+    return head('ترحيل الرواتب', 'مسير شهري بإجماليات الأقسام فقط — الموارد البشرية لا تحسب الرواتب حاليًا، والمالية لا ترى راتب كل موظف.', '<span class="v2tag">يعود — مبسّط</span>') +
+      '<div class="card pad" style="display:flex;gap:14px;align-items:end;flex-wrap:wrap"><label style="font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px">الشهر' + sel('x', 's', [['s', 'سبتمبر 2026']]) + '</label>' +
+      '<label style="font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px">تُدفع من' + sel('x', 'nbe', [['nbe', 'البنك الأهلي — الحساب الرئيسي'], ['cash', 'خزينة المقر الرئيسي']]) + '</label><button class="btn ghost"' + (S.prlPosted ? ' disabled' : '') + '>نسخ الشهر الماضي</button>' + hint('الأقسام وعدد الموظفين من الموارد البشرية. الصندوق يُحفظ من الشهر الماضي؛ أقسام المطبخ على صندوق المطبخ.') + '</div>' +
+      '<section class="card tbl new white">' + table('minmax(170px,1.5fr) 60px 110px 110px 100px 110px 100px 170px', [['القسم'], ['العدد', 1], ['إجمالي الرواتب', 1], ['تأمينات (حصة الموظف)', 1], ['ضرائب', 1], ['سلف وجزاءات', 1], ['الصافي', 1], ['على صندوق']], rows) +
+      '<div class="tfoot">' + hint('الصافي = الإجمالي − الاستقطاعات. التأمينات والضرائب تُسجَّل «مستحقات علينا» حتى تُدفع.') + '<span style="flex:1"></span><button class="btn" data-act="prlPost"' + (S.prlPosted ? ' disabled' : '') + '>ترحيل رواتب سبتمبر</button></div></section>' + res +
+      impact('teal', 'الأثر التقني', 'PayrollPostings (شهر واحد لكل ترحيل — الثاني مرفوض ما لم يُعكس الأول) + PayrollPostingLines (قسم HR، العدد، الإجمالي، الاستقطاعات، الصافي، الصندوق). الترحيل يُنشئ مسودة «صرفت مبلغًا» لكل صندوق بالصافي (اعتماد عادي) + SimpleEntry آلي للتأمينات والضرائب كمستحقات علينا. لا أحداث جديدة؛ قراءة الأقسام والعدد عبر IEmployeeDirectory.');
+  };
+
+  /* ---------- "what we own and owe" card for reports ---------- */
+  function ownCard() {
+    var loans = 0; LN.rows.forEach(function (r) { if (!r.pending) loans += calc(r).T; });
+    var bv = 0; ASSETS.forEach(function (a) { bv += dep(a, '2026-08-31').bv; });
+    var owe = 3250 + 1050 + 210, due = 25000, cash = 367885;
+    var L2 = [['النقد في الخزائن والبنوك', cash, 'var(--ink)'], ['قروض حسنة لدى المستفيدين', r2(loans), 'var(--ink)'], ['الأصول الثابتة (القيمة الحالية)', r2(bv), 'var(--ink)'], ['مستحقات لنا', due, 'var(--ink)'], ['− مستحقات علينا', -owe, 'var(--bad)']];
+    var net = 0; L2.forEach(function (l) { net += l[1]; });
+    return '<section class="card new white" style="overflow:hidden"><h2 style="padding:14px 20px 8px">ما نملكه وما علينا <span class="pill info">جديد rev. 2</span></h2>' + L2.map(function (l) { return '<div style="display:flex;gap:10px;padding:8px 20px;border-top:1px solid var(--line2);font-size:14px"><span style="flex:1">' + l[0] + '</span><b class="n" style="color:' + l[2] + '">' + fmt(Math.abs(l[1])) + '</b></div>'; }).join('') + '<div style="display:flex;gap:10px;padding:10px 20px;border-top:2px solid var(--deep);font-weight:800"><span style="flex:1">صافي ما تملكه الجمعية</span><span class="n">' + fmt(r2(net)) + '</span></div></section>';
+  }
+
+  /* ---------- event hooks for revision-2 screens ---------- */
+  var R2 = {
+    click: function (act, v) {
+      switch (act) {
+        case 'lnTab': S.lnTab = v; S.regSaved = false; return true;
+        case 'setTab': S.setTab = v; return true;
+        case 'adjTab': S.adjTab = v; return true;
+        case 'adjOpen': S.adjTab = 'open'; go('adj'); return 'done';
+        case 'adjTpl': S.adj.tpl = v; S.adj.sent = false; return true;
+        case 'adjMoved': S.adj.moved = v; return true;
+        case 'adjSend': S.adj.sent = true; return true;
+        case 'stmtGo': S.stmt = v; go('lnstmt'); return 'done';
+        case 'regSave': S.regSaved = true; return true;
+        case 'faSrc': S.fa.src = v; return true;
+        case 'colSave':
+          var k = colCheck(); if (!k.ok) return true;
+          S.colList.unshift({ no: 'INC_0000' + (51 + S.colList.length), nid: k.f.r.nid, name: k.f.r.name, date: S.col.date, amt: S.col.amt, warn: !!k.warn, ok: false });
+          S.col.who = ''; return true;
+        case 'colApprove':
+          S.colList.forEach(function (p) { if (p.no === v && !p.ok) { p.ok = true; p.rcp = 'RCP_2026_' + p.no.slice(-3); LN.rows.forEach(function (r) { if (r.nid === p.nid) r.pay.push({ d: p.date, a: p.amt, note: '', rev: !p.warn }); }); } });
+          return true;
+        case 'prlPost': S.prlPosted = true; return true;
+        case 'prlAgain': S.prlAgain = true; return true;
+      }
+      return false;
+    },
+    change: function (act, v, t) {
+      var val = t.value;
+      switch (act) {
+        case 'lnC': S.lnC = val; S.lnV = 'all'; return true;
+        case 'lnV': S.lnV = val; return true;
+        case 'lnSt': S.lnSt = val; return true;
+        case 'lnQ': S.lnQ = val; return true;
+        case 'lnDays': S.lnDays = Math.max(0, +val || 0); return true;
+        case 'lnLate': S.lnLate = Math.max(0, +val || 0); return true;
+        case 'stmt': S.stmt = val; return true;
+        case 'reg': S.reg[v] = val; if (v === 'c') S.reg.v = LN.centers[val][0]; S.regSaved = false; return true;
+        case 'ft': S.ft[v] = v === 'name' ? val : (+val || 0); return true;
+        case 'col': S.col[v] = v === 'amt' ? Math.max(0, +val || 0) : val; return true;
+        case 'adj': S.adj[v] = v === 'amt' ? Math.max(0, +val || 0) : val; S.adj.sent = false; return true;
+        case 'adjFM': S.adjFM = t.checked; return true;
+        case 'fa': if (v === 'cat') { S.fa.cat = val; S.fa.life = CATS[val]; } else if (v === 'name') S.fa.name = val; else if (v === 'life' || v === 'cost') S.fa[v] = Math.max(0, +val || 0); return true;
+        case 'prl': var q = v.split(':'); S.prl[+q[0]][q[1]] = q[1] === 'fund' ? val : Math.max(0, +val || 0); return true;
+        case 'x': return false;
+      }
+      return false;
+    }
+  };
+
+
+  /* ---------- render & events ---------- */
+  function render() {
+    renderNav();
+    document.getElementById('main').innerHTML = V[S.screen]();
+    document.title = 'الحسابات — ' + screenOf(S.screen).t + ' · نموذج v2';
+  }
+  function go(id) {
+    var parts = id.split(':'); id = parts[0];
+    if (!V[id]) return;
+    S.screen = id;
+    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    document.body.classList.remove('navopen');
+    render();
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-go]');
+    if (g) { e.preventDefault(); go(g.getAttribute('data-go')); return; }
+    var a = e.target.closest('[data-act]');
+    if (!a || a.tagName === 'INPUT' || a.tagName === 'SELECT') return;
+    if (a.tagName === 'A') e.preventDefault();
+    var act = a.getAttribute('data-act'), v = a.getAttribute('data-v');
+    switch (act) {
+      case 'menu': document.body.classList.toggle('navopen'); return;
+      case 'ledgerTab': S.ledgerTab = v; break;
+      case 'je': S.je = +v; break;
+      case 'budFund': S.budFund = v; break;
+      case 'budPol': S.budPol = v; break;
+      case 'bankFilter': S.bankFilter = v; break;
+      case 'bank': var p = v.split(':'); S.bankDec[p[0]] = p[1]; break;
+      case 'payPol': S.payPol = v; S.payGen = false; break;
+      case 'payGen': S.payGen = true; break;
+      case 'assetTab': S.assetTab = v; break;
+      case 'payroll': S.payroll = true; break;
+      case 'mealSrc': S.mealSrc = v; break;
+      case 'rcKind': S.rcKind = v; break;
+      case 'closeMonth': S.closed = true; break;
+      case 'print': window.print(); return;
+      case 'dismiss': S.dismissed[v] = true; break;
+      case 'allocMode': S.allocMode = v; break;
+      case 'creditPol': S.creditPol = v; break;
+      case 'disPol': S.disPol = v; S.disOverride = false; break;
+      case 'mjAdd': S.mj.push({ acc: '5106', fund: 'الخير العام', dr: 0, cr: 0 }); S.mjSent = false; break;
+      case 'mjDel': S.mj.splice(+v, 1); S.mjSent = false; break;
+      case 'mjSend': S.mjSent = true; break;
+      case 'mfTest': S.mfTest = !S.mfTest; break;
+      case 'qStart': S.q.type = v; S.q.sent = false; go('quick'); return;
+      case 'qType': S.q.type = v; S.q.sent = false; break;
+      case 'qSend': S.q.sent = true; break;
+      case 'fTab': S.fTab = v; break;
+      case 'fDone': var fq = v.split(':'); S.fDone[fq[0]] = fq[1] + ' — اليوم'; break;
+      case 'rTab': S.rTab = v; break;
+      case 'covMode': var cq = v.split(':'); if (S.cov[cq[0]]) S.cov[cq[0]].mode = cq[1]; S.payGen = false; break;
+      default: var rr = R2.click(act, v); if (!rr || rr === 'done') return;
+    }
+    render();
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.id === 'hl') { document.body.classList.toggle('nohl', !t.checked); return; }
+    var act = t.getAttribute('data-act'), v = t.getAttribute('data-v');
+    if (act === 'period') { S.periods[v] = t.checked; S.closed = false; }
+    else if (act === 'reach') { S.reach[v] = t.checked; }
+    else if (act === 'pay') { S.payOff[v] = !t.checked; S.payGen = false; }
+    else if (act === 'reprint') { S.rcReprint = t.checked; }
+    else if (act === 'target') { S.targets[v] = t.checked; }
+    else if (act === 'payAmt') { S.payAmt = Math.max(0, +t.value || 0); }
+    else if (act === 'disAmt') { S.disAmt = Math.max(0, +t.value || 0); }
+    else if (act === 'disOverride') { S.disOverride = t.checked; }
+    else if (act === 'mj') { var q = v.split(':'); S.mj[+q[0]][q[1]] = (q[1] === 'dr' || q[1] === 'cr') ? Math.max(0, +t.value || 0) : t.value; S.mjSent = false; }
+    else if (act === 'redFrom') { S.redFrom = t.value; }
+    else if (act === 'redTo') { S.redTo = t.value; }
+    else if (act === 'redAmt') { S.redAmt = Math.max(0, +t.value || 0); }
+    else if (act === 'qf') { S.q[v] = v === 'amt' ? Math.max(0, +t.value || 0) : t.value; S.q.sent = false; }
+    else if (act === 'cov') { var cc = v.split(':'), o = S.cov[cc[0]]; if (o) { if (cc[1] === 'zk') o.zk = t.checked; else if (cc[1] === 'amt') o.amt = Math.max(0, +t.value || 0); else o[cc[1]] = t.value; if (cc[1] === 'fund') o.acc = o.fund === 'zakat' ? 'faisal' : 'cash'; S.payGen = false; } }
+    else if (!R2.change(act, v, t)) return;
+    render();
+  });
+  var start = (location.hash || '').replace('#', '');
+  if (V[start]) S.screen = start;
+  render();
+})();
+</script>
+</body>
+</html>

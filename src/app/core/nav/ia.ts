@@ -31,7 +31,8 @@ export type IaIcon =
   | 'wallet'
   | 'repeat'
   | 'landmark'
-  | 'chartColumn';
+  | 'chartColumn'
+  | 'handCoins';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
 export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
@@ -404,7 +405,60 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [
           tab('register', 'الحركات المالية', ['Finance.Transactions.View'], 'fund', { badgeKeys: ['fRev'] }),
           tab('approvals', 'الاعتمادات', ['Finance.Transactions.Approve'], 'fund', { badgeKeys: ['fAppr'] }),
+          // R2W6 (G6-A): simple entries and open amounts. Label «التسويات البسيطة», not «التسويات» (C17: `facc` already
+          // has «التسويات والجرد»).
+          tab('entries', 'التسويات البسيطة', ['Finance.Entries.View'], 'fund'),
+          tab('open', 'المستحقات المفتوحة', ['Finance.Entries.View'], 'fund'),
         ],
+      },
+      {
+        // R2W2–R2W5 (G1-B): one workspace with tabs. `scope: null` — loans are always the loan fund, scoped by FundAccess
+        // on the API (R3); a caller without the loan fund reads «ليس لديك وصول إلى صندوق القرض الحسن».
+        id: 'floan',
+        label: 'القرض الحسن',
+        icon: 'handCoins',
+        path: '/finance/loans',
+        tabParam: 'tab',
+        actionsLabel: 'جديد',
+        actions: [
+          { id: 'collect', label: 'تحصيل قسط', detail: 'تحصيل من مستفيد', tab: 'loans', permission: 'Finance.Loans.Collect', query: { kind: 'collect' } },
+          { id: 'loan', label: 'قرض جديد', detail: 'تسجيل مستفيد وقرض', tab: 'loans', permission: 'Finance.Loans.Manage' },
+        ],
+        tabs: [
+          tab('dashboard', 'اللوحة', ['Finance.Loans.View'], null),
+          tab('loans', 'المستفيدون والقروض', ['Finance.Loans.View'], null),
+          // G9-B: three approve permissions; the reads need Loans.View as well.
+          tab('pending', 'تنتظر اعتمادك', ['Finance.Loans.Approve', 'Finance.Transactions.Approve', 'Finance.Entries.Approve'], null, {
+            allOf: ['Finance.Loans.View'],
+            badgeKeys: ['lnAppr'],
+          }),
+          tab('setup', 'أنواع التمويل والإعدادات', ['Finance.Loans.View'], null),
+        ],
+      },
+      {
+        // R2W7 (G7-B): cards per category + drawer, the register, and the monthly depreciation.
+        id: 'fasset',
+        label: 'الأصول الثابتة',
+        icon: 'box',
+        path: '/finance/assets',
+        tabParam: 'tab',
+        actions: [{ id: 'asset', label: 'أصل', detail: 'تسجيل أصل ثابت', tab: 'assets', permission: 'Finance.Assets.Manage' }],
+        tabs: [
+          tab('assets', 'الأصول', ['Finance.Assets.View'], 'fund'),
+          tab('register', 'السجل', ['Finance.Assets.View'], 'fund'),
+          tab('depreciation', 'نقص القيمة الشهري', ['Finance.Assets.View'], 'fund'),
+        ],
+      },
+      {
+        // R2W8 (G8-B): the months timeline + the month page. `scope: null` (C3): `GET /payroll` takes no fund — a sheet
+        // spans funds and the API scopes it by FundAccess.
+        id: 'fpay',
+        label: 'الرواتب',
+        icon: 'users',
+        path: '/finance/payroll',
+        tabParam: 'tab',
+        actions: [{ id: 'payroll', label: 'مسير جديد', detail: 'مسير شهر', tab: 'months', permission: 'Finance.Payroll.Post' }],
+        tabs: [tab('months', 'الشهور', ['Finance.Payroll.View'], null)],
       },
       {
         id: 'fspn',
@@ -467,6 +521,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null, { group: 'المستفيدون' }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, { group: 'الحسابات' }),
+          tab('asset-categories', 'فئات الأصول', ['Finance.Assets.View'], null, { group: 'الحسابات' }),
           tab('finance', 'إعدادات الحسابات', ['Settings.View'], null, { group: 'الحسابات' }),
         ],
       },

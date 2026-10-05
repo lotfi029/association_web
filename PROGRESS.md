@@ -5517,3 +5517,50 @@ document: R1 / plan reports, R2, purchase orders) and the R2 thank-you letters' 
 Admin with print media emulated and checks the letterhead logo is decoded at 56×79 and the name under it: 27 / 0
 (screenshot `e2e/cloud/out/brand-print-a4.png`); w5 (the PO print) 59 / 0 and w6 (the thank-you letter) 53 / 0. Gates: `ng lint` clean, `ng test` 174,
 production build offline clean (`googleapis` 0), hex 0, secret 0.
+
+## R2W0 — Finance rev. 2 baseline: API target, permissions 200, IA placeholders, labels (2026-10-05)
+
+Run in the cloud on branch `finance-r2-web` (from `master` @ `12648a6`). Spec: `docs/FINANCE-R2-WEB-PLAN.md` + the
+approved execution plan `docs/FINANCE-R2-WEB-EXEC-PLAN.md` (C1–C19) + the run amendments N1–N8
+(`docs/FINANCE-R2-WEB-RUN-PROMPT.md`).
+
+**API target.** `association_api` has no `finance-r2-fix1` on the remote (`git ls-remote` empty), so the run is on
+**`finance-r2` @ `e761607`** (code = R2-L8 `2f45c62` + docs) and takes the **fallback** column of the plan's §6 for every
+A/I read. `AMS_API_TARGET_BRANCH` is `master` (no rev. 2 code) — the C1 override is the API checkout itself.
+Facts per read, by route list only (N2, no write call): `docs/FINANCE-R2-WEB-BASELINE.md`; flags in
+`src/app/data/finance/r2-baseline.ts` — A-1…A-5, I-1, I-5 all absent; A-6 (`/lookups/employees` as the Accountant) 403.
+
+**N1:** `run.mjs fin10 fin11` (`AMS_KPROOF_CONFIRM=ams_modular`): first run 24/28 (all 4 «AMS_API_LOG is not set»);
+with `AMS_API_LOG=/root/ams-api.log` **28/28**.
+
+**Built**
+- `core/permissions/permissions.ts`: +16 (`Finance.Loans.*` ×6, `Entries.*` ×4, `Assets.*` ×4, `Payroll.*` ×2) → 200;
+  `ia.spec.ts`, `enum-labels.spec.ts`, `e2e/cloud/w0.mjs` now assert 200.
+- `core/nav/ia.ts`: pages `floan` (tabs dashboard, loans, pending, setup — `scope: null`; `pending` = anyOf
+  Loans.Approve | Transactions.Approve | Entries.Approve, allOf Loans.View, badge `lnAppr`), `fasset` (assets,
+  register, depreciation — `fund`), `fpay` (months — `null`, C3); `ftx` + `entries` «التسويات البسيطة» (C17) and `open`
+  «المستحقات المفتوحة» (`fund`); Settings + `asset-categories` «فئات الأصول». Loan actions «تحصيل قسط» / «قرض جديد»;
+  no «قرض قائم» (I-1 absent). New icon `handCoins` (Lucide hand-coins). Nav items 25 → 28, tabs 63 → 75.
+- `app.pages.ts`: every new tab loads `features/finance/r2/placeholder-tab.ts` («قيد الإنشاء») until its step.
+- `util/enum-labels.ts`: the rev. 2 maps copied from `FinanceEnumLabels.cs:69-147` (categoryKind, loanStatus,
+  loanDisplayStatus, contactReason/Outcome, entryTemplate/Place/Status, assetSource/Status, disposalType,
+  payrollStatus), `fundKind.Loan`, `categoryAppliesTo.Loan`; permission entities Loans/Entries/Assets/Payroll; role
+  LoansOfficer «مسؤول القروض». C7 web-only maps: `loanInstallmentState`, `loanPaymentCheck`, `borrowerStatus`
+  (+ `NoFunding` «بدون تمويل»), `payrollDocumentKind`.
+- `e2e/cloud/login.mjs`: `ROLES.LoansOfficer` (10 roles).
+- `scripts/contract-inventory.mjs`: rev. 2 step rules → `docs/WEB-CHAIN-CONTRACTS.md` (491 routes, 158 Finance;
+  81 rev. 2 to build: R2W2 32, R2W3 5, R2W4 2, R2W5 5, R2W6 14, R2W7 14, R2W8 9).
+- `docs/` + `design/`: the plan, prompt, run prompt, review, exec plan, variations and the rev. 2 prototype.
+
+**Decisions taken**
+- The API wording wins over two v1 labels the web already had: `fundKind.Other` «أخرى» → «آخر»; `categoryAppliesTo`
+  «كل الصناديق / العام فقط / المطبخ فقط» → «أي صندوق / الصندوق العام / صندوق المطبخ» (`FinanceEnumLabels.cs:72-78`).
+- The «تسوية جديدة» `ftx` action lands in R2W6 with its form (a header action must not open a placeholder).
+
+**Follow-ups for the API (C7):** `FinanceEnumLabels` has no label for installment `State` (Paid/Partial/Late/Due/
+Upcoming), payment `Check` (Ok/AmountDiffers), borrower `NoFunding`, payroll document `Kind` (Payment/Owed); the web
+words are in `enum-labels.ts` (`loanInstallmentState`, `loanPaymentCheck`, `borrowerStatus`, `payrollDocumentKind`).
+
+**Proof** `e2e/cloud/r2w0.mjs`: **60 steps, 0 failures** — FinanceManager (39 permissions), Accountant (25),
+LoansOfficer (3: Home + «القرض الحسن» only), KitchenAccountant (25): nav = the IA, every new page × tab opens with 0 403;
+Admin: the permission matrix = 200 rows and names «القرض الحسن / التسويات البسيطة / الأصول الثابتة / ترحيل الرواتب».

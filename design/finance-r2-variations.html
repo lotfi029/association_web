@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بدائل الواجهة — القرض الحسن والتسويات والأصول والرواتب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Inter:wght@400;600;700&display=swap">
+<style>
+:root{
+  --ground:#F5F3EE;--card:#fff;--line:#ECE8DF;--line2:#E7E3DA;--soft:#F7F5F0;
+  --ink:#1C2422;--ink2:#45514E;--muted:#5E6966;--faint:#9AA39F;
+  --deep:#0B3F52;--teal:#0E7C86;--tealbg:#E6F4F3;--gold:#F2C14E;--goldink:#3B2B00;--goldline:#B7790A;--goldbg:#FFFBF0;
+  --ok:#15803D;--okbg:#F0FDF4;--warn:#B45309;--warnbg:#FFFBEB;--bad:#B91C1C;--badbg:#FEF2F2;--info:#0E7490;--infobg:#ECFEFF;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);font-family:'Tajawal',system-ui,sans-serif;color:var(--ink);font-size:14px;line-height:1.55}
+.n{font-family:'Inter',system-ui,sans-serif}
+header.top{position:sticky;top:0;z-index:5;background:var(--deep);color:#EAF2F3;padding:14px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header.top .logo{width:40px;height:40px;border-radius:11px;background:var(--gold);color:var(--goldink);display:grid;place-items:center;font-weight:800;font-size:18px}
+header.top h1{font-size:18px;margin:0;flex:1;min-width:220px}
+header.top .sum{background:rgba(255,255,255,.1);border-radius:10px;padding:6px 12px;font-family:Inter;font-size:13px;direction:ltr}
+header.top button{border:0;border-radius:9px;background:var(--gold);color:var(--goldink);font-weight:700;padding:8px 14px;cursor:pointer;font-family:inherit}
+main{max-width:1320px;margin:0 auto;padding:20px 20px 60px;display:flex;flex-direction:column;gap:26px}
+.intro{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:6px}
+.intro b{color:var(--deep)}
+section.grp{display:flex;flex-direction:column;gap:12px}
+.ghead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ghead .code{font-family:Inter;font-weight:700;background:var(--deep);color:#fff;border-radius:8px;padding:2px 9px;font-size:13px}
+.ghead h2{margin:0;font-size:19px;color:var(--deep)}
+.ghead p{margin:0;color:var(--muted);font-size:13px;flex-basis:100%}
+.vars{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+.var{background:#fff;border:2px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;text-align:start;padding:0;font:inherit;color:inherit}
+.var:hover{border-color:#cfc9bc}
+.var[aria-checked="true"]{border-color:var(--teal);box-shadow:0 0 0 3px var(--tealbg)}
+.vtop{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line2)}
+.vtop .rd{width:18px;height:18px;border-radius:99px;border:2px solid var(--faint);flex:none}
+.var[aria-checked="true"] .vtop .rd{border-color:var(--teal);background:radial-gradient(var(--teal) 45%,#fff 50%)}
+.vtop b{flex:1;font-size:15px}
+.vtop .k{font-family:Inter;font-size:12px;color:var(--muted)}
+.rec{background:var(--gold);color:var(--goldink);font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px}
+.cur{background:var(--tealbg);color:var(--teal);font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px}
+.notes{padding:10px 14px 14px;display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.notes .p{color:var(--ok)}.notes .c{color:var(--bad)}.notes .w{color:var(--ink2)}
+/* ---------- mini mock kit ---------- */
+.mf{margin:12px 14px 0;border:1px solid var(--line2);border-radius:12px;background:var(--ground);height:250px;overflow:hidden;display:flex;font-size:10.5px;line-height:1.35;pointer-events:none}
+.ms{width:62px;background:var(--deep);flex:none;padding:6px 5px;display:flex;flex-direction:column;gap:3px}
+.ms i{display:block;height:7px;border-radius:3px;background:rgba(255,255,255,.18)}
+.ms i.on{background:var(--gold)}
+.ms span{color:#A7C3CA;font-size:8.5px;margin-top:4px}
+.mm{flex:1;min-width:0;padding:7px;display:flex;flex-direction:column;gap:5px;overflow:hidden}
+.mh{display:flex;align-items:center;gap:5px}
+.mh b{font-size:12px;color:var(--deep);flex:1}
+.mb{background:var(--teal);color:#fff;border-radius:5px;padding:2px 6px;font-size:9.5px;white-space:nowrap}
+.mb.g{background:#fff;color:var(--ink);border:1px solid #D6D1C6}
+.mb.r{background:var(--bad)}
+.mc{background:#fff;border:1px solid var(--line);border-radius:7px;padding:5px 6px}
+.mk{display:grid;gap:4px}
+.mk>div{background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px 5px}
+.mk>div small{display:block;color:var(--muted);font-size:8.5px}
+.mk>div b{font-family:Inter;font-size:11px}
+.mt{display:grid;gap:3px 6px;font-size:9.5px}
+.mt>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt .th{color:var(--muted);font-size:8.5px}
+.ch{display:inline-block;border-radius:99px;padding:0 5px;font-size:8.5px;border:1px solid}
+.ch.ok{color:var(--ok);background:var(--okbg)}.ch.bad{color:var(--bad);background:var(--badbg)}.ch.warn{color:var(--warn);background:var(--warnbg)}.ch.info{color:var(--info);background:var(--infobg)}.ch.neu{color:var(--ink2);background:#fff}
+.mi{background:#fff;border:1px solid #D6D1C6;border-radius:5px;height:16px;padding:1px 4px;color:var(--ink2);font-size:9px;overflow:hidden;white-space:nowrap}
+.ml{font-size:8.5px;color:var(--ink2);font-weight:700}
+.mhint{font-size:8px;color:var(--muted)}
+.mtabs{display:flex;gap:3px;background:var(--line);border-radius:6px;padding:2px;align-self:flex-start}
+.mtabs span{padding:1px 6px;border-radius:4px;font-size:9px;color:var(--ink2)}
+.mtabs span.on{background:#fff;color:var(--deep);font-weight:700}
+.steps{display:flex;gap:4px;align-items:center;font-size:9px}
+.steps span{border-radius:99px;padding:1px 6px;border:1px solid var(--line2);background:#fff}
+.steps span.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.sent{background:var(--tealbg);border-radius:6px;padding:4px 6px;font-size:9.5px}
+.ovl{position:absolute;inset:0;background:rgba(11,63,82,.35);display:flex;align-items:center;justify-content:center}
+.dlg{background:#fff;border-radius:9px;width:72%;padding:7px;display:flex;flex-direction:column;gap:4px;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.drawer{position:absolute;top:0;bottom:0;left:0;width:46%;background:#fff;border-right:1px solid var(--line);padding:7px;display:flex;flex-direction:column;gap:4px;box-shadow:4px 0 14px rgba(0,0,0,.12)}
+.bar{height:5px;border-radius:3px;background:var(--line)}.bar i{display:block;height:100%;border-radius:3px;background:var(--teal)}
+.cols{display:flex;align-items:flex-end;gap:2px;height:38px}.cols i{flex:1;background:var(--teal);border-radius:2px 2px 0 0}
+.pick{display:flex;flex-direction:column;gap:3px}
+.pick span{border:1px solid var(--line2);background:#fff;border-radius:5px;padding:2px 5px;font-size:9px}
+.pick span.on{border-color:var(--teal);background:var(--tealbg)}
+footer.final{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:10px}
+footer.final textarea{width:100%;min-height:150px;border:1px solid #D6D1C6;border-radius:10px;padding:10px;font-family:Inter,Tajawal,sans-serif;font-size:13px;direction:ltr}
+@media (max-width:700px){main{padding:14px}.vars{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="logo">ر</span>
+  <h1>بدائل الواجهة — القرض الحسن · التسويات · الأصول · الرواتب</h1>
+  <span class="sum" id="sum">—</span>
+  <button type="button" id="copy">نسخ الاختيارات</button>
+</header>
+<main id="main"></main>
+<script>
+(function () {
+  // ---------- tiny mock helpers ----------
+  function side(on) { var h = ''; for (var i = 0; i < 9; i++) h += '<i' + (i === on ? ' class="on"' : '') + '></i>'; return '<div class="ms"><span>الحسابات</span>' + h + '</div>'; }
+  function frame(inner, on, extra) { return '<div class="mf" style="position:relative">' + side(on == null ? 3 : on) + '<div class="mm">' + inner + '</div>' + (extra || '') + '</div>'; }
+  function head(t, btn) { return '<div class="mh"><b>' + t + '</b>' + (btn || '') + '</div>'; }
+  function k(list, cols) { return '<div class="mk" style="grid-template-columns:repeat(' + (cols || list.length) + ',1fr)">' + list.map(function (x) { return '<div><small>' + x[0] + '</small><b style="color:' + (x[2] || 'var(--ink)') + '">' + x[1] + '</b></div>'; }).join('') + '</div>'; }
+  function t(cols, rows) { var n = cols.split(' ').length; return '<div class="mt" style="grid-template-columns:' + cols + '">' + rows.map(function (r, i) { return r.map(function (c) { return '<span' + (i === 0 ? ' class="th"' : '') + '>' + c + '</span>'; }).join(''); }).join('') + '</div>'; }
+  function c(inner, style) { return '<div class="mc" style="' + (style || '') + '">' + inner + '</div>'; }
+  function f(l, v, h) { return '<div><div class="ml">' + l + '</div><div class="mi">' + v + '</div>' + (h ? '<div class="mhint">ⓘ ' + h + '</div>' : '') + '</div>'; }
+  function ch(cls, x) { return '<span class="ch ' + cls + '">' + x + '</span>'; }
+  function tabs(list, on) { return '<div class="mtabs">' + list.map(function (x, i) { return '<span' + (i === on ? ' class="on"' : '') + '>' + x + '</span>'; }).join('') + '</div>'; }
+  function steps(list, on) { return '<div class="steps">' + list.map(function (x, i) { return '<span' + (i === on ? ' class="on"' : '') + '>' + (i + 1) + '. ' + x + '</span>'; }).join('<b style="color:var(--faint)">›</b>') + '</div>'; }
+  var LOANROWS = [['الاسم', 'القرية', 'المطلوب', 'متأخر', 'الحالة'], ['حسن عبد العزيز', 'قصر الباسل', '3,600', '3', ch('bad', 'متأخر')], ['سعاد محمود', 'قصر الباسل', '2,700', '2', ch('bad', 'متأخر')], ['كريمة سعيد', 'قصر رشوان', '2,700', '2', ch('bad', 'متأخر')], ['محمد رجب', 'النزلة', '950', '0', ch('ok', 'منتظم')], ['فاطمة حسن', 'أبو دنقاش', '900', '0', ch('ok', 'منتظم')]];
+  var KPI6 = [['المستفيدون', '10'], ['التمويل', '140,000'], ['المحصل', '49,450', 'var(--ok)'], ['المتبقي', '81,550', 'var(--warn)'], ['نسبة التحصيل', '37.7%'], ['متأخرون', '3', 'var(--bad)']];
+
+  // ---------- the groups ----------
+  var G = [
+    { id: 'G1', t: 'مكان القرض الحسن في التنقل', p: 'كيف يصل المستخدم إلى شاشات القروض داخل وحدة الحسابات.', v: [
+      { id: 'A', n: 'قسم في القائمة الجانبية — 5 صفحات', cur: 1, m: frame(head('لوحة القروض') + '<div class="pick"><span class="on">لوحة القروض</span><span>المستفيدون والقروض</span><span>تحصيل قسط</span><span>كشف حساب</span><span>أنواع التمويل والإعدادات</span></div>' + k(KPI6.slice(0, 3)), 5),
+        p: ['مطابق للنموذج الحالي ولبقية الوحدات', 'كل شاشة لها رابط مستقل (سهل المشاركة والصلاحيات)'], c: ['5 بنود إضافية في قائمة طويلة أصلًا'] },
+      { id: 'B', n: 'مساحة عمل واحدة بتبويبات', rec: 1, m: frame(head('القرض الحسن', '<span class="mb">+ تحصيل قسط</span>') + tabs(['اللوحة', 'المستفيدون', 'التحصيل', 'الإعدادات'], 0) + k(KPI6.slice(0, 4)) + c(t('2fr 1fr 1fr 1fr 1fr', LOANROWS.slice(0, 4))), 5),
+        p: ['بند واحد في القائمة الجانبية', 'زر «تحصيل قسط» ظاهر دائمًا أعلى كل التبويبات', 'مسؤول القروض يرى مساحة واحدة فقط'], c: ['كشف الحساب يفتح كصفحة فرعية من المستفيد'] },
+      { id: 'C', n: 'متمركز حول المستفيد', m: frame(head('المستفيدون', '<span class="mb">+ مستفيد</span>') + '<div class="mi">🔎 الاسم أو الرقم القومي أو التليفون</div>' + c(t('2fr 1fr 1fr', [['الاسم', 'القروض', 'الحالة'], ['سعاد محمود', '1', ch('bad', 'متأخر')], ['محمد رجب', '1', ch('ok', 'منتظم')], ['أم هاشم', '1', ch('info', 'مسدد')]])) + '<div class="mhint">كل شيء (قرض جديد، تحصيل، كشف) من داخل ملف المستفيد</div>', 5),
+        p: ['أقرب لتفكير الموظف: «أبحث عن الشخص أولًا»', 'يناسب تعدد القروض لنفس الشخص'], c: ['اللوحة والتقارير تصبح ثانوية', 'التحصيل اليومي لعدة أشخاص أبطأ'] }]},
+    { id: 'G2', t: 'لوحة القروض', p: 'الشيت فيه لوحة طويلة جدًا (12 مؤشر + 7 أقسام). كيف نعرضها؟', v: [
+      { id: 'A', n: 'نسخة كاملة من لوحة الشيت', cur: 1, m: frame(head('لوحة القرض الحسن') + k(KPI6, 6) + k([['مطلوب الشهر', '7'], ['المبلغ', '12,750', 'var(--bad)'], ['حُصّل', '900'], ['الإنجاز', '7%']], 4) + c(t('2fr 1fr 1fr 1fr 1fr', LOANROWS.slice(0, 3))) + '<div style="display:flex;gap:4px">' + c('حسب المركز', 'flex:1') + c('حسب القرية', 'flex:1') + c('<div class="cols"><i style="height:40%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i></div>', 'flex:1') + '</div>', 5),
+        p: ['لا يفقد المستخدم شيئًا تعوّد عليه في الشيت', 'كل الأرقام في صفحة واحدة للطباعة'], c: ['صفحة طويلة جدًا، والجزء المهم (من يدفع اليوم) ينزل لأسفل'] },
+      { id: 'B', n: 'مؤشرات + قائمة عمل + تبويبات تحليل', rec: 1, m: frame(head('لوحة القرض الحسن', '<span class="mb g">المركز: الكل</span>') + k(KPI6.slice(0, 4).concat([['مطلوب الشهر', '12,750', 'var(--bad)'], ['الإنجاز', '7%']]), 6) + c('<div class="ml">📅 المطلوب منهم هذا الشهر (7)</div>' + t('2fr 1fr 1fr 1fr 1fr', LOANROWS.slice(0, 4))) + tabs(['حسب المركز', 'حسب القرية', 'حسب المشروع', 'آخر 12 شهر', 'الأكثر تأخرًا'], 0), 5),
+        p: ['أهم شيء (من يجب أن يدفع) في الأعلى مع أزرار الاتصال', 'الأقسام التحليلية في تبويبات بدل صفحة طويلة', 'نفس الفلترين (المركز/القرية) يطبقان على الكل'], c: ['يحتاج نقرة لرؤية الأداء حسب القرية'] },
+      { id: 'C', n: 'قائمة اليوم أولًا (من نتصل به / نزوره)', m: frame(head('اليوم — 5 أكتوبر', '<span class="mb g">التحليل ←</span>') + k([['يجب الاتصال', '7', 'var(--bad)'], ['وعد بالسداد', '2'], ['حُصّل اليوم', '900', 'var(--ok)']], 3) + [['حسن عبد العزيز', '3,600', 'متأخر 3'], ['سعاد محمود', '2,700', 'متأخر 2'], ['كريمة سعيد', '2,700', 'متأخر 2']].map(function (r) { return c('<div style="display:flex;gap:4px;align-items:center"><b style="flex:1">' + r[0] + '</b><span class="n">' + r[1] + '</span>' + ch('bad', r[2]) + '<span class="mb g">اتصال</span><span class="mb g">واتساب</span><span class="mb">تحصيل</span></div>'); }).join(''), 5),
+        p: ['أسرع للمحصِّل والموظف الميداني', 'تسجيل نتيجة الاتصال والتحصيل من نفس البطاقة'], c: ['المؤشرات والتحليل في صفحة منفصلة', 'أبعد عن شكل الشيت'] }]},
+    { id: 'G3', t: 'تسجيل قرض جديد', p: 'بيانات المستفيد + نوع التمويل + التواريخ + الضامن، ثم مسودة الصرف.', v: [
+      { id: 'A', n: 'نموذج واحد + لوحة حساب حية', cur: 1, m: frame(head('تسجيل قرض') + '<div style="display:flex;gap:5px"><div style="flex:3;display:grid;grid-template-columns:1fr 1fr;gap:4px">' + f('الاسم', 'سعاد محمود') + f('الرقم القومي', '28501011234567', '14 رقم') + f('المركز', 'إبشواي') + f('القرية', 'قصر الباسل') + f('نوع التمويل', 'مشروع صغير 12') + f('تاريخ التسجيل', '15/03/2026') + f('الضامن', '—') + f('تليفون', '0101…') + '</div>' + c('<div class="ml">محسوب تلقائيًا</div>صافي <b class="n">10,800</b><br>القسط <b class="n">900</b><br>أول قسط 15/04<br><span class="mb" style="display:inline-block;margin-top:4px">حفظ + مسودة صرف</span>', 'flex:2') + '</div>', 5),
+        p: ['كل شيء في شاشة واحدة', 'الحساب يتحدث مع كل تغيير'], c: ['نموذج طويل لمستخدم غير متمرس'] },
+      { id: 'B', n: 'معالج من 3 خطوات', rec: 1, m: frame(head('قرض جديد') + steps(['المستفيد', 'التمويل', 'مراجعة وصرف'], 1) + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">' + f('نوع التمويل', 'مشروع صغير — 12 شهر', 'القيمة والخصم من النوع') + f('اسم المشروع', 'بقالة') + f('تاريخ التسجيل', '15/03/2026') + f('تعديل تاريخ التنفيذ', '(اختياري)', 'فارغ = التسجيل + 0 يوم') + '</div>' + '<div class="sent">سيُصرف <b>12,000</b> من صندوق القرض الحسن، ويسدد 12 قسطًا × <b>900</b></div><div style="display:flex;gap:4px"><span class="mb g">السابق</span><span class="mb">التالي</span></div>', 5),
+        p: ['خطوة 1: البحث بالرقم القومي — يمنع تكرار المستفيد', 'خطوة 3: جملة مراجعة واضحة قبل الحفظ', 'القرض المتزامن يظهر تنبيه «يحتاج موافقة المدير» في الخطوة 1'], c: ['نقرات أكثر لموظف متمرس'] },
+      { id: 'C', n: 'البحث بالرقم القومي أولًا ثم درج جانبي', m: frame(head('المستفيدون') + '<div class="mi">🔎 28501011234567</div>' + c('<b>سعاد محمود عبد الله</b> · إبشواي — قصر الباسل<br>قرض نشط: LN_000001 ' + ch('bad', 'متأخر')), 5, '<div class="drawer"><b style="color:var(--deep)">قرض جديد لسعاد</b>' + ch('warn', 'قرض متزامن — يحتاج موافقة المدير') + f('نوع التمويل', 'ماشية — 20 شهر') + f('المشروع', 'ماشية') + f('تاريخ التسجيل', '05/10/2026') + '<span class="mb">حفظ</span></div>'),
+        p: ['يمنع إدخال شخص مسجل مرتين', 'مناسب جدًا مع خيار G1-C'], c: ['مستفيد جديد = خطوتان (إضافة الشخص ثم القرض)'] }]},
+    { id: 'G4', t: 'تحصيل قسط', p: 'أكثر شاشة استخدامًا يوميًا. فحوصات الشيت + توزيع الأقدم أولًا.', v: [
+      { id: 'A', n: 'صفحة تحصيل مستقلة + لوحة فحوصات', cur: 1, m: frame(head('تحصيل قسط') + '<div style="display:flex;gap:5px"><div style="flex:3;display:grid;grid-template-columns:1fr 1fr;gap:4px">' + f('الرقم القومي أو الاسم', 'سعاد محمود — قصر الباسل') + f('التاريخ', '05/10/2026') + f('المبلغ', '1,200') + f('الخزينة', 'خزينة القرض الحسن') + '<div style="grid-column:1/-1" class="sent">' + ch('warn', '⚠ المبلغ يختلف عن القسط') + ' يغطي القسط 5 كاملًا و 300 من القسط 6</div></div>' + c('<div class="ml">محسوب تلقائيًا</div>القسط 900<br>رقم القسط 5<br>المتبقي بعده 6,000', 'flex:2') + '</div>', 5),
+        p: ['كل فحوصات الشيت ظاهرة قبل الحفظ'], c: ['التحصيل من اللوحة أو الكشف يتطلب الانتقال لصفحة أخرى'] },
+      { id: 'B', n: 'نافذة سريعة من أي صف', rec: 1, m: frame(head('المستفيدون والقروض') + c(t('2fr 1fr 1fr 1fr', [['الاسم', 'المطلوب', 'الحالة', ''], ['سعاد محمود', '2,700', ch('bad', 'متأخر'), '<span class="mb">تحصيل</span>'], ['محمد رجب', '950', ch('ok', 'منتظم'), '<span class="mb">تحصيل</span>']])), 5, '<div class="ovl"><div class="dlg"><b style="color:var(--deep)">تحصيل من سعاد محمود</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">' + f('المبلغ', '900 (مقترح)') + f('الخزينة', 'خزينة القرض') + '</div><div class="sent">' + ch('ok', '✔ سليم') + ' يغطي القسط 5 كاملًا</div><div style="display:flex;gap:4px"><span class="mb">حفظ للاعتماد</span><span class="mb g">إلغاء</span></div></div></div>'),
+        p: ['المستفيد والمبلغ معبآن مسبقًا — نقرتان فقط', 'نفس النافذة من اللوحة والقائمة والكشف'], c: ['شاشة صغيرة — التفاصيل في «عرض الكشف»'] },
+      { id: 'C', n: 'كشف تحصيل يومي (مثل الشيت)', m: frame(head('كشف تحصيل — 5 أكتوبر', '<span class="mb">حفظ الكل (3)</span>') + c(t('1.6fr 1fr 1fr 1fr 1.3fr', [['المستفيد', 'المطلوب', 'المدفوع', 'التاريخ', 'التحقق'], ['حسن عبد العزيز', '3,600', '<span class="mi">900</span>', '05/10', ch('ok', '✔ سليم')], ['سعاد محمود', '2,700', '<span class="mi">1,200</span>', '05/10', ch('warn', '⚠ يختلف')], ['كريمة سعيد', '2,700', '<span class="mi">—</span>', '', ''], ['محمد رجب', '950', '<span class="mi">950</span>', '05/10', ch('ok', '✔ سليم')]])) + '<div class="mhint">قائمة المطلوب منهم هذا الشهر — يكتب المحصل المبالغ في الصفوف ويحفظ دفعة واحدة</div>', 5),
+        p: ['الأقرب لطريقة العمل الحالية على الشيت', 'محصّل يرجع من القرية بعشرين إيصال — يدخلها مرة واحدة'], c: ['يحتاج endpoint دفعة جماعية (غير موجود — كل سطر يُرسل منفردًا الآن)'] }]},
+    { id: 'G5', t: 'كشف حساب المستفيد', p: 'رأس + شروط + 3 صفوف أرقام + شريط السداد + المدفوعات + الجدول الكامل.', v: [
+      { id: 'A', n: 'صفحة كشف قابلة للطباعة (شكل الشيت)', cur: 1, m: frame(head('كشف حساب', '<span class="mb g">طباعة</span>') + c('<b>👤 سعاد محمود</b> ' + ch('bad', 'متأخر') + ' · مشروع صغير · إبشواي') + k([['القيمة', '12,000'], ['الصافي', '10,800'], ['المحصل', '3,600', 'var(--ok)'], ['المتبقي', '7,200', 'var(--warn)']], 4) + '<div class="bar"><i style="width:33%"></i></div><div style="display:flex;gap:4px">' + c(t('1fr 1fr 1fr', [['#', 'التاريخ', 'المبلغ'], ['1', '15/04', '900'], ['2', '14/05', '900']]), 'flex:1') + c(t('1fr 1fr 1fr', [['القسط', 'الاستحقاق', 'الحالة'], ['5', '15/08', ch('bad', 'متأخر')], ['6', '15/09', ch('bad', 'متأخر')]]), 'flex:1') + '</div>', 5),
+        p: ['يُطبع ويُسلَّم للمستفيد كما هو', 'مطابق لتخطيط الشيت'], c: ['لا مكان لسجل التواصل والإجراءات'] },
+      { id: 'B', n: 'ملف المستفيد بتبويبات', rec: 1, m: frame(head('سعاد محمود', '<span class="mb">تحصيل</span><span class="mb g">طباعة الكشف</span>') + k([['المتبقي', '7,200', 'var(--warn)'], ['متأخر', '2', 'var(--bad)'], ['أول غير مدفوع', '15/08'], ['السداد', '33%']], 4) + tabs(['ملخص', 'الأقساط', 'المدفوعات', 'التواصل', 'الإجراءات'], 1) + c(t('0.5fr 1fr 1fr 1fr 1fr', [['#', 'الاستحقاق', 'المبلغ', 'المدفوع', 'الحالة'], ['4', '15/07', '900', '900', ch('ok', 'مدفوع')], ['5', '15/08', '900', '0', ch('bad', 'متأخر')], ['6', '15/09', '900', '0', ch('bad', 'متأخر')]])), 5),
+        p: ['التحصيل، الاتصال، الإعفاء، الإلغاء — كلها من مكان واحد', '«طباعة الكشف» يُخرج نسخة الشيت (A) للمستفيد'], c: ['يحتاج تصميم نسختين (شاشة + طباعة)'] }]},
+    { id: 'G6', t: 'التسويات البسيطة (بدل القيود)', p: 'المستخدم غير محاسب. القالب يحدد «من/إلى» وجملة الأثر تشرح النتيجة.', v: [
+      { id: 'A', n: 'بطاقات القوالب + نموذج + جملة الأثر', cur: 1, m: frame(head('تسويات بسيطة') + '<div style="display:flex;gap:5px"><div class="pick" style="flex:2"><span class="on">E1 فاتورة لم تُدفع</span><span>E2 مبلغ مستحق لنا</span><span>E3 تصحيح نوع</span><span>E4 أرصدة البداية</span><span>E5 إعفاء</span><span>E6 تسوية حرة</span></div><div style="flex:3;display:flex;flex-direction:column;gap:4px">' + f('المورد', 'شركة الكهرباء', 'من سندفع له') + f('نوع الصرف', 'كهرباء ومياه') + f('المبلغ', '3,250', 'لا مدين ولا دائن') + '<div class="sent">ستزيد مصروفات «كهرباء ومياه» 3,250 وتزيد المستحقات علينا. لن تتغير أي خزينة.</div></div></div>', 6),
+        p: ['كل القوالب مرئية مع أمثلة', 'مطابق للنموذج الحالي'], c: ['يتطلب أن يعرف المستخدم أي قالب يناسبه'] },
+      { id: 'B', n: 'معالج أسئلة (ماذا حدث؟)', rec: 1, m: frame(head('تسوية جديدة') + steps(['هل تحركت فلوس؟', 'ماذا حدث؟', 'التفاصيل', 'المراجعة'], 1) + c('<div class="ml">ماذا حدث؟</div><div class="pick"><span class="on">وصلتنا فاتورة ولم ندفعها بعد</span><span>جهة ستدفع لنا مبلغًا مؤكدًا</span><span>عملية سُجلت بنوع خاطئ</span><span>أرصدة يوم بدء النظام</span></div>') + '<div class="mhint">«نعم تحركت فلوس» ← يحوّل مباشرة إلى «عملية جديدة»</div>', 6),
+        p: ['المستخدم يجيب بلغة الحدث، لا يختار «قالبًا»', 'خطوة المراجعة = جملة الأثر بخط كبير', 'التسوية الحرة مخفية إلا للمدير المالي'], c: ['أبطأ لمن يعرف ما يريد (يمكن إضافة رابط مباشر)'] },
+      { id: 'C', n: 'منشئ «من خانة ← إلى خانة» مرئي', m: frame(head('تسوية حرة') + '<div style="display:flex;gap:6px;align-items:center"><div class="pick" style="flex:1"><div class="ml">من خانة</div><span>نوع صرف</span><span class="on">مستحقات علينا</span><span>مستحقات لنا</span><span>أرصدة البداية</span></div><b style="font-size:16px;color:var(--teal)">←</b><div class="pick" style="flex:1"><div class="ml">إلى خانة</div><span class="on">نوع صرف</span><span>نوع وارد</span><span>مستحقات لنا</span><span>أرصدة البداية</span></div></div>' + f('المبلغ', '3,250') + '<div class="sent">ستزيد مصروفات… وتزيد المستحقات علينا…</div>', 6),
+        p: ['شفاف تمامًا: يرى المستخدم «حركة القيمة»', 'مفيد للمدير المالي والمحاسب الخارجي'], c: ['صعب على غير المحاسبين — يناسب E6 فقط'] }]},
+    { id: 'G7', t: 'الأصول الثابتة', p: 'سجل الأصول + العهدة + نقص القيمة الشهري (يُشغَّل للشهور المكتملة فقط).', v: [
+      { id: 'A', n: 'جدول سجل + نموذج إضافة', cur: 1, m: frame(head('الأصول الثابتة', '<span class="mb">+ أصل</span><span class="mb g">تشغيل نقص القيمة</span>') + k([['العدد', '4'], ['التكلفة', '425,000'], ['النقص', '33,100', 'var(--warn)'], ['القيمة الحالية', '391,900']], 4) + c(t('0.9fr 1.6fr 1fr 1fr 1fr', [['الرقم', 'الأصل', 'العهدة', 'شهريًا', 'الحالية'], ['FA_000001', 'لابتوب Dell', 'منى سالم', '500', '13,000'], ['FA_000002', 'ثلاجة المطبخ', 'سمير فوزي', '750', '25,500'], ['FA_000003', 'أثاث الاستقبال', 'هدى كمال', '200', '3,400']])), 7),
+        p: ['مناسب للمراجعة والتصدير', 'مطابق للنموذج'], c: ['أقل وضوحًا لمعرفة «ماذا مع من»'] },
+      { id: 'B', n: 'بطاقات حسب الفئة + درج تفاصيل', rec: 1, m: frame(head('الأصول الثابتة', '<span class="mb">+ أصل</span>') + tabs(['الكل', 'أجهزة', 'أثاث', 'معدات مطبخ', 'أراضٍ'], 0) + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">' + c('<b>لابتوب Dell</b><br>مع منى سالم<div class="bar"><i style="width:28%"></i></div><span class="n">13,000</span> / 18,000') + c('<b>ثلاجة المطبخ</b><br>مع سمير فوزي<div class="bar"><i style="width:43%"></i></div><span class="n">25,500</span> / 45,000') + '</div>', 7, '<div class="drawer"><b style="color:var(--deep)">لابتوب Dell — FA_000001</b>' + f('العهدة', 'منى سالم') + f('المكان', 'المقر — المحاسبة') + '<div class="mhint">نقص القيمة 500 شهريًا · ينتهي 10/2028</div><span class="mb g">نقل عهدة</span><span class="mb r">استبعاد</span></div>'),
+        p: ['واضح بصريًا: شريط يوضح كم تبقى من قيمة الأصل', 'نقل العهدة والاستبعاد من الدرج'], c: ['أقل كثافة في البيانات؛ يحتاج أيضًا عرض جدول للتصدير'] }]},
+    { id: 'G8', t: 'ترحيل الرواتب', p: 'مسير شهري بإجماليات الأقسام → مصروف لكل صندوق + التأمينات والضرائب كمستحقات.', v: [
+      { id: 'A', n: 'جدول مسير واحد للشهر', cur: 1, m: frame(head('ترحيل الرواتب — سبتمبر', '<span class="mb">ترحيل</span>') + c(t('1.5fr 0.5fr 1fr 1fr 1fr 1fr', [['القسم', 'العدد', 'الإجمالي', 'تأمينات', 'ضرائب', 'الصافي'], ['الإدارة', '4', '<span class="mi">3,600</span>', '400', '150', '3,050'], ['المحاسبة', '2', '<span class="mi">1,900</span>', '210', '60', '1,630'], ['المطبخ — طهاة', '3', '<span class="mi">2,100</span>', '230', '0', '1,770'], ['الإجمالي', '', '10,100', '1,050', '210', '8,740']])), 8),
+        p: ['سريع — صفحة واحدة', 'مطابق للنموذج'], c: ['لا يوجد عرض لتاريخ الشهور السابقة', 'الحسابات لكل صندوق تُختار في مكان واحد صغير'] },
+      { id: 'B', n: 'خط زمني للشهور + معالج ترحيل', rec: 1, m: frame(head('الرواتب') + '<div style="display:flex;gap:4px">' + [['يوليو', 'ok', 'مُرحّل'], ['أغسطس', 'ok', 'مُرحّل'], ['سبتمبر', 'warn', 'مسودة'], ['أكتوبر', 'neu', '—']].map(function (m) { return c('<b>' + m[0] + '</b><br>' + ch(m[1], m[2]), 'flex:1'); }).join('') + '</div>' + steps(['المسير', 'حساب لكل صندوق', 'مراجعة وترحيل'], 1) + c(t('1.5fr 1.5fr 1fr', [['الصندوق', 'يُدفع من', 'الصافي'], ['الخير العام', '<span class="mi">البنك الأهلي</span>', '6,080'], ['المطبخ', '<span class="mi">خزينة المطبخ</span>', '2,660']])) + '<div class="sent">مستحقات: تأمينات 1,050 · ضرائب 210</div>', 8),
+        p: ['حساب واحد لكل صندوق بشكل واضح (قرار A1)', 'مراجعة نهائية قبل الترحيل', 'رؤية الشهور المرحّلة وزر «عكس» من الخط الزمني'], c: ['خطوة إضافية'] }]},
+    { id: 'G9', t: 'اعتماد مستندات القروض للمدير المالي', p: 'الصرف والتحصيل مستندات عادية تنتظر الاعتماد. أين يراها المدير؟', v: [
+      { id: 'A', n: 'نفس قائمة الاعتمادات الحالية + شارة «قرض»', cur: 1, m: frame(head('العمليات والاعتمادات') + c(t('1fr 1.8fr 1fr 0.9fr', [['الرقم', 'البيان', 'المبلغ', ''], ['INC_000051', ch('info', 'قرض') + ' تحصيل — سعاد محمود', '1,200', '<span class="mb">اعتماد</span>'], ['EXP_000041', ch('info', 'قرض') + ' صرف LN_000011', '12,000', '<span class="mb">اعتماد</span>'], ['EXP_000042', 'صافي رواتب سبتمبر', '6,080', '<span class="mb">اعتماد</span>']])), 1),
+        p: ['مكان واحد لكل الاعتمادات', 'لا تكرار في الكود'], c: ['تفاصيل القرض (الأقساط، التحذير) غير ظاهرة في القائمة'] },
+      { id: 'B', n: 'الاعتماد العام + لوحة «تنتظر اعتمادك» داخل القروض', rec: 1, m: frame(head('القرض الحسن') + tabs(['اللوحة', 'المستفيدون', 'تنتظر اعتمادك (3)'], 2) + [['تحصيل 1,200 — سعاد محمود', ch('warn', '⚠ مبلغ مختلف'), 'يغطي القسط 5 و 300 من 6'], ['صرف 12,000 — نادية إبراهيم', ch('neu', 'قرض جديد'), '12 قسط × 833.33'], ['قرض متزامن — سعاد محمود', ch('warn', 'يحتاج موافقة'), 'ماشية 20,000']].map(function (r) { return c('<div style="display:flex;gap:4px;align-items:center"><b style="flex:1">' + r[0] + '</b>' + r[1] + '<span class="mb">اعتماد</span><span class="mb g">رفض</span></div><span class="mhint">' + r[2] + '</span>'); }).join(''), 5),
+        p: ['المدير يرى سياق القرض (التغطية، التحذير) قبل الاعتماد', 'يشمل موافقة القرض المتزامن ومراجعة المبلغ المختلف'], c: ['قائمتان تعرضان نفس المستند (العامة والخاصة)'] }]}
+  ];
+
+  var pick = {};
+  G.forEach(function (g) { var r = g.v.filter(function (v) { return v.rec; })[0] || g.v[0]; pick[g.id] = r.id; });
+
+  function render() {
+    var h = '<div class="intro"><b>كيف تستخدم هذه الصفحة</b><span>لكل جزء من الواجهة الجديدة (القرض الحسن، التسويات، الأصول، الرواتب) بديلان أو ثلاثة. <b>A</b> هو شكل النموذج الحالي <span class="cur">الحالي</span>، و <span class="rec">مقترح</span> هو ترشيحي. اضغط على البطاقة لاختيارها، ثم «نسخ الاختيارات» وأرسلها لي — وعلى أساسها أكتب خطة الواجهة (Angular).</span><span style="color:var(--muted);font-size:12.5px">الأرقام في الرسومات من بيانات الاختبار (10 قروض، 4 أصول، مسير سبتمبر) — نفس أرقام النموذج والـ API.</span></div>';
+    G.forEach(function (g) {
+      h += '<section class="grp"><div class="ghead"><span class="code">' + g.id + '</span><h2>' + g.t + '</h2><p>' + g.p + '</p></div><div class="vars" role="radiogroup" aria-label="' + g.t + '">' +
+        g.v.map(function (v) {
+          var on = pick[g.id] === v.id;
+          return '<button type="button" class="var" role="radio" aria-checked="' + on + '" data-g="' + g.id + '" data-v="' + v.id + '"><div class="vtop"><span class="rd"></span><b>' + v.id + ' · ' + v.n + '</b>' + (v.cur ? '<span class="cur">الحالي</span>' : '') + (v.rec ? '<span class="rec">مقترح</span>' : '') + '</div>' + v.m +
+            '<div class="notes">' + v.p.map(function (x) { return '<span class="p">+ ' + x + '</span>'; }).join('') + v.c.map(function (x) { return '<span class="c">− ' + x + '</span>'; }).join('') + '</div></button>';
+        }).join('') + '</div></section>';
+    });
+    h += '<footer class="final"><b style="color:var(--deep)">اختياراتك</b><span style="font-size:13px;color:var(--muted)">أضف أي ملاحظة تحت السطر الأول، ثم انسخ النص وأرسله.</span><textarea id="out" aria-label="الاختيارات"></textarea></footer>';
+    document.getElementById('main').innerHTML = h;
+    summary();
+  }
+  function summary() {
+    var line = G.map(function (g) { return g.id + '-' + pick[g.id]; }).join(', ');
+    document.getElementById('sum').textContent = line;
+    var out = document.getElementById('out');
+    var notes = out.value.split('\n').slice(1).join('\n');
+    out.value = 'Finance R2 web choices: ' + line + '\n' + (notes || G.map(function (g) { var v = g.v.filter(function (x) { return x.id === pick[g.id]; })[0]; return '- ' + g.id + ' ' + g.t + ': ' + v.id + ' (' + v.n + ')'; }).join('\n'));
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.var');
+    if (b) { pick[b.getAttribute('data-g')] = b.getAttribute('data-v'); render(); return; }
+    if (e.target.id === 'copy') {
+      var out = document.getElementById('out');
+      out.select();
+      try { navigator.clipboard.writeText(out.value); } catch (err) { document.execCommand('copy'); }
+      e.target.textContent = 'تم النسخ ✓';
+      setTimeout(function () { e.target.textContent = 'نسخ الاختيارات'; }, 1500);
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

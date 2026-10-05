@@ -165,6 +165,16 @@ const isUsed = (r) => {
 
 // ---- 5. session / not-for-web rules --------------------------------------------------------------------------------
 const SESSION_RULES = [
+  // R2W0 (Finance rev. 2, docs/FINANCE-R2-WEB-PLAN.md §3): the step that builds each rev. 2 route. First match wins.
+  [/^\w+ \/api\/finance\/reports\/position/, 'R2W8'],
+  [/^\w+ \/api\/finance\/payroll/, 'R2W8'],
+  [/^\w+ \/api\/finance\/loans\/fund-summary/, 'R2W8'],
+  [/^\w+ \/api\/finance\/assets/, 'R2W7'],
+  [/^\w+ \/api\/finance\/entries/, 'R2W6'],
+  [/^\w+ \/api\/finance\/loans\/(dashboard|\{\}\/contacts|\{\}\/write-off|collections\/\{\}\/review)/, 'R2W5'],
+  [/^\w+ \/api\/finance\/loans\/\{\}\/collections/, 'R2W4'],
+  [/^(POST|PUT) \/api\/finance\/loans(\/\{\})?$|^POST \/api\/finance\/loans\/\{\}\/(approve|cancel|payout)$/, 'R2W3'],
+  [/^\w+ \/api\/finance\/(loans|borrowers)/, 'R2W2'],
   [/^GET \/api\/finance\/lookups\/employees/, 'WA'],
   [/^\w+ \/api\/finance\/(funds|accounts|categories|settings|dashboard|lookups)/, 'W8'],
   [/^\w+ \/api\/finance\/(transactions|incomes|expenses|transfers|approvals)/, 'W9'],

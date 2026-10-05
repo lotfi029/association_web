@@ -8,6 +8,9 @@ import { IA_GROUPS, IA_PAGES, IaPage } from '@core/nav/ia';
 
 type Loader = () => Promise<Type<unknown>>;
 
+/** R2W0: a rev. 2 tab not built yet. */
+const r2Placeholder = () => import('@features/finance/r2/placeholder-tab').then((m) => m.R2PlaceholderTab);
+
 /**
  * D1 (design v2): which of today's screens each tab of the new IA hosts (docs/DESIGN-V2-PLAN.md §1.2). App-root, so it
  * may reach every feature (the boundary rule); `layout/hub/hub-page.ts` stays feature-agnostic and only receives
@@ -97,7 +100,22 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   ftx: {
     register: () => import('@features/finance/transactions/transactions-page').then((m) => m.TransactionsPage),
     approvals: () => import('@features/finance/approvals/approvals-page').then((m) => m.ApprovalsPage),
+    entries: () => r2Placeholder(),
+    open: () => r2Placeholder(),
   },
+  // Finance rev. 2 (R2W0 placeholders; each step swaps in its screen)
+  floan: {
+    dashboard: () => r2Placeholder(),
+    loans: () => r2Placeholder(),
+    pending: () => r2Placeholder(),
+    setup: () => r2Placeholder(),
+  },
+  fasset: {
+    assets: () => r2Placeholder(),
+    register: () => r2Placeholder(),
+    depreciation: () => r2Placeholder(),
+  },
+  fpay: { months: () => r2Placeholder() },
   fspn: { sponsorships: () => import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage) },
   facc: {
     accounts: () => import('@features/finance/accounts/accounts-list').then((m) => m.AccountsListPage),
@@ -120,6 +138,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     'ben-lookups': () => import('@features/beneficiaries/lookups/beneficiary-lookups-page').then((m) => m.BeneficiaryLookupsPage),
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () => import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
+    'asset-categories': () => r2Placeholder(),
     finance: () => import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
   },
 };

@@ -94,8 +94,12 @@ export class LoansListPage {
   protected readonly canCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect));
   /** R2W4: the collection dialog (G4-B) — a row's «تحصيل», or the page action with the borrower picker. */
   protected readonly collect = signal<CollectRequest | null>(null);
-  /** R2W3: the register wizard (G3-B). */
+  /** R2W3: the register wizard (G3-B); R2W-FU4: `opening` = «قرض قائم» (I-1, Loans.Setup). */
   protected readonly wizardOpen = signal(false);
+  protected readonly wizardMode = signal<'new' | 'opening'>('new');
+  protected readonly canSetup = computed(() =>
+    this.permissions.has(FinancePermissions.Loans.Setup),
+  );
 
   // ─── filters ─────────────────────────────────────────────────────────────────────────────
   protected readonly centerId = signal<string | null>(null);
@@ -168,9 +172,35 @@ export class LoansListPage {
   constructor() {
     void this.store.ensureLoaded();
     // «قرض جديد» (`?new=1`) opens the wizard; `kind=collect` is the collection dialog (R2W4).
-    const kind = inject(ActivatedRoute).snapshot.queryParamMap.get('kind');
-    if (kind === 'collect') openOnNewParam(() => this.canCollect(), () => true, () => this.collect.set({ loanId: null }), ['kind']);
-    else openOnNewParam(() => this.canManage(), () => true, () => this.wizardOpen.set(true), ['kind']);
+    // R2W-FU4: `mode=opening` is «قرض قائم» (Loans.Setup).
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const kind = query.get('kind');
+    if (kind === 'collect')
+      openOnNewParam(
+        () => this.canCollect(),
+        () => true,
+        () => this.collect.set({ loanId: null }),
+        ['kind'],
+      );
+    else if (query.get('mode') === 'opening')
+      openOnNewParam(
+        () => this.canSetup(),
+        () => true,
+        () => this.openWizard('opening'),
+        ['mode'],
+      );
+    else
+      openOnNewParam(
+        () => this.canManage(),
+        () => true,
+        () => this.openWizard('new'),
+        ['kind'],
+      );
+  }
+
+  protected openWizard(mode: 'new' | 'opening'): void {
+    this.wizardMode.set(mode);
+    this.wizardOpen.set(true);
   }
 
   protected onWizardSaved(): void {

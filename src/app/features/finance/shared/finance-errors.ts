@@ -56,9 +56,17 @@ export const TRANSACTION_WAY_OUT: Readonly<Record<string, string>> = {
   'Finance.CategoryRequired': 'اختر البند في المسودة ثم احفظها قبل الإرسال للاعتماد.',
   'Finance.KitchenOnlyOnKitchenFund': 'المطبخ والموسم لحركات صندوق المطبخ فقط — أزل المطبخ والموسم أو اختر حسابًا من صندوق المطبخ.',
   // R2W6: a settling income / expense (`settlesEntryId`).
-  'Entry.OverSettled': 'المبلغ أكبر من المتبقي على المستحق (بعد السدادات التي تنتظر الاعتماد) — أدخل مبلغًا أقل.',
-  'Entry.SettlementInvalid': 'لا يمكن ربط هذا المستند بالمستحق — يجب أن يكون المستحق معتمدًا، والحساب من صندوقه.',
-  'Finance.SeasonNotOfKitchen': 'الموسم المختار لا يتبع هذا المطبخ — اختر موسمًا من مواسم المطبخ نفسه أو أزل الموسم.',
+  'Entry.OverSettled':
+    'المبلغ أكبر من المتبقي على المستحق (بعد السدادات التي تنتظر الاعتماد) — أدخل مبلغًا أقل.',
+  'Entry.SettlementInvalid':
+    'لا يمكن ربط هذا المستند بالمستحق — يجب أن يكون المستحق معتمدًا، والحساب من صندوقه.',
+  'Finance.SeasonNotOfKitchen':
+    'الموسم المختار لا يتبع هذا المطبخ — اختر موسمًا من مواسم المطبخ نفسه أو أزل الموسم.',
+  // R2W-FU4 (R2-FIX-2 F-3): reversing a collection of a written-off loan.
+  'Loan.ReverseWriteOffFirst': 'القرض معفى — اعكس الإعفاء أولًا ثم اعكس التحصيل.',
+  // R2W-FU4 (R2-FIX-1 I-4): reversing a payout while a collection waits.
+  'Loan.HasPendingCollections':
+    'على القرض تحصيلات تنتظر الاعتماد — اعتمدها أو ارفضها أولًا ثم اعكس الصرف.',
 };
 
 /** The codes that send the user back to the Draft's edit form (the way out is fixing a field). */

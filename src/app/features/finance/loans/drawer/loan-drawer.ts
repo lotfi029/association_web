@@ -110,7 +110,9 @@ export class LoanDrawer {
   protected readonly canApprove = computed(() => this.permissions.has(FinancePermissions.Loans.Approve));
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
-  protected readonly panel = signal<'payout' | 'edit' | 'writeoff' | 'contact' | null>(null);
+  protected readonly panel = signal<'payout' | 'edit' | 'opening' | 'writeoff' | 'contact' | null>(
+    null,
+  );
   protected readonly cancelOpen = signal(false);
 
   private has(...statuses: readonly string[]): LoanDetail | null {
@@ -118,9 +120,27 @@ export class LoanDrawer {
     return d && statuses.includes(d.loan.status) ? d : null;
   }
   protected readonly mayPayout = computed(() => this.canManage() && !!this.has('Draft'));
-  protected readonly mayCancel = computed(() => this.canManage() && !!this.has('Draft', 'AwaitingApproval', 'PayoutPending'));
-  protected readonly mayApprove = computed(() => this.canApprove() && !!this.has('AwaitingApproval'));
-  protected readonly mayEdit = computed(() => this.canManage() && !!this.has('Draft', 'AwaitingApproval'));
+  protected readonly mayCancel = computed(
+    () => this.canManage() && !!this.has('Draft', 'AwaitingApproval', 'PayoutPending'),
+  );
+  protected readonly mayApprove = computed(
+    () => this.canApprove() && !!this.has('AwaitingApproval'),
+  );
+  /** The plain edit is for a normal loan; an opening loan answers it 409 `Loan.InvalidTransition` (R2-FIX-1 I-1). */
+  protected readonly mayEdit = computed(
+    () =>
+      this.canManage() &&
+      !this.loaded()?.loan.isOpeningBalance &&
+      !!this.has('Draft', 'AwaitingApproval'),
+  );
+  /** R2W-FU4 (I-1): «تعديل البيانات الافتتاحية» (`PUT /{id}/opening`, Loans.Setup). The API alone knows the lock (a
+   * collection or a write-off) — the web never guesses it: 409 `Loan.OpeningLocked` reads «… لا يمكن التعديل». */
+  protected readonly mayEditOpening = computed(
+    () =>
+      this.permissions.has(FinancePermissions.Loans.Setup) &&
+      !!this.loaded()?.loan.isOpeningBalance &&
+      !!this.has('Active', 'AwaitingApproval'),
+  );
   // R2W5: write-off (Active, Loans.WriteOff — always another approver, A3) and the contact log (Loans.Collect)
   protected readonly mayWriteOff = computed(() => this.permissions.has(FinancePermissions.Loans.WriteOff) && !!this.has('Active'));
   protected readonly mayContact = computed(() => this.permissions.has(FinancePermissions.Loans.Collect) && !!this.loaded());
@@ -215,6 +235,61 @@ export class LoanDrawer {
   protected readonly editGuarantorNid = signal('');
   protected readonly editGuarantorPhone = signal('');
   protected readonly editNotes = signal('');
+
+  // opening figures (I-1): project, dates, guarantor, notes + what was collected before the system and its date
+  protected readonly editCollected = signal('');
+  protected readonly editAsOf = signal('');
+
+  protected openEditOpening(): void {
+    const d = this.loaded();
+    if (!d || !this.mayEditOpening()) return;
+    void this.store.ensureLoaded();
+    this.editProject.set(d.loan.projectId);
+    this.editRegistration.set(d.loan.registrationDate);
+    this.editOverride.set(d.loan.executionDateOverride ?? '');
+    this.editGuarantor.set(d.loan.guarantorName ?? '');
+    this.editGuarantorNid.set(d.loan.guarantorNationalId ?? '');
+    this.editGuarantorPhone.set(d.loan.guarantorPhone ?? '');
+    this.editNotes.set(d.notes ?? '');
+    this.editCollected.set(String(d.openingCollected));
+    this.editAsOf.set(d.openingAsOfDate ?? '');
+    this.panel.set('opening');
+  }
+
+  protected async saveOpening(): Promise<void> {
+    const d = this.loaded();
+    const collected = Number(this.editCollected().replace(/,/g, ''));
+    if (
+      !d ||
+      !this.mayEditOpening() ||
+      !this.editProject() ||
+      !this.editRegistration() ||
+      !this.editAsOf() ||
+      !Number.isFinite(collected)
+    )
+      return;
+    await this.run(async () => {
+      await firstValueFrom(
+        this.api.updateOpening(d.loan.id, {
+          projectId: this.editProject()!,
+          registrationDate: this.editRegistration(),
+          executionDateOverride: this.editOverride() || null,
+          guarantor: this.editGuarantor().trim()
+            ? {
+                name: this.editGuarantor().trim(),
+                nationalId: this.editGuarantorNid().trim() || null,
+                phone: this.editGuarantorPhone().trim() || null,
+              }
+            : null,
+          notes: this.editNotes().trim() || null,
+          collectedToDate: collected,
+          asOfDate: this.editAsOf(),
+        }),
+      );
+      this.toast.show('حُفظت البيانات الافتتاحية', 'success');
+      this.panel.set(null);
+    });
+  }
 
   protected openEdit(): void {
     const d = this.has('Draft', 'AwaitingApproval');

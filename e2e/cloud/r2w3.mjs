@@ -5,7 +5,7 @@
 //   2. A second loan for the same borrower → «قرض متزامن» → the LoansOfficer has no approve button → FinanceManager
 //      approves it on the loan page → «طلب صرف» → approved → Active.
 //   3. A national ID that belongs to an existing (inactive) borrower → 409 → the wizard switches to that borrower.
-//   4. I-1 absent on the API → no «قرض قائم» action; cancel: a Draft loan cancelled with a reason → «ملغي».
+//   4. «قرض قائم» is a page action for Loans.Setup (R2W-FU4); cancel: a Draft loan cancelled with a reason → «ملغي».
 import { must } from './api.mjs';
 import { launch, log, login, Proof, visit } from './login.mjs';
 import { approveInUi, field, fundedAccount, loanWorld, money, newTag, nid } from './r2lib.mjs';
@@ -129,14 +129,36 @@ try {
   proof.check('409 Loan.NationalIdTaken → the wizard shows the existing borrower', foundText.includes(`KPROOF-مستفيد موقوف ${TAG}`), foundText.slice(0, 120));
   await proof.step(lo, 'wizard › duplicate national ID → existing borrower');
 
-  // ─── 4. no «قرض قائم»; cancel a Draft loan ──────────────────────────────────────────────────────────────
+  // ─── 4. the page actions (R2W-FU4: «قرض قائم» with Loans.Setup); cancel a Draft loan ──────────────────────
   await visit(fm.page, '/finance/loans?tab=loans');
-  const items = await fm.page.$$eval('.hub [data-action-id]', (els) => els.map((e) => `${e.getAttribute('data-action-id')}:${e.textContent.trim()}`));
-  proof.check('I-1 absent: the page actions are «تحصيل قسط» + «قرض جديد», no «قرض قائم»', items.length === 2 && !items.some((t) => t.includes('قرض قائم')), items.join(' | '));
-  const draft = (await must('FinanceManager', 'POST', '/api/finance/loans', {
-    borrowerId: null, newBorrower: { fullName: `KPROOF-للإلغاء ${TAG}`, nationalId: nid(), phone: null, centerId: world.center, villageId: world.village, beneficiaryId: null, notes: null },
-    productId: world.product, projectId: world.project, registrationDate: new Date().toISOString().slice(0, 10), executionDateOverride: null, guarantor: null, notes: null,
-  })).id;
+  const items = await fm.page.$$eval('.hub [data-action-id]', (els) =>
+    els.map((e) => `${e.getAttribute('data-action-id')}:${e.textContent.trim()}`),
+  );
+  proof.check(
+    'FinanceManager (Loans.Setup): the page actions are «تحصيل قسط» + «قرض جديد» + «قرض قائم» (I-1, R2W-FU4)',
+    items.length === 3 && items.some((t) => t.includes('قرض قائم')),
+    items.join(' | '),
+  );
+  const draft = (
+    await must('FinanceManager', 'POST', '/api/finance/loans', {
+      borrowerId: null,
+      newBorrower: {
+        fullName: `KPROOF-للإلغاء ${TAG}`,
+        nationalId: nid(),
+        phone: null,
+        centerId: world.center,
+        villageId: world.village,
+        beneficiaryId: null,
+        notes: null,
+      },
+      productId: world.product,
+      projectId: world.project,
+      registrationDate: new Date().toISOString().slice(0, 10),
+      executionDateOverride: null,
+      guarantor: null,
+      notes: null,
+    })
+  ).id;
   await visit(fm.page, `/finance/loans/${draft}`);
   await fm.page.click('[data-testid="loan-cancel"]');
   await fm.page.locator('ams-reason-dialog textarea, ams-reason-dialog input').first().fill('KPROOF إلغاء تجربة');

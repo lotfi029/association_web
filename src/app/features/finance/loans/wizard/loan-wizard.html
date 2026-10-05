@@ -1,4 +1,4 @@
-<ams-drawer [open]="open()" title="قرض جديد" (closed)="closed.emit()">
+<ams-drawer [open]="open()" [title]="opening() ? 'قرض قائم' : 'قرض جديد'" (closed)="closed.emit()">
   <ams-stepper label="خطوات تسجيل القرض" [steps]="steps()" />
 
   @if (error(); as e) {
@@ -85,9 +85,82 @@
         }
       </section>
     }
-    @case (2) {
-      <section data-testid="wizard-step-review" aria-label="مراجعة وحفظ">
+    @case (opening() ? 2 : -1) {
+      <section data-testid="wizard-step-opening" aria-label="ما تم تحصيله حتى الآن">
+        <p class="note">
+          قرض بدأ قبل النظام: سُجّل صرفه خارج النظام، وما حُصّل منه حتى تاريخ معيّن يُدخل هنا مرة
+          واحدة. لا يُطلب صرف.
+        </p>
+        <div class="formgrid">
+          <ams-field
+            label="ما تم تحصيله حتى الآن"
+            hint="إجمالي ما دفعه المستفيد قبل النظام — صفر أو أكثر وأقل من صافي المستحق"
+            [value]="collectedText()"
+            (valueChange)="collectedText.set($any($event) ?? '')"
+          />
+          <ams-field
+            label="حتى تاريخ"
+            kind="date"
+            hint="لا يسبق تاريخ التنفيذ ولا يتجاوز اليوم — التحصيلات بعده تُسجل في النظام"
+            [(value)]="asOfDate"
+          />
+        </div>
+        @if (collectedText() !== '' && collectedMessage(); as m) {
+          <p class="inline-error" data-testid="opening-collected-message">{{ m }}</p>
+        }
+        @if (asOfMessage(); as m) {
+          <p class="inline-error" data-testid="opening-asof-message">{{ m }}</p>
+        }
         @if (product(); as p) {
+          <p class="muted">
+            صافي المستحق <span class="num">{{ money(p.netDue) }}</span> · تاريخ التنفيذ
+            {{ formatDateOnly(executionDate()) }}
+          </p>
+        }
+      </section>
+    }
+    @case (lastStep()) {
+      <section data-testid="wizard-step-review" aria-label="مراجعة وحفظ">
+        @if (opening() && product(); as p) {
+          <p class="sentence" data-testid="wizard-sentence">
+            قرض قائم لـ <b>{{ borrowerName() }}</b
+            >: <b class="num">{{ p.months }}</b> قسطًا ×
+            <b class="num">{{ money(p.installment) }}</b> بإجمالي
+            <b class="num">{{ money(p.netDue) }}</b
+            >، حُصّل منها <b class="num">{{ money(collected()) }}</b> حتى
+            {{ formatDateOnly(asOfDate()) }} — يبقى
+            <b class="num">{{ money(p.netDue - collected()) }}</b
+            >.
+          </p>
+          <div class="table-wrap">
+            <table class="lines" data-testid="wizard-opening-preview">
+              <caption class="muted">
+                الأقساط كما ستبدأ ({{
+                  previewPaidCount()
+                }}
+                مدفوع) — التواريخ تُحسب عند الحفظ من تاريخ التنفيذ.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">القسط</th>
+                  <th scope="col">القيمة</th>
+                  <th scope="col">المدفوع</th>
+                  <th scope="col">الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of preview(); track r.seqNo) {
+                  <tr [attr.data-seq]="r.seqNo">
+                    <td class="num">{{ r.seqNo }}</td>
+                    <td class="num">{{ money(r.amount) }}</td>
+                    <td class="num">{{ money(r.paid) }}</td>
+                    <td>{{ r.paid >= r.amount ? 'مدفوع' : r.paid > 0 ? 'جزئي' : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else if (product(); as p) {
           <p class="sentence" data-testid="wizard-sentence">
             سيُصرف <b class="num">{{ money(p.amount) }}</b> لـ <b>{{ borrowerName() }}</b> من <b>صندوق القرض الحسن</b> يوم {{ formatDateOnly(executionDate()) }}، ويسدد
             <b class="num">{{ p.months }}</b> قسطًا × <b class="num">{{ money(p.installment) }}</b> بإجمالي <b class="num">{{ money(p.netDue) }}</b>، والخصم
@@ -98,8 +171,16 @@
           <p class="note"><ams-pill variant="warning">قرض متزامن — يحتاج موافقة المدير</ams-pill> لن يُطلب الصرف قبل موافقة المدير.</p>
         }
         @if (savedId(); as id) {
-          @if (savedStatus() === 'AwaitingApproval') {
-            <p class="note" data-testid="wizard-awaiting"><ams-pill variant="warning">بانتظار موافقة المدير</ams-pill> قرض متزامن — يوافق عليه مدير من «تنتظر اعتمادك» ثم يُطلب الصرف.</p>
+          @if (opening() && savedStatus() !== 'AwaitingApproval') {
+            <p class="note" data-testid="wizard-opening-done">
+              سُجّل القرض القائم — التحصيلات بعد {{ formatDateOnly(asOfDate()) }} تُسجل من «تحصيل
+              قسط».
+            </p>
+          } @else if (savedStatus() === 'AwaitingApproval') {
+            <p class="note" data-testid="wizard-awaiting">
+              <ams-pill variant="warning">بانتظار موافقة المدير</ams-pill> قرض متزامن — يوافق عليه
+              مدير من «تنتظر اعتمادك» ثم يُطلب الصرف.
+            </p>
           } @else if (payoutNumber(); as n) {
             <p class="note" data-testid="wizard-payout-done">أُنشئ مستند الصرف <span dir="ltr">{{ n }}</span> — ينتظر اعتماد المدير المالي. جدول الأقساط يُنشأ بعد الاعتماد.</p>
           } @else {
@@ -110,8 +191,14 @@
             <p class="hint">الصرف عملية «صرفت مبلغًا» عادية: يعتمدها شخص آخر، ولا يُسمح برصيد سالب.</p>
           }
           <div class="form-actions">
-            @if (savedStatus() === 'Draft' && !payoutNumber()) {
-              <ams-button variant="primary" data-testid="wizard-payout-request" [disabled]="busy() || !payoutAccount()" (click)="requestPayout()">طلب الصرف الآن</ams-button>
+            @if (!opening() && savedStatus() === 'Draft' && !payoutNumber()) {
+              <ams-button
+                variant="primary"
+                data-testid="wizard-payout-request"
+                [disabled]="busy() || !payoutAccount()"
+                (click)="requestPayout()"
+                >طلب الصرف الآن</ams-button
+              >
             }
             <a class="btn-link" [routerLink]="['/finance/loans', id]" data-testid="wizard-open-loan">فتح صفحة القرض</a>
             <ams-button variant="ghost" (click)="closed.emit()">إغلاق</ams-button>
@@ -126,8 +213,14 @@
       @if (step() > 0) {
         <ams-button variant="ghost" (click)="back()">السابق</ams-button>
       }
-      @if (step() < 2) {
-        <ams-button variant="primary" data-testid="wizard-next" [disabled]="step() === 0 ? !step1Valid() : !step2Valid()" (click)="next()">التالي</ams-button>
+      @if (step() < lastStep()) {
+        <ams-button
+          variant="primary"
+          data-testid="wizard-next"
+          [disabled]="step() === 0 ? !step1Valid() : step() === 1 ? !step2Valid() : !openingValid()"
+          (click)="next()"
+          >التالي</ams-button
+        >
       } @else {
         <ams-button variant="primary" data-testid="wizard-save" [disabled]="busy()" (click)="save()">حفظ</ams-button>
       }

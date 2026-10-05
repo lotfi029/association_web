@@ -8,7 +8,13 @@ import { money } from '@core/format/format';
 import { BorrowersApiService } from '@data/finance/borrowers-api.service';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
-import type { LoanAccountLookupItem, LoanProductLookupItem, LoanSettings, BorrowerDetail } from '@data/finance/models/loan-setup.model';
+import type {
+  LoanAccountLookupItem,
+  LoanProductLookupItem,
+  LoanSettings,
+  BorrowerDetail,
+} from '@data/finance/models/loan-setup.model';
+import type { RegisterLoanCommand } from '@data/finance/models/loan.model';
 import { isNationalId, nationalIdMessage } from '@util/national-id';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -21,6 +27,39 @@ import { loanErrorMessage, takenBorrowerId } from '../shared/loan-errors';
 import { loanStatusPill, percent } from '../shared/loan-view';
 
 const STEP_LABELS = ['المستفيد', 'التمويل', 'مراجعة وحفظ'] as const;
+/** I-1 opening mode: the extra step between the funding and the review. */
+const OPENING_STEP_LABELS = [
+  'المستفيد',
+  'التمويل',
+  'ما تم تحصيله حتى الآن',
+  'مراجعة وحفظ',
+] as const;
+
+/** One row of the opening review's schedule preview (amounts only — the due dates are the server's, after saving). */
+export interface OpeningScheduleRow {
+  readonly seqNo: number;
+  readonly amount: number;
+  readonly paid: number;
+}
+
+/**
+ * The opening preview: `months` installments of `installment` (the last one `lastInstallment`), and what was collected
+ * before the system laid on them in order — the sheet's rule (installments are counted by amount, «Q by amount»).
+ */
+export function openingSchedule(
+  months: number,
+  installment: number,
+  lastInstallment: number,
+  collected: number,
+): readonly OpeningScheduleRow[] {
+  let left = Math.max(0, collected);
+  return Array.from({ length: months }, (_, i) => {
+    const amount = i === months - 1 ? lastInstallment : installment;
+    const paid = Math.min(amount, left);
+    left = Math.round((left - paid) * 100) / 100;
+    return { seqNo: i + 1, amount, paid };
+  });
+}
 
 /** `yyyy-MM-dd` + n days (string arithmetic through UTC — no local time zone involved). */
 function addDays(date: string, days: number): string {
@@ -39,7 +78,11 @@ function addDays(date: string, days: number): string {
  *    («فارغ = التسجيل + N يوم», N from `GET /loans/settings`), the guarantor (optional, collapsed).
  * 3. «مراجعة وحفظ»: the plain sentence, «حفظ» → `POST /loans`; then «طلب الصرف الآن» (an account from
  *    `/loans/lookups/accounts` + date) → `POST /loans/{id}/payout` — skipped for a concurrent loan, which reads
- *    «بانتظار موافقة المدير». I-1 (opening loans) is absent on the API target, so there is no opening mode.
+ *    «بانتظار موافقة المدير».
+ * R2W-FU4 (I-1, `mode = 'opening'`, «قرض قائم», `Finance.Loans.Setup`): the same steps 1–2, then «ما تم تحصيله حتى الآن»
+ * (`collectedToDate` 0 … < net due, live; `asOfDate` ≤ today and ≥ the execution date), then a review that previews the
+ * installments with the first ones filled by that amount (`openingSchedule`) → `POST /loans/opening`. No payout step:
+ * the money left before the system. A concurrent opening loan still waits for a manager («تنتظر اعتمادك»).
  * Codes: `Loan.NationalIdTaken` → «found» with `extensions.borrowerId`; `Loan.VillageNotInCenter` → step 1;
  * `Loan.ProductInactive` → step 2; `Loan.FundMissing`, `Loan.AccountNotInLoanFund`, `Finance.InsufficientBalance` → the
  * way-out text.
@@ -63,12 +106,19 @@ export class LoanWizard {
   protected readonly loanStatusPill = loanStatusPill;
 
   readonly open = input(false);
+  /** `opening` = «قرض قائم» (I-1). */
+  readonly mode = input<'new' | 'opening'>('new');
+  protected readonly opening = computed(() => this.mode() === 'opening');
+  protected readonly lastStep = computed(() => (this.opening() ? 3 : 2));
   readonly closed = output<void>();
   readonly saved = output<string>();
 
   protected readonly step = signal(0);
   protected readonly steps = computed<readonly StepperStep[]>(() =>
-    STEP_LABELS.map((label, i) => ({ label, state: i < this.step() ? 'done' : i === this.step() ? 'current' : 'todo' })),
+    (this.opening() ? OPENING_STEP_LABELS : STEP_LABELS).map((label, i) => ({
+      label,
+      state: i < this.step() ? 'done' : i === this.step() ? 'current' : 'todo',
+    })),
   );
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -143,6 +193,41 @@ export class LoanWizard {
   protected readonly executionDate = computed(() => this.executionOverride() || (this.registrationDate() ? addDays(this.registrationDate(), this.daysToExecution()) : ''));
   protected readonly step2Valid = computed(() => !!this.product() && !!this.projectId() && !!this.registrationDate() && (!this.showGuarantor() || !!this.guarantorName().trim()));
 
+  // ─── opening step: what was collected before the system (I-1) ─────────────────────────────
+  protected readonly collectedText = signal('');
+  protected readonly asOfDate = signal(todayCairo());
+  protected readonly collected = computed(() => Number(this.collectedText().replace(/,/g, '')));
+  protected readonly collectedMessage = computed(() => {
+    const p = this.product();
+    const n = this.collected();
+    if (this.collectedText().trim() === '' || !Number.isFinite(n))
+      return 'أدخل المبلغ (صفر إن لم يُحصّل شيء).';
+    if (n < 0) return 'المبلغ لا يكون سالبًا.';
+    if (p && n >= p.netDue)
+      return `يجب أن يكون أقل من صافي المستحق (${money(p.netDue)}) — القرض المسدد بالكامل لا يُدخل.`;
+    return '';
+  });
+  protected readonly asOfMessage = computed(() => {
+    const d = this.asOfDate();
+    if (!d) return 'أدخل التاريخ.';
+    if (d > todayCairo()) return 'التاريخ لا يكون في المستقبل.';
+    if (this.executionDate() && d < this.executionDate())
+      return `لا يسبق تاريخ التنفيذ (${formatDateOnly(this.executionDate())}).`;
+    return '';
+  });
+  protected readonly openingValid = computed(
+    () => this.collectedMessage() === '' && this.asOfMessage() === '',
+  );
+  protected readonly preview = computed(() => {
+    const p = this.product();
+    return p && this.openingValid()
+      ? openingSchedule(p.months, p.installment, p.lastInstallment, this.collected())
+      : [];
+  });
+  protected readonly previewPaidCount = computed(
+    () => this.preview().filter((r) => r.paid >= r.amount).length,
+  );
+
   // ─── step 3: review, save, payout ──────────────────────────────────────────────────────────
   protected readonly savedId = signal<string | null>(null);
   protected readonly savedStatus = signal<string | null>(null);
@@ -180,11 +265,17 @@ export class LoanWizard {
     this.payoutAccount.set(null);
     this.payoutDate.set(todayCairo());
     this.payoutNumber.set(null);
+    this.collectedText.set('');
+    this.asOfDate.set(todayCairo());
   }
 
   protected next(): void {
     this.error.set(null);
-    if ((this.step() === 0 && this.step1Valid()) || (this.step() === 1 && this.step2Valid())) this.step.update((s) => s + 1);
+    const ok =
+      (this.step() === 0 && this.step1Valid()) ||
+      (this.step() === 1 && this.step2Valid()) ||
+      (this.opening() && this.step() === 2 && this.openingValid());
+    if (ok) this.step.update((s) => Math.min(this.lastStep(), s + 1));
   }
 
   protected back(): void {
@@ -194,24 +285,52 @@ export class LoanWizard {
 
   protected async save(): Promise<void> {
     const product = this.product();
-    if (!product || !this.step1Valid() || !this.step2Valid() || this.savedId()) return;
+    if (
+      !product ||
+      !this.step1Valid() ||
+      !this.step2Valid() ||
+      this.savedId() ||
+      (this.opening() && !this.openingValid())
+    )
+      return;
     this.busy.set(true);
     this.error.set(null);
     const f = this.found();
     try {
+      const command: RegisterLoanCommand = {
+        borrowerId: f ? f.borrower.id : null,
+        newBorrower: f
+          ? null
+          : {
+              fullName: this.newName().trim(),
+              nationalId: this.nid().trim(),
+              phone: this.newPhone().trim() || null,
+              centerId: this.newCenter()!,
+              villageId: this.newVillage()!,
+              beneficiaryId: null,
+              notes: this.newNotes().trim() || null,
+            },
+        productId: product.id,
+        projectId: this.projectId()!,
+        registrationDate: this.registrationDate(),
+        executionDateOverride: this.executionOverride() || null,
+        guarantor: this.showGuarantor()
+          ? {
+              name: this.guarantorName().trim(),
+              nationalId: this.guarantorNid().trim() || null,
+              phone: this.guarantorPhone().trim() || null,
+            }
+          : null,
+        notes: this.notes().trim() || null,
+      };
       const { id } = await firstValueFrom(
-        this.loans.register({
-          borrowerId: f ? f.borrower.id : null,
-          newBorrower: f
-            ? null
-            : { fullName: this.newName().trim(), nationalId: this.nid().trim(), phone: this.newPhone().trim() || null, centerId: this.newCenter()!, villageId: this.newVillage()!, beneficiaryId: null, notes: this.newNotes().trim() || null },
-          productId: product.id,
-          projectId: this.projectId()!,
-          registrationDate: this.registrationDate(),
-          executionDateOverride: this.executionOverride() || null,
-          guarantor: this.showGuarantor() ? { name: this.guarantorName().trim(), nationalId: this.guarantorNid().trim() || null, phone: this.guarantorPhone().trim() || null } : null,
-          notes: this.notes().trim() || null,
-        }),
+        this.opening()
+          ? this.loans.registerOpening({
+              ...command,
+              collectedToDate: this.collected(),
+              asOfDate: this.asOfDate(),
+            })
+          : this.loans.register(command),
       );
       const detail = await firstValueFrom(this.loans.get(id));
       this.savedId.set(id);
@@ -237,6 +356,12 @@ export class LoanWizard {
     }
     if (code === 'Loan.VillageNotInCenter' || code === 'Loan.BorrowerInactive') this.step.set(0);
     if (code === 'Loan.ProductInactive' || code === 'Loan.ProjectInactive') this.step.set(1);
+    if (
+      code === 'Loan.OpeningAmountInvalid' ||
+      code === 'Loan.OpeningDateInvalid' ||
+      code === 'Finance.FutureDate'
+    )
+      this.step.set(2);
     this.error.set(loanErrorMessage(error, this.errorDisplay));
   }
 

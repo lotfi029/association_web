@@ -36,11 +36,47 @@
       @if (loaded(); as d) {
         <p class="muted">{{ d.loan.centerNameAr }} — {{ d.loan.villageNameAr }} · <span dir="ltr">{{ d.loan.number }}</span> · المتبقي {{ money(d.loan.figures.remaining) }}</p>
         <div class="formgrid">
-          <ams-field label="قيمة القسط المدفوع" kind="number" hint="اكتب المبلغ المستلم كما هو — لو أكثر أو أقل من القسط يوزَّع على الأقدم أولًا" [minValue]="0" [(value)]="amount" />
-          <ams-field label="تاريخ التحصيل" kind="date" hint="يوم استلام المبلغ فعلًا. لا تاريخ مستقبلي ولا داخل شهر مقفل" [(value)]="date" />
-          <ams-field label="أين وُضع المبلغ؟" kind="select" hint="الخزينة أو البنك الذي دخله المبلغ (حسابات صندوق القرض)" [options]="accountOptions()" [value]="accountId() ?? ''" (valueChange)="accountId.set($any($event))" />
-          <ams-field label="طريقة الدفع" kind="select" [optional]="true" [options]="methodOptions" [value]="method() ?? ''" (valueChange)="method.set($any($event))" />
-          <ams-field label="ملاحظات" hint="اختياري — مثل «دفع عن شهرين»" [optional]="true" [(value)]="notes" />
+          <ams-field
+            label="قيمة القسط المدفوع"
+            kind="number"
+            hint="اكتب المبلغ المستلم كما هو — لو أكثر أو أقل من القسط يوزَّع على الأقدم أولًا"
+            [minValue]="0"
+            [(value)]="amount"
+          />
+          <div>
+            <ams-field
+              label="تاريخ التحصيل"
+              kind="date"
+              hint="يوم استلام المبلغ فعلًا. لا تاريخ مستقبلي ولا داخل شهر مقفل"
+              [value]="date()"
+              (valueChange)="onDate($any($event))"
+            />
+            @if (dateMessage(); as m) {
+              <p class="inline-error" data-testid="collect-date-message">{{ m }}</p>
+            }
+          </div>
+          <ams-field
+            label="أين وُضع المبلغ؟"
+            kind="select"
+            hint="الخزينة أو البنك الذي دخله المبلغ (حسابات صندوق القرض)"
+            [options]="accountOptions()"
+            [value]="accountId() ?? ''"
+            (valueChange)="accountId.set($any($event))"
+          />
+          <ams-field
+            label="طريقة الدفع"
+            kind="select"
+            [optional]="true"
+            [options]="methodOptions"
+            [value]="method() ?? ''"
+            (valueChange)="method.set($any($event))"
+          />
+          <ams-field
+            label="ملاحظات"
+            hint="اختياري — مثل «دفع عن شهرين»"
+            [optional]="true"
+            [(value)]="notes"
+          />
         </div>
 
         @if (shownPreview(); as p) {

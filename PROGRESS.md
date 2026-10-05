@@ -5888,3 +5888,76 @@ no `paidBefore`, as the baseline says).
 - axe 0 serious; 390 / 768 / 1440 on the months, the sheet, the accounts step and the position report.
 
 **Gates**: lint 0, tests 191/191, prod build 0 (googleapis 0), hex 0, secret 0.
+
+## R2W9 — Close-out: the 10-role sweep, every proof re-run, docs, the draft PR (2026-10-05)
+
+**API target**: `association_api` `finance-r2` @ `e761607` (R2-FIX-1 is on no remote branch — `docs/FINANCE-R2-WEB-BASELINE.md`).
+Every A-x / I-x read absent → the fallback column (`r2-baseline.ts`, all flags false; A-6 = 403 for the Accountant).
+
+**Done**
+- d9 sweeps every nav page × tab × **10 roles** (LoansOfficer added in R2W0); w12's forbidden URLs are a list per role,
+  incl. the rev. 2 pages and the LoansOfficer (`/employees`, `/finance/transactions`, `/finance/assets`, `/finance/payroll`).
+- README «Modules and navigation» (28 nav items, 74 tabs, catalog 200, the detail pages, the rev. 2 paragraph); CLAUDE.md
+  «Finance rev. 2»; `docs/WEB-CHAIN-CONTRACTS.md` re-generated: 491 routes, 486 used, **0 to build**, 5 not for the web
+  (+ `GET /loans/{id}/statement` — the loan page reads `GET /loans/{id}`), and a «Temporary fallback reads» section (N8).
+- Proof fixes found by the re-run (proof scripts only): d2 reads a registry entry's own `permission`; w11 expects no
+  badge when the API count is 0; w12 / d9 allow the stored word «position» (the API fin14 fixture's entry descriptions);
+  r2w8 picks the payroll account by option value.
+
+**Re-run of every proof** (one sequence; the second / third pass after the proof fixes above):
+
+| Proof | Result | Proof | Result | Proof | Result |
+|---|---|---|---|---|---|
+| d0 | 60 / 0 | w0 | 290 / 0 | r2w0 | 62 / 0 |
+| d1 | 598 / 0 (3rd pass) | w1 | 39 / **3** (data) | r2w1 | 45 / 0 |
+| d2 | 301 / 0 (2nd pass) | w2 | 28 / 0 | r2w2 | 44 / 0 |
+| d3 | 69 / 0 | w3 | 42 / 0 | r2w3 | 30 / 0 |
+| d4 | 50 / 0 | w4 | 86 / 0 | r2w4 | 20 / 0 |
+| d5 | 37 / 0 | w5 | 59 / 0 | r2w5 | 48 / 0 |
+| d6 | 39 / 0 | w6 | 53 / 0 | r2w6 | 46 / 0 |
+| d7 | 38 / 0 | w7 | 22 / 0 | r2w7 | 51 / 0 |
+| d8 | 40 / **2** (data) | w8 | 50 / 0 | r2w8 | 48 / 0 (2nd pass) |
+| d9 | **1458 / 0** (10 roles) | w9 | 71 / 0 | fu1 | 23 / 0 |
+| rv | 46 / 0 (2nd pass) | w10 | 72 / 0 | brand | 27 / 0 |
+|  |  | w11 | 92 / 0 (2nd pass) |  |  |
+|  |  | w12 | 726 / 0 (2nd pass) |  |  |
+
+d9 per role (axe serious, sweep failures ×3 widths, Latin, 403, GUIDs all **0**): Admin 28 pages / 77 page×tab, HR 4/6,
+InventoryManager 13/28, Storekeeper 10/23, KitchenManager 10/22, Cook 10/22, Accountant 10/19, KitchenAccountant 10/21,
+FinanceManager 10/21, LoansOfficer 2/4.
+
+**Known gaps**
+- **w1 (3) and d8 (2) fail on this cloud dev database's inventory data, not on a rev. 2 screen**: the Storekeeper's kept
+  warehouses hold no stock (w1's stock sweep finds no table) and the inventory documents list has 8 rows (d8 wants more
+  than 200 for its paging check, then times out on the next page). Same proofs, same screens as on master; untouched here.
+- rv needs `AMS_ADMIN_USER` / `AMS_ADMIN_PASSWORD` in the environment (CLOUD: kproof.admin + `$AMS_TEST_PASSWORD`) and has
+  no login-rate-limit retry — run it a minute after another proof.
+- KPROOF leftovers (BR-007, never deleted): the 2097-01 payroll Draft (PRL from R2W8's first crashed run), the 2098-01
+  Draft PRL_000007 (the r2w8 re-run that crashed), the reversed 2098-01 / 2099-01 sheets, the R2W6/7 entries and assets.
+- The asset page shows «+ أصل» twice (the hub action and the tab's own button), like «قرض جديد» on the loans list.
+
+**Deferred — R2W-FU (the next session's scope; each needs the API read first)**
+- A-2: «تنتظر اعتمادك» from `GET /loans/pending` (+ `/count` for `lnAppr`) — the four sections incl. payouts and
+  collections with their loan context; drop the two fallback reads.
+- A-3: the «التحصيلات» tab (`GET /loans/collections`, filters, links to the transaction and the loan).
+- A-1: real «قرض / تسوية / رواتب» badges and the link back from the transaction rows (drop the category-kind fallback).
+- A-4: the asset wizard's purchase-candidate picker (`GET /assets/purchase-candidates`).
+- A-5: payroll step 2's balance less pending outflows (`GET /payroll/{id}/accounts`); drop the N6 hint.
+- A-6: «نقل عهدة» for the Accountant (an employee lookup it may call).
+- I-1: «قرض قائم» — the wizard's opening mode (`POST /loans/opening`) and the page action.
+- I-5: the coverage line's «كاملًا» wording from `PaidBefore`.
+- The asset depreciation run history (C14: only «آخر شهر محسوب» today).
+
+**Follow-ups for the API (C7 — web-only labels, add their twins to `FinanceEnumLabels.cs`)**
+- `loanInstallmentState`: مدفوع / جزئي / متأخر / مستحق هذا الشهر / قادم.
+- `loanPaymentCheck`: «✔ سليم» / «⚠ المبلغ يختلف عن القسط».
+- `borrowerStatus.NoFunding`: «بدون تمويل».
+- `payrollDocumentKind`: مصروف الصافي / مستحقات علينا.
+- The asset history's column names (`COLUMN_LABELS`, asset-drawer) — an API label or an Arabic audit read would remove
+  the web's fixed list.
+
+**Counts (§6, fallback column)**: catalog 200 (FinanceManager 39, Accountant 25, LoansOfficer 3); new nav items 3
+(floan, fasset, fpay); new tabs 11 (floan 4, ftx +2, fasset 3, fpay 1, settings +1) — no «التحصيلات» (A-3); detail routes
+2; roles swept 10; page actions: «قرض قائم» absent (I-1).
+
+**Gates**: lint 0, tests 191/191, prod build 0 (googleapis 0), hex 0, secret 0.

@@ -92,12 +92,19 @@ export class TransactionsPage {
   constructor() {
     this.categoryKinds.ensureLoaded();
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
+    // R2W6: `&settles=<entryId>` (from «المستحقات المفتوحة») opens it in settles mode — an expense pays a WeOwe entry,
+    // an income collects an OwedToUs one.
     const kind = inject(ActivatedRoute).snapshot.queryParamMap.get('kind');
+    const settles = inject(ActivatedRoute).snapshot.queryParamMap.get('settles');
     openOnNewParam(
       () => this.canCreate(),
       () => true,
-      () => this.openNew(kind === 'Expense' || kind === 'Transfer' ? kind : 'Income'),
-      ['kind'],
+      () => {
+        const type = kind === 'Expense' || kind === 'Transfer' ? kind : 'Income';
+        this.settlesEntryId.set(settles && type !== 'Transfer' ? settles : null);
+        this.openNew(type, true);
+      },
+      ['kind', 'settles'],
     );
     this.fundScope.ensureLoaded();
     const q = inject(ActivatedRoute).snapshot.queryParamMap;
@@ -229,15 +236,22 @@ export class TransactionsPage {
 
   // ─── new document ────────────────────────────────────────────────────────────────────────
   protected readonly newType = signal<EditableTransactionType | null>(null);
+  protected readonly settlesEntryId = signal<string | null>(null);
 
-  protected openNew(type: EditableTransactionType): void {
+  protected closeNew(): void {
+    this.newType.set(null);
+    this.settlesEntryId.set(null);
+  }
+
+  protected openNew(type: EditableTransactionType, settles = false): void {
     if (!this.canCreate()) return;
+    if (!settles) this.settlesEntryId.set(null);
     this.drawer.close();
     this.newType.set(type);
   }
 
   protected onCreated(id: string): void {
-    this.newType.set(null);
+    this.closeNew();
     this.onChanged();
     this.drawer.open(id);
   }

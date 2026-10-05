@@ -55,6 +55,9 @@ export const TRANSACTION_WAY_OUT: Readonly<Record<string, string>> = {
   'Finance.AmountRequired': 'أدخل مبلغ المسودة (أكبر من صفر) ثم احفظها قبل الإرسال للاعتماد.',
   'Finance.CategoryRequired': 'اختر البند في المسودة ثم احفظها قبل الإرسال للاعتماد.',
   'Finance.KitchenOnlyOnKitchenFund': 'المطبخ والموسم لحركات صندوق المطبخ فقط — أزل المطبخ والموسم أو اختر حسابًا من صندوق المطبخ.',
+  // R2W6: a settling income / expense (`settlesEntryId`).
+  'Entry.OverSettled': 'المبلغ أكبر من المتبقي على المستحق (بعد السدادات التي تنتظر الاعتماد) — أدخل مبلغًا أقل.',
+  'Entry.SettlementInvalid': 'لا يمكن ربط هذا المستند بالمستحق — يجب أن يكون المستحق معتمدًا، والحساب من صندوقه.',
   'Finance.SeasonNotOfKitchen': 'الموسم المختار لا يتبع هذا المطبخ — اختر موسمًا من مواسم المطبخ نفسه أو أزل الموسم.',
 };
 

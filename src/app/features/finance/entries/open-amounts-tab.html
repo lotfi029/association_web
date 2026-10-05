@@ -1,0 +1,87 @@
+<div class="pagehead">
+  <div>
+    <h1>المستحقات المفتوحة</h1>
+    <p>
+      «سداد الآن» يفتح «مصروف» مربوطًا بالمستحق، فلا يُحسب المصروف مرتين. استقطاعات الرواتب تظهر هنا
+      تلقائيًا بعد ترحيل الرواتب.
+    </p>
+  </div>
+</div>
+
+@if (error(); as msg) {
+  <ams-empty [message]="msg" />
+} @else {
+  <div class="open-cards">
+    <ams-card [flush]="true" heading="مستحقات علينا (لم ندفعها بعد)">
+      @if (weOweRows().length === 0) {
+        <ams-empty message="لا مستحقات علينا مفتوحة." />
+      } @else {
+        <ul class="open-list" data-testid="open-weowe">
+          @for (r of weOweRows(); track r.entryId) {
+            <li [attr.data-entry]="r.number">
+              <div class="open-list__main">
+                <strong dir="ltr">{{ r.number }}</strong> · {{ r.partyName }}
+                <div class="hint">
+                  {{ r.description }} · {{ formatDateOnly(r.date) }} · {{ r.fundNameAr }}
+                </div>
+              </div>
+              <span class="num" data-testid="open-amount">{{ money(r.openAmount) }}</span>
+              @if (canSettle()) {
+                <a
+                  class="btn-link"
+                  routerLink="/finance/transactions"
+                  [queryParams]="settleLink(r, 'Expense')"
+                  data-testid="open-pay"
+                  >سداد الآن</a
+                >
+              }
+            </li>
+          }
+        </ul>
+        <div class="open-list__total">
+          <span>الإجمالي</span><span class="num">{{ money(weOweTotal()) }}</span>
+        </div>
+      }
+    </ams-card>
+    <ams-card [flush]="true" heading="مستحقات لنا (لم نستلمها بعد)">
+      @if (owedRows().length === 0) {
+        <ams-empty message="لا مستحقات لنا مفتوحة." />
+      } @else {
+        <ul class="open-list" data-testid="open-owed">
+          @for (r of owedRows(); track r.entryId) {
+            <li [attr.data-entry]="r.number">
+              <div class="open-list__main">
+                <strong dir="ltr">{{ r.number }}</strong> · {{ r.partyName }}
+                <div class="hint">
+                  {{ r.description }} · {{ formatDateOnly(r.date) }} · {{ r.fundNameAr }}
+                </div>
+              </div>
+              <span class="num" data-testid="open-amount">{{ money(r.openAmount) }}</span>
+              @if (canSettle()) {
+                <a
+                  class="btn-link"
+                  routerLink="/finance/transactions"
+                  [queryParams]="settleLink(r, 'Income')"
+                  data-testid="open-collect"
+                  >تحصيل الآن</a
+                >
+              }
+              @if (canFree() && !r.loanId) {
+                <a
+                  class="btn-link"
+                  routerLink="/finance/transactions"
+                  [queryParams]="forgiveLink(r)"
+                  data-testid="open-forgive"
+                  >إعفاء</a
+                >
+              }
+            </li>
+          }
+        </ul>
+        <div class="open-list__total">
+          <span>الإجمالي</span><span class="num">{{ money(owedTotal()) }}</span>
+        </div>
+      }
+    </ams-card>
+  </div>
+}

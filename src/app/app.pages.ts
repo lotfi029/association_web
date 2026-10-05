@@ -100,8 +100,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   ftx: {
     register: () => import('@features/finance/transactions/transactions-page').then((m) => m.TransactionsPage),
     approvals: () => import('@features/finance/approvals/approvals-page').then((m) => m.ApprovalsPage),
-    entries: () => r2Placeholder(),
-    open: () => r2Placeholder(),
+    entries: () => import('@features/finance/entries/entries-tab').then((m) => m.EntriesTab),
+    open: () => import('@features/finance/entries/open-amounts-tab').then((m) => m.OpenAmountsTab),
   },
   // Finance rev. 2 (R2W0 placeholders; each step swaps in its screen)
   floan: {

@@ -5738,3 +5738,56 @@ no `paidBefore`, as the baseline says).
 - N4 on the R2W3 loan: the LoansOfficer has no «طلب إعفاء»; FinanceManager requests; its own request reads «أنشأته
   أنت»; Admin approves → «معفى»; the E5 entry reversed (FinanceManager makes, Admin approves) → Active again;
 - Home: the late-borrowers row; N7: HR (no Loans.View) makes no `/loans/dashboard` call.
+
+## R2W6 — Simple entries (G6-A), open amounts, the settlement drawers (2026-10-05)
+
+**Built**
+- `entries/entries-tab.ts` — tab `ftx.entries` «التسويات البسيطة» (C17): `GET /entries?template&status&fundId&from&to`
+  with `ServerPaging` (0-based, `X-Total-Count`), the header fund as `fundId` (C2), the effect sentence column, CSV
+  (Reports.Export); «كيف أستخدمها؟» (the prototype's 5 steps, collapsible); the strip «تنتظر الاعتماد» (Entries.Approve →
+  approve / reject {reason}); `?new=1` opens the form, `?new=1&forgive=<id>` opens E5 (Entries.Free), `?open=` the drawer.
+- `entries/entry-form-drawer.ts` (G6-A) — the yellow question «هل دخلت أو خرجت فلوس من خزينة أو بنك؟»: «نعم» → the
+  three «تسجيل حركة» links (إيراد / مصروف / تحويل, `?new=1&kind=`); «لا» → the template cards (E1–E4 with
+  Entries.Create, E6 with Entries.Free; E5 only from an owed-to-us amount). Fields by template with an ⓘ line under
+  each (prototype wording); the party through the supplier lookup or free text; E3 picks the approved document
+  (`GET /transactions?status=Approved&search`, Transactions.View) and offers that direction's categories; E4 offers only
+  «مستحقات علينا» / «مستحقات لنا» (C18); E6 hides Assets / Loans (C18). The sentence is `POST /entries/preview`, debounced
+  400 ms, shown as-is — a refusal shows its way out there already. «حفظ كمسودة» = create / `PUT`; «إرسال للاعتماد» = save +
+  the attachment (`PUT /{id}/attachment`) + submit; E4/E5/E6 ask for the file before submit.
+- `entries/entry-drawer.ts` — one entry: the sentence, places, party, fund, open amount, attachment download, links to the
+  loan / payroll; Draft «تعديل» / «إرسال» / «إلغاء»; Pending «اعتماد» / «رفض» / «إلغاء»; Approved «عكس» {reason};
+  an open owed-to-us amount «إعفاء» (Free → E5).
+- `entries/open-amounts-tab.ts` — tab `ftx.open`: two cards from `GET /entries/open?side=weOwe|owedToUs&fundId` with
+  totals; «سداد الآن» → `/finance/transactions?tab=register&new=1&kind=Expense&settles=<id>`, «تحصيل الآن» →
+  `kind=Income`; «إعفاء» (Free, not on a loan's amount).
+- Settles mode in `TransactionCreateDrawer` / `TransactionForm` / `TransactionsPage`: `?settles=` (an `openOnNewParam`
+  extra key) → the drawer fetches `GET /entries/{id}`, prefills the amount (`openAmount`), lists accounts of the entry's
+  fund, hides the category and the payee fields, shows «يسدد: <number> (المتبقي X)» + the party, and sends
+  `settlesEntryId` (`CreateIncome/ExpenseCommand.settlesEntryId`, optional). `categoryId` is a non-nullable `Guid` on
+  the API, so the empty Guid is sent and ignored there.
+- `entries/entry-errors.ts` — the way-out texts (OpeningClosed, HasSettlements, OverSettled, SettlementInvalid,
+  InvalidPlaces, SelfApproval, AttachmentRequired, CategoryMismatch, RetypeExceedsOriginal, NotPermitted,
+  PeriodReconciled, SystemCategory, CategoryReserved); `TRANSACTION_WAY_OUT` gains the two settlement codes.
+- `ftx` action «تسوية جديدة» (Entries.Create, tab entries).
+
+**Decisions taken**
+- The type lists hide categories of a system-only kind (LoanPayout, LoanRepayment, Settlement — `Finance.SystemCategory`)
+  when the caller can read the kinds (`CategoryKindStore`, Categories.View); reserved codes (SPONSOR, RECON-*) stay
+  listed and the API's refusal shows its way out.
+- The entity picker shows its hint only in its dropdown, so the form puts the party / document pickers' ⓘ line beside
+  them (`.picker-wrap`) — no change to the shared picker.
+- With «كل الصناديق» in the header the form asks for the fund (the category lists follow it); with a header fund the
+  fund is fixed. E3 / E5 take the fund of the document they start from.
+
+**Proof** `e2e/cloud/r2w6.mjs`: **46 steps, 0 failures** (Accountant, FinanceManager):
+- the question; «نعم» → «لا تستخدم تسوية» + 3 links, «مصروف» opens the expense drawer; the Accountant gets E1–E4, no E6;
+- E1 3,250 (KPROOF party, «مصروفات عامة», صندوق الخير العام): 9 fields, each with its ⓘ; the sentence = `POST /entries/
+  preview` for the same body; sent → Pending; FinanceManager approves in the strip → Approved, open 3,250;
+- «المستحقات المفتوحة» 3,250 → «سداد الآن» → settles mode (banner, no category or payee field, amount 3,250) → 2,000 →
+  Draft `سداد مستحقات` → approved → open 1,250; «سداد الآن» 1,500 → the OverSettled message;
+- E4 → «أرصدة البداية مقفلة — اطلب من المدير المالي …» in the preview and on «حفظ كمسودة» (setting `(none)`);
+- reversing the E1 with a settlement → «سُدد جزء منها — اعكس السداد أولًا»;
+- axe 0 serious on the form, the tab + strip, open amounts and the drawer; 390 / 768 / 1440 no horizontal scroll;
+  screenshot `out/r2w-entries-1440.png`.
+
+**Gates**: lint 0, tests 184/184, prod build 0 (googleapis 0), hex 0, secret 0.

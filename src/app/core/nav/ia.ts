@@ -401,6 +401,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
           { id: 'income', label: 'إيراد', detail: 'تبرع أو إيراد يدخل حسابًا', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Income' } },
           { id: 'expense', label: 'مصروف', detail: 'صرف من حساب', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Expense' } },
           { id: 'transfer', label: 'تحويل', detail: 'بين حسابين أو صندوقين', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Transfer' } },
+          // R2W6 (G6-A): an entry moves no money — its form opens with the question «هل دخلت أو خرجت فلوس…؟».
+          { id: 'entry', label: 'تسوية جديدة', detail: 'بلا حركة فلوس (فاتورة لم تُدفع، مستحق لنا…)', tab: 'entries', permission: 'Finance.Entries.Create' },
         ],
         tabs: [
           tab('register', 'الحركات المالية', ['Finance.Transactions.View'], 'fund', { badgeKeys: ['fRev'] }),

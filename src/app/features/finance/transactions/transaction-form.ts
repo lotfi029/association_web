@@ -104,6 +104,8 @@ export class TransactionForm {
   /** The Draft's current accounts' names (an account outside the active lookup still shows). */
   readonly accountLabels = input<Readonly<Record<string, string>>>({});
   readonly value = model.required<TransactionFormValue>();
+  /** R2W6: the document settles an entry — the API forces the category and the party, so neither is asked. */
+  readonly settling = input(false);
 
   protected readonly today = todayCairo();
   protected readonly money = money;

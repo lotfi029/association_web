@@ -88,3 +88,14 @@
 .attach-drop ::ng-deep .ams-file-drop__hint {
   display: none;
 }
+
+// R2W6: the settles-mode banner («يسدد: …»).
+.settles-banner {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3);
+  margin-block-end: var(--s3);
+  border-radius: var(--r-input);
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-bd);
+}

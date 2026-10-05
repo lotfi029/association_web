@@ -21,6 +21,7 @@
       [value]="value().accountId"
       (picked)="pickAccount($event)"
     />
+    @if (!settling()) {
     <ams-field
       label="البند"
       kind="select"
@@ -28,6 +29,7 @@
       [value]="value().categoryId ?? ''"
       (valueChange)="set('categoryId', $any($event))"
     />
+    }
   }
   <ams-field
     label="المبلغ"
@@ -46,7 +48,7 @@
     [value]="value().paymentMethod ?? ''"
     (valueChange)="set('paymentMethod', $any($event))"
   />
-  @if (type() === 'Income') {
+  @if (type() === 'Income' && !settling()) {
     <ams-supplier-lookup-picker
       label="المصدر (متبرع، اختياري)"
       type="Donor"
@@ -57,7 +59,7 @@
     />
     <ams-field label="أو مصدر غير مسجل" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
   }
-  @if (type() === 'Expense') {
+  @if (type() === 'Expense' && !settling()) {
     <ams-supplier-lookup-picker
       label="المستفيد من الصرف (مورد، اختياري)"
       [search]="searchSuppliers"

@@ -12,9 +12,12 @@
   </div>
 </ams-card>
 
-@if (noAccess(); as msg) {
-  <p class="note" data-testid="no-loan-access">{{ msg }}</p>
-} @else if (dashboard.isLoading() && !dashboard.hasValue()) {
+@if (readiness.state() === 'error') {
+  <p class="note" role="status" data-testid="loan-readiness-error">{{ readinessError }}</p>
+}
+@if (blocked(); as b) {
+  <p class="note" [attr.data-testid]="b.testId">{{ b.text }}</p>
+} @else if (readiness.state() === 'loading' || (dashboard.isLoading() && !dashboard.hasValue())) {
   <div class="loading">جارٍ التحميل…</div>
 } @else if (d(); as d) {
   <div class="kpis" data-testid="dash-overall">

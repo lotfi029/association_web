@@ -463,3 +463,21 @@ export interface LoanCollectionPage {
   readonly page: number;
   readonly pageSize: number;
 }
+
+/**
+ * LOAN-DELIVERY (API `docs/LOAN-READINESS-CONTRACT.md`): `GET /api/finance/loans/readiness` (`Finance.Loans.View`).
+ * `loanFundId` null = the loan fund is missing or inactive (then `inScope` is false too); `inScope` = AllFunds or a
+ * FundAccess row on the loan fund. The account figures cover the loan fund's active accounts — 0 / null / null when not
+ * in scope; an available amount is balance − pending outflow, and `largestAccountAvailable` is what one payout can draw.
+ * The three setup counts are not fund-scoped.
+ */
+export interface LoanReadiness {
+  readonly loanFundId: string | null;
+  readonly inScope: boolean;
+  readonly activeAccounts: number;
+  readonly availableBalance: number | null;
+  readonly largestAccountAvailable: number | null;
+  readonly activeProducts: number;
+  readonly centersWithActiveVillage: number;
+  readonly activeProjects: number;
+}

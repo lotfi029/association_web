@@ -7,6 +7,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanDetail } from '@data/finance/models/loan.model';
@@ -55,6 +56,7 @@ const TABS: readonly DrawerTab[] = [
 })
 export class LoanDrawer {
   private readonly api = inject(LoansApiService);
+  private readonly readiness = inject(LoanReadinessStore);
   private readonly store = inject(LoanSetupStore);
   private readonly toast = inject(ToastBus);
   private readonly errorDisplay = inject(ErrorDisplayService);
@@ -350,6 +352,8 @@ export class LoanDrawer {
   }
 
   protected reload(): void {
+    // C-4: after any action here (the payout included) the available balance may have moved.
+    this.readiness.refresh();
     this.detail.reload();
     this.borrower.reload();
     this.changed.emit();

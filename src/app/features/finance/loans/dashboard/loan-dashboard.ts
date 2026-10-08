@@ -7,10 +7,10 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanDashboard, LoanGroupRow, LoanRequiredRow } from '@data/finance/models/loan.model';
-import type { LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { telHref, waHref } from '@util/phone';
 import { ToastBus } from '@util/toast-bus';
@@ -23,7 +23,7 @@ import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { safeValue } from '../../shared/finance-errors';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { loanErrorMessage } from '../shared/loan-errors';
-import { NO_LOAN_FUND_ACCESS, displayStatusPill, percent } from '../shared/loan-view';
+import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayStatusPill, percent } from '../shared/loan-view';
 import { LoanFundSummaryView } from './loan-fund-summary';
 
 const PAGE = 20;
@@ -99,10 +99,12 @@ export class LoanDashboardPage {
     return { url: '/api/finance/loans/dashboard', params };
   });
   protected readonly d = computed(() => safeValue(this.dashboard) ?? null);
-  private readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => '/api/finance/loans/lookups/accounts');
-  protected readonly noAccess = computed(() => {
-    const a = safeValue(this.accounts);
-    return a !== undefined && a.length === 0 && this.d()?.overall.borrowers === 0 ? NO_LOAN_FUND_ACCESS : null;
+  /** W-1 / C-5: the readiness read decides; never an empty account lookup. Re-read on entry (C-4). */
+  protected readonly readiness = inject(LoanReadinessStore);
+  protected readonly readinessError = LOAN_READINESS_ERROR;
+  protected readonly blocked = computed(() => {
+    const s = this.readiness.state();
+    return s === 'fundInactive' ? { testId: 'loan-fund-inactive', text: LOAN_FUND_INACTIVE } : s === 'noAccess' ? { testId: 'no-loan-access', text: NO_LOAN_FUND_ACCESS } : null;
   });
 
   // ─── the worklist (client pages of 20) ─────────────────────────────────────────────────────
@@ -119,6 +121,7 @@ export class LoanDashboardPage {
   }
   protected onCollected(): void {
     this.collect.set(null);
+    this.readiness.refresh();
     this.dashboard.reload();
   }
 
@@ -155,5 +158,6 @@ export class LoanDashboardPage {
 
   constructor() {
     void this.store.ensureLoaded();
+    this.readiness.refresh();
   }
 }

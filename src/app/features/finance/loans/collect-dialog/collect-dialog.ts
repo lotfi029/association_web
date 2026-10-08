@@ -7,6 +7,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { BorrowersApiService } from '@data/finance/borrowers-api.service';
+import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanCollectionPreview, LoanCollectionResult, LoanDetail, LoanListItem } from '@data/finance/models/loan.model';
 import type { BorrowerItem, LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
@@ -57,6 +58,7 @@ const BLOCKING: Readonly<Record<string, string>> = {
 })
 export class CollectDialog {
   private readonly loans = inject(LoansApiService);
+  private readonly readiness = inject(LoanReadinessStore);
   private readonly borrowers = inject(BorrowersApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -249,6 +251,7 @@ export class CollectDialog {
       );
       this.rememberAccount(this.accountId()!);
       this.toast.show(`سُجّل ${result.number} — ينتظر الاعتماد${result.needsReview ? ' · سيظهر في «تحتاج مراجعة»' : ''}`, 'success');
+      this.readiness.refresh(); // C-4: re-read the «ابدأ هنا» figures after a collection
       this.saved.emit(result);
     } catch (error: unknown) {
       if (problemCode(error) === 'Loan.CollectionBeforeOpening')

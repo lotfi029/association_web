@@ -36,13 +36,16 @@
   </div>
 </ams-card>
 
+@if (readiness.state() === 'error') {
+  <p class="note" role="status" data-testid="loan-readiness-error">{{ readinessError }}</p>
+}
 <ams-card [flush]="true">
-  @if (loans.isLoading() && !loans.hasValue()) {
+  @if (blocked(); as b) {
+    <p class="note" [attr.data-testid]="b.testId">{{ b.text }}</p>
+  } @else if (readiness.state() === 'loading' || (loans.isLoading() && !loans.hasValue())) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (listError(); as msg) {
     <ams-empty [message]="msg" />
-  } @else if (noAccess(); as msg) {
-    <p class="note" data-testid="no-loan-access">{{ msg }}</p>
   } @else if (total() === 0) {
     <ams-empty message="لا قروض بهذه التصفية." />
   } @else {

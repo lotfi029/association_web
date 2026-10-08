@@ -6113,3 +6113,127 @@ API routes 498 (493 used, 0 to build, 5 not for the web).
 **Follow-ups for the API**
 - A depreciation-run history read (W-7).
 - No new web-only enum label: «قرض قائم», «المتاح», «معكوس» are fixed texts, not enum values.
+
+## LOAN-DELIVERY-WEB — readiness decides loan access; «ابدأ هنا», list banner, picker empty states (2026-10-08)
+
+The web half of `docs/LOAN-DELIVERY-REVIEW.md` rev. 2.1 (association_api) §2.3 / §3 LD-3, LD-4 and the web half of
+LD-5, against the contract `docs/LOAN-READINESS-CONTRACT.md` (API). Branch `loan-delivery-web` from `origin/master` @
+`8dcad4d`. API: `association_api` **`master` @ `59c0c4d`** (LOAN-DELIVERY-API, #24), brought up with
+`scripts/cloud-setup.sh`. `LOAN-DELIVERY-WEB-PROMPT.md` exists in neither repo; the owner chose to proceed from the
+review + the contract, then sent the run prompt rev. 2 (corrections C-1 … C-9).
+
+**Commits (one per step, pushed):** LD-WEB-1 `ea10c40` · LD-WEB-2 `793dfc1` · LD-WEB-3 `8e93493` · docs + ld1 Arabic free text (this entry).
+
+**W-1 reproduction (on `8dcad4d`, before any change).** On API `59c0c4d` the seed (D-LD-1) already gives the loan fund an
+account, so Admin alone no longer reproduces the review's case. The residual W-1 does: with the fund's only account
+deactivated, Admin saw «ليس لديك وصول إلى صندوق القرض الحسن – اطلب من المدير المالي إضافتك» on both tabs
+(`no-loan-access` count 1 on «اللوحة» and «المستفيدون والقروض»; screenshots `w1-before-*-noaccount.png`). After LD-WEB-1
+the same state shows no access message (count 0) — Admin is in scope; the panel says what is missing instead.
+
+**LD-WEB-1 — readiness client (W-1, C-5).** `LoanReadinessStore` (`data/finance/loan-readiness.store.ts`, root):
+`GET /api/finance/loans/readiness` + `GET /api/finance/loans/lookups/products` (both `Finance.Loans.View`, the only
+gate); `state` = `loading | error | fundInactive | noAccess | ok`. The access message only when `loanFundId !== null &&
+!inScope`; «صندوق القرض الحسن غير مفعّل» only when `loanFundId === null`; a failed read → the normal page plus
+«تعذّر التحقق من إعداد القروض», never the access message. Both `noAccess` heuristics (empty account lookup + 0 loans) and
+the dashboard/list `accounts` reads are gone. Proof (fresh): Admin, FinanceManager → `no-loan-access` 0 on both tabs;
+Admin with the account deactivated → 0; LoansOfficer without FundAccess → 1 on both tabs.
+
+**C-4 — when readiness is re-read (no timer).** `LoanReadinessStore.refresh()` reloads both reads; it is called:
+- on entry: the constructors of `LoanDashboard` (`loan-dashboard.ts:165`) and `LoansList` (`loans-list.ts:180`);
+- after a setup save: `LoanSetupStore.reload()` (`loan-setup.store.ts:41`, every center/village/project write), and
+  `LoanSetupPage.onProductSaved` / `toggleProduct` (`loan-setup-page.ts:70, 76`);
+- after a payout or any loan-page action: `LoanDrawer.reload()` (`loan-drawer.ts:361`);
+- after a collection: `CollectDialog` before `saved.emit` (`collect-dialog.ts:259`), and the hosts' `onCollected`
+  (`loan-dashboard.ts:128`, `loans-list.ts:226`); after the wizard: `LoansList.onWizardSaved` (`loans-list.ts:215`).
+
+**LD-WEB-2 — «ابدأ هنا», list banner, empty states (W-4, C-2, C-3, C-8, C-9).** One pure function,
+`loanSetupHints(state, readiness, minProductAmount, permissions, money)` (`loans/shared/loan-setup-hints.ts`), feeds
+the panel, the banner and every picker, so they never diverge:
+
+| Line | ✅ when | ⚠️ text and link |
+|---|---|---|
+| ① حساب في صندوق القرض الحسن | `activeAccounts > 0` | Accounts.View **and** Accounts.Manage → «أضف خزينة واختر الصندوق: صندوق القرض الحسن» → `/finance/accounts?tab=accounts` (no `new=1`); else «اطلب من المدير المالي إضافة خزينة» |
+| ② رصيد متاح للصرف | `availableBalance > 0` **and** `largestAccountAvailable ≥` the smallest active type; no active type → `availableBalance > 0` | balance > 0 but too small → «أكبر رصيد في حساب واحد {X} — أقل تمويل {Y}. الصرف يتم من حساب واحد»; else (Transactions.Create) an income «تبرعات للقرض الحسن» or an opening balance → «تسجيل إيراد»; else ask the manager |
+| ③ نوع تمويل / ④ مركز به قرية / ⑤ مشروع | the readiness count > 0 | Loans.Setup → «أنواع التمويل والإعدادات» (`?tab=setup`); else ask the manager |
+
+- Panel (`app-loan-start-panel`, top of «اللوحة»): a `<ul>` under the heading «ابدأ هنا», ✅/⚠️ `aria-hidden`, sr-only
+  «مكتمل»/«ناقص», router links. Shown only in scope with a ⚠️ line.
+- Banner on «المستفيدون والقروض»: «إعداد القرض الحسن غير مكتمل — راجع «ابدأ هنا» في اللوحة» → `?tab=dashboard`.
+- Empty states (`app-loan-setup-hint`, the line's own text and link): wizard center/village (④), funding type (③),
+  project (⑤), payout account (①); the loan page's payout account (①); the collect dialog's account (①). The pickers
+  still read `/loans/lookups/accounts` (C-9); an empty list shows ①, never the access message.
+- 13 unit tests (`loan-setup-hints.spec.ts`): the five lines all ✅ and each one ⚠️; the C-3 balance cases (no product,
+  largest below / equal to the smallest); Accounts.Manage ±, Transactions.Create ±, Loans.Setup ±; fundInactive,
+  noAccess, error. Suite 192 → **205** tests.
+- Live probe (fresh, 22 checks, 0 failures): Admin ① ✅ ②–⑤ ⚠️ with links (product → `?tab=setup`, balance → the income
+  form); Accountant (no Setup / Accounts.Manage, has Transactions.Create) → ask-the-manager on ③–⑤, the income link on ②;
+  account deactivated → Admin ① ⚠️ with the accounts link, Accountant «اطلب من المدير المالي إضافة خزينة»; LoansOfficer
+  without FundAccess → access message only, no panel/banner; axe 0 on the dashboard, list and wizard; 390/768/1440 no
+  horizontal scroll.
+
+**LD-WEB-3 — `e2e/cloud/ld1.mjs`, the web half of the API's `scripts/kproof/proofs/ld1.mjs`.** FRESH vs DEV as the API's
+ld1: `AMS_LD1_DB` ending `_fresh`, the seeded account the fund's only one and no funding type → absolute values;
+otherwise deltas. KPROOF-LD-tagged data, nothing deleted.
+
+| Step | Expected | Fresh (`ams_modular_fresh`, :4201→:5281) | Dev (`ams_modular`, :4200→:5280) | psql |
+|---|---|---|---|---|
+| 1 | Admin/FM: no access message; panel = readiness | readiness 1 / 0 / 0 / 0 / 0 / 0; panel ① ✅ ②–⑤ ⚠️ for both; banner shown | run 1 same values (the cloud dev DB had no loan data); run 2: complete → panel and banner hidden | — |
+| 2 | +50,000 «تبرعات للقرض الحسن», FM approves in the UI → panel/banner hide | approver `kproof.financemanager`; 50,000 / 50,000, 1 / 1 / 1; panel and banner hidden | +50,000, +1 / +1 / +1 | account 0 → 50,000 |
+| 3 | officer without FundAccess → message; granted → workspace | message on both tabs, no panel/banner; then KPIs, no message | same | — |
+| 4 | wizard 12,000 + payout; FM approves → Active 12 × 900, last 900, net 10,800 | «نشط», 10,800.00 / 900.00, 12 rows, last 900.00; readiness 38,000 | same | `10800.00 12 900.00 900.00` |
+| 5 | collect 900 → collected 900, remaining 9,900; dashboard, loan page, «التحصيلات», fund summary agree | loan page 900.00 / 9,900.00; INC_000002 listed; dashboard 0 → 900, funding 12,000; fund summary 50,000 / 900 / 12,000 / closing 38,900; readiness 38,900 / 38,900 | collected +900 (run 2: 900 → 1,800); fund closing 77,800 = psql | `900.00 9900.00`; account 38,900; Σ loan-fund balances 38,900 |
+| 6 | custom role without Loans.View → no «القرض الحسن» | nav `home,settings` | same | — |
+| 7 | scratch only: no active account → every account picker shows ①; RTL 390; axe 0 | balance moved out by an approved transfer (an account holding money can't be deactivated, `Finance.AccountNotEmpty`), then deactivated: readiness 0 accounts, in scope; dashboard ① «اطلب من المدير المالي إضافة خزينة» (officer); wizard, loan-page payout and collect dialog show the same sentence; never the access message; axe 0 on dashboard, list, wizard, collect dialog at 390; dir rtl, no horizontal scroll | skipped (rule) | — |
+
+Totals: fresh **69 steps, 0 failures**; dev run 1 **43 / 0**, run 2 **41 / 0**, run 3 (final file) **41 / 0**.
+
+**Fixes the step-7 axe gate surfaced (pre-existing, outside the loan code, minimal):** the global search trigger
+(`layout/search/search-dialog.ts`) hides its text below 768 px and had no accessible name → `aria-label`; the loan
+dashboard's three scroll wrappers get `tabindex="0" role="region" aria-label="جدول"` (the kitchen reports' pattern).
+First run before the fix: `button-name` (critical) on `.sd-trigger` on all four pages, `scrollable-region-focusable` on
+the dashboard.
+
+**C-7 — older proofs re-run on the final code** (dev: `ng serve` :4200 → API :5280, `ams_modular`). This container's dev
+database started with only `admin@local`: the kproof users came from `scripts/kproof/seed-users.mjs` + `kproof-data.mjs`,
+and the loan data the R2W proofs read from the API's `run.mjs fin10 fin11 fin15` (**50 / 51**; the one failure is
+`fin11 8`, the known date-dependent proof already disclosed in the API session).
+
+| Proof | Steps / failures | Note |
+|---|---|---|
+| r2w2 | 44 / 0 | first attempt crashed: no `fin11` center on a database the API loan runners had never touched → runners run, then green |
+| r2w3 | 30 / 0 | |
+| r2w4 | 20 / 0 | |
+| r2w5 | 46 / 0 | |
+| r2w8 | 48 / 0 | run to create the payroll sheet r2wfu3 needs |
+| fu1 | 23 / 0 | |
+| r2wfu1 | 25 / 0 | |
+| r2wfu2 | 20 / 0 | |
+| r2wfu3 | 11 / 0 | first attempt: «no KPROOF payroll sheet … (run r2w8 first)» — data precondition; green after r2w8 |
+| r2wfu4 | 28 / 0 | |
+| d9 (10 roles) | 1476 / 0 | first attempt 1476 / **3**: this session's own ld1 role description «KPROOF LD web: no Finance.Loans.View» was Latin and showed in «الأدوار» → `ld1.mjs` now writes Arabic free text, the two dev roles (and the fresh one) updated through `PUT /api/roles/{id}` (an edit, not a delete) |
+| w12 (touched pages included) | 684 / 0 | first attempt 678 / 3, the same role description |
+
+**Older proofs updated:** none. No existing proof asserted `no-loan-access` for an in-scope user (the r2w proofs log
+in as roles that hold the fund); only `ld1.mjs` itself changed, as above.
+
+**Decisions taken**
+- Step 7 empties the seeded account with an approved transfer to a KPROOF general-fund cash account before deactivating
+  it — the API refuses to deactivate an account holding money; scratch database only.
+- The two a11y fixes above (needed for C-8's axe 0, both one-line, no behaviour change).
+- The panel's ② balance text uses the client money helper (`money()` from `@core/format/format`), as C-3 asked.
+- The C-4 refresh on entry is a constructor call: the hub mounts a tab's component on each visit.
+
+**Known gaps**
+- `availableBalance` is the submit-time reservation, not a guarantee (contract note); a payout can still get
+  `Finance.InsufficientBalance` if another payout lands first.
+- Seen in this area, not touched (other prompts): WEBF-1 (duplicate loan on a retry), WEBF-9/10 (the collect dialog),
+  WEB-5 (`LoanSetupStore` after sign-out).
+- The income link opens the income form with `kind=Income` but cannot preselect «تبرعات للقرض الحسن» (no category
+  query parameter); the line's text names the category.
+
+**API follow-ups:** none required. Optional: a `?categoryCode=` prefill for the income form would let ② open the right
+category directly (a web-only change if the web adds it; no API change).
+
+**Gates (each step):** `npm ci` exit 0; `ng build` (production) exit 0 — only the pre-existing NG8113 warning in
+`assets-cards`; `ng lint` «All files pass linting.»; `ng test` 19 files / 192 tests (LD-WEB-1) → 20 / **205** (LD-WEB-2,
+LD-WEB-3); `scripts/hex-gate.sh` 0; `scripts/secret-grep.sh` 0.

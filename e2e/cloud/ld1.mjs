@@ -75,7 +75,7 @@ function freeNationalId() {
 /** Step 6: a fresh employee holding only a custom role (Settings.View), signed in with AMS_TEST_PASSWORD. */
 async function customRoleUser() {
   const name = `KPROOF-LDW-${TAG}`;
-  const roleId = (await must('Admin', 'POST', '/api/roles', { name, nameAr: `KPROOF-دور ${TAG}`, description: 'KPROOF LD web: no Finance.Loans.View' })).id;
+  const roleId = (await must('Admin', 'POST', '/api/roles', { name, nameAr: `KPROOF-دور ${TAG}`, description: 'دور اختبار بلا صلاحية عرض القرض الحسن' })).id;
   await must('Admin', 'PUT', `/api/roles/${roleId}/permissions`, { permissions: ['Settings.View'] }, [204]);
   const jobTitle = (await must('Admin', 'GET', '/api/job-titles')).find((j) => j.isActive);
   const contractType = (await must('Admin', 'GET', '/api/contract-types')).find((c) => c.isActive);
@@ -84,7 +84,7 @@ async function customRoleUser() {
   const id = (await must('Admin', 'POST', '/api/employees', {
     firstNameAr: 'KPROOF-LD', lastNameAr: `دور مخصص ${TAG}`, firstNameEn: 'KPROOF-LD', lastNameEn: `custom ${TAG}`,
     nationalId: freeNationalId(), jobTitleId: jobTitle.id, departmentId: department.id, contractTypeId: contractType.id,
-    hireDate: '2026-01-01', notes: 'KPROOF LD web', email, phoneNumber: null, dateOfBirth: null, address: null,
+    hireDate: '2026-01-01', notes: 'KPROOF-LD اختبار', email, phoneNumber: null, dateOfBirth: null, address: null,
   })).id;
   const temp = `Tmp-${Math.random().toString(36).slice(2)}#7Qa`;
   await must('Admin', 'POST', `/api/employees/${id}/access/grant`, { initialPassword: temp });
@@ -140,7 +140,7 @@ try {
     const category = await categoryByCode('LOAN-DONATIONS');
     const income = (await must('Admin', 'POST', '/api/finance/incomes', {
       date: today(), amount: 50000, accountId: seededId, categoryId: category.id, paymentMethod: null, sourceSupplierId: null,
-      sourceText: 'KPROOF-LD donor', reference: null, notes: `KPROOF-LD ${TAG}`, kitchenId: null, seasonId: null,
+      sourceText: 'KPROOF-LD متبرع', reference: null, notes: `KPROOF-LD ${TAG}`, kitchenId: null, seasonId: null,
     })).id;
     await must('Admin', 'POST', `/api/finance/transactions/${income}/submit`, {});
     const fm = await login(browser, 'FinanceManager');
@@ -329,7 +329,7 @@ try {
     const general = await fundOf('General');
     const sink = (await must('FinanceManager', 'POST', '/api/finance/accounts', {
       nameAr: `KPROOF-خزينة عامة ${TAG}`, type: 'Cash', fundId: general.id, bankName: null, bankBranch: null, accountNumber: null, iban: null,
-      custodianEmployeeId: null, openingBalance: 0, openingDate: today(), notes: 'KPROOF LD web step 7',
+      custodianEmployeeId: null, openingBalance: 0, openingDate: today(), notes: 'KPROOF-LD الخطوة 7',
     })).id;
     const left = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
     const trf = (await must('Admin', 'POST', '/api/finance/transfers', { date: today(), amount: left, fromAccountId: seededId, toAccountId: sink, paymentMethod: null, reference: null, notes: `KPROOF-LD ${TAG}` })).id;

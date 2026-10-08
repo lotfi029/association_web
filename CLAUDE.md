@@ -71,6 +71,10 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   `loanFundId === null`; a failed read shows the page plus «تعذّر التحقق من إعداد القروض». Never infer "no access" from
   an empty `/loans/lookups/accounts`. `refresh()` on entry to «اللوحة» / «المستفيدون والقروض», after a setup save
   (`LoanSetupStore.reload()`, the funding-type saves), after a drawer action and a collect — no timer.
+- **«ابدأ هنا» has one source (LOAN-DELIVERY):** `loans/shared/loan-setup-hints.ts` `loanSetupHints()` builds the five
+  lines (account, balance per C-3, funding type, center with a village, project) for the dashboard panel, the list banner
+  and every loan picker's empty state (`app-loan-setup-hint`). A link only when the caller can act on its page (① needs
+  Accounts.View AND Accounts.Manage). An empty loan picker shows its line, never the access message. Proof: `e2e/cloud/ld1.mjs`.
 - **The real reads (R2W-FU)**: `data/finance/r2-baseline.ts` records that API master (f8110ac) serves every A-1 … A-6, I-1,
   I-5 read — all true, no fallback read left. A future missing read is a flag set from the route list of the API commit
   you run against, never a guess. The contracts: `/loans/pending` (null sections, `canApprove`), `/loans/collections`

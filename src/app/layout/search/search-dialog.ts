@@ -21,7 +21,7 @@ interface Flat {
   selector: 'app-search-dialog',
   imports: [AmsIcon],
   template: `
-    <button type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog">
+    <button type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog" aria-label="ابحث عن موظف أو مستفيد أو مستند">
       <ams-icon name="search" [size]="16" />
       <span>ابحث عن موظف أو مستفيد أو مستند…</span>
       <kbd dir="ltr">Ctrl K</kbd>

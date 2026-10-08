@@ -44,7 +44,7 @@
     @if (required().length === 0) {
       <ams-empty message="لا أحد." />
     } @else {
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
         <table class="lines" data-testid="worklist">
           <thead>
             <tr>
@@ -140,7 +140,7 @@
         </ul>
       }
       @case ('late') {
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
           <table class="lines" data-testid="dash-top-late">
             <thead><tr><th scope="col">الاسم</th><th scope="col">تليفون</th><th scope="col" class="num">أقساط متأخرة</th><th scope="col" class="num">الرصيد المتبقي</th><th scope="col">أول قسط غير مدفوع</th></tr></thead>
             <tbody>
@@ -163,7 +163,7 @@
         <app-loan-fund-summary />
       }
       @default {
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
           <table class="lines" data-testid="dash-groups">
             <thead>
               <tr><th scope="col">الاسم</th><th scope="col" class="num">عدد</th><th scope="col" class="num">التمويل</th><th scope="col" class="num">المستحق</th><th scope="col" class="num">المحصل</th><th scope="col" class="num">المتبقي</th><th scope="col" class="num">النسبة</th><th scope="col" class="num">مطلوب الشهر</th><th scope="col" class="num">متأخرين</th></tr>

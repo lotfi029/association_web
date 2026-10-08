@@ -42,6 +42,9 @@
               <ams-field label="تليفون" hint="للتواصل والواتساب من هاتف الموظف" [optional]="true" [(value)]="newPhone" />
               <ams-field label="المركز" kind="select" hint="من قائمة الإعدادات" [options]="centerOptions()" [value]="newCenter() ?? ''" (valueChange)="setCenter($any($event))" />
               <ams-field label="القرية" kind="select" hint="تظهر قرى المركز المختار فقط" [options]="villageOptions()" [value]="newVillage() ?? ''" (valueChange)="newVillage.set($any($event))" />
+              @if (placeEmpty()) {
+                <app-loan-setup-hint [line]="hints().byKey.place" />
+              }
               <ams-field label="ملاحظات" kind="textarea" [optional]="true" [(value)]="newNotes" />
             </div>
           }
@@ -53,6 +56,12 @@
         <div class="formgrid">
           <ams-field label="نوع التمويل" kind="select" hint="القيمة والخصم وعدد الأقساط تُنسخ من النوع ولا تتغير بعد ذلك" [options]="productOptions()" [value]="productId() ?? ''" (valueChange)="productId.set($any($event))" />
           <ams-field label="اسم المشروع" kind="select" hint="النشاط الذي يموّله القرض" [options]="projectOptions()" [value]="projectId() ?? ''" (valueChange)="projectId.set($any($event))" />
+          @if (productEmpty()) {
+            <app-loan-setup-hint [line]="hints().byKey.product" />
+          }
+          @if (projectEmpty()) {
+            <app-loan-setup-hint [line]="hints().byKey.project" />
+          }
           <ams-field label="تاريخ التسجيل" kind="date" hint="تاريخ تقديم الطلب" [(value)]="registrationDate" />
           <ams-field label="تعديل تاريخ التنفيذ (اختياري)" kind="date" [hint]="'فارغ = التسجيل + ' + daysToExecution() + ' يوم (من الإعدادات)'" [optional]="true" [(value)]="executionOverride" />
           <ams-field label="ملاحظات" kind="textarea" [optional]="true" [(value)]="notes" />
@@ -187,6 +196,9 @@
             <div class="formgrid" data-testid="wizard-payout">
               <ams-field label="الحساب" kind="select" hint="حسابات صندوق القرض الحسن المتاحة لك" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
               <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
+              @if (accountEmpty()) {
+                <app-loan-setup-hint [line]="hints().byKey.account" />
+              }
             </div>
             <p class="hint">الصرف عملية «صرفت مبلغًا» عادية: يعتمدها شخص آخر، ولا يُسمح برصيد سالب.</p>
           }

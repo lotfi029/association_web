@@ -1,6 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -25,6 +25,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { LoanDrawer } from '../drawer/loan-drawer';
 import { LoanWizard } from '../wizard/loan-wizard';
+import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayStatusPill, loanStatusPill, percent } from '../shared/loan-view';
 
@@ -75,7 +76,7 @@ function storedColumns(): readonly string[] {
  */
 @Component({
   selector: 'app-loans-list',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard, CollectDialog],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard, CollectDialog, RouterLink],
   templateUrl: './loans-list.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
@@ -145,6 +146,8 @@ export class LoansListPage {
    * is out of its scope; never an inference from an empty account lookup. Re-read on entry (C-4). */
   protected readonly readiness = inject(LoanReadinessStore);
   protected readonly readinessError = LOAN_READINESS_ERROR;
+  /** LD-4: one-line banner when a «ابدأ هنا» line is ⚠️ (links to the dashboard tab, C-8). */
+  protected readonly hints = injectLoanSetupHints();
   protected readonly blocked = computed(() => {
     const s = this.readiness.state();
     return s === 'fundInactive' ? { testId: 'loan-fund-inactive', text: LOAN_FUND_INACTIVE } : s === 'noAccess' ? { testId: 'no-loan-access', text: NO_LOAN_FUND_ACCESS } : null;

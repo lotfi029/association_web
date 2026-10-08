@@ -24,6 +24,8 @@ import { safeValue } from '../../shared/finance-errors';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayStatusPill, percent } from '../shared/loan-view';
+import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
+import { LoanStartPanel } from '../start/loan-start-panel';
 import { LoanFundSummaryView } from './loan-fund-summary';
 
 const PAGE = 20;
@@ -51,7 +53,7 @@ const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ما
  */
 @Component({
   selector: 'app-loan-dashboard',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsStatCard, AmsTabs, CollectDialog, LoanFundSummaryView, RouterLink],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsStatCard, AmsTabs, CollectDialog, LoanFundSummaryView, LoanStartPanel, RouterLink],
   templateUrl: './loan-dashboard.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-dashboard.scss'],
 })
@@ -102,6 +104,8 @@ export class LoanDashboardPage {
   /** W-1 / C-5: the readiness read decides; never an empty account lookup. Re-read on entry (C-4). */
   protected readonly readiness = inject(LoanReadinessStore);
   protected readonly readinessError = LOAN_READINESS_ERROR;
+  /** LD-4: «ابدأ هنا» — the five readiness lines (shown in scope with a ⚠️ line). */
+  protected readonly hints = injectLoanSetupHints();
   protected readonly blocked = computed(() => {
     const s = this.readiness.state();
     return s === 'fundInactive' ? { testId: 'loan-fund-inactive', text: LOAN_FUND_INACTIVE } : s === 'noAccess' ? { testId: 'no-loan-access', text: NO_LOAN_FUND_ACCESS } : null;

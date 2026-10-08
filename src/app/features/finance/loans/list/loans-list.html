@@ -36,6 +36,11 @@
   </div>
 </ams-card>
 
+@if (hints().show) {
+  <p class="setup-banner" role="note" data-testid="loan-setup-banner">
+    إعداد القرض الحسن غير مكتمل — <a routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }" data-testid="loan-setup-banner-link">راجع «ابدأ هنا» في اللوحة</a>
+  </p>
+}
 @if (readiness.state() === 'error') {
   <p class="note" role="status" data-testid="loan-readiness-error">{{ readinessError }}</p>
 }

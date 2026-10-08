@@ -5,6 +5,8 @@
   </div>
 </div>
 
+<app-loan-start-panel [hints]="hints()" />
+
 <ams-card [flush]="true">
   <div class="filters" data-testid="dash-filters">
     <ams-field label="المركز" kind="select" [options]="centerOptions()" [value]="centerId() ?? ''" (valueChange)="setCenter($any($event))" />

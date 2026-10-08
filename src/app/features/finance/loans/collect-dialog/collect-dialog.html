@@ -63,6 +63,9 @@
             [value]="accountId() ?? ''"
             (valueChange)="accountId.set($any($event))"
           />
+          @if (accountEmpty()) {
+            <app-loan-setup-hint [line]="hints().byKey.account" />
+          }
           <ams-field
             label="طريقة الدفع"
             kind="select"

@@ -18,6 +18,8 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { financeErrorMessage, problemCode, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
+import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
+import { LoanSetupHint } from '../start/loan-setup-hint';
 
 /** How the dialog is opened: for one loan (a row, the loan page) or with the borrower picker (the page action). */
 export interface CollectRequest {
@@ -51,7 +53,7 @@ const BLOCKING: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-collect-dialog',
-  imports: [AmsButton, AmsField, AmsPill],
+  imports: [AmsButton, AmsField, AmsPill, LoanSetupHint],
   templateUrl: './collect-dialog.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './collect-dialog.scss'],
   host: { style: 'display: contents' },
@@ -119,6 +121,9 @@ export class CollectDialog {
   protected readonly loaded = computed(() => safeValue(this.loan) ?? null);
   private readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.request() ? '/api/finance/loans/lookups/accounts' : undefined));
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
+  /** LD-4 / C-9: an empty account picker shows the ① sentence from the readiness lines, never the access message. */
+  protected readonly hints = injectLoanSetupHints();
+  protected readonly accountEmpty = computed(() => this.accounts.hasValue() && this.accountOptions().length === 0);
   protected readonly amount = signal<number | null>(null);
   protected readonly date = signal(todayCairo());
   protected onDate(value: string | null): void {

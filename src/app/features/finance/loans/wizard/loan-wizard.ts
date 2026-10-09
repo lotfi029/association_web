@@ -25,6 +25,8 @@ import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
 import { problemCode, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage, takenBorrowerId } from '../shared/loan-errors';
 import { loanStatusPill, percent } from '../shared/loan-view';
+import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
+import { LoanSetupHint } from '../start/loan-setup-hint';
 
 const STEP_LABELS = ['المستفيد', 'التمويل', 'مراجعة وحفظ'] as const;
 /** I-1 opening mode: the extra step between the funding and the review. */
@@ -89,7 +91,7 @@ function addDays(date: string, days: number): string {
  */
 @Component({
   selector: 'app-loan-wizard',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsStepper, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsStepper, LoanSetupHint, RouterLink],
   templateUrl: './loan-wizard.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
   host: { style: '--drawer-w: 880px' },
@@ -137,6 +139,10 @@ export class LoanWizard {
   protected readonly villageOptions = computed<readonly FieldOption[]>(() =>
     this.newCenter() ? this.store.villagesOf(this.newCenter(), true).map((v) => ({ value: v.id, label: v.nameAr })) : [],
   );
+  /** LD-4 / W-4: an empty picker explains itself with the matching «ابدأ هنا» line (C-9) — shown once its list loaded. */
+  protected readonly hints = injectLoanSetupHints();
+  protected readonly placeEmpty = computed(() => this.store.loaded() && (this.centerOptions().length === 0 || (!!this.newCenter() && this.villageOptions().length === 0)));
+  protected readonly projectEmpty = computed(() => this.store.loaded() && this.projectOptions().length === 0);
   /** A live loan (Active or PayoutPending) → this one is concurrent and needs a manager. */
   protected readonly concurrent = computed(() => (this.found()?.loans ?? []).some((l) => l.status === 'Active' || l.status === 'PayoutPending'));
   protected readonly borrowerName = computed(() => this.found()?.borrower.fullName ?? this.newName().trim());
@@ -179,6 +185,7 @@ export class LoanWizard {
   private readonly settings = httpResource<LoanSettings>(() => (this.open() ? '/api/finance/loans/settings' : undefined));
   protected readonly productOptions = computed<readonly FieldOption[]>(() => (safeValue(this.products) ?? []).map((p) => ({ value: p.id, label: p.nameAr })));
   protected readonly projectOptions = computed<readonly FieldOption[]>(() => this.store.activeProjects().map((p) => ({ value: p.id, label: p.nameAr })));
+  protected readonly productEmpty = computed(() => this.products.hasValue() && this.productOptions().length === 0);
   protected readonly productId = signal<string | null>(null);
   protected readonly projectId = signal<string | null>(null);
   protected readonly registrationDate = signal(todayCairo());
@@ -233,6 +240,7 @@ export class LoanWizard {
   protected readonly savedStatus = signal<string | null>(null);
   protected readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.savedId() ? '/api/finance/loans/lookups/accounts' : undefined));
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
+  protected readonly accountEmpty = computed(() => this.accounts.hasValue() && this.accountOptions().length === 0);
   protected readonly payoutAccount = signal<string | null>(null);
   protected readonly payoutDate = signal(todayCairo());
   protected readonly payoutNumber = signal<string | null>(null);

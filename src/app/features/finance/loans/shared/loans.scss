@@ -173,3 +173,15 @@
   margin: 0;
   padding: var(--s3) var(--s4) 0;
 }
+
+/* LOAN-DELIVERY (LD-4): the list's one-line «ابدأ هنا» banner. */
+.setup-banner {
+  margin: 0 0 var(--s4);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--warning-bd);
+  border-radius: var(--r-input);
+  background: var(--warning-bg);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text);
+}

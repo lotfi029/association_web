@@ -82,6 +82,9 @@
           <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
           <ams-field label="المرجع" [optional]="true" [(value)]="payoutReference" />
         </div>
+        @if (accountEmpty()) {
+          <app-loan-setup-hint [line]="hints().byKey.account" />
+        }
         <div class="form-actions">
           <ams-button variant="primary" data-testid="loan-payout-save" [disabled]="busy() || !payoutAccount()" (click)="requestPayout()">إنشاء مستند الصرف</ams-button>
           <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>

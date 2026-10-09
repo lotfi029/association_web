@@ -7,6 +7,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { BorrowersApiService } from '@data/finance/borrowers-api.service';
+import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanCollectionPreview, LoanCollectionResult, LoanDetail, LoanListItem } from '@data/finance/models/loan.model';
 import type { BorrowerItem, LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
@@ -17,6 +18,8 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { financeErrorMessage, problemCode, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
+import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
+import { LoanSetupHint } from '../start/loan-setup-hint';
 
 /** How the dialog is opened: for one loan (a row, the loan page) or with the borrower picker (the page action). */
 export interface CollectRequest {
@@ -50,13 +53,14 @@ const BLOCKING: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-collect-dialog',
-  imports: [AmsButton, AmsField, AmsPill],
+  imports: [AmsButton, AmsField, AmsPill, LoanSetupHint],
   templateUrl: './collect-dialog.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './collect-dialog.scss'],
   host: { style: 'display: contents' },
 })
 export class CollectDialog {
   private readonly loans = inject(LoansApiService);
+  private readonly readiness = inject(LoanReadinessStore);
   private readonly borrowers = inject(BorrowersApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -117,6 +121,9 @@ export class CollectDialog {
   protected readonly loaded = computed(() => safeValue(this.loan) ?? null);
   private readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.request() ? '/api/finance/loans/lookups/accounts' : undefined));
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
+  /** LD-4 / C-9: an empty account picker shows the ① sentence from the readiness lines, never the access message. */
+  protected readonly hints = injectLoanSetupHints();
+  protected readonly accountEmpty = computed(() => this.accounts.hasValue() && this.accountOptions().length === 0);
   protected readonly amount = signal<number | null>(null);
   protected readonly date = signal(todayCairo());
   protected onDate(value: string | null): void {
@@ -249,6 +256,7 @@ export class CollectDialog {
       );
       this.rememberAccount(this.accountId()!);
       this.toast.show(`سُجّل ${result.number} — ينتظر الاعتماد${result.needsReview ? ' · سيظهر في «تحتاج مراجعة»' : ''}`, 'success');
+      this.readiness.refresh(); // C-4: re-read the «ابدأ هنا» figures after a collection
       this.saved.emit(result);
     } catch (error: unknown) {
       if (problemCode(error) === 'Loan.CollectionBeforeOpening')

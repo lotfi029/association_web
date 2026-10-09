@@ -1,0 +1,20 @@
+@if (hints().show) {
+  <section class="start" aria-labelledby="loan-start-heading" data-testid="loan-start-panel">
+    <h2 id="loan-start-heading" class="start__h">ابدأ هنا</h2>
+    <p class="start__lead">أكمل هذه الخطوات قبل تسجيل أول قرض.</p>
+    <ul class="start__list">
+      @for (l of hints().lines; track l.key) {
+        <li class="start__item" [class.start__item--ok]="l.ok" [attr.data-testid]="'start-' + l.key" [attr.data-ok]="l.ok">
+          <span class="start__mark" aria-hidden="true">{{ l.ok ? '✅' : '⚠️' }}</span>
+          <span class="start__sr">{{ l.ok ? 'مكتمل' : 'ناقص' }}</span>
+          <span class="start__body">
+            <b>{{ l.title }}</b> — {{ l.text }}
+            @if (!l.ok && l.link; as link) {
+              — <a [routerLink]="link.path" [queryParams]="link.query" [attr.data-testid]="'start-link-' + l.key">{{ link.label }}</a>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  </section>
+}

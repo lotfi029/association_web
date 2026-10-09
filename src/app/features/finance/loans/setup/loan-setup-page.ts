@@ -6,6 +6,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { LoanSetupApiService } from '@data/finance/loan-setup-api.service';
+import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import type { LoanProductItem, LoanSettings } from '@data/finance/models/loan-setup.model';
 import { ToastBus } from '@util/toast-bus';
@@ -45,6 +46,8 @@ const SECTIONS: readonly TabItem[] = [
 export class LoanSetupPage {
   private readonly api = inject(LoanSetupApiService);
   private readonly store = inject(LoanSetupStore);
+  /** C-4: a funding-type save changes the «ابدأ هنا» balance rule's smallest amount and the type count. */
+  private readonly readiness = inject(LoanReadinessStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -64,10 +67,14 @@ export class LoanSetupPage {
   protected onProductSaved(): void {
     this.drawerMode.set(null);
     this.products.reload();
+    this.readiness.refresh();
   }
 
   protected async toggleProduct(p: LoanProductItem): Promise<void> {
-    await this.run(() => firstValueFrom(this.api.setProductActive(p.id, !p.isActive)), p.isActive ? 'أوقف النوع' : 'فُعّل النوع', () => this.products.reload());
+    await this.run(() => firstValueFrom(this.api.setProductActive(p.id, !p.isActive)), p.isActive ? 'أوقف النوع' : 'فُعّل النوع', () => {
+      this.products.reload();
+      this.readiness.refresh();
+    });
   }
 
   // ─── centers and villages ──────────────────────────────────────────────────────────────────

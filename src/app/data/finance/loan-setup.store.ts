@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { LoanReadinessStore } from './loan-readiness.store';
 import { LoanSetupApiService } from './loan-setup-api.service';
 import type { LoanCenterItem, LoanProjectItem, LoanVillageItem } from './models/loan-setup.model';
 
@@ -14,6 +15,7 @@ import type { LoanCenterItem, LoanProjectItem, LoanVillageItem } from './models/
 export class LoanSetupStore {
   private readonly api = inject(LoanSetupApiService);
   private readonly permissions = inject(PermissionService);
+  private readonly readiness = inject(LoanReadinessStore);
   private loading: Promise<void> | null = null;
 
   readonly centers = signal<readonly LoanCenterItem[]>([]);
@@ -35,6 +37,8 @@ export class LoanSetupStore {
   }
 
   reload(): Promise<void> {
+    // LOAN-DELIVERY C-4: a setup write can change the «ابدأ هنا» counts (centers with a village, projects).
+    this.readiness.refresh();
     this.loaded.set(false);
     this.loading = null;
     return this.ensureLoaded();

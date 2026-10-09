@@ -48,3 +48,9 @@ export function percent(fraction: number | null | undefined): string {
 
 /** The loan fund access message (R3, the loan tabs are `scope: null`). */
 export const NO_LOAN_FUND_ACCESS = 'ليس لديك وصول إلى صندوق القرض الحسن — اطلب من المدير المالي إضافتك';
+
+/** C-3/C-5: the loan fund is missing or inactive (`loanFundId` null) — never the access message. */
+export const LOAN_FUND_INACTIVE = 'صندوق القرض الحسن غير مفعّل';
+
+/** C-5: the readiness read failed — the page still shows; never the access message. */
+export const LOAN_READINESS_ERROR = 'تعذّر التحقق من إعداد القروض';

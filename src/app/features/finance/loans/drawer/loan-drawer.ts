@@ -7,6 +7,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanDetail } from '@data/finance/models/loan.model';
@@ -25,6 +26,8 @@ import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { checkPill, displayStatusPill, installmentPill, loanStatusPill, percent } from '../shared/loan-view';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
+import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
+import { LoanSetupHint } from '../start/loan-setup-hint';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'summary', label: 'ملخص' },
@@ -49,12 +52,13 @@ const TABS: readonly DrawerTab[] = [
  */
 @Component({
   selector: 'app-loan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, CollectDialog, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, CollectDialog, LoanSetupHint, RouterLink],
   templateUrl: './loan-drawer.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-drawer.scss'],
 })
 export class LoanDrawer {
   private readonly api = inject(LoansApiService);
+  private readonly readiness = inject(LoanReadinessStore);
   private readonly store = inject(LoanSetupStore);
   private readonly toast = inject(ToastBus);
   private readonly errorDisplay = inject(ErrorDisplayService);
@@ -194,6 +198,9 @@ export class LoanDrawer {
   // payout
   protected readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.panel() === 'payout' ? '/api/finance/loans/lookups/accounts' : undefined));
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
+  /** LD-4 / C-9: an empty account picker shows the ① sentence from the readiness lines, never the access message. */
+  protected readonly hints = injectLoanSetupHints();
+  protected readonly accountEmpty = computed(() => this.accounts.hasValue() && this.accountOptions().length === 0);
   protected readonly payoutAccount = signal<string | null>(null);
   protected readonly payoutDate = signal(todayCairo());
   protected readonly payoutReference = signal('');
@@ -350,6 +357,8 @@ export class LoanDrawer {
   }
 
   protected reload(): void {
+    // C-4: after any action here (the payout included) the available balance may have moved.
+    this.readiness.refresh();
     this.detail.reload();
     this.borrower.reload();
     this.changed.emit();

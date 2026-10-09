@@ -1,6 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -8,10 +8,11 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanListItem } from '@data/finance/models/loan.model';
-import type { LoanAccountLookupItem, LoanProductItem } from '@data/finance/models/loan-setup.model';
+import type { LoanProductItem } from '@data/finance/models/loan-setup.model';
 import { enumOptions } from '@util/enum-labels';
 import { ServerPaging, totalCount } from '@util/server-paging';
 import { AmsButton } from '@ui/button/button';
@@ -24,8 +25,9 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { LoanDrawer } from '../drawer/loan-drawer';
 import { LoanWizard } from '../wizard/loan-wizard';
+import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
-import { NO_LOAN_FUND_ACCESS, displayStatusPill, loanStatusPill, percent } from '../shared/loan-view';
+import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayStatusPill, loanStatusPill, percent } from '../shared/loan-view';
 
 /** The sheet's columns (prototype `lnlist`); the first 10 are shown by default (the column chooser keeps the rest). */
 const ALL_COLUMNS: readonly TableColumn[] = [
@@ -74,7 +76,7 @@ function storedColumns(): readonly string[] {
  */
 @Component({
   selector: 'app-loans-list',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard, CollectDialog],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard, CollectDialog, RouterLink],
   templateUrl: './loans-list.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
@@ -140,11 +142,15 @@ export class LoansListPage {
   });
   protected readonly rows = computed(() => safeValue(this.loans) ?? []);
   protected readonly total = computed(() => totalCount(this.loans.headers(), this.rows().length));
-  /** R3: no loan-fund account in the caller's FundAccess and no loan → the access message, not an empty list. */
-  private readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => '/api/finance/loans/lookups/accounts');
-  protected readonly noAccess = computed(() => {
-    const a = safeValue(this.accounts);
-    return a !== undefined && a.length === 0 && this.loans.hasValue() && this.total() === 0 ? NO_LOAN_FUND_ACCESS : null;
+  /** W-1 / C-5 (R3): the readiness read decides — the access message only when the loan fund exists and the caller
+   * is out of its scope; never an inference from an empty account lookup. Re-read on entry (C-4). */
+  protected readonly readiness = inject(LoanReadinessStore);
+  protected readonly readinessError = LOAN_READINESS_ERROR;
+  /** LD-4: one-line banner when a «ابدأ هنا» line is ⚠️ (links to the dashboard tab, C-8). */
+  protected readonly hints = injectLoanSetupHints();
+  protected readonly blocked = computed(() => {
+    const s = this.readiness.state();
+    return s === 'fundInactive' ? { testId: 'loan-fund-inactive', text: LOAN_FUND_INACTIVE } : s === 'noAccess' ? { testId: 'no-loan-access', text: NO_LOAN_FUND_ACCESS } : null;
   });
   protected readonly listError = computed(() => {
     const e = this.loans.error();
@@ -171,6 +177,7 @@ export class LoansListPage {
 
   constructor() {
     void this.store.ensureLoaded();
+    this.readiness.refresh();
     // «قرض جديد» (`?new=1`) opens the wizard; `kind=collect` is the collection dialog (R2W4).
     // R2W-FU4: `mode=opening` is «قرض قائم» (Loans.Setup).
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
@@ -205,6 +212,7 @@ export class LoansListPage {
 
   protected onWizardSaved(): void {
     this.loans.reload();
+    this.readiness.refresh();
   }
 
   protected openCollect(row: LoanListItem, event: Event): void {
@@ -215,6 +223,7 @@ export class LoansListPage {
   protected onCollected(): void {
     this.collect.set(null);
     this.loans.reload();
+    this.readiness.refresh();
   }
 
   protected setCenter(value: string | null): void {

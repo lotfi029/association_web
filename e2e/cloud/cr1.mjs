@@ -13,10 +13,37 @@
 //    user stays signed in (tokens kept, no /login); the route removed, the same save refreshes and works.
 // 7c C-1 (CR-WEB-FU-1b): straight after that 429, a second save fails at once with «تعذّر تجديد الجلسة مؤقتًا…» and makes
 //    no network call (0 × /refresh, 0 × POST); after the 10 s cooldown the save refreshes once and works.
+// 8  CW-4 (CR-WEB-FU-3): two pages of one context; A signs out → B shows the blocking alertdialog «تم تسجيل الخروج أو
+//    تغيير المستخدم من نافذة أخرى — سيتم تحديث الصفحة», focus on «حسنًا», Escape keeps it; «حسنًا» → B on /login.
+// 8b C-2: B has a form open; A signs out and signs in as another employee → B shows the notice and sends nothing: 0 B
+//    requests (Playwright), and 0 API "Request starting" lines in a quiet window after A settles (AMS_API_LOG).
 
 import { ROLES, WEB_URL, Proof, launch, log, login, signInOnPage } from './login.mjs';
 import { must } from './api.mjs';
 import { brokenAccessToken, employeeIdOf, sleep, sql1, storedTokens, writeTokens } from './crlib.mjs';
+import { readFileSync } from 'node:fs';
+
+const NOTICE_TEXT = 'تم تسجيل الخروج أو تغيير المستخدم من نافذة أخرى — سيتم تحديث الصفحة';
+const apiLogLines = () => {
+  try {
+    return readFileSync(process.env.AMS_API_LOG ?? '', 'utf8').split(/\r?\n/);
+  } catch {
+    return null;
+  }
+};
+async function noticeState(page) {
+  return page.evaluate(() => {
+    const d = document.querySelector('[data-testid="session-changed-notice"]');
+    return {
+      shown: !!d,
+      role: d?.getAttribute('role') ?? null,
+      modal: d?.getAttribute('aria-modal') ?? null,
+      text: d ? document.getElementById(d.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? null : null,
+      focus: (document.activeElement?.textContent ?? '').trim(),
+      focusInside: !!d && d.contains(document.activeElement),
+    };
+  });
+}
 
 const proof = new Proof('cr1');
 const browser = await launch();
@@ -206,6 +233,70 @@ try {
     const after = await storedTokens(s.page);
     proof.check('CW-2: route removed → the next save refreshes and works', refreshStatus === 200 && saveStatus >= 200 && saveStatus < 300 && after?.refreshToken !== tokens.refreshToken,
       `refresh ${refreshStatus}, save POST ${saveStatus}, refresh token ${after?.refreshToken !== tokens.refreshToken ? 'rotated' : 'unchanged'}`);
+    await s.context.close();
+  }
+
+  // ---- 8: CW-4 — the other tab signs out.
+  {
+    const s = await login(browser, 'Admin');
+    const b = await s.context.newPage();
+    await b.goto(`${WEB_URL}/home`);
+    await b.waitForLoadState('networkidle');
+    await s.page.getByRole('button', { name: 'تسجيل الخروج' }).click();
+    await s.page.waitForURL((u) => u.pathname.startsWith('/login'), { timeout: 15000 });
+    await b.locator('[data-testid="session-changed-notice"]').waitFor({ timeout: 5000 }).catch(() => {});
+    await sleep(500);
+    const n = await noticeState(b);
+    proof.check('CW-4: B shows a modal alertdialog with the notice', n.shown && n.role === 'alertdialog' && n.modal === 'true' && n.text === NOTICE_TEXT, JSON.stringify(n));
+    proof.check('CW-4: focus is on «حسنًا»', n.focusInside && n.focus === 'حسنًا', `focus «${n.focus}»`);
+    await b.keyboard.press('Escape');
+    await sleep(300);
+    proof.check('CW-4: Escape does not close it', (await noticeState(b)).shown, '');
+    proof.check('CW-4: B did not reload on its own', new URL(b.url()).pathname === '/home', `B url ${new URL(b.url()).pathname}`);
+    await Promise.all([b.waitForEvent('load'), b.getByRole('alertdialog').getByRole('button', { name: 'حسنًا' }).click()]);
+    await b.waitForURL((u) => u.pathname.startsWith('/login'), { timeout: 15000 }).catch(() => {});
+    proof.check('CW-4: «حسنًا» reloads → B on /login', new URL(b.url()).pathname === '/login', `B url ${new URL(b.url()).pathname}`);
+    await s.context.close();
+  }
+
+  // ---- 8b: C-2 — the other tab signs in as another employee while B has a form open.
+  {
+    const s = await login(browser, 'Admin');
+    const b = await s.context.newPage();
+    const cardB = await lookupForm({ page: b });
+    await cardB.getByLabel('الاسم بالعربية').fill(`KPROOF-${tag} لن يُحفظ`);
+    const bRequests = [];
+    b.on('request', (r) => { if (r.url().includes('/api/')) bRequests.push(`${r.method()} ${new URL(r.url()).pathname}`); });
+    const aRequests = [];
+    s.page.on('request', (r) => { if (r.url().includes('/api/')) aRequests.push(`${r.method()} ${new URL(r.url()).pathname}`); });
+    await s.page.getByRole('button', { name: 'تسجيل الخروج' }).click();
+    await s.page.waitForURL((u) => u.pathname.startsWith('/login'), { timeout: 15000 });
+    await signInOnPage(s.page, 'Accountant');
+    await s.page.waitForLoadState('networkidle');
+    await sleep(2000); // A settles
+    const newToken = (await storedTokens(s.page))?.accessToken;
+    const logBefore = apiLogLines();
+    const aBefore = aRequests.length;
+    const bBefore = bRequests.length;
+    // The quiet window: B tries to save — a click dispatched on its «حفظ» under the scrim (the interceptor must refuse
+    // it locally) — while A is idle. (A key press would hit the notice's own «حسنًا».)
+    const nBefore = await noticeState(b);
+    await cardB.getByRole('button', { name: 'حفظ' }).dispatchEvent('click');
+    await sleep(5000);
+    const logAfter = apiLogLines();
+    const n = await noticeState(b);
+    proof.check('C-2: B shows the notice', nBefore.shown && n.shown && n.text === NOTICE_TEXT, JSON.stringify(n));
+    proof.check('C-2: B sent no /api request after the switch (Playwright)', bRequests.length === 0,
+      `B requests since its form opened ${JSON.stringify(bRequests)}; A in the window ${aRequests.length - aBefore}`);
+    const window = logBefore && logAfter ? logAfter.slice(logBefore.length - 1).filter((l) => /Request starting/.test(l)) : null;
+    proof.check('C-2: API log — 0 requests in the quiet window', window !== null && window.length === 0 && aRequests.length === aBefore,
+      window === null ? 'AMS_API_LOG not readable' : `"Request starting" lines in the window: ${window.length}${window.length ? ' → ' + window.slice(0, 5).join(' | ') : ''} (log lines ${logBefore.length} → ${logAfter.length}; A requests in the window ${aRequests.length - aBefore})`);
+    const stored = await storedTokens(b);
+    proof.check('C-2: B left A\'s new pair in storage (never cleared or replaced)', stored?.accessToken === newToken, stored?.accessToken === newToken ? 'unchanged' : 'changed');
+    proof.check('C-2: B made no request at all before the reload', bRequests.length === bBefore && bBefore === 0, `${bRequests.length}`);
+    await Promise.all([b.waitForEvent('load'), b.getByRole('alertdialog').getByRole('button', { name: 'حسنًا' }).click()]);
+    await b.waitForLoadState('networkidle');
+    proof.check('C-2: after «حسنًا» B is the new session (no notice)', !(await noticeState(b)).shown, `B url ${new URL(b.url()).pathname}`);
     await s.context.close();
   }
 } catch (e) {

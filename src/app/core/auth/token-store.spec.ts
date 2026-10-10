@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { authGuard } from '@core/permissions/permission.guard';
 import type { AuthTokens } from './auth-tokens.model';
 import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
@@ -24,33 +24,34 @@ describe('TokenStore + authGuard (WEB-1, WEB-8)', () => {
 
   const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
 
-  it('adopts the pair another tab writes, and its sign-out (which reloads this tab)', () => {
-    const reload = vi.spyOn(TokenStore.prototype as unknown as { sessionChanged: () => void }, 'sessionChanged').mockImplementation(() => undefined);
+  it('adopts the pair another tab writes; its sign-out freezes this tab (C-2)', () => {
     localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('A')));
     const store = TestBed.inject(TokenStore);
     expect(store.refreshToken()).toBe('ref-A');
     localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('B')));
     window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
     expect(store.refreshToken()).toBe('ref-B');
-    expect(reload).not.toHaveBeenCalled();
+    expect(store.changedElsewhere()).toBe(false);
     localStorage.removeItem(TOKENS_STORAGE_KEY);
     window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
-    expect(store.isAuthenticated()).toBe(false);
-    expect(reload).toHaveBeenCalledTimes(1);
-    reload.mockRestore();
+    expect(store.changedElsewhere()).toBe(true);
   });
 
-  it('another tab signing in as a different employee reloads this tab (WEB-5); the same employee does not', () => {
-    const reload = vi.spyOn(TokenStore.prototype as unknown as { sessionChanged: () => void }, 'sessionChanged').mockImplementation(() => undefined);
+  it('another employee signing in elsewhere freezes this tab and is never adopted; the same employee is (C-2)', () => {
     localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('A'), accessToken: jwt('emp-1') }));
-    TestBed.inject(TokenStore);
+    const store = TestBed.inject(TokenStore);
     localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('B'), accessToken: jwt('emp-1') }));
     window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
-    expect(reload).not.toHaveBeenCalled();
+    expect(store.changedElsewhere()).toBe(false);
+    expect(store.refreshToken()).toBe('ref-B');
     localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('C'), accessToken: jwt('emp-2') }));
     window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
-    expect(reload).toHaveBeenCalledTimes(1);
-    reload.mockRestore();
+    expect(store.changedElsewhere()).toBe(true);
+    expect(store.refreshToken()).toBe('ref-B'); // not adopted
+    expect(store.reloadFromStorage()?.refreshToken).toBe('ref-B'); // not even on demand
+    store.clear(); // frozen: never wipes the other tab's user
+    store.set(pair('X'));
+    expect(JSON.parse(localStorage.getItem(TOKENS_STORAGE_KEY)!).refreshToken).toBe('ref-C');
   });
 
   it('ignores other keys', () => {

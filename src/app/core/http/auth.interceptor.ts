@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { switchMap, throwError, timer } from 'rxjs';
 import { catchError, retry } from 'rxjs/operators';
 import { RefreshCoordinator, isDefinitiveRefreshFailure } from '@core/auth/refresh-coordinator';
-import { TokenStore } from '@core/auth/token-store';
+import { SessionChangedError, TokenStore } from '@core/auth/token-store';
 import type { ApiProblemDetails } from '@core/errors/api-error';
 import { isApiProblemDetails } from '@core/errors/api-error';
 
@@ -36,6 +36,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   if (!req.url.startsWith(API_PREFIX)) {
     return next(req);
+  }
+
+  // C-2: another tab ended this session or started another user's — nothing leaves this tab until it reloads (the
+  // root notice's «حسنًا»): no network call, no refresh, no redirect.
+  if (tokenStore.changedElsewhere()) {
+    return throwError(() => new SessionChangedError());
   }
 
   const skipAuthHeader = req.url === AUTH_LOGIN || req.url === AUTH_REFRESH;

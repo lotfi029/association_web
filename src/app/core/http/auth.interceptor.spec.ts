@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthTokens } from '@core/auth/auth-tokens.model';
 import { REFRESH_COOLDOWN_MS, REFRESH_UNAVAILABLE_CODE } from '@core/auth/refresh-coordinator';
-import { TOKENS_STORAGE_KEY, TokenStore } from '@core/auth/token-store';
+import { SessionChangedError, TOKENS_STORAGE_KEY, TokenStore } from '@core/auth/token-store';
 import { authInterceptor } from './auth.interceptor';
 
 const future = () => new Date(Date.now() + 15 * 60_000).toISOString();
@@ -108,6 +108,18 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
       expect(store.refreshToken()).toBe('ref-B');
     });
   }
+
+  it('C-2: after another employee signs in elsewhere, a request makes 0 network calls', async () => {
+    const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
+    store.set({ ...pair('A'), accessToken: jwt('emp-1') });
+    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('Z'), accessToken: jwt('emp-2') }));
+    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
+    const error = await firstValueFrom(http.get('/api/things')).catch((e: unknown) => e);
+    expect(error instanceof SessionChangedError).toBe(true);
+    await settle();
+    backend.expectNone(() => true);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
 
   it('a POST answered 503 is sent exactly once (WEB-3)', async () => {
     const result = firstValueFrom(http.post('/api/things', {}));

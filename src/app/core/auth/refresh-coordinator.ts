@@ -87,7 +87,6 @@ export class RefreshCoordinator {
     const status = this.cooldownStatus;
     return new HttpErrorResponse({
       status,
-      statusText: 'Refresh unavailable',
       url: '/api/auth/refresh',
       error: { title: REFRESH_UNAVAILABLE_CODE, status, detail: 'تعذّر تجديد الجلسة مؤقتًا — حاول مرة أخرى بعد لحظات' },
     });

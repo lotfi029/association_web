@@ -7,6 +7,11 @@ import type { AuthTokens } from './auth-tokens.model';
 const LOCK_NAME = 'ams.auth.refresh';
 export const LEASE_KEY = 'ams.auth.refresh.lease';
 export const LEASE_MS = 10_000;
+/** C-1 (CR-WEB-FU-1b): after a non-definitive refresh failure, no refresh for `Retry-After` (capped) or this long. */
+export const REFRESH_COOLDOWN_MS = 10_000;
+const MAX_COOLDOWN_MS = 120_000;
+/** Client-side code (no API code fits): «تعذّر تجديد الجلسة مؤقتًا — حاول مرة أخرى بعد لحظات» in `ar.json`. */
+export const REFRESH_UNAVAILABLE_CODE = 'Auth.RefreshUnavailable';
 
 /** The session is over: no pair in storage, or it was cleared while the refresh ran. */
 export class SignedOutError extends Error {}
@@ -63,11 +68,37 @@ export class RefreshCoordinator {
   private readonly tabId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
   private inFlight$: Observable<AuthTokens> | null = null;
+  private cooldownUntil = 0;
+  private cooldownStatus = 0;
+
+  /** C-1: a refresh failed for a non-definitive reason (0 / 429 / 5xx) less than the cooldown ago. */
+  inCooldown(): boolean {
+    return Date.now() < this.cooldownUntil;
+  }
+
+  /**
+   * C-1: the one error every request gets while the session can't be renewed — the request that hit the failed refresh
+   * and every request inside the cooldown. Status = the refresh's own (0 / 429 / 5xx), never 400/401, so it is never a
+   * sign-out signal.
+   */
+  unavailableError(): HttpErrorResponse {
+    const status = this.cooldownStatus;
+    return new HttpErrorResponse({
+      status,
+      statusText: 'Refresh unavailable',
+      url: '/api/auth/refresh',
+      error: { title: REFRESH_UNAVAILABLE_CODE, status, detail: 'تعذّر تجديد الجلسة مؤقتًا — حاول مرة أخرى بعد لحظات' },
+    });
+  }
 
   /** `failedAccessToken`: the bearer the 401'd request carried — if storage already holds a different one, it is used. */
   refresh(failedAccessToken?: string | null): Observable<AuthTokens> {
     if (this.inFlight$) {
       return this.inFlight$;
+    }
+    // C-1: inside the cooldown no /refresh is sent — the caller fails at once.
+    if (this.inCooldown()) {
+      return throwError(() => this.unavailableError());
     }
 
     if (!this.tokenStore.refreshToken() && !this.tokenStore.reloadFromStorage()) {
@@ -121,12 +152,21 @@ export class RefreshCoordinator {
       if (now && now.refreshToken !== sent) return now;
       // CW-2: status 0 / 429 / 5xx — keep the tokens; the caller's request fails with its own error. The lock or lease
       // is released when this throws.
-      if (!isDefinitiveRefreshFailure(error)) throw error;
+      if (!isDefinitiveRefreshFailure(error)) {
+        this.startCooldown(error);
+        throw error;
+      }
       // Auth.InvalidRefreshToken / Auth.AccountLocked / Auth.AccessRevoked / Auth.EmployeeInactive — none recoverable
       // client-side. Cleared only if storage still holds the token that failed.
       this.tokenStore.clear();
       throw error;
     }
+  }
+
+  private startCooldown(error: unknown): void {
+    const http = error instanceof HttpErrorResponse ? error : null;
+    this.cooldownStatus = http?.status ?? 0;
+    this.cooldownUntil = Date.now() + cooldownMs(http?.headers?.get('Retry-After') ?? null);
   }
 
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
@@ -167,6 +207,17 @@ export class RefreshCoordinator {
       // storage disabled
     }
   }
+}
+
+/** `Retry-After` as seconds or an HTTP date, capped at 2 minutes; none (the API sends none today) → 10 s. Cross-origin
+ * the header is readable only once the API exposes it (`WithExposedHeaders`). */
+export function cooldownMs(retryAfter: string | null): number {
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - Date.now();
+    if (Number.isFinite(ms) && ms > 0) return Math.min(ms, MAX_COOLDOWN_MS);
+  }
+  return REFRESH_COOLDOWN_MS;
 }
 
 function readLease(): Lease | null {

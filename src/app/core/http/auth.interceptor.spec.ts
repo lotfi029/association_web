@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthTokens } from '@core/auth/auth-tokens.model';
+import { REFRESH_COOLDOWN_MS, REFRESH_UNAVAILABLE_CODE } from '@core/auth/refresh-coordinator';
 import { TOKENS_STORAGE_KEY, TokenStore } from '@core/auth/token-store';
 import { authInterceptor } from './auth.interceptor';
 
@@ -42,6 +43,7 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
   });
   afterEach(() => {
     backend.verify();
+    vi.useRealTimers();
     TestBed.resetTestingModule();
     localStorage.clear();
   });
@@ -72,17 +74,29 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
   });
 
   for (const status of [429, 503, 0]) {
-    it(`/refresh answered ${status}: stays signed in, the request fails with its own 401, the next one refreshes (CW-2)`, async () => {
+    it(`/refresh answered ${status}: stays signed in, «تعذّر تجديد الجلسة» at once in the cooldown, then one refresh (CW-2, C-1)`, async () => {
       const first = firstValueFrom(http.get('/api/things'));
       backend.expectOne('/api/things').flush(null, { status: 401, statusText: 'Unauthorized' });
       await settle();
       const refresh = backend.expectOne('/api/auth/refresh');
       if (status === 0) refresh.error(new ProgressEvent('error'));
       else refresh.flush(null, { status, statusText: 'x' });
-      expect(((await first.catch((e: unknown) => e)) as HttpErrorResponse).status).toBe(401);
+      const firstError = (await first.catch((e: unknown) => e)) as HttpErrorResponse;
+      expect(firstError.status).toBe(status);
+      expect(firstError.error.title).toBe(REFRESH_UNAVAILABLE_CODE);
       expect(store.refreshToken()).toBe('ref-A');
       expect(navigateByUrl).not.toHaveBeenCalled();
 
+      // C-1: inside the cooldown, with the access token expired, a request fails at once — no network call at all.
+      store.set({ ...pair('A'), accessTokenExpiresAt: new Date(Date.now() - 1000).toISOString() });
+      const during = (await firstValueFrom(http.get('/api/things')).catch((e: unknown) => e)) as HttpErrorResponse;
+      expect(during.error.title).toBe(REFRESH_UNAVAILABLE_CODE);
+      await settle();
+      backend.expectNone('/api/things');
+      backend.expectNone('/api/auth/refresh');
+
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now() + REFRESH_COOLDOWN_MS + 1);
       const second = firstValueFrom(http.get('/api/things'));
       backend.expectOne('/api/things').flush(null, { status: 401, statusText: 'Unauthorized' });
       await settle();

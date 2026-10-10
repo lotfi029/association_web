@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthTokens } from './auth-tokens.model';
-import { LEASE_KEY, RefreshCoordinator } from './refresh-coordinator';
+import { LEASE_KEY, REFRESH_COOLDOWN_MS, REFRESH_UNAVAILABLE_CODE, RefreshCoordinator, cooldownMs } from './refresh-coordinator';
 import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
 
 const future = () => new Date(Date.now() + 15 * 60_000).toISOString();
@@ -36,8 +36,14 @@ describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
     http.verify();
     TestBed.resetTestingModule();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     localStorage.clear();
   });
+  /** Moves Date.now() only (timers stay real, so settle() still works). */
+  const skip = (ms: number) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + ms);
+  };
 
   it('rotates once and saves the new pair before releasing the lease', async () => {
     const result = firstValueFrom(coordinator.refresh('acc-A'));
@@ -108,10 +114,40 @@ describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
     http.expectOne('/api/auth/refresh').error(new ProgressEvent('error'));
     expect(((await first.catch((e: unknown) => e)) as HttpErrorResponse).status).toBe(0);
     expect(store.refreshToken()).toBe('ref-A');
+    skip(REFRESH_COOLDOWN_MS + 1);
     const second = firstValueFrom(coordinator.refresh('acc-A'));
     await settle();
     http.expectOne('/api/auth/refresh').flush(pair('B'));
     expect((await second).refreshToken).toBe('ref-B');
+  });
+
+  it('C-1: inside the cooldown no /refresh is sent; after it, exactly one', async () => {
+    const first = firstValueFrom(coordinator.refresh('acc-A'));
+    await settle();
+    http.expectOne('/api/auth/refresh').flush(null, { status: 429, statusText: 'Too Many Requests' });
+    await first.catch(() => undefined);
+    expect(coordinator.inCooldown()).toBe(true);
+    for (let i = 0; i < 3; i++) {
+      const during = await firstValueFrom(coordinator.refresh('acc-A')).catch((e: unknown) => e);
+      expect((during as HttpErrorResponse).error.title).toBe(REFRESH_UNAVAILABLE_CODE);
+      expect((during as HttpErrorResponse).status).toBe(429);
+    }
+    await settle();
+    http.expectNone('/api/auth/refresh');
+    expect(store.refreshToken()).toBe('ref-A');
+    skip(REFRESH_COOLDOWN_MS + 1);
+    expect(coordinator.inCooldown()).toBe(false);
+    const after = firstValueFrom(coordinator.refresh('acc-A'));
+    await settle();
+    http.expectOne('/api/auth/refresh').flush(pair('B'));
+    expect((await after).refreshToken).toBe('ref-B');
+  });
+
+  it('C-1: Retry-After sets the cooldown (seconds, capped at 2 min); none → 10 s', () => {
+    expect(cooldownMs(null)).toBe(10_000);
+    expect(cooldownMs('30')).toBe(30_000);
+    expect(cooldownMs('9999')).toBe(120_000);
+    expect(cooldownMs('soon')).toBe(10_000);
   });
 
   it('a failed refresh keeps a newer pair another tab wrote meanwhile', async () => {

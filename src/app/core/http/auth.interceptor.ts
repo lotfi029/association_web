@@ -46,6 +46,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     request = request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
   }
 
+  // C-1: the session can't be renewed right now and this request would only 401 — fail at once, no network call.
+  if (token && !skipAuthHeader && refreshCoordinator.inCooldown() && tokenStore.isAccessTokenExpired()) {
+    return throwError(() => refreshCoordinator.unavailableError());
+  }
+
   return next(request).pipe(
     // 503 — retry with backoff, capped, never treated as a sign-out signal. A non-503 error
     // passed to the delay selector re-throws immediately, so this never touches 401/429/etc.
@@ -90,9 +95,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // the user just made, a 403, a 500) reach the caller untouched — the catch sits before the switchMap.
         return refreshCoordinator.refresh(token).pipe(
           catchError((refreshError: unknown) => {
-            // CW-2: a network drop, 429 or 5xx on /refresh keeps the session — this request fails with its own 401
-            // (the screen shows its error) and the next request tries the refresh again.
-            if (!isDefinitiveRefreshFailure(refreshError)) return throwError(() => error);
+            // CW-2: a network drop, 429 or 5xx on /refresh keeps the session. C-1: this request (and every request in the
+            // cooldown) fails with «تعذّر تجديد الجلسة مؤقتًا…»; the first request after the cooldown tries the refresh again.
+            if (!isDefinitiveRefreshFailure(refreshError)) return throwError(() => refreshCoordinator.unavailableError());
             tokenStore.clear();
             router.navigateByUrl('/login');
             return throwError(() => refreshError);

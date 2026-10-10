@@ -11,6 +11,8 @@
 // 6  WEB-8: an expired refresh token in storage → `/home` lands on /login with no 401 burst.
 // 7  CW-2 (CR-WEB-FU): an expired access token and /api/auth/refresh answered 429 → the save fails with its error, the
 //    user stays signed in (tokens kept, no /login); the route removed, the same save refreshes and works.
+// 7c C-1 (CR-WEB-FU-1b): straight after that 429, a second save fails at once with «تعذّر تجديد الجلسة مؤقتًا…» and makes
+//    no network call (0 × /refresh, 0 × POST); after the 10 s cooldown the save refreshes once and works.
 
 import { ROLES, WEB_URL, Proof, launch, log, login, signInOnPage } from './login.mjs';
 import { must } from './api.mjs';
@@ -178,6 +180,18 @@ try {
     proof.check('CW-2: /refresh 429 → still signed in', refreshes.length >= 1 && url.startsWith('/settings') && kept?.refreshToken === tokens.refreshToken, `url ${url}, refresh token ${kept?.refreshToken === tokens.refreshToken ? 'kept' : 'changed/cleared'}, stubbed refreshes ${refreshes.length}`);
     proof.check('CW-2: the save shows its error', !!err, `inline error: ${err}`);
     await s.page.unroute('**/api/auth/refresh', h429);
+
+    // 7c: inside the cooldown — no request leaves the tab.
+    const during = [];
+    const onRequest = (r) => { if (r.url().includes('/api/')) during.push(`${r.method()} ${new URL(r.url()).pathname}`); };
+    s.page.on('request', onRequest);
+    await card.getByRole('button', { name: 'حفظ' }).click();
+    await sleep(1500);
+    s.page.off('request', onRequest);
+    const err2 = (await card.locator('.inline-error').textContent().catch(() => null))?.trim() ?? null;
+    proof.check('C-1: inside the cooldown a save makes no network call', during.length === 0, `requests ${JSON.stringify(during)}`);
+    proof.check('C-1: the save shows «تعذّر تجديد الجلسة مؤقتًا…»', err2 === 'تعذّر تجديد الجلسة مؤقتًا — حاول مرة أخرى بعد لحظات', `inline error: ${err2}`);
+    await sleep(10_500);
 
     let refreshStatus = null;
     let saveStatus = null;

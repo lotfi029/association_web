@@ -92,3 +92,30 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 - **Proofs never complete a delete** (BR-007): the asset «حذف» and «إلغاء آخر تشغيل» are proved by their refusal or by
   the confirm then «رجوع»; payroll proofs use a far-future year (2097+).
 
+
+## Code-review fixes (CR-WEB, `docs/CODE-REVIEW-2026-10.md` §1–3 — rules that stay)
+
+- **One session across tabs.** `TokenStore` hears other tabs (`storage` on `ams.auth.tokens`); `RefreshCoordinator`
+  rotates under one cross-tab lock (`navigator.locks` `ams.auth.refresh`, else the localStorage lease
+  `ams.auth.refresh.lease`, 10 s), re-reads storage first, uses a pair another tab already rotated, writes the new pair
+  before releasing, and saves it only if storage still holds the token it sent. Never call `/api/auth/refresh` anywhere
+  else. A tab reloads when another tab signs out or signs in as a different employee. The API still needs AUTH-3.
+- **Only the refresh's own failure signs out**; a retried request's 4xx/5xx reaches its caller. The 503 retry is
+  GET/HEAD only — never resend a write.
+- **Session state resets through `invalidateAll()`.** A root store outside `data/reference` that holds one user's data
+  registers its `reset()` with `core/auth/session-resets.ts`; caches drop a load that started before a reset
+  (generation number).
+- **A screen that needs every row pages through** — `util/page-through.ts` with the endpoint's own base (stock and meal
+  batches 0-based, `/finance/approvals` 1-based), 200 a page, 100 pages max; stock through `StockApiService.listAll()`.
+  Never read "page 0 of 200" and treat it as the whole list.
+- **Money inputs use `isMoney()` (`util/money.ts`)**, never `Math.round(x*100) !== x*100`.
+- **Overlays**: a drawer / dialog is `role="dialog" aria-modal="true"` named by `aria-labelledby`, traps focus
+  (`CdkTrapFocus` from `@angular/cdk` ~22.1 — keep the cdk minor equal to `@angular/core`'s) and returns it to the opener.
+  Anything that closes on Escape registers with `ui/overlay/overlay-stack.ts` (`useOverlay`); a `document:` Escape
+  handler acts only when `isTop()`; an element-level Escape calls `stopPropagation()`.
+- **Clickable table rows are keyboard rows**: `ams-table` / `ams-paged-table` rows take Tab + Enter; a table with no
+  `(rowClicked)` passes `[interactiveRows]="false"`.
+- **Query strings**: Angular 22's `HttpParams` already sends `+` as `%2B` (WEB-4 was disputed); a value interpolated into
+  a URL template must be a GUID or a number — free text goes in `params`.
+- **Proofs**: `e2e/cloud/cr1.mjs` … `cr4.mjs` (+ `crlib.mjs`: psql through the `ams-modular-postgres` container on
+  Windows, `psql -p 5544` elsewhere).

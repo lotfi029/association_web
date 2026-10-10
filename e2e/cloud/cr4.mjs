@@ -10,6 +10,7 @@
 
 import { WEB_URL, Proof, launch, log, login } from './login.mjs';
 import { sleep } from './crlib.mjs';
+import { fileURLToPath } from 'node:url';
 
 const proof = new Proof('cr4');
 const browser = await launch();
@@ -58,7 +59,7 @@ try {
   const onRow = await active(page);
   proof.check('A11Y-1: Tab reaches a list row', reached, JSON.stringify(onRow));
   proof.check('A11Y-1: the focused row shows a focus ring', reached && onRow.outline !== 'none', `outline-style ${onRow.outline}`);
-  await page.screenshot({ path: 'e2e/cloud/out/cr4-row-focus.png' }).catch(() => {});
+  await page.screenshot({ path: fileURLToPath(new URL('./out/cr4-row-focus.png', import.meta.url)) }).catch(() => {});
   {
     // Before the fix no row is focusable: open the first one by mouse so the drawer / Escape cases still run.
     const rowText = reached ? onRow.text : (await page.locator('tr.ams-table-row').first().textContent()).trim().slice(0, 30);

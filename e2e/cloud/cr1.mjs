@@ -9,6 +9,8 @@
 // 4  WEB-3: a POST answered 503 → sent exactly once.
 // 5  WEB-4: Ctrl+K search for a name containing «+» → the request carries %2B and the beneficiary is found.
 // 6  WEB-8: an expired refresh token in storage → `/home` lands on /login with no 401 burst.
+// 7  CW-2 (CR-WEB-FU): an expired access token and /api/auth/refresh answered 429 → the save fails with its error, the
+//    user stays signed in (tokens kept, no /login); the route removed, the same save refreshes and works.
 
 import { ROLES, WEB_URL, Proof, launch, log, login, signInOnPage } from './login.mjs';
 import { must } from './api.mjs';
@@ -150,6 +152,46 @@ try {
     const url = new URL(s.page.url()).pathname;
     proof.check('WEB-8: expired refresh token → /login', url === '/login', `url ${url}`);
     proof.check('WEB-8: no 401 burst', unauthorized.length === 0, `${unauthorized.length} × 401 (${[...new Set(unauthorized.map((c) => c.path.split('?')[0]))].slice(0, 5).join(', ')})`);
+    await s.context.close();
+  }
+
+  // ---- 7: CW-2 — a 429 on /refresh is not a sign-out.
+  {
+    const s = await login(browser, 'Admin');
+    const card = await lookupForm(s);
+    // The expired pair reaches the tab the way another tab's write does: localStorage + a storage event (TokenStore
+    // adopts it; same employee, so no reload).
+    const tokens = await storedTokens(s.page);
+    await writeTokens(s.page, { ...tokens, accessToken: brokenAccessToken(tokens.accessToken), accessTokenExpiresAt: new Date(Date.now() - 60000).toISOString() });
+    await s.page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'ams.auth.tokens' })));
+    const refreshes = [];
+    const h429 = async (route) => {
+      refreshes.push(429);
+      return route.fulfill({ status: 429, contentType: 'application/problem+json', body: JSON.stringify({ status: 429, title: 'Too Many Requests' }) });
+    };
+    await s.page.route('**/api/auth/refresh', h429);
+    await card.getByRole('button', { name: 'حفظ' }).click();
+    await sleep(3000);
+    const url = new URL(s.page.url()).pathname;
+    const err = (await card.locator('.inline-error').textContent().catch(() => null))?.trim() ?? null;
+    const kept = await storedTokens(s.page);
+    proof.check('CW-2: /refresh 429 → still signed in', refreshes.length >= 1 && url.startsWith('/settings') && kept?.refreshToken === tokens.refreshToken, `url ${url}, refresh token ${kept?.refreshToken === tokens.refreshToken ? 'kept' : 'changed/cleared'}, stubbed refreshes ${refreshes.length}`);
+    proof.check('CW-2: the save shows its error', !!err, `inline error: ${err}`);
+    await s.page.unroute('**/api/auth/refresh', h429);
+
+    let refreshStatus = null;
+    let saveStatus = null;
+    const onResponse = (res) => {
+      if (res.url().includes('/api/auth/refresh')) refreshStatus = res.status();
+      else if (res.request().method() === 'POST' && res.url().includes('/api/')) saveStatus = res.status();
+    };
+    s.page.on('response', onResponse);
+    await card.getByRole('button', { name: 'حفظ' }).click();
+    await sleep(3000);
+    s.page.off('response', onResponse);
+    const after = await storedTokens(s.page);
+    proof.check('CW-2: route removed → the next save refreshes and works', refreshStatus === 200 && saveStatus >= 200 && saveStatus < 300 && after?.refreshToken !== tokens.refreshToken,
+      `refresh ${refreshStatus}, save POST ${saveStatus}, refresh token ${after?.refreshToken !== tokens.refreshToken ? 'rotated' : 'unchanged'}`);
     await s.context.close();
   }
 } catch (e) {

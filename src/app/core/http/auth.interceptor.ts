@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { switchMap, throwError, timer } from 'rxjs';
 import { catchError, retry } from 'rxjs/operators';
-import { RefreshCoordinator } from '@core/auth/refresh-coordinator';
+import { RefreshCoordinator, isDefinitiveRefreshFailure } from '@core/auth/refresh-coordinator';
 import { TokenStore } from '@core/auth/token-store';
 import type { ApiProblemDetails } from '@core/errors/api-error';
 import { isApiProblemDetails } from '@core/errors/api-error';
@@ -18,7 +18,7 @@ const AUTH_REFRESH = '/api/auth/refresh';
  *
  * | Response | Meaning | This interceptor |
  * |---|---|---|
- * | 401, empty body | genuinely expired/invalid token | single-flight refresh (`RefreshCoordinator`), retry once; sign out only if the refresh itself fails (WEB-2) |
+ * | 401, empty body | genuinely expired/invalid token | single-flight refresh (`RefreshCoordinator`), retry once; sign out only on the refresh's own 400/401 (WEB-2, CW-2) |
  * | 401, `detail === "must_change_password"` | `:86-89` | route to `/change-password`, no refresh, no sign-out |
  * | 401, `detail` ∈ stamp_mismatch/user_not_found/invalid_subject | `:48,70,77` | hard sign-out — refresh checks the same stamp, so it cannot help |
  * | 503 | the security-stamp DB read itself threw | GET/HEAD: retry with backoff; other methods: propagate (WEB-3); never sign out |
@@ -90,6 +90,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // the user just made, a 403, a 500) reach the caller untouched — the catch sits before the switchMap.
         return refreshCoordinator.refresh(token).pipe(
           catchError((refreshError: unknown) => {
+            // CW-2: a network drop, 429 or 5xx on /refresh keeps the session — this request fails with its own 401
+            // (the screen shows its error) and the next request tries the refresh again.
+            if (!isDefinitiveRefreshFailure(refreshError)) return throwError(() => error);
             tokenStore.clear();
             router.navigateByUrl('/login');
             return throwError(() => refreshError);

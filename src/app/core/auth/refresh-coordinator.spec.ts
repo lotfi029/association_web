@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -80,6 +80,38 @@ describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
     http.expectOne('/api/auth/refresh').flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
     await expect(result).rejects.toBeTruthy();
     expect(store.tokens()).toBeNull();
+  });
+
+  it('a 400 from /refresh also clears the session (CW-2)', async () => {
+    const result = firstValueFrom(coordinator.refresh('acc-A'));
+    await settle();
+    http.expectOne('/api/auth/refresh').flush({ status: 400 }, { status: 400, statusText: 'Bad Request' });
+    await expect(result).rejects.toBeTruthy();
+    expect(store.tokens()).toBeNull();
+  });
+
+  for (const [label, status] of [['429', 429], ['503', 503], ['500', 500]] as const) {
+    it(`a ${label} from /refresh keeps the tokens and fails the caller (CW-2)`, async () => {
+      const result = firstValueFrom(coordinator.refresh('acc-A'));
+      await settle();
+      http.expectOne('/api/auth/refresh').flush(null, { status, statusText: 'x' });
+      expect(((await result.catch((e: unknown) => e)) as HttpErrorResponse).status).toBe(status);
+      expect(store.refreshToken()).toBe('ref-A');
+      expect(JSON.parse(localStorage.getItem(TOKENS_STORAGE_KEY)!).refreshToken).toBe('ref-A');
+      expect(localStorage.getItem(LEASE_KEY)).toBeNull(); // lease released
+    });
+  }
+
+  it('a network drop (status 0) keeps the tokens, and the next refresh tries again (CW-2)', async () => {
+    const first = firstValueFrom(coordinator.refresh('acc-A'));
+    await settle();
+    http.expectOne('/api/auth/refresh').error(new ProgressEvent('error'));
+    expect(((await first.catch((e: unknown) => e)) as HttpErrorResponse).status).toBe(0);
+    expect(store.refreshToken()).toBe('ref-A');
+    const second = firstValueFrom(coordinator.refresh('acc-A'));
+    await settle();
+    http.expectOne('/api/auth/refresh').flush(pair('B'));
+    expect((await second).refreshToken).toBe('ref-B');
   });
 
   it('a failed refresh keeps a newer pair another tab wrote meanwhile', async () => {

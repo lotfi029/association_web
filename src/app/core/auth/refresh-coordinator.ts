@@ -1,4 +1,4 @@
-import { HttpBackend, HttpClient } from '@angular/common/http';
+import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, defer, finalize, firstValueFrom, shareReplay, throwError } from 'rxjs';
 import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
@@ -7,6 +7,20 @@ import type { AuthTokens } from './auth-tokens.model';
 const LOCK_NAME = 'ams.auth.refresh';
 export const LEASE_KEY = 'ams.auth.refresh.lease';
 export const LEASE_MS = 10_000;
+
+/** The session is over: no pair in storage, or it was cleared while the refresh ran. */
+export class SignedOutError extends Error {}
+
+/**
+ * CR-WEB-FU (CW-2): only a definitive answer ends the session — 400/401 from `/api/auth/refresh`
+ * (`Auth.InvalidRefreshToken`, `Auth.AccountLocked`, `Auth.AccessRevoked`, `Auth.EmployeeInactive`) or a pair that is
+ * already gone. A network drop (status 0), a 429 from the shared 10/min/IP auth bucket or a 5xx says nothing about the
+ * token: the tokens stay, and the next request tries the refresh again.
+ */
+export function isDefinitiveRefreshFailure(error: unknown): boolean {
+  if (error instanceof SignedOutError) return true;
+  return error instanceof HttpErrorResponse && (error.status === 400 || error.status === 401);
+}
 
 interface Lease {
   readonly tabId: string;
@@ -58,7 +72,7 @@ export class RefreshCoordinator {
 
     if (!this.tokenStore.refreshToken() && !this.tokenStore.reloadFromStorage()) {
       this.tokenStore.clear();
-      return throwError(() => new Error('No refresh token available.'));
+      return throwError(() => new SignedOutError('No refresh token available.'));
     }
 
     const shared$ = defer(() => this.exclusive(() => this.rotate(failedAccessToken ?? null))).pipe(
@@ -77,7 +91,7 @@ export class RefreshCoordinator {
   /** Runs under the cross-tab lock. */
   private async rotate(failedAccessToken: string | null): Promise<AuthTokens> {
     const current = this.tokenStore.reloadFromStorage();
-    if (!current) throw new Error('Signed out.');
+    if (!current) throw new SignedOutError('Signed out.');
     if (failedAccessToken && current.accessToken !== failedAccessToken && !this.tokenStore.isAccessTokenExpired()) {
       // Another tab (or an earlier round) already rotated the pair: retry with it, never re-present a rotated token.
       return current;
@@ -96,15 +110,20 @@ export class RefreshCoordinator {
       if (now?.refreshToken !== sent) {
         // WEB-6: signed out (or signed in again) while the call was in flight — don't resurrect the old session.
         if (now) return now;
-        throw new Error('Signed out during refresh.');
+        throw new SignedOutError('Signed out during refresh.');
       }
       this.tokenStore.set(tokens);
       return tokens;
     } catch (error: unknown) {
-      // Auth.InvalidRefreshToken / Auth.AccountLocked / Auth.AccessRevoked / Auth.EmployeeInactive — none recoverable
-      // client-side. Cleared only if storage still holds the token that failed: another tab may hold a newer pair.
+      if (error instanceof SignedOutError) throw error;
+      // Another tab may have rotated meanwhile: its pair is good whatever this call's answer was.
       const now = this.tokenStore.reloadFromStorage();
       if (now && now.refreshToken !== sent) return now;
+      // CW-2: status 0 / 429 / 5xx — keep the tokens; the caller's request fails with its own error. The lock or lease
+      // is released when this throws.
+      if (!isDefinitiveRefreshFailure(error)) throw error;
+      // Auth.InvalidRefreshToken / Auth.AccountLocked / Auth.AccessRevoked / Auth.EmployeeInactive — none recoverable
+      // client-side. Cleared only if storage still holds the token that failed.
       this.tokenStore.clear();
       throw error;
     }

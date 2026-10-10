@@ -6237,3 +6237,143 @@ category directly (a web-only change if the web adds it; no API change).
 **Gates (each step):** `npm ci` exit 0; `ng build` (production) exit 0 — only the pre-existing NG8113 warning in
 `assets-cards`; `ng lint` «All files pass linting.»; `ng test` 19 files / 192 tests (LD-WEB-1) → 20 / **205** (LD-WEB-2,
 LD-WEB-3); `scripts/hex-gate.sh` 0; `scripts/secret-grep.sh` 0.
+
+## CR-WEB — code-review fixes: session across tabs, stores, forms, accessibility (2026-10-10)
+
+This entry covers:
+- the web findings of `docs/CODE-REVIEW-2026-10.md` §1–3: WEB-1…9, WEBF-1…10, A11Y-1/2;
+- LW-3;
+- the plan-review corrections C-1…C-10 (`docs/CR-WEB-PLAN-REVIEW.md`).
+
+**Branch and API.**
+- Branch `cr-web` from `origin/master` @ `40b4bb8`, which includes R2W-FU #11 and LD-WEB #12.
+- API: `association_api` **`master` @ `59c0c4d`**. CR-API (AUTH-3) has **not** merged, so WEB-1 is fixed on the web alone.
+
+**Where it ran: locally (owner choice).**
+- Windows, with the dev database `ams_modular` (container `ams-modular-postgres`).
+- A private API build of master on :5281 (log captured), and a private `ng serve` on :4201 → :5281.
+
+**Dev database changes.**
+- **Migration.** The dev database was one migration behind master: `FinanceR2b` (additive, 3 columns and 2 CHECKs). It
+  was applied from its own idempotent script, after a `pg_dump -n fin` backup. The owner approved keeping it.
+- **Proof users**, added with the kproof password:
+  - `kproof.admin`, `kproof.hr`, `kproof.kitchenmanager`;
+  - `kproof.cook2` (login `kproof.cook@local`);
+  - `kproof.cr.lo@local`, a LoansOfficer with no fund access.
+
+**Commits (one per step, pushed):**
+- CR-WEB-1 `c02d823`
+- CR-WEB-2 `a948a42`
+- CR-WEB-3 `bd07a28`
+- CR-WEB-4 `056f69b`
+- close-out (this entry)
+
+**Per finding**
+
+| ID | Result | Evidence (before → after, quoted from the runs) |
+|---|---|---|
+| WEB-1 | fixed | Before (cr1): on the lock path, refresh statuses `[200,401]`, and both tabs went `/finance, /home → /login, /login`. On the lease path, **255** refresh tokens were revoked by reuse. After, on both paths: `[200]`, both URLs kept, 0 revoked — psql `select count(*) from hr.refresh_tokens where "EmployeeId" = <accountant> and "RevokedAt" >= <t0> and "ReplacedByTokenId" is null` → 0. |
+| WEB-2 | fixed | Before: a retried 409 → `url /login, tokens cleared`. After: the user stays on `/settings` and sees «الاسم مستخدم بالفعل.» |
+| WEB-3 | fixed | A stubbed POST 503 was sent 4 times before, once after. |
+| WEB-4 | **disputed** | On master the request already carries `%2B` (`/api/search?q=CR1-…%2B…`) and the «+» beneficiary is found. Reason: Angular 22's `HttpUrlEncodingCodec` has no `2B` entry in its un-escape table. No codec added; a spec guards it. C-2 grep: 20 URL templates interpolate a value, all of them `warehouseId` / `kitchenId` GUIDs, none free text. |
+| WEB-5 / LW-3 | fixed (defensive) | Does **not** reproduce through a UI sign-out: on master the loan dashboard re-reads its lists and readiness (WEB-5a: 2 reads; WEB-5b: first settled «access», before and after). Fixed as specified: `reset()` via `SessionResets`, readiness back to `loading`, no fetch without Loans.View. The late-write case is proved in unit tests. LW-3 is done here, so LOAN-DELIVERY-WEB-FU step 5 can be skipped. |
+| WEB-6 | fixed | Unit test: a pair arriving after a sign-out is not saved. |
+| WEB-7 | fixed | Before (cr4): Escape in the open keeper picker → `list true→false, drawer open false`. After: the list closes, the drawer stays open, and the next Escape closes the drawer. |
+| WEB-8 | fixed | Before: a burst of 5 × 401, then `/login`. After: `/login` with 0 × 401. |
+| WEB-9 | fixed | `util/csv.ts` deleted; the design-system demo uses `core/csv`. |
+| WEBF-1 | fixed | Proved with an **existing** borrower; the new-borrower path is already covered by the API's `NationalIdTaken`. Before: POST statuses `[201,201]`, psql 3 loans for the borrower (1 existed before the wizard). After: `[201]`, 2 loans. |
+| WEBF-2 | fixed | Store count drawer: 200 lines before → 210 after = psql 210. |
+| WEBF-3 | fixed | Store section: «الأرصدة · 200 سطر» before → «210 سطر» after = psql 210. |
+| WEBF-4 | fixed | Unit test: 19.99, 4.35 and 1.15 are rejected by the old expression and accepted by `isMoney`. No live run (a pure function). |
+| WEBF-5 | fixed | 73 requests in the dev data. Before: no pager. After: a pager; page 2 shows 23 rows (`page=1` on the wire); a filter change goes back to page 1. |
+| WEBF-6 | fixed | An Employee-only user. Before: 2 × 403 (`/api/leaves/policy`, `/api/leaves/summary/{id}`) and no message on a stubbed 409. After: 0 × 403, and the message «يتداخل هذا الطلب مع طلب آخر…» is shown. |
+| WEBF-7 | fixed | A stubbed 450-row queue. Before: the total read 200.00 ج.م. and the oldest rows were shown. After: pages 1, 2, 3 read, total 450.00 ج.م., rows CRQ-0449…0445 shown. |
+| WEBF-8 | fixed | Code only: the reject button is disabled while busy, and the reason box closes only on success. Not run live (no pending entry in the dev data). |
+| WEBF-9 | fixed | «حفظ» within 300 ms of an amount change: enabled before → disabled after. |
+| WEBF-10 | fixed | A failed borrower read: no message before → «حدث خطأ غير متوقع. حاول مرة أخرى.» after. |
+| A11Y-1 | fixed | Before (cr4): Tab never reaches a row. After: Tab reaches the row (outline solid), and Enter opens it. |
+| A11Y-2 | fixed | Before: the drawer had no `role` and focus stayed outside it, with 20 of 25 Tabs leaving it. The search lost focus, with 9 of 10 Tabs leaving it. The reason dialog took no focus and ignored Escape. After: all three are named modal dialogs, 0 Tabs leave them, and focus returns to the row, «رفض», or the search trigger. |
+
+**Corrections applied:**
+- **C-1:** the localStorage lease; both paths proved.
+- **C-2:** the keys/getAll rebuild was not needed, since WEB-4 is disputed. The grep was done.
+- **C-3:** `OverlayStack`, covering six overlays, with a spec.
+- **C-4:** `util/page-through.ts`, with the page base set per endpoint and a 100-page cap.
+- **C-5:** the queue is sorted by `createdAtUtc`, because `TransactionSummary` has no submitted date; the page-through holds the whole queue.
+- **C-6:** `interactiveRows`, set to false on 10 tables:
+  - needs, the design-system demo, loan collections;
+  - inventory reports, stock, transactions;
+  - kitchen reports, kitchen stock, waste, the kitchen staff dashboard.
+- **C-7:** no fetch without Loans.View; the first render is captured; LW-3 recorded.
+- **C-8:** `@angular/cdk ~22.1.7`, which resolved to 22.1.8, the same minor as core 22.1.7. `^22.1.0` resolved to 22.2.2 and was rejected. **`CdkTrapFocus` is imported, not `A11yModule`**: with `A11yModule` the initial bundle was 502.42 kB, over the 500 kB budget.
+- **C-9:** as specified, plus the bystander psql count.
+- **C-10:** see the API follow-ups below.
+
+**Bundle (initial):** 483.48 kB (126.24 kB transfer) before → 497.88 kB (129.88 kB) after.
+
+**Unit tests:** 20 files / 205 tests → 28 / **237**.
+
+**Proofs** (`e2e/cloud/cr1…cr4.mjs`). "Before" ran on the unfixed code via `git stash`; "after" ran on the commit.
+
+| Proof | Before | After |
+|---|---|---|
+| cr1 | 16 steps, 11 failures | 16 / 0 |
+| cr2 | 10 steps, 5 failures (WEBF-2/3/7; WEB-5 did not reproduce) | 10 / 0 |
+| cr3 | 8 steps, 6 failures | 8 / 0 |
+| cr4 | 21 steps, 14 failures | 21 / 0 |
+
+**Older proofs re-run on the final code (locally).** Every failure was compared with the same proof run against unmodified
+`origin/master` (a worktree on :4202, same API and database). The failures are **identical: no regression**.
+
+| Proofs | Result | Cause (the same on master) |
+|---|---|---|
+| w0 296/0, w8 50/0, w9 71/0, w11 92/0, brand 27/0, fu1 23/0, rv 50/0, r2w0 66/0, r2w1 51/0, r2w6 46/0, r2w7 51/0, r2w8 48/0, r2wfu1 25/0, r2wfu2 20/0, r2wfu4 28/0, r2wfu5 14/0; chain and scope-kitchen-accountant exit 0 | pass | — |
+| w1, w3, w5, w6, w7, d6 | fail (`selectOption` / `waitFor` timeouts, kitchen scope) | The new KitchenManager and Cook logins are staffed on no kitchen in this database. |
+| w2 (3), w4 (5), w10 (1), w12 (41; 37 on master), d0 (2), d1 (4), d9 (1106 steps, 24) | fail | Latin words in stored KPROOF data («rv-web», «Main Site», «RV3 discard draft», test logins), and data preconditions. w12's 4 extra failures come from which stored rows a drawer opens first. |
+| d2 (9) | fail | The same as master. The transfers report's 3 GUIDs appear on master too (checked on both builds). |
+| d3, d4, d5, d7, d8, r2w2, r2w4, r2w5, r2wfu6 | crash | Linux-only paths (`D:\D:\…` on Windows). |
+| r2w3 | crash | Hard-codes :4200. |
+| ld1 | crash | Needs a host `psql` (`spawnSync psql ENOENT`). LD-WEB ran it in the cloud. |
+
+**Decisions taken**
+- **WEB-4** is disputed and no codec was added (evidence above). The interceptor leaves parameters unchanged.
+- **Session resets** go through a new `core/auth/session-resets.ts` registry, because `data/reference` may not import
+  `data/finance` (the lint boundary).
+- **Cross-tab reload:** a tab reloads when another tab signs out or signs in as a different employee, because the in-memory
+  stores then belong to the previous user. This was found while proving WEB-5 across tabs. A rotation for the same
+  employee never reloads.
+- **Late-write guard:** the generation guard was also added to `WholeListCache` and `BatchIdCache`, which have the same
+  late-write shape.
+- **WEBF-1:** the wizard emits `saved` straight after the POST. If the detail read then fails, it shows «سُجّل القرض —
+  تعذّر عرض تفاصيله الآن، افتحه من قائمة القروض.» and leaves the status unknown (no payout button) rather than guessing
+  «مسودة».
+- **WEBF-4:** `isMoney` moved to `util/money.ts` (finance re-exports it), because kitchen code may not import from finance.
+- **WEBF-5:** a small «السابق / التالي» pager on the leave list, which is not an `ams-table`. The total comes from the
+  response body.
+- **WEBF-7** was proved with a stubbed 450-row queue, because the dev data has no queue that long.
+- **Search accessibility:** the search's results are a `listbox` only when they hold options. On master, axe reports
+  `aria-required-children` on the empty list.
+- **Proof side effect:** the kitchen-store mode is set to `Both` while cr2 runs, and put back afterwards.
+
+**Known gaps**
+- The «بانتظار قرارك» section of the leave page still reads only the first 50 pending requests. It is outside WEBF-5's
+  scope.
+- The release drawer's and the issue drawer's balances use `listAll` but were not walked live. The store section and the
+  count drawer were walked; they use the same helper, which is unit-tested.
+- WEBF-8 was not run live (no pending entry in the dev data).
+- Several older proofs can't run on Windows as written (paths, :4200, host `psql`). That is the environment, not the code.
+
+**API follow-ups (C-10)**
+- **AUTH-3 is still required.** A tab killed mid-refresh, two browsers, or clock skew can still re-present a rotated token.
+- No free-text value interpolated into a URL template was found.
+- **Paging convention:** leaves return `totalCount` in the body, while the RV6 lists use `X-Total-Count`. One convention
+  would let `ServerPaging` serve both.
+- **Store balances:** a server-side store balance aggregate would replace the `listAll` page-throughs in the release and
+  issue drawers.
+
+**Gates (each step)**
+- `ng lint`: «All files pass linting.»
+- `ng test`: 205 → 220 → 231 → 234 → 237, all green.
+- `ng build --configuration production`: exit 0, with only the pre-existing NG8113 warning.
+- `scripts/hex-gate.sh`: 0.
+- `scripts/secret-grep.sh`: 0.

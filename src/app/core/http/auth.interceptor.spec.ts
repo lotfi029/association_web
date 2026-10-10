@@ -71,6 +71,29 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
     expect(navigateByUrl).toHaveBeenCalledWith('/login');
   });
 
+  for (const status of [429, 503, 0]) {
+    it(`/refresh answered ${status}: stays signed in, the request fails with its own 401, the next one refreshes (CW-2)`, async () => {
+      const first = firstValueFrom(http.get('/api/things'));
+      backend.expectOne('/api/things').flush(null, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+      const refresh = backend.expectOne('/api/auth/refresh');
+      if (status === 0) refresh.error(new ProgressEvent('error'));
+      else refresh.flush(null, { status, statusText: 'x' });
+      expect(((await first.catch((e: unknown) => e)) as HttpErrorResponse).status).toBe(401);
+      expect(store.refreshToken()).toBe('ref-A');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      const second = firstValueFrom(http.get('/api/things'));
+      backend.expectOne('/api/things').flush(null, { status: 401, statusText: 'Unauthorized' });
+      await settle();
+      backend.expectOne('/api/auth/refresh').flush(pair('B'));
+      await settle();
+      backend.expectOne('/api/things').flush({ ok: true });
+      expect(await second).toEqual({ ok: true });
+      expect(store.refreshToken()).toBe('ref-B');
+    });
+  }
+
   it('a POST answered 503 is sent exactly once (WEB-3)', async () => {
     const result = firstValueFrom(http.post('/api/things', {}));
     backend.expectOne('/api/things').flush(null, { status: 503, statusText: 'Service Unavailable' });

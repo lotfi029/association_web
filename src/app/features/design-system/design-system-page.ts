@@ -195,7 +195,7 @@ interface PagedTableDemoRow {
            the same way the permission-matrix demo above already does for R3. -->
 
       <ams-card heading="جدول مقسم إلى صفحات (ams-paged-table)">
-        <ams-paged-table
+        <ams-paged-table [interactiveRows]="false"
           [columns]="pagedTableColumns"
           [rows]="pagedTableRows()"
           [rowId]="pagedTableRowId"

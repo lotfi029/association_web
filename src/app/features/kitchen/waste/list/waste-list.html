@@ -11,7 +11,7 @@
   } @else if (total() === 0) {
     <ams-empty message="لا يوجد هدر مسجَّل." />
   } @else {
-    <ams-paged-table
+    <ams-paged-table [interactiveRows]="false"
       [columns]="columns"
       [rows]="items()"
       [rowId]="rowId"

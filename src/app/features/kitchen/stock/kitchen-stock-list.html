@@ -9,7 +9,7 @@
   @if (stock.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText">
+    <ams-table [interactiveRows]="false" [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText">
       <div amsTableToolbar class="filters">
         <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="onKitchenChange($any($event) ?? '')" />
       </div>

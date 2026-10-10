@@ -47,7 +47,7 @@
     <div class="ams-table-cards">
       @for (row of rows(); track rowId()(row)) {
         <!--
-          W3 fix: no `role="button"` here (unlike the desktop `<tr>`) — a real, interactive
+          W3 fix: no `role="button"` here (nor on the desktop `<tr>`) — a real, interactive
           `role="checkbox"` sits inside this card, and ARIA forbids nesting interactive widgets
           inside a "button" role. The prototype makes the identical trade on its own clickable
           `<tr>` (`hr-module-prototype.html:592`): `tabindex="0"`, no `role`, so its nested
@@ -56,9 +56,9 @@
         -->
         <div
           class="ams-table-card"
-          tabindex="0"
-          (click)="rowClicked.emit(row)"
-          (keydown.enter)="rowClicked.emit(row)"
+          [attr.tabindex]="interactiveRows() ? 0 : null"
+          (click)="interactiveRows() && rowClicked.emit(row)"
+          (keydown.enter)="onRowEnter($event, row)"
         >
           @if (selectable()) {
             <!--
@@ -131,7 +131,14 @@
         </thead>
         <tbody>
           @for (row of rows(); track rowId()(row)) {
-            <tr class="ams-table-row" (click)="rowClicked.emit(row)">
+            <!-- A11Y-1: a clickable row is reachable and opened from the keyboard (Tab + Enter), with a focus ring. -->
+            <tr
+              class="ams-table-row"
+              [class.ams-table-row--interactive]="interactiveRows()"
+              [attr.tabindex]="interactiveRows() ? 0 : null"
+              (click)="interactiveRows() && rowClicked.emit(row)"
+              (keydown.enter)="onRowEnter($event, row)"
+            >
               @if (selectable()) {
                 <td class="ams-table-tick">
                   <div

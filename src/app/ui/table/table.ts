@@ -87,6 +87,8 @@ export class AmsTable<T> implements AfterContentInit {
   readonly selectable = input(false);
   readonly selectedIds = model<ReadonlySet<string>>(new Set());
   readonly rowClicked = output<T>();
+  /** C-6: false where the host binds no `(rowClicked)` — such rows are not focusable and open nothing. */
+  readonly interactiveRows = input(true);
   /** W12: cell templates a wrapper (`ams-paged-table`) collected from its own content and hands on — Angular's
    * content queries don't see templates re-projected through a wrapper's `<ng-content>`. Own templates win. */
   readonly forwardedTemplates = input<readonly AmsCellTemplateDirective<T>[]>([]);
@@ -165,6 +167,13 @@ export class AmsTable<T> implements AfterContentInit {
     } else {
       this.selectedIds.set(new Set(this.rows().map((row) => this.rowId()(row))));
     }
+  }
+
+  /** A11Y-1: Enter on a focused row opens it — never an Enter that started on the row's selection checkbox. */
+  protected onRowEnter(event: Event, row: T): void {
+    if (!this.interactiveRows() || (event.target as Element | null)?.closest('.ams-table-tick, .ams-checkbox')) return;
+    event.preventDefault();
+    this.rowClicked.emit(row);
   }
 
   protected toggleRow(id: string, event: Event): void {

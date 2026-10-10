@@ -24,7 +24,7 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsUseBy } from '@ui/use-by/use-by';
 import type { TableColumn } from '@ui/table/table';
-import { downloadCsv, rowsToCsv } from '@util/csv';
+import { downloadCsv, toCsv } from '@core/csv/csv';
 
 interface PagedTableDemoRow {
   readonly id: string;
@@ -282,7 +282,7 @@ interface PagedTableDemoRow {
         </div>
       </ams-card>
 
-      <ams-card heading="تنسيقات core/format وتصدير CSV (util/csv)">
+      <ams-card heading="تنسيقات core/format وتصدير CSV (core/csv)">
         <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap: var(--s4); font-size: 14px">
           <div><b>qty</b><br />{{ formatQtyDemo }}</div>
           <div><b>money</b><br />{{ formatMoneyDemo }}</div>
@@ -480,7 +480,7 @@ export class DesignSystemPage {
   protected readonly expirySoon = addDaysToToday(3);
   protected readonly expiryPast = addDaysToToday(-2);
 
-  // ─── M0 demo state — core/format + util/csv ─────────────────────────────────────────────────
+  // ─── M0 demo state — core/format + core/csv ─────────────────────────────────────────────────
 
   protected readonly formatQtyDemo = qty(4.5, 'كجم');
   protected readonly formatMoneyDemo = money(1234.5);
@@ -489,7 +489,7 @@ export class DesignSystemPage {
   protected readonly formatCodeDemo = code('RCV_000087');
 
   protected downloadCsvDemo(): void {
-    const csv = rowsToCsv(this.pagedTableAllRows.slice(0, 5), [
+    const csv = toCsv(this.pagedTableAllRows.slice(0, 5), [
       { header: 'المعرّف', value: (row) => row.id },
       { header: 'الصنف', value: (row) => row.name },
       { header: 'الكمية', value: (row) => row.qty },

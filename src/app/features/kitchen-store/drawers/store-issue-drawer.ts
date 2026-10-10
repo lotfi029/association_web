@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, resource, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -7,7 +7,7 @@ import { number } from '@core/format/format';
 import { KitchenIssuesApiService } from '@data/inventory/kitchen-issues-api.service';
 import type { KitchenIssueDetail } from '@data/inventory/models/kitchen-issue.model';
 import type { OpenKitchenRequestItem } from '@data/inventory/models/kitchen-request.model';
-import type { StockListPage } from '@data/inventory/models/stock.model';
+import { StockApiService } from '@data/inventory/stock-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { ToastBus } from '@util/toast-bus';
@@ -56,15 +56,20 @@ export class StoreIssueDrawer {
     return this.open() && id ? `/api/inventory/kitchen-issues/${id}` : undefined;
   });
 
-  private readonly stock = httpResource<StockListPage>(() => {
-    const store = this.storeId();
-    return this.open() && store && !this.currentId() ? `/api/inventory/stock?warehouseId=${store}&page=0&pageSize=200` : undefined;
+  private readonly stockApi = inject(StockApiService);
+  /** WEBF-2: every stock row of the store (`listAll`) — a balance from the first 200 rows only drops issue lines. */
+  private readonly stock = resource({
+    params: () => {
+      const store = this.storeId();
+      return this.open() && store && !this.currentId() ? { store } : undefined;
+    },
+    loader: ({ params }) => this.stockApi.listAll(params.store),
   });
 
   /** productId → the store's balance (all batches). */
   protected readonly balance = computed(() => {
     const map = new Map<string, number>();
-    for (const row of this.stock.value()?.items ?? []) map.set(row.productId, (map.get(row.productId) ?? 0) + row.quantity);
+    for (const row of this.stock.hasValue() ? this.stock.value().items : []) map.set(row.productId, (map.get(row.productId) ?? 0) + row.quantity);
     return map;
   });
 

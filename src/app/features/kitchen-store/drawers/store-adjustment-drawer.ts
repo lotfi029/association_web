@@ -1,12 +1,12 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, resource, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import { AdjustmentsApiService } from '@data/inventory/adjustments-api.service';
 import { ADJUSTMENT_SELECTABLE_REASONS, type AdjustmentDetail, type AdjustmentReason } from '@data/inventory/models/adjustment.model';
-import type { StockListPage } from '@data/inventory/models/stock.model';
+import { StockApiService } from '@data/inventory/stock-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { enumLabel } from '@util/enum-labels';
@@ -63,9 +63,14 @@ export class StoreAdjustmentDrawer {
     const id = this.currentId();
     return this.open() && id ? `/api/inventory/adjustments/${id}` : undefined;
   });
-  private readonly stock = httpResource<StockListPage>(() => {
-    const store = this.storeId();
-    return this.open() && store && !this.currentId() ? `/api/inventory/stock?warehouseId=${store}&page=0&pageSize=200` : undefined;
+  private readonly stockApi = inject(StockApiService);
+  /** WEBF-2: every stock row of the store (`listAll`), never only the first 200 — a missing row is a missing count line. */
+  private readonly stock = resource({
+    params: () => {
+      const store = this.storeId();
+      return this.open() && store && !this.currentId() ? { store } : undefined;
+    },
+    loader: ({ params }) => this.stockApi.listAll(params.store),
   });
   /**
    * One count line per batch of a batch-tracked product, and one per untracked product (its stock rows summed): the
@@ -73,7 +78,7 @@ export class StoreAdjustmentDrawer {
    */
   protected readonly rows = computed<readonly CountLine[]>(() => {
     const lines = new Map<string, CountLine>();
-    for (const r of this.stock.value()?.items ?? []) {
+    for (const r of this.stock.hasValue() ? this.stock.value().items : []) {
       if (r.quantity <= 0) continue;
       const untracked = this.referenceStore.batchesOf(r.warehouseId).get(r.batchId)?.batchNumber === '(none)';
       const key = untracked ? `p:${r.productId}` : `b:${r.batchId}`;

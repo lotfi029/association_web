@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { SessionResets } from '@core/auth/session-resets';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { LoanReadinessStore } from './loan-readiness.store';
@@ -17,11 +18,17 @@ export class LoanSetupStore {
   private readonly permissions = inject(PermissionService);
   private readonly readiness = inject(LoanReadinessStore);
   private loading: Promise<void> | null = null;
+  /** WEB-5: bumped by `reset()` so a load that started before a sign-out never writes into the next session. */
+  private generation = 0;
 
   readonly centers = signal<readonly LoanCenterItem[]>([]);
   readonly villages = signal<readonly LoanVillageItem[]>([]);
   readonly projects = signal<readonly LoanProjectItem[]>([]);
   readonly loaded = signal(false);
+
+  constructor() {
+    inject(SessionResets).register(() => this.reset());
+  }
 
   readonly activeCenters = computed(() => this.centers().filter((c) => c.isActive));
   readonly activeProjects = computed(() => this.projects().filter((p) => p.isActive));
@@ -44,19 +51,31 @@ export class LoanSetupStore {
     return this.ensureLoaded();
   }
 
+  /** WEB-5: called from `ReferenceStore.invalidateAll()` (sign-out, login, change-password) — the next user starts empty. */
+  reset(): void {
+    this.generation++;
+    this.loading = null;
+    this.loaded.set(false);
+    this.centers.set([]);
+    this.villages.set([]);
+    this.projects.set([]);
+  }
+
   private async load(): Promise<void> {
+    const generation = this.generation;
     try {
       const [centers, villages, projects] = await Promise.all([
         firstValueFrom(this.api.centers(true)),
         firstValueFrom(this.api.villages(null, true)),
         firstValueFrom(this.api.projects(true)),
       ]);
+      if (generation !== this.generation) return;
       this.centers.set(centers);
       this.villages.set(villages);
       this.projects.set(projects);
       this.loaded.set(true);
     } finally {
-      this.loading = null;
+      if (generation === this.generation) this.loading = null;
     }
   }
 }

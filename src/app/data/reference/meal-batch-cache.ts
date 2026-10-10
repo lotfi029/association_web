@@ -15,6 +15,8 @@ export class MealBatchCache {
   private readonly lookups = inject(ReferenceLookupsApiService);
   private readonly _byId = signal<ReadonlyMap<string, ReferenceMealBatch | null>>(new Map());
   private readonly inFlight = new Set<string>();
+  /** WEB-5: bumped by `clear()` — a fetch that started before it never writes into the next session. */
+  private generation = 0;
 
   readonly byId = this._byId.asReadonly();
 
@@ -22,14 +24,21 @@ export class MealBatchCache {
     for (const id of new Set(ids)) {
       if (!id || this._byId().has(id) || this.inFlight.has(id)) continue;
       this.inFlight.add(id);
+      const generation = this.generation;
+      const settle = (batch: ReferenceMealBatch | null) => {
+        if (generation !== this.generation) return;
+        this.inFlight.delete(id);
+        this.put(id, batch);
+      };
       firstValueFrom(this.lookups.mealBatch(id))
-        .then((batch) => this.put(id, batch))
-        .catch(() => this.put(id, null))
-        .finally(() => this.inFlight.delete(id));
+        .then((batch) => settle(batch))
+        .catch(() => settle(null));
     }
   }
 
   clear(): void {
+    this.generation++;
+    this.inFlight.clear();
     this._byId.set(new Map());
   }
 

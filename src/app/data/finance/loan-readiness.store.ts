@@ -1,5 +1,6 @@
 import { httpResource } from '@angular/common/http';
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { SessionResets } from '@core/auth/session-resets';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { LoanReadiness } from './models/loan.model';
@@ -22,11 +23,18 @@ export class LoanReadinessStore {
   private readonly permissions = inject(PermissionService);
   private readonly canView = computed(() => this.permissions.has(FinancePermissions.Loans.View));
 
-  private readonly readiness = httpResource<LoanReadiness>(() => (this.canView() ? '/api/finance/loans/readiness' : undefined));
-  private readonly products = httpResource<readonly LoanProductLookupItem[]>(() => (this.canView() ? '/api/finance/loans/lookups/products' : undefined));
+  /** WEB-5 / LW-3: bumped by `reset()` (every session change). A new request object makes both resources start over
+   * in the `loading` state, which shows no value — so the next user never sees the previous user's readiness. */
+  private readonly generation = signal(0);
 
-  /** The last readiness read, kept while a refresh is in flight (no flicker back to «جارٍ التحميل…»). */
-  readonly value = computed<LoanReadiness | null>(() => (this.readiness.hasValue() ? this.readiness.value() : null));
+  private readonly readiness = httpResource<LoanReadiness>(() => this.request('/api/finance/loans/readiness'));
+  private readonly products = httpResource<readonly LoanProductLookupItem[]>(() => this.request('/api/finance/loans/lookups/products'));
+
+  /** The last readiness read, kept while a refresh is in flight (no flicker back to «جارٍ التحميل…»); none while a
+   * new session's first read is loading. */
+  readonly value = computed<LoanReadiness | null>(() =>
+    this.readiness.status() !== 'loading' && this.readiness.hasValue() ? this.readiness.value() : null,
+  );
 
   readonly state = computed<LoanReadinessState>(() => {
     const r = this.value();
@@ -39,13 +47,28 @@ export class LoanReadinessStore {
 
   /** The smallest active funding-type amount, or null with no active type (or before the read). */
   readonly minProductAmount = computed<number | null>(() => {
-    const list = this.products.hasValue() ? this.products.value() : [];
+    const list = this.products.status() !== 'loading' && this.products.hasValue() ? this.products.value() : [];
     return list.length ? Math.min(...list.map((p) => p.amount)) : null;
   });
+
+  constructor() {
+    inject(SessionResets).register(() => this.reset());
+  }
 
   refresh(): void {
     if (!this.canView()) return;
     this.readiness.reload();
     this.products.reload();
+  }
+
+  /** Called from `ReferenceStore.invalidateAll()`. Fetches nothing without `Loans.View` (C-7): the request is
+   * re-evaluated, and without the permission it is `undefined` (idle). */
+  reset(): void {
+    this.generation.update((g) => g + 1);
+  }
+
+  private request(url: string): { url: string } | undefined {
+    this.generation();
+    return this.canView() ? { url } : undefined;
   }
 }

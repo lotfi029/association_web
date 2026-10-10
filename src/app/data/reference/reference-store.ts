@@ -29,6 +29,7 @@ import type {
 import { ActiveSeasonStore } from './active-season.store';
 import { FinanceNamesStore } from './finance-names.store';
 import { FundScopeStore } from './fund-scope.store';
+import { SessionResets } from '@core/auth/session-resets';
 import { MealBatchCache } from './meal-batch-cache';
 import { MasterDataApiService } from './services/master-data-api.service';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
@@ -78,6 +79,8 @@ export interface ReferenceEmployee {
 class WholeListCache<TRaw, TNormalized> {
   private readonly _rows = signal<readonly TRaw[] | null>(null);
   private inFlight: Promise<void> | null = null;
+  /** WEB-5: bumped by `invalidate()` so a load that started before it never writes the previous session's rows. */
+  private generation = 0;
 
   constructor(
     private readonly load: () => Observable<readonly TRaw[]>,
@@ -100,17 +103,21 @@ class WholeListCache<TRaw, TNormalized> {
    * page that needs this list mounts) genuinely retries. */
   ensureLoaded(): void {
     if (this._rows() !== null || this.inFlight) return;
+    const generation = this.generation;
     this.inFlight = firstValueFrom(this.load())
-      .then((rows) => this._rows.set(rows))
+      .then((rows) => {
+        if (generation === this.generation) this._rows.set(rows);
+      })
       .catch(() => {
         /* leave _rows unset so the next call retries */
       })
       .finally(() => {
-        this.inFlight = null;
+        if (generation === this.generation) this.inFlight = null;
       });
   }
 
   invalidate(): void {
+    this.generation++;
     this._rows.set(null);
     this.inFlight = null;
   }
@@ -135,6 +142,7 @@ class BatchIdCache<TRaw, TNormalized> {
    * caller's effect re-ran, the id was still unknown, and it was fetched again (161 calls in 10 s on a delivery). */
   private readonly missing = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private generation = 0;
 
   constructor(
     private readonly fetchByIds: (ids: readonly string[]) => Observable<readonly TRaw[]>,
@@ -175,8 +183,10 @@ class BatchIdCache<TRaw, TNormalized> {
     for (let i = 0; i < ids.length; i += BATCH_CHUNK_SIZE) {
       chunks.push(ids.slice(i, i + BATCH_CHUNK_SIZE));
     }
+    const generation = this.generation;
     firstValueFrom(forkJoin(chunks.map((chunk) => this.fetchByIds(chunk))))
       .then((chunkResults) => {
+        if (generation !== this.generation) return; // WEB-5: invalidated (sign-out) while in flight
         this._resolved.update((current) => {
           const next = new Map(current);
           for (const rows of chunkResults) {
@@ -192,6 +202,7 @@ class BatchIdCache<TRaw, TNormalized> {
   }
 
   invalidate(): void {
+    this.generation++;
     this._resolved.set(new Map());
     this.pending.clear();
     this.missing.clear();
@@ -241,6 +252,7 @@ export class ReferenceStore {
   private readonly masterData = inject(MasterDataApiService);
   private readonly lookups = inject(ReferenceLookupsApiService);
   private readonly mealBatchCache = inject(MealBatchCache);
+  private readonly sessionResets = inject(SessionResets);
 
   // ─── Categories / units — single source (Inventory.*.View); no Kitchen-side lookup exists for
   // either, so a Kitchen-only caller simply gets an empty cache (nothing in M0 needs them yet). ──
@@ -547,10 +559,12 @@ export class ReferenceStore {
     }
   }
 
-  /** The hook every future master-data write (M1+) calls after a confirmed create/update/status
-   * change, so the next read reflects it rather than serving a stale cached list. Not called by
-   * anything in M0 — there are no master-data writes yet. */
+  /** Called after a confirmed master-data write (so the next read is fresh) and on every session change — sign-out
+   * (`shell.ts`), login, change-password, the departments self-sign-out. WEB-5 / LW-3: it also resets the root stores
+   * that would otherwise carry the previous user's data into the next session (loan setup, category kinds, loan
+   * readiness); every cache drops a load still in flight for the previous session. */
   invalidateAll(): void {
+    this.sessionResets.resetAll();
     this.activeSeasons.reset();
     this.fundScope.reset();
     this.financeNames.reset();

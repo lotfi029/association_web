@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authGuard } from '@core/permissions/permission.guard';
 import type { AuthTokens } from './auth-tokens.model';
 import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
@@ -22,16 +22,35 @@ describe('TokenStore + authGuard (WEB-1, WEB-8)', () => {
     localStorage.clear();
   });
 
-  it('adopts the pair another tab writes, and its sign-out', () => {
+  const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
+
+  it('adopts the pair another tab writes, and its sign-out (which reloads this tab)', () => {
+    const reload = vi.spyOn(TokenStore.prototype as unknown as { sessionChanged: () => void }, 'sessionChanged').mockImplementation(() => undefined);
     localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('A')));
     const store = TestBed.inject(TokenStore);
     expect(store.refreshToken()).toBe('ref-A');
     localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('B')));
     window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
     expect(store.refreshToken()).toBe('ref-B');
+    expect(reload).not.toHaveBeenCalled();
     localStorage.removeItem(TOKENS_STORAGE_KEY);
     window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
     expect(store.isAuthenticated()).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+    reload.mockRestore();
+  });
+
+  it('another tab signing in as a different employee reloads this tab (WEB-5); the same employee does not', () => {
+    const reload = vi.spyOn(TokenStore.prototype as unknown as { sessionChanged: () => void }, 'sessionChanged').mockImplementation(() => undefined);
+    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('A'), accessToken: jwt('emp-1') }));
+    TestBed.inject(TokenStore);
+    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('B'), accessToken: jwt('emp-1') }));
+    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
+    expect(reload).not.toHaveBeenCalled();
+    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('C'), accessToken: jwt('emp-2') }));
+    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    reload.mockRestore();
   });
 
   it('ignores other keys', () => {

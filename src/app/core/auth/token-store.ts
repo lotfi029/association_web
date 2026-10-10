@@ -1,4 +1,5 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { decodeAccessToken } from '@core/permissions/jwt';
 import type { AuthTokens } from './auth-tokens.model';
 
 export const TOKENS_STORAGE_KEY = 'ams.auth.tokens';
@@ -11,6 +12,10 @@ export const TOKENS_STORAGE_KEY = 'ams.auth.tokens';
  * CR-WEB (WEB-1): every tab shares the one stored pair. A tab hears another tab's rotation (or sign-out) through the
  * `storage` event and adopts it at once, so it never sends a refresh token another tab has already rotated — the API
  * reads that as theft and revokes every session (`RefreshToken.cs`).
+ *
+ * WEB-5: when another tab signs out, or signs in as a different employee, this tab reloads — every root store and cache
+ * in memory belongs to the previous user, and a reload is the one reset that misses nothing (the guard then sends a
+ * signed-out tab to /login). A rotation of the same employee's pair never reloads.
  */
 @Injectable({ providedIn: 'root' })
 export class TokenStore {
@@ -26,10 +31,19 @@ export class TokenStore {
     if (typeof window === 'undefined') return;
     const onStorage = (event: StorageEvent) => {
       // `key === null` is a `localStorage.clear()` in another tab.
-      if (event.key === TOKENS_STORAGE_KEY || event.key === null) this._tokens.set(readFromStorage());
+      if (event.key !== TOKENS_STORAGE_KEY && event.key !== null) return;
+      const before = this._tokens();
+      const after = readFromStorage();
+      this._tokens.set(after);
+      if (before && (!after || subjectOf(before) !== subjectOf(after))) this.sessionChanged();
     };
     window.addEventListener('storage', onStorage);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', onStorage));
+  }
+
+  /** Another tab ended this session or started another user's. Overridable in specs. */
+  protected sessionChanged(): void {
+    window.location.reload();
   }
 
   set(tokens: AuthTokens): void {
@@ -64,6 +78,10 @@ export class TokenStore {
     const at = new Date(tokens.refreshTokenExpiresAt).getTime();
     return Number.isFinite(at) && Date.now() >= at;
   }
+}
+
+function subjectOf(tokens: AuthTokens): string {
+  return decodeAccessToken(tokens.accessToken)?.sub ?? '';
 }
 
 function readFromStorage(): AuthTokens | null {

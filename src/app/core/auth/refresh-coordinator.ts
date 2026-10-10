@@ -1,8 +1,17 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, finalize, shareReplay, tap, throwError } from 'rxjs';
-import { TokenStore } from './token-store';
+import { Observable, defer, finalize, firstValueFrom, shareReplay, throwError } from 'rxjs';
+import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
 import type { AuthTokens } from './auth-tokens.model';
+
+const LOCK_NAME = 'ams.auth.refresh';
+export const LEASE_KEY = 'ams.auth.refresh.lease';
+export const LEASE_MS = 10_000;
+
+interface Lease {
+  readonly tabId: string;
+  readonly until: number;
+}
 
 /**
  * Single-flight refresh — the most important thing in this session (G3). Read
@@ -16,6 +25,18 @@ import type { AuthTokens } from './auth-tokens.model';
  * (`shareReplay` over one real HTTP call), so N concurrent 401s produce exactly one
  * `/api/auth/refresh` request and all N retries share its result.
  *
+ * CR-WEB (WEB-1, WEB-6) — the same guarantee across tabs:
+ * - The rotation runs under one cross-tab lock: `navigator.locks` (`ams.auth.refresh`) where the browser has it, else a
+ *   localStorage lease (`ams.auth.refresh.lease`, `{ tabId, until }`, 10 s; written then read back; a tab without it
+ *   waits up to 10 s for the `storage` event on `ams.auth.tokens`). The new pair is written to storage before the lock
+ *   or lease is released.
+ * - Inside the lock the stored pair is re-read first: if another tab already rotated the token (or this tab's failed
+ *   request carried an access token that has since been replaced), that pair is used and `/refresh` is never called.
+ * - The rotated pair is saved only if storage still holds the refresh token that was sent — a refresh that finishes
+ *   after a sign-out never brings the session back (WEB-6).
+ *
+ * The API's own grace window (AUTH-3) is still needed: a tab killed mid-refresh, two browsers, clock skew.
+ *
  * Uses `HttpBackend` directly, bypassing every registered interceptor (including the auth
  * interceptor itself) — the refresh call must never recurse into its own 401 handling, and must
  * never carry a stale `Authorization` header (the refresh token in the body is what authenticates
@@ -25,43 +46,133 @@ import type { AuthTokens } from './auth-tokens.model';
 export class RefreshCoordinator {
   private readonly tokenStore = inject(TokenStore);
   private readonly http = new HttpClient(inject(HttpBackend));
+  private readonly tabId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
   private inFlight$: Observable<AuthTokens> | null = null;
 
-  refresh(): Observable<AuthTokens> {
+  /** `failedAccessToken`: the bearer the 401'd request carried — if storage already holds a different one, it is used. */
+  refresh(failedAccessToken?: string | null): Observable<AuthTokens> {
     if (this.inFlight$) {
       return this.inFlight$;
     }
 
-    const refreshToken = this.tokenStore.refreshToken();
-    if (!refreshToken) {
+    if (!this.tokenStore.refreshToken() && !this.tokenStore.reloadFromStorage()) {
       this.tokenStore.clear();
       return throwError(() => new Error('No refresh token available.'));
     }
 
-    const shared$ = this.http
-      .post<AuthTokens>(
-        '/api/auth/refresh',
-        { refreshToken },
-        { headers: { 'Accept-Language': 'ar', 'Content-Type': 'application/json' } },
-      )
-      .pipe(
-        tap((tokens) => this.tokenStore.set(tokens)),
-        catchError((error: unknown) => {
-          // Auth.InvalidRefreshToken / Auth.AccountLocked / Auth.AccessRevoked /
-          // Auth.EmployeeInactive all land here — none of them are recoverable client-side.
-          this.tokenStore.clear();
-          return throwError(() => error);
-        }),
-        finalize(() => {
-          // Cleared whether the refresh succeeded or failed, so the *next* genuine expiry
-          // starts a fresh single-flight round rather than replaying this settled one forever.
-          this.inFlight$ = null;
-        }),
-        shareReplay({ bufferSize: 1, refCount: false }),
-      );
+    const shared$ = defer(() => this.exclusive(() => this.rotate(failedAccessToken ?? null))).pipe(
+      finalize(() => {
+        // Cleared whether the refresh succeeded or failed, so the *next* genuine expiry
+        // starts a fresh single-flight round rather than replaying this settled one forever.
+        this.inFlight$ = null;
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
 
     this.inFlight$ = shared$;
     return shared$;
   }
+
+  /** Runs under the cross-tab lock. */
+  private async rotate(failedAccessToken: string | null): Promise<AuthTokens> {
+    const current = this.tokenStore.reloadFromStorage();
+    if (!current) throw new Error('Signed out.');
+    if (failedAccessToken && current.accessToken !== failedAccessToken && !this.tokenStore.isAccessTokenExpired()) {
+      // Another tab (or an earlier round) already rotated the pair: retry with it, never re-present a rotated token.
+      return current;
+    }
+
+    const sent = current.refreshToken;
+    try {
+      const tokens = await firstValueFrom(
+        this.http.post<AuthTokens>(
+          '/api/auth/refresh',
+          { refreshToken: sent },
+          { headers: { 'Accept-Language': 'ar', 'Content-Type': 'application/json' } },
+        ),
+      );
+      const now = this.tokenStore.reloadFromStorage();
+      if (now?.refreshToken !== sent) {
+        // WEB-6: signed out (or signed in again) while the call was in flight — don't resurrect the old session.
+        if (now) return now;
+        throw new Error('Signed out during refresh.');
+      }
+      this.tokenStore.set(tokens);
+      return tokens;
+    } catch (error: unknown) {
+      // Auth.InvalidRefreshToken / Auth.AccountLocked / Auth.AccessRevoked / Auth.EmployeeInactive — none recoverable
+      // client-side. Cleared only if storage still holds the token that failed: another tab may hold a newer pair.
+      const now = this.tokenStore.reloadFromStorage();
+      if (now && now.refreshToken !== sent) return now;
+      this.tokenStore.clear();
+      throw error;
+    }
+  }
+
+  private exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+    if (locks?.request) return locks.request(LOCK_NAME, { mode: 'exclusive' }, () => work()) as Promise<T>;
+    return this.withLease(work);
+  }
+
+  /** C-1: the fallback when `navigator.locks` is missing (no secure context). */
+  private async withLease<T>(work: () => Promise<T>): Promise<T> {
+    if (!this.takeLease()) {
+      await waitForTokensChange(LEASE_MS);
+      // The holder rotated (rotate() re-reads storage and uses that pair) or its lease ran out (take it now).
+      if (!this.takeLease()) return work();
+    }
+    try {
+      return await work();
+    } finally {
+      this.releaseLease();
+    }
+  }
+
+  private takeLease(): boolean {
+    try {
+      const held = readLease();
+      if (held && held.until > Date.now() && held.tabId !== this.tabId) return false;
+      localStorage.setItem(LEASE_KEY, JSON.stringify({ tabId: this.tabId, until: Date.now() + LEASE_MS } satisfies Lease));
+      return readLease()?.tabId === this.tabId;
+    } catch {
+      return true; // storage disabled: this tab is alone anyway
+    }
+  }
+
+  private releaseLease(): void {
+    try {
+      if (readLease()?.tabId === this.tabId) localStorage.removeItem(LEASE_KEY);
+    } catch {
+      // storage disabled
+    }
+  }
+}
+
+function readLease(): Lease | null {
+  const raw = localStorage.getItem(LEASE_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as Lease;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolves on the next `storage` event for the token pair, or after `ms`. */
+function waitForTokensChange(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') return resolve();
+    const done = () => {
+      window.removeEventListener('storage', onStorage);
+      clearTimeout(timer);
+      resolve();
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === TOKENS_STORAGE_KEY || event.key === null) done();
+    };
+    const timer = setTimeout(done, ms);
+    window.addEventListener('storage', onStorage);
+  });
 }

@@ -4,11 +4,14 @@ import { TokenStore } from '@core/auth/token-store';
 import { PermissionService } from './permission.service';
 import type { Permission } from './permissions';
 
-/** Blocks a lazy route from loading at all if the user isn't signed in. Redirects to /login. */
+/** Blocks a lazy route from loading at all if the user isn't signed in. Redirects to /login.
+ * WEB-8: a stored pair whose refresh token has expired is a finished session — cleared here, so the page never loads
+ * just to fire a burst of 401s that can only end on /login anyway. */
 export const authGuard: CanMatchFn = () => {
   const tokenStore = inject(TokenStore);
   const router = inject(Router);
-  if (tokenStore.isAuthenticated()) return true;
+  if (tokenStore.isAuthenticated() && !tokenStore.isRefreshTokenExpired()) return true;
+  if (tokenStore.isAuthenticated()) tokenStore.clear();
   return router.createUrlTree(['/login']);
 };
 

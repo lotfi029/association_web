@@ -4,9 +4,11 @@ import {
   ContentChildren,
   DestroyRef,
   Directive,
+  ElementRef,
   Input,
   QueryList,
   TemplateRef,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -17,6 +19,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
+import { FocusReturn } from '@ui/overlay/focus-return';
 
 export interface TableColumn {
   readonly key: string;
@@ -128,10 +131,27 @@ export class AmsTable<T> implements AfterContentInit {
   private readonly mediaQuery = window.matchMedia(`(max-width: ${CARD_BREAKPOINT_PX}px)`);
   protected readonly isNarrow = signal(this.mediaQuery.matches);
 
+  private readonly focusReturn = inject(FocusReturn);
+
   constructor() {
     const listener = (event: MediaQueryListEvent) => this.isNarrow.set(event.matches);
     this.mediaQuery.addEventListener('change', listener);
     inject(DestroyRef).onDestroy(() => this.mediaQuery.removeEventListener('change', listener));
+    // CW-6 / C-3: after every render (a reload's new rows included), hand focus back to the row a closed overlay was
+    // opened from, if focus was lost (`ui/overlay/focus-return.ts`).
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterRenderEffect(() => {
+      this.rows();
+      this.isNarrow();
+      this.focusReturn.claim(host);
+    });
+  }
+
+  /** A row was opened (click or Enter) — remembered as the opener of the overlay it opens (C-3). */
+  protected onRowClick(row: T): void {
+    if (!this.interactiveRows()) return;
+    this.focusReturn.activated(this.rowId()(row));
+    this.rowClicked.emit(row);
   }
 
   protected toggleColumn(key: string): void {
@@ -173,6 +193,7 @@ export class AmsTable<T> implements AfterContentInit {
   protected onRowEnter(event: Event, row: T): void {
     if (!this.interactiveRows() || (event.target as Element | null)?.closest('.ams-table-tick, .ams-checkbox')) return;
     event.preventDefault();
+    this.focusReturn.activated(this.rowId()(row));
     this.rowClicked.emit(row);
   }
 

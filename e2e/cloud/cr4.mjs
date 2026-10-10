@@ -7,6 +7,10 @@
 // 4  A11Y-2: focus returns to the row that opened the drawer.
 // 5  A11Y-2: the reason dialog (reject a pending leave) is named, traps focus, closes on Escape, gives focus back.
 // 6  A11Y-2: Ctrl K search is named, traps focus, Escape closes it and focus returns.
+// 7  CW-6 / C-3 (CR-WEB-FU-4): focus returns to the opener row after a save that reloads the list, in both orders —
+//    (a) «حفظ» (the drawer stays open, the list reloads under it), then Escape; (b) «حفظ» with the PUT held back 1.5 s,
+//    Escape at once, the reload lands after the close. Both end on the same `data-row-id` (a re-rendered, connected row).
+//    The saves resend a KPROOF warehouse's own values (an edit, nothing deleted).
 
 import { WEB_URL, Proof, launch, log, login } from './login.mjs';
 import { sleep } from './crlib.mjs';
@@ -104,6 +108,64 @@ try {
       const back = await active(page);
       proof.check('WEB-7: the next Escape closes the drawer', closed, '');
       proof.check('A11Y-2: focus returns to the row that opened it', closed && back.row && back.text === rowText, `${JSON.stringify(back)} (row «${rowText}»)`);
+    }
+  }
+
+  // ---- 7: CW-6 / C-3 — focus after a save that reloads the list, both orders.
+  {
+    const kproofRow = page.locator('tr.ams-table-row', { hasText: 'KPROOF-' }).first();
+    const rowId = await kproofRow.getAttribute('data-row-id');
+    proof.check('C-3: rows carry data-row-id', !!rowId, `data-row-id ${rowId}`);
+    // Before the fix the rows have no data-row-id: the same row is then matched by its text.
+    const rowText = (await kproofRow.textContent()).trim().slice(0, 30);
+    const focused = () =>
+      page.evaluate(() => ({
+        rowId: document.activeElement?.closest?.('[data-row-id]')?.getAttribute('data-row-id') ?? null,
+        tag: document.activeElement?.tagName ?? null,
+        connected: !!document.activeElement?.isConnected,
+        text: (document.activeElement?.closest?.('tr.ams-table-row')?.textContent ?? '').trim().slice(0, 30),
+      }));
+    const sameRow = (f) => f.connected && (rowId ? f.rowId === rowId : f.tag === 'TR' && f.text === rowText);
+    const rowLocator = () => (rowId ? page.locator(`tr.ams-table-row[data-row-id="${rowId}"]`) : page.locator('tr.ams-table-row', { hasText: rowText }).first());
+    const openByKeyboard = async () => {
+      await rowLocator().focus();
+      await page.keyboard.press('Enter');
+      await page.locator('.ams-drawer').first().waitFor({ timeout: 5000 });
+      await sleep(600);
+      await page.locator('.ams-drawer').getByRole('button', { name: 'تعديل' }).first().click();
+    };
+    const listReloaded = () => page.waitForResponse((r) => /\/api\/inventory\/warehouses(\?|$)/.test(new URL(r.url()).pathname + new URL(r.url()).search) && r.request().method() === 'GET', { timeout: 10000 });
+
+    // (a) save, the list reloads under the open drawer, then Escape.
+    {
+      await openByKeyboard();
+      const reloadedA = listReloaded();
+      await page.locator('.ams-drawer').getByRole('button', { name: 'حفظ' }).first().click();
+      await reloadedA;
+      await sleep(800);
+      await page.keyboard.press('Escape');
+      await sleep(800);
+      const a = await focused();
+      proof.check('C-3 (a): save → reload → Escape: focus on the same row', sameRow(a) && (await page.locator('.ams-drawer').count()) === 0, JSON.stringify(a));
+
+      // (b) close first, the reload lands after.
+      await openByKeyboard();
+      const hold = async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback();
+        await sleep(1500);
+        return route.continue();
+      };
+      await page.route('**/api/inventory/warehouses/*', hold);
+      const reloadedB = listReloaded();
+      await page.locator('.ams-drawer').getByRole('button', { name: 'حفظ' }).first().click();
+      await page.keyboard.press('Escape');
+      await sleep(200);
+      const closedFirst = (await page.locator('.ams-drawer').count()) === 0;
+      await reloadedB;
+      await sleep(1000);
+      await page.unroute('**/api/inventory/warehouses/*', hold);
+      const b = await focused();
+      proof.check('C-3 (b): Escape before the reload, then the reload: focus on the same row', closedFirst && sameRow(b), `closed before the reload ${closedFirst}; ${JSON.stringify(b)}`);
     }
   }
 

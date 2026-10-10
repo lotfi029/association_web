@@ -2,6 +2,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Component, input, model, output, signal } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
+import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 
 let reasonDialogIds = 0;
@@ -54,6 +55,10 @@ export class AmsReasonDialog {
 
   protected readonly titleId = `ams-reason-dialog-title-${++reasonDialogIds}`;
   private readonly overlay = useOverlay(() => this.open(), 'reason-dialog');
+
+  constructor() {
+    useFocusReturn(() => this.open()); // CW-6 / C-3
+  }
 
   protected readonly text = signal('');
   protected readonly touched = signal(false);

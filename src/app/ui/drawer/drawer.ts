@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, Directive, forwardRef, inject, InjectionToken, input, model, output, Signal, TemplateRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
+import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsTabs } from '@ui/tabs/tabs';
 
@@ -139,6 +140,11 @@ export class AmsDrawer {
   protected readonly titleId = `ams-drawer-title-${++drawerIds}`;
   /** WEB-7 (C-3): on the overlay stack while open as an overlay — Escape closes only the topmost overlay. */
   private readonly overlay = useOverlay(() => this.open() && !this.page, 'drawer');
+
+  constructor() {
+    // CW-6 / C-3: back to the opener row even when the list reloaded (the CDK's own restore covers the rest).
+    useFocusReturn(() => this.open() && !this.page);
+  }
 
   /** Escape closes an open overlay drawer (the page mode has nothing to close) — only when it is the topmost overlay
    * (a menu, picker or dialog opened inside it closes first). */

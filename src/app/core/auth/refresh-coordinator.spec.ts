@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthTokens } from './auth-tokens.model';
-import { LEASE_KEY, REFRESH_COOLDOWN_MS, REFRESH_UNAVAILABLE_CODE, RefreshCoordinator, cooldownMs } from './refresh-coordinator';
+import { LEASE_KEY, LEASE_SETTLE_MS, REFRESH_COOLDOWN_MS, REFRESH_UNAVAILABLE_CODE, RefreshCoordinator, cooldownMs } from './refresh-coordinator';
 import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
 
 const future = () => new Date(Date.now() + 15 * 60_000).toISOString();
@@ -16,7 +16,8 @@ const pair = (n: string, accessExpiresAt = future()): AuthTokens => ({
   refreshTokenExpiresAt: future(),
   mustChangePassword: false,
 });
-const settle = () => new Promise((r) => setTimeout(r, 0));
+/** Past the lease's 50 ms read-back (CW-3). */
+const settle = () => new Promise((r) => setTimeout(r, LEASE_SETTLE_MS + 20));
 
 /** CR-WEB WEB-1 / WEB-6: one rotation across tabs, never a rotated token re-presented, never a resurrected session. */
 describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
@@ -169,6 +170,32 @@ describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
     window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
     expect((await result).refreshToken).toBe('ref-B');
     http.expectNone('/api/auth/refresh');
+  });
+
+  it('CW-3: two tabs that both read "no lease" and both write → exactly one holds', async () => {
+    // A Map-backed localStorage whose next lease read can be made stale — the other tab read before this one wrote.
+    const data = new Map<string, string>();
+    let staleLeaseReads = 0;
+    const fake = {
+      getItem: (k: string) => {
+        if (k === LEASE_KEY && staleLeaseReads > 0) {
+          staleLeaseReads--;
+          return null;
+        }
+        return data.get(k) ?? null;
+      },
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+      clear: () => data.clear(),
+    };
+    vi.stubGlobal('localStorage', fake);
+    const a = TestBed.runInInjectionContext(() => new RefreshCoordinator()) as unknown as { takeLease(): Promise<boolean> | boolean };
+    const b = TestBed.runInInjectionContext(() => new RefreshCoordinator()) as unknown as { takeLease(): Promise<boolean> | boolean };
+    const first = Promise.resolve(a.takeLease()); // writes A
+    staleLeaseReads = 1; // B read "no lease" before A's write reached it
+    const second = Promise.resolve(b.takeLease()); // writes B — the last writer
+    const holders = (await Promise.all([first, second])).filter(Boolean).length;
+    expect(holders).toBe(1);
   });
 
   it('runs under navigator.locks when the browser has it', async () => {

@@ -17,7 +17,8 @@ const pair = (n: string): AuthTokens => ({
   refreshTokenExpiresAt: future(),
   mustChangePassword: false,
 });
-const settle = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+/** Default: past the refresh lease's 50 ms read-back (CW-3). */
+const settle = (ms = 70) => new Promise((r) => setTimeout(r, ms));
 
 /** CR-WEB WEB-2 / WEB-3 / WEB-4: what the interceptor does with a retried request's error, a 503, and a «+». */
 describe('authInterceptor (WEB-2, WEB-3)', () => {

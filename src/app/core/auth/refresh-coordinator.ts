@@ -7,6 +7,8 @@ import type { AuthTokens } from './auth-tokens.model';
 const LOCK_NAME = 'ams.auth.refresh';
 export const LEASE_KEY = 'ams.auth.refresh.lease';
 export const LEASE_MS = 10_000;
+/** CW-3: the wait between writing the lease and reading it back — long enough for a racing tab's write to land. */
+export const LEASE_SETTLE_MS = 50;
 /** C-1 (CR-WEB-FU-1b): after a non-definitive refresh failure, no refresh for `Retry-After` (capped) or this long. */
 export const REFRESH_COOLDOWN_MS = 10_000;
 const MAX_COOLDOWN_MS = 120_000;
@@ -46,7 +48,7 @@ interface Lease {
  *
  * CR-WEB (WEB-1, WEB-6) — the same guarantee across tabs:
  * - The rotation runs under one cross-tab lock: `navigator.locks` (`ams.auth.refresh`) where the browser has it, else a
- *   localStorage lease (`ams.auth.refresh.lease`, `{ tabId, until }`, 10 s; written then read back; a tab without it
+ *   localStorage lease (`ams.auth.refresh.lease`, `{ tabId, until }`, 10 s; written, 50 ms later read back — CW-3; a tab without it
  *   waits up to 10 s for the `storage` event on `ams.auth.tokens`). The new pair is written to storage before the lock
  *   or lease is released.
  * - Inside the lock the stored pair is re-read first: if another tab already rotated the token (or this tab's failed
@@ -177,10 +179,10 @@ export class RefreshCoordinator {
 
   /** C-1: the fallback when `navigator.locks` is missing (no secure context). */
   private async withLease<T>(work: () => Promise<T>): Promise<T> {
-    if (!this.takeLease()) {
+    if (!(await this.takeLease())) {
       await waitForTokensChange(LEASE_MS);
       // The holder rotated (rotate() re-reads storage and uses that pair) or its lease ran out (take it now).
-      if (!this.takeLease()) return work();
+      if (!(await this.takeLease())) return work();
     }
     try {
       return await work();
@@ -189,14 +191,24 @@ export class RefreshCoordinator {
     }
   }
 
-  private takeLease(): boolean {
+  /**
+   * CW-3: two tabs can both read "no lease" and both write; reading back at once, each sees its own id. So the read-back
+   * waits `LEASE_SETTLE_MS`: by then the last writer's id is in storage and only that tab holds. AUTH-3 (the API's grace
+   * window) covers what is left.
+   */
+  private async takeLease(): Promise<boolean> {
     try {
       const held = readLease();
       if (held && held.until > Date.now() && held.tabId !== this.tabId) return false;
       localStorage.setItem(LEASE_KEY, JSON.stringify({ tabId: this.tabId, until: Date.now() + LEASE_MS } satisfies Lease));
-      return readLease()?.tabId === this.tabId;
     } catch {
       return true; // storage disabled: this tab is alone anyway
+    }
+    await new Promise((resolve) => setTimeout(resolve, LEASE_SETTLE_MS));
+    try {
+      return readLease()?.tabId === this.tabId;
+    } catch {
+      return true;
     }
   }
 

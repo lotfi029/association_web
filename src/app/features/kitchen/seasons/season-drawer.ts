@@ -11,6 +11,7 @@ import type { SeasonCloseBlocker, SeasonCloseCheck, SeasonDetail, SeasonSponsorI
 import { SeasonsApiService } from '@data/kitchen/seasons-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
+import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
@@ -162,7 +163,7 @@ export class SeasonDrawer {
       return;
     }
     const pledge = this.newPledge();
-    if (pledge !== null && (pledge < 0 || Math.round(pledge * 100) !== pledge * 100)) {
+    if (pledge !== null && !isMoney(pledge)) {
       this.error.set('التعهد مبلغ موجب بخانتين عشريتين على الأكثر.');
       return;
     }

@@ -80,7 +80,7 @@
                 [value]="rejectReason()"
                 (valueChange)="rejectReason.set($any($event) ?? '')"
               />
-              <ams-button size="sm" variant="primary" (click)="reject(row)">رفض</ams-button>
+              <ams-button size="sm" variant="primary" [disabled]="stripBusy() === row.id" (click)="reject(row)">رفض</ams-button>
             </div>
           }
         </li>

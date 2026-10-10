@@ -340,11 +340,16 @@ export class LoanWizard {
             })
           : this.loans.register(command),
       );
-      const detail = await firstValueFrom(this.loans.get(id));
+      // WEBF-1: the loan exists from here on — «حفظ» must never register a second one, whatever the read below does.
       this.savedId.set(id);
-      this.savedStatus.set(detail.loan.status);
-      this.toast.show(`سُجّل ${detail.loan.number}`, 'success');
       this.saved.emit(id);
+      try {
+        const detail = await firstValueFrom(this.loans.get(id));
+        this.savedStatus.set(detail.loan.status);
+        this.toast.show(`سُجّل ${detail.loan.number}`, 'success');
+      } catch {
+        this.toast.show('سُجّل القرض — تعذّر عرض تفاصيله الآن، افتحه من قائمة القروض.', 'success');
+      }
     } catch (error: unknown) {
       await this.onSaveError(error);
     } finally {

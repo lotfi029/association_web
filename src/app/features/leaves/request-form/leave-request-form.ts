@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { inclusiveDayCount, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { HrPermissions } from '@core/permissions/permissions';
+import { HrPermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
@@ -71,7 +71,10 @@ export class LeaveRequestForm {
    * background. Used only to fill R2's `{max}` placeholder when available; the three
    * parameterised error codes still render (from `hours`/`days` the form always knows about its
    * own submission) when this hasn't loaded. */
-  protected readonly policy = httpResource<LeavePolicySettings>(() => '/api/leaves/policy');
+  protected readonly policy = httpResource<LeavePolicySettings>(() =>
+    // WEBF-6: only with the read's own gate — no background 403 for an ordinary employee.
+    this.permissions.has(SettingsPermissions.View) ? '/api/leaves/policy' : undefined,
+  );
 
   /** W1 — real `{used}`/`{remaining}` numbers for the monthly-cap and annual-balance templates.
    * Also best-effort: `HR.Leaves.View` is gated the same way `Settings.View` gates `policy` above
@@ -80,7 +83,7 @@ export class LeaveRequestForm {
    * flagged limit (PROGRESS.md), not fixed by this form. */
   protected readonly summary = httpResource<EmployeeLeaveSummaryDetail>(() => {
     const id = this.effectiveEmployeeId();
-    return id ? `/api/leaves/summary/${id}` : undefined;
+    return id && this.permissions.has(HrPermissions.Leaves.View) ? `/api/leaves/summary/${id}` : undefined;
   });
 
   protected readonly isHourly = computed(() => this.kind() === 'HourlyPermission');
@@ -159,8 +162,9 @@ export class LeaveRequestForm {
       // *code* (not the translated message text) so it survives ar.json wording changes.
       if (error instanceof HttpErrorResponse) {
         const code = this.errorDisplay.problemOf(error)?.title ?? null;
-        const policy = this.policy.value();
-        const summary = this.summary.value();
+        // WEBF-6: `value()` throws while a resource is in its error state — that used to swallow the server's message.
+        const policy = this.policy.hasValue() ? this.policy.value() : undefined;
+        const summary = this.summary.hasValue() ? this.summary.value() : undefined;
         const hours = this.isHourly() ? computeHours(this.startTime(), this.endTime()) : 0;
 
         // W1 fix: params picked by error *code*, never one shared bag reused across every

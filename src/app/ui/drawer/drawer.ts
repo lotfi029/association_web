@@ -1,7 +1,10 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, Directive, forwardRef, inject, InjectionToken, input, model, output, Signal, TemplateRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
+import { useFocusReturn } from '@ui/overlay/focus-return';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsTabs } from '@ui/tabs/tabs';
 
 export interface DrawerTab {
@@ -21,6 +24,8 @@ export interface DrawerPageHost {
   readonly extraTabs: Signal<readonly DrawerTab[]>;
   readonly extra: Signal<TemplateRef<{ $implicit: string }> | null | undefined>;
 }
+
+let drawerIds = 0;
 
 export const AMS_DRAWER_PAGE = new InjectionToken<DrawerPageHost | null>('AMS_DRAWER_PAGE');
 
@@ -50,7 +55,7 @@ export class AmsDrawerPage implements DrawerPageHost {
  */
 @Component({
   selector: 'ams-drawer',
-  imports: [NgTemplateOutlet, RouterLink, AmsIcon, AmsTabs],
+  imports: [CdkTrapFocus, NgTemplateOutlet, RouterLink, AmsIcon, AmsTabs],
   // A drawer opened from inside an inline one is an overlay again.
   providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
@@ -77,9 +82,10 @@ export class AmsDrawerPage implements DrawerPageHost {
            Escape closes, the header's «إغلاق» button is the keyboard control. -->
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the keyboard closes through Escape (document) and «إغلاق» -->
       <div class="ams-scrim" (click)="onScrimClick($event)">
-        <div class="ams-drawer">
+        <!-- A11Y-2: a modal dialog — named by its title, focus kept inside (CDK trap) and given back to the opener on close. -->
+        <div class="ams-drawer" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
           <div class="ams-drawer__head">
-            <h2>{{ title() }}</h2>
+            <h2 [id]="titleId">{{ title() }}</h2>
             @if (pageLink(); as link) {
               <a class="ams-drawer__open" [routerLink]="link" aria-label="فتح كصفحة" title="فتح كصفحة" data-testid="drawer-page-link">
                 <ams-icon name="external" [size]="16" />
@@ -113,7 +119,7 @@ export class AmsDrawerPage implements DrawerPageHost {
     }
   `,
   styleUrl: './drawer.scss',
-  host: { style: 'display: contents', '(document:keydown.escape)': 'onEscape()' },
+  host: { style: 'display: contents', '(document:keydown.escape)': 'onEscape($event)' },
 })
 export class AmsDrawer {
   readonly open = input(false);
@@ -131,9 +137,21 @@ export class AmsDrawer {
     return this.page?.extraTabs().some((t) => t.id === id) ? id : null;
   });
 
-  /** Escape closes an open overlay drawer (the page mode has nothing to close). */
-  protected onEscape(): void {
-    if (this.open() && !this.page) this.closed.emit();
+  protected readonly titleId = `ams-drawer-title-${++drawerIds}`;
+  /** WEB-7 (C-3): on the overlay stack while open as an overlay — Escape closes only the topmost overlay. */
+  private readonly overlay = useOverlay(() => this.open() && !this.page, 'drawer');
+
+  constructor() {
+    // CW-6 / C-3: back to the opener row even when the list reloaded (the CDK's own restore covers the rest).
+    useFocusReturn(() => this.open() && !this.page);
+  }
+
+  /** Escape closes an open overlay drawer (the page mode has nothing to close) — only when it is the topmost overlay
+   * (a menu, picker or dialog opened inside it closes first). */
+  protected onEscape(event: Event): void {
+    if (!this.open() || this.page || !this.overlay.isTop()) return;
+    event.preventDefault();
+    this.closed.emit();
   }
 
   protected onScrimClick(event: MouseEvent): void {

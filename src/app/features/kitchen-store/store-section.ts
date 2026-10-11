@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, resource } from '@angular/core';
 import { formatDateOnly } from '@core/date/date';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -10,7 +10,7 @@ import type { KitchenIssueSummary } from '@data/inventory/models/kitchen-issue.m
 import type { OpenKitchenRequestItem, OpenKitchenRequestPage } from '@data/inventory/models/kitchen-request.model';
 import type { KitchenStoreOverviewItem } from '@data/inventory/models/kitchen-store.model';
 import type { StockReceiptSummary } from '@data/inventory/models/receipt.model';
-import type { StockListPage } from '@data/inventory/models/stock.model';
+import { StockApiService } from '@data/inventory/stock-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { AmsButton } from '@ui/button/button';
@@ -92,12 +92,17 @@ export class StoreSection {
 
   private readonly any = (...perms: string[]) => this.storeView() || perms.some((p) => this.permissions.has(p));
 
-  protected readonly stock = httpResource<StockListPage>(() => {
-    this.version();
-    return this.any(InventoryPermissions.Stock.View) ? `/api/inventory/stock?warehouseId=${this.store().warehouseId}&page=0&pageSize=200` : undefined;
+  private readonly stockApi = inject(StockApiService);
+  /** WEBF-3: every stock row of the store (`listAll`), not the first 200. */
+  protected readonly stock = resource({
+    params: () => {
+      const version = this.version();
+      return this.any(InventoryPermissions.Stock.View) ? { warehouseId: this.store().warehouseId, version } : undefined;
+    },
+    loader: ({ params }) => this.stockApi.listAll(params.warehouseId),
   });
   protected readonly stockRows = computed(() =>
-    [...(this.stock.value()?.items ?? [])]
+    [...(this.stock.hasValue() ? this.stock.value().items : [])]
       .filter((r) => r.quantity > 0)
       .sort((a, b) => this.expiryOf(a.batchId).localeCompare(this.expiryOf(b.batchId))),
   );

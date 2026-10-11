@@ -216,11 +216,12 @@ export class EntriesTab {
       this.stripError.set('اكتب سبب الرفض.');
       return;
     }
-    await this.stripAction(row.id, () => firstValueFrom(this.api.reject(row.id, reason)), `رُفضت ${row.number}.`);
-    this.rejecting.set(null);
+    if (this.stripBusy() === row.id) return;
+    // WEBF-8: the reason box closes only when the reject succeeded — on a failure the typed reason stays.
+    if (await this.stripAction(row.id, () => firstValueFrom(this.api.reject(row.id, reason)), `رُفضت ${row.number}.`)) this.rejecting.set(null);
   }
 
-  private async stripAction(id: string, action: () => Promise<unknown>, done: string): Promise<void> {
+  private async stripAction(id: string, action: () => Promise<unknown>, done: string): Promise<boolean> {
     this.stripBusy.set(id);
     this.stripError.set(null);
     try {
@@ -228,8 +229,10 @@ export class EntriesTab {
       this.toast.show(done, 'success');
       this.badges.invalidateMany(['lnAppr']);
       this.reload();
+      return true;
     } catch (error: unknown) {
       this.stripError.set(entryErrorMessage(error, this.errorDisplay));
+      return false;
     } finally {
       this.stripBusy.set(null);
     }

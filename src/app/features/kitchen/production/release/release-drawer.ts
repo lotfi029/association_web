@@ -228,7 +228,8 @@ export class ReleaseDrawer {
       const overview = await firstValueFrom(this.storesApi.overview(kitchenId));
       const stores = overview.stores.filter((st) => st.isActive);
       if (stores.length === 1) {
-        const page = await firstValueFrom(this.stockApi.list({ warehouseId: stores[0].warehouseId, page: 0, pageSize: 200 }));
+        // WEBF-3: the whole store, not its first 200 rows — otherwise the release suggests buying stock already held.
+        const page = await this.stockApi.listAll(stores[0].warehouseId);
         balance = new Map();
         for (const r of page.items) balance.set(r.productId, (balance.get(r.productId) ?? 0) + r.quantity);
       }

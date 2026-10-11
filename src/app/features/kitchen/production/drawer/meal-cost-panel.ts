@@ -10,6 +10,7 @@ import { MealCostApiService } from '@data/kitchen/meal-cost-api.service';
 import type { MealCost } from '@data/kitchen/models/meal-cost.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel } from '@util/enum-labels';
+import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
@@ -99,7 +100,7 @@ export class MealCostPanel {
     if (!clear) {
       if (amount === null || Number.isNaN(amount)) return this.amountError.set('أدخل المبلغ، أو «إزالة التعديل».');
       if (amount < 0 || amount > MAX_BATCH_MONEY) return this.amountError.set('المبلغ بين 0 و10,000,000.');
-      if (Math.round(amount * 100) !== amount * 100) return this.amountError.set('خانتان عشريتان على الأكثر.');
+      if (!isMoney(amount)) return this.amountError.set('خانتان عشريتان على الأكثر.');
       if (!note) return this.noteError.set('الملاحظة مطلوبة مع المبلغ — لماذا عُدّل؟');
     }
     this.busy.set(true);

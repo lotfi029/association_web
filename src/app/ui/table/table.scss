@@ -174,10 +174,21 @@ td.num {
 }
 
 .ams-table-row {
-  cursor: pointer;
   transition: background 0.1s;
+}
+
+.ams-table-row--interactive {
+  cursor: pointer;
 
   &:hover {
+    background: var(--row-hover);
+  }
+
+  // A11Y-1: the global `:focus-visible` ring can't draw on a table row (outline is clipped by the cells), so the row
+  // draws its own, inset, in the accent token.
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
     background: var(--row-hover);
   }
 }

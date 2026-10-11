@@ -45,7 +45,7 @@
     } @else if (items().length === 0) {
       <ams-empty message="لا توجد بيانات مطابقة." />
     } @else {
-      <ams-table [columns]="columns()" [rows]="items()" [rowId]="rowId" [cellText]="cellText" />
+      <ams-table [interactiveRows]="false" [columns]="columns()" [rows]="items()" [rowId]="rowId" [cellText]="cellText" />
       @if (totalCount() > pageSize) {
         <div class="pagination">
           <span>صفحة {{ page() + 1 }} من {{ pageCount() }} — {{ totalCount() }} صف</span>

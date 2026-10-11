@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, inject, input, model, output, signal } from '@angular/core';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsIcon } from '@ui/icon/icon';
 
 export interface EntityPickerOption {
@@ -115,6 +116,8 @@ export class AmsEntityPicker {
 
   protected readonly query = signal('');
   protected readonly open = signal(false);
+  /** WEB-7 (C-3): the open list is the topmost overlay (registered only — its own Escape is element-level). */
+  protected readonly overlay = useOverlay(() => this.open(), 'picker');
   protected readonly activeIndex = signal(0);
 
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -164,7 +167,10 @@ export class AmsEntityPicker {
       event.preventDefault();
       const option = this.options()[this.activeIndex()];
       if (option && !option.disabled) this.selectOption(option);
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && this.open()) {
+      // WEB-7: closing the open list must not also close the drawer the picker sits in.
+      event.stopPropagation();
+      event.preventDefault();
       this.open.set(false);
     }
   }

@@ -17,12 +17,8 @@ export function activePill(isActive: boolean): { readonly variant: 'success' | '
   return isActive ? { variant: 'success', label: 'نشط' } : { variant: 'archived', label: 'معطّل' };
 }
 
-/** A money input: a non-negative number with at most 2 decimals. */
-export function isMoney(value: number | null | undefined, allowZero = true): value is number {
-  if (value === null || value === undefined || Number.isNaN(value)) return false;
-  if (value < 0 || (!allowZero && value === 0)) return false;
-  return Math.abs(Math.round(value * 100) - value * 100) < 1e-6;
-}
+/** A money input: a non-negative number with at most 2 decimals (CR-WEB: moved to `util/money` so kitchen uses it too). */
+export { isMoney } from '@util/money';
 
 /** A resource's value, or `undefined` while it has none — `value()` throws once the resource is in its error state (a
  * 404 on an id outside the caller's funds), so every read outside the template's error branch goes through this. */

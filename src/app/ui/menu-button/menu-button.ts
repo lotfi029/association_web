@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, input, signal } from '@angular/core';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 import { RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 
@@ -43,7 +44,7 @@ export interface MenuItem {
   host: {
     class: 'ams-menu-button',
     '(document:click)': 'onDocumentClick($event)',
-    '(document:keydown.escape)': 'open.set(false)',
+    '(document:keydown.escape)': 'onEscape()',
   },
 })
 export class AmsMenuButton {
@@ -51,6 +52,12 @@ export class AmsMenuButton {
   readonly label = input('جديد');
   readonly items = input.required<readonly MenuItem[]>();
   protected readonly open = signal(false);
+  /** WEB-7 (C-3): an open menu is the topmost overlay — Escape closes it, not the drawer it sits in. */
+  private readonly overlay = useOverlay(() => this.open(), 'menu');
+
+  protected onEscape(): void {
+    if (this.open() && this.overlay.isTop()) this.open.set(false);
+  }
 
   protected onDocumentClick(event: Event): void {
     if (this.open() && !this.host.nativeElement.contains(event.target as Node)) this.open.set(false);

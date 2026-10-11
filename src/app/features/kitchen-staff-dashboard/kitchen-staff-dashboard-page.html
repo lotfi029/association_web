@@ -38,7 +38,7 @@
   } @else if (rows().length === 0) {
     <ams-empty message="لا يوجد طاقم." />
   } @else {
-    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+    <ams-table [interactiveRows]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
       </ng-template>

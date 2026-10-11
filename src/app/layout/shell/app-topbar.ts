@@ -1,4 +1,5 @@
 import { SearchDialog } from '@layout/search/search-dialog';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IaScope } from '@core/nav/ia';
@@ -26,7 +27,7 @@ export interface BellItem {
   selector: 'app-topbar',
   imports: [RouterLink, AmsIcon, SearchDialog],
   templateUrl: './app-topbar.html',
-  host: { class: 'app-topbar', '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'bellOpen.set(false)' },
+  host: { class: 'app-topbar', '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'onEscape()' },
 })
 export class AppTopbar {
   protected readonly scopeStore = inject(ScopeStore);
@@ -40,6 +41,12 @@ export class AppTopbar {
   readonly menuToggled = output<void>();
 
   protected readonly bellOpen = signal(false);
+  /** WEB-7 (C-3): the bell's list is an overlay too — Escape closes it only when it is on top. */
+  private readonly overlay = useOverlay(() => this.bellOpen(), 'bell');
+
+  protected onEscape(): void {
+    if (this.bellOpen() && this.overlay.isTop()) this.bellOpen.set(false);
+  }
   protected readonly bellTotal = computed(() => this.bell().reduce((a, b) => a + b.count, 0));
   protected readonly bellLabel = computed(() => (this.bellTotal() ? `التنبيهات — ${this.bellTotal()} بحاجة إلى إجراء` : 'التنبيهات'));
 

@@ -31,6 +31,7 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
       [selectedIds]="selectedIds()"
       (selectedIdsChange)="selectedIds.set($event)"
       [forwardedTemplates]="cellTemplateDirs()"
+      [interactiveRows]="interactiveRows()"
       (rowClicked)="rowClicked.emit($event)"
     />
 
@@ -75,6 +76,8 @@ export class AmsPagedTable<T> {
   readonly selectable = input(false);
   readonly selectedIds = model<ReadonlySet<string>>(new Set());
   readonly rowClicked = output<T>();
+  /** C-6: forwarded to `ams-table` — false where the host binds no `(rowClicked)`. */
+  readonly interactiveRows = input(true);
   protected readonly cellTemplateDirs = contentChildren<AmsCellTemplateDirective<T>>(AmsCellTemplateDirective);
 
   readonly page = input.required<number>();

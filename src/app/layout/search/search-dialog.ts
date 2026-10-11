@@ -1,9 +1,11 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { DiscoveryApiService, SearchGroup, SearchHit, searchHitLink } from '@data/reference/discovery-api.service';
 import { AmsIcon } from '@ui/icon/icon';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 
 interface Flat {
   readonly group: string;
@@ -19,16 +21,18 @@ interface Flat {
  */
 @Component({
   selector: 'app-search-dialog',
-  imports: [AmsIcon],
+  imports: [CdkTrapFocus, AmsIcon],
   template: `
-    <button type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog" aria-label="ابحث عن موظف أو مستفيد أو مستند">
+    <button #trigger type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog" aria-label="ابحث عن موظف أو مستفيد أو مستند">
       <ams-icon name="search" [size]="16" />
       <span>ابحث عن موظف أو مستفيد أو مستند…</span>
       <kbd dir="ltr">Ctrl K</kbd>
     </button>
     @if (open()) {
       <div class="sd-scrim" (click)="onScrim($event)" (keydown)="onKey($event)" role="presentation">
-        <div class="sd" role="dialog" aria-modal="true" aria-label="البحث" data-testid="search-dialog">
+        <!-- A11Y-2: named by a (visually hidden) heading, focus trapped, given back to the trigger on close. -->
+        <div class="sd" role="dialog" aria-modal="true" aria-labelledby="sd-title" data-testid="search-dialog" cdkTrapFocus>
+          <h2 id="sd-title" class="sr-only">البحث في النظام</h2>
           <div class="sd__field">
             <ams-icon name="search" [size]="18" />
             <input
@@ -44,7 +48,7 @@ interface Flat {
               (input)="onInput($any($event.target).value)"
             />
           </div>
-          <div class="sd__body" id="sd-results" role="listbox" aria-label="نتائج البحث">
+          <div class="sd__body" id="sd-results" [attr.role]="groups().length ? 'listbox' : null" [attr.aria-label]="groups().length ? 'نتائج البحث' : null">
             @if (q().trim().length < 2) {
               <p class="sd__note">اكتب حرفين على الأقل للبحث.</p>
             } @else if (loading()) {
@@ -87,11 +91,15 @@ export class SearchDialog {
   private readonly api = inject(DiscoveryApiService);
   private readonly router = inject(Router);
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
+  private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
+  /** The element that had focus when the dialog opened (the trigger, or wherever Ctrl K was pressed). */
+  private opener: HTMLElement | null = null;
 
   protected readonly open = signal(false);
   protected readonly q = signal('');
   protected readonly active = signal(-1);
   protected readonly loading = signal(false);
+  private readonly overlay = useOverlay(() => this.open(), 'search');
 
   private readonly result = toSignal(
     toObservable(this.q).pipe(
@@ -126,6 +134,7 @@ export class SearchDialog {
   }
 
   protected show(): void {
+    this.opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     this.open.set(true);
     this.active.set(-1);
     queueMicrotask(() => this.box()?.nativeElement.focus());
@@ -134,6 +143,9 @@ export class SearchDialog {
   protected close(): void {
     this.open.set(false);
     this.q.set('');
+    const back = this.opener ?? this.trigger()?.nativeElement ?? null;
+    this.opener = null;
+    queueMicrotask(() => back?.focus());
   }
 
   protected onInput(value: string): void {
@@ -156,8 +168,10 @@ export class SearchDialog {
   protected onKey(event: KeyboardEvent): void {
     const n = this.flat().length;
     if (event.key === 'Escape') {
+      // WEB-7: the search's own Escape never reaches a drawer's document listener.
       event.preventDefault();
-      this.close();
+      event.stopPropagation();
+      if (this.overlay.isTop()) this.close();
     } else if (event.key === 'ArrowDown' && n) {
       event.preventDefault();
       this.active.set((this.active() + 1) % n);

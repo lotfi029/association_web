@@ -1,6 +1,11 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Component, input, model, output, signal } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
+import { useFocusReturn } from '@ui/overlay/focus-return';
+import { useOverlay } from '@ui/overlay/overlay-stack';
+
+let reasonDialogIds = 0;
 
 /**
  * M0. A modal asking for a required text reason — plan §3.5: "cancel / reject / discrepancy /
@@ -12,12 +17,14 @@ import { AmsField } from '@ui/field/field';
  */
 @Component({
   selector: 'ams-reason-dialog',
-  imports: [AmsButton, AmsField],
+  imports: [CdkTrapFocus, AmsButton, AmsField],
   template: `
     @if (open()) {
-      <div class="ams-scrim" role="dialog" aria-modal="true" [attr.aria-label]="title()">
-        <div class="ams-reason-dialog">
-          <h2>{{ title() }}</h2>
+      <!-- A11Y-2: named by its title, focus trapped and returned on close, Escape = «إلغاء» (WEB-7: it never reaches a
+           drawer underneath). -->
+      <div class="ams-scrim" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" (keydown.escape)="onEscape($event)">
+        <div class="ams-reason-dialog" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+          <h2 [id]="titleId">{{ title() }}</h2>
           @if (description()) {
             <p class="ams-reason-dialog__desc">{{ description() }}</p>
           }
@@ -46,6 +53,13 @@ export class AmsReasonDialog {
   readonly confirmed = output<string>();
   readonly dismissed = output<void>();
 
+  protected readonly titleId = `ams-reason-dialog-title-${++reasonDialogIds}`;
+  private readonly overlay = useOverlay(() => this.open(), 'reason-dialog');
+
+  constructor() {
+    useFocusReturn(() => this.open()); // CW-6 / C-3
+  }
+
   protected readonly text = signal('');
   protected readonly touched = signal(false);
 
@@ -69,6 +83,12 @@ export class AmsReasonDialog {
     this.open.set(false);
     this.confirmed.emit(value);
     this.settle(value);
+  }
+
+  protected onEscape(event: Event): void {
+    event.stopPropagation();
+    event.preventDefault();
+    if (this.overlay.isTop()) this.onDismiss();
   }
 
   protected onDismiss(): void {

@@ -3,8 +3,8 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { switchMap, throwError, timer } from 'rxjs';
 import { catchError, retry } from 'rxjs/operators';
-import { RefreshCoordinator } from '@core/auth/refresh-coordinator';
-import { TokenStore } from '@core/auth/token-store';
+import { RefreshCoordinator, isDefinitiveRefreshFailure } from '@core/auth/refresh-coordinator';
+import { SessionChangedError, TokenStore } from '@core/auth/token-store';
 import type { ApiProblemDetails } from '@core/errors/api-error';
 import { isApiProblemDetails } from '@core/errors/api-error';
 
@@ -18,10 +18,10 @@ const AUTH_REFRESH = '/api/auth/refresh';
  *
  * | Response | Meaning | This interceptor |
  * |---|---|---|
- * | 401, empty body | genuinely expired/invalid token | single-flight refresh (`RefreshCoordinator`), retry once; sign out if that fails |
+ * | 401, empty body | genuinely expired/invalid token | single-flight refresh (`RefreshCoordinator`), retry once; sign out only on the refresh's own 400/401 (WEB-2, CW-2) |
  * | 401, `detail === "must_change_password"` | `:86-89` | route to `/change-password`, no refresh, no sign-out |
  * | 401, `detail` ∈ stamp_mismatch/user_not_found/invalid_subject | `:48,70,77` | hard sign-out — refresh checks the same stamp, so it cannot help |
- * | 503 | the security-stamp DB read itself threw | retry with backoff, never sign out |
+ * | 503 | the security-stamp DB read itself threw | GET/HEAD: retry with backoff; other methods: propagate (WEB-3); never sign out |
  * | 429 | shared 10/min/IP auth bucket | propagate as-is; caller renders its own message |
  *
  * R1: classified on `problem.detail`, never on the `WWW-Authenticate` header — the API never
@@ -38,6 +38,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
+  // C-2: another tab ended this session or started another user's — nothing leaves this tab until it reloads (the
+  // root notice's «حسنًا»): no network call, no refresh, no redirect.
+  if (tokenStore.changedElsewhere()) {
+    return throwError(() => new SessionChangedError());
+  }
+
   const skipAuthHeader = req.url === AUTH_LOGIN || req.url === AUTH_REFRESH;
   const token = tokenStore.accessToken();
 
@@ -46,13 +52,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     request = request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
   }
 
+  // C-1: the session can't be renewed right now and this request would only 401 — fail at once, no network call.
+  if (token && !skipAuthHeader && refreshCoordinator.inCooldown() && tokenStore.isAccessTokenExpired()) {
+    return throwError(() => refreshCoordinator.unavailableError());
+  }
+
   return next(request).pipe(
     // 503 — retry with backoff, capped, never treated as a sign-out signal. A non-503 error
     // passed to the delay selector re-throws immediately, so this never touches 401/429/etc.
+    // WEB-3: GET/HEAD only — a proxy 503 after a write committed would otherwise send the write again (a duplicate
+    // document BR-007 then makes permanent).
     retry({
       count: 3,
       delay: (error: unknown, retryCount: number) => {
-        if (error instanceof HttpErrorResponse && error.status === 503) {
+        if (error instanceof HttpErrorResponse && error.status === 503 && (req.method === 'GET' || req.method === 'HEAD')) {
           return timer(500 * retryCount);
         }
         return throwError(() => error);
@@ -84,15 +97,20 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           return throwError(() => error);
         }
 
-        return refreshCoordinator.refresh().pipe(
-          switchMap((tokens) => {
-            const retried = request.clone({ setHeaders: { Authorization: `Bearer ${tokens.accessToken}` } });
-            return next(retried);
-          }),
+        // WEB-2: only the refresh's own failure signs the user out. The retried request's errors (a 409 on the save
+        // the user just made, a 403, a 500) reach the caller untouched — the catch sits before the switchMap.
+        return refreshCoordinator.refresh(token).pipe(
           catchError((refreshError: unknown) => {
+            // CW-2: a network drop, 429 or 5xx on /refresh keeps the session. C-1: this request (and every request in the
+            // cooldown) fails with «تعذّر تجديد الجلسة مؤقتًا…»; the first request after the cooldown tries the refresh again.
+            if (!isDefinitiveRefreshFailure(refreshError)) return throwError(() => refreshCoordinator.unavailableError());
             tokenStore.clear();
             router.navigateByUrl('/login');
             return throwError(() => refreshError);
+          }),
+          switchMap((tokens) => {
+            const retried = request.clone({ setHeaders: { Authorization: `Bearer ${tokens.accessToken}` } });
+            return next(retried);
           }),
         );
       }

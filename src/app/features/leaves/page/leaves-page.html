@@ -96,6 +96,13 @@
         }
       </div>
     }
+    @if (listPages() > 1) {
+      <nav class="pager" aria-label="صفحات الطلبات" data-testid="leaves-pager">
+        <ams-button variant="ghost" size="sm" [disabled]="paging.page() <= 1" (click)="goToPage(paging.page() - 1)">السابق</ams-button>
+        <span class="pager__info">صفحة {{ paging.page() }} من {{ listPages() }} · {{ listTotal() }} طلب</span>
+        <ams-button variant="ghost" size="sm" [disabled]="paging.page() >= listPages()" (click)="goToPage(paging.page() + 1)">التالي</ams-button>
+      </nav>
+    }
   </ams-card>
 
   <ams-card heading="أرصدة الموظفين">

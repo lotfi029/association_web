@@ -106,14 +106,26 @@ export class CollectDialog {
     }
   }
 
+  /** WEBF-10: a later pick wins; a failed read shows its message; the previous borrower's loan never stays selected. */
+  private pickSeq = 0;
   protected async pickBorrower(b: BorrowerItem): Promise<void> {
+    const seq = ++this.pickSeq;
     this.pickedBorrower.set(b);
     this.hits.set([]);
-    const detail = await firstValueFrom(this.borrowers.get(b.id));
-    const active = detail.loans.filter((l) => l.status === 'Active');
-    this.borrowerLoans.set(active);
-    if (active.length === 1) this.loanId.set(active[0].id);
-    else if (active.length === 0) this.error.set('لا يوجد قرض نشط للمستفيد — لا يمكن التحصيل.');
+    this.error.set(null);
+    this.borrowerLoans.set([]);
+    this.loanId.set(null);
+    this.amount.set(null);
+    try {
+      const detail = await firstValueFrom(this.borrowers.get(b.id));
+      if (seq !== this.pickSeq) return;
+      const active = detail.loans.filter((l) => l.status === 'Active');
+      this.borrowerLoans.set(active);
+      if (active.length === 1) this.loanId.set(active[0].id);
+      else if (active.length === 0) this.error.set('لا يوجد قرض نشط للمستفيد — لا يمكن التحصيل.');
+    } catch (error: unknown) {
+      if (seq === this.pickSeq) this.error.set(loanErrorMessage(error, this.errorDisplay));
+    }
   }
 
   // ─── the loan and its form ──────────────────────────────────────────────────────────────────
@@ -142,6 +154,11 @@ export class CollectDialog {
     return k ? { url: `/api/finance/loans/${k.id}/collections/preview`, params: { amount: k.amount, date: k.date } } : undefined;
   });
   protected readonly shownPreview = computed(() => safeValue(this.preview) ?? null);
+  /** WEBF-9: true while the inputs differ from the ones the preview was asked for (the 300 ms debounce) — «حفظ» waits. */
+  protected readonly previewPending = computed(() => {
+    const k = this.previewKey();
+    return !k || k.id !== this.loanId() || k.amount !== this.amount() || k.date !== this.date();
+  });
   /** The blocking message (C9), or null when the check is Ok / AmountDiffers. */
   protected readonly blocking = computed(() => {
     const p = this.shownPreview();
@@ -171,7 +188,8 @@ export class CollectDialog {
       !!this.date() &&
       this.date() <= this.today &&
       !(this.minDate() && this.date() < this.minDate()!) &&
-      !this.preview.isLoading(),
+      !this.preview.isLoading() &&
+      !this.previewPending(),
   );
 
   constructor() {

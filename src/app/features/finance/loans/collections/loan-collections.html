@@ -70,7 +70,7 @@
     <ams-empty message="لا تحصيلات بهذه التصفية." />
   } @else {
     <p class="muted collections-count" data-testid="collections-count">{{ total() }} سند</p>
-    <ams-paged-table
+    <ams-paged-table [interactiveRows]="false"
       data-testid="collections-table"
       [columns]="columns"
       [rows]="rows()"

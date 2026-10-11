@@ -19,6 +19,7 @@ import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-li
 import { AmsIcon, IconName } from '@ui/icon/icon';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { enumLabel } from '@util/enum-labels';
+import { pageThrough } from '@util/page-through';
 import { ToastBus } from '@util/toast-bus';
 
 import { HomeActivity } from './activity/home-activity';
@@ -136,7 +137,9 @@ export class HomePage {
     }
     if (this.has(FinancePermissions.Transactions.Approve)) {
       jobs.push(
-        firstValueFrom(this.transactionsApi.approvals(1, 200))
+        // WEBF-7: the whole queue (1-based pages of 200), not its first page — the total and «the newest five» need
+        // every row.
+        pageThrough((page, size) => firstValueFrom(this.transactionsApi.approvals(page, size)), { firstPage: 1 })
           .then((p) => {
             this.approvals.set(p.items);
             this.approvalsTotal.set(p.items.reduce((s, t) => s + t.amount, 0));
@@ -146,7 +149,8 @@ export class HomePage {
     }
     if (this.has(KitchenPermissions.Stock.View)) {
       jobs.push(
-        firstValueFrom(this.mealBatchesApi.list(undefined, undefined, true, 0, 200))
+        // WEBF-7: every available batch (0-based pages of 200).
+        pageThrough((page, size) => firstValueFrom(this.mealBatchesApi.list(undefined, undefined, true, page, size)), { firstPage: 0 })
           .then((p) =>
             this.readyPortions.set(
               p.items.filter((b) => !b.isExpired).reduce((s, b) => s + b.remainingQty, 0),
@@ -199,9 +203,10 @@ export class HomePage {
 
   private approvalTasks = computed<HomeTask[]>(() => {
     const me = this.permissions.employeeId();
-    // The five most recently submitted (the API queue is oldest-first); the whole queue is one click away (its count row).
+    // The five newest (C-5: sorted, not taken on trust from the API's page order); the whole queue is one click away
+    // (its count row).
     return [...this.approvals()]
-      .reverse()
+      .sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc) || b.number.localeCompare(a.number))
       .slice(0, 5)
       .map((t) => {
         const own = !!me && t.createdBy === me;

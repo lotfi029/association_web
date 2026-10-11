@@ -12,7 +12,7 @@
   } @else if (rows().length === 0) {
     <ams-empty message="لا احتياجات." />
   } @else {
-    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+    <ams-table [interactiveRows]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
       <ng-template amsCellTemplate="status" let-row>
         <div class="cell-actions">
           @if (permissions.has(BeneficiariesPermissions.Needs.ChangeStatus)) {

@@ -84,13 +84,8 @@ export class KitchenIssueDrawer {
     if (!this.permissions.has(InventoryPermissions.Stock.View)) return;
     this.stockLoading = warehouseId;
     void (async () => {
-      const rows: StockLevelItem[] = [];
       try {
-        for (let page = 0; ; page++) {
-          const result = await firstValueFrom(this.stockApi.list({ warehouseId, page, pageSize: 200 }));
-          rows.push(...result.items);
-          if (result.items.length < 200 || rows.length >= result.totalCount) break;
-        }
+        const { items: rows } = await this.stockApi.listAll(warehouseId);
         this.warehouseStock.set({ warehouseId, rows });
       } finally {
         this.stockLoading = null;

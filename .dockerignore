@@ -1,0 +1,10 @@
+node_modules
+dist
+e2e
+.angular
+.git
+.github
+docs
+design
+scripts/kproof*
+*.md

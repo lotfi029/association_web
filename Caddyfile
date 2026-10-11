@@ -1,0 +1,54 @@
+# DEPLOY-WEB: the production edge (api repo docs/DEPLOY-HOSTINGER.md).
+# DOMAIN is a hostname (Let's Encrypt) or, in the IP-only phase, the server IP (Caddy's internal CA).
+# default_sni: browsers send no SNI to an IP address; without it Caddy finds no certificate and the handshake fails.
+# TLS_MODE (default "default"): "ip-acme" asks Let's Encrypt for a publicly trusted IP certificate (6-day
+# "shortlived" profile, renewed automatically) - no warnings and no root install. Only for an IP DOMAIN.
+# No trusted_proxies: Caddy is the edge and must not trust a client-sent X-Forwarded-For.
+{
+	email {$ACME_EMAIL}
+	default_sni {$DOMAIN}
+}
+
+(tls-default) {
+}
+
+(tls-ip-acme) {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+}
+
+{$DOMAIN} {
+	import tls-{$TLS_MODE:default}
+	encode zstd gzip
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+	}
+	handle /api/* {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy api:8080
+	}
+	handle /health* {
+		reverse_proxy api:8080
+	}
+	# Angular hashes are mixed-case base32-ish with "_" (main-IY2T2H3O.js, chunk-2_b8_8nk.js); /fonts/* are not hashed.
+	@hashed path_regexp -[A-Za-z0-9_]{8,}\.(js|css|woff2)$
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	@index path / /index.html
+	header @index Cache-Control "no-cache"
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

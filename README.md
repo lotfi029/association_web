@@ -128,10 +128,9 @@ client-side with a UTF-8 BOM so Arabic text opens correctly in Excel (`core/csv/
 
 ## Deployment notes (do not apply these to the API repo from here — flag them to the API's owner)
 
-1. **`Cors:AllowedOrigins` must list the real web origin.** The API's
-   `appsettings.json`/`appsettings.Production.json` needs
-   `"Cors": { "AllowedOrigins": ["https://<the deployed web origin>"] }` or every request from this
-   app will be blocked by the browser once it is no longer served through the dev proxy.
+1. **Production is same-origin, so `Cors:AllowedOrigins` stays empty.** The image's Caddy serves the app and
+   proxies `/api/*` + `/health*` to the API on the same origin (see «Deploy» below). Only a split-origin deployment
+   (the web on a different host than the API) would need the real web origin listed there.
 2. **If the client is ever changed to read the `WWW-Authenticate` response header instead of
    `problem.detail`** (see `src/app/core/http/auth.interceptor.ts` — it deliberately reads
    `problem.detail`, not the header, precisely to avoid this), the API must also call
@@ -148,6 +147,26 @@ client-side with a UTF-8 BOM so Arabic text opens correctly in Excel (`core/csv/
    `src/styles/_fonts.scss`.** FU-1 self-hosts the two fonts (Inter and IBM Plex Sans Arabic, SIL OFL 1.1 — `OFL.txt`
    beside the files in `public/fonts/`) and loads them from root-relative `/fonts/…` URLs; nothing is fetched from
    Google at build or run time (`optimization.fonts` is off in the production configuration).
+
+## Deploy
+
+The production image is `ghcr.io/lotfi029/ams-web`: `Dockerfile` (Node 24 build → `caddy:2-alpine`) + `Caddyfile`.
+`.github/workflows/release.yml` runs the gates (lint, unit tests, hex gate, `secret-grep.sh --ci`) and builds the
+image on every PR, and pushes it on `master` tagged with the **full** commit sha + `latest`. Deploy by the full sha
+only (`./deploy.sh <api-sha> <web-sha>` on the VPS), never `latest`.
+
+The image needs `DOMAIN` and `ACME_EMAIL`, and optionally `TLS_MODE`:
+
+- `DOMAIN` is a hostname (a Let's Encrypt certificate), or the server IP during the IP-only phase (Caddy's internal
+  CA; `default_sni` makes it work for browsers, which send no SNI to an IP).
+- `TLS_MODE=ip-acme` asks Let's Encrypt for a publicly trusted certificate for the IP (the 6-day `shortlived`
+  profile).
+
+Caddy is the edge: no `trusted_proxies`, so a client-sent `X-Forwarded-For` is replaced. It sets the security headers
+and the CSP. The CSP allows no inline script, which is why `inlineCritical` is off in `angular.json`: its `onload`
+handler would be blocked and the app would render unstyled.
+
+Runbook, compose file and the IP-to-domain switch: the API repo's `docs/DEPLOY-HOSTINGER.md` and `deploy/`.
 
 ## Additional resources
 

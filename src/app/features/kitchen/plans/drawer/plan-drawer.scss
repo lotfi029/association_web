@@ -133,3 +133,10 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+.extra-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin: var(--s2) 0 0;
+}

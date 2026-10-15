@@ -10,7 +10,7 @@ import { NavBadgeService } from './nav-badge.service';
  * A key whose source the user can't read is a no-op there (the service checks the permission).
  */
 const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
-  [/^\/api\/inventory\/receipts(\/|$)/, ['dRcv']],
+  [/^\/api\/inventory\/receipts(\/|$)/, ['dRcv', 'xtrPend', 'xtrAct']],
   [/^\/api\/inventory\/distributions(\/|$)/, ['dDst']],
   [/^\/api\/inventory\/transfers(\/|$)/, ['dTrf']],
   [/^\/api\/inventory\/adjustments(\/|$)/, ['dAdj']],
@@ -22,10 +22,13 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/api\/kitchen-deliveries(\/|$)/, ['pendDel', 'readyPo']],
   [/^\/api\/meal-distributions(\/|$)/, ['draftKmd', 'expMeals']],
   [/^\/api\/meal-waste(\/|$)/, ['expMeals']],
-  [/^\/api\/production-orders(\/|$)/, ['readyPo', 'expMeals']],
+  [/^\/api\/production-orders(\/|$)/, ['readyPo', 'expMeals', 'xtrPend', 'xtrAct']],
   [/^\/api\/production-plans(\/|$)/, ['readyPo', 'openReq']],
   [/^\/api\/kitchen\/production-requests(\/|$)/, ['readyPo', 'openReq', 'openPo']],
-  [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyPo']],
+  [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyPo', 'xtrPend', 'xtrAct']],
+  // KXW-0 (FR-017): an extra write moves both extras badges at once; a PO cancel or a receipt confirm against an
+  // extra's PO (the receipts row above) reaches Kitchen through the outbox (late keys below).
+  [/^\/api\/kitchen\/extras(\/|$)/, ['xtrPend', 'xtrAct']],
   [/^\/api\/leaves(\/|$)/, ['leave']],
   // W11: approving / rejecting / cancelling / reversing a sponsorship payment also moves `fOver`.
   [/^\/api\/finance\/(transactions|incomes|expenses|transfers)(\/|$)/, ['fAppr', 'fRev', 'fOver', 'lnAppr']],
@@ -40,6 +43,10 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
 /** W3 (KW-W W6/W7): order readiness follows a delivery / request change through integration events, a moment after the
  * write answers — these keys are invalidated once more a little later. */
 const LATE_KEYS = new Set(['readyPo']);
+/** KXW-0 (W5): after a purchase-order or receipt write the extras move through the outbox, so the pair is refreshed
+ * again a little later — both together (one `/badge` call per burst). After an extras write they move at once. */
+const LATE_EXTRA_ROUTES = /^\/api\/((inventory\/)?purchase-orders|inventory\/receipts)(\/|$)/;
+const EXTRA_KEYS = ['xtrPend', 'xtrAct'];
 const LATE_MS = 2500;
 
 export const badgeInvalidationInterceptor: HttpInterceptorFn = (req, next) => {
@@ -52,7 +59,7 @@ export const badgeInvalidationInterceptor: HttpInterceptorFn = (req, next) => {
     tap((event) => {
       if (event.type === HttpEventType.Response && event.ok) {
         badges.invalidateMany(keys);
-        const late = keys.filter((k) => LATE_KEYS.has(k));
+        const late = [...keys.filter((k) => LATE_KEYS.has(k)), ...(LATE_EXTRA_ROUTES.test(path) ? EXTRA_KEYS : [])];
         if (late.length) setTimeout(() => badges.invalidateMany(late), LATE_MS);
       }
     }),

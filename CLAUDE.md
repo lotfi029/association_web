@@ -48,7 +48,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   A role without a module's whole list (`Suppliers.View`, `Inventory.Products.View`, …) resolves through the
   lookups' `?ids=` (`resolveSuppliers` / `resolveProducts` / … — chunked ≤ 150: the API accepts 200, but 200 GUIDs pass Kestrel's 8 KB request line → 414); a page showing rows calls the
   matching `resolve*` for the ids it renders. Proofs fail on any visible GUID.
-- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**200** since Finance rev. 2); a new API
+- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**204** since FR-017 extras; 200 at Finance rev. 2); a new API
   permission is added there before any screen gates on it, and every call is gated like its button (zero 403).
 - **R3 — Finance pickers and scope.** Employees for Finance come from `GET /api/finance/lookups/employees` (never
   `/api/employees`); fund-scoped lists pass the header fund (`data/reference/fund-scope.store.ts`), and a 404 on a
@@ -119,3 +119,27 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   a URL template must be a GUID or a number — free text goes in `params`.
 - **Proofs**: `e2e/cloud/cr1.mjs` … `cr4.mjs` (+ `crlib.mjs`: psql through the `ams-modular-postgres` container on
   Windows, `psql -p 5544` elsewhere).
+
+## FR-017 extra materials (KXW-0…KXW-5, `docs/KITCHEN-EXTRAS-WEB-PLAN.md` + its exec-plan review W1–W13 and K1–K10)
+
+- **One tab, one form, one drawer.** «المواد الإضافية» is `kprod`'s `extras` tab with **scope null** (no header kitchen —
+  the FinanceManager approves org-wide). `extras/form/kit-extra-form` is the only request form (hosted stacked by the order
+  and plan drawers, and by the tab's `?new=1&order=|plan=`); `extras/drawer/kit-extra-drawer` the only detail
+  (`?open=`, `/kitchen/extras/:id`, the sections' KXR links, Home, search); `extras/shared/extras-section` the only
+  «مواد إضافية» table. Never a second copy.
+- **Gates are permission AND state (W7, `extraActions`):** approve/reject = `Extras.Approve` + pending + `canApprove`
+  («طلبتها أنت — يعتمدها شخص آخر» otherwise); cancel = `Extras.Cancel` + pending|approved; reduce = `Extras.Cancel` +
+  approved + the order open. The create button uses `KitchenWriteGate.canCreateFor(<the document's kitchen>)` — never the
+  header kitchen in a drawer (K1).
+- **«تحتاج إجراء» is the server's `status=needsAction`** (= `badge.needsAction`); Home shows only `canApprove === true`
+  rows and counts `badge.pendingApproval` (W4). Both badge keys come from one `/badge` read.
+- **Money only when the API sends it** (`hasMoney`, 0 included); a missing cost-split field is 0 (`costSplit`).
+- **Reduce (W10/K2):** the client range is `reduceMinimum` … quantity − step, checked before any request; a 409's own
+  `detail` is shown as is — parsing numbers out of it is only a fallback.
+- **The «إضافي» pill has one text:** `util/extra-purpose.ts` `extraPurposeText` (Inventory and Kitchen request screens).
+- **API follow-ups:** a generic `args` extension on ProblemDetails (K2); the extras history note `created` is stored as a
+  key (mapped locally to «أُنشئ الطلب»); Inventory has no by-id kitchen-request read (the issue drawer reads the open
+  list).
+- **The web PR stays a draft until API PR #28 merges**; then move `data/kitchen/kx-baseline.ts` to the merge commit and
+  re-run the KXW-0 route proof (W12/K6).
+

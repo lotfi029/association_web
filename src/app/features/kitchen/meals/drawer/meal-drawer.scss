@@ -85,3 +85,31 @@
   flex-wrap: wrap;
   gap: var(--s1);
 }
+
+.frequent {
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  .chip {
+    padding: var(--s1) var(--s3);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 13px;
+  }
+
+  .muted {
+    color: var(--text-3);
+  }
+
+  .suggest {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin: var(--s3) 0 0;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+}

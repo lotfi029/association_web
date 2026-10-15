@@ -71,6 +71,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   kprod: {
     orders: () => import('@features/kitchen/production/list/production-list').then((m) => m.ProductionListPage),
     plans: () => import('@features/kitchen/plans/list/plans-list').then((m) => m.PlansListPage),
+    extras: () => import('@features/kitchen/extras/list/extras-list').then((m) => m.ExtrasListPage),
   },
   kmeals: {
     batches: () => import('@features/kitchen/meal-batches/list/meal-batches-list').then((m) => m.MealBatchesListPage),
@@ -307,6 +308,16 @@ export function detailRoutes(): Route[] {
       numberKey: 'number',
       idInput: 'planId',
       drawer: () => import('@features/kitchen/plans/drawer/plan-drawer').then((m) => m.PlanDrawer),
+    }),
+    // KXW-3 (FR-017, W-D3): the extra as a page — its drawer inline
+    detail('kitchen/extras', {
+      title: 'مادة إضافية',
+      pageId: 'kprod',
+      tabId: 'extras',
+      read: (id) => `/api/kitchen/extras/${id}`,
+      numberKey: 'extra.number',
+      idInput: 'extraId',
+      drawer: () => import('@features/kitchen/extras/drawer/kit-extra-drawer').then((m) => m.KitExtraDrawer),
     }),
     // D7 (FinSponsorship): the sponsorship as a page (fund-scoped — R3's 404 text).
     detail('finance/sponsorships', {

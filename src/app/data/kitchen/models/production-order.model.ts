@@ -45,6 +45,11 @@ export interface ProductionOrderLineDetail {
   readonly productId: string;
   readonly plannedQty: number;
   readonly actualQty: number;
+  /** KXW-0 (FR-017.9): an approved extra's line (absent on older API builds = false). */
+  readonly isExtra?: boolean;
+  readonly extraId?: string | null;
+  /** «مصروف عام» — an overhead extra, outside the batch money. */
+  readonly chargeToOverhead?: boolean;
 }
 
 /** `mealBatchId` is null until Produced — at most one batch per order. */

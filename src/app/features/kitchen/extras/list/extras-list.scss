@@ -1,0 +1,29 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin: var(--s4) 0;
+
+  ams-field {
+    min-width: 160px;
+  }
+}
+
+.pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.inline-error {
+  margin: var(--s4) var(--s5);
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.loading {
+  padding: var(--s8) var(--s5);
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}

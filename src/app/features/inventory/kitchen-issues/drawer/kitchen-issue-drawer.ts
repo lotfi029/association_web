@@ -5,15 +5,20 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { KitchenIssuesApiService } from '@data/inventory/kitchen-issues-api.service';
+import { KitchenRequestsApiService } from '@data/inventory/kitchen-requests-api.service';
+import type { OpenKitchenRequestItem } from '@data/inventory/models/kitchen-request.model';
 import type { KitchenIssueDetail, KitchenIssueItemDetail } from '@data/inventory/models/kitchen-issue.model';
 import type { StockLevelItem } from '@data/inventory/models/stock.model';
 import { StockApiService } from '@data/inventory/stock-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
+import { extraPurposeText } from '@util/extra-purpose';
+import { pageThrough } from '@util/page-through';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { quantityError, quantityRules } from '@util/quantity';
@@ -33,7 +38,7 @@ const EMPTY_LINE_FORM: LineFormModel = { productId: '', quantity: null, override
  * there is no reversal path once Confirmed. */
 @Component({
   selector: 'app-kitchen-issue-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsReasonDialog, AmsStatusFlow],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, AmsStatusFlow],
   templateUrl: './kitchen-issue-drawer.html',
   styleUrl: './kitchen-issue-drawer.scss',
 })
@@ -56,10 +61,34 @@ export class KitchenIssueDrawer {
     return id ? `/api/inventory/kitchen-issues/${id}` : undefined;
   });
 
+  /** KXW-4 (W8): the source request's «إضافي» pill. Inventory reads kitchen requests only as the open list (no by-id
+   * read), so it shows while the request is still open — the case where the issuer needs it. */
+  private readonly kitchenRequestsApi = inject(KitchenRequestsApiService);
+  protected readonly sourceRequest = signal<OpenKitchenRequestItem | null>(null);
+  protected readonly sourceExtraText = computed(() => {
+    const r = this.sourceRequest();
+    return r ? extraPurposeText(r.purpose, r.extra) : null;
+  });
+  private sourceFor: string | null = null;
+
   constructor() {
     effect(() => {
       const employeeId = this.detail.value()?.issuedByEmployeeId;
       if (employeeId) this.referenceStore.resolveEmployeeNames([employeeId]);
+    });
+    effect(() => {
+      const d = this.detail.value();
+      const key = d?.requestId ? `${d.kitchenId}:${d.requestId}` : null;
+      if (key === this.sourceFor) return;
+      this.sourceFor = key;
+      this.sourceRequest.set(null);
+      if (!d?.requestId) return;
+      const requestId = d.requestId;
+      void pageThrough((page, size) => firstValueFrom(this.kitchenRequestsApi.list({ kitchenId: d.kitchenId, page, pageSize: size })), { firstPage: 0 })
+        .then((p) => {
+          if (this.sourceFor === key) this.sourceRequest.set(p.items.find((r) => r.id === requestId) ?? null);
+        })
+        .catch(() => undefined);
     });
   }
 

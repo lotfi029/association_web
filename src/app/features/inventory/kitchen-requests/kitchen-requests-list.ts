@@ -8,6 +8,8 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { MaterialRequestsApiService } from '@data/kitchen/material-requests-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import type { OpenKitchenRequestItem } from '@data/inventory/models/kitchen-request.model';
+import { extraPurposeText } from '@util/extra-purpose';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -35,6 +37,8 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
   styleUrl: './kitchen-requests-list.scss',
 })
 export class KitchenRequestsListPage {
+  /** KXW-4 (W8): «إضافي · KXR_… · meal · reason» on an extra's request. */
+  protected readonly extraText = (r: OpenKitchenRequestItem) => extraPurposeText(r.purpose, r.extra);
   private readonly router = inject(Router);
   private readonly materialRequests = inject(MaterialRequestsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);

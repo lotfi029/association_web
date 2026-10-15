@@ -27,6 +27,17 @@ describe('IA (D1)', () => {
     expect(pageForPath('/finance/payroll/abc')?.id).toBe('fpay');
   });
 
+  it('KXW-3: «المواد الإضافية» is unscoped — the FinanceManager (Extras.View/Approve only) sees «الإنتاج» with that tab alone', () => {
+    const fm = holder('Kitchen.Extras.View', 'Kitchen.Extras.Approve');
+    const extras = page('kprod').tabs.find((t) => t.id === 'extras')!;
+    expect(extras.scope).toBeNull();
+    expect(extras.badgeKeys).toEqual(['xtrPend', 'xtrAct']);
+    expect(pageAllowed(page('kprod'), fm)).toBe(true);
+    expect(page('kprod').tabs.filter((t) => tabAllowed(t, fm)).map((t) => t.id)).toEqual(['extras']);
+    expect(resolveTab(page('kprod'), null, fm)?.id).toBe('extras');
+    expect(pageForPath('/kitchen/extras/abc')?.id).toBe('kprod');
+  });
+
   it('shows a page when any of its tabs is allowed, and only those tabs', () => {
     const storekeeper = holder('Inventory.Receipts.View', 'Inventory.Transfers.View');
     expect(pageAllowed(page('invdocs'), storekeeper)).toBe(true);
@@ -80,7 +91,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(200);
+    expect(catalog.size).toBe(204);
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });

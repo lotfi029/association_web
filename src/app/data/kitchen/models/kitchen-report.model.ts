@@ -110,6 +110,20 @@ export interface KitchenDashboard {
   readonly openRequests: number;
   readonly expiredRawMaterialLots: number;
   readonly expiredRawMaterials: readonly ExpiredMaterialQty[];
+  /** KXW-0 (FR-017): extras waiting for a decision, and approved extras whose purchase was cancelled and not yet resolved
+   * by a reduce (KXF-5) — kitchen-scoped. Absent on an older API = 0 / none. */
+  readonly extrasPendingApproval?: number;
+  readonly extrasPurchaseCancelled?: number;
+  readonly extrasNeedingAction?: readonly ExtraActionItem[] | null;
+}
+
+/** `Kitchen.Contracts/Reports/ReportContracts.cs` `ExtraActionItem` (top 20, oldest first). */
+export interface ExtraActionItem {
+  readonly id: string;
+  readonly number: string;
+  readonly productionOrderId: string;
+  readonly productionOrderNumber: string;
+  readonly sourceStatus: string;
 }
 
 export interface ExpiredMaterialQty {

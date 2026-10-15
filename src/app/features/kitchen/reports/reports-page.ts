@@ -9,6 +9,8 @@ import { KitchenPermissions } from '@core/permissions/permissions';
 import { downloadCsv, toCsv } from '@core/csv/csv';
 import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
 import { KitchenSeasonReportsApiService } from '@data/kitchen/kitchen-season-reports-api.service';
+import { ProductionExtrasApiService } from '@data/kitchen/production-extras-api.service';
+import { enumOptions } from '@util/enum-labels';
 import type { KitchenReportPage } from '@data/kitchen/models/kitchen-report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
@@ -35,6 +37,7 @@ const MODE_OPTIONS: readonly FieldOption[] = [
 export class KitchenReportsPage {
   private readonly api = inject(KitchenReportsApiService);
   private readonly seasonApi = inject(KitchenSeasonReportsApiService);
+  private readonly extrasApi = inject(ProductionExtrasApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -82,6 +85,10 @@ export class KitchenReportsPage {
         return this.beneficiaryOptions();
       case 'mealDistributionMode':
         return this.modeOptions;
+      case 'extraReason':
+        return [{ value: '', label: 'كل الأسباب' }, ...enumOptions('extraReason')];
+      case 'extraCharge':
+        return [{ value: '', label: 'الكل' }, ...enumOptions('extraCharge')];
       default:
         return [];
     }
@@ -121,7 +128,7 @@ export class KitchenReportsPage {
       if (!def) return undefined;
       return { def, params: this.buildRequestParams(def) };
     },
-    stream: ({ params }) => params.def.fetch(this.api, params.params, this.seasonApi),
+    stream: ({ params }) => params.def.fetch(this.api, params.params, this.seasonApi, this.extrasApi),
   });
 
   /** M9 F10/R11: see `InventoryReportsPage`'s identical comment — `.value()` throws in the error
@@ -133,6 +140,11 @@ export class KitchenReportsPage {
   });
   protected readonly items = computed<readonly unknown[]>(() => (this.result.hasValue() ? this.result.value().items : []));
   protected readonly totalCount = computed(() => (this.result.hasValue() ? this.result.value().totalCount : 0));
+  /** KXW-4: an optional totals line (the extras report). */
+  protected readonly summary = computed(() => {
+    const def = this.report();
+    return def?.summary && this.result.hasValue() ? def.summary(this.result.value()) : null;
+  });
 
   /** W12: a caller without the whole product / beneficiary / employee lists (e.g. Cook, no `Inventory.Products.View`)
    * gets the names of the rows on screen through the ReferenceStore's `?ids=` lookups — never a raw id in a cell. */
@@ -176,12 +188,17 @@ export class KitchenReportsPage {
     this.exportError.set(null);
     this.exportProgress.set(null);
     try {
+      if (def.serverCsv) {
+        // W13: the server's CSV (its Arabic labels), downloaded through core/http/download.ts
+        await def.serverCsv(this.extrasApi, this.buildRequestParams(def));
+        return;
+      }
       const rows: unknown[] = [];
       let page = 0;
       let total = Infinity;
       while (rows.length < total) {
         const params = { ...this.buildRequestParams(def), page, pageSize: 5000, export: true };
-        const data = await firstValueFrom(def.fetch(this.api, params, this.seasonApi));
+        const data = await firstValueFrom(def.fetch(this.api, params, this.seasonApi, this.extrasApi));
         total = data.totalCount;
         rows.push(...data.items);
         this.exportProgress.set({ loaded: rows.length, total });

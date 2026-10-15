@@ -16,7 +16,15 @@ import type {
   ProductionCostReportRow,
   RequestFulfilmentReportRow,
 } from '@data/kitchen/models/kitchen-report.model';
+import {
+  hasMoney,
+  type ExtrasReportFilters,
+  type ExtrasReportPage,
+  type ExtrasReportRow,
+} from '@data/kitchen/models/production-extra.model';
+import type { ProductionExtrasApiService } from '@data/kitchen/production-extras-api.service';
 import type { ReferenceStore } from '@data/reference/reference-store';
+import { enumLabel } from '@util/enum-labels';
 import { distributionModeLabel } from '../distributions/list/distributions-list';
 import { mealWasteReasonLabel } from '../meal-batches/drawer/meal-batch-drawer';
 import { writeOffReasonLabel } from '../write-offs/list/write-offs-list';
@@ -26,7 +34,7 @@ export interface KitchenReportCtx {
   readonly referenceStore: ReferenceStore;
 }
 
-export type KitchenReportFilterKind = 'kitchen' | 'product' | 'meal' | 'beneficiary' | 'date' | 'mealDistributionMode';
+export type KitchenReportFilterKind = 'kitchen' | 'product' | 'meal' | 'beneficiary' | 'date' | 'mealDistributionMode' | 'extraReason' | 'extraCharge';
 
 export interface KitchenReportFilterDef {
   readonly param: string;
@@ -53,7 +61,17 @@ export interface KitchenReportDef {
   readonly columns: readonly KitchenReportColumnDef<unknown>[];
   /** `seasonApi`: W6 (SE-W) — the reports under `/api/kitchen/reports/*` (e.g. «الوجبات حسب الراعي») live on
    * `KitchenSeasonReportsApiService`; the older `/api/kitchen-reports/*` ones ignore it. */
-  fetch(api: KitchenReportsApiService, params: Record<string, unknown>, seasonApi: KitchenSeasonReportsApiService): Observable<KitchenReportPage<unknown>>;
+  fetch(
+    api: KitchenReportsApiService,
+    params: Record<string, unknown>,
+    seasonApi: KitchenSeasonReportsApiService,
+    extrasApi: ProductionExtrasApiService,
+  ): Observable<KitchenReportPage<unknown>>;
+  /** KXW-4 (W13): the server's own CSV (`format=csv`, its Arabic labels) through `core/http/download.ts`, instead of
+   * building one from the rows on the client. */
+  serverCsv?(extrasApi: ProductionExtrasApiService, params: Record<string, unknown>): Promise<void>;
+  /** A one-line total under the filters (the page's whole filter, not one page). */
+  summary?(page: KitchenReportPage<unknown>): string | null;
 }
 
 function productName(ctx: KitchenReportCtx, id: string): string {
@@ -77,6 +95,12 @@ function batchNumberLabel(v: string | null): string {
 
 /** K10 — read verbatim from `Kitchen.Contracts/Reports/ReportContracts.cs` and
  * `Kitchen.Infrastructure/Endpoints/ReportEndpoints.cs`. */
+/** KXW-4: the extras report's totals line. */
+export function extrasReportSummary(p: ExtrasReportPage): string {
+  const value = hasMoney(p.totalValue) ? ` · القيمة ${money(p.totalValue)}` : '';
+  return `${number(p.totalExtras)} مادة إضافية · الكمية ${number(p.totalQuantity)}${value}`;
+}
+
 export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
   {
     key: 'stock',
@@ -270,6 +294,43 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
         pageSize: p['pageSize'] as number | undefined,
         export: p['export'] as boolean | undefined,
       }),
+  },
+  {
+    // KXW-4 (FR-017, W13): `/api/kitchen-reports/extras` — 0-based pages, totals over the whole filter, the server's CSV.
+    key: 'extras',
+    label: 'المواد الإضافية',
+    description: 'المواد التي طُلبت فوق الوصفة لكل وجبة ومادة وسبب، مع ما تكرّر بما يكفي لاقتراح تحديث الوصفة.',
+    filters: [
+      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
+      { param: 'mealId', label: 'الوجبة', kind: 'meal' },
+      { param: 'reason', label: 'السبب', kind: 'extraReason' },
+      { param: 'charge', label: 'على حساب', kind: 'extraCharge' },
+      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
+      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
+    ],
+    columns: [
+      { key: 'meal', label: 'الوجبة', value: (r: ExtrasReportRow) => r.mealNameAr },
+      { key: 'product', label: 'المادة', value: (r: ExtrasReportRow) => r.productNameAr },
+      { key: 'reason', label: 'السبب', value: (r: ExtrasReportRow) => enumLabel('extraReason', r.reason) },
+      { key: 'charge', label: 'على حساب', value: (r: ExtrasReportRow) => enumLabel('extraCharge', r.charge) },
+      { key: 'extras', label: 'عدد المرات', value: (r: ExtrasReportRow) => number(r.extras) },
+      { key: 'quantity', label: 'الكمية', value: (r: ExtrasReportRow) => `${number(r.quantity)}${r.unitNameAr ? ` ${r.unitNameAr}` : ''}` },
+      { key: 'value', label: 'القيمة', value: (r: ExtrasReportRow) => (hasMoney(r.value) ? money(r.value) : '—') },
+      { key: 'afterClose', label: 'استُلم بعد الإغلاق', value: (r: ExtrasReportRow) => number(r.receivedAfterClose) },
+      { key: 'closedShort', label: 'أُغلق الشراء ناقصًا', value: (r: ExtrasReportRow) => number(r.closedShort) },
+      { key: 'purchaseCancelled', label: 'أُلغي الشراء', value: (r: ExtrasReportRow) => number(r.purchaseCancelled) },
+      { key: 'suggest', label: 'اقتراح', value: (r: ExtrasReportRow) => (r.suggestRecipeUpdate ? 'اقتراح تحديث الوصفة' : '—') },
+    ],
+    fetch: (_api, p, _season, extrasApi) => {
+      const { page, pageSize, ...filters } = p as Record<string, unknown> & { page?: number; pageSize?: number };
+      return extrasApi.report(filters as ExtrasReportFilters, page ?? 0, pageSize ?? 50);
+    },
+    serverCsv: (extrasApi, p) => {
+      const filters: Record<string, unknown> = { ...p };
+      for (const k of ['page', 'pageSize', 'export']) delete filters[k];
+      return extrasApi.exportCsv(filters as ExtrasReportFilters);
+    },
+    summary: (page) => extrasReportSummary(page as ExtrasReportPage),
   },
 ];
 

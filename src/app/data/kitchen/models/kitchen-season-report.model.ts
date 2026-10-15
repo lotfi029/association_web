@@ -99,6 +99,11 @@ export interface ProductionReportCost {
   readonly costPerServingFull: number | null;
   readonly noPriceCount: number;
   readonly isSnapshot: boolean;
+  /** KXW-0 (FR-017.10): the split, absent (WhenWritingNull) on an order with no extras — a missing field means 0 (W-D5,
+   * `costSplit()` in `production-extra.model.ts`). Recipe + charged = the batch money; overhead is outside it. */
+  readonly recipeMaterialsCost?: number;
+  readonly extrasChargedCost?: number;
+  readonly extrasOverheadCost?: number;
 }
 
 /** §5: one purchase-order line, for this order's share (`shareQuantity` of `quantity`). `quantity` / `received` are
@@ -232,6 +237,11 @@ export interface ProductionReportMealCost {
   readonly computedMoneyPerMeal: number;
   readonly unpricedLines: number;
   readonly requestedServings: number;
+  /** KXW-0 (FR-017.10): the split, absent (WhenWritingNull) on an order with no extras — a missing field means 0 (W-D5,
+   * `costSplit()` in `production-extra.model.ts`). Recipe + charged = the batch money; overhead is outside it. */
+  readonly recipeMaterialsCost?: number;
+  readonly extrasChargedCost?: number;
+  readonly extrasOverheadCost?: number;
 }
 
 export interface ProductionReport {
@@ -244,6 +254,30 @@ export interface ProductionReport {
   readonly people: ProductionReportPeople;
   readonly documents: ProductionReportDocuments;
   readonly mealCost: ProductionReportMealCost | null;
+  /** KXW-0 (FR-017.15): every extra on the order, any status, by number; absent when the order has none. */
+  readonly extras?: readonly ProductionReportExtra[];
+}
+
+/** `Kitchen.Contracts/Reports/ProductionReportContracts.cs` `ProductionReportExtra`. Enum values travel as names;
+ * `estimatedValue` is null without `Kitchen.Costing.View`. */
+export interface ProductionReportExtra {
+  readonly id: string;
+  readonly number: string;
+  readonly productId: string;
+  readonly productNameAr: string;
+  readonly unitNameAr: string | null;
+  readonly kind: string;
+  readonly quantity: number;
+  readonly reason: string;
+  readonly reasonText: string;
+  readonly charge: string;
+  readonly fromKitchenQty: number;
+  readonly fromStoreQty: number;
+  readonly toPurchaseQty: number;
+  readonly estimatedValue: number | null;
+  readonly status: string;
+  readonly sourceStatus: string | null;
+  readonly purchaseOrderNumber: string | null;
 }
 
 /** `GET …/production/{orderId}/csv?section=` — the F8 sections. */

@@ -10,7 +10,16 @@
       <dt>المطبخ</dt>
       <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
       <dt>الطلب المصدر</dt>
-      <dd>{{ d.requestId ? 'مرتبط' : 'بدون (عاجل)' }}</dd>
+      <dd>
+        @if (sourceRequest(); as r) {
+          <span dir="ltr">{{ r.number }}</span>
+        } @else {
+          {{ d.requestId ? 'مرتبط' : 'بدون (عاجل)' }}
+        }
+        @if (sourceExtraText(); as x) {
+          <ams-pill variant="info" data-testid="issue-extra-pill">{{ x }}</ams-pill>
+        }
+      </dd>
       <dt>أصدره</dt>
       <dd>{{ referenceStore.employeeNames().get(d.issuedByEmployeeId)?.fullNameAr ?? '—' }}</dd>
       @if (d.cancelReason) {

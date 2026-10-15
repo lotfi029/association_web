@@ -1,0 +1,82 @@
+<div class="pagehead">
+  <div>
+    <h1>المواد الإضافية</h1>
+    <p>مواد تُطلب فوق الوصفة على أمر إنتاج مفتوح — ما يحتاج اعتمادًا يعتمده المدير المالي، وما ألغي شراؤه يحتاج إجراءً من المطبخ.</p>
+  </div>
+</div>
+
+<ams-tabs label="حالات المواد الإضافية" idPrefix="xtr-" data-testid="extras-segments" [tabs]="segments()" [(active)]="segment" />
+
+<div class="filters">
+  @if (kitchenOptions().length > 0) {
+    <ams-field
+      label="المطبخ"
+      kind="select"
+      emptyLabel="كل المطابخ"
+      data-testid="extras-kitchen"
+      [options]="kitchenOptions()"
+      [value]="kitchenId()"
+      (valueChange)="kitchenId.set($any($event) ?? '')"
+    />
+  }
+  @if (mealOptions().length > 0) {
+    <ams-field
+      label="الوجبة"
+      kind="select"
+      emptyLabel="كل الوجبات"
+      data-testid="extras-meal"
+      [options]="mealOptions()"
+      [value]="mealId()"
+      (valueChange)="mealId.set($any($event) ?? '')"
+    />
+  }
+  <ams-field label="من" kind="date" [value]="from()" (valueChange)="from.set($any($event) ?? '')" />
+  <ams-field label="إلى" kind="date" [value]="to()" (valueChange)="to.set($any($event) ?? '')" />
+</div>
+
+<ams-card [flush]="true">
+  @if (extras.isLoading() && !extras.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (extras.error()) {
+    <p class="inline-error">تعذّر تحميل المواد الإضافية.</p>
+  } @else if (total() === 0) {
+    <ams-empty message="لا توجد مواد إضافية في هذا القسم." />
+  } @else {
+    <ams-paged-table
+      data-testid="extras-table"
+      [columns]="columns"
+      [rows]="items()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+      (rowClicked)="drawer.open($event.id)"
+    >
+      <ng-template amsCellTemplate="number" let-row>
+        <span dir="ltr">{{ row.number }}</span>
+      </ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        <span class="pills">
+          <ams-pill [variant]="statusTone(row)">{{ enumLabel('extraStatus', row.status) }}</ams-pill>
+          @if (row.sourceStatus) {
+            <ams-pill variant="info">{{ enumLabel('extraSourceStatus', row.sourceStatus) }}</ams-pill>
+          }
+          @if (row.sourceResolvedAtUtc) {
+            <ams-pill variant="neutral">تمت المعالجة</ams-pill>
+          }
+        </span>
+      </ng-template>
+    </ams-paged-table>
+  }
+</ams-card>
+
+<app-kit-extra-drawer [extraId]="drawer.id()" (closed)="drawer.close()" (saved)="onSaved()" />
+<app-kit-extra-form
+  [open]="formOpen()"
+  [orderId]="formOrderId()"
+  [planId]="formPlanId()"
+  (closed)="formOpen.set(false)"
+  (created)="onCreated($event.id)"
+/>

@@ -65,6 +65,22 @@
       </div>
     }
 
+    <!-- KXW-2 (FR-017, X-D11): materials asked for as an extra 3+ times in 30 days — a suggestion only (BR-018) -->
+    @if (d.frequentExtras?.length) {
+      <section class="frequent" data-testid="meal-frequent-extras">
+        <h3 class="sechead">تُطلب كثيرًا كمواد إضافية</h3>
+        <div class="chips">
+          @for (f of d.frequentExtras; track f.productId) {
+            <span class="chip">{{ f.productNameAr }} <span class="muted">× {{ f.count }}</span></span>
+          }
+        </div>
+        <p class="suggest" data-testid="meal-recipe-suggestion">
+          <ams-pill variant="warning">اقتراح تحديث الوصفة</ams-pill>
+          طُلبت هذه المواد ثلاث مرات أو أكثر خلال 30 يومًا — راجع الوصفة؛ لا يُعدَّل شيء تلقائيًا.
+        </p>
+      </section>
+    }
+
     <h3 class="sechead">مكوّنات الوصفة (لكل حصة واحدة)</h3>
     <table class="lines">
       <thead>

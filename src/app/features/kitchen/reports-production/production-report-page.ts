@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number, qty } from '@core/format/format';
+import { costSplit, hasMoney } from '@data/kitchen/models/production-extra.model';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenSeasonReportsApiService } from '@data/kitchen/kitchen-season-reports-api.service';
@@ -74,6 +75,8 @@ export class ProductionReportPage {
   protected readonly formatInstantCairo = formatInstantCairo;
   protected readonly docStatusPill = docStatusPill;
   protected readonly enumLabel = enumLabel;
+  protected readonly costSplit = costSplit;
+  protected readonly hasMoney = hasMoney;
   protected readonly csvSections = CSV_SECTIONS;
 
   private readonly paramMap = toSignal(this.route.paramMap, {

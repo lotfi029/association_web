@@ -23,6 +23,8 @@ const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: 'number',
   [INVENTORY_SETTING_KEYS.TransactionRetentionYears]: 'number',
   [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: 'managed-from',
+  [INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit]: 'number',
+  [INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent]: 'number',
 };
 
 /**
@@ -71,7 +73,28 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
     group: 'المطبخ',
     description: 'من أين يُدار مخزن المطبخ (الاستلام، الصرف، التسوية): من وحدة المطبخ، أو من وحدة المخازن، أو من الاثنين. الخادم يفرضه.',
   },
+  [INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit]: {
+    label: 'حد اعتماد المادة الإضافية (ج.م.)',
+    group: 'المطبخ',
+    description: 'تحتاج المادة الإضافية اعتماد المدير المالي إذا تجاوزت قيمتها هذا الحد، أو كانت قيمتها غير معروفة.',
+  },
+  [INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent]: {
+    label: 'نسبة اعتماد المادة الإضافية (٪)',
+    group: 'المطبخ',
+    description: 'وتحتاج اعتمادًا أيضًا إذا تجاوزت قيمتها هذه النسبة من تكلفة خامات أمر الإنتاج (من 0 إلى 100).',
+  },
 };
+
+/** W11: the client mirror of `UpdateInventorySetting.cs` for the two extras keys — the API parses an invariant decimal
+ * (limit ≥ 0, percent 0–100); the value is sent as that invariant string. Other keys: the server decides. */
+export function settingValueError(key: string, value: string): string | null {
+  if (key !== INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit && key !== INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent) return null;
+  const v = value.trim();
+  const n = /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN;
+  if (Number.isNaN(n)) return 'أدخل رقمًا (مثل 300 أو 12.5).';
+  if (key === INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent && n > 100) return 'النسبة من 0 إلى 100.';
+  return null;
+}
 
 /** KS-W1 W4: the three `KitchenStoreManagedFrom` values as a radio group (prototype `KMFT`). */
 export const MANAGED_FROM_OPTIONS: readonly FieldOption[] = [
@@ -166,6 +189,11 @@ export class InventorySettingsPage {
 
   protected async save(item: InventorySettingItem): Promise<void> {
     const value = this.valueFor(item);
+    const clientError = settingValueError(item.key, value);
+    if (clientError) {
+      this.rowError.set(new Map(this.rowError()).set(item.key, clientError));
+      return;
+    }
     this.savingKey.set(item.key);
     const errors = new Map(this.rowError());
     errors.delete(item.key);

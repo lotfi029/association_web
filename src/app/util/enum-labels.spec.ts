@@ -2,11 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { ENUM_LABELS, enumLabel, enumOptions } from './enum-labels';
 
 describe('enum-labels registry (W0)', () => {
-  it('labels every permission module and entity of the 200-permission catalog in Arabic', () => {
+  it('labels every permission module and entity of the 204-permission catalog in Arabic', () => {
     expect(enumLabel('permissionModule', 'Finance')).toBe('الحسابات');
     expect(enumLabel('permissionEntity', 'Kitchen.Seasons')).toBe('مواسم المطبخ');
     expect(Object.keys(ENUM_LABELS.permissionModule)).toHaveLength(6);
-    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(56);
+    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(57);
+  });
+
+  it('copies the FR-017 extras words from KitchenCsvLabels.cs (KXW-0)', () => {
+    expect(enumLabel('extraKind', 'RecipeIncrease')).toBe('زيادة على الوصفة');
+    expect(enumLabel('extraReason', 'RecipeShortfall')).toBe('نقص في الوصفة');
+    expect(enumLabel('extraCharge', 'KitchenOverhead')).toBe('مصروفات المطبخ العامة');
+    expect(enumLabel('extraStatus', 'PendingApproval')).toBe('بانتظار الاعتماد');
+    expect(enumLabel('extraSourceStatus', 'PurchaseCancelled')).toBe('أُلغي الشراء');
+    expect(enumLabel('materialRequestPurpose', 'Extra')).toBe('إضافي');
+    expect(enumLabel('permissionEntity', 'Kitchen.Extras')).toBe('المواد الإضافية');
   });
 
   it('never falls back to the raw Latin value', () => {

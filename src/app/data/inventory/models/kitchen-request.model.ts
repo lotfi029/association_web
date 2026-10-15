@@ -18,6 +18,18 @@ export interface OpenKitchenRequestItem {
   readonly neededBy: string;
   readonly status: string;
   readonly lines: readonly OpenKitchenRequestLine[];
+  /** KXW-0 (KXF-4 N2): set only on a kitchen extra's request (`purpose` = `Extra`). */
+  readonly purpose?: string;
+  readonly extra?: KitchenRequestExtraInfo;
+}
+
+/** `Kitchen.Contracts` `MaterialRequestExtraInfo`, re-declared here (data/inventory may not import data/kitchen — the
+ * same shape the Kitchen model carries). `reasonCategory` is the `extraReason` enum name. */
+export interface KitchenRequestExtraInfo {
+  readonly number: string;
+  readonly mealNameAr: string;
+  readonly reasonCategory: string;
+  readonly reasonText: string;
 }
 
 export interface OpenKitchenRequestPage {

@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -22,6 +22,11 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { MealCostPanel } from './meal-cost-panel';
+import { KitExtraForm } from '../../extras/form/kit-extra-form';
+import { extraNumbers } from '../../extras/kitchen-extra-errors';
+import { KitExtrasSection } from '../../extras/shared/extras-section/extras-section';
+import { AmsPill } from '@ui/pill/pill';
+import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { AmsField } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
@@ -38,7 +43,7 @@ import { quantityError, quantityRules } from '@util/quantity';
  * link and «انتقلت إلى الوجبات الجاهزة». A null `totalCost` (no `Kitchen.Costing.View`) hides the cost row. */
 @Component({
   selector: 'app-production-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow, AmsSupplierLookupPicker, MealCostPanel],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsStatusFlow, AmsSupplierLookupPicker, KitExtraForm, KitExtrasSection, MealCostPanel],
   templateUrl: './production-drawer.html',
   styleUrl: './production-drawer.scss',
 })
@@ -51,6 +56,14 @@ export class ProductionDrawer {
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);
+  protected readonly gate = inject(KitchenWriteGate);
+  /** KXW-1 (FR-017, review W3): «طلب مادة إضافية» opens stacked over this drawer; focus returns to the button. */
+  protected readonly extraFormOpen = signal(false);
+  /** KXW-2: the «مواد إضافية» section (`Kitchen.Extras.View`), reloaded after a create. */
+  private readonly extrasSection = viewChild(KitExtrasSection);
+  protected readonly canViewExtras = computed(() => this.permissions.has(KitchenPermissions.Extras.View));
+  /** KXW-2: the KXR numbers a produce error named (`Production.ExtrasPending` / `ExtrasOutstanding`) — linked to their rows. */
+  protected readonly blockingExtras = signal<readonly string[]>([]);
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly money = money;
@@ -299,6 +312,7 @@ export class ProductionDrawer {
     if (!id) return;
     this.producing.set(true);
     this.actionError.set(null);
+    this.blockingExtras.set([]);
     try {
       await firstValueFrom(this.api.produce(id));
       this.toast.show('تم الإنتاج — انتقلت إلى الوجبات الجاهزة.', 'success');
@@ -306,6 +320,8 @@ export class ProductionDrawer {
       this.saved.emit();
     } catch (error: unknown) {
       this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      // KXW-2: an extra that blocks produce is named by its KXR number — a link to its row in «مواد إضافية»
+      this.blockingExtras.set(extraNumbers(error));
       // W3: the order changed state meanwhile (e.g. its materials were rejected) — show the current one.
       if (errorCode(error) === 'Production.MaterialsNotReceived') this.detail.reload();
     } finally {
@@ -336,7 +352,31 @@ export class ProductionDrawer {
 
   protected onClose(): void {
     this.editingLineId.set(null);
+    this.blockingExtras.set([]);
     this.activeTab.set('order');
     this.closed.emit();
+  }
+
+  /** W7: Extras.Create, an open order, an operable kitchen, and the write gate (active kitchen with an active season). */
+  protected canRequestExtra(d: ProductionOrderDetail): boolean {
+    return (
+      this.isOpen() &&
+      this.permissions.has(KitchenPermissions.Extras.Create) &&
+      this.scopeStore.canOperateKitchen(d.kitchenId) &&
+      this.gate.canCreateFor(d.kitchenId)
+    );
+  }
+
+  /** KXW-2 (K3): the drawer stays open; its lines and its extras section refresh in place. */
+  protected onExtraCreated(): void {
+    this.extraFormOpen.set(false);
+    this.detail.reload();
+    this.extrasSection()?.reload();
+    this.saved.emit();
+  }
+
+  /** KXW-3: a KXR number from a produce error → the extra's drawer, stacked over this one. */
+  protected showExtra(number: string): void {
+    this.extrasSection()?.openByNumber(number);
   }
 }

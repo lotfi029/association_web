@@ -108,13 +108,26 @@
             @if (d.canClose && permissions.has(KitchenPermissions.Plans.Approve) && scopeStore.canOperateKitchen(d.kitchenId)) {
               <ams-button variant="secondary" [disabled]="closing()" (click)="closePlan()">إغلاق الخطة</ams-button>
             }
+            @if (canRequestExtra(d)) {
+              <ams-button variant="secondary" data-testid="plan-request-extra" (click)="extraFormOpen.set(true)">+ طلب مادة إضافية</ams-button>
+            }
             <!-- W6 (SE-W W4): the plan-level R1 -->
             @if (d.status !== 'Draft' && permissions.has(KitchenPermissions.Reports.View)) {
               <ams-button variant="ghost" (click)="openReport(d.id)">تقرير الخطة</ams-button>
             }
           </div>
           @if (actionError(); as msg) {
-            <p class="inline-error">{{ msg }}</p>
+            <p class="inline-error" data-testid="plan-action-error">{{ msg }}</p>
+            @if (blockingExtras().length > 0) {
+              <p class="extra-links" data-testid="plan-blocking-extras">
+                @for (n of blockingExtras(); track n) {
+                  <button type="button" class="linklike" dir="ltr" (click)="showExtra(n)">{{ n }}</button>
+                }
+              </p>
+            }
+          }
+          @if (canViewExtras() && d.status !== 'Draft') {
+            <app-kit-extras-section [planId]="d.id" [showMeal]="true" [highlight]="blockingExtras()" />
           }
           @if (closeResult(); as r) {
             @if (r.openPurchaseOrderIds.length > 0) {
@@ -253,3 +266,4 @@
     }
   }
 </ams-drawer>
+<app-kit-extra-form [open]="extraFormOpen()" [planId]="planId()" (closed)="extraFormOpen.set(false)" (created)="onExtraCreated()" />

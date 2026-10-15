@@ -5,6 +5,7 @@ import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 import { KitchenDeliveriesApiService } from './kitchen-deliveries-api.service';
 import { KitchenReportsApiService } from './kitchen-reports-api.service';
 import { MealDistributionsApiService } from './meal-distributions-api.service';
+import { ProductionExtrasApiService } from './production-extras-api.service';
 import { ProductionOrdersApiService } from './production-orders-api.service';
 
 /** M9 F12/C2 — see `inventoryBadgeSources`'s identical comment (Inventory side). `pendDel` and
@@ -17,6 +18,7 @@ export function kitchenBadgeSources(): readonly NavBadgeSource[] {
   const mealDistributionsApi = inject(MealDistributionsApiService);
   const kitchenReportsApi = inject(KitchenReportsApiService);
   const productionOrdersApi = inject(ProductionOrdersApiService);
+  const extrasApi = inject(ProductionExtrasApiService);
 
   return [
     {
@@ -44,6 +46,19 @@ export function kitchenBadgeSources(): readonly NavBadgeSource[] {
       key: 'expMeals',
       permission: KitchenPermissions.Dashboard.View,
       load: () => kitchenReportsApi.dashboard().pipe(map((d) => d.expiredMealsNotWrittenOff)),
+    },
+    // KXW-0 (FR-017, W-D7/W5): both from ONE `/badge` read — `ProductionExtrasApiService.badge()` shares the request
+    // while it is in flight, and the interceptor always invalidates the two keys together. `xtrPend` = what the caller
+    // may approve (own requests left out); `xtrAct` = approved extras whose purchase was cancelled and not yet reduced.
+    {
+      key: 'xtrPend',
+      permission: KitchenPermissions.Extras.View,
+      load: () => extrasApi.badge().pipe(map((b) => b.pendingApproval)),
+    },
+    {
+      key: 'xtrAct',
+      permission: KitchenPermissions.Extras.View,
+      load: () => extrasApi.badge().pipe(map((b) => b.needsAction)),
     },
   ];
 }

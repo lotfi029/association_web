@@ -6377,3 +6377,589 @@ This entry covers:
 - `ng build --configuration production`: exit 0, with only the pre-existing NG8113 warning.
 - `scripts/hex-gate.sh`: 0.
 - `scripts/secret-grep.sh`: 0.
+
+## KXW-0 — FR-017 extras groundwork (cloud, kitchen-extras-web)
+
+**Inputs:**
+- `docs/KITCHEN-EXTRAS-WEB-PLAN.md` (uploaded);
+- the exec-plan review `KITCHEN-EXTRAS-WEB-EXEC-PLAN-REVIEW.md` (W1–W13);
+- the approved execution plan.
+
+**API:** association_api `kitchen-extras` @ **`f646be4`** = fe3afe1 + KXF-4 + KXF-5. KXF-5 was run first, for review
+W1/W2/W9. PR #28 is open and CI is green. Web: `kitchen-extras-web` from master `facfae6`.
+
+### What landed
+- `core/permissions/permissions.ts`: `KitchenPermissions.Extras.{View,Create,Approve,Cancel}`. The catalog goes 200 → **204**
+  (Kitchen 53); `ia.spec` asserts 204.
+- `util/enum-labels.ts`: new label sets `extraKind`, `extraReason`, `extraCharge`, `extraStatus` and `extraSourceStatus`, plus
+  `materialRequestPurpose.Extra` / `requestPurpose.Extra` «إضافي» and `permissionEntity['Kitchen.Extras']`.
+  - The words are copied verbatim from `KitchenCsvLabels.cs`.
+  - The `extraStatus` words come from that file's `Statuses` (PendingApproval «بانتظار الاعتماد», Approved «معتمدة»,
+    Rejected «مرفوض», Cancelled «ملغي»).
+- `data/kitchen/models/production-extra.model.ts`: every §1 shape, plus the KXF-5 fields (`requestedByNameAr`,
+  `sourceResolvedAtUtc`, `status=needsAction`), `costSplit()` (W-D5) and `CANCELLABLE_EXTRA_STATUSES`.
+- `data/kitchen/production-extras-api.service.ts`, covering every route:
+  - `page()` returns rows and `X-Total-Count`;
+  - `listAll()` goes through `pageThrough` with `firstPage: 0`;
+  - `badge()` shares one request while it is in flight;
+  - the report and its CSV go through `core/http/download.ts`.
+- Optional fields added (absent means 0/none):
+  - order lines: `isExtra`, `extraId`, `chargeToOverhead`;
+  - the R1 cost and the meal cost: `recipeMaterialsCost`, `extrasChargedCost`, `extrasOverheadCost`;
+  - R1: `extras[]` (`ProductionReportExtra`);
+  - the meal detail: `frequentExtras`;
+  - the dashboard: `extrasPendingApproval`, `extrasPurchaseCancelled`, `extrasNeedingAction`;
+  - Kitchen material requests: `purpose` and `extra`;
+  - Inventory open kitchen requests: the same, re-declared as `KitchenRequestExtraInfo`, because the boundaries rule
+    forbids `data/inventory` → `data/kitchen`.
+- `features/kitchen/extras/kitchen-extra-errors.ts`: the resx wording, `reduceRange()`, `reduceRangeText()` («بين 2 و 4»),
+  `extraNumbers()` and `kitchenExtraErrorMessage()`.
+- `kitchen-badge-sources.ts`: `xtrPend` = `pendingApproval` and `xtrAct` = `needsAction`, both from the one `/badge`
+  read.
+- `badge-invalidation.interceptor.ts`: `/api/kitchen/extras*` invalidates both keys at once. Production orders,
+  purchase orders (cancel included) and inventory receipts invalidate both, and the purchase-order and receipt rows
+  refresh the pair again late, together (W5).
+- `data/kitchen/kx-baseline.ts`: the API commit and the route list.
+
+### Proofs (live, API `f646be4` on :5280; dev rebuilt and seeded, kx 53/53 on it)
+```
+POST /api/kitchen/extras/preview             → 404 Production.NotFound
+POST /api/kitchen/extras                     → 400 Validation.General
+GET /api/kitchen/extras                      → 200 array(52)
+GET /api/kitchen/extras/{id}                 → 200 {extra,estimatedUnitValue,decidedByEmployeeId,decidedByNameAr,decidedAtUtc,decisionNote}
+GET /api/kitchen/extras/badge                → 200 {pendingApproval,needsAction}
+PUT /api/kitchen/extras/{id}/approve         → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/reject          → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/cancel          → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/reduce          → 404 Extra.NotFound
+GET /api/kitchen/lookups/production-meals    → 200 array(1)
+GET /api/kitchen-reports/extras              → 200 {items,totalCount,totalExtras,totalQuantity,totalValue}
+GET /api/permissions/catalog → 200, 204 permissions; Kitchen.Extras.*: Kitchen.Extras.Approve, Kitchen.Extras.Cancel, Kitchen.Extras.Create, Kitchen.Extras.View
+paging: whole list (status=all) 52 rows, X-Total-Count 52
+paging: page=0&pageSize=2 → KXR_000052,KXR_000051 (X-Total-Count 52); page=1 → KXR_000050,KXR_000049
+paging: page 0 = rows 1-2 of the whole list: true; page 1 = rows 3-4: true
+paging: pageSize=501 → 400 {"PageSize":["حجم الصفحة يجب أن يكون بين 1 و500."]}
+default status (no status): 36 rows, statuses Approved,PendingApproval
+reduce KXR_000001 to its current 2.000 → 409 Extra.ReduceInvalid
+  body keys: type,title,status,detail,errors,traceId; detail «يجب أن تكون الكمية الجديدة بين 0 و1.999.»; errors {"Extra.ReduceInvalid":["يجب أن تكون الكمية الجديدة بين 0 و1.999."]}
+needsAction: badge 0, list X-Total-Count 0
+```
+The 404/400 rows hit ids that don't exist (all-zero GUIDs) or an empty body. A ProblemDetails `title` proves the route
+exists and that its handler ran; a missing route would give a bare 404 with no title.
+
+Specs (new):
+- `enum-labels.spec` («copies the FR-017 extras words»);
+- `kitchen-extra-errors.spec`: ReduceInvalid → «بين 2 و 4», fractional bounds, KXR numbers once each, detail → resx →
+  generic;
+- `production-extra.model.spec`: a missing cost field is 0; all three missing hides the split.
+
+### Deviations
+- **There is no `Args` field on the wire.** `ToProblem` formats `Error.Args` into `detail` (and the `errors` text). So
+  `reduceRange()` and `extraNumbers()` read the reduce range and the KXR numbers back from `detail`. That is exact: the
+  args are invariant `0.###` numbers and `KXR_` numbers, never localized.
+- **The report route is `/api/kitchen-reports/extras`**, not the plan's `/api/kitchen/reports/extras`.
+- **Node:** the container's Node 22.22.0 is below the Angular CLI's minimum (22.22.3), so Node 24.22.0 was installed under
+  `~/.local/node24` for this session (the web Dockerfile also builds with Node 24).
+- **The container restart wiped the database volume** between KXF-5 and this session. `cloud-setup.sh` rebuilt dev from
+  scratch at `f646be4`, then seed-users and kproof-data ran, then kx (53/53) created the 52 extras paged above.
+
+### Gates
+- `ng lint`: «All files pass linting.» The first run caught the inventory → kitchen import, fixed as above.
+- `ng test`: 32 files, 262 tests, all green.
+- `ng build --configuration production`: exit 0, with only the pre-existing NG8113 warning.
+- `scripts/hex-gate.sh`: 0.
+- `scripts/secret-grep.sh`: 0.
+
+## KXW-1 — the extra-material request form (cloud, kitchen-extras-web)
+
+API `kitchen-extras` @ `f646be4` (KXF-5) on :5280; web `ng serve` on :4200. Review revisions applied: W3 (two hosts,
+stacked in place), W6 (recipe grouping), W7 (the create gate).
+
+**What changed**
+- `features/kitchen/extras/form/kit-extra-form.{ts,html,scss,spec.ts}` (new) — the only extras form (W-D2).
+  - Meal: from `GET /api/kitchen/lookups/production-meals` (the order's meal fixed when opened from an order; a select
+    when a plan has several open orders).
+  - Product: one picker; the chosen order's detail lines with `isExtra = false` are shown as «زيادة على الوصفة», the
+    rest «خارج الوصفة» (W6). Search through `ReferenceStore.activeProducts` with `Inventory.Products.View`, otherwise
+    `/api/kitchen/lookups/products` (names, never ids). The preview's `kind` is shown on the card and is final.
+  - Quantity honours the unit's `allowsFractions`; reason select (no default) + mandatory text; the charge defaults to
+    «مصروفات المطبخ العامة» for «تغليف», else «على تكلفة الوجبة».
+  - Preview: 300 ms debounce, stale answers dropped by a sequence number; the card shows kitchen / store / purchase
+    split, value, per-meal impact, warnings and whether approval is needed (only what the API sends — W-D4).
+  - Submit disabled until complete, naming what is missing; toast «تم إرسال طلب المادة الإضافية KXR_… — معتمدة|بانتظار
+    الاعتماد.»; server errors through `kitchenExtraErrorMessage` (KXW-0).
+- `production-drawer` and `plan-drawer`: «+ طلب مادة إضافية» opens the form stacked over the drawer (`ams-drawer`:
+  focus trap, overlay stack, focus back to the button); on success the drawer reloads and the list refreshes. Gate
+  (W7): `Kitchen.Extras.Create` && the order open (plan: Approved) && `canOperateKitchen(order's kitchen)` &&
+  `KitchenWriteGate.canCreate()`.
+- `e2e/cloud/kxw1.mjs` (new) — the live proof below.
+
+**Proof** (`node e2e/cloud/kxw1.mjs`, KitchenManager through the real `/login`, fresh KPROOF fixture `MV9AW99I`):
+```
+ok   KitchenManager    open the form stacked over the order drawer → /kitchen/production?tab=orders&open=01a13ec3-7f59-… {"200":44}
+ok   KXW-1 empty submit lists the missing fields and sends no request — «لإرسال الطلب أكمل: المادة، الكمية، السبب، شرح السبب.», disabled true, POSTs 0
+ok   Arabic-only: no Latin words in the form — none
+ok   KXW-1 spices 2 → Approved at once (toast names the KXR number and «معتمدة») — preview «خارج الوصفة — KPROOF-وجبة أرز بالدجاج KXW1 MV9AW99I-4 من المطبخ 0 من مخزن المطبخ 2 للشراء 0 القيمة التقديرية 80.00 ج.م. الأثر على الوجبة الواحدة 8.00 ج.م. ضمن حدود الاعتماد — تُعتمد مباشرة (الحد 300.00 ج.م. أو 10٪ من تكلفة الخامات)»; KXR_000053 Approved; toast «تم إرسال طلب المادة الإضافية KXR_000053 — معتمدة.»
+ok   KXW-1 ghee 2 → «بانتظار الاعتماد» (preview says «يحتاج اعتماد») — preview «يحتاج اعتماد — القيمة أعلى من حد الاعتماد (الحد 300.00 ج.م. أو 10٪ من تكلفة الخامات)»; KXR_000054 PendingApproval; toast «تم إرسال طلب المادة الإضافية KXR_000054 — بانتظار الاعتماد.»
+ok   KXW-1 crafted stale meal → 409 with «هذه الوجبة ليست ضمن الإنتاج الحالي.» — 409 «هذه الوجبة ليست ضمن الإنتاج الحالي.»
+psql extras on the order: KXR_000053 | 2 | 2.000 / KXR_000054 | 1 | 2.000
+ok   KXW-1 exactly two extras saved on the order (the stale one was refused)
+kxw1: 10 steps, 0 failures
+```
+No 403 and no 5xx in any step; the only non-2xx is the deliberate 409.
+
+**Gates:** `ng lint` all files pass; `ng test` 33 files, 265 tests green; `ng build --configuration production` exit 0
+(pre-existing NG8113 only); `scripts/hex-gate.sh` 0.
+
+**Deviations**
+- The `?new=1&order|plan` deep-link host is in KXW-3, where the extras tab is built (W3: it serves only the tab's header
+  action and deep links). In KXW-1 the form has its drawer hosts only.
+- The plan-drawer host is wired with the same gate (plus «plan Approved»); it is proved live in KXW-2 (stacked from the
+  drawers), the KXW-1 table proves the order host.
+- The proof selects the fixture kitchen in the header first: `KitchenWriteGate` reads the header kitchen's season.
+- The container restarted again before the proof; `scripts/cloud-setup.sh` brought the API and Postgres back, and the
+  data volume survived this time.
+
+## KXW-2 — where extras appear, plus the KXW-1 review fixes (cloud, kitchen-extras-web)
+
+API `kitchen-extras` @ `f646be4` (KXF-5) on :5280; web `ng serve` on :4200. Inputs: the KXW-1 run-log review (K1–K6)
+and code review (K7–K10), as given in the session prompt.
+
+**Environment (K5).**
+- The container rebooted between sessions: `uptime` was 0 min at 11:07.
+- `scripts/cloud-setup.sh` brought dockerd, Postgres :5544 and the API back. The data volume survived (13 kproof users),
+  so no reseed was needed.
+- `ng serve` was started fresh, then restarted once more mid-session: its incremental build was stuck on a stale
+  `TS2305 hasMoney` error that the production build did not have.
+- kx smoke on dev (`run.mjs kx`, `AMS_KPROOF_CONFIRM=ams_modular`): **53 / 53**.
+
+**Review fixes (first, same commit)**
+- **K1** `features/kitchen/shared/kitchen-write-gate.ts` gains `canCreateFor(kitchenId)`.
+  - It is false when THAT kitchen is inactive in the caller's kitchen scope, or has no Active season
+    (`ActiveSeasonStore.of(id)`, the existing per-kitchen read).
+  - Unknown still means "on" (the server decides).
+  - The order and plan drawers call it with `d.kitchenId`; `canCreate()` stays for list-page buttons.
+  - **Drawers still on the header gate: none** (`gate.canCreate()` under `features/kitchen/**/drawer` = 0).
+  - List pages on it: `distributions-list`, `plans-list`, `production-list`, `requests-list`, `returns-list`,
+    `write-offs-list`.
+  - Spec: `kitchen-write-gate.spec.ts` (header on another kitchen, «كل المطابخ», inactive kitchen, unknown).
+- **K10** From the order drawer the meal is fixed to that order (`production-meals?productionOrderId=`), and `planId` is
+  still sent with preview and create (R6). The plan drawer (planId only) keeps the select.
+- **K7** Reason text trimmed to 3–500 characters, with an inline error «شرح السبب من 3 إلى 500 حرف.» once something is
+  typed; the missing list also catches > 500. `KITCHEN_EXTRA_ERRORS` gains `Extra.ReasonTextRequired` and
+  `Extra.NotFound`, worded as in the API resx.
+- **K8** `isBlockingPreviewError`: only a 4xx whose code is in `KITCHEN_EXTRA_ERRORS` blocks submit. Anything else shows
+  «تعذّر الحساب — أعد المحاولة» with «إعادة المحاولة», and submit stays enabled. The timer is cleared on destroy
+  (`DestroyRef`).
+- **K9** `hasMoney()` (`data/kitchen/models/production-extra.model.ts`): money shows when the field is present, 0
+  included. Used in the form and the new extras table.
+- **K2 (API follow-up list):** "a generic args extension on ProblemDetails" — the web reads the reduce range and the KXR
+  numbers back from `detail` until the API sends `Error.Args` as a field. KXW-3's reduce dialog uses `reduceMinimum` and
+  `quantity − step` on the client, shows the 409 detail as is, and parses its numbers only as a fallback.
+
+**KXW-2**
+- `features/kitchen/extras/shared/extras-section/` (new): «مواد إضافية».
+  - Columns: number, meal (plan variant), product, quantity + unit, reason, store / purchase, value (K9), charge, status
+    pill + source-status pill («تمت المعالجة» when resolved).
+  - `status=all`, paged through. Plan variant: a meal filter over the rows' production orders.
+  - `highlight` for KXR numbers named by an error; `reload()` for the host; `pendingNumbers` for `Extra.PendingOnPlan`.
+- `production-drawer`:
+  - the section (`Kitchen.Extras.View`);
+  - line pills «إضافي» (`isExtra`) and «مصروف عام» (`chargeToOverhead`);
+  - linked requests already show the Extra purpose (`requestPurpose.Extra` «إضافي»);
+  - produce errors `Production.ExtrasPending` / `ExtrasOutstanding` / `InsufficientStock` → the KXR numbers as links to
+    their rows;
+  - after a create, the drawer stays and the lines and section reload in place (K3).
+- `plan-drawer`: the section with the meal column (non-Draft plans); close maps `Extra.PendingOnPlan` to the pending KXR
+  numbers as links.
+- `meal-cost-panel`: the recipe / extras on the meal / extras on general kitchen expenses split from `costSplit()`
+  (W-D5), hidden when the API sends none.
+- `meal-drawer`: `frequentExtras` as «تُطلب كثيرًا كمواد إضافية» chips + «اقتراح تحديث الوصفة».
+
+**Proof** (`node e2e/cloud/kxw2.mjs`, KitchenManager through the real `/login`; the FinanceManager approves by API;
+Admin for «كل المطابخ»):
+```
+ok   K1 header on «KPROOF-مطبخ بلا موسم» (no season): the button follows the order's kitchen (active season) → shown — visible true
+ok   K1 crafted: the order's kitchen has no Active season, the header kitchen does → the button is hidden — header «الموسم: KPROOF-موسم مصطنع», button visible false
+ok   K10 opened from the order: the meal is fixed to it — /api/kitchen/lookups/production-meals?productionOrderId=01a13f51-…; «الوجبة KPROOF-وجبة أرز بالدجاج KXW2 … KPO_000111 · 10 حصة»
+ok   K3 Escape closes the form only — the order drawer stays, focus returns to «+ طلب مادة إضافية» — 1 drawer(s) open, focus on order-request-extra
+ok   K3 after success: the order drawer stays open with the new row, exactly one /api/kitchen/extras/badge request — KXR_000110 Approved; drawer «KPO_000111»; badge calls 1
+ok   H1 spices → Approved: «مواد إضافية» = API (1 rows); order lines = API (2 lines, 1 «إضافي»), status AwaitingMaterials
+ok   Linked requests show the Extra purpose — «KMR_… إضافي · صُرف بالكامل»
+ok   H2 ghee → PendingApproval: «مواد إضافية» = API (2 rows) — … سمن … 0 / 2 520.00 ج.م. على تكلفة الوجبة بانتظار الاعتماد …; order lines = API, status Ready
+ok   Produce with the ghee pending → Production.ExtrasPending, its KXR number a link to its row (highlighted) — «في أمر الإنتاج مواد إضافية ما زالت بانتظار الاعتماد: KXR_000111.»; links KXR_000111; row highlighted true
+ok   H3 ghee approved by the FinanceManager: «مواد إضافية» = API (2 rows); order lines = API (3 lines, 2 «إضافي»), status AwaitingMaterials
+ok   H3 the ghee goes to purchase in full (2) — «من المخزن / للشراء» 0 / 2
+ok   Meal-cost split = API — API recipe 1000 charged 600 overhead 0; UI «خامات الوصفة 1,000.00 ج.م. مواد إضافية على تكلفة الوجبة 600.00 ج.م. مواد إضافية على مصروفات المطبخ العامة 0.00 ج.م.»
+ok   K4 plan drawer: «مواد إضافية» with the meal column = API; the meal filter narrows to «سلطة خضراء» — 4 rows (API 4); filtered 2
+ok   K4 the form from the plan drawer: the meal select lists the plan's open orders — … KPO_000111 (10 حصة) / … KPO_000112 (10 حصة) (API 2)
+ok   Arabic-only: no Latin words in the plan drawer and the form — none
+ok   K4 close with a pending extra → 409 Extra.PendingOnPlan, the pending KXR numbers as links — 409 «في الخطة مواد إضافية ما زالت بانتظار الاعتماد.»; links KXR_000113, KXR_000112 (API pending KXR_000113, KXR_000112)
+ok   K4 a Closed plan has no «+ طلب مادة إضافية» — plan status Closed, buttons 0
+ok   Meal drawer: frequentExtras as chips + «اقتراح تحديث الوصفة» = API — API ["KPROOF-مكوّن بهارات KXW2 … ×3"]
+ok   K1 Admin, header «كل المطابخ»: the order's kitchen has an Active season → the button is shown — visible true
+kxw2: 33 steps, 0 failures
+```
+- Every UI step had no 403, no 5xx and no visible GUID. The only non-2xx were the two deliberate 409s.
+- `kxw1.mjs` was re-run without its header pick, now that K1 makes it unnecessary, and the product search types the full
+  name: **10 steps, 0 failures**.
+
+**Gates:**
+- `ng lint`: all files pass.
+- `ng test`: 35 files, 272 tests green.
+- `ng build --configuration production`: exit 0 (pre-existing NG8113 only).
+- `hex-gate`: 0.
+
+**N2/N4/N5:** `KITCHEN-EXTRAS-KXF-REVIEW.md` is **not in this container** (the three review files named in the session
+prompt are not attached here). N2 (`purpose`/`extra{…}` on requests), N4 (`receivedSurplusQty`) and N5 (labels
+unchanged) match the KXF-4 commit and `ProductionExtraContracts.cs` at `f646be4`. Not yet confirmed against the review
+file itself; this line is replaced once it is attached.
+
+**K6:** API PR #28 is **not merged** (origin/master `1a642bd`). KXW-3 continues against `f646be4`; `kx-baseline.ts`
+moves when it merges.
+
+**Deviations**
+- **Two crafted responses, both disclosed in the proof:**
+  - K1's negative case drops the order's kitchen from the active-season read. A real season can't be closed while its
+    orders are open.
+  - K4's close sets `canClose: true` on the plan detail. «إغلاق الخطة» shows only on `canClose` (FIX-1), which a pending
+    extra on an open order never allows, so `Extra.PendingOnPlan` is unreachable through the button. The close call
+    itself and its 409 are real.
+- **`Production.ExtrasOutstanding` is mapped but not reached live.** Readiness waits while an approved extra has an open
+  PO (or an open request), so the order is not Ready and «إنتاج» is disabled. The KXR parse is the same
+  `extraNumbers()`, which is spec-covered.
+- **A KXR link scrolls to and highlights the row**; KXW-3 replaces this with opening the extra's drawer.
+
+## KXW-3 — the extras tab, the detail drawer, approvals, Home, the dashboard, search (cloud, kitchen-extras-web)
+
+API `kitchen-extras` @ `f646be4` (KXF-5); **PR #28 is not merged** (origin/master `1a642bd`), so this session ran against
+`f646be4` as K6 allows. The 12:40 safety-net check-in on PR #28 found CI green, `clean`, and no review threads; it is
+re-armed for 16:43.
+
+**Environment (K5).**
+- The container had rebooted again (`uptime` 1 min at 12:42).
+- `cloud-setup.sh` rebuilt Postgres and the API. The data volume survived (14 kproof users), so there was no reseed.
+- `ng serve` was started fresh.
+
+**What changed**
+- **The tab (W-D1).** `core/nav/ia.ts` `kprod` gains `tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null,
+  { badgeKeys: ['xtrPend', 'xtrAct'] })`.
+  - Scope is null, so there is no header kitchen; the FinanceManager sees «الإنتاج» with this tab alone and no kitchen
+    picker.
+  - A header action «مادة إضافية» (`Extras.Create`).
+  - `ownsPaths` gains `/kitchen/extras`.
+  - `app.pages.ts`: the loader `kprod.extras` and `detail('kitchen/extras')`, the extra as a page.
+  - `ia.spec.ts` covers it.
+- **`features/kitchen/extras/list/`** (new): segments «بانتظار الاعتماد» / «تحتاج إجراء» / «الكل».
+  - «تحتاج إجراء» is the server's `needsAction`, the badge's own predicate (W2).
+  - Counts come from the two badge keys.
+  - `?segment=` picks the starting segment.
+  - Filters: kitchen (with `Kitchens.View` the whole list, else the caller's staffed kitchens, else hidden), meal (with
+    `Meals.View`), from / to.
+  - Columns: number, kitchen, meal, material, quantity, reason, value (`hasMoney`), charge, requester
+    (`requestedByNameAr`, W9), status + source pills.
+  - `?open=` opens the drawer; `?new=1&order=|plan=` hosts the one form (W3).
+  - The form opened with neither order nor plan explains that an extra belongs to an open order and links to «أوامر
+    الإنتاج».
+- **`features/kitchen/extras/drawer/kit-extra-drawer`** (new, W-D3). It shows:
+  - the facts;
+  - the split, issued / received / consumed / «مستلم غير محجوز للطلب» (N4, W13);
+  - the request and the PO by number (a link only with the matching View permission);
+  - the decision and the history (the one stored key `created` → «أُنشئ الطلب»);
+  - money only when present.
+
+  Actions (W7, `extraActions`, spec):
+  - approve: `Extras.Approve` && pending && `canApprove`; note ≤ 500, optional;
+  - reject: same gate, reason dialog;
+  - cancel: `Extras.Cancel`, pending or approved;
+  - reduce: `Extras.Cancel`, approved, and the order open (the order is read only when that gate otherwise passes).
+
+  SoD: «طلبتها أنت — يعتمدها شخص آخر» and no buttons. The section's KXR numbers (order / plan drawers) and the
+  produce / close error links now open this drawer stacked, replacing KXW-2's scroll.
+- **`reduce-dialog`** (new, W10/K2):
+  - the client range is `reduceMinimum` … quantity − step (step 1, or 0.001 with fractions), checked before any request
+    («بين X و Y»);
+  - the reason is required (the API's validator);
+  - a 409 shows the server's `detail` as is; `reduceRange()` parsing is only a fallback;
+  - CR-WEB overlay rules: a named modal, `CdkTrapFocus`, `useOverlay` Escape, focus return.
+- **Home (W4):** `extraTasks` lists only the `canApprove === true` pending extras, the 5 newest, each with an inline
+  «اعتماد».
+  - `COUNT_ROWS` gains `xtrPend` (its count is `badge.pendingApproval`) and `xtrAct`.
+  - `xtrPend` is not repeated as a count row when every pending row is shown.
+- **Kitchen dashboard:** «ما يلزم الآن» gains the two extras counts, each linking to its segment, and one row per
+  `extrasNeedingAction` item, linking to its drawer.
+  - The dashboard has no tile component; its counts already live in that list, so the "two tiles" are two rows there.
+- **Search:** `searchHitLink` `production-extra` → `/kitchen/production?tab=extras&open=` (new spec for
+  `searchHitLink`).
+- **`EXTRA_STATUS_TONE`** moved into `data/kitchen/models/production-extra.model.ts`: one table, and no circular import
+  between the section and the drawer.
+- **`KITCHEN_EXTRA_ERRORS`** gains `Extra.OrderNotOpen`, `Extra.ProductInactive`, `Extra.NotOpen` and
+  `Extra.RejectNoteRequired` (resx wording).
+
+**Proof** (`node e2e/cloud/kxw3.mjs`, real `/login`; the fixture's FinanceManager has 0 KitchenStaff rows):
+```
+ok   W4 Home lists the approvable extras (canApprove) with «اعتماد»; the count = badge.pendingApproval — 5 rows (API approvable 32, badge 32); «مادة إضافية: KPROOF-مكوّن سمن KXW3 … 2 KPROOF-كيلوجرام — 520.00 ج.م. اعتماد مادة إضافية KXR_000122 · …»
+ok   W-D1 «الإنتاج» for the FinanceManager: only «المواد الإضافية», no kitchen picker — tabs ["extras"], kitchen pickers 0
+ok   W9 the requester column names the KitchenManager — «KXR_000122 … KPROOF مدير المطبخ بانتظار الاعتماد»
+ok   The FinanceManager sees the value (no Costing.View — the approver rule) and the requester, in Arabic — value «520.00 ج.م.(260.00 ج.م. للوحدة)», requester «KPROOF مدير المطبخ · 15/10/2026 15:56», Latin none
+ok   Approve from Home → toast, the row gone, badge.pendingApproval falls by 1 (one /badge read); the PO is created with Source 4 (KitchenExtra) — toast «اعتُمدت المادة الإضافية KXR_000122.»; badge 32 → 31; /badge reads 1; PO PO_000033 | 4 | 1
+ok   The extra's drawer names its PO by number — «PO_000033· مسودة»
+ok   SoD: the requester (Admin, who holds Approve) reads «طلبتها أنت — يعتمدها شخص آخر», no approve/reject, not on its Home — buttons 0, on Home 0
+ok   W2 «تحتاج إجراء» total = badge.needsAction after the PO is cancelled — list 1, badge 1
+ok   W10 below the minimum → «بين X و Y» before any request (minimum from reduceMinimum) — «يجب أن تكون الكمية الجديدة بين 1 و 4.999.», submit disabled true, minimum shown 1 (API 1)
+ok   K2 the server cap: 409 Extra.ReduceInvalid, its detail shown as is — 409 «يجب أن تكون الكمية الجديدة بين 1 و3.»
+ok   Reduce to 3 → 204; the drawer's quantity = API — 204; UI «3 KPROOF-كيلوجرام», API 3
+ok   W2 after the reduce the extra leaves «تحتاج إجراء»: list = badge, one fewer — list 0, badge 0
+ok   Arabic-only on the tab — none
+ok   Search: the KXR number opens its drawer on «المواد الإضافية» — /kitchen/production?tab=extras&open=…; title «KXR_000124»
+ok   Dashboard «ما يلزم الآن»: the extras counts = the dashboard JSON — API pending 1, cancelled 0, needing action 0
+kxw3: 25 steps, 0 failures
+```
+- No 403, no 5xx and no visible GUID on any UI step. The only non-2xx is the deliberate 409.
+- Regression: `kxw2.mjs` 33 / 0 (the KXR links now open the drawer); `kxw1.mjs` 10 / 0.
+
+**Gates:**
+- `ng lint`: all files pass.
+- `ng test`: 38 files, 283 tests.
+- `ng build --configuration production`: exit 0 (NG8113 only).
+- `hex-gate`: 0.
+
+**Deviations, and found while proving**
+- **The drawer's product lookup** (only for the reduce step's fractions rule) is read only with `Extras.Cancel`. The
+  first run gave the FinanceManager a 403 on `/api/kitchen/lookups/products?ids=` (R2), fixed before commit.
+- **«created»** is the one extras history note the API stores as a key (`ProductionExtra.Create`). It showed as Latin
+  until the drawer mapped it. **API follow-up:** store or map it like `KitchenSystemNotes`.
+- **The SoD proof needs a caller holding both Create and Approve.** Only Admin does (the KitchenManager can't approve at
+  all). The browser's Admin is `kproof.admin@local`, not the fixture's `admin@local`, so its own request is created with
+  its own token.
+- **Dashboard "tiles" → two rows in «ما يلزم الآن»** (the page's own pattern for counts; there is no tile component).
+- **The client's maximum is quantity − step** (4.999 here). After a cancelled purchase the server's cap is lower (3),
+  and its 409 says so in its own words (K2). The two texts differ in spacing («و 4.999» vs «و3»): the client's comes
+  from `reduceRangeText`, the server's from its resx template.
+- **API follow-ups (K2, carried):** "a generic args extension on ProblemDetails"; and the extras «created» note above.
+
+## KXW-4 — Inventory pills, the extras settings, the extras report, R1 (cloud, kitchen-extras-web)
+
+API `kitchen-extras` @ `f646be4`; PR #28 is still unmerged.
+
+**Environment (K5).**
+- The container rebooted again before this session (`uptime` 2 min at 15:11).
+- `cloud-setup.sh` brought Postgres and the API back. The data survived (14 kproof users), so there was no reseed.
+- `ng serve` was started fresh.
+
+**What changed**
+- **`util/extra-purpose.ts` (+ spec), one pill text for every screen (W8):** `extraPurposeText(purpose, extra)` → «إضافي ·
+  KXR_… · meal · reason», null for any other request.
+  - Inventory «طلبات المطابخ»: the pill on the request row.
+  - Inventory issue drawer: the source request by its number, plus the pill.
+  - Kitchen requests: the pill on the list's number cell and in the drawer.
+- **Kitchen request drawer (W8):** action errors show the server's `detail`. For a reply without one, a local
+  `REQUEST_ERRORS` map has the resx texts of `Extra.NotApproved`, `Production.NotRejected` and
+  `Plan.ShortageRequestExists`.
+- **Settings (W11):** `Kitchen.ExtraApprovalLimit` «حد اعتماد المادة الإضافية (ج.م.)» and `Kitchen.ExtraApprovalPercent`
+  «نسبة اعتماد المادة الإضافية (٪)», group «المطبخ», each with its one-line description.
+  - `settingValueError` (spec) mirrors `UpdateInventorySetting.cs`: an invariant decimal; limit ≥ 0, percent 0–100. A
+    bad value never reaches the API.
+- **Reports hub (W13):** `report-registry.ts` gains «المواد الإضافية» (`/api/kitchen-reports/extras`).
+  - Filters: kitchen, meal, reason, charge, dates (two new select kinds).
+  - Columns as the report contract. Value only when sent; «اقتراح تحديث الوصفة» when `suggestRecipeUpdate`.
+  - A totals line over the whole filter (`summary`).
+  - «تصدير CSV» downloads the server's CSV through `core/http/download.ts` (`serverCsv`), not a client-built one.
+  - The def interface gains the extras API on `fetch`, plus optional `serverCsv` / `summary`; the other reports are
+    unchanged.
+- **R1 «تقرير الإنتاج»:** a «مواد إضافية» card when `extras` is present (number, material, quantity, reason, charge,
+  store / purchase, value, status), and the recipe / charged / overhead split in the cost block (`costSplit`).
+  - An order without extras shows neither (`WhenWritingNull`).
+  - The season report is unchanged.
+
+**Proof** (`node e2e/cloud/kxw4.mjs`, real `/login`, fresh KPROOF fixture):
+```
+ok   W8 Inventory «طلبات المطابخ»: «إضافي · KXR_… · meal · reason» on the extra's request — «إضافي · KXR_000134 · KPROOF-وجبة أرز بالدجاج KXW4 MV9OQ9X0-3 · نقص في الوصفة»
+ok   W8 the issue drawer names its source request with the same pill — «إضافي · KXR_000134 · …», Latin none
+ok   W8 Kitchen requests: the pill on the list row and in the drawer — list «إضافي · KXR_000134 · …», drawer «إضافي · KXR_000134 · …»
+ok   W11 limit 50 → the next preview needs approval (80 > 50); back to 300 → it does not — before false/WithinLimit; PUT 204; after true/OverLimit; restored 204 → false
+ok   W11 percent 101 → «النسبة من 0 إلى 100.» and no PUT; both rows labelled in Arabic under «المطبخ»
+ok   W13 the report totals (approved extras of the fixture kitchen) = psql — UI «1 مادة إضافية · الكمية 2 · القيمة 80.00 ج.م.»; psql count 1, quantity 2.000
+ok   W13 «تصدير CSV» downloads the server's CSV (its Arabic header) — «الوجبة,الصنف,الوحدة,السبب,التحميل,عدد المعتمد,الكمية,القيمة التقديرية,مستلم بعد الإغلاق,أُغلق الشراء ناقصًا,أُلغي الشراء»
+ok   Arabic-only on the report — none
+ok   R1 «مواد إضافية» = R1 JSON (numbers) — UI KXR_000134; JSON KXR_000134
+kxw4: 15 steps, 0 failures
+```
+No 403, no 5xx and no visible GUID on any UI step.
+
+**Gates:**
+- `ng lint`: all files pass.
+- `ng test`: 41 files, 290 tests.
+- `ng build --configuration production`: exit 0.
+- `hex-gate`: 0.
+
+**Deviations**
+- **The issue drawer reads its request from the open list.** Inventory has no by-id read for a kitchen request (only
+  `GET /api/inventory/kitchen-requests`, the open ones), so the issue drawer finds its source request there. The pill
+  shows while the request is open, which is when the issuer needs it. API follow-up, optional: a by-id read, or
+  `purpose` / `extra` on the issue detail.
+- **The report's `sponsorId` filter is not offered:** the reports page has no supplier picker. The API still accepts it.
+- **The proof's issue is created with the KitchenManager's token.** This dev database's kitchen stores are operated
+  from the Kitchen side (`Inventory.KitchenStoreManagedFrom`), so the Storekeeper's create answers 403
+  `Warehouse.ManagedFromOtherModule`, the server's rule. The Storekeeper then reads the issue.
+- **The limit was restored to its original value (300) in the same proof**, and the percent was never sent (BR-007:
+  nothing deleted, dev settings left as found).
+
+## KXW-5 — close-out: every role, w12, responsive / a11y, docs (cloud, kitchen-extras-web)
+
+API `kitchen-extras` @ `f646be4`; PR #28 still unmerged, so the web PR opens as a **draft** (W12).
+
+**What changed**
+- **`e2e/cloud/kxw.mjs`** (new): scenario H as KitchenManager, Cook, FinanceManager, Storekeeper and Admin through the
+  real `/login`, on a fresh fixture: the spices 2 (Approved at once) and the ghee 2 (pending).
+  - Per role: the extras tab (or its refusal), the order drawer's «+ طلب مادة إضافية», the extra drawer's buttons on the
+    pending and the approved extra, and Home's extras rows.
+  - Each set of visible buttons is checked against the role's seeded claims × the extra's state (W7).
+  - Then, as the KitchenManager: the overlay stack, axe on the form / tab / drawer / reduce dialog, and the 390 / 768 /
+    1440 sweep.
+- **`e2e/cloud/w12.mjs`:**
+  - every role without `Kitchen.Extras.View` (HR, InventoryManager, Storekeeper, Accountant, KitchenAccountant,
+    LoansOfficer) gets `/kitchen/production?tab=extras` as a forbidden URL;
+  - the new tab and its first-row drawer are swept automatically (`hubTabs` + the first-row drawer);
+  - `ALLOW` gains the stored product tags `KXF-a` … `KXF-g`, written by the API's own kx proof runs («KPROOF-مكوّن زعفران
+    KXF-a …»): stored data, not interface text. Found by the first run.
+- **README:** «Modules and navigation» names the extras tab (scope null), the detail page, the one form / drawer /
+  section, and the proofs.
+- **CLAUDE.md:** one «FR-017 extra materials» section (the rules that stay: one tab / form / drawer, W7 gates,
+  `canCreateFor`, `needsAction`, money only when sent, the reduce rule K2, the pill text, the API follow-ups, the draft-PR
+  rule). R2's catalog count is corrected to 204.
+
+**The W7 role table** (`kxw.mjs`, buttons visible in the extra drawer; «—» = the screen is not open to the role):
+
+| Role | «المواد الإضافية» | «+ طلب مادة إضافية» (open order) | pending extra (by the KitchenManager) | approved extra | Home extras rows |
+|---|---|---|---|---|---|
+| KitchenManager | shown | shown | إلغاء المادة | إلغاء المادة, تخفيض الكمية | 0 |
+| Cook | shown | hidden | none | none | 0 |
+| FinanceManager | shown (the only «الإنتاج» tab, no kitchen picker) | — (no `Production.View`) | اعتماد, رفض | none | 5 (approvable only) |
+| Storekeeper | refused → /not-authorized | — | — | — | 0 |
+| Admin | shown | shown | اعتماد, رفض, إلغاء المادة | إلغاء المادة, تخفيض الكمية | 5 |
+
+Hidden buttons, per role, are exactly the ones the API would refuse:
+- KitchenManager: approve and reject (no `Approve`).
+- Cook: everything (View only).
+- FinanceManager: cancel, reduce and create (no `Cancel`, `Create` or `Production.View`).
+- Storekeeper: all (no `Extras.View`).
+- Admin on its own request: approve and reject (SoD, proved in KXW-3).
+
+**Proof** (`node e2e/cloud/kxw.mjs`):
+```
+ok   W7 KitchenManager on a PendingApproval extra: buttons = permission × state — shown extra-cancel; expected extra-cancel
+ok   W7 KitchenManager on a Approved extra: buttons = permission × state — shown extra-cancel, extra-reduce; expected extra-cancel, extra-reduce
+ok   Cook: «+ طلب مادة إضافية» hidden on the open order — button false
+ok   W7 FinanceManager on a PendingApproval extra: buttons = permission × state — shown extra-approve, extra-reject; expected extra-approve, extra-reject
+ok   Storekeeper: «المواد الإضافية» refused — /not-authorized
+ok   W7 Admin on a PendingApproval extra: buttons = permission × state — shown extra-approve, extra-cancel, extra-reject; expected extra-approve, extra-cancel, extra-reject
+ok   W4 FinanceManager: Home extras rows ≥ 1 (the ghee) — rows 5
+ok   Arabic-only on <every role>'s extras surfaces — none
+ok   axe extra reduce dialog / extra request form / extras tab / extra drawer (KitchenManager) — 0 serious (each)
+ok   Overlay stack: Escape closes the reduce dialog, then the extra drawer, then the order drawer — one at a time, focus returned each time — {"dialog":1,"drawers":2} → {"dialog":0,"drawers":2} (focus extra-reduce) → {"dialog":0,"drawers":1} (focus extra-open) → {"dialog":0,"drawers":0}
+ok   sweep kxw-extras-tab @390 / @768 / @1440 — scrollWidth 390/390, 768/768, 1440/1440, table true
+ok   sweep kxw-extra-drawer @390 / @768 / @1440 — scrollWidth 390/390, 768/768, 1440/1440, drawer true
+kxw: 60 steps, 0 failures
+```
+- No 403, no 5xx, no visible GUID.
+- One 429 on the Storekeeper's first step: the API's login rate limit (10 a minute), after the earlier logins. It is not
+  a 403 or a 5xx, and the step passed.
+- Screenshots: `e2e/cloud/out/kxw-extras-tab-{390,768,1440}.png`, `kxw-extra-drawer-{390,768,1440}.png`.
+
+**w12:** the first run was stopped once it showed the stored `KXF-` names. The re-run, with them allowed, is recorded in
+the next entry.
+
+**Gates** (unchanged code since KXW-4; docs and proofs only): `ng lint` all files pass; `ng test` 41 files, 290 tests;
+`ng build --configuration production` exit 0; `hex-gate` 0.
+
+## KXW-5 (cont.) — the w12 sweep, every role
+
+`node e2e/cloud/w12.mjs` (all 10 roles, with the KXW-5 forbidden URLs and the `KXF-a…g` stored tags allowed):
+```
+Admin: landing /home, 79 pages, 24 drawers, 403 0, GUIDs 0, failures 1
+HR: landing /home, 6 pages, 1 drawers, 403 0, GUIDs 0, failures 0
+InventoryManager: landing /home, 28 pages, 10 drawers, 403 0, GUIDs 0, failures 0
+Storekeeper: landing /home, 23 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+KitchenManager: landing /home, 23 pages, 4 drawers, 403 0, GUIDs 0, failures 0
+Cook: landing /home, 23 pages, 4 drawers, 403 0, GUIDs 0, failures 0
+Accountant: landing /home, 20 pages, 4 drawers, 403 0, GUIDs 0, failures 1
+KitchenAccountant: landing /home, 20 pages, 4 drawers, 403 0, GUIDs 0, failures 1
+FinanceManager: landing /home, 23 pages, 5 drawers, 403 0, GUIDs 0, failures 1
+LoansOfficer: landing /home, 5 pages, 0 drawers, 403 0, GUIDs 0, failures 0
+w12: 706 steps, 4 failures
+ok   HR / InventoryManager / Storekeeper / Accountant / KitchenAccountant / LoansOfficer: /kitchen/production?tab=extras is refused (→ /not-authorized)
+```
+- **Zero 403 and zero visible GUIDs for every role.**
+- The extras tab and its drawer were swept for the four roles that hold `Extras.View`, and refused for the six that
+  don't.
+- **The 4 failures are one pre-existing API text, not this PR's.** It is the English note
+  «D-LD-1: seeded once because the loan fund had no account.».
+  - `LoanFundAccountSeeder` (API LOAN-DELIVERY, on master) stores it on the seeded «خزينة القرض الحسن» account.
+  - The accounts drawer shows it to the four Finance-reading roles.
+  - It is not allow-listed: its words («the», «no», «fund» …) are generic and would hide a real leak.
+  - **API follow-up:** write that note in Arabic (and update the stored row with a `PUT`, BR-007).
+
+## KXW-6 — final-review fixes P1–P3 (cloud, kitchen-extras-web)
+
+**Inputs:**
+- `KITCHEN-EXTRAS-KXW-FINAL-REVIEW.md` (P1–P7): verdict "done and correct; merge once API #28 merges and the baseline
+  moves";
+- `KITCHEN-EXTRAS-KXW6-PLAN-REVIEW.md` (R1–R5). Where the two disagree, the review wins over the plan.
+
+Still against API `kitchen-extras` @ `f646be4`; PR #28 is not merged.
+
+**Restart (K5):** the container rebooted. `cloud-setup.sh` rebuilt Postgres, ran the migrations and started the API
+(healthy at 17:40:44), and `ng serve` was restarted. The data persisted, so no reseed was needed.
+
+**Changes:**
+- **P1 — the «بانتظار الاعتماد» segment count is dropped for every role** (the second of the review's two options).
+  - `extraSegmentCount()`: only «تحتاج إجراء» carries a count (`xtrAct`, the same predicate as its rows, KXF-5).
+  - Why: `xtrPend` = `badge.pendingApproval` leaves out the caller's own requests, while the segment lists every pending
+    extra in scope. Even an approver's count would not match the rows below it.
+  - The nav badge and Home keep `xtrPend`.
+- **P2 — Home reads one page:** `page({status:'PendingApproval'}, 0, 20)` (`HOME_EXTRAS_PAGE`), filtered by `canApprove`,
+  shows 5. No `listAll`.
+  - R3: `extraPendingCountListed(shown, xtrPend)` drops the count row only when the rows shown cover the queue. With 0
+    approvable rows on the page and xtrPend 3, the count row stays (spec).
+- **P3 / R2 — `extraActions(…, usage)` hides the buttons the API would refuse.**
+  - **Cancel** is hidden when `issuedQty + receivedQty + consumedQty > 0`. The reason line is the short form
+    «صُرف أو استُلم جزء منها — لا يمكن إلغاؤها», or, when reduce is shown, «صُرف أو استُلم جزء منها — لا يمكن إلغاؤها،
+    ويمكن تخفيض الكمية.».
+  - **Reduce** is hidden when `reduceMinimum > quantity − step`, with the line «لا يمكن التخفيض: الكمية الحالية هي أقل ما
+    يمكن (ما صُرف وما في المطبخ).».
+  - A line shows only when the permission and state would otherwise offer the action. All three strings are pinned in
+    the spec.
+
+**Gates:**
+- `ng lint`: all files pass;
+- `ng test`: 42 files / 299 tests;
+- `ng build --configuration production`: exit 0 (one warning, NG8113 in `AssetsCards`, pre-existing and untouched);
+- `hex-gate`: 0.
+
+**Proof `e2e/cloud/kxw3.mjs` — 34 steps, 0 failures** (fixture MV9TVI74). New checks, quoted:
+```
+ok   KXW-6 P2 Home makes ONE extras list call: status=PendingApproval, page 0, size 20 — GET /api/kitchen/extras?status=PendingApproval&page=0&pageSize=20 200
+ok   KXW-6 R1 (a′) approved, not in use → «إلغاء المادة» shown, no blocked line; (a‴) room → «تخفيض الكمية» shown — issued 0, received 0, consumed 0, minimum 1 of 5; {"cancel":true,"reduce":true,"cancelBlocked":null,"reduceBlocked":null}
+ok   KXW-6 P1 KitchenManager: «بانتظار الاعتماد» shows no count (was badge.pendingApproval above its rows) — segments [{"label":"بانتظار الاعتماد","count":null},{"label":"تحتاج إجراء 0","count":"0"},{"label":"الكل","count":null}]; 37 rows; badge.pendingApproval 0
+ok   KXW-6 R1 (a) in use → no «إلغاء المادة», the short line; (a″) reduceMinimum = quantity → no «تخفيض الكمية», its line — issued 2, received 0, consumed 0, minimum 3 of 3; {"cancel":false,"reduce":false,"cancelBlocked":"صُرف أو استُلم جزء منها — لا يمكن إلغاؤها","reduceBlocked":"لا يمكن التخفيض: الكمية الحالية هي أقل ما يمكن (ما صُرف وما في المطبخ)."}
+ok   KXW-6 R2 in use with room → «تخفيض الكمية» shown, no cancel, «… لا يمكن إلغاؤها، ويمكن تخفيض الكمية.» — KXR_000144 Approved: issued 2, minimum 2 of 4; {"cancel":false,"reduce":true,"cancelBlocked":"صُرف أو استُلم جزء منها — لا يمكن إلغاؤها، ويمكن تخفيض الكمية.","reduceBlocked":null}
+ok   Arabic-only in the drawer — none
+kxw3: 34 steps, 0 failures
+```
+Every earlier kxw3 check still passes (W4, W-D1, W9, approve from Home, SoD, W2 before and after the reduce, W10, K2,
+search, dashboard). Every UI step is 200 / 204 / the one intended 409; there is no 403 and no 5xx.
+
+**Fixtures for R1:**
+- the cardamom extra (kitchen 1 + store 2; PO cancelled; reduced to 3), then its store request issued by a confirmed
+  kitchen issue, which gives in use and no room;
+- a new pepper extra of 4 (store 2 + purchase 2), with its store part issued, which gives in use with room.
+
+**`e2e/cloud/kxw.mjs` re-run: 60 steps, 0 failures** (every role; the role table is unchanged).
+
+**API follow-ups (KXF-6, not this session; from the final review):**
+- P4: `LoanFundAccountSeeder`'s English note (the only thing `w12` flags), to be written in Arabic and the stored row
+  corrected by a migration `UPDATE`;
+- P5: the extras history note `created` stored as a key;
+- P6: a generic `args` extension on ProblemDetails;
+- P7: `GET /api/inventory/kitchen-requests/{id}`.

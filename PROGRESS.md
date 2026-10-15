@@ -6963,3 +6963,81 @@ search, dashboard). Every UI step is 200 / 204 / the one intended 409; there is 
 - P5: the extras history note `created` stored as a key;
 - P6: a generic `args` extension on ProblemDetails;
 - P7: `GET /api/inventory/kitchen-requests/{id}`.
+
+## KXW-6 (post-merge) — the baseline on API master (cloud, follow-up PR)
+
+The owner merged both PRs at 19:36 UTC: API lotfi029/association_api#28 (`kitchen-extras` @ `f646be4`, merged as
+`b406adb`) and web lotfi029/association_web#15 (merged as `c1bc76d`, KXW-6 `21e703b` included). The R4/R5 post-merge step
+had not run by then, so it lands here on its own branch (`claude/funny-brahmagupta-mlefwi`, from web master
+`c1bc76d`).
+
+**R4: the proved commit is API master's head at proof time, `eb767d1`.** It contains:
+- PR #28 (KX-A0…A6, KXF-1…5);
+- PR #29 KXF-6 (`b40a321` P6 `args` on ProblemDetails, `0bb1bb7` P7 `GET /api/inventory/kitchen-requests/{id}`, P4 the
+  Arabic loan-account note with its migration `KXF6LoanAccountNoteAr`, P5, and `a3f3594` proofs and docs).
+
+It does **not** contain KRF.
+
+**The four KX migration ids, checked on master** (`git ls-tree origin/master`) **and applied on dev**
+(`public."__EFMigrationsHistory"`):
+```
+20261014205325_KXExtras
+20261014211808_KXExtraRequestPointer
+20261015040956_KXFExtrasFollowUp
+20261015071921_KXF5ExtraSourceResolved
+20261015180539_KXF6LoanAccountNoteAr      (#29)
+```
+
+**Setup:** the API was checked out at `origin/master` (detached) and `cloud-setup.sh` was run. That covered the build
+`-warnaserror`, every context's migrations and the restart; the API was healthy at 19:42:47 (pid 1510, `--no-build`
+from the new build). `ng serve` was restarted on this branch.
+
+**`kx` smoke on the master-built API:**
+```
+KITCHEN REGRESSION SUITE - mode CLOUD, db ams_modular, fixture MV9Y4UFN, 124 s
+| kx | 53 | 53 | 0 |
+```
+
+**The KXW-0 route proof.** The script used at KXW-0 is now committed as `e2e/cloud/kxw0.mjs`. Output at `eb767d1`:
+```
+POST /api/kitchen/extras/preview             → 404 Production.NotFound
+POST /api/kitchen/extras                     → 400 Validation.General
+GET /api/kitchen/extras                      → 200 array(197)
+GET /api/kitchen/extras/{id}                 → 200 {extra,estimatedUnitValue,decidedByEmployeeId,decidedByNameAr,decidedAtUtc,decisionNote}
+GET /api/kitchen/extras/badge                → 200 {pendingApproval,needsAction}
+PUT /api/kitchen/extras/{id}/approve         → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/reject          → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/cancel          → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/reduce          → 404 Extra.NotFound
+GET /api/kitchen/lookups/production-meals    → 200 array(1)
+GET /api/kitchen-reports/extras              → 200 {items,totalCount,totalExtras,totalQuantity,totalValue}
+GET /api/permissions/catalog → 200, 204 permissions; Kitchen.Extras.*: Kitchen.Extras.Approve, Kitchen.Extras.Cancel, Kitchen.Extras.Create, Kitchen.Extras.View
+paging: whole list (status=all) 197 rows, X-Total-Count 197
+paging: page=0&pageSize=2 → KXR_000197,KXR_000196 (X-Total-Count 197); page=1 → KXR_000195,KXR_000194
+paging: page 0 = rows 1-2 of the whole list: true; page 1 = rows 3-4: true
+paging: pageSize=501 → 400 {"PageSize":["حجم الصفحة يجب أن يكون بين 1 و500."]}
+default status (no status): 149 rows, statuses Approved,PendingApproval
+```
+Every route answers exactly as it did at KXW-0 (same statuses and shapes), so `kx-baseline.ts` moves to `eb767d1`.
+
+**`e2e/cloud/kxw.mjs`: 60 steps, 0 failures.** Among them:
+```
+ok   W7 KitchenManager on a Approved extra: buttons = permission × state — shown extra-cancel, extra-reduce; expected extra-cancel, extra-reduce
+ok   W7 FinanceManager on a PendingApproval extra: buttons = permission × state — shown extra-approve, extra-reject; expected extra-approve, extra-reject
+ok   W4 FinanceManager: Home extras rows ≥ 1 (the ghee) — rows 5
+ok   Storekeeper: «المواد الإضافية» refused — /not-authorized
+kxw: 60 steps, 0 failures
+```
+
+**Deviation:** the first kxw run had 4 failures, all of them «Arabic-only» on `KXF-a…g`. The `kx` smoke above had just
+stored KPROOF products named «KPROOF-مكوّن زعفران KXF-a …», which became the newest extras rows. That is named stored
+data, so `kxw.mjs` now allows the same `KXF-a…g` tags `w12.mjs` already allowed at KXW-5. This is a proof fix, not an
+app change. The re-run gave 60/0.
+
+**Gates:** `ng lint` passes; `ng test` 42 files / 299 tests; `ng build --configuration production` exits 0; `hex-gate` 0.
+
+**Follow-ups now on API master (KXF-6), not used by the web yet:**
+- P6 `args` on ProblemDetails: the web's `detail` parse for reduce ranges stays a fallback; reading `args` is a small
+  later change;
+- P7 by-id kitchen-request read: the issue drawer still finds its request in the open list;
+- P5 the history note in Arabic: `EXTRA_HISTORY_NOTES` still maps any old `created` rows, harmlessly.

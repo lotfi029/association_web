@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { chain, lib } from './chain.mjs';
 import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
+// The API's kx proof runs name their stored KPROOF products «KPROOF-مكوّن زعفران KXF-a …» (named stored data, as w12's ALLOW).
+const STORED_TAGS = ['KXF-a', 'KXF-b', 'KXF-c', 'KXF-d', 'KXF-e', 'KXF-f', 'KXF-g'];
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const proof = new Proof('kxw');
 const browser = await launch();
@@ -64,7 +67,7 @@ try {
     if (viewsExtras) {
       await s.page.locator('[data-testid="extras-table"], ams-empty').first().waitFor({ timeout: 15000 });
       row.tab = 'shown';
-      row.latin.push(...(await latinWords(s.page, 'main', { allow: [] })));
+      row.latin.push(...(await latinWords(s.page, 'main', { allow: STORED_TAGS })));
     } else {
       row.tab = landed.startsWith('/not-authorized') ? 'refused' : `NOT REFUSED (${landed})`;
     }
@@ -79,7 +82,7 @@ try {
       row.createButton = (await s.page.locator('[data-testid="order-request-extra"]').count()) > 0;
       const want = has(role, 'Kitchen.Extras.Create');
       proof.check(`${role}: «+ طلب مادة إضافية» ${want ? 'shown' : 'hidden'} on the open order`, row.createButton === want, `button ${row.createButton}`);
-      row.latin.push(...(await latinWords(s.page, '.ams-drawer', { allow: [] })));
+      row.latin.push(...(await latinWords(s.page, '.ams-drawer', { allow: STORED_TAGS })));
       await proof.step(s, `${role}: the order drawer`);
     }
 
@@ -95,7 +98,7 @@ try {
         const want = expected(role, state);
         row[state === 'PendingApproval' ? 'pending' : 'approved'] = shown.sort();
         proof.check(`W7 ${role} on a ${state} extra: buttons = permission × state`, JSON.stringify(shown.sort()) === JSON.stringify(want), `shown ${shown.join(', ') || 'none'}; expected ${want.join(', ') || 'none'}`);
-        row.latin.push(...(await latinWords(s.page, '.ams-drawer', { allow: [] })));
+        row.latin.push(...(await latinWords(s.page, '.ams-drawer', { allow: STORED_TAGS })));
         await proof.step(s, `${role}: the ${state} extra's drawer`);
       }
     }

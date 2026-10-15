@@ -6872,3 +6872,30 @@ the next entry.
 
 **Gates** (unchanged code since KXW-4; docs and proofs only): `ng lint` all files pass; `ng test` 41 files, 290 tests;
 `ng build --configuration production` exit 0; `hex-gate` 0.
+
+## KXW-5 (cont.) — the w12 sweep, every role
+
+`node e2e/cloud/w12.mjs` (all 10 roles, with the KXW-5 forbidden URLs and the `KXF-a…g` stored tags allowed):
+```
+Admin: landing /home, 79 pages, 24 drawers, 403 0, GUIDs 0, failures 1
+HR: landing /home, 6 pages, 1 drawers, 403 0, GUIDs 0, failures 0
+InventoryManager: landing /home, 28 pages, 10 drawers, 403 0, GUIDs 0, failures 0
+Storekeeper: landing /home, 23 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+KitchenManager: landing /home, 23 pages, 4 drawers, 403 0, GUIDs 0, failures 0
+Cook: landing /home, 23 pages, 4 drawers, 403 0, GUIDs 0, failures 0
+Accountant: landing /home, 20 pages, 4 drawers, 403 0, GUIDs 0, failures 1
+KitchenAccountant: landing /home, 20 pages, 4 drawers, 403 0, GUIDs 0, failures 1
+FinanceManager: landing /home, 23 pages, 5 drawers, 403 0, GUIDs 0, failures 1
+LoansOfficer: landing /home, 5 pages, 0 drawers, 403 0, GUIDs 0, failures 0
+w12: 706 steps, 4 failures
+ok   HR / InventoryManager / Storekeeper / Accountant / KitchenAccountant / LoansOfficer: /kitchen/production?tab=extras is refused (→ /not-authorized)
+```
+- **Zero 403 and zero visible GUIDs for every role.**
+- The extras tab and its drawer were swept for the four roles that hold `Extras.View`, and refused for the six that
+  don't.
+- **The 4 failures are one pre-existing API text, not this PR's.** It is the English note
+  «D-LD-1: seeded once because the loan fund had no account.».
+  - `LoanFundAccountSeeder` (API LOAN-DELIVERY, on master) stores it on the seeded «خزينة القرض الحسن» account.
+  - The accounts drawer shows it to the four Finance-reading roles.
+  - It is not allow-listed: its words («the», «no», «fund» …) are generic and would hide a real leak.
+  - **API follow-up:** write that note in Arabic (and update the stored row with a `PUT`, BR-007).

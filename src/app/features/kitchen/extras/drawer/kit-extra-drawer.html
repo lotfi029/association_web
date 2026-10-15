@@ -136,6 +136,12 @@
           }
         </div>
       }
+      @if (c.cancelBlocked) {
+        <p class="note" data-testid="extra-cancel-blocked">{{ c.cancelBlocked }}</p>
+      }
+      @if (c.reduceBlocked) {
+        <p class="note" data-testid="extra-reduce-blocked">{{ c.reduceBlocked }}</p>
+      }
     }
     @if (error(); as msg) {
       <p class="inline-error" data-testid="extra-action-error">{{ msg }}</p>

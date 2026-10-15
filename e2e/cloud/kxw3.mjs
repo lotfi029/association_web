@@ -8,6 +8,24 @@ import { hubTabs, latinWords, launch, log, login, Proof, visit } from './login.m
 
 const proof = new Proof('kxw3');
 const browser = await launch();
+/** The drawer's action buttons and the two KXW-6 reason lines. */
+const buttons = async (p) => {
+  const d = drawer(p);
+  const text = async (id) => ((await d.locator(`[data-testid="${id}"]`).count()) ? (await d.locator(`[data-testid="${id}"]`).innerText()).trim() : null);
+  return {
+    cancel: (await d.locator('[data-testid="extra-cancel"]').count()) > 0,
+    reduce: (await d.locator('[data-testid="extra-reduce"]').count()) > 0,
+    cancelBlocked: await text('extra-cancel-blocked'),
+    reduceBlocked: await text('extra-reduce-blocked'),
+  };
+};
+/** Opens an extra's drawer from the tab (`?open=`) and waits for its order read (the reduce gate). */
+const openDrawer = async (p, id) => {
+  await visit(p, `/kitchen/production?tab=extras&segment=all&open=${id}`);
+  await drawer(p).locator('[data-testid="extra-status"]').waitFor({ timeout: 15000 });
+  await p.waitForTimeout(1500);
+  return buttons(p);
+};
 const body = (orderId, productId, quantity, planId, reasonCategory = 'RecipeShortfall') => ({
   productionOrderId: orderId, productId, quantity, reasonCategory, reasonText: 'طلب تجريبي KPROOF', charge: 'Production', planId,
 });
@@ -22,7 +40,8 @@ try {
   const rice = await f.product('أرز KXW3');
   const ghee = await f.product('سمن KXW3');
   const cardamom = await f.product('هيل KXW3');
-  await f.storeReceipt([[rice, 10, 100], [cardamom, 3, 30]]);
+  const pepper = await f.product('فلفل KXW3');
+  await f.storeReceipt([[rice, 10, 100], [cardamom, 3, 30], [pepper, 2, 20]]);
   await f.toKitchen([[rice, 10], [cardamom, 1]]); // the kitchen holds 1 cardamom → a reduce minimum of 1
   await f.receipt(f.ids.main, [[ghee, 1, 260]]);
   const meal = await f.meal('أرز بالدجاج KXW3', [[rice, 10]]);
@@ -39,9 +58,15 @@ try {
   // ── FinanceManager: Home inbox (W4), the tab with no kitchen picker, the drawer's value and requester, approve ──────
   const s = await login(browser, 'FinanceManager');
   const { page } = s;
+  const homeMark = s.net.length;
   await visit(page, '/home');
   const row = page.locator(`[data-attention-id="xtr:${gheeX.id}"]`);
   await row.waitFor({ timeout: 15000 });
+  await page.waitForTimeout(1500);
+  const homeLists = s.net.slice(homeMark).filter((c) => c.method === 'GET' && c.path.split('?')[0] === '/api/kitchen/extras');
+  proof.check('KXW-6 P2 Home makes ONE extras list call: status=PendingApproval, page 0, size 20',
+    homeLists.length === 1 && /status=PendingApproval/.test(homeLists[0].path) && /[?&]page=0(&|$)/.test(homeLists[0].path) && /pageSize=20/.test(homeLists[0].path),
+    homeLists.map((c) => `${c.method} ${c.path} ${c.status}`).join('; ') || 'none');
   const fmBadge0 = await lib.api('GET', '/api/kitchen/extras/badge', fm);
   const fmList = (await lib.api('GET', '/api/kitchen/extras?status=PendingApproval', fm)).filter((x) => x.canApprove);
   const homeRows = await page.locator('[data-attention-id^="xtr:"]').count();
@@ -126,6 +151,10 @@ try {
   await kp.locator('[data-testid="extras-table"] tr', { hasText: cx.number }).click();
   await drawer(kp).locator('[data-testid="extra-reduce"]').waitFor({ timeout: 10000 });
   const detail = await lib.api('GET', `/api/kitchen/extras/${cx.id}`, km);
+  const notInUse = await buttons(kp);
+  proof.check('KXW-6 R1 (a′) approved, not in use → «إلغاء المادة» shown, no blocked line; (a‴) room → «تخفيض الكمية» shown',
+    detail.issuedQty + detail.receivedQty + detail.consumedQty === 0 && detail.reduceMinimum <= detail.extra.quantity - 0.001 && notInUse.cancel && notInUse.reduce && notInUse.cancelBlocked === null && notInUse.reduceBlocked === null,
+    `issued ${detail.issuedQty}, received ${detail.receivedQty}, consumed ${detail.consumedQty}, minimum ${detail.reduceMinimum} of ${detail.extra.quantity}; ${JSON.stringify(notInUse)}`);
   await drawer(kp).locator('[data-testid="extra-reduce"]').click();
   const dlg = kp.locator('[data-testid="extra-reduce-dialog"]');
   await dlg.waitFor();
@@ -162,6 +191,49 @@ try {
   const tabWords = await latinWords(kp, 'main', { allow: [] });
   proof.check('Arabic-only on the tab', tabWords.length === 0, tabWords.join(', ') || 'none');
   await proof.step(k, 'KM: needs action resolved');
+
+  // ── KXW-6 P1: the KitchenManager's «بانتظار الاعتماد» segment carries no count (rows are listed below it) ─────────
+  await visit(kp, '/kitchen/production?tab=extras&segment=PendingApproval');
+  await kp.locator('[data-testid="extras-segments"]').waitFor();
+  await kp.waitForTimeout(1000);
+  const segChips = await kp.locator('[data-testid="extras-segments"] [role="tab"]').evaluateAll((els) =>
+    els.map((e) => ({ label: e.textContent.replace(/\s+/g, ' ').trim(), count: e.querySelector('.ams-tabs__count')?.textContent?.trim() ?? null })));
+  const pendSeg = segChips.find((c) => c.label.startsWith('بانتظار الاعتماد'));
+  const pendRows = await kp.locator('[data-testid="extras-table"] tbody tr').count();
+  const kmBadge = await lib.api('GET', '/api/kitchen/extras/badge', km);
+  proof.check('KXW-6 P1 KitchenManager: «بانتظار الاعتماد» shows no count (was badge.pendingApproval above its rows)',
+    pendSeg && pendSeg.count === null && pendRows >= 1, `segments ${JSON.stringify(segChips)}; ${pendRows} rows; badge.pendingApproval ${kmBadge.pendingApproval}`);
+  await proof.step(k, 'KM: pending segment, no count');
+
+  // ── KXW-6 R1 (a)/(a″): the cardamom store part issued → in use, reduceMinimum = quantity → no cancel, no reduce ──
+  const issueFor = async (extraId, productId, qty) => {
+    const reqId = await lib.waitFor(() => lib.sql1(`select coalesce((select "Id"::text from kit."MaterialRequests" where "SourceExtraId"='${extraId}' and "SourcePurchaseOrderId" is null and "Status" in (2,3) limit 1),'')`), 'extra store request');
+    const issue = (await lib.api('POST', '/api/inventory/kitchen-issues', km, { warehouseId: f.ids.store, kitchenId: f.ids.kitchen, requestId: reqId })).id;
+    await lib.api('POST', `/api/inventory/kitchen-issues/${issue}/items`, km, { productId, quantity: qty, overrideBatchId: null });
+    await lib.api('PUT', `/api/inventory/kitchen-issues/${issue}/confirm`, km, undefined, [204]);
+    await lib.waitFor(async () => (await lib.api('GET', `/api/kitchen/extras/${extraId}`, km)).issuedQty >= qty, 'issued');
+  };
+  await issueFor(cx.id, cardamom, 2);
+  const used = await lib.api('GET', `/api/kitchen/extras/${cx.id}`, km);
+  const usedUi = await openDrawer(kp, cx.id);
+  proof.check('KXW-6 R1 (a) in use → no «إلغاء المادة», the short line; (a″) reduceMinimum = quantity → no «تخفيض الكمية», its line',
+    used.issuedQty + used.receivedQty + used.consumedQty > 0 && used.reduceMinimum === used.extra.quantity && !usedUi.cancel && !usedUi.reduce
+      && usedUi.cancelBlocked === 'صُرف أو استُلم جزء منها — لا يمكن إلغاؤها' && usedUi.reduceBlocked === 'لا يمكن التخفيض: الكمية الحالية هي أقل ما يمكن (ما صُرف وما في المطبخ).',
+    `issued ${used.issuedQty}, received ${used.receivedQty}, consumed ${used.consumedQty}, minimum ${used.reduceMinimum} of ${used.extra.quantity}; ${JSON.stringify(usedUi)}`);
+  await proof.step(k, 'KM: in use, no room');
+
+  // ── KXW-6 R2: pepper 4 = store 2 + purchase 2, its store part issued → in use WITH room → reduce + the long line ──
+  let px = await lib.api('POST', '/api/kitchen/extras', km, body(order, pepper, 4, plan), [201]);
+  if (px.status === 'PendingApproval') await lib.api('PUT', `/api/kitchen/extras/${px.id}/approve`, fm, { note: null });
+  await issueFor(px.id, pepper, 2);
+  const pd = await lib.api('GET', `/api/kitchen/extras/${px.id}`, km);
+  const pUi = await openDrawer(kp, px.id);
+  proof.check('KXW-6 R2 in use with room → «تخفيض الكمية» shown, no cancel, «… لا يمكن إلغاؤها، ويمكن تخفيض الكمية.»',
+    pd.issuedQty > 0 && pd.reduceMinimum < pd.extra.quantity && pUi.reduce && !pUi.cancel && pUi.cancelBlocked === 'صُرف أو استُلم جزء منها — لا يمكن إلغاؤها، ويمكن تخفيض الكمية.' && pUi.reduceBlocked === null,
+    `${pd.extra.number} ${pd.extra.status}: issued ${pd.issuedQty}, minimum ${pd.reduceMinimum} of ${pd.extra.quantity}; ${JSON.stringify(pUi)}`);
+  const dWords = await latinWords(kp, '.ams-drawer', { allow: [] });
+  proof.check('Arabic-only in the drawer', dWords.length === 0, dWords.join(', ') || 'none');
+  await proof.step(k, 'KM: in use, with room');
 
   // ── search: a KXR number → its drawer ──────────────────────────────────────────────────────────────────────────
   await visit(kp, '/home');

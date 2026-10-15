@@ -6899,3 +6899,67 @@ ok   HR / InventoryManager / Storekeeper / Accountant / KitchenAccountant / Loan
   - The accounts drawer shows it to the four Finance-reading roles.
   - It is not allow-listed: its words («the», «no», «fund» …) are generic and would hide a real leak.
   - **API follow-up:** write that note in Arabic (and update the stored row with a `PUT`, BR-007).
+
+## KXW-6 — final-review fixes P1–P3 (cloud, kitchen-extras-web)
+
+**Inputs:**
+- `KITCHEN-EXTRAS-KXW-FINAL-REVIEW.md` (P1–P7): verdict "done and correct; merge once API #28 merges and the baseline
+  moves";
+- `KITCHEN-EXTRAS-KXW6-PLAN-REVIEW.md` (R1–R5). Where the two disagree, the review wins over the plan.
+
+Still against API `kitchen-extras` @ `f646be4`; PR #28 is not merged.
+
+**Restart (K5):** the container rebooted. `cloud-setup.sh` rebuilt Postgres, ran the migrations and started the API
+(healthy at 17:40:44), and `ng serve` was restarted. The data persisted, so no reseed was needed.
+
+**Changes:**
+- **P1 — the «بانتظار الاعتماد» segment count is dropped for every role** (the second of the review's two options).
+  - `extraSegmentCount()`: only «تحتاج إجراء» carries a count (`xtrAct`, the same predicate as its rows, KXF-5).
+  - Why: `xtrPend` = `badge.pendingApproval` leaves out the caller's own requests, while the segment lists every pending
+    extra in scope. Even an approver's count would not match the rows below it.
+  - The nav badge and Home keep `xtrPend`.
+- **P2 — Home reads one page:** `page({status:'PendingApproval'}, 0, 20)` (`HOME_EXTRAS_PAGE`), filtered by `canApprove`,
+  shows 5. No `listAll`.
+  - R3: `extraPendingCountListed(shown, xtrPend)` drops the count row only when the rows shown cover the queue. With 0
+    approvable rows on the page and xtrPend 3, the count row stays (spec).
+- **P3 / R2 — `extraActions(…, usage)` hides the buttons the API would refuse.**
+  - **Cancel** is hidden when `issuedQty + receivedQty + consumedQty > 0`. The reason line is the short form
+    «صُرف أو استُلم جزء منها — لا يمكن إلغاؤها», or, when reduce is shown, «صُرف أو استُلم جزء منها — لا يمكن إلغاؤها،
+    ويمكن تخفيض الكمية.».
+  - **Reduce** is hidden when `reduceMinimum > quantity − step`, with the line «لا يمكن التخفيض: الكمية الحالية هي أقل ما
+    يمكن (ما صُرف وما في المطبخ).».
+  - A line shows only when the permission and state would otherwise offer the action. All three strings are pinned in
+    the spec.
+
+**Gates:**
+- `ng lint`: all files pass;
+- `ng test`: 42 files / 299 tests;
+- `ng build --configuration production`: exit 0 (one warning, NG8113 in `AssetsCards`, pre-existing and untouched);
+- `hex-gate`: 0.
+
+**Proof `e2e/cloud/kxw3.mjs` — 34 steps, 0 failures** (fixture MV9TVI74). New checks, quoted:
+```
+ok   KXW-6 P2 Home makes ONE extras list call: status=PendingApproval, page 0, size 20 — GET /api/kitchen/extras?status=PendingApproval&page=0&pageSize=20 200
+ok   KXW-6 R1 (a′) approved, not in use → «إلغاء المادة» shown, no blocked line; (a‴) room → «تخفيض الكمية» shown — issued 0, received 0, consumed 0, minimum 1 of 5; {"cancel":true,"reduce":true,"cancelBlocked":null,"reduceBlocked":null}
+ok   KXW-6 P1 KitchenManager: «بانتظار الاعتماد» shows no count (was badge.pendingApproval above its rows) — segments [{"label":"بانتظار الاعتماد","count":null},{"label":"تحتاج إجراء 0","count":"0"},{"label":"الكل","count":null}]; 37 rows; badge.pendingApproval 0
+ok   KXW-6 R1 (a) in use → no «إلغاء المادة», the short line; (a″) reduceMinimum = quantity → no «تخفيض الكمية», its line — issued 2, received 0, consumed 0, minimum 3 of 3; {"cancel":false,"reduce":false,"cancelBlocked":"صُرف أو استُلم جزء منها — لا يمكن إلغاؤها","reduceBlocked":"لا يمكن التخفيض: الكمية الحالية هي أقل ما يمكن (ما صُرف وما في المطبخ)."}
+ok   KXW-6 R2 in use with room → «تخفيض الكمية» shown, no cancel, «… لا يمكن إلغاؤها، ويمكن تخفيض الكمية.» — KXR_000144 Approved: issued 2, minimum 2 of 4; {"cancel":false,"reduce":true,"cancelBlocked":"صُرف أو استُلم جزء منها — لا يمكن إلغاؤها، ويمكن تخفيض الكمية.","reduceBlocked":null}
+ok   Arabic-only in the drawer — none
+kxw3: 34 steps, 0 failures
+```
+Every earlier kxw3 check still passes (W4, W-D1, W9, approve from Home, SoD, W2 before and after the reduce, W10, K2,
+search, dashboard). Every UI step is 200 / 204 / the one intended 409; there is no 403 and no 5xx.
+
+**Fixtures for R1:**
+- the cardamom extra (kitchen 1 + store 2; PO cancelled; reduced to 3), then its store request issued by a confirmed
+  kitchen issue, which gives in use and no room;
+- a new pepper extra of 4 (store 2 + purchase 2), with its store part issued, which gives in use with room.
+
+**`e2e/cloud/kxw.mjs` re-run: 60 steps, 0 failures** (every role; the role table is unchanged).
+
+**API follow-ups (KXF-6, not this session; from the final review):**
+- P4: `LoanFundAccountSeeder`'s English note (the only thing `w12` flags), to be written in Arabic and the stored row
+  corrected by a migration `UPDATE`;
+- P5: the extras history note `created` stored as a key;
+- P6: a generic `args` extension on ProblemDetails;
+- P7: `GET /api/inventory/kitchen-requests/{id}`.

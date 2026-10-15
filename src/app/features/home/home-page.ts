@@ -94,6 +94,15 @@ const LEAVE_KIND: Readonly<Record<string, string>> = {
  * - «إجراءات سريعة» and «اليوم في الجمعية» are gated per item; a role with none of them keeps the greeting and its pages.
  * - «آخر النشاط» (D8) reads `GET /api/activity` (DA-3): each source only with its permission and scope, server-side.
  */
+/** KXW-6 (P2): Home reads one page of pending extras. */
+export const HOME_EXTRAS_PAGE = 20;
+
+/** KXW-6 (R3): the «مواد إضافية بانتظار الاعتماد» count row is dropped only when the rows shown already cover the whole
+ * queue — 0 approvable rows on the page (all the caller's own) keep it, so the queue is still reachable. */
+export function extraPendingCountListed(shown: number, xtrPend: number | null): boolean {
+  return shown > 0 && (xtrPend ?? 0) <= shown;
+}
+
 @Component({
   selector: 'app-home-page',
   imports: [RouterLink, AmsIcon, AmsAttentionList, AmsReasonDialog, HomeActivity],
@@ -157,9 +166,9 @@ export class HomePage {
     }
     if (this.has(KitchenPermissions.Extras.Approve)) {
       jobs.push(
-        this.extrasApi
-          .listAll({ status: 'PendingApproval' })
-          .then((rows) => this.extras.set(rows.filter((r) => r.canApprove === true)))
+        // KXW-6 (P2): one page (the newest 20), never the whole queue — the queue total is the `xtrPend` count row
+        firstValueFrom(this.extrasApi.page({ status: 'PendingApproval' }, 0, HOME_EXTRAS_PAGE))
+          .then((p) => this.extras.set(p.items.filter((r) => r.canApprove === true)))
           .catch(() => this.extras.set([])),
       );
     }
@@ -272,8 +281,7 @@ export class HomePage {
     // A queue longer than the rows shown keeps its count row too (the link to the whole queue).
     if (this.leaves().length && this.leavesTotal() <= this.leaves().length) listed.add('leave');
     if (this.approvals().length && this.approvals().length <= 5) listed.add('fAppr');
-    const shownExtras = this.extraTasks().length;
-    if (shownExtras && (this.badges.count('xtrPend') ?? 0) <= shownExtras) listed.add('xtrPend');
+    if (extraPendingCountListed(this.extraTasks().length, this.badges.count('xtrPend'))) listed.add('xtrPend');
     const out: HomeTask[] = [];
     for (const g of IA_GROUPS) {
       if (!g.id) continue;

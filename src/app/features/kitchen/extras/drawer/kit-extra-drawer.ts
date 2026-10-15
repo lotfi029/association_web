@@ -36,21 +36,48 @@ export function extraHistoryNote(note: string | null): string | null {
   return note === null ? null : (EXTRA_HISTORY_NOTES[note] ?? note);
 }
 
-/** W7: what the caller may do on this extra — permission AND state, the same gates the endpoints apply. */
+/** KXW-6 (P3, R2): why a cancel or reduce the caller could otherwise do is not offered. */
+export const CANCEL_BLOCKED_TEXT = 'صُرف أو استُلم جزء منها — لا يمكن إلغاؤها';
+export const CANCEL_BLOCKED_REDUCE_TEXT = 'صُرف أو استُلم جزء منها — لا يمكن إلغاؤها، ويمكن تخفيض الكمية.';
+export const REDUCE_BLOCKED_TEXT = 'لا يمكن التخفيض: الكمية الحالية هي أقل ما يمكن (ما صُرف وما في المطبخ).';
+
+/** What the detail says about the extra's use: in use = anything issued, received or consumed (the API then answers
+ * `Extra.AlreadyInUse` to a cancel); reduce room = `reduceMinimum` ≤ quantity − step. Unknown (no detail) = no block. */
+export interface ExtraUsage {
+  readonly inUse: boolean;
+  readonly reduceRoom: boolean;
+}
+
+/** W7 + KXW-6 (P3): what the caller may do on this extra — permission AND state, the same gates the endpoints apply,
+ * and no button the API would refuse; a hidden cancel / reduce carries its reason line. */
 export function extraActions(
   x: Pick<ProductionExtraSummary, 'status' | 'canApprove'>,
   has: (permission: string) => boolean,
   orderOpen: boolean | null,
-): { readonly approve: boolean; readonly reject: boolean; readonly cancel: boolean; readonly reduce: boolean; readonly ownRequest: boolean } {
+  usage: ExtraUsage = { inUse: false, reduceRoom: true },
+): {
+  readonly approve: boolean;
+  readonly reject: boolean;
+  readonly cancel: boolean;
+  readonly reduce: boolean;
+  readonly ownRequest: boolean;
+  readonly cancelBlocked: string | null;
+  readonly reduceBlocked: string | null;
+} {
   const pending = x.status === 'PendingApproval';
   const approver = has(KitchenPermissions.Extras.Approve) && pending;
+  const mayCancel = has(KitchenPermissions.Extras.Cancel) && CANCELLABLE_EXTRA_STATUSES.includes(x.status);
+  const mayReduce = has(KitchenPermissions.Extras.Cancel) && x.status === 'Approved' && orderOpen === true;
+  const reduce = mayReduce && usage.reduceRoom;
   return {
     approve: approver && x.canApprove,
     reject: approver && x.canApprove,
-    cancel: has(KitchenPermissions.Extras.Cancel) && CANCELLABLE_EXTRA_STATUSES.includes(x.status),
-    reduce: has(KitchenPermissions.Extras.Cancel) && x.status === 'Approved' && orderOpen === true,
+    cancel: mayCancel && !usage.inUse,
+    reduce,
     // SoD: the requester's own pending extra, seen by someone who otherwise approves
     ownRequest: approver && !x.canApprove,
+    cancelBlocked: mayCancel && usage.inUse ? (reduce ? CANCEL_BLOCKED_REDUCE_TEXT : CANCEL_BLOCKED_TEXT) : null,
+    reduceBlocked: mayReduce && !usage.reduceRoom ? REDUCE_BLOCKED_TEXT : null,
   };
 }
 
@@ -107,8 +134,13 @@ export class KitExtraDrawer {
     return o ? OPEN_ORDER_STATUSES.includes(o.status) : null;
   });
   protected readonly can = computed(() => {
-    const x = this.x();
-    return x ? extraActions(x, (p) => this.permissions.has(p), this.orderOpen()) : null;
+    const d = this.detail.value();
+    if (!d) return null;
+    const usage: ExtraUsage = {
+      inUse: d.issuedQty + d.receivedQty + d.consumedQty > 0,
+      reduceRoom: this.bounds().minimum <= this.bounds().maximum,
+    };
+    return extraActions(d.extra, (p) => this.permissions.has(p), this.orderOpen(), usage);
   });
 
   // the unit's fractions rule for the reduce step (names, never ids — resolved through the lookups)

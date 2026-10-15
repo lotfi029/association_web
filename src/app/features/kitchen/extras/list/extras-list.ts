@@ -29,6 +29,13 @@ export const EXTRA_SEGMENTS: readonly { readonly id: ExtraListStatus; readonly l
   { id: 'all', label: 'الكل' },
 ];
 
+/** KXW-6 (P1): only «تحتاج إجراء» carries a count — `xtrAct` is the very predicate that segment lists (KXF-5). The
+ * pending count (`xtrPend`) is what the caller may approve and leaves out their own requests, while «بانتظار الاعتماد»
+ * lists every pending extra in scope, so it would mislead every role there; it stays on the nav badge and Home. */
+export function extraSegmentCount(id: ExtraListStatus, needsActionCount: number | null): number | null {
+  return id === 'needsAction' ? needsActionCount : null;
+}
+
 /** The list's query: the segment, the optional filters and the server page (0-based, X-Total-Count). */
 export function extrasListParams(
   status: ExtraListStatus,
@@ -87,7 +94,7 @@ export class ExtrasListPage {
       : 'PendingApproval',
   );
   protected readonly segments = computed<readonly TabItem[]>(() =>
-    EXTRA_SEGMENTS.map((s) => ({ id: s.id, label: s.label, count: s.id === 'needsAction' ? this.badges.count('xtrAct') : s.id === 'PendingApproval' ? this.badges.count('xtrPend') : null })),
+    EXTRA_SEGMENTS.map((s) => ({ id: s.id, label: s.label, count: extraSegmentCount(s.id, this.badges.count('xtrAct')) })),
   );
   protected readonly kitchenId = signal('');
   protected readonly mealId = signal('');

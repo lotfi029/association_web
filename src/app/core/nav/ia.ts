@@ -297,16 +297,21 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'flame',
         path: '/kitchen/production',
         // D9: the plan page (/kitchen/plans/:id) and its report are «الإنتاج», not KitToday's `/kitchen` prefix
-        ownsPaths: ['/kitchen/plans'],
+        // KXW-3: the extra's page (/kitchen/extras/:id) is «الإنتاج» too
+        ownsPaths: ['/kitchen/plans', '/kitchen/extras'],
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [
           { id: 'order', label: 'أمر إنتاج', detail: 'إنتاج وجبة بعدد حصص', tab: 'orders', permission: 'Kitchen.Production.Create' },
           { id: 'plan', label: 'خطة إنتاج', detail: 'وجبات يوم في مطبخ', tab: 'plans', permission: 'Kitchen.Plans.Create' },
+          { id: 'extra', label: 'مادة إضافية', detail: 'على أمر إنتاج مفتوح', tab: 'extras', permission: 'Kitchen.Extras.Create' },
         ],
         tabs: [
           tab('orders', 'أوامر الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyPo'] }),
           tab('plans', 'خطط الإنتاج', ['Kitchen.Plans.View'], 'kitchen'),
+          // KXW-3 (FR-017, W-D1): no header kitchen (scope null) — the FinanceManager approves org-wide with no kitchen
+          // picker; the page filters by kitchen itself.
+          tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null, { badgeKeys: ['xtrPend', 'xtrAct'] }),
         ],
       },
       {

@@ -471,8 +471,8 @@ export class PlanDrawer {
     this.saved.emit();
   }
 
-  /** KXW-2: a KXR number from a close error → its row in «مواد إضافية» (KXW-3 opens the extra's drawer). */
+  /** KXW-3: a KXR number from a close error → the extra's drawer, stacked over this one. */
   protected showExtra(number: string): void {
-    document.querySelector(`[data-testid="extra-row"][data-number="${number}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    this.extrasSection()?.openByNumber(number);
   }
 }

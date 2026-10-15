@@ -231,3 +231,12 @@ export const CANCELLABLE_EXTRA_STATUSES: readonly ExtraStatus[] = ['PendingAppro
 export function hasMoney(value: number | null | undefined): value is number {
   return value !== null && value !== undefined;
 }
+
+/** The extra's status pill tone (labels: `enumLabel('extraStatus', …)`, KitchenCsvLabels). Plain strings so `data/`
+ * stays free of `ui/` imports; they are `PillVariant` values. */
+export const EXTRA_STATUS_TONE: Readonly<Record<ExtraStatus, 'warning' | 'success' | 'danger' | 'archived'>> = {
+  PendingApproval: 'warning',
+  Approved: 'success',
+  Rejected: 'danger',
+  Cancelled: 'archived',
+};

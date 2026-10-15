@@ -1,18 +1,14 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { money, number } from '@core/format/format';
-import { hasMoney, type ExtraStatus, type ProductionExtraSummary } from '@data/kitchen/models/production-extra.model';
+import { EXTRA_STATUS_TONE, hasMoney, type ExtraStatus, type ProductionExtraSummary } from '@data/kitchen/models/production-extra.model';
 import { ProductionExtrasApiService } from '@data/kitchen/production-extras-api.service';
 import { enumLabel } from '@util/enum-labels';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
+import { KitExtraDrawer } from '../../drawer/kit-extra-drawer';
 
-/** The extra's status pill tone (labels from `enumLabel('extraStatus', …)`, KitchenCsvLabels). */
-export const EXTRA_STATUS_VARIANT: Readonly<Record<ExtraStatus, PillVariant>> = {
-  PendingApproval: 'warning',
-  Approved: 'success',
-  Rejected: 'danger',
-  Cancelled: 'archived',
-};
+/** The extra's status pill tone — one table, in the model (`EXTRA_STATUS_TONE`). */
+export const EXTRA_STATUS_VARIANT: Readonly<Record<ExtraStatus, PillVariant>> = EXTRA_STATUS_TONE;
 
 /** Rows of a plan's section narrowed to the chosen meal (its production order); null = every meal. */
 export function extrasForMeal(rows: readonly ProductionExtraSummary[], productionOrderId: string | null): readonly ProductionExtraSummary[] {
@@ -27,7 +23,7 @@ export function extrasForMeal(rows: readonly ProductionExtraSummary[], productio
  */
 @Component({
   selector: 'app-kit-extras-section',
-  imports: [AmsField, AmsPill],
+  imports: [AmsField, AmsPill, KitExtraDrawer],
   templateUrl: './extras-section.html',
   styleUrl: './extras-section.scss',
 })
@@ -58,6 +54,8 @@ export class KitExtrasSection {
   /** The KXR numbers still pending approval — what `Extra.PendingOnPlan` is about. */
   readonly pendingNumbers = computed(() => this.rows().filter((r) => r.status === 'PendingApproval').map((r) => r.number));
   private seq = 0;
+  /** KXW-3: a row (or a KXR link the host passes) opens the extra's drawer stacked over the host drawer. */
+  protected readonly openId = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -68,6 +66,16 @@ export class KitExtrasSection {
         void this.load(orderId, planId);
       });
     });
+  }
+
+  /** A KXR number named by an error → its drawer (the row must be loaded; it always is — the error came from them). */
+  openByNumber(number: string): void {
+    const row = this.rows().find((r) => r.number === number);
+    if (row) this.openId.set(row.id);
+  }
+
+  protected onExtraSaved(): void {
+    void this.reload();
   }
 
   /** After a create (or any extras write) on the host. */

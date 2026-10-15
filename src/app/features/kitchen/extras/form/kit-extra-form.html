@@ -1,5 +1,13 @@
 <ams-drawer [open]="open()" title="طلب مادة إضافية" [tabs]="[]" (closed)="closed.emit()">
-  @if (open()) {
+  @if (open() && !orderId() && !planId()) {
+    <!-- KXW-3: the tab's «جديد» has no production yet — an extra always belongs to one open order -->
+    <p class="muted" data-testid="extra-needs-source">
+      المادة الإضافية تُطلب على أمر إنتاج مفتوح: افتح الأمر (أو خطته) من «أوامر الإنتاج» واضغط «+ طلب مادة إضافية».
+    </p>
+    <div class="doc-actions">
+      <a class="linklike" routerLink="/kitchen/production" [queryParams]="{ tab: 'orders' }" (click)="closed.emit()">أوامر الإنتاج</a>
+    </div>
+  } @else if (open()) {
     <div class="formgrid">
       @if (meals().length === 1) {
         <div class="fixed" data-testid="extra-meal-fixed">

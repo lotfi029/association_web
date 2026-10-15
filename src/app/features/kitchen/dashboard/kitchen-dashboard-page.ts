@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import { enumLabel } from '@util/enum-labels';
 import { number } from '@core/format/format';
 import type { KitchenDashboard } from '@data/kitchen/models/kitchen-report.model';
 import type { MealBatchPage } from '@data/kitchen/models/meal-batch.model';
@@ -111,13 +112,35 @@ export class KitchenDashboardPage {
       { id: 'requests', count: d.openRequests, icon: 'clipboard', title: 'طلبات مواد مفتوحة', meta: 'لم تُصرف بالكامل بعد', tag: 'طلب مواد', tagTone: 'accent', page: 'kmat', tab: 'requests' },
       { id: 'raw', count: d.expiredRawMaterialLots, icon: 'alertCircle', title: 'دفعات مواد خام منتهية', meta: 'في مخزون المطبخ', tag: 'مواد منتهية', tagTone: 'danger', page: 'kmat', tab: 'write-offs' },
     ];
-    return rows
+    // KXW-3 (FR-017): the two extras counts (absent before KX — read as 0) open their segment of «المواد الإضافية»
+    const extraRows: (AttentionItem & { count: number; page: string; tab: string; segment: string })[] = [
+      { id: 'extras-pending', count: d.extrasPendingApproval ?? 0, icon: 'clock', title: 'مواد إضافية بانتظار الاعتماد', meta: 'يعتمدها المدير المالي', tag: 'مادة إضافية', tagTone: 'warning', page: 'kprod', tab: 'extras', segment: 'PendingApproval' },
+      { id: 'extras-cancelled', count: d.extrasPurchaseCancelled ?? 0, icon: 'alertCircle', title: 'مواد إضافية أُلغي شراؤها', meta: 'خفّض الكمية أو ألغِ المادة', tag: 'تحتاج إجراء', tagTone: 'danger', page: 'kprod', tab: 'extras', segment: 'needsAction' },
+    ];
+    const counted = rows
       .filter((r) => r.count > 0)
       .map((r) => {
         const open = this.tabOpen(r.page, r.tab);
         const page = IA_PAGES.find((p) => p.id === r.page)!;
         return { ...r, title: `${number(r.count)} ${r.title}`, link: open ? page.path : null, linkQuery: open ? { tab: r.tab } : null, linkLabel: 'فتح' };
       });
+    const extrasOpen = this.tabOpen('kprod', 'extras');
+    const extras = extraRows
+      .filter((r) => r.count > 0)
+      .map((r) => ({ ...r, title: `${number(r.count)} ${r.title}`, link: extrasOpen ? '/kitchen/production' : null, linkQuery: extrasOpen ? { tab: 'extras', segment: r.segment } : null, linkLabel: 'فتح' }));
+    // each approved extra whose purchase was cancelled, by its KXR number → its drawer
+    const actions = (d.extrasNeedingAction ?? []).map((x) => ({
+      id: `extra:${x.id}`,
+      icon: 'alertCircle' as const,
+      title: `${x.number} — ${enumLabel('extraSourceStatus', x.sourceStatus)}`,
+      meta: `على أمر الإنتاج ${x.productionOrderNumber}`,
+      tag: 'تحتاج إجراء',
+      tagTone: 'danger' as const,
+      link: extrasOpen ? '/kitchen/production' : null,
+      linkQuery: extrasOpen ? { tab: 'extras', segment: 'needsAction', open: x.id } : null,
+      linkLabel: 'فتح',
+    }));
+    return [...counted, ...extras, ...actions];
   });
 
   /** «مسار الإنتاج» — `GET /api/production-orders` of the header kitchen (only with `Kitchen.Production.View`). */

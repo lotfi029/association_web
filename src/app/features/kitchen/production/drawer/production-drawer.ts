@@ -375,9 +375,8 @@ export class ProductionDrawer {
     this.saved.emit();
   }
 
-  /** KXW-2: a KXR number from a produce error → its row in «مواد إضافية» (KXW-3 opens the extra's drawer instead). */
+  /** KXW-3: a KXR number from a produce error → the extra's drawer, stacked over this one. */
   protected showExtra(number: string): void {
-    const row = document.querySelector(`[data-testid="extra-row"][data-number="${number}"]`);
-    row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    this.extrasSection()?.openByNumber(number);
   }
 }

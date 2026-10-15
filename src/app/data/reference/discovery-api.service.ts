@@ -7,7 +7,7 @@ export interface SearchHit {
   readonly labelAr: string;
   readonly detailAr: string | null;
   /** `employee`, `beneficiary`, `supplier`, `product`, an inventory kind (`receipt` … `kitchen-issue`),
-   * `production-order`, `production-plan`, `sponsorship`, `transaction`. */
+   * `production-order`, `production-plan`, `production-extra` (KXW-3), `sponsorship`, `transaction`. */
   readonly kind: string;
 }
 export interface SearchGroup {
@@ -72,6 +72,8 @@ export function searchHitLink(hit: SearchHit): { path: string; query: Record<str
       return { path: `/kitchen/production/${id}`, query: null };
     case 'production-plan':
       return { path: `/kitchen/plans/${id}`, query: null };
+    case 'production-extra':
+      return { path: '/kitchen/production', query: { tab: 'extras', open: id } };
     case 'sponsorship':
       return { path: `/finance/sponsorships/${id}`, query: null };
     case 'transaction':

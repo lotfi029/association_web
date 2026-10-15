@@ -38,7 +38,9 @@
         <tbody>
           @for (x of visible(); track x.id) {
             <tr data-testid="extra-row" [attr.data-number]="x.number" [class.hl]="highlight().includes(x.number)">
-              <td dir="ltr" class="code">{{ x.number }}</td>
+              <td class="code">
+                <button type="button" class="linklike" dir="ltr" data-testid="extra-open" (click)="openId.set(x.id)">{{ x.number }}</button>
+              </td>
               @if (showMeal()) {
                 <td>{{ x.mealNameAr }}</td>
               }
@@ -75,3 +77,4 @@
     </div>
   }
 </section>
+<app-kit-extra-drawer [extraId]="openId()" (closed)="openId.set(null)" (saved)="onExtraSaved()" />

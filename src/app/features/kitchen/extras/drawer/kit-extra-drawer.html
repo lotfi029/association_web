@@ -1,0 +1,160 @@
+<ams-drawer [open]="extraId() !== null" [title]="x()?.number ?? ''" [tabs]="[]" [pageLink]="extraId() ? '/kitchen/extras/' + extraId() : null" (closed)="onClose()">
+  @if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (detail.error() && !detail.hasValue()) {
+    <p class="inline-error">طلب المادة الإضافية غير موجود.</p>
+  } @else if (detail.value(); as d) {
+    @let e = d.extra;
+    <p class="pills" data-testid="extra-status">
+      <ams-pill [variant]="statusVariant[e.status]">{{ enumLabel('extraStatus', e.status) }}</ams-pill>
+      @if (e.sourceStatus) {
+        <ams-pill variant="info">{{ enumLabel('extraSourceStatus', e.sourceStatus) }}</ams-pill>
+      }
+      @if (e.sourceResolvedAtUtc) {
+        <ams-pill variant="neutral">تمت المعالجة</ams-pill>
+      }
+      <ams-pill variant="neutral">{{ enumLabel('extraKind', e.kind) }}</ams-pill>
+    </p>
+
+    <dl class="deflist">
+      <dt>المطبخ</dt>
+      <dd>{{ e.kitchenNameAr }}</dd>
+      <dt>أمر الإنتاج</dt>
+      <dd>
+        @if (canOpenOrder()) {
+          <button type="button" class="linklike" dir="ltr" (click)="openOrder(e.productionOrderId)">{{ e.productionOrderNumber }}</button>
+        } @else {
+          <span dir="ltr">{{ e.productionOrderNumber }}</span>
+        }
+      </dd>
+      <dt>الوجبة</dt>
+      <dd>{{ e.mealNameAr }}</dd>
+      <dt>المادة</dt>
+      <dd>{{ e.productNameAr }}</dd>
+      <dt>الكمية</dt>
+      <dd data-testid="extra-quantity-value">{{ number(e.quantity) }} {{ e.unitNameAr ?? '' }}</dd>
+      <dt>السبب</dt>
+      <dd>{{ enumLabel('extraReason', e.reasonCategory) }} — {{ e.reasonText }}</dd>
+      <dt>على حساب</dt>
+      <dd>{{ enumLabel('extraCharge', e.charge) }}</dd>
+      @if (hasMoney(e.estimatedValue)) {
+        <dt>القيمة التقديرية</dt>
+        <dd data-testid="extra-value"><span dir="ltr">{{ money(e.estimatedValue) }}</span>
+          @if (hasMoney(d.estimatedUnitValue)) {
+            <span class="muted">(<span dir="ltr">{{ money(d.estimatedUnitValue) }}</span> للوحدة)</span>
+          }
+        </dd>
+      }
+      <dt>طلبها</dt>
+      <dd data-testid="extra-requester">{{ d.requestedByNameAr ?? e.requestedByNameAr ?? '—' }} · {{ formatInstantCairo(e.requestedAtUtc) }}</dd>
+    </dl>
+
+    <h3 class="sechead">من أين تأتي</h3>
+    <dl class="split">
+      <div><dt>من المطبخ</dt><dd dir="ltr">{{ number(e.fromKitchenQty) }}</dd></div>
+      <div><dt>من مخزن المطبخ</dt><dd dir="ltr">{{ number(e.fromStoreQty) }}</dd></div>
+      <div><dt>للشراء</dt><dd dir="ltr">{{ number(e.toPurchaseQty) }}</dd></div>
+      <div><dt>صُرف</dt><dd dir="ltr">{{ number(d.issuedQty) }}</dd></div>
+      <div><dt>استُلم</dt><dd dir="ltr">{{ number(d.receivedQty) }}</dd></div>
+      <div><dt>استُهلك</dt><dd dir="ltr">{{ number(d.consumedQty) }}</dd></div>
+      @if (d.receivedSurplusQty > 0) {
+        <div data-testid="extra-surplus"><dt>مستلم غير محجوز للطلب</dt><dd dir="ltr">{{ number(d.receivedSurplusQty) }}</dd></div>
+      }
+    </dl>
+
+    @if (d.materialRequestNumber || d.purchaseOrderNumber) {
+      <dl class="deflist">
+        @if (d.materialRequestNumber) {
+          <dt>طلب المواد</dt>
+          <dd>
+            @if (d.materialRequestId && canOpenRequest()) {
+              <button type="button" class="linklike" dir="ltr" (click)="openRequest(d.materialRequestId)">{{ d.materialRequestNumber }}</button>
+            } @else {
+              <span dir="ltr">{{ d.materialRequestNumber }}</span>
+            }
+            @if (d.materialRequestStatus) {
+              <span class="muted">· {{ docStatusPill(d.materialRequestStatus).label }}</span>
+            }
+          </dd>
+        }
+        @if (d.purchaseOrderNumber) {
+          <dt>أمر الشراء</dt>
+          <dd data-testid="extra-po">
+            @if (d.purchaseOrderId && canOpenPo()) {
+              <button type="button" class="linklike" dir="ltr" (click)="openPurchaseOrder(d.purchaseOrderId)">{{ d.purchaseOrderNumber }}</button>
+            } @else {
+              <span dir="ltr">{{ d.purchaseOrderNumber }}</span>
+            }
+            @if (d.purchaseOrderStatus) {
+              <span class="muted">· {{ docStatusPill(d.purchaseOrderStatus).label }}</span>
+            }
+          </dd>
+        }
+      </dl>
+    }
+
+    @if (d.decidedAtUtc) {
+      <h3 class="sechead">القرار</h3>
+      <p class="note">{{ d.decidedByNameAr ?? '—' }} · {{ formatInstantCairo(d.decidedAtUtc) }}@if (d.decisionNote) { — {{ d.decisionNote }}}</p>
+    }
+
+    @if (d.history.length) {
+      <h3 class="sechead">السجل</h3>
+      <ol class="timeline" data-testid="extra-history">
+        @for (h of d.history; track $index) {
+          <li>
+            <b>{{ enumLabel('extraStatus', h.toStatus) }}</b>
+            <span class="muted">{{ h.employeeNameAr ?? 'النظام' }} · {{ formatInstantCairo(h.atUtc) }}</span>
+            @if (historyNote(h.note); as n) {
+              <span class="hnote">{{ n }}</span>
+            }
+          </li>
+        }
+      </ol>
+    }
+
+    @if (can(); as c) {
+      @if (c.ownRequest) {
+        <p class="note note--info" data-testid="extra-own-request">طلبتها أنت — يعتمدها شخص آخر</p>
+      }
+      @if (c.approve) {
+        <ams-field label="ملاحظة الاعتماد (اختيارية)" kind="textarea" data-testid="extra-approve-note" [value]="approveNote()" (valueChange)="approveNote.set($any($event) ?? '')" />
+      }
+      @if (c.approve || c.reject || c.cancel || c.reduce) {
+        <div class="doc-actions">
+          @if (c.approve) {
+            <ams-button variant="primary" data-testid="extra-approve" [disabled]="busy()" (click)="approve()">اعتماد</ams-button>
+          }
+          @if (c.reject) {
+            <ams-button variant="danger" data-testid="extra-reject" [disabled]="busy()" (click)="rejectOpen.set(true)">رفض</ams-button>
+          }
+          @if (c.reduce) {
+            <ams-button variant="secondary" data-testid="extra-reduce" [disabled]="busy()" (click)="reduceOpen.set(true)">تخفيض الكمية</ams-button>
+          }
+          @if (c.cancel) {
+            <ams-button variant="ghost" data-testid="extra-cancel" [disabled]="busy()" (click)="cancelOpen.set(true)">إلغاء المادة</ams-button>
+          }
+        </div>
+      }
+    }
+    @if (error(); as msg) {
+      <p class="inline-error" data-testid="extra-action-error">{{ msg }}</p>
+    }
+  }
+</ams-drawer>
+
+<ams-reason-dialog
+  [(open)]="rejectOpen"
+  title="رفض المادة الإضافية"
+  fieldLabel="سبب الرفض"
+  confirmLabel="رفض"
+  (confirmed)="reject($event)"
+/>
+<ams-reason-dialog
+  [(open)]="cancelOpen"
+  title="إلغاء المادة الإضافية"
+  fieldLabel="سبب الإلغاء"
+  confirmLabel="إلغاء المادة"
+  (confirmed)="cancel($event)"
+/>
+<app-kit-extra-reduce-dialog [(open)]="reduceOpen" [extraId]="extraId()" [quantity]="x()?.quantity ?? 0" [bounds]="bounds()" (reduced)="onReduced()" />

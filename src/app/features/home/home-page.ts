@@ -14,6 +14,8 @@ import { LeaveQueueApiService, PendingLeave } from '@data/hr/leave-queue-api.ser
 import { ActivityItem, DiscoveryApiService } from '@data/reference/discovery-api.service';
 import { MealBatchesApiService } from '@data/kitchen/meal-batches-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
+import type { ProductionExtraSummary } from '@data/kitchen/models/production-extra.model';
+import { ProductionExtrasApiService } from '@data/kitchen/production-extras-api.service';
 import type { TransactionSummary } from '@data/finance/models/transaction.model';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsIcon, IconName } from '@ui/icon/icon';
@@ -51,6 +53,9 @@ const COUNT_ROWS: Readonly<
   // R2W5: the loans workspace (G9-B) and the late borrowers of the dashboard's month KPI (N7).
   lnAppr: { title: 'تحتاج اعتمادك — القرض الحسن', tag: 'قرض', tone: 'warning' },
   lnLate: { title: 'مستفيدون متأخرون في القرض الحسن', tag: 'متأخر', tone: 'danger' },
+  // KXW-3 (FR-017, W4): `xtrPend` = the badge's `pendingApproval` (it leaves out the caller's own requests).
+  xtrPend: { title: 'مواد إضافية بانتظار الاعتماد', tag: 'مادة إضافية', tone: 'warning' },
+  xtrAct: { title: 'مواد إضافية تحتاج إجراء', tag: 'مادة إضافية', tone: 'danger' },
 };
 
 const MODULE_OF_GROUP: Readonly<Record<string, ModuleId>> = {
@@ -102,6 +107,7 @@ export class HomePage {
   private readonly leavesApi = inject(LeaveQueueApiService);
   private readonly transactionsApi = inject(TransactionsApiService);
   private readonly mealBatchesApi = inject(MealBatchesApiService);
+  private readonly extrasApi = inject(ProductionExtrasApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly discovery = inject(DiscoveryApiService);
@@ -116,6 +122,8 @@ export class HomePage {
   protected readonly approvals = signal<readonly TransactionSummary[]>([]);
   protected readonly approvalsTotal = signal<number | null>(null);
   protected readonly readyPortions = signal<number | null>(null);
+  /** KXW-3 (W4): the pending extras the caller may approve (`canApprove === true` — never their own). */
+  protected readonly extras = signal<readonly ProductionExtraSummary[]>([]);
   protected readonly busy = signal<string | null>(null);
   protected readonly filter = signal<ModuleId | 'all'>('all');
 
@@ -145,6 +153,14 @@ export class HomePage {
             this.approvalsTotal.set(p.items.reduce((s, t) => s + t.amount, 0));
           })
           .catch(() => this.approvals.set([])),
+      );
+    }
+    if (this.has(KitchenPermissions.Extras.Approve)) {
+      jobs.push(
+        this.extrasApi
+          .listAll({ status: 'PendingApproval' })
+          .then((rows) => this.extras.set(rows.filter((r) => r.canApprove === true)))
+          .catch(() => this.extras.set([])),
       );
     }
     if (this.has(KitchenPermissions.Stock.View)) {
@@ -229,12 +245,35 @@ export class HomePage {
       });
   });
 
+  /** KXW-3 (W4): the five newest approvable extras, an inline «اعتماد» each (the approval scope is org-wide — no kitchen
+   * picker); the whole queue is the `xtrPend` count row. */
+  private extraTasks = computed<HomeTask[]>(() =>
+    [...this.extras()]
+      .sort((a, b) => b.requestedAtUtc.localeCompare(a.requestedAtUtc) || b.number.localeCompare(a.number))
+      .slice(0, 5)
+      .map((x) => ({
+        id: `xtr:${x.id}`,
+        module: 'kit' as const,
+        icon: 'flame' as const,
+        title: `مادة إضافية: ${x.productNameAr} ${number(x.quantity)}${x.unitNameAr ? ` ${x.unitNameAr}` : ''}${x.estimatedValue !== null && x.estimatedValue !== undefined ? ` — ${money(x.estimatedValue)}` : ''}`,
+        meta: [x.number, x.kitchenNameAr, x.mealNameAr, x.requestedByNameAr].filter(Boolean).join(' · '),
+        tag: 'اعتماد مادة إضافية',
+        tagTone: 'warning' as const,
+        link: '/kitchen/production',
+        linkQuery: { tab: 'extras', open: x.id },
+        linkLabel: 'فتح',
+        actions: [{ id: 'approve-extra', label: 'اعتماد', variant: 'primary' as const }],
+      })),
+  );
+
   /** One row per other non-zero nav count the user can see (the bell's list), linking to its tab. */
   private countTasks = computed<HomeTask[]>(() => {
     const listed = new Set<string>();
     // A queue longer than the rows shown keeps its count row too (the link to the whole queue).
     if (this.leaves().length && this.leavesTotal() <= this.leaves().length) listed.add('leave');
     if (this.approvals().length && this.approvals().length <= 5) listed.add('fAppr');
+    const shownExtras = this.extraTasks().length;
+    if (shownExtras && (this.badges.count('xtrPend') ?? 0) <= shownExtras) listed.add('xtrPend');
     const out: HomeTask[] = [];
     for (const g of IA_GROUPS) {
       if (!g.id) continue;
@@ -272,6 +311,7 @@ export class HomePage {
   protected readonly tasks = computed<HomeTask[]>(() => [
     ...this.leaveTasks(),
     ...this.approvalTasks(),
+    ...this.extraTasks(),
     ...this.countTasks(),
   ]);
   protected readonly visibleTasks = computed(() =>
@@ -304,6 +344,11 @@ export class HomePage {
         this.toast.show('تم رفض الطلب.', 'success');
         this.leaves.update((rows) => rows.filter((r) => r.id !== id));
         this.badges.invalidate('leave');
+      } else if (kind === 'xtr' && event.action === 'approve-extra') {
+        const r = await firstValueFrom(this.extrasApi.approve(id, null));
+        this.toast.show(`اعتُمدت المادة الإضافية ${r.number}.`, 'success');
+        this.extras.update((rows) => rows.filter((x) => x.id !== id));
+        // the interceptor refreshes xtrPend/xtrAct on /api/kitchen/extras writes (KXW-0)
       } else if (kind === 'tx' && event.action === 'approve-tx') {
         await firstValueFrom(this.transactionsApi.approve(id));
         this.toast.show('تم الاعتماد.', 'success');

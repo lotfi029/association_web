@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { errorCode } from '@core/errors/api-error';
@@ -109,7 +110,7 @@ export function extraMissingFields(state: {
  */
 @Component({
   selector: 'app-kit-extra-form',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, RouterLink],
   templateUrl: './kit-extra-form.html',
   styleUrl: './kit-extra-form.scss',
 })

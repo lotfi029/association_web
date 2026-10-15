@@ -7041,3 +7041,30 @@ app change. The re-run gave 60/0.
   later change;
 - P7 by-id kitchen-request read: the issue drawer still finds its request in the open list;
 - P5 the history note in Arabic: `EXTRA_HISTORY_NOTES` still maps any old `created` rows, harmlessly.
+
+**`e2e/cloud/w12.mjs` (every role) against `eb767d1`: 706 steps, 0 failures.** The 4 failures known at KXW-5 are
+gone, because they were API follow-up P4 (the English `LoanFundAccountSeeder` note), which #29 fixes with
+`KXF6LoanAccountNoteAr`. Per role:
+```
+ok   Admin             landing /home → /home {"200":24}
+Admin: landing /home, 79 pages, 24 drawers, 403 0, GUIDs 0, failures 0
+ok   HR                landing /home → /home {"200":4}
+HR: landing /home, 6 pages, 1 drawers, 403 0, GUIDs 0, failures 0
+ok   InventoryManager  landing /home → /home {"200":9}
+InventoryManager: landing /home, 28 pages, 10 drawers, 403 0, GUIDs 0, failures 0
+ok   Storekeeper       landing /home → /home {"200":8}
+Storekeeper: landing /home, 23 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+ok   KitchenManager    landing /home → /home {"200":9}
+KitchenManager: landing /home, 23 pages, 4 drawers, 403 0, GUIDs 0, failures 0
+ok   Cook              landing /home → /home {"200":9}
+Cook: landing /home, 23 pages, 4 drawers, 403 0, GUIDs 0, failures 0
+ok   Accountant        landing /home → /home {"200":5}
+Accountant: landing /home, 20 pages, 4 drawers, 403 0, GUIDs 0, failures 0
+ok   KitchenAccountant landing /home → /home {"200":5}
+KitchenAccountant: landing /home, 20 pages, 4 drawers, 403 0, GUIDs 0, failures 0
+ok   FinanceManager    landing /home → /home {"200":10}
+FinanceManager: landing /home, 23 pages, 5 drawers, 403 0, GUIDs 0, failures 0
+ok   LoansOfficer      landing /home → /home {"200":3}
+LoansOfficer: landing /home, 5 pages, 0 drawers, 403 0, GUIDs 0, failures 0
+w12: 706 steps, 0 failures
+```

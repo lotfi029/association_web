@@ -51,6 +51,7 @@ export const ENUM_LABELS = {
     'Inventory.Units': 'الوحدات',
     'Inventory.Warehouses': 'المخازن',
     'Kitchen.Costing': 'تكلفة الوجبة',
+    'Kitchen.Extras': 'المواد الإضافية',
     'Kitchen.Dashboard': 'لوحة المطبخ',
     'Kitchen.Deliveries': 'الاستلام من المخزن',
     'Kitchen.Kitchens': 'المطابخ والطاقم',
@@ -86,6 +87,7 @@ export const ENUM_LABELS = {
     Initial: 'أولي',
     TopUp: 'تكميلي',
     ReRequest: 'إعادة طلب',
+    Extra: 'إضافي',
   },
   /** W6 (SE-W): `SeasonSponsorRole` — prototype v3.5 `SROLE`. */
   seasonSponsorRole: {
@@ -231,6 +233,7 @@ export const ENUM_LABELS = {
     Initial: 'أولي',
     TopUp: 'استكمال',
     ReRequest: 'إعادة طلب',
+    Extra: 'إضافي',
   },
   /** W6 (SE-W W4): R1 `DocumentRef.kind` (a material request's kind is `MaterialRequest:{Purpose}`). */
   productionDocumentKind: {
@@ -328,6 +331,24 @@ export const ENUM_LABELS = {
   assetStatus: { Active: 'قائم', Disposed: 'مستبعد' },
   disposalType: { Sold: 'بيع', Scrapped: 'تكهين', Donated: 'تبرع', Lost: 'فقد' },
   payrollStatus: { Draft: 'مسودة', Posted: 'مرحّل', Reversed: 'معكوس' },
+  // KXW-0 (FR-017): copied verbatim from association_api `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs`
+  // (`ExtraKinds`, `ExtraReasons`, `ExtraCharges`, `ExtraSourceStatuses`; the status words from its `Statuses`).
+  /** `Kitchen.Domain/Enums/ExtraEnums.cs` `ExtraKind`. */
+  extraKind: { OutsideRecipe: 'خارج الوصفة', RecipeIncrease: 'زيادة على الوصفة' },
+  /** `ExtraReason`. */
+  extraReason: {
+    SponsorTaste: 'ذوق الراعي',
+    MoreBeneficiaries: 'زيادة المستفيدين',
+    RecipeShortfall: 'نقص في الوصفة',
+    Packaging: 'تغليف',
+    Other: 'أخرى',
+  },
+  /** `ExtraCharge`. */
+  extraCharge: { Production: 'على تكلفة الوجبة', KitchenOverhead: 'مصروفات المطبخ العامة' },
+  /** `ExtraStatus`. */
+  extraStatus: { PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمدة', Rejected: 'مرفوض', Cancelled: 'ملغي' },
+  /** `ExtraSourceStatus` (C5/C7). */
+  extraSourceStatus: { PurchaseCancelled: 'أُلغي الشراء', ClosedShort: 'أُغلق الشراء ناقصًا', ReceivedAfterClose: 'مستلم بعد الإغلاق' },
   // ─── R2W0 web-only labels (C7: no API label table yet — recorded in PROGRESS «follow-ups for the API») ─────────
   /** `LoanInstallmentItem.state` (derived, `LoanReads.cs:146-148`); wording from prototype `lnstmt`. */
   loanInstallmentState: { Paid: 'مدفوع', Partial: 'جزئي', Late: 'متأخر', Due: 'مستحق هذا الشهر', Upcoming: 'قادم' },

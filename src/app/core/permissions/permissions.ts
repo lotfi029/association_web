@@ -1,8 +1,8 @@
 /**
- * The 200 permission strings the API checks (184 + Finance rev. 2's 16 in R2W0) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
+ * The 204 permission strings the API checks (184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
  * Beneficiaries/Kitchen, added in M0; W0 of the web chain added the 8 Inventory/Kitchen ones the API grew since
  * (`Inventory.PurchaseOrders.*`, `Kitchen.Store.*`, `Kitchen.Seasons.*`, `Kitchen.Costing.*`) and the 23
- * `FinancePermissions` — `GET /api/permissions/catalog` = 200 on the API target since Finance rev. 2), mirrored symbol-for-symbol from the backend's own
+ * `FinancePermissions` — `GET /api/permissions/catalog` = 204 on the API target since FR-017 KX), mirrored symbol-for-symbol from the backend's own
  * `*Permissions` classes — read verbatim, never retyped from memory:
  * - `HrPermissions`/`IdentityPermissions`/`SettingsPermissions`: `Hr.Contracts` (G3 entry).
  * - `InventoryPermissions`: `Inventory.Contracts/InventoryPermissions.cs` (55 constants).
@@ -11,7 +11,7 @@
  *   the constant, never the shipped string itself).
  * - `BeneficiariesPermissions`: `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs`
  *   (9 constants, same `Inventory.`-prefixed carry-over).
- * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (43 constants).
+ * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (53 constants since KX).
  * `Settings.View`/`Settings.Update` are reused as-is by Inventory's and Beneficiaries' own
  * `BorrowedSettingsPermissions` (contribution kinds, social statuses, case types) — the API's own
  * "on loan" pattern for a small lookup with no dedicated permission group. They are not
@@ -345,6 +345,14 @@ export const KitchenPermissions = {
     View: 'Kitchen.Costing.View',
     Manage: 'Kitchen.Costing.Manage',
   },
+  /** KXW-0 (FR-017, API KX-A1): extra materials on a production order. `Approve` is dangerous and org-wide (the
+   * FinanceManager, no staff row); the KitchenManager holds View/Create/Cancel, the Cook View. Reduce is `Cancel`. */
+  Extras: {
+    View: 'Kitchen.Extras.View',
+    Create: 'Kitchen.Extras.Create',
+    Approve: 'Kitchen.Extras.Approve',
+    Cancel: 'Kitchen.Extras.Cancel',
+  },
 } as const;
 
 /**
@@ -430,8 +438,8 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. 200 total: 38
- * HR/Identity/Settings + 57 Inventory + 8 Suppliers + 9 Beneficiaries + 49 Kitchen + 39 Finance (R2W0: +16). */
+/** Flattened union of every permission string, for the decoded-token type. 204 total: 38
+ * HR/Identity/Settings + 57 Inventory + 8 Suppliers + 9 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4). */
 export type Permission =
   | (typeof HrPermissions.Employees)[keyof typeof HrPermissions.Employees]
   | (typeof HrPermissions.Departments)[keyof typeof HrPermissions.Departments]

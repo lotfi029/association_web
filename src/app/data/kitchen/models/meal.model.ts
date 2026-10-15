@@ -24,6 +24,15 @@ export interface RecipeIngredientItem {
 
 export interface MealDetail extends MealSummary {
   readonly ingredients: readonly RecipeIngredientItem[];
+  /** KXW-0 (X-D11): materials asked for as an approved extra on this meal 3+ times in 30 days («تُطلب كثيرًا»). */
+  readonly frequentExtras?: readonly FrequentExtraItem[] | null;
+}
+
+/** `Kitchen.Contracts/Reports/ExtrasReportContracts.cs` `FrequentExtraItem`. */
+export interface FrequentExtraItem {
+  readonly productId: string;
+  readonly productNameAr: string;
+  readonly count: number;
 }
 
 export interface CreateMealCommand {

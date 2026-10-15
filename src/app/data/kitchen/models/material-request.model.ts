@@ -13,6 +13,18 @@ export interface MaterialRequestSummary {
   readonly kitchenId: string;
   readonly neededBy: string;
   readonly status: MaterialRequestStatus;
+  /** KXW-0 (KXF-4 N2): set only on an extra's request — `purpose` is then `Extra`. */
+  readonly purpose?: string;
+  readonly extra?: MaterialRequestExtraInfo;
+}
+
+/** `Kitchen.Contracts/Requests/MaterialRequestContracts.cs` `MaterialRequestExtraInfo`; `reasonCategory` is the
+ * `extraReason` enum name. */
+export interface MaterialRequestExtraInfo {
+  readonly number: string;
+  readonly mealNameAr: string;
+  readonly reasonCategory: string;
+  readonly reasonText: string;
 }
 
 export interface MaterialRequestLineItem {

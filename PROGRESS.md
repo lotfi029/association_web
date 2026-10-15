@@ -6377,3 +6377,95 @@ This entry covers:
 - `ng build --configuration production`: exit 0, with only the pre-existing NG8113 warning.
 - `scripts/hex-gate.sh`: 0.
 - `scripts/secret-grep.sh`: 0.
+
+## KXW-0 — FR-017 extras groundwork (cloud, kitchen-extras-web)
+
+**Inputs:**
+- `docs/KITCHEN-EXTRAS-WEB-PLAN.md` (uploaded);
+- the exec-plan review `KITCHEN-EXTRAS-WEB-EXEC-PLAN-REVIEW.md` (W1–W13);
+- the approved execution plan.
+
+**API:** association_api `kitchen-extras` @ **`f646be4`** = fe3afe1 + KXF-4 + KXF-5. KXF-5 was run first, for review
+W1/W2/W9. PR #28 is open and CI is green. Web: `kitchen-extras-web` from master `facfae6`.
+
+### What landed
+- `core/permissions/permissions.ts`: `KitchenPermissions.Extras.{View,Create,Approve,Cancel}`. The catalog goes 200 → **204**
+  (Kitchen 53); `ia.spec` asserts 204.
+- `util/enum-labels.ts`: new label sets `extraKind`, `extraReason`, `extraCharge`, `extraStatus` and `extraSourceStatus`, plus
+  `materialRequestPurpose.Extra` / `requestPurpose.Extra` «إضافي» and `permissionEntity['Kitchen.Extras']`.
+  - The words are copied verbatim from `KitchenCsvLabels.cs`.
+  - The `extraStatus` words come from that file's `Statuses` (PendingApproval «بانتظار الاعتماد», Approved «معتمدة»,
+    Rejected «مرفوض», Cancelled «ملغي»).
+- `data/kitchen/models/production-extra.model.ts`: every §1 shape, plus the KXF-5 fields (`requestedByNameAr`,
+  `sourceResolvedAtUtc`, `status=needsAction`), `costSplit()` (W-D5) and `CANCELLABLE_EXTRA_STATUSES`.
+- `data/kitchen/production-extras-api.service.ts`, covering every route:
+  - `page()` returns rows and `X-Total-Count`;
+  - `listAll()` goes through `pageThrough` with `firstPage: 0`;
+  - `badge()` shares one request while it is in flight;
+  - the report and its CSV go through `core/http/download.ts`.
+- Optional fields added (absent means 0/none):
+  - order lines: `isExtra`, `extraId`, `chargeToOverhead`;
+  - the R1 cost and the meal cost: `recipeMaterialsCost`, `extrasChargedCost`, `extrasOverheadCost`;
+  - R1: `extras[]` (`ProductionReportExtra`);
+  - the meal detail: `frequentExtras`;
+  - the dashboard: `extrasPendingApproval`, `extrasPurchaseCancelled`, `extrasNeedingAction`;
+  - Kitchen material requests: `purpose` and `extra`;
+  - Inventory open kitchen requests: the same, re-declared as `KitchenRequestExtraInfo`, because the boundaries rule
+    forbids `data/inventory` → `data/kitchen`.
+- `features/kitchen/extras/kitchen-extra-errors.ts`: the resx wording, `reduceRange()`, `reduceRangeText()` («بين 2 و 4»),
+  `extraNumbers()` and `kitchenExtraErrorMessage()`.
+- `kitchen-badge-sources.ts`: `xtrPend` = `pendingApproval` and `xtrAct` = `needsAction`, both from the one `/badge`
+  read.
+- `badge-invalidation.interceptor.ts`: `/api/kitchen/extras*` invalidates both keys at once. Production orders,
+  purchase orders (cancel included) and inventory receipts invalidate both, and the purchase-order and receipt rows
+  refresh the pair again late, together (W5).
+- `data/kitchen/kx-baseline.ts`: the API commit and the route list.
+
+### Proofs (live, API `f646be4` on :5280; dev rebuilt and seeded, kx 53/53 on it)
+```
+POST /api/kitchen/extras/preview             → 404 Production.NotFound
+POST /api/kitchen/extras                     → 400 Validation.General
+GET /api/kitchen/extras                      → 200 array(52)
+GET /api/kitchen/extras/{id}                 → 200 {extra,estimatedUnitValue,decidedByEmployeeId,decidedByNameAr,decidedAtUtc,decisionNote}
+GET /api/kitchen/extras/badge                → 200 {pendingApproval,needsAction}
+PUT /api/kitchen/extras/{id}/approve         → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/reject          → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/cancel          → 404 Extra.NotFound
+PUT /api/kitchen/extras/{id}/reduce          → 404 Extra.NotFound
+GET /api/kitchen/lookups/production-meals    → 200 array(1)
+GET /api/kitchen-reports/extras              → 200 {items,totalCount,totalExtras,totalQuantity,totalValue}
+GET /api/permissions/catalog → 200, 204 permissions; Kitchen.Extras.*: Kitchen.Extras.Approve, Kitchen.Extras.Cancel, Kitchen.Extras.Create, Kitchen.Extras.View
+paging: whole list (status=all) 52 rows, X-Total-Count 52
+paging: page=0&pageSize=2 → KXR_000052,KXR_000051 (X-Total-Count 52); page=1 → KXR_000050,KXR_000049
+paging: page 0 = rows 1-2 of the whole list: true; page 1 = rows 3-4: true
+paging: pageSize=501 → 400 {"PageSize":["حجم الصفحة يجب أن يكون بين 1 و500."]}
+default status (no status): 36 rows, statuses Approved,PendingApproval
+reduce KXR_000001 to its current 2.000 → 409 Extra.ReduceInvalid
+  body keys: type,title,status,detail,errors,traceId; detail «يجب أن تكون الكمية الجديدة بين 0 و1.999.»; errors {"Extra.ReduceInvalid":["يجب أن تكون الكمية الجديدة بين 0 و1.999."]}
+needsAction: badge 0, list X-Total-Count 0
+```
+The 404/400 rows hit ids that don't exist (all-zero GUIDs) or an empty body. A ProblemDetails `title` proves the route
+exists and that its handler ran; a missing route would give a bare 404 with no title.
+
+Specs (new):
+- `enum-labels.spec` («copies the FR-017 extras words»);
+- `kitchen-extra-errors.spec`: ReduceInvalid → «بين 2 و 4», fractional bounds, KXR numbers once each, detail → resx →
+  generic;
+- `production-extra.model.spec`: a missing cost field is 0; all three missing hides the split.
+
+### Deviations
+- **There is no `Args` field on the wire.** `ToProblem` formats `Error.Args` into `detail` (and the `errors` text). So
+  `reduceRange()` and `extraNumbers()` read the reduce range and the KXR numbers back from `detail`. That is exact: the
+  args are invariant `0.###` numbers and `KXR_` numbers, never localized.
+- **The report route is `/api/kitchen-reports/extras`**, not the plan's `/api/kitchen/reports/extras`.
+- **Node:** the container's Node 22.22.0 is below the Angular CLI's minimum (22.22.3), so Node 24.22.0 was installed under
+  `~/.local/node24` for this session (the web Dockerfile also builds with Node 24).
+- **The container restart wiped the database volume** between KXF-5 and this session. `cloud-setup.sh` rebuilt dev from
+  scratch at `f646be4`, then seed-users and kproof-data ran, then kx (53/53) created the 52 extras paged above.
+
+### Gates
+- `ng lint`: «All files pass linting.» The first run caught the inventory → kitchen import, fixed as above.
+- `ng test`: 32 files, 262 tests, all green.
+- `ng build --configuration production`: exit 0, with only the pre-existing NG8113 warning.
+- `scripts/hex-gate.sh`: 0.
+- `scripts/secret-grep.sh`: 0.

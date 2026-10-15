@@ -21,6 +21,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { ServerPaging, totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { extraPurposeText } from '@util/extra-purpose';
 import { RequestDrawer } from '../drawer/request-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -59,6 +60,7 @@ export class RequestsListPage {
   protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
   protected readonly docStatusPill = docStatusPill;
+  protected readonly extraText = extraPurposeText;
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
   protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());

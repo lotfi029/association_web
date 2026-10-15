@@ -17,6 +17,9 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 import { AmsField } from '@ui/field/field';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsPill } from '@ui/pill/pill';
+import { extraPurposeText } from '@util/extra-purpose';
+import { errorCode, isApiProblemDetails } from '@core/errors/api-error';
 
 interface LineFormModel {
   productId: string | null;
@@ -28,9 +31,16 @@ interface LineFormModel {
  * (PartiallyIssued only, accepts partial fulfilment as final), `Reject` (Submitted only — K0
  * disagreement 7, an Inventory-staff action shown here whenever the signed-in user holds the
  * permission, regardless of kitchen). */
+/** W8: the extras-related codes a request action can answer (texts from the API resx). */
+export const REQUEST_ERRORS: Readonly<Record<string, string>> = {
+  'Extra.NotApproved': 'هذا الإجراء يحتاج مادة إضافية معتمدة.',
+  'Production.NotRejected': 'لا توجد أوامر رُفضت موادها أو تنتظر المواد دون طلب.',
+  'Plan.ShortageRequestExists': 'يوجد بالفعل طلب نقص مفتوح لهذه الخطة؛ يجب إلغاؤه قبل توليد طلب آخر.',
+};
+
 @Component({
   selector: 'app-request-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsReasonDialog, AmsStatusFlow],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsReasonDialog, AmsStatusFlow],
   templateUrl: './request-drawer.html',
   styleUrl: './request-drawer.scss',
 })
@@ -38,6 +48,17 @@ export class RequestDrawer {
   private readonly api = inject(MaterialRequestsApiService);
   private readonly lookups = inject(KitchenLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
+  /** KXW-4 (W8): «إضافي · KXR_… · meal · reason» on an extra's request. */
+  protected readonly extraText = extraPurposeText;
+
+  /** W8: the server's own Arabic detail first; the resx text for the extras-related codes when it has none. */
+  private errorText(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) return 'حدث خطأ.';
+    const body: unknown = error.error;
+    if (isApiProblemDetails(body) && body.detail) return body.detail;
+    const code = errorCode(error);
+    return (code && REQUEST_ERRORS[code]) || this.errorDisplay.messageFor(error);
+  }
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
@@ -183,7 +204,7 @@ export class RequestDrawer {
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
-      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.actionError.set(this.errorText(error));
     } finally {
       this.submitting.set(false);
     }
@@ -200,7 +221,7 @@ export class RequestDrawer {
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
-      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.actionError.set(this.errorText(error));
     } finally {
       this.cancelling.set(false);
     }
@@ -217,7 +238,7 @@ export class RequestDrawer {
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
-      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.actionError.set(this.errorText(error));
     } finally {
       this.closing.set(false);
     }
@@ -236,7 +257,7 @@ export class RequestDrawer {
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
-      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.actionError.set(this.errorText(error));
     } finally {
       this.rejecting.set(false);
     }

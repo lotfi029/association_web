@@ -3,6 +3,9 @@
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
     <ams-status-flow [steps]="['Draft', 'Submitted', 'Issued']" [current]="d.status" />
+    @if (extraText(d.purpose, d.extra); as x) {
+      <p class="extra-pill"><ams-pill variant="info" data-testid="request-extra-pill">{{ x }}</ams-pill></p>
+    }
 
     <dl class="deflist">
       <dt>المطبخ</dt>

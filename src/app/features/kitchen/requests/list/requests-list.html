@@ -51,6 +51,12 @@
       [pageSize]="paging.pageSize()"
       [totalCount]="total()"
       (pageChanged)="paging.changed($event)" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="number" let-row>
+        <span dir="ltr">{{ row.number }}</span>
+        @if (extraText(row.purpose, row.extra); as x) {
+          <ams-pill variant="info" data-testid="request-extra-pill">{{ x }}</ams-pill>
+        }
+      </ng-template>
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
       </ng-template>

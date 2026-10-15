@@ -6737,3 +6737,70 @@ kxw3: 25 steps, 0 failures
   and its 409 says so in its own words (K2). The two texts differ in spacing («و 4.999» vs «و3»): the client's comes
   from `reduceRangeText`, the server's from its resx template.
 - **API follow-ups (K2, carried):** "a generic args extension on ProblemDetails"; and the extras «created» note above.
+
+## KXW-4 — Inventory pills, the extras settings, the extras report, R1 (cloud, kitchen-extras-web)
+
+API `kitchen-extras` @ `f646be4`; PR #28 is still unmerged.
+
+**Environment (K5).**
+- The container rebooted again before this session (`uptime` 2 min at 15:11).
+- `cloud-setup.sh` brought Postgres and the API back. The data survived (14 kproof users), so there was no reseed.
+- `ng serve` was started fresh.
+
+**What changed**
+- **`util/extra-purpose.ts` (+ spec), one pill text for every screen (W8):** `extraPurposeText(purpose, extra)` → «إضافي ·
+  KXR_… · meal · reason», null for any other request.
+  - Inventory «طلبات المطابخ»: the pill on the request row.
+  - Inventory issue drawer: the source request by its number, plus the pill.
+  - Kitchen requests: the pill on the list's number cell and in the drawer.
+- **Kitchen request drawer (W8):** action errors show the server's `detail`. For a reply without one, a local
+  `REQUEST_ERRORS` map has the resx texts of `Extra.NotApproved`, `Production.NotRejected` and
+  `Plan.ShortageRequestExists`.
+- **Settings (W11):** `Kitchen.ExtraApprovalLimit` «حد اعتماد المادة الإضافية (ج.م.)» and `Kitchen.ExtraApprovalPercent`
+  «نسبة اعتماد المادة الإضافية (٪)», group «المطبخ», each with its one-line description.
+  - `settingValueError` (spec) mirrors `UpdateInventorySetting.cs`: an invariant decimal; limit ≥ 0, percent 0–100. A
+    bad value never reaches the API.
+- **Reports hub (W13):** `report-registry.ts` gains «المواد الإضافية» (`/api/kitchen-reports/extras`).
+  - Filters: kitchen, meal, reason, charge, dates (two new select kinds).
+  - Columns as the report contract. Value only when sent; «اقتراح تحديث الوصفة» when `suggestRecipeUpdate`.
+  - A totals line over the whole filter (`summary`).
+  - «تصدير CSV» downloads the server's CSV through `core/http/download.ts` (`serverCsv`), not a client-built one.
+  - The def interface gains the extras API on `fetch`, plus optional `serverCsv` / `summary`; the other reports are
+    unchanged.
+- **R1 «تقرير الإنتاج»:** a «مواد إضافية» card when `extras` is present (number, material, quantity, reason, charge,
+  store / purchase, value, status), and the recipe / charged / overhead split in the cost block (`costSplit`).
+  - An order without extras shows neither (`WhenWritingNull`).
+  - The season report is unchanged.
+
+**Proof** (`node e2e/cloud/kxw4.mjs`, real `/login`, fresh KPROOF fixture):
+```
+ok   W8 Inventory «طلبات المطابخ»: «إضافي · KXR_… · meal · reason» on the extra's request — «إضافي · KXR_000134 · KPROOF-وجبة أرز بالدجاج KXW4 MV9OQ9X0-3 · نقص في الوصفة»
+ok   W8 the issue drawer names its source request with the same pill — «إضافي · KXR_000134 · …», Latin none
+ok   W8 Kitchen requests: the pill on the list row and in the drawer — list «إضافي · KXR_000134 · …», drawer «إضافي · KXR_000134 · …»
+ok   W11 limit 50 → the next preview needs approval (80 > 50); back to 300 → it does not — before false/WithinLimit; PUT 204; after true/OverLimit; restored 204 → false
+ok   W11 percent 101 → «النسبة من 0 إلى 100.» and no PUT; both rows labelled in Arabic under «المطبخ»
+ok   W13 the report totals (approved extras of the fixture kitchen) = psql — UI «1 مادة إضافية · الكمية 2 · القيمة 80.00 ج.م.»; psql count 1, quantity 2.000
+ok   W13 «تصدير CSV» downloads the server's CSV (its Arabic header) — «الوجبة,الصنف,الوحدة,السبب,التحميل,عدد المعتمد,الكمية,القيمة التقديرية,مستلم بعد الإغلاق,أُغلق الشراء ناقصًا,أُلغي الشراء»
+ok   Arabic-only on the report — none
+ok   R1 «مواد إضافية» = R1 JSON (numbers) — UI KXR_000134; JSON KXR_000134
+kxw4: 15 steps, 0 failures
+```
+No 403, no 5xx and no visible GUID on any UI step.
+
+**Gates:**
+- `ng lint`: all files pass.
+- `ng test`: 41 files, 290 tests.
+- `ng build --configuration production`: exit 0.
+- `hex-gate`: 0.
+
+**Deviations**
+- **The issue drawer reads its request from the open list.** Inventory has no by-id read for a kitchen request (only
+  `GET /api/inventory/kitchen-requests`, the open ones), so the issue drawer finds its source request there. The pill
+  shows while the request is open, which is when the issuer needs it. API follow-up, optional: a by-id read, or
+  `purpose` / `extra` on the issue detail.
+- **The report's `sponsorId` filter is not offered:** the reports page has no supplier picker. The API still accepts it.
+- **The proof's issue is created with the KitchenManager's token.** This dev database's kitchen stores are operated
+  from the Kitchen side (`Inventory.KitchenStoreManagedFrom`), so the Storekeeper's create answers 403
+  `Warehouse.ManagedFromOtherModule`, the server's rule. The Storekeeper then reads the issue.
+- **The limit was restored to its original value (300) in the same proof**, and the percent was never sent (BR-007:
+  nothing deleted, dev settings left as found).

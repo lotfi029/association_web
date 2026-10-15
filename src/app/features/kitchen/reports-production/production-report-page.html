@@ -275,6 +275,17 @@
           <dt>أصناف بلا سعر</dt>
           <dd>{{ number(r.cost.noPriceCount) }}</dd>
         </dl>
+        <!-- KXW-4 (FR-017.10, W-D5): the split, present only on an order with extras -->
+        @if (costSplit(r.cost); as sp) {
+          <dl class="deflist" data-testid="r1-cost-split">
+            <dt>خامات الوصفة</dt>
+            <dd>{{ money(sp.recipe) }}</dd>
+            <dt>مواد إضافية على تكلفة الوجبة</dt>
+            <dd>{{ money(sp.charged) }}</dd>
+            <dt>مواد إضافية على مصروفات المطبخ العامة</dt>
+            <dd>{{ money(sp.overhead) }}</dd>
+          </dl>
+        }
 
         @if (r.mealCost; as mc) {
           <h3 class="sechead">تكلفة الوجبة</h3>
@@ -334,6 +345,47 @@
           }
         }
       </ams-card>
+
+      <!-- KXW-4 (FR-017): the order's extras — absent (WhenWritingNull) on an order without any -->
+      @if (r.extras?.length) {
+        <ams-card heading="مواد إضافية" data-testid="r1-extras">
+          <div class="table-wrap" tabindex="0" role="region" aria-label="مواد إضافية">
+            <table class="lines">
+              <thead>
+                <tr>
+                  <th>الرقم</th>
+                  <th>المادة</th>
+                  <th class="num">الكمية</th>
+                  <th>السبب</th>
+                  <th>على حساب</th>
+                  <th class="num">من المخزن / للشراء</th>
+                  <th class="num">القيمة</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (x of r.extras; track x.id) {
+                  <tr data-testid="r1-extra-row" [attr.data-number]="x.number">
+                    <td dir="ltr">{{ x.number }}</td>
+                    <td>{{ x.productNameAr }}</td>
+                    <td class="num">{{ number(x.quantity) }} {{ x.unitNameAr ?? '' }}</td>
+                    <td [title]="x.reasonText">{{ enumLabel('extraReason', x.reason) }}</td>
+                    <td>{{ enumLabel('extraCharge', x.charge) }}</td>
+                    <td class="num">{{ number(x.fromStoreQty) }} / {{ number(x.toPurchaseQty) }}</td>
+                    <td class="num">@if (hasMoney(x.estimatedValue)) {<span>{{ money(x.estimatedValue) }}</span>} @else {<span>—</span>}</td>
+                    <td>
+                      {{ enumLabel('extraStatus', x.status) }}
+                      @if (x.sourceStatus) {
+                        · {{ enumLabel('extraSourceStatus', x.sourceStatus) }}
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </ams-card>
+      }
 
       <!-- 5. money -->
       <ams-card heading="المال وأوامر الشراء">

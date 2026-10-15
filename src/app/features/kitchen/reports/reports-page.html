@@ -45,6 +45,9 @@
     } @else if (items().length === 0) {
       <ams-empty message="لا توجد بيانات مطابقة." />
     } @else {
+      @if (summary(); as sm) {
+        <p class="summary" data-testid="report-summary">{{ sm }}</p>
+      }
       <ams-table [interactiveRows]="false" [columns]="columns()" [rows]="items()" [rowId]="rowId" [cellText]="cellText" />
       @if (totalCount() > pageSize) {
         <div class="pagination">

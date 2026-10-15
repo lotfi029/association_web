@@ -6804,3 +6804,71 @@ No 403, no 5xx and no visible GUID on any UI step.
   `Warehouse.ManagedFromOtherModule`, the server's rule. The Storekeeper then reads the issue.
 - **The limit was restored to its original value (300) in the same proof**, and the percent was never sent (BR-007:
   nothing deleted, dev settings left as found).
+
+## KXW-5 — close-out: every role, w12, responsive / a11y, docs (cloud, kitchen-extras-web)
+
+API `kitchen-extras` @ `f646be4`; PR #28 still unmerged, so the web PR opens as a **draft** (W12).
+
+**What changed**
+- **`e2e/cloud/kxw.mjs`** (new): scenario H as KitchenManager, Cook, FinanceManager, Storekeeper and Admin through the
+  real `/login`, on a fresh fixture: the spices 2 (Approved at once) and the ghee 2 (pending).
+  - Per role: the extras tab (or its refusal), the order drawer's «+ طلب مادة إضافية», the extra drawer's buttons on the
+    pending and the approved extra, and Home's extras rows.
+  - Each set of visible buttons is checked against the role's seeded claims × the extra's state (W7).
+  - Then, as the KitchenManager: the overlay stack, axe on the form / tab / drawer / reduce dialog, and the 390 / 768 /
+    1440 sweep.
+- **`e2e/cloud/w12.mjs`:**
+  - every role without `Kitchen.Extras.View` (HR, InventoryManager, Storekeeper, Accountant, KitchenAccountant,
+    LoansOfficer) gets `/kitchen/production?tab=extras` as a forbidden URL;
+  - the new tab and its first-row drawer are swept automatically (`hubTabs` + the first-row drawer);
+  - `ALLOW` gains the stored product tags `KXF-a` … `KXF-g`, written by the API's own kx proof runs («KPROOF-مكوّن زعفران
+    KXF-a …»): stored data, not interface text. Found by the first run.
+- **README:** «Modules and navigation» names the extras tab (scope null), the detail page, the one form / drawer /
+  section, and the proofs.
+- **CLAUDE.md:** one «FR-017 extra materials» section (the rules that stay: one tab / form / drawer, W7 gates,
+  `canCreateFor`, `needsAction`, money only when sent, the reduce rule K2, the pill text, the API follow-ups, the draft-PR
+  rule). R2's catalog count is corrected to 204.
+
+**The W7 role table** (`kxw.mjs`, buttons visible in the extra drawer; «—» = the screen is not open to the role):
+
+| Role | «المواد الإضافية» | «+ طلب مادة إضافية» (open order) | pending extra (by the KitchenManager) | approved extra | Home extras rows |
+|---|---|---|---|---|---|
+| KitchenManager | shown | shown | إلغاء المادة | إلغاء المادة, تخفيض الكمية | 0 |
+| Cook | shown | hidden | none | none | 0 |
+| FinanceManager | shown (the only «الإنتاج» tab, no kitchen picker) | — (no `Production.View`) | اعتماد, رفض | none | 5 (approvable only) |
+| Storekeeper | refused → /not-authorized | — | — | — | 0 |
+| Admin | shown | shown | اعتماد, رفض, إلغاء المادة | إلغاء المادة, تخفيض الكمية | 5 |
+
+Hidden buttons, per role, are exactly the ones the API would refuse:
+- KitchenManager: approve and reject (no `Approve`).
+- Cook: everything (View only).
+- FinanceManager: cancel, reduce and create (no `Cancel`, `Create` or `Production.View`).
+- Storekeeper: all (no `Extras.View`).
+- Admin on its own request: approve and reject (SoD, proved in KXW-3).
+
+**Proof** (`node e2e/cloud/kxw.mjs`):
+```
+ok   W7 KitchenManager on a PendingApproval extra: buttons = permission × state — shown extra-cancel; expected extra-cancel
+ok   W7 KitchenManager on a Approved extra: buttons = permission × state — shown extra-cancel, extra-reduce; expected extra-cancel, extra-reduce
+ok   Cook: «+ طلب مادة إضافية» hidden on the open order — button false
+ok   W7 FinanceManager on a PendingApproval extra: buttons = permission × state — shown extra-approve, extra-reject; expected extra-approve, extra-reject
+ok   Storekeeper: «المواد الإضافية» refused — /not-authorized
+ok   W7 Admin on a PendingApproval extra: buttons = permission × state — shown extra-approve, extra-cancel, extra-reject; expected extra-approve, extra-cancel, extra-reject
+ok   W4 FinanceManager: Home extras rows ≥ 1 (the ghee) — rows 5
+ok   Arabic-only on <every role>'s extras surfaces — none
+ok   axe extra reduce dialog / extra request form / extras tab / extra drawer (KitchenManager) — 0 serious (each)
+ok   Overlay stack: Escape closes the reduce dialog, then the extra drawer, then the order drawer — one at a time, focus returned each time — {"dialog":1,"drawers":2} → {"dialog":0,"drawers":2} (focus extra-reduce) → {"dialog":0,"drawers":1} (focus extra-open) → {"dialog":0,"drawers":0}
+ok   sweep kxw-extras-tab @390 / @768 / @1440 — scrollWidth 390/390, 768/768, 1440/1440, table true
+ok   sweep kxw-extra-drawer @390 / @768 / @1440 — scrollWidth 390/390, 768/768, 1440/1440, drawer true
+kxw: 60 steps, 0 failures
+```
+- No 403, no 5xx, no visible GUID.
+- One 429 on the Storekeeper's first step: the API's login rate limit (10 a minute), after the earlier logins. It is not
+  a 403 or a 5xx, and the step passed.
+- Screenshots: `e2e/cloud/out/kxw-extras-tab-{390,768,1440}.png`, `kxw-extra-drawer-{390,768,1440}.png`.
+
+**w12:** the first run was stopped once it showed the stored `KXF-` names. The re-run, with them allowed, is recorded in
+the next entry.
+
+**Gates** (unchanged code since KXW-4; docs and proofs only): `ng lint` all files pass; `ng test` 41 files, 290 tests;
+`ng build --configuration production` exit 0; `hex-gate` 0.

@@ -71,7 +71,7 @@ a tab shows only with its old route's own guard (`anyOf` / `allOf`), so the perm
 | **الموارد البشرية** `hr` | الموظفون `/employees` (3) · الإجازات والأذونات `/leaves` (1) · الأقسام `/departments` (1) · الأدوار والصلاحيات `/roles` (1) |
 | **المخزون** `inv` | نظرة عامة `/inventory` (1) · المستندات `/inventory/documents` (8: «الكل» + one per kind) · طلبات المطابخ `/inventory/kitchen-requests` (3) · الأرصدة والحركات `/inventory/stock` (3) · الأصناف `/inventory/products` (2) |
 | **المستفيدون والموردون** `bensup` | المستفيدون `/beneficiaries` (2) · الموردون والمتبرعون `/suppliers` (2) |
-| **المطبخ** `kit` | اليوم `/kitchen` (2) · الإنتاج `/kitchen/production` (2) · الوجبات الجاهزة والصرف `/kitchen/meals` (3) · المواد `/kitchen/materials` (5) · مخزن المطبخ والشراء `/kitchen/store` (2) · الوجبات والوصفات `/kitchen/recipes` (1) · المطابخ والطاقم والمواسم `/kitchen/setup` (2) |
+| **المطبخ** `kit` | اليوم `/kitchen` (2) · الإنتاج `/kitchen/production` (3: + «المواد الإضافية», no header kitchen) · الوجبات الجاهزة والصرف `/kitchen/meals` (3) · المواد `/kitchen/materials` (5) · مخزن المطبخ والشراء `/kitchen/store` (2) · الوجبات والوصفات `/kitchen/recipes` (1) · المطابخ والطاقم والمواسم `/kitchen/setup` (2) |
 | **الحسابات** `fin` | نظرة عامة `/finance` (1) · الحركات والاعتمادات `/finance/transactions` (4: + التسويات البسيطة، المستحقات المفتوحة) · القرض الحسن `/finance/loans` (4) · الأصول الثابتة `/finance/assets` (3) · الرواتب `/finance/payroll` (1) · الكفالات `/finance/sponsorships` (1) · الخزائن والبنوك `/finance/accounts` (2) |
 | **التقارير / الإعدادات** | `/reports?m=` (3 modules' registries + R1/R2) · `/settings?s=` (11 sections, + فئات الأصول) |
 
@@ -80,11 +80,19 @@ a tab shows only with its old route's own guard (`anyOf` / `allOf`), so the perm
 (`core/router/drawer-param.ts`), `?new=1` its create form (`core/router/new-param.ts`; the IA `actions` — «مستند جديد»,
 «جديد», «تسجيل حركة» — link there). **Detail pages** render today's drawer inline (`ui/drawer` `amsDrawerPage`), GUID-only
 routes guarded like their list: `/employees/:id`, `/beneficiaries/:id`, `/inventory/documents/:type/:id`,
-`/kitchen/production/:id`, `/kitchen/plans/:id`, `/finance/sponsorships/:id`, `/finance/loans/:id`, `/finance/payroll/:id`
+`/kitchen/production/:id`, `/kitchen/plans/:id`, `/kitchen/extras/:id`, `/finance/sponsorships/:id`, `/finance/loans/:id`, `/finance/payroll/:id`
 (generic `layout/detail/detail-page.ts`); a
 record outside the caller's scope reads «غير موجود أو خارج نطاقك» («… صناديقك» for Finance, R3). **Every old URL** of the
 pre-v2 router (68 leaf routes, ± `?open=`) redirects to its page + tab with its query (`core/router/legacy-routes.ts`
 over `legacy-map.ts`; `legacy-routes.spec.ts` and `e2e/cloud/d1.mjs` prove all of them).
+
+**FR-017 extra materials** (`docs/KITCHEN-EXTRAS-WEB-PLAN.md`, KXW-0…KXW-5): «المواد الإضافية» is a tab of «الإنتاج»
+with scope null — the FinanceManager, who approves org-wide with no KitchenStaff row, sees that tab alone and no kitchen
+picker. One request form (`features/kitchen/extras/form`, opened stacked from the order and plan drawers, or by
+`?new=1&order=|plan=`), one detail drawer (`extras/drawer`, with the reduce dialog), one «مواد إضافية» section on the order
+and plan drawers; Home lists the approvable extras with an inline «اعتماد»; the reports hub has «المواد الإضافية» (the
+server's CSV); Inventory and Kitchen request screens carry the «إضافي · KXR_… · meal · reason» pill. Proofs:
+`e2e/cloud/kxw1.mjs` … `kxw4.mjs`, `kxw.mjs` (every role).
 
 **Finance rev. 2** (`docs/FINANCE-R2-WEB-PLAN.md`, run R2W0–R2W9 + R2W-FU): القرض الحسن (G1-B workspace: لوحة with the
 center → village filter and the worklist, the loans sheet, «تنتظر اعتمادك», setup; the register wizard G3-B, the one

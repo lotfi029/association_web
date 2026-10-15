@@ -234,6 +234,9 @@
 
     @if (isOpen()) {
       <div class="doc-actions">
+        @if (canRequestExtra(d)) {
+          <ams-button variant="secondary" data-testid="order-request-extra" (click)="extraFormOpen.set(true)">+ طلب مادة إضافية</ams-button>
+        }
         @if (permissions.has(KitchenPermissions.Production.Produce) && scopeStore.canOperateKitchen(d.kitchenId)) {
           <span [title]="canProduceNow() ? '' : isUnreleasedPlanDraft() ? 'أطلق الخطة أولًا — يُتاح «إنتاج» عند «جاهز للإنتاج»' : 'بانتظار استلام المواد — يُتاح «إنتاج» عند «جاهز للإنتاج»'">
             <ams-button variant="primary" [disabled]="!canProduceNow() || producing() || d.lines.length === 0" (click)="produce()">إنتاج</ams-button>
@@ -250,3 +253,4 @@
     }
   }
 </ams-drawer>
+<app-kit-extra-form [open]="extraFormOpen()" [orderId]="orderId()" [planId]="plan()?.id ?? null" (closed)="extraFormOpen.set(false)" (created)="onExtraCreated()" />

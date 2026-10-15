@@ -6469,3 +6469,53 @@ Specs (new):
 - `ng build --configuration production`: exit 0, with only the pre-existing NG8113 warning.
 - `scripts/hex-gate.sh`: 0.
 - `scripts/secret-grep.sh`: 0.
+
+## KXW-1 — the extra-material request form (cloud, kitchen-extras-web)
+
+API `kitchen-extras` @ `f646be4` (KXF-5) on :5280; web `ng serve` on :4200. Review revisions applied: W3 (two hosts,
+stacked in place), W6 (recipe grouping), W7 (the create gate).
+
+**What changed**
+- `features/kitchen/extras/form/kit-extra-form.{ts,html,scss,spec.ts}` (new) — the only extras form (W-D2).
+  - Meal: from `GET /api/kitchen/lookups/production-meals` (the order's meal fixed when opened from an order; a select
+    when a plan has several open orders).
+  - Product: one picker; the chosen order's detail lines with `isExtra = false` are shown as «زيادة على الوصفة», the
+    rest «خارج الوصفة» (W6). Search through `ReferenceStore.activeProducts` with `Inventory.Products.View`, otherwise
+    `/api/kitchen/lookups/products` (names, never ids). The preview's `kind` is shown on the card and is final.
+  - Quantity honours the unit's `allowsFractions`; reason select (no default) + mandatory text; the charge defaults to
+    «مصروفات المطبخ العامة» for «تغليف», else «على تكلفة الوجبة».
+  - Preview: 300 ms debounce, stale answers dropped by a sequence number; the card shows kitchen / store / purchase
+    split, value, per-meal impact, warnings and whether approval is needed (only what the API sends — W-D4).
+  - Submit disabled until complete, naming what is missing; toast «تم إرسال طلب المادة الإضافية KXR_… — معتمدة|بانتظار
+    الاعتماد.»; server errors through `kitchenExtraErrorMessage` (KXW-0).
+- `production-drawer` and `plan-drawer`: «+ طلب مادة إضافية» opens the form stacked over the drawer (`ams-drawer`:
+  focus trap, overlay stack, focus back to the button); on success the drawer reloads and the list refreshes. Gate
+  (W7): `Kitchen.Extras.Create` && the order open (plan: Approved) && `canOperateKitchen(order's kitchen)` &&
+  `KitchenWriteGate.canCreate()`.
+- `e2e/cloud/kxw1.mjs` (new) — the live proof below.
+
+**Proof** (`node e2e/cloud/kxw1.mjs`, KitchenManager through the real `/login`, fresh KPROOF fixture `MV9AW99I`):
+```
+ok   KitchenManager    open the form stacked over the order drawer → /kitchen/production?tab=orders&open=01a13ec3-7f59-… {"200":44}
+ok   KXW-1 empty submit lists the missing fields and sends no request — «لإرسال الطلب أكمل: المادة، الكمية، السبب، شرح السبب.», disabled true, POSTs 0
+ok   Arabic-only: no Latin words in the form — none
+ok   KXW-1 spices 2 → Approved at once (toast names the KXR number and «معتمدة») — preview «خارج الوصفة — KPROOF-وجبة أرز بالدجاج KXW1 MV9AW99I-4 من المطبخ 0 من مخزن المطبخ 2 للشراء 0 القيمة التقديرية 80.00 ج.م. الأثر على الوجبة الواحدة 8.00 ج.م. ضمن حدود الاعتماد — تُعتمد مباشرة (الحد 300.00 ج.م. أو 10٪ من تكلفة الخامات)»; KXR_000053 Approved; toast «تم إرسال طلب المادة الإضافية KXR_000053 — معتمدة.»
+ok   KXW-1 ghee 2 → «بانتظار الاعتماد» (preview says «يحتاج اعتماد») — preview «يحتاج اعتماد — القيمة أعلى من حد الاعتماد (الحد 300.00 ج.م. أو 10٪ من تكلفة الخامات)»; KXR_000054 PendingApproval; toast «تم إرسال طلب المادة الإضافية KXR_000054 — بانتظار الاعتماد.»
+ok   KXW-1 crafted stale meal → 409 with «هذه الوجبة ليست ضمن الإنتاج الحالي.» — 409 «هذه الوجبة ليست ضمن الإنتاج الحالي.»
+psql extras on the order: KXR_000053 | 2 | 2.000 / KXR_000054 | 1 | 2.000
+ok   KXW-1 exactly two extras saved on the order (the stale one was refused)
+kxw1: 10 steps, 0 failures
+```
+No 403 and no 5xx in any step; the only non-2xx is the deliberate 409.
+
+**Gates:** `ng lint` all files pass; `ng test` 33 files, 265 tests green; `ng build --configuration production` exit 0
+(pre-existing NG8113 only); `scripts/hex-gate.sh` 0.
+
+**Deviations**
+- The `?new=1&order|plan` deep-link host is in KXW-3, where the extras tab is built (W3: it serves only the tab's header
+  action and deep links). In KXW-1 the form has its drawer hosts only.
+- The plan-drawer host is wired with the same gate (plus «plan Approved»); it is proved live in KXW-2 (stacked from the
+  drawers), the KXW-1 table proves the order host.
+- The proof selects the fixture kitchen in the header first: `KitchenWriteGate` reads the header kitchen's season.
+- The container restarted again before the proof; `scripts/cloud-setup.sh` brought the API and Postgres back, and the
+  data volume survived this time.

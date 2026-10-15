@@ -20,6 +20,8 @@ import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
+import { KitExtraForm } from '../../extras/form/kit-extra-form';
+import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { wholeNumberError } from '@util/quantity';
 
 const TABS: readonly DrawerTab[] = [
@@ -60,7 +62,7 @@ interface OutputOrderRow {
  * client-side so the button can be replaced by a note before the user clicks it). */
 @Component({
   selector: 'app-plan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStepper],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsStepper, KitExtraForm],
   templateUrl: './plan-drawer.html',
   styleUrl: './plan-drawer.scss',
 })
@@ -74,6 +76,9 @@ export class PlanDrawer {
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);
+  protected readonly gate = inject(KitchenWriteGate);
+  /** KXW-1 (FR-017, review W3): «طلب مادة إضافية» for one of the plan's open orders, stacked over this drawer. */
+  protected readonly extraFormOpen = signal(false);
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly number = number;
@@ -434,5 +439,16 @@ export class PlanDrawer {
 
   protected openReport(id: string): void {
     void this.router.navigate(['/kitchen/plans', id, 'report']);
+  }
+
+  /** W7: an approved (released) plan, Extras.Create, an operable kitchen and the write gate. */
+  protected canRequestExtra(d: ProductionPlanDetail): boolean {
+    return d.status === 'Approved' && this.permissions.has(KitchenPermissions.Extras.Create) && this.scopeStore.canOperateKitchen(d.kitchenId) && this.gate.canCreate();
+  }
+
+  protected onExtraCreated(): void {
+    this.extraFormOpen.set(false);
+    this.detail.reload();
+    this.saved.emit();
   }
 }

@@ -22,6 +22,8 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { MealCostPanel } from './meal-cost-panel';
+import { KitExtraForm } from '../../extras/form/kit-extra-form';
+import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { AmsField } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
@@ -38,7 +40,7 @@ import { quantityError, quantityRules } from '@util/quantity';
  * link and «انتقلت إلى الوجبات الجاهزة». A null `totalCost` (no `Kitchen.Costing.View`) hides the cost row. */
 @Component({
   selector: 'app-production-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow, AmsSupplierLookupPicker, MealCostPanel],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow, AmsSupplierLookupPicker, KitExtraForm, MealCostPanel],
   templateUrl: './production-drawer.html',
   styleUrl: './production-drawer.scss',
 })
@@ -51,6 +53,9 @@ export class ProductionDrawer {
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);
+  protected readonly gate = inject(KitchenWriteGate);
+  /** KXW-1 (FR-017, review W3): «طلب مادة إضافية» opens stacked over this drawer; focus returns to the button. */
+  protected readonly extraFormOpen = signal(false);
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly money = money;
@@ -338,5 +343,21 @@ export class ProductionDrawer {
     this.editingLineId.set(null);
     this.activeTab.set('order');
     this.closed.emit();
+  }
+
+  /** W7: Extras.Create, an open order, an operable kitchen, and the write gate (active kitchen with an active season). */
+  protected canRequestExtra(d: ProductionOrderDetail): boolean {
+    return (
+      this.isOpen() &&
+      this.permissions.has(KitchenPermissions.Extras.Create) &&
+      this.scopeStore.canOperateKitchen(d.kitchenId) &&
+      this.gate.canCreate()
+    );
+  }
+
+  protected onExtraCreated(): void {
+    this.extraFormOpen.set(false);
+    this.detail.reload();
+    this.saved.emit();
   }
 }

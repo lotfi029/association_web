@@ -117,7 +117,17 @@
             }
           </div>
           @if (actionError(); as msg) {
-            <p class="inline-error">{{ msg }}</p>
+            <p class="inline-error" data-testid="plan-action-error">{{ msg }}</p>
+            @if (blockingExtras().length > 0) {
+              <p class="extra-links" data-testid="plan-blocking-extras">
+                @for (n of blockingExtras(); track n) {
+                  <button type="button" class="linklike" dir="ltr" (click)="showExtra(n)">{{ n }}</button>
+                }
+              </p>
+            }
+          }
+          @if (canViewExtras() && d.status !== 'Draft') {
+            <app-kit-extras-section [planId]="d.id" [showMeal]="true" [highlight]="blockingExtras()" />
           }
           @if (closeResult(); as r) {
             @if (r.openPurchaseOrderIds.length > 0) {

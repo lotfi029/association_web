@@ -226,3 +226,8 @@ export function costSplit(fields: ExtraCostFields | null | undefined): CostSplit
 
 /** The statuses in which an extra can still be cancelled (W7). */
 export const CANCELLABLE_EXTRA_STATUSES: readonly ExtraStatus[] = ['PendingApproval', 'Approved'];
+
+/** K9 (W-D4): a money field is shown when the API sent it — 0 included; null/missing means "not for you" or "no value". */
+export function hasMoney(value: number | null | undefined): value is number {
+  return value !== null && value !== undefined;
+}

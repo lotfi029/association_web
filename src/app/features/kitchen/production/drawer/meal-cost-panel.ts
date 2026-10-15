@@ -8,6 +8,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { MealCostApiService } from '@data/kitchen/meal-cost-api.service';
 import type { MealCost } from '@data/kitchen/models/meal-cost.model';
+import { costSplit } from '@data/kitchen/models/production-extra.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel } from '@util/enum-labels';
 import { isMoney } from '@util/money';
@@ -52,6 +53,8 @@ export class MealCostPanel {
   protected readonly cost = httpResource<MealCost>(() => `/api/production-orders/${this.orderId()}/meal-cost`);
   /** The value shown until the resource reloads after a save (the PUT returns the recomputed cost). */
   private readonly saved = signal<MealCost | null>(null);
+  /** KXW-2 (FR-017.10, W-D5): recipe / charged extras / general extras; null on an order with no extras (hidden). */
+  protected readonly split = computed(() => costSplit(this.data()));
   protected readonly data = computed(() => this.saved() ?? this.cost.value() ?? null);
 
   protected readonly canEdit = computed(

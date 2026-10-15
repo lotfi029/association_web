@@ -172,7 +172,7 @@
     }
 
     <h3 class="sechead">البنود (مخطط ← فعلي)</h3>
-    <table class="lines">
+    <table class="lines" data-testid="order-lines">
       <thead>
         <tr>
           <th>الصنف</th>
@@ -186,7 +186,15 @@
       <tbody>
         @for (line of d.lines; track line.id) {
           <tr>
-            <td>{{ productName(line.productId) }}</td>
+            <td>
+              {{ productName(line.productId) }}
+              @if (line.isExtra) {
+                <ams-pill variant="info">إضافي</ams-pill>
+              }
+              @if (line.chargeToOverhead) {
+                <ams-pill variant="neutral">مصروف عام</ams-pill>
+              }
+            </td>
             <td class="num">{{ number(line.plannedQty) }}</td>
             <td class="num">
               @if (editingLineId() === line.id) {
@@ -225,6 +233,11 @@
       <p class="inline-error">{{ msg }}</p>
     }
 
+    <!-- KXW-2 (FR-017): the order's extras, every status -->
+    @if (canViewExtras()) {
+      <app-kit-extras-section [productionOrderId]="d.id" [highlight]="blockingExtras()" />
+    }
+
     <!-- W6 (SE-W W4): R1 «تقرير الإنتاج» -->
     @if (permissions.has(KitchenPermissions.Reports.View)) {
       <div class="doc-actions">
@@ -248,7 +261,14 @@
       </div>
     }
     @if (actionError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
+      <p class="inline-error" data-testid="order-action-error">{{ msg }}</p>
+      @if (blockingExtras().length > 0 && canViewExtras()) {
+        <p class="extra-links" data-testid="order-blocking-extras">
+          @for (n of blockingExtras(); track n) {
+            <button type="button" class="linklike" dir="ltr" (click)="showExtra(n)">{{ n }}</button>
+          }
+        </p>
+      }
     }
     }
   }

@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -20,7 +20,10 @@ import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
+import { errorCode } from '@core/errors/api-error';
 import { KitExtraForm } from '../../extras/form/kit-extra-form';
+import { kitchenExtraErrorMessage } from '../../extras/kitchen-extra-errors';
+import { KitExtrasSection } from '../../extras/shared/extras-section/extras-section';
 import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { wholeNumberError } from '@util/quantity';
 
@@ -62,7 +65,7 @@ interface OutputOrderRow {
  * client-side so the button can be replaced by a note before the user clicks it). */
 @Component({
   selector: 'app-plan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStepper, KitExtraForm],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsStepper, KitExtraForm, KitExtrasSection],
   templateUrl: './plan-drawer.html',
   styleUrl: './plan-drawer.scss',
 })
@@ -79,6 +82,11 @@ export class PlanDrawer {
   protected readonly gate = inject(KitchenWriteGate);
   /** KXW-1 (FR-017, review W3): «طلب مادة إضافية» for one of the plan's open orders, stacked over this drawer. */
   protected readonly extraFormOpen = signal(false);
+  /** KXW-2: «مواد إضافية» with the meal column (`Kitchen.Extras.View`). */
+  private readonly extrasSection = viewChild(KitExtrasSection);
+  protected readonly canViewExtras = computed(() => this.permissions.has(KitchenPermissions.Extras.View));
+  /** KXW-2 (K4): `Extra.PendingOnPlan` on close → the pending KXR numbers as links to their rows. */
+  protected readonly blockingExtras = signal<readonly string[]>([]);
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly number = number;
@@ -227,6 +235,7 @@ export class PlanDrawer {
     if (!id) return;
     this.closing.set(true);
     this.actionError.set(null);
+    this.blockingExtras.set([]);
     try {
       const result = await firstValueFrom(this.api.close(id));
       // FIX-1 (A5): the plan's Draft/Submitted requests were cancelled; its open POs are only listed.
@@ -240,7 +249,14 @@ export class PlanDrawer {
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
-      this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      if (errorCode(error) === 'Extra.PendingOnPlan') {
+        this.actionError.set(kitchenExtraErrorMessage(error, this.errorDisplay));
+        const section = this.extrasSection();
+        await section?.reload();
+        this.blockingExtras.set(section?.pendingNumbers() ?? []);
+      } else {
+        this.actionError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      }
     } finally {
       this.closing.set(false);
     }
@@ -431,6 +447,7 @@ export class PlanDrawer {
     this.activeTabId.set('plan');
     this.outputsFor = null;
     this.closeResult.set(null);
+    this.blockingExtras.set([]);
     this.editingDate.set(false);
     this.confirmInactiveGenerate.set(false);
     this.showLineForm.set(false);
@@ -441,14 +458,21 @@ export class PlanDrawer {
     void this.router.navigate(['/kitchen/plans', id, 'report']);
   }
 
-  /** W7: an approved (released) plan, Extras.Create, an operable kitchen and the write gate. */
+  /** W7: an approved (released) plan, Extras.Create, an operable kitchen and the write gate of THE PLAN'S kitchen (K1). */
   protected canRequestExtra(d: ProductionPlanDetail): boolean {
-    return d.status === 'Approved' && this.permissions.has(KitchenPermissions.Extras.Create) && this.scopeStore.canOperateKitchen(d.kitchenId) && this.gate.canCreate();
+    return d.status === 'Approved' && this.permissions.has(KitchenPermissions.Extras.Create) && this.scopeStore.canOperateKitchen(d.kitchenId) && this.gate.canCreateFor(d.kitchenId);
   }
 
+  /** KXW-2 (K3): the drawer stays; its extras section refreshes in place. */
   protected onExtraCreated(): void {
     this.extraFormOpen.set(false);
     this.detail.reload();
+    void this.extrasSection()?.reload();
     this.saved.emit();
+  }
+
+  /** KXW-2: a KXR number from a close error → its row in «مواد إضافية» (KXW-3 opens the extra's drawer). */
+  protected showExtra(number: string): void {
+    document.querySelector(`[data-testid="extra-row"][data-number="${number}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 }

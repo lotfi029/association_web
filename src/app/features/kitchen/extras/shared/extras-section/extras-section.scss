@@ -1,0 +1,53 @@
+.sechead {
+  margin: var(--s5) 0 var(--s3);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: var(--s2) var(--s3);
+    text-align: start;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th.num,
+  td.num {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  tr.hl td {
+    background: var(--warning-bg);
+  }
+}
+
+.code {
+  white-space: nowrap;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.muted {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.inline-error {
+  color: var(--danger);
+  font-size: 13px;
+}

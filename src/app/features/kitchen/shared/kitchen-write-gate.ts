@@ -22,4 +22,16 @@ export class KitchenWriteGate {
   readonly noActiveSeason = computed(() => this.seasons.selected() === null);
 
   readonly canCreate = computed(() => !this.kitchenInactive() && !this.noActiveSeason());
+
+  /**
+   * KXW-2 (review K1): the same rule for ONE kitchen — the document's own, not the header's. A drawer opened from «كل
+   * المطابخ» or from another kitchen's list asks about its order's / plan's kitchen. Unknown (the kitchen is not in the
+   * caller's scope list, or seasons are not loaded / not readable) leaves the button on — the server still decides.
+   * Reactive when called inside a template or a `computed` (it reads the scope and the season signals).
+   */
+  canCreateFor(kitchenId: string | null | undefined): boolean {
+    if (!kitchenId) return true;
+    if (this.scopeStore.kitchenScope().kitchens.find((k) => k.id === kitchenId)?.isActive === false) return false;
+    return this.seasons.of(kitchenId) !== null;
+  }
 }

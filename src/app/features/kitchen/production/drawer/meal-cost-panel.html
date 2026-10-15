@@ -30,6 +30,15 @@
       </div>
     </div>
 
+    @if (split(); as sp) {
+      <dl class="split" data-testid="meal-cost-split">
+        <div><dt>خامات الوصفة</dt><dd dir="ltr">{{ money(sp.recipe) }}</dd></div>
+        <div><dt>مواد إضافية على تكلفة الوجبة</dt><dd dir="ltr">{{ money(sp.charged) }}</dd></div>
+        <div><dt>مواد إضافية على مصروفات المطبخ العامة</dt><dd dir="ltr">{{ money(sp.overhead) }}</dd></div>
+      </dl>
+      <p class="hint">الوصفة + الإضافي على الوجبة = مال الدفعة المحسوب؛ مصروفات المطبخ العامة خارجها ولا تدخل في تكلفة الوجبة.</p>
+    }
+
     @if (c.override; as o) {
       <p class="note">
         عدّله {{ o.byNameAr ?? '—' }} في {{ formatInstantCairo(o.atUtc) }}: {{ o.note }}

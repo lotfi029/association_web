@@ -92,22 +92,30 @@
       [value]="reasonText()"
       (valueChange)="reasonText.set($any($event) ?? '')"
     />
+    @if (reasonTextError(); as re) {
+      <p class="inline-error" data-testid="extra-reason-text-error">{{ re }}</p>
+    }
 
     <section class="preview" aria-live="polite" data-testid="extra-preview">
       @if (previewLoading()) {
         <p class="muted">جارٍ الحساب…</p>
       } @else if (previewError(); as msg) {
         <p class="inline-error" data-testid="extra-preview-error">{{ msg }}</p>
+      } @else if (previewFailed()) {
+        <p class="muted" data-testid="extra-preview-failed">
+          تعذّر الحساب — أعد المحاولة
+          <ams-button variant="ghost" data-testid="extra-preview-retry" (click)="retryPreview()">إعادة المحاولة</ams-button>
+        </p>
       } @else if (preview(); as p) {
         <p class="preview__kind">{{ enumLabel('extraKind', p.kind) }} — {{ p.meal.mealNameAr }}</p>
         <dl class="split">
           <div><dt>من المطبخ</dt><dd dir="ltr">{{ number(p.fromKitchen) }}</dd></div>
           <div><dt>من مخزن المطبخ</dt><dd dir="ltr">{{ number(p.fromStore) }}</dd></div>
           <div><dt>للشراء</dt><dd dir="ltr">{{ number(p.toPurchase) }}</dd></div>
-          @if (p.estimatedValue !== null) {
+          @if (hasMoney(p.estimatedValue)) {
             <div><dt>القيمة التقديرية</dt><dd dir="ltr">{{ money(p.estimatedValue) }}</dd></div>
           }
-          @if (p.perMealImpact !== null) {
+          @if (hasMoney(p.perMealImpact)) {
             <div><dt>الأثر على الوجبة الواحدة</dt><dd dir="ltr">{{ money(p.perMealImpact) }}</dd></div>
           }
         </dl>

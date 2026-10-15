@@ -12,6 +12,8 @@ import type { ErrorDisplayService } from '@core/errors/error-display.service';
  */
 export const KITCHEN_EXTRA_ERRORS: Readonly<Record<string, string>> = {
   'Extra.ReasonRequired': 'اختر سبب المادة الإضافية.',
+  'Extra.ReasonTextRequired': 'اكتب شرحًا للمادة الإضافية (من 3 إلى 500 حرف).',
+  'Extra.NotFound': 'طلب المادة الإضافية غير موجود.',
   'Extra.MealNotInProduction': 'هذه الوجبة ليست ضمن الإنتاج الحالي.',
   'Extra.SelfApproval': 'لا يمكن لطالب المادة الإضافية اعتمادها بنفسه.',
   'Extra.NotPending': 'هذه المادة الإضافية ليست بانتظار الاعتماد.',

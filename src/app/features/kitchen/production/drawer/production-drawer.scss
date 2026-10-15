@@ -127,3 +127,10 @@
     opacity: 0.55;
   }
 }
+
+.extra-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin: var(--s2) 0 0;
+}

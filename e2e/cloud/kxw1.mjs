@@ -32,8 +32,6 @@ try {
   const km = await login(browser, 'KitchenManager');
   const { page } = km;
   const posts = () => km.net.filter((c) => c.method === 'POST' && c.path === '/api/kitchen/extras');
-  await visit(page, '/kitchen/production?tab=orders');
-  await page.locator('#app-shell-kitchen-scope').selectOption(f.ids.kitchen); // the write gate reads the header kitchen
   await visit(page, `/kitchen/production?tab=orders&open=${orderId}`);
   await page.locator('[data-testid="order-request-extra"]').click();
   const fm = form(page);
@@ -51,7 +49,7 @@ try {
   proof.check('Arabic-only: no Latin words in the form', words.length === 0, words.join(', ') || 'none');
 
   const fill = async (productName, quantity, reason, text) => {
-    await fm.locator('.ams-entity-picker__input').first().fill(productName.slice(0, 6));
+    await fm.locator('.ams-entity-picker__input').first().fill(productName);
     const option = fm.locator('[role="option"]', { hasText: productName }).first();
     await option.waitFor({ timeout: 8000 });
     await option.click();

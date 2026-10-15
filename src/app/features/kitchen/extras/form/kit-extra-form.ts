@@ -1,16 +1,19 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { errorCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
-import type {
-  ExtraCharge,
-  ExtraReason,
-  ProductionExtraCreated,
-  ProductionExtraPreview,
-  ProductionMealItem,
+import {
+  hasMoney,
+  type ExtraCharge,
+  type ExtraReason,
+  type ProductionExtraCreated,
+  type ProductionExtraPreview,
+  type ProductionMealItem,
 } from '@data/kitchen/models/production-extra.model';
 import { ProductionExtrasApiService } from '@data/kitchen/production-extras-api.service';
 import { ProductionOrdersApiService } from '@data/kitchen/production-orders-api.service';
@@ -22,7 +25,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { kitchenExtraErrorMessage } from '../kitchen-extra-errors';
+import { KITCHEN_EXTRA_ERRORS, kitchenExtraErrorMessage } from '../kitchen-extra-errors';
 
 interface ProductChoice extends EntityPickerOption {
   readonly allowsFractions: boolean | null;
@@ -56,6 +59,24 @@ export function extraQuantityError(quantity: number | null, allowsFractions: boo
   return null;
 }
 
+/** K7: the reason text is 3–500 characters after trimming (the API's `Extra.ReasonTextRequired`). Empty is "missing",
+ * not an inline error. */
+export const REASON_TEXT_MIN = 3;
+export const REASON_TEXT_MAX = 500;
+export function extraReasonTextError(text: string): string | null {
+  const n = text.trim().length;
+  if (n === 0) return null;
+  return n < REASON_TEXT_MIN || n > REASON_TEXT_MAX ? 'شرح السبب من 3 إلى 500 حرف.' : null;
+}
+
+/** K8: only a known 4xx from the preview blocks the submit (the request itself would be refused for the same reason).
+ * A 5xx, a network failure or an unknown code is "could not compute" — retry offered, submit stays enabled. */
+export function isBlockingPreviewError(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status < 400 || error.status >= 500) return false;
+  const code = errorCode(error);
+  return !!code && code in KITCHEN_EXTRA_ERRORS;
+}
+
 /** What still stops the submit, in the form's order (KXW-1 proof: an empty submit lists the four or five). */
 export function extraMissingFields(state: {
   readonly orderId: string;
@@ -70,7 +91,7 @@ export function extraMissingFields(state: {
   if (!state.productId) m.push('المادة');
   if (state.quantity == null || state.quantityError) m.push('الكمية');
   if (!state.reason) m.push('السبب');
-  if (state.reasonText.trim().length < 3) m.push('شرح السبب');
+  if (state.reasonText.trim().length < REASON_TEXT_MIN || state.reasonText.trim().length > REASON_TEXT_MAX) m.push('شرح السبب');
   return m;
 }
 
@@ -102,6 +123,7 @@ export class KitExtraForm {
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly number = number;
   protected readonly money = money;
+  protected readonly hasMoney = hasMoney;
   protected readonly enumLabel = enumLabel;
   protected readonly approvalReason = APPROVAL_REASON;
   protected readonly warningText = EXTRA_WARNINGS;
@@ -109,7 +131,8 @@ export class KitExtraForm {
   readonly open = input(false);
   /** Open from an order: its one meal. */
   readonly orderId = input<string | null>(null);
-  /** Open from a plan: its open orders are the meals (R6: sent with the request). */
+  /** The plan of the production (R6: sent with preview and create). Alone (no `orderId`) its open orders are the meals;
+   * with an `orderId` the meal stays fixed to that order (K10). */
   readonly planId = input<string | null>(null);
   readonly closed = output<void>();
   readonly created = output<ProductionExtraCreated>();
@@ -132,6 +155,8 @@ export class KitExtraForm {
   protected readonly preview = signal<ProductionExtraPreview | null>(null);
   protected readonly previewError = signal<string | null>(null);
   protected readonly previewLoading = signal(false);
+  /** K8: the preview could not be computed (5xx, network, unknown code) — a retry, the submit stays enabled. */
+  protected readonly previewFailed = signal(false);
   private previewTimer: ReturnType<typeof setTimeout> | null = null;
   private previewSeq = 0;
   protected readonly saving = signal(false);
@@ -148,6 +173,7 @@ export class KitExtraForm {
   protected readonly isRecipeProduct = computed(() => !!this.productId() && this.recipeProductIds().includes(this.productId()!));
   /** The preview's answer when there is one, else what the picked product says. */
   protected readonly allowsFractions = computed(() => this.preview()?.allowsFractions ?? this.productFractions() ?? true);
+  protected readonly reasonTextError = computed(() => extraReasonTextError(this.reasonText()));
   protected readonly quantityError = computed(() => extraQuantityError(this.quantity(), this.allowsFractions()));
   protected readonly missing = computed(() =>
     extraMissingFields({
@@ -162,6 +188,10 @@ export class KitExtraForm {
   protected readonly canSubmit = computed(() => this.missing().length === 0 && !this.saving() && !this.previewError());
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      if (this.previewTimer) clearTimeout(this.previewTimer);
+      this.previewSeq++;
+    });
     useResolvedNames(this.recipeProductIds, 'product');
     // open / close: reset, then load the meals of the current production
     effect(() => {
@@ -185,15 +215,24 @@ export class KitExtraForm {
     });
     // the live preview, 300 ms after the last change
     effect(() => {
-      const input = {
-        productionOrderId: this.chosenOrderId(),
-        productId: this.productId(),
-        quantity: this.quantity(),
-        charge: this.charge(),
-        valid: !this.quantityError(),
-      };
+      const input = this.previewInput();
       untracked(() => this.schedulePreview(input));
     });
+  }
+
+  /** K8: «أعد المحاولة» — the same preview again. */
+  protected retryPreview(): void {
+    this.schedulePreview(this.previewInput());
+  }
+
+  private previewInput() {
+    return {
+      productionOrderId: this.chosenOrderId(),
+      productId: this.productId(),
+      quantity: this.quantity(),
+      charge: this.charge(),
+      valid: !this.quantityError(),
+    };
   }
 
   protected chooseMeal(id: string | null): void {
@@ -285,6 +324,7 @@ export class KitExtraForm {
     this.chargeTouched = false;
     this.preview.set(null);
     this.previewError.set(null);
+    this.previewFailed.set(false);
     this.error.set(null);
     if (this.previewTimer) clearTimeout(this.previewTimer);
     this.previewSeq++;
@@ -294,7 +334,8 @@ export class KitExtraForm {
     if (!orderId && !planId) return;
     this.mealsLoading.set(true);
     try {
-      const meals = await firstValueFrom(this.api.productionMeals(planId ? { planId } : { productionOrderId: orderId! }));
+      // K10: from an order the meal is that order's (one row); only a plan alone lists its open orders
+      const meals = await firstValueFrom(this.api.productionMeals(orderId ? { productionOrderId: orderId } : { planId: planId! }));
       this.meals.set(meals);
       const preferred = meals.find((m) => m.productionOrderId === orderId) ?? (meals.length === 1 ? meals[0] : null);
       if (preferred) this.chosenOrderId.set(preferred.productionOrderId);
@@ -327,6 +368,7 @@ export class KitExtraForm {
     if (this.previewTimer) clearTimeout(this.previewTimer);
     const seq = ++this.previewSeq;
     this.previewError.set(null);
+    this.previewFailed.set(false);
     if (!input.productionOrderId || !input.productId || input.quantity == null || input.quantity <= 0 || !input.valid) {
       this.preview.set(null);
       this.previewLoading.set(false);
@@ -349,7 +391,8 @@ export class KitExtraForm {
       } catch (error: unknown) {
         if (seq !== this.previewSeq) return;
         this.preview.set(null);
-        this.previewError.set(kitchenExtraErrorMessage(error, this.errorDisplay));
+        if (isBlockingPreviewError(error)) this.previewError.set(kitchenExtraErrorMessage(error, this.errorDisplay));
+        else this.previewFailed.set(true);
       } finally {
         if (seq === this.previewSeq) this.previewLoading.set(false);
       }

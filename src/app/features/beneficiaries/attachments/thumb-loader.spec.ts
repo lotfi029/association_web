@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ATTACHMENT_LIMIT } from '@data/beneficiaries/models/beneficiary.model';
 import { BlobUrlCache, FetchQueue, fileKind, fileSize } from './thumb-loader';
 
 function counting(max: number) {
@@ -37,6 +38,18 @@ describe('BlobUrlCache (BS-W3)', () => {
     expect(cache.size).toBe(0);
     expect(revoked.length).toBe(created.length);
     expect(new Set(revoked).size).toBe(revoked.length);
+  });
+});
+
+describe('BlobUrlCache sized ATTACHMENT_LIMIT (BS-W7 C-1)', () => {
+  it('holds a full beneficiary (50 thumbnails) with no eviction; clear() revokes every URL it created', () => {
+    const { cache, created, revoked, evicted } = counting(ATTACHMENT_LIMIT);
+    for (let i = 0; i < ATTACHMENT_LIMIT; i++) cache.put(`img-${i}`, new Blob());
+    expect(created.length).toBe(50);
+    expect(evicted).toEqual([]);
+    expect(revoked).toEqual([]);
+    cache.clear();
+    expect(revoked.length).toBe(created.length);
   });
 });
 

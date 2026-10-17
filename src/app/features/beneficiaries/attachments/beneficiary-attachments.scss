@@ -107,6 +107,22 @@
   }
 }
 
+// BS-W7 (C-2): a thumbnail that failed to load — still the tile's button (a click opens the lightbox, which retries).
+.att__thumb-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+  width: 100%;
+  height: 100%;
+  padding: var(--s2);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 12px;
+  text-align: center;
+}
+
 @keyframes att-pulse {
   50% {
     opacity: 0.5;

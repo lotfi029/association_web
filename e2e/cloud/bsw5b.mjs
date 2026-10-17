@@ -56,6 +56,45 @@ try {
   await fin.approve(fm, pay);
   log(`data ${tag}: donor ${donorName} (010 1234-5678), sponsorship ${spn} 90,000/month from ${addMonths(monthStart, -2)}, 30,000 paid`);
 
+  // --- 5b. BS-W7 (C-4): the dashboard fund follows the header fund until the user picks one ------------------------------
+  {
+    const c4 = await login(browser, 'Admin');
+    await visit(c4.page, '/finance/sponsorships');
+    const dashC4 = c4.page.getByTestId('sponsorship-dashboard');
+    await dashC4.waitFor();
+    await c4.page.waitForLoadState('networkidle');
+    const headerSel = c4.page.locator('#app-shell-fund-scope');
+    const dashSel = dashC4.getByTestId('dashboard-filters').locator('select');
+    const funds = (await headerSel.locator('option').evaluateAll((os) => os.map((o) => o.value))).filter((v) => v !== 'all');
+    const sent = [];
+    c4.page.on('request', (r) => {
+      if (r.url().includes('/api/finance/sponsorships/dashboard')) sent.push(new URL(r.url()).searchParams.get('fundId') ?? '');
+    });
+    const switchHeader = async (value) => {
+      const [r] = await Promise.all([res(c4.page, '/api/finance/sponsorships/dashboard'), headerSel.selectOption(value)]);
+      await c4.page.waitForLoadState('networkidle');
+      return new URL(r.url()).searchParams.get('fundId') ?? '';
+    };
+    const [fa, fb, fc] = funds;
+    const followA = await switchHeader(fa);
+    const followB = await switchHeader(fb);
+    const followC = await switchHeader(fc ?? fa);
+    const shownC = await dashSel.inputValue();
+    proof.check('C-4: with no pick, the dashboard follows every header switch (A → B → C): the request and the filter',
+      followA === fa && followB === fb && followC === (fc ?? fa) && shownC === (fc ?? fa), `header ${[fa, fb, fc ?? fa].length} switches → requests ${[followA, followB, followC].map((x) => (x ? 'fund' : 'all')).join(',')}, matches ${followA === fa && followB === fb && followC === (fc ?? fa)}; filter matches ${shownC === (fc ?? fa)}`);
+    await dashSel.selectOption('');
+    const [picked] = await Promise.all([res(c4.page, '/api/finance/sponsorships/dashboard'), dashC4.getByRole('button', { name: 'تطبيق' }).click()]);
+    await c4.page.waitForLoadState('networkidle');
+    const before = sent.length;
+    await headerSel.selectOption(fa);
+    await c4.page.waitForTimeout(2000);
+    proof.check('C-4: after the user picks «كل الصناديق», a header switch no longer moves the filter (no new request, still «كل الصناديق»)',
+      !new URL(picked.url()).searchParams.has('fundId') && sent.length === before && (await dashSel.inputValue()) === '', `picked request ${new URL(picked.url()).search}; requests after the switch ${sent.length - before}; filter «${await dashSel.inputValue()}»`);
+    await proof.step(c4, 'C-4 dashboard fund follows the header');
+    await headerSel.selectOption('all');
+    await c4.context.close();
+  }
+
   // --- 6. the dashboard = API = SQL ------------------------------------------------------------------------------------------
   const ad = await login(browser, 'Admin');
   await visit(ad.page, '/finance/sponsorships');

@@ -157,6 +157,11 @@
     background: var(--accent-bg);
   }
 
+  // BS-W7 (C-3): a coming month paid in part — the advance's border, without its fill.
+  &--partAdvance {
+    border-color: var(--accent-bd);
+  }
+
   &--late {
     border-color: var(--warning-bd);
     background: var(--warning-bg);

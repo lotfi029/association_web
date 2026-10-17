@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpEventType, httpResource } from '@ang
 import { Component, DestroyRef, Directive, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { withParsedBlobError } from '@core/http/blob-error';
 import { downloadFile } from '@core/http/download';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
@@ -26,9 +27,10 @@ import { useOverlay } from '@ui/overlay/overlay-stack';
 import { attachmentErrorText } from '../beneficiary-errors';
 import { BlobUrlCache, FetchQueue, fileKind, fileSize } from './thumb-loader';
 
-/** W-R3: thumbnails in flight at once, and the object URLs kept (least recently used out, revoked). */
+/** W-R3: thumbnails in flight at once, and the object URLs kept (least recently used out, revoked). BS-W7 (C-1): the
+ * cache holds a whole beneficiary's attachments, so one beneficiary never evicts its own thumbnails. */
 const THUMBS_IN_FLIGHT = 4;
-const CACHED_URLS = 32;
+const CACHED_URLS = ATTACHMENT_LIMIT;
 
 const KIND_LABEL: Readonly<Record<ReturnType<typeof fileKind>, string>> = { pdf: 'PDF', word: 'وورد', excel: 'إكسل', other: 'ملف' };
 
@@ -54,8 +56,13 @@ export class InView {
  * BS-W3 (BS-A3): the beneficiary drawer's «المرفقات» tab (`Inventory.Beneficiaries.Attachments.View`).
  * - Images are thumbnails read through `HttpClient` as blobs (the bearer token applies), lazily: a thumbnail is fetched
  *   only once on screen, at most 4 at a time (`FetchQueue`), a skeleton until it loads. The object URLs live in a
- *   `BlobUrlCache` and are revoked on eviction, on a reload that dropped the row, and on destroy. The lightbox
- *   (prev / next, Escape, focus trapped and returned) reuses the cached blob or fetches it.
+ *   `BlobUrlCache` (sized `ATTACHMENT_LIMIT`) and are revoked on eviction, on a reload that dropped the row, and on
+ *   destroy. BS-W7 (C-1): an eviction only drops the URL — it never re-requests; a thumbnail back on screen is requested
+ *   by `onInView` as usual. The lightbox (prev / next, Escape, focus trapped and returned) reuses the cached blob or
+ *   fetches it.
+ * - BS-W7 (C-2): a thumbnail whose request failed shows «تعذّر التحميل» (still clickable) and is not retried from the
+ *   queue; the lightbox retries it and shows the API's error text, and a success replaces the tile. A list reload
+ *   (upload, remove) clears the failures, so each gets one fresh try per reload (N2) — never a loop.
  * - Other files are rows with a type badge and «تنزيل» (`downloadFile`: the server's `filename*`, so an Arabic name
  *   arrives exactly).
  * - With `.Manage`: one upload at a time (title 1..150 + a file checked client-side for type and 10 MB before any
@@ -99,13 +106,12 @@ export class BeneficiaryAttachments {
   // ─── thumbnails ───────────────────────────────────────────────────────────────────────────
   /** id → object URL, for the template (the cache is the owner; this mirrors it). */
   protected readonly urls = signal<ReadonlyMap<string, string>>(new Map());
+  /** C-2: the thumbnails whose request failed (until the next list reload or a lightbox success). */
+  protected readonly failed = signal<ReadonlySet<string>>(new Set());
   private readonly visible = new Set<string>();
   private readonly requested = new Set<string>();
   private readonly queue = new FetchQueue(THUMBS_IN_FLIGHT);
-  private readonly cache = new BlobUrlCache(CACHED_URLS, (id) => {
-    this.dropUrl(id);
-    if (this.visible.has(id)) this.requestThumb(id);
-  });
+  private readonly cache = new BlobUrlCache(CACHED_URLS, (id) => this.dropUrl(id));
   private loadedFor: string | null = null;
 
   constructor() {
@@ -122,6 +128,11 @@ export class BeneficiaryAttachments {
         const keep = new Set(ids);
         for (const set of [this.visible, this.requested]) for (const x of [...set]) if (!keep.has(x)) set.delete(x);
         this.urls.set(new Map([...this.urls()].filter(([k]) => this.cache.has(k))));
+        // N2: every reload gives a failed thumbnail one fresh try (the tiles still on screen are asked again below).
+        if (this.failed().size) {
+          this.failed.set(new Set());
+          for (const x of this.visible) this.requestThumb(x);
+        }
       });
     });
     useFocusReturn(() => this.lightboxIndex() !== null);
@@ -141,7 +152,7 @@ export class BeneficiaryAttachments {
   }
 
   private requestThumb(id: string): void {
-    if (this.cache.has(id) || this.requested.has(id)) return;
+    if (this.cache.has(id) || this.requested.has(id) || this.failed().has(id)) return;
     this.requested.add(id);
     const beneficiaryId = this.beneficiaryId();
     this.queue
@@ -152,7 +163,19 @@ export class BeneficiaryAttachments {
         const url = this.cache.put(id, blob);
         this.urls.set(new Map(this.urls()).set(id, url));
       })
-      .catch(() => this.requested.delete(id));
+      .catch(() => {
+        this.requested.delete(id);
+        // A stopped queue (destroyed) or another beneficiary: nothing to show.
+        if (this.beneficiaryId() !== beneficiaryId || !this.items().some((a) => a.id === id)) return;
+        this.failed.set(new Set(this.failed()).add(id));
+      });
+  }
+
+  private clearFailed(id: string): void {
+    if (!this.failed().has(id)) return;
+    const next = new Set(this.failed());
+    next.delete(id);
+    this.failed.set(next);
   }
 
   private dropUrl(id: string): void {
@@ -218,9 +241,12 @@ export class BeneficiaryAttachments {
       const blob = await firstValueFrom(this.api.content(this.beneficiaryId(), item.id));
       const url = this.cache.put(item.id, blob);
       this.urls.set(new Map(this.urls()).set(item.id, url));
+      this.clearFailed(item.id);
       if (this.lightboxItem()?.id === item.id) this.lightboxUrl.set(url);
     } catch (error: unknown) {
-      this.lightboxError.set(attachmentErrorText(error, this.errorDisplay));
+      // The content route is read as a blob: its ProblemDetails arrives as a Blob (C-2: show the API's own text).
+      const readable = await withParsedBlobError(error);
+      if (this.lightboxItem()?.id === item.id) this.lightboxError.set(attachmentErrorText(readable, this.errorDisplay));
     }
   }
 
@@ -232,7 +258,7 @@ export class BeneficiaryAttachments {
     try {
       await downloadFile(this.http, this.api.contentUrl(this.beneficiaryId(), item.id), { fallbackName: item.originalName });
     } catch (error: unknown) {
-      this.toast.show(attachmentErrorText(error, this.errorDisplay), 'danger');
+      this.toast.show(attachmentErrorText(await withParsedBlobError(error), this.errorDisplay), 'danger');
     } finally {
       this.downloadingId.set(null);
     }

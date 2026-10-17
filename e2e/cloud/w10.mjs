@@ -131,8 +131,8 @@ try {
   // BS-A9 (D1): FIFO over every Open row — month 1 (started) paid, month 2 (not started) half paid in advance.
   await drawer(acs.page).getByRole('button', { name: 'جدول', exact: true }).click();
   const sch = await drawer(acs.page).locator('[data-testid="installment-row"]').allInnerTexts();
-  proof.check('W10 Accountant: after approval month 1 «مدفوع» (1,000.00), month 2 not started with 500.00 paid in advance (FIFO)',
-    sch[0]?.includes('مدفوع') && sch[0]?.includes('1,000.00') && sch[1]?.includes('لم يبدأ') && sch[1]?.includes('500.00'),
+  proof.check('W10 Accountant: after approval month 1 «مدفوع» (1,000.00), month 2 not started with 500.00 paid in advance (FIFO) — «مدفوع جزئيًا مقدمًا» (BS-W7 C-3)',
+    sch[0]?.includes('مدفوع') && sch[0]?.includes('1,000.00') && sch[1]?.includes('مدفوع جزئيًا مقدمًا') && sch[1]?.includes('500.00'),
     sch.slice(0, 2).map((r) => r.replace(/\s+/g, ' ')).join(' | '));
   await tab(acs.page, 'الكفالة');
   const totals = await text(drawer(acs.page).locator('[data-testid="sponsorship-totals"]'));

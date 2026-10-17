@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { plainText } from '@util/date';
 import type { InstallmentItem } from '@data/finance/models/sponsorship.model';
-import { MONTH_STATUS, monthStatus, monthTitle, periodText } from './sponsorship-view';
+import { MONTH_STATUS, monthLegend, monthStatus, monthTitle, periodText } from './sponsorship-view';
 
 const TODAY = '2026-10-17';
 const row = (over: Partial<InstallmentItem>): InstallmentItem => ({
@@ -30,7 +30,9 @@ describe('monthStatus (BS-W5a)', () => {
     ['K3: started, unpaid, inside the sponsor grace (server: not late)', { isOverdue: false }, 'due'],
     ['K3: started, partly paid, inside the grace', { paidAmount: 400, isOverdue: false }, 'due'],
     ['not started, unpaid', { periodStart: '2026-11-01', dueDate: '2026-11-01' }, 'notStarted'],
-    ['not started, partly paid in advance', { periodStart: '2026-12-01', dueDate: '2026-12-01', paidAmount: 300 }, 'notStarted'],
+    ['C-3: not started, partly paid in advance', { periodStart: '2026-12-01', dueDate: '2026-12-01', paidAmount: 300 }, 'partAdvance'],
+    ['C-3: not started, 0.01 paid', { periodStart: '2026-12-01', dueDate: '2026-12-01', paidAmount: 0.01 }, 'partAdvance'],
+    ['C-3: not started, 0 paid', { periodStart: '2026-12-01', dueDate: '2026-12-01', paidAmount: 0 }, 'notStarted'],
     ['starts today: started', { periodStart: TODAY, dueDate: TODAY, isOverdue: true }, 'late'],
     ['suspended (parked), even if the server flag were set', { state: 'Suspended', paymentStatus: 'Suspended', isOverdue: true }, 'suspended'],
     ['cancelled, partly paid', { state: 'Cancelled', paymentStatus: 'Cancelled', paidAmount: 200 }, 'cancelled'],
@@ -45,8 +47,14 @@ describe('monthStatus (BS-W5a)', () => {
     expect(monthStatus({ ...old, isOverdue: true }, TODAY)).toBe('late');
   });
 
+  it('C-3: «مدفوع جزئيًا مقدمًا» is an accent pill, listed in the legend right after «مدفوع مقدمًا»', () => {
+    expect(MONTH_STATUS.partAdvance).toEqual({ variant: 'accent', label: 'مدفوع جزئيًا مقدمًا' });
+    const legend = monthLegend(['notStarted', 'partAdvance', 'paid', 'advance', 'partAdvance']).map((p) => p.label);
+    expect(legend).toEqual(['مدفوع', 'مدفوع مقدمًا', 'مدفوع جزئيًا مقدمًا', 'لم يبدأ']);
+  });
+
   it('every status has an Arabic label and a pill tone', () => {
-    expect(Object.values(MONTH_STATUS).map((s) => s.label)).toEqual(['مدفوع', 'مدفوع مقدمًا', 'متأخر', 'لم يبدأ', 'مستحق', 'موقوف', 'ملغى', 'معفى']);
+    expect(Object.values(MONTH_STATUS).map((s) => s.label)).toEqual(['مدفوع', 'مدفوع مقدمًا', 'مدفوع جزئيًا مقدمًا', 'متأخر', 'لم يبدأ', 'مستحق', 'موقوف', 'ملغى', 'معفى']);
   });
 });
 

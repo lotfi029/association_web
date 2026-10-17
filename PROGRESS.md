@@ -8051,3 +8051,128 @@ re-run aborted on «كفالة جديدة», because it had landed on the dashbo
 
 **Release:** merge and deploy together with API PR #30 (lotfi029/association_api#30), following
 `deploy/BS-RELEASE-CHECKLIST.md`. The web PR stays a draft until then.
+
+## BS-W7 — review fixes C-1 … C-4 (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.**
+
+**Sources:**
+- the findings: `BS-WEB-IMPLEMENTATION-REVIEW.md` v2, "Code findings";
+- `BS-W7-PLAN-REVIEW.md`, notes N1 and N2.
+
+UAT changes: none.
+
+**What changed.**
+- **C-1 — the thumbnail loop** (`features/beneficiaries/attachments/beneficiary-attachments.ts`).
+  - The bug: the cache held 32 object URLs while a beneficiary can have 50 attachments, and `onEvict` re-requested a
+    thumbnail that was still visible. With more than 32 images on screen, each new thumbnail evicted a visible one, which
+    was fetched again and evicted the next.
+  - The fix: `CACHED_URLS = ATTACHMENT_LIMIT`, and an eviction only drops the URL. A thumbnail that comes back on screen
+    is requested by `onInView` as usual.
+  - Reproduced first: with the old size and callback put back temporarily, the new component spec counted **160**
+    content requests for 50 images and was still going when its 40-round cap stopped it. With the fix it counts exactly
+    50.
+- **C-2 — a failed thumbnail.**
+  - A `failed` id set drives a «تعذّر التحميل» tile (an icon, tokens only). The tile stays the thumbnail's button.
+  - A failed thumbnail is never retried from the queue. The lightbox retries it and shows the API's text; a success
+    clears the failure and puts the image in the tile.
+  - **N2:** a list reload (an upload or a remove) clears every failure and asks again for the failed thumbnails still on
+    screen. Each failure gets one fresh try per reload, never a loop.
+  - **Found while doing it:** the content route is read as a `blob`, so its error body (the API's ProblemDetails) also
+    arrives as a Blob, and `ErrorDisplayService` could only show a generic message. The new
+    `core/http/blob-error.ts` `withParsedBlobError` parses a JSON Blob body back into the ProblemDetails. The lightbox
+    and «تنزيل» both use it, so a failed download now shows the API's text too.
+- **C-3 — «مدفوع جزئيًا مقدمًا».**
+  - `monthStatus`: a month that hasn't started, with `0 < paid < expected`, is the new status `partAdvance` (accent),
+    placed after `advance` in `MONTH_STATUS`.
+  - `monthLegend()` (moved out of the drawer into `sponsorship-view.ts`, so it can be specced) lists statuses in
+    `MONTH_STATUS` key order.
+  - The card style is `.spn-month--partAdvance`: the accent border, without the advance fill.
+  - The label is web-only: the API has no month-status label table.
+- **C-4 — the dashboard follows the header fund.**
+  - The effect now tracks `fundIdParam()` on every change. Until the user picks a fund, a header switch moves both the
+    form and the applied filter, so the dashboard reloads.
+  - **N1:** only `pickFund()` sets `fundPicked`, and it is called from the fund select's own `valueChange`.
+    `ams-field`'s `value` is a `model()`, which emits only on its own `set` (user input) and never when `[value]` changes
+    from code. The f1 → f2 → f3 spec, which renders the real select, proves that the follow writing the select does not
+    count as a pick.
+
+**Specs: 54 files, 411 tests (+3 files, +11 tests).**
+- **`beneficiary-attachments.spec.ts`** (component level, jsdom; with no IntersectionObserver every tile is visible at
+  once):
+  - C-1: 50 images → exactly 50 content requests, at most 4 open at once, then 0 more; revoke = create (50) after
+    destroy;
+  - C-2: a failed tile is not retried, the lightbox retry shows the API `detail`, and a later success replaces the tile;
+  - N2: after a reload, each failed thumbnail gets exactly one fresh request.
+- **`thumb-loader.spec.ts`:** a cache sized `ATTACHMENT_LIMIT` takes 50 thumbnails with 0 evictions; `clear()` gives
+  50 revokes.
+- **`blob-error.spec.ts`:** a JSON Blob body is parsed (the status kept); a non-JSON body, a broken body and a non-HTTP
+  error come back unchanged.
+- **`sponsorship-view.spec.ts`:**
+  - partly paid future months (300 and 0.01) → `partAdvance`; 0 → `notStarted`;
+  - the label list in order;
+  - `monthLegend` puts «مدفوع جزئيًا مقدمًا» right after «مدفوع مقدمًا».
+- **`sponsorship-dashboard.spec.ts`:**
+  - f1 → f2 → f3 with no pick: every request and the select follow;
+  - the user picks «كل الصناديق» + «تطبيق»: a request with no `fundId`; a later header switch gives no request and the
+    filter stays `''`;
+  - run against the old dashboard, both cases fail.
+
+**Gates:**
+- `ng lint`: all files pass;
+- `ng test`: 54 files, 411 tests;
+- `ng build --configuration production`: OK;
+- hex gate 0, date gate 0, NameEn gate 0.
+
+**Live proofs (API @ `7f2cadd`, `ng serve` :4200):**
+```
+bsw3: 26 steps, 0 failures   (22 → 26: the C-2 step)
+  ok   C-2: the failed thumbnail reads «تعذّر التحميل», stays a button, and is not asked again — «تعذّر التحميل», requests 1 (API 404 «المرفق غير موجود.»)
+  ok   C-2: the lightbox retries and shows the API's own error text — requests 2; «المرفق غير موجود.» vs API «المرفق غير موجود.»
+  ok   InventoryManager  C-2 failed thumbnail → lightbox error → /beneficiaries/<KPROOF beneficiary> {"200":34,"404":2}
+  ok   C-2: a later lightbox try loads it, and the tile shows the image — requests 3
+bsw5a: 23 steps, 0 failures  (21 → 23: the C-3 step)
+  ok   C-3: 500 more → month 7 (not started, 500 / 1,000 = psql) «مدفوع جزئيًا مقدمًا»; months 8… «لم يبدأ»; the legend lists it after «مدفوع مقدمًا» — cards paid,advance×5,partAdvance,notStarted×6; card 7 «أبريل 2027 17/04/2027 500 / 1,000 مدفوع جزئيًا مقدمًا»; psql 500; legend «مدفوع مدفوع مقدمًا مدفوع جزئيًا مقدمًا لم يبدأ»
+bsw5b: 31 steps, 0 failures  (28 → 31: the C-4 step)
+  ok   C-4: with no pick, the dashboard follows every header switch (A → B → C): the request and the filter — requests fund,fund,fund, matches true; filter matches true
+  ok   C-4: after the user picks «كل الصناديق», a header switch no longer moves the filter (no new request, still «كل الصناديق») — picked request ?from=2026-01-01&to=2026-10-17; requests after the switch 0; filter «»
+w10: 68 steps, 0 failures
+  ok   W10 Accountant: after approval month 1 «مدفوع» (1,000.00), month 2 not started with 500.00 paid in advance (FIFO) — «مدفوع جزئيًا مقدمًا» (BS-W7 C-3)
+w12 Admin InventoryManager Accountant: 318 steps, 0 failures, latinHits []
+```
+
+**What the new proof steps do:**
+- **bsw3 (C-2):**
+  - It reads the API's real 404 ProblemDetails, by reading the content of an attachment id that doesn't exist.
+  - `page.route` replays that body for one real image: on the tile's request and on the lightbox's first try. The third
+    request reaches the API and loads.
+  - The two 404s in its step are these two replays.
+- **bsw5b (C-4):** it switches the topbar fund A → B → C, then picks «كل الصناديق» in the filter, switches the header
+  again, and finally puts the header back to «كل الصناديق».
+
+**w12, per role:**
+
+| Role | Pages | Drawers | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|
+| Admin | 79 | 13 | 0 | 0 | 0 |
+| InventoryManager | 27 | 5 | 0 | 0 | 0 |
+| Accountant | 21 | 5 | 0 | 0 | 0 |
+
+There are fewer drawers than at BS-W6 because this container's database was rebuilt (see the environment notes):
+w12 opens a drawer only for lists that have rows.
+
+**Environment:**
+- The container was recycled, so the stack was rebuilt with the API's own scripts at `7f2cadd`:
+  `cloud-setup.sh` → `cloud-seed-users.sh` → `cloud-kproof-data.sh` → `scope-kitchen-accountant.mjs` → `ng serve`.
+- `scripts/cloud-setup-web.sh` was not used. This environment has `AMS_API_TARGET_BRANCH=master`, and the script would
+  have checked the API out to master.
+- On the fresh database, bsw3's first run stopped before any step: it found no active social status. bsw5a's fixture
+  created two, and the re-run passed. This is fixture ordering, not a code issue.
+
+**Deviations:**
+1. **w10 was re-run** (it was not in the requested list), because its month-2 assertion now reads «مدفوع جزئيًا مقدمًا»
+   (C-3).
+2. **`core/http/blob-error.ts`** was added for C-2. It wasn't in the plan, but without it the lightbox couldn't show the
+   API's text: a `blob` request's error body is a Blob. «تنزيل» uses it too.
+3. **The C-1 component spec runs in jsdom,** where every tile counts as on screen. The real IntersectionObserver is
+   covered by the bsw3 lazy step (13 images, ≤ 4 in flight, every blob URL revoked).

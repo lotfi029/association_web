@@ -304,6 +304,46 @@ try {
   proof.check('leaving the page revokes every object URL it created (W-R3)', blobs.created >= total && blobs.revoked === blobs.created && blobs.open === 0, JSON.stringify(blobs));
   await lazy.context.close();
 
+  // --- 4b. BS-W7 (C-2): a thumbnail whose request fails → «تعذّر التحميل», not retried; the lightbox retries ----------------
+  // The failure is the API's own 404 ProblemDetails (a content read of an id that doesn't exist), replayed by page.route for
+  // one real image: the tile's request and the lightbox's first try fail; the next try reaches the API and loads.
+  const missing = await fetch(`${API_URL}/api/beneficiaries/${beneficiaryId}/attachments/00000000-0000-0000-0000-000000000001/content`, { headers: { Authorization: `Bearer ${token}` } });
+  const missingBody = await missing.text();
+  const missingType = missing.headers.get('content-type') ?? 'application/problem+json';
+  const missingDetail = JSON.parse(missingBody).detail;
+  const fail = await login(browser, 'InventoryManager');
+  const target = psql(`select "Id" from ben."BeneficiaryAttachments" where "BeneficiaryId" = '${beneficiaryId}' and "ContentType" like 'image/%' order by "UploadedAtUtc" limit 1`);
+  let targetHits = 0;
+  await fail.page.route(`**/attachments/${target}/content`, async (route) => {
+    targetHits++;
+    if (targetHits <= 2) await route.fulfill({ status: missing.status, contentType: missingType, body: missingBody });
+    else await route.continue();
+  });
+  await visit(fail.page, `/beneficiaries/${beneficiaryId}`);
+  await fail.page.getByRole('tab', { name: 'المرفقات' }).click();
+  const tile = fail.page.locator(`.att__thumb[data-att-id="${target}"]`);
+  await tile.scrollIntoViewIfNeeded();
+  await tile.getByTestId('att-thumb-failed').waitFor({ timeout: 15000 });
+  const tileText = plainText(await tile.innerText()).trim();
+  await fail.page.waitForTimeout(2500);
+  const hitsAfterFail = targetHits;
+  proof.check('C-2: the failed thumbnail reads «تعذّر التحميل», stays a button, and is not asked again', tileText.includes('تعذّر التحميل') && (await tile.evaluate((el) => el.tagName)) === 'BUTTON' && hitsAfterFail === 1,
+    `«${tileText}», requests ${hitsAfterFail} (API ${missing.status} «${missingDetail}»)`);
+  await tile.click();
+  const lb = fail.page.getByTestId('att-lightbox');
+  const lbError = lb.getByRole('alert');
+  await lbError.waitFor({ timeout: 10000 });
+  const lbText = plainText(await lbError.innerText()).trim();
+  proof.check('C-2: the lightbox retries and shows the API\'s own error text', targetHits === 2 && lbText === missingDetail, `requests ${targetHits}; «${lbText}» vs API «${missingDetail}»`);
+  await proof.step(fail, 'C-2 failed thumbnail → lightbox error');
+  await fail.page.keyboard.press('Escape');
+  await tile.click();
+  await lb.locator('img').waitFor({ timeout: 10000 });
+  await tile.locator('img').waitFor({ timeout: 10000 });
+  proof.check('C-2: a later lightbox try loads it, and the tile shows the image', targetHits === 3 && (await tile.getByTestId('att-thumb-failed').count()) === 0, `requests ${targetHits}`);
+  await fail.page.keyboard.press('Escape');
+  await fail.context.close();
+
   // --- 5. the Storekeeper: View only -------------------------------------------------------------------------------------
   const sk = await login(browser, 'Storekeeper');
   await visit(sk.page, `/beneficiaries/${beneficiaryId}`);

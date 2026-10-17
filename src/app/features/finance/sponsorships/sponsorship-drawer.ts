@@ -29,7 +29,7 @@ import { errorCode, sponsorshipErrorMessage } from './sponsorship-errors';
 import { SponsorshipForm, SponsorshipFormValue } from './sponsorship-form';
 import {
   MONTH_STATUS,
-  MonthStatus,
+  monthLegend,
   installmentPill as pillOf,
   installmentRemaining,
   monthStatus,
@@ -111,10 +111,7 @@ export class SponsorshipDrawer {
     });
   });
   /** The legend: the statuses this schedule shows, in the prototype's order. */
-  protected readonly legend = computed(() => {
-    const present = new Set(this.months().map((m) => m.status));
-    return (Object.keys(MONTH_STATUS) as MonthStatus[]).filter((s) => present.has(s)).map((s) => MONTH_STATUS[s]);
-  });
+  protected readonly legend = computed(() => monthLegend(this.months().map((m) => m.status)));
 
   readonly sponsorshipId = input<string | null>(null);
   readonly closed = output<void>();

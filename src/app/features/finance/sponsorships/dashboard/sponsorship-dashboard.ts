@@ -35,7 +35,10 @@ interface Range {
  *   phone can't be dialled), «عرض 20 من N كفيل مستحق عليه» and «عرض الكل» → R-S2 for the same month and fund (W-R1: no
  *   footer row — the full totals are R-S2's).
  * The range defaults to 1 January → today (the API's own default); a range the API refuses (from > to, > 120 months)
- * shows its Arabic text. The report cards and links appear only with `Finance.Reports.View`.
+ * shows its Arabic text. BS-W7 (C-4): the fund filter follows the header fund — every header switch moves both the form
+ * and the applied filter — until the user picks a fund in the filter themselves; from then on it keeps their choice.
+ * Only the select's own `valueChange` (user input: `ams-field`'s `model` emits on its own `set`, never when `[value]`
+ * changes from code) marks the pick. The report cards and links appear only with `Finance.Reports.View`.
  */
 @Component({
   selector: 'app-sponsorship-dashboard',
@@ -55,10 +58,12 @@ export class SponsorshipDashboardPage {
   protected readonly today = todayCairo();
   protected readonly canReports = computed(() => this.permissions.has(FinancePermissions.Reports.View));
 
-  /** What the form shows, and what was applied («تطبيق»). The fund starts as the header fund once the scope loads. */
+  /** What the form shows, and what was applied («تطبيق»). The fund is the header fund until the user picks one (C-4). */
   protected readonly draft = signal<Range>({ from: `${this.today.slice(0, 4)}-01-01`, to: this.today, fundId: '' });
   protected readonly applied = signal<Range | null>(null);
   protected readonly formError = signal<string | null>(null);
+  /** C-4: set only by the user's own pick in the fund filter (`pickFund`). */
+  private readonly fundPicked = signal(false);
 
   constructor() {
     this.fundScope.ensureLoaded();
@@ -66,12 +71,24 @@ export class SponsorshipDashboardPage {
       if (!this.fundScope.ready()) return;
       const header = this.fundScope.fundIdParam() ?? '';
       untracked(() => {
-        if (this.applied()) return;
-        const first = { ...this.draft(), fundId: header };
-        this.draft.set(first);
-        this.applied.set(first);
+        const applied = this.applied();
+        if (!applied) {
+          const first = { ...this.draft(), fundId: header };
+          this.draft.set(first);
+          this.applied.set(first);
+          return;
+        }
+        if (this.fundPicked()) return;
+        if (this.draft().fundId !== header) this.draft.update((d) => ({ ...d, fundId: header }));
+        if (applied.fundId !== header) this.applied.set({ ...applied, fundId: header });
       });
     });
+  }
+
+  /** C-4: the fund filter's own `valueChange` — the user's pick; the header no longer moves the filter. */
+  protected pickFund(fundId: string): void {
+    this.fundPicked.set(true);
+    this.setDraft('fundId', fundId);
   }
 
   protected readonly fundOptions = computed<readonly FieldOption[]>(() => [

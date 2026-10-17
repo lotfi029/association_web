@@ -59,6 +59,8 @@
             <button type="button" class="att__thumb" (appInView)="onInView(img.id, $event)" (click)="openLightbox(i)" [attr.aria-label]="'عرض الصورة: ' + img.title" [attr.data-att-id]="img.id">
               @if (urls().get(img.id); as url) {
                 <img [src]="url" [alt]="img.title" />
+              } @else if (failed().has(img.id)) {
+                <span class="att__thumb-failed" data-testid="att-thumb-failed"><ams-icon name="alert" [size]="18" /> تعذّر التحميل</span>
               } @else {
                 <span class="att__skeleton" aria-hidden="true"></span>
               }

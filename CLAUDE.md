@@ -172,6 +172,11 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
 - **Attachments** (`features/beneficiaries/attachments`):
   - thumbnails are authenticated blobs, fetched only on screen (`appInView`) and at most 4 in flight (`FetchQueue`);
   - `BlobUrlCache` revokes every object URL on eviction, on a reload that dropped the row, and on destroy;
+  - **BS-W7 (C-1):** the cache is sized `ATTACHMENT_LIMIT` (one beneficiary never evicts its own thumbnails), and an
+    eviction only drops the URL — it never re-requests; a thumbnail back on screen is asked for by `onInView`;
+  - **BS-W7 (C-2):** a failed thumbnail is a «تعذّر التحميل» tile, still clickable, never retried from the queue; the
+    lightbox retries and shows the API's text (`core/http/blob-error.ts` `withParsedBlobError`: a `blob` request's
+    ProblemDetails arrives as a Blob); a list reload clears the failures, one fresh try per reload (N2);
   - one upload at a time, checked client-side (9 extensions, 10 MB) before any request;
   - every refusal shows the server's Arabic `detail`.
 - **The two BR-007 exceptions, and only these:**
@@ -183,6 +188,8 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
 - **Sponsorships:**
   - a new sponsorship has no end date (open-ended); Amend can make one open-ended, never the reverse;
   - a payment has no ceiling — the API allocates it FIFO and then ahead;
+  - a coming month paid in part is «مدفوع جزئيًا مقدمًا» (`partAdvance`, accent; BS-W7 C-3) — web-only, the API has no
+    month-status label;
   - **month statuses come from the API's own fields only** (`sponsorship-view.ts` `monthStatus`: `state`, the amounts,
     `isOverdue`, `periodStart` vs today) — lateness is never computed in the web;
   - sponsor settings are the grace only;
@@ -191,7 +198,8 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
     other.
 - **«لوحة الكفالات»** is the first tab of «الكفالات». A link that opens a sponsorship by `?open=` names
   `tab=sponsorships`. A tab-less `?open=` / `?new=` (an older link) still lands there through the page's `drawerTab`
-  (`ia.ts`, read by `resolveTab`). Every figure is the API's. The table lists the first 20 owing sponsors with no footer; «عرض الكل»
+  (`ia.ts`, read by `resolveTab`). Every figure is the API's. The dashboard's fund filter follows the header fund until
+  the user picks a fund in the filter (BS-W7 C-4, `pickFund`, the select's own `valueChange` only). The table lists the first 20 owing sponsors with no footer; «عرض الكل»
   opens R-S2.
 - **The reports hub:**
   - a paged report declares `pageParam`: `DEFAULT_PAGING` `{1, 'size'}`, or `SPONSOR_REPORT_PAGING` `{0, 'pageSize'}`

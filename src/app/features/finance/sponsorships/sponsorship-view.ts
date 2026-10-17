@@ -28,12 +28,14 @@ export function periodicityLabel(s: Pick<SponsorshipSummary, 'preset' | 'interva
   return s.preset === 'Custom' ? `${preset} (كل ${s.intervalCount} ${enumLabel('intervalUnit', s.intervalUnit)})` : preset;
 }
 
-/** BS-W5a: the eight month statuses (Detail.dc.html «جدول الشهور» plus K3's «مستحق»). */
-export type MonthStatus = 'paid' | 'advance' | 'late' | 'notStarted' | 'due' | 'suspended' | 'cancelled' | 'waived';
+/** BS-W5a: the month statuses (Detail.dc.html «جدول الشهور» plus K3's «مستحق»; BS-W7 C-3 «مدفوع جزئيًا مقدمًا»). The key
+ * order is the legend's order. */
+export type MonthStatus = 'paid' | 'advance' | 'partAdvance' | 'late' | 'notStarted' | 'due' | 'suspended' | 'cancelled' | 'waived';
 
 export const MONTH_STATUS: Readonly<Record<MonthStatus, PillInfo>> = {
   paid: { variant: 'success', label: 'مدفوع' },
   advance: { variant: 'accent', label: 'مدفوع مقدمًا' },
+  partAdvance: { variant: 'accent', label: 'مدفوع جزئيًا مقدمًا' },
   late: { variant: 'warning', label: 'متأخر' },
   notStarted: { variant: 'neutral', label: 'لم يبدأ' },
   due: { variant: 'info', label: 'مستحق' },
@@ -48,7 +50,8 @@ export const MONTH_STATUS: Readonly<Record<MonthStatus, PillInfo>> = {
  * - a parked row reads its state: موقوف / ملغى / معفى;
  * - fully paid: «مدفوع مقدمًا» when its period hasn't started, else «مدفوع»;
  * - `isOverdue` → «متأخر» (started, not fully paid, past the sponsor's grace — a pending payment doesn't clear it);
- * - not started (paid in part or not at all) → «لم يبدأ»;
+ * - not started and paid in part (0 < paid < expected) → «مدفوع جزئيًا مقدمًا» (BS-W7 C-3);
+ * - not started and unpaid → «لم يبدأ»;
  * - started, not fully paid, not late → «مستحق» (K3: inside a sponsor's own grace days; unreachable at the global 0).
  */
 export function monthStatus(i: Pick<InstallmentItem, 'state' | 'paidAmount' | 'expectedAmount' | 'isOverdue' | 'periodStart'>, today: string): MonthStatus {
@@ -58,7 +61,14 @@ export function monthStatus(i: Pick<InstallmentItem, 'state' | 'paidAmount' | 'e
   const started = i.periodStart <= today;
   if (i.paidAmount >= i.expectedAmount) return started ? 'paid' : 'advance';
   if (i.isOverdue) return 'late';
-  return started ? 'due' : 'notStarted';
+  if (started) return 'due';
+  return i.paidAmount > 0 ? 'partAdvance' : 'notStarted';
+}
+
+/** The month grid's legend: the statuses a schedule shows, once each, in `MONTH_STATUS` key order. */
+export function monthLegend(statuses: Iterable<MonthStatus>): readonly PillInfo[] {
+  const present = new Set(statuses);
+  return (Object.keys(MONTH_STATUS) as MonthStatus[]).filter((s) => present.has(s)).map((s) => MONTH_STATUS[s]);
 }
 
 /** The schedule row's pill (the table view and the month card): `MONTH_STATUS[monthStatus(i, today)]`. */

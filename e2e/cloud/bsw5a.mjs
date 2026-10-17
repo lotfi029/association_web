@@ -131,6 +131,22 @@ try {
     proof.check(`Arabic only: «${t}»`, words.length === 0, words.join(', ') || 'none');
   }
 
+  // --- 2b. BS-W7 (C-3): half a period more → the 7th month (not started) reads «مدفوع جزئيًا مقدمًا» -------------------------
+  const pay7 = (await lib.api('POST', `/api/finance/sponsorships/${openId}/payments`, fm, { amount: 500, date: today, accountId, paymentMethod: null, reference: null, notes: null }, [201])).id;
+  await fin.approve(fm, pay7);
+  await visit(acs.page, `/finance/sponsorships?open=${openId}`);
+  await tab(acs.page, 'جدول الشهور');
+  await drawer(acs.page).locator('[data-testid="month-grid"]').waitFor();
+  const s7 = await statuses(acs.page);
+  const card7 = plainText(await text(drawer(acs.page).locator('[data-testid="month-card"]').nth(6)));
+  const legend7 = await text(drawer(acs.page).getByTestId('month-legend'));
+  const sql7 = Number(sql(`select "PaidAmount" from fin."SponsorshipInstallments" where "SponsorshipId" = '${openId}' order by "SeqNo" offset 6 limit 1`));
+  proof.check('C-3: 500 more → month 7 (not started, 500 / 1,000 = psql) «مدفوع جزئيًا مقدمًا»; months 8… «لم يبدأ»; the legend lists it after «مدفوع مقدمًا»',
+    s7[6] === 'partAdvance' && s7.slice(7).every((x) => x === 'notStarted') && sql7 === 500 && card7.includes('مدفوع جزئيًا مقدمًا') && card7.includes('500')
+      && legend7.indexOf('مدفوع مقدمًا') >= 0 && legend7.indexOf('مدفوع جزئيًا مقدمًا') > legend7.indexOf('مدفوع مقدمًا'),
+    `cards ${s7.join(',')}; card 7 «${card7}»; psql ${sql7}; legend «${legend7}»`);
+  await proof.step(acs, 'C-3 part-advance month');
+
   // --- 3. late months and a pending payment ---------------------------------------------------------------------------------
   const lateStart = firstOfLastMonth(today);
   const { id: lateId } = await lib.api('POST', '/api/finance/sponsorships', fm, {

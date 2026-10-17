@@ -70,3 +70,99 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// BS-W5a: the detail's five totals (with «مدفوع مقدمًا»).
+.spn-stats:has(> :nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+
+  @include bp.bp-narrow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// BS-W5a: «مدفوع مقدمًا» (Detail.dc.html: the accent tile).
+.spn-stat--accent {
+  border-color: var(--accent-bd);
+  background: var(--accent-bg);
+
+  .spn-stat__label,
+  .spn-stat__value {
+    color: var(--accent-fg);
+  }
+}
+
+// BS-W5a: «جدول الشهور» — the month cards and their legend (Detail.dc.html).
+.spn-months-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+}
+
+.spn-legend,
+.spn-view {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.spn-months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--s3);
+}
+
+.spn-month {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s2);
+    font-size: 14px;
+
+    ams-date {
+      font-size: 11px;
+      color: var(--text-3);
+    }
+  }
+
+  &__paid {
+    font-size: 13px;
+  }
+
+  ams-pill {
+    align-self: flex-start;
+  }
+
+  &--paid {
+    border-color: var(--success-bd);
+    background: var(--success-bg);
+  }
+
+  &--advance {
+    border-color: var(--accent-bd);
+    background: var(--accent-bg);
+  }
+
+  &--late {
+    border-color: var(--warning-bd);
+    background: var(--warning-bg);
+  }
+
+  &--due {
+    border-color: var(--info-bd);
+  }
+}

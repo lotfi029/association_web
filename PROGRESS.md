@@ -7683,3 +7683,128 @@ Admin: landing /home, 78 pages, 36 drawers, 403 0, GUIDs 0, failures 0
 - `ng test`: 50 files, 357 tests;
 - `ng build --configuration production` exits 0;
 - hex 0, date 0, NameEn 0.
+
+## BS-W5a — sponsorships: open-ended, FIFO with advance, the late rule, the month grid (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** This session covers BS-A5 and BS-A9.
+- **Shape:** `endDate: date | null` plus `isOpenEnded`.
+- **Removed:** the overpayment policy (from the detail, the sponsor settings — now `{graceDays}` + `isDefault` — and the
+  setting `Finance.SponsorshipOverpaymentPolicy`), the codes `Overpaid` / `HasCredit` / `PaidBeyondEnd`, and the label
+  group.
+- **Amend** is `{amount, effectiveDate, makeOpenEnded?}`.
+- **Totals** gain `advance` and `paidToDate`; `remaining` and `collectionRate` change meaning (P1).
+- **Allocation (D1/D1b):** FIFO over every Open row, the advance included. An Active open-ended sponsorship grows up to
+  60 periods ahead; the rest is plain income.
+- **The late rule (D1):** Open, started, `dueDate + grace <= today`, not fully paid; grace defaults to 0.
+
+**What changed.**
+- **`sponsorship.model.ts`:** the BS-A5/A9 shape. The doc comments carry the P1 totals and the two Advance figures (N2:
+  the detail's `totals.advance` covers one sponsorship, whatever its status; the dashboard / R-S2 sponsor row is
+  Active-only — never sum one into the other).
+- **`sponsorship-view.ts`:**
+  - **`monthStatus(i, today)`:** the eight statuses — مدفوع / مدفوع مقدمًا / متأخر / لم يبدأ / موقوف / ملغى / معفى, plus
+    K3's «مستحق». They come from the API's `state`, the paid / expected amounts, `isOverdue` and `periodStart` against
+    Cairo today. **Lateness is never computed here.**
+  - **`monthTitle`:** «أكتوبر 2026», or «الفترة n» for weekly / day-based periods.
+  - **`periodText`:** «من dd/mm/yyyy · مفتوحة المدة», or «dd/mm/yyyy — dd/mm/yyyy».
+  - `payableAmount` is gone (there is no ceiling).
+- **Form:**
+  - there is no end-date field: a read-only «المدة» cell says «مفتوحة المدة — يُضاف شهر جديد تلقائيًا…»;
+  - a Draft created with an end date shows it and sends it back unchanged;
+  - «من» becomes «تبدأ من»;
+  - the list's default form loses the +1-year math.
+- **Drawer:**
+  - the header gets a «مفتوحة المدة» pill;
+  - five tiles: المتوقع, المحصَّل, المتبقي, المتأخر, **مدفوع مقدمًا** (the accent tile, Detail.dc.html);
+  - the pending note «لا يُسقط تأخر شهر قبل ذلك»; there is no credit note;
+  - «الفترة» uses `periodText`; «نسبة التحصيل» is `number()` % with «المحصَّل عن المستحق حتى اليوم: paidToDate من
+    dueToDate»;
+  - «الدفع الزائد» is gone.
+  - **Amend:** the amount, «يسري من» bounded to the term (`minDate` / `maxDate`), and on a closed-ended sponsorship
+    «جعلها مفتوحة المدة». The hint reads «الشهور المدفوعة مقدمًا تبقى بسعرها القديم».
+  - **The tab «جدول الشهور»:**
+    - a legend of the statuses shown;
+    - «شهور» / «جدول» toggle buttons (`aria-pressed`) — the table is kept for long schedules;
+    - month cards: the title, `<ams-date>`, `paid / expected`, the pill;
+    - the hints «متأخر = بدأ ولم يُسدَّد كاملًا بعد مهلة الكافل», «الدفعة المعلّقة لا تُسقط تأخر الشهر حتى تُعتمد»,
+      «المبلغ في الخزينة؛ الصرف للمستفيد يتم يدويًا من المسؤول.» (D7).
+  - **Payment:**
+    - the amount defaults to one period, with no ceiling;
+    - the date has `maxDate` today;
+    - the hint reads «يُوزَّع المبلغ على أقدم الشهور غير المسددة ثم الشهور القادمة (مدفوع مقدمًا)؛ ما يزيد على الجدول
+      يبقى إيرادًا. المبلغ يبقى في الخزينة.»;
+    - each row's allocation shows «على الشهور», «رصيد دائن سابق» (pre-BS-A5 history only) and «خارج الجدول (إيراد)».
+  - **«إعدادات الكافل»:** grace only, with «0 = الشهر متأخر من أول يوم».
+- **Removals:**
+  - the supplier card's policy;
+  - the finance settings `policy` editor and key;
+  - `enum-labels` `overpaymentPolicy` (its API twin went at BS-A5);
+  - the `Sponsorship.Overpaid` / `HasCredit` messages.
+
+  `Finance.FutureDate` gains its way-out text.
+- **List:** the period cell uses `periodText`; the «المتبقي» caption reads «غير المسدد من المستحق — المفتوحة حتى اليوم».
+- **e2e:**
+  - `api.mjs`, `scope-kitchen-accountant.mjs` and `scripts/contract-inventory.mjs` defaulted to the misspelt
+    `../accosiation_api` (the bug BS-W0 fixed in `cloud-setup-web.sh`); all now default to `../association_api`;
+  - `fillDate` takes a field wrapper or the input itself (its `.or()` matched both).
+
+**Spec `sponsorship-view.spec.ts` (W-R5), 17 cases, table-driven, K3 included:**
+- started paid; overpaid by rounding;
+- not started fully paid → advance;
+- started unpaid or partly paid with `isOverdue` → late;
+- K3: started unpaid or partly paid inside the grace → «مستحق»;
+- not started unpaid, or partly paid in advance → «لم يبدأ»;
+- starts today;
+- suspended / cancelled / waived, whatever the flag;
+- an old unpaid row is «مستحق» unless the server flags it;
+- the labels; the titles; the period texts.
+
+**Proof `e2e/cloud/bsw5a.mjs` (API @ `7f2cadd`; Accountant in the UI, FinanceManager approving through the API): 21 steps, 0 failures.**
+```
+ok   the form has no end-date field and reads «مفتوحة المدة»; POST → 201 with endDate null — «المدة مفتوحة المدة — يُضاف شهر جديد تلقائيًا ليبقى الجدول سنة إلى الأمام»; body endDate null, startDate 2026-10-17
+ok   «تفعيل» → 204: 13 monthly rows a year ahead (psql) = 13 month cards; the first card «<month> <year>», dd/mm/yyyy, 0 / 1,000, «مستحق» or «متأخر» — psql 13, cards 13; first «أكتوبر 2026 17/10/2026 0 / 1,000 متأخر»
+ok   Accountant        open-ended sponsorship activated → /finance/sponsorships?open=<id> {"200":22,"201":1,"204":1}
+ok   6,000 (6 periods) recorded with no ceiling → 201 PendingApproval; the hint names FIFO + advance and the money staying in the account — «تُنشأ إيرادًا «بانتظار الاعتماد» (بند كفالات، المصدر: الكافل). عند الاعتماد يُوزَّع المبلغ على أقدم الشهور غير المسددة ثم الشهور القادمة (مدفوع مقدمًا)؛ ما يزيد على الجدول يبقى إيرادًا. المبلغ يبقى في الخزينة.»
+ok   approved: 1 «مدفوع» + 5 «مدفوع مقدمًا» + 7 «لم يبدأ»; tile «مدفوع مقدمًا» 5,000.00 = API totals.advance = psql — cards paid,advance,advance,advance,advance,advance,notStarted,notStarted,notStarted,notStarted,notStarted,notStarted,notStarted; tile 5,000.00 ج.م., received 6,000.00 ج.م.; API advance 5000, paidToDate 1000; psql 5000
+ok   the payment row: «على الشهور: 6,000.00», approved — INC_000152 17/10/2026 6,000.00 ج.م. على الشهور: 6,000.00 ج.م. معتمد
+ok   Accountant        advance shown → /finance/sponsorships?open=<id> {"200":13,"201":1}
+ok   Arabic only: «الكفالة» — none
+ok   Arabic only: «جدول الشهور» — none
+ok   Arabic only: «المدفوعات» — none
+ok   started last month: its started months «متأخر» (= the server late rows); a pending 500 leaves them late — psql late 2; before late,late,notStarted; pending late,late,notStarted; «بانتظار الاعتماد: 500.00 ج.م. — يُوزَّع على الشهور عند الاعتماد، ولا يُسقط تأخر شهر قبل ذلك.»
+ok   approved: the oldest month «مدفوع», the next still «متأخر»; the legend lists the shown statuses — paid,late,notStarted; legend «مدفوع متأخر لم يبدأ»
+ok   Accountant        late months → /finance/sponsorships?open=<id> {"200":21,"201":1}
+ok   Amend + «جعلها مفتوحة المدة» → body {amount, effectiveDate, makeOpenEnded: true}, no endDate → 204; psql EndDate null, rows grown a year ahead; the box is gone — body {"amount":450,"effectiveDate":"2026-10-17","makeOpenEnded":true}; psql EndDate null, rows 4 → 13; «17/10/2026 — 16/02/2027» → «من 17/10/2026 · مفتوحة المدة»
+ok   Accountant        amended to open-ended → /finance/sponsorships?open=<id> {"200":9,"204":1}
+ok   sponsor settings: grace only (no «الدفع الزائد»), PUT {graceDays} → 204 — «الكافل KPROOF-متبرع MVCOGXZX مهلة التأخر 0 يوم (الافتراضي العام)»; body {"graceDays":0}
+ok   a payment dated tomorrow: refused in the form (no request); the API answers 400 Finance.FutureDate — form «تاريخ الدفعة مطلوب، ولا يكون في المستقبل.» / field «التاريخ»; API 400 Finance.FutureDate
+ok   Accountant        future date refused → /finance/sponsorships?open=<id> {"200":7,"204":1}
+ok   the list period cell «من dd/mm/yyyy · مفتوحة المدة» — SPN_000059 KPROOF-متبرع MVCOGXZX KPROOF-مستفيد MVCOGXZX 450.00 ج.م. شهري من 17/10/2026 · مفتوحة المدة 0.00 ج.م. 450.00 ج.م. نشطة
+ok   Accountant        list → /finance/sponsorships {"200":5}
+ok   no Amend body carried an endDate — 6 writes
+bsw5a: 21 steps, 0 failures
+```
+- **Late from the first day (D1):** the first card of a sponsorship started today reads «متأخر», not «مستحق». It
+  started today, is unpaid, has grace 0 and `dueDate = today ≤ today`. «مستحق» (K3) needs a sponsor's own grace; it is
+  pinned by the spec.
+- **The late check:** psql counts the server's late rows with the A9 predicate (`State = 1` Open, started,
+  `DueDate <= today`, unpaid), grace 0. The first run's SQL used `State = 0`, which is wrong — Open is 1 — and that was
+  fixed.
+- **The FIFO + advance figures** are the A9.1 shape: `advance` 5000 = psql Σ paid where `PeriodStart > today`, and
+  `paidToDate` 1000.
+- **Amend:** 4 rows → 13 (the extender grows the schedule a year ahead on Amend).
+
+**`w12.mjs Accountant FinanceManager`: 136 steps, 0 failures.**
+```
+Accountant: landing /home, 20 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+FinanceManager: landing /home, 23 pages, 11 drawers, 403 0, GUIDs 0, failures 0
+```
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 51 files, 374 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+**Left for BS-W6:** `w10.mjs` still creates its sponsorship with «إلى» and the Reject/Credit policy steps. BS-W6 rewrites
+those steps to the FIFO/advance case, as planned.

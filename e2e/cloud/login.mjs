@@ -140,7 +140,9 @@ export async function foreignDates(page) {
 
 /** BS-W0: types an ISO date into the app's date field (`ams-field kind="date"`) as dd/mm/yyyy. */
 export async function fillDate(locator, iso) {
-  const field = locator.locator('input[data-date]').first().or(locator);
+  // The date field's own input inside a wrapper, else the locator itself (already the input).
+  const inner = locator.locator('input[data-date]').first();
+  const field = (await inner.count()) ? inner : locator;
   await field.fill(iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
   await field.blur();
 }

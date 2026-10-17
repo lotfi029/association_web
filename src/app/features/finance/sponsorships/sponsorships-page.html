@@ -28,7 +28,7 @@
 <div class="spn-metrics" data-testid="spn-metrics">
   <ams-metric label="كفالات نشطة" [value]="metrics().active" [detail]="caption('من ' + metrics().count)" />
   <ams-metric label="المحصَّل" [value]="money(metrics().received)" [detail]="caption('كل الفترات')" />
-  <ams-metric label="المتبقي" [value]="money(metrics().remaining)" [detail]="caption('حتى نهاية الكفالات')" />
+  <ams-metric label="المتبقي" [value]="money(metrics().remaining)" [detail]="caption('غير المسدد من المستحق — المفتوحة حتى اليوم')" />
   <ams-metric
     label="المتأخر"
     [value]="money(metrics().overdue)"

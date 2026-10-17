@@ -275,7 +275,6 @@ export const ENUM_LABELS = {
   installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
   /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */
   installmentPaymentStatus: { Paid: 'مدفوع', PartiallyPaid: 'مدفوع جزئيًا', Unpaid: 'غير مدفوع', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
-  overpaymentPolicy: { Reject: 'رفض الزيادة', Credit: 'رصيد دائن للكافل' },
   reconciliationKind: { CashCount: 'جرد نقدية', BankStatement: 'كشف حساب بنكي' },
   reconciliationStatus: { Draft: 'مسودة', PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمدة', Cancelled: 'ملغاة' },
   // ─── R2W0 Finance rev. 2 — copied verbatim from association_api `FinanceEnumLabels.cs:79-147` (the API wording wins) ─

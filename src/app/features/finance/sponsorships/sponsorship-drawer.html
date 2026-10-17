@@ -10,6 +10,9 @@
           <p class="muted">
             ← {{ d.beneficiaryNameAr }} · {{ money(d.amount) }} {{ periodicityLabel(d) }}
             <ams-pill [variant]="statusPill(d.status).variant">{{ statusPill(d.status).label }}</ams-pill>
+            @if (d.isOpenEnded) {
+              <ams-pill variant="info" data-testid="sponsorship-open-ended">مفتوحة المدة</ams-pill>
+            }
           </p>
           <div class="spn-stats" data-testid="sponsorship-totals">
             <div class="spn-stat">
@@ -30,15 +33,14 @@
                 {{ money(d.totals.overdue) }}
               </div>
             </div>
+            <div class="spn-stat spn-stat--accent">
+              <div class="spn-stat__label">مدفوع مقدمًا</div>
+              <div class="spn-stat__value" data-testid="total-advance">{{ money(d.totals.advance) }}</div>
+            </div>
           </div>
-          @if (d.totals.pending > 0 || d.totals.credit > 0) {
-            <p class="note" data-testid="sponsorship-pending-credit">
-              @if (d.totals.pending > 0) {
-                <span>بانتظار الاعتماد: {{ money(d.totals.pending) }}. </span>
-              }
-              @if (d.totals.credit > 0) {
-                <span data-testid="sponsorship-credit">رصيد دائن على الكفالة: {{ money(d.totals.credit) }} — يُستخدم عند التعديل أو الاستئناف.</span>
-              }
+          @if (d.totals.pending > 0) {
+            <p class="note" data-testid="sponsorship-pending">
+              بانتظار الاعتماد: {{ money(d.totals.pending) }} — يُوزَّع على الشهور عند الاعتماد، ولا يُسقط تأخر شهر قبل ذلك.
             </p>
           }
 
@@ -53,14 +55,15 @@
               <dt>المبلغ</dt>
               <dd class="num">{{ money(d.amount) }} {{ periodicityLabel(d) }}</dd>
               <dt>الفترة</dt>
-              <dd>{{ formatDateOnly(d.startDate) }} — {{ formatDateOnly(d.endDate) }}</dd>
+              <dd data-testid="sponsorship-period">{{ periodText(d) }}</dd>
               <dt>مهلة التأخر</dt>
               <dd data-testid="sponsorship-grace">{{ d.graceDays }} يوم</dd>
-              <dt>الدفع الزائد</dt>
-              <dd data-testid="sponsorship-policy">{{ enumLabel('overpaymentPolicy', d.overpaymentPolicy) }}</dd>
               @if (d.status !== 'Draft') {
                 <dt>نسبة التحصيل</dt>
-                <dd class="num">{{ d.totals.collectionRate.toFixed(2) }}٪ من المستحق حتى اليوم ({{ money(d.totals.dueToDate) }})</dd>
+                <dd data-testid="sponsorship-rate">
+                  <span class="num" dir="ltr">{{ number(d.totals.collectionRate) }}%</span> — المحصَّل عن المستحق حتى اليوم:
+                  {{ money(d.totals.paidToDate) }} من {{ money(d.totals.dueToDate) }}
+                </dd>
               }
               @if (d.purpose) {
                 <dt>الغرض</dt>
@@ -102,22 +105,34 @@
                       [step]="0.01"
                       [minValue]="0"
                       [value]="$any(amend().amount)"
-                      (valueChange)="amend.set({ amount: $any($event), effectiveDate: amend().effectiveDate, endDate: amend().endDate })"
+                      (valueChange)="setAmend('amount', $any($event))"
                     />
                     <ams-field
                       label="يسري من"
                       kind="date"
+                      [minDate]="d.startDate"
+                      [maxDate]="d.endDate"
                       [value]="amend().effectiveDate"
-                      (valueChange)="amend.set({ amount: amend().amount, effectiveDate: $any($event) ?? '', endDate: amend().endDate })"
+                      (valueChange)="setAmend('effectiveDate', $any($event) ?? '')"
                     />
-                    <ams-field
-                      label="نهاية جديدة (اختياري)"
-                      kind="date"
-                      [value]="amend().endDate"
-                      (valueChange)="amend.set({ amount: amend().amount, effectiveDate: amend().effectiveDate, endDate: $any($event) ?? '' })"
-                    />
+                    @if (!d.isOpenEnded) {
+                      <label class="spn-check">
+                        <input
+                          type="checkbox"
+                          data-testid="amend-open-ended"
+                          [checked]="amend().makeOpenEnded"
+                          (change)="setAmend('makeOpenEnded', $any($event.target).checked)"
+                        />
+                        جعلها مفتوحة المدة (بلا تاريخ نهاية)
+                      </label>
+                    }
                   </div>
-                  <p class="hint">يتغير المبلغ في الأقساط غير المدفوعة التي تبدأ من تاريخ السريان فقط؛ المدفوع لا يتغير.</p>
+                  <p class="hint">
+                    يتغير المبلغ في الأقساط غير المدفوعة من تاريخ السريان فقط؛ الشهور المدفوعة مقدمًا تبقى بسعرها القديم.
+                    @if (!d.isOpenEnded) {
+                      الكفالة المفتوحة لا تعود محددة المدة.
+                    }
+                  </p>
                   <div class="doc-actions">
                     <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="submitAmend()">تعديل الأقساط القادمة</ams-button>
                   </div>
@@ -139,7 +154,7 @@
                 <h3 class="spn-section">إنهاء أو إلغاء</h3>
                 <label class="spn-check">
                   <input type="checkbox" data-testid="waive-remaining" [checked]="waiveRemaining()" (change)="waiveRemaining.set($any($event.target).checked)" />
-                  التنازل عن المتبقي (الأقساط غير المدفوعة والرصيد الدائن)
+                  التنازل عن المتبقي (الأقساط غير المدفوعة)
                 </label>
                 <div class="doc-actions">
                   <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="complete()">إنهاء الكفالة</ams-button>
@@ -169,35 +184,67 @@
         @if (d.installments.length === 0) {
           <p class="note">يُولَّد الجدول عند تفعيل الكفالة.</p>
         } @else {
-          <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
-            <table class="lines" data-testid="schedule">
-              <thead>
-                <tr>
-                  <th class="num">#</th>
-                  <th>الفترة</th>
-                  <th>الاستحقاق</th>
-                  <th class="num">المتوقع</th>
-                  <th class="num">المدفوع</th>
-                  <th class="num">المتبقي</th>
-                  <th>الحالة</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (i of d.installments; track i.id) {
-                  <tr data-testid="installment-row">
-                    <td class="num">{{ i.seqNo }}</td>
-                    <td>{{ formatDateOnly(i.periodStart) }} — {{ formatDateOnly(i.periodEnd) }}</td>
-                    <td>{{ formatDateOnly(i.dueDate) }}</td>
-                    <td class="num">{{ money(i.expectedAmount) }}</td>
-                    <td class="num">{{ money(i.paidAmount) }}</td>
-                    <td class="num">{{ money(installmentRemaining(i)) }}</td>
-                    <td><ams-pill [variant]="installmentPill(i).variant">{{ installmentPill(i).label }}</ams-pill></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+          <div class="spn-months-head">
+            <div class="spn-legend" data-testid="month-legend">
+              @for (l of legend(); track l.label) {
+                <ams-pill [variant]="l.variant">{{ l.label }}</ams-pill>
+              }
+            </div>
+            <div class="spn-view" role="group" aria-label="طريقة العرض">
+              <ams-button size="sm" [variant]="scheduleView() === 'grid' ? 'primary' : 'secondary'" [attr.aria-pressed]="scheduleView() === 'grid'" (click)="scheduleView.set('grid')">شهور</ams-button>
+              <ams-button size="sm" [variant]="scheduleView() === 'table' ? 'primary' : 'secondary'" [attr.aria-pressed]="scheduleView() === 'table'" (click)="scheduleView.set('table')">جدول</ams-button>
+            </div>
           </div>
-          <p class="hint">المتأخر: قسط لم يُدفع كاملًا بعد تاريخ استحقاقه بأكثر من مهلة الكافل ({{ d.graceDays }} يوم).</p>
+          @if (scheduleView() === 'grid') {
+            <ul class="spn-months" data-testid="month-grid">
+              @for (m of months(); track m.i.id) {
+                <li class="spn-month" [class]="'spn-month spn-month--' + m.status" data-testid="month-card" [attr.data-status]="m.status">
+                  <div class="spn-month__head">
+                    <b>{{ m.title }}</b>
+                    <ams-date [value]="m.i.periodStart" />
+                  </div>
+                  <span class="spn-month__paid"><span class="num" dir="ltr">{{ number(m.i.paidAmount) }} / {{ number(m.i.expectedAmount) }}</span></span>
+                  <ams-pill [variant]="m.pill.variant">{{ m.pill.label }}</ams-pill>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
+              <table class="lines" data-testid="schedule">
+                <thead>
+                  <tr>
+                    <th class="num">#</th>
+                    <th>الفترة</th>
+                    <th>الاستحقاق</th>
+                    <th class="num">المتوقع</th>
+                    <th class="num">المدفوع</th>
+                    <th class="num">المتبقي</th>
+                    <th>الحالة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of months(); track m.i.id) {
+                    <tr data-testid="installment-row">
+                      <td class="num">{{ m.i.seqNo }}</td>
+                      <td>{{ formatDateOnly(m.i.periodStart) }} — {{ formatDateOnly(m.i.periodEnd) }}</td>
+                      <td>{{ formatDateOnly(m.i.dueDate) }}</td>
+                      <td class="num">{{ money(m.i.expectedAmount) }}</td>
+                      <td class="num">{{ money(m.i.paidAmount) }}</td>
+                      <td class="num">{{ money(installmentRemaining(m.i)) }}</td>
+                      <td><ams-pill [variant]="m.pill.variant">{{ m.pill.label }}</ams-pill></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <p class="hint">
+            متأخر = بدأ ولم يُسدَّد كاملًا بعد مهلة الكافل ({{ d.graceDays }} يوم). الدفعة المعلّقة لا تُسقط تأخر الشهر حتى تُعتمد.
+            @if (d.isOpenEnded) {
+              الكفالة مفتوحة المدة: يُضاف شهر جديد تلقائيًا ليبقى الجدول سنة إلى الأمام.
+            }
+          </p>
+          <p class="hint">المبلغ في الخزينة؛ الصرف للمستفيد يتم يدويًا من المسؤول.</p>
         }
       }
 
@@ -277,7 +324,7 @@
               [value]="payment().accountId"
               (valueChange)="setPayment('accountId', $any($event) ?? '')"
             />
-            <ams-field label="التاريخ" kind="date" [value]="payment().date" (valueChange)="setPayment('date', $any($event) ?? '')" />
+            <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="payment().date" (valueChange)="setPayment('date', $any($event) ?? '')" />
             <ams-field
               label="طريقة الدفع"
               kind="select"
@@ -289,8 +336,8 @@
             <ams-field label="ملاحظات (اختياري)" [value]="payment().notes" (valueChange)="setPayment('notes', $any($event) ?? '')" />
           </div>
           <p class="hint" data-testid="payable-hint">
-            تُنشأ إيرادًا «بانتظار الاعتماد» (بند {{ d.categoryNameAr }}، المصدر: الكافل). المتبقي القابل للسداد: {{ money(payable()) }} — سياسة الزيادة
-            لهذا الكافل: {{ enumLabel('overpaymentPolicy', d.overpaymentPolicy) }}.
+            تُنشأ إيرادًا «بانتظار الاعتماد» (بند {{ d.categoryNameAr }}، المصدر: الكافل). عند الاعتماد يُوزَّع المبلغ على أقدم الشهور غير
+            المسددة ثم الشهور القادمة (مدفوع مقدمًا)؛ ما يزيد على الجدول يبقى إيرادًا. المبلغ يبقى في الخزينة.
           </p>
           @if (paymentError(); as msg) {
             <p class="inline-error" data-testid="payment-error">{{ msg }}</p>
@@ -312,8 +359,6 @@
             <dd>{{ d.sponsorNameAr }}</dd>
             <dt>مهلة التأخر</dt>
             <dd>{{ s.graceDays }} يوم{{ s.isDefault ? ' (الافتراضي العام)' : ' (مخصص)' }}</dd>
-            <dt>الدفع الزائد</dt>
-            <dd>{{ enumLabel('overpaymentPolicy', s.overpaymentPolicy) }}{{ s.isDefault ? ' (الافتراضي العام)' : ' (مخصص)' }}</dd>
           </dl>
           <div class="formgrid">
             <ams-field
@@ -323,17 +368,10 @@
               [minValue]="0"
               [maxValue]="365"
               [value]="$any(settingsForm().graceDays)"
-              (valueChange)="settingsForm.set({ graceDays: $any($event), policy: settingsForm().policy })"
-            />
-            <ams-field
-              label="الدفع الزائد"
-              kind="select"
-              [options]="policyOptions"
-              [value]="settingsForm().policy"
-              (valueChange)="settingsForm.set({ graceDays: settingsForm().graceDays, policy: $any($event) })"
+              (valueChange)="settingsForm.set({ graceDays: $any($event) })"
             />
           </div>
-          <p class="hint">ينطبق على كل كفالات هذا الكافل. تغيير «رصيد دائن» إلى «رفض الزيادة» يُبقي الرصيد الدائن الموجود.</p>
+          <p class="hint">ينطبق على كل كفالات هذا الكافل. 0 = الشهر متأخر من أول يوم إن بدأ ولم يُسدَّد كاملًا.</p>
           @if (settingsError(); as msg) {
             <p class="inline-error">{{ msg }}</p>
           }

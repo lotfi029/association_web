@@ -36,16 +36,6 @@
                   (valueChange)="setValue(item.key, $any($event) ?? '')"
                 />
               }
-              @case ('policy') {
-                <ams-field
-                  [aria-label]="textFor(item.key).label"
-                  kind="select"
-                  [options]="policyOptions"
-                  [disabled]="!canUpdate()"
-                  [value]="valueFor(item)"
-                  (valueChange)="setValue(item.key, $any($event) ?? '')"
-                />
-              }
               @case ('number') {
                 <ams-field
                   [aria-label]="textFor(item.key).label"

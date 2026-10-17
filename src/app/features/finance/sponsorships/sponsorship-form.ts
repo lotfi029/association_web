@@ -6,6 +6,7 @@ import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumOptions } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
+import { AmsDate } from '@ui/date/date';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { isMoney, safeValue } from '../shared/finance-errors';
@@ -24,6 +25,7 @@ export interface SponsorshipFormValue {
   intervalUnit: IntervalUnit;
   intervalCount: number | null;
   startDate: string;
+  /** BS-A5: '' = open-ended (every new sponsorship). A Draft created with an end date keeps it, read-only, and resends it. */
   endDate: string;
   purpose: string;
   notes: string;
@@ -37,12 +39,13 @@ const MAX_AMOUNT = 100_000_000;
  * offered, 409 `Sponsorship.SponsorNotDonor` otherwise), the beneficiary from the finance lookup. The fund select shows the
  * caller's active funds (`Finance.Funds.View`; hidden without it — the server then defaults to the General fund); the
  * category is an Income category of that fund, empty = the server's «كفالات». Client checks mirror the server's
- * validators (amount > 0, ≤ 100,000,000, 2 decimals; Custom needs a unit and 1–366; end ≥ start) so their Latin-bearing
- * messages never reach the screen.
+ * validators (amount > 0, ≤ 100,000,000, 2 decimals; Custom needs a unit and 1–366) so their Latin-bearing messages never
+ * reach the screen. BS-W5a (BS-A5): a sponsorship has no end date — it is open-ended and its schedule grows a year ahead;
+ * a Draft that already has one shows it read-only and sends it back unchanged.
  */
 @Component({
   selector: 'app-sponsorship-form',
-  imports: [AmsButton, AmsField, AmsSupplierLookupPicker, FinanceBeneficiaryPicker],
+  imports: [AmsButton, AmsDate, AmsField, AmsSupplierLookupPicker, FinanceBeneficiaryPicker],
   template: `
     <div class="formgrid" data-testid="sponsorship-form">
       <ams-supplier-lookup-picker
@@ -82,8 +85,15 @@ const MAX_AMOUNT = 100_000_000;
         />
         <ams-field label="الوحدة" kind="select" [options]="unitOptions" [value]="form().intervalUnit" (valueChange)="set('intervalUnit', $any($event))" />
       }
-      <ams-field label="من" kind="date" [value]="form().startDate" (valueChange)="set('startDate', $any($event) ?? '')" />
-      <ams-field label="إلى" kind="date" [value]="form().endDate" (valueChange)="set('endDate', $any($event) ?? '')" />
+      <ams-field label="تبدأ من" kind="date" [value]="form().startDate" (valueChange)="set('startDate', $any($event) ?? '')" />
+      <div class="spn-end" data-testid="sponsorship-end">
+        <span class="spn-end__label">المدة</span>
+        @if (form().endDate) {
+          <span>تنتهي في <ams-date [value]="form().endDate" /> (مسجّلة في المسودة)</span>
+        } @else {
+          <span>مفتوحة المدة — يُضاف شهر جديد تلقائيًا ليبقى الجدول سنة إلى الأمام</span>
+        }
+      </div>
       @if (fundScope.canRead()) {
         <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="form().fundId" (valueChange)="pickFund($any($event) ?? '')" />
       }
@@ -222,7 +232,7 @@ export class SponsorshipForm {
       intervalUnit: custom ? f.intervalUnit : null,
       intervalCount: custom ? f.intervalCount : null,
       startDate: f.startDate,
-      endDate: f.endDate,
+      endDate: f.endDate || null,
       purpose: f.purpose.trim() || null,
       notes: f.notes.trim() || null,
     });
@@ -237,8 +247,8 @@ function validate(f: SponsorshipFormValue): string | null {
     const n = f.intervalCount;
     if (n === null || !Number.isInteger(n) || n < 1 || n > 366) return 'الدورة المخصصة تحتاج عددًا صحيحًا بين 1 و366 ووحدة.';
   }
-  if (!f.startDate || !f.endDate) return 'تاريخا البداية والنهاية مطلوبان.';
-  if (f.endDate < f.startDate) return 'تاريخ النهاية يجب أن يكون في تاريخ البداية أو بعده.';
+  if (!f.startDate) return 'تاريخ البداية مطلوب.';
+  if (f.endDate && f.endDate < f.startDate) return 'تاريخ النهاية يجب أن يكون في تاريخ البداية أو بعده.';
   if (f.purpose.trim().length > 500) return 'الغرض لا يتجاوز 500 حرف.';
   if (f.notes.trim().length > 1000) return 'الملاحظات لا تتجاوز 1000 حرف.';
   return null;

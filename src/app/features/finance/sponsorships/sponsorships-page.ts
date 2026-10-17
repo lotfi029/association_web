@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, todayCairo } from '@core/date/date';
+import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -28,7 +28,7 @@ import { FinanceBeneficiaryPicker } from './finance-beneficiary-picker';
 import { SponsorshipDrawer } from './sponsorship-drawer';
 import { sponsorshipErrorMessage } from './sponsorship-errors';
 import { SponsorshipForm, SponsorshipFormValue } from './sponsorship-form';
-import { periodicityLabel, round2, sponsorshipStatusPill } from './sponsorship-view';
+import { periodText, periodicityLabel, round2, sponsorshipStatusPill } from './sponsorship-view';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -182,7 +182,7 @@ export class SponsorshipsPage {
       case 'preset':
         return periodicityLabel(row);
       case 'period':
-        return `${formatDateOnly(row.startDate)} — ${formatDateOnly(row.endDate)}`;
+        return periodText(row);
       case 'received':
         return money(row.totals.received);
       case 'overdue':
@@ -217,7 +217,7 @@ export class SponsorshipsPage {
     this.createError.set(null);
     try {
       const { id } = await firstValueFrom(this.api.create(request));
-      this.toast.show('أُنشئت الكفالة مسودة. فعّلها لتوليد جدول الاستحقاقات.', 'success');
+      this.toast.show('أُنشئت الكفالة مسودة. فعّلها لتوليد جدول الشهور.', 'success');
       this.showCreate.set(false);
       this.list.reload();
       this.drawer.open(id);
@@ -234,10 +234,7 @@ export class SponsorshipsPage {
 }
 
 function emptyForm(): SponsorshipFormValue {
-  const today = todayCairo();
-  const [y, m, d] = today.split('-').map(Number);
-  // A year from today, the day before (a 12-installment monthly sponsorship by default).
-  const end = new Date(Date.UTC(y + 1, m - 1, d - 1)).toISOString().slice(0, 10);
+  // BS-A5: open-ended by default — no end date; the schedule grows a year ahead.
   return {
     sponsorId: null,
     sponsorLabel: null,
@@ -249,8 +246,8 @@ function emptyForm(): SponsorshipFormValue {
     preset: 'Monthly',
     intervalUnit: 'Month',
     intervalCount: 1,
-    startDate: today,
-    endDate: end,
+    startDate: todayCairo(),
+    endDate: '',
     purpose: '',
     notes: '',
   };

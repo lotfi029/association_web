@@ -6,7 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ROLES } from './login.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const API_DIR = resolve(process.env.AMS_API_DIR ?? join(HERE, '..', '..', '..', 'accosiation_api'));
+// BS-W5a: the sibling clone is `association_api` (the old default was misspelt, like cloud-setup-web.sh before BS-W0).
+export const API_DIR = resolve(process.env.AMS_API_DIR ?? join(HERE, '..', '..', '..', 'association_api'));
 export const client = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'ams-client.mjs')).href);
 
 const tokens = new Map();

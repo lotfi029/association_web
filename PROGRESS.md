@@ -7474,3 +7474,135 @@ Storekeeper 39 page/drawer steps, plus the Arabic-only checks).
 - `ng test`: 46 files, 335 tests;
 - `ng build --configuration production` exits 0;
 - hex 0, date 0, NameEn 0.
+
+## BS-W3 — beneficiary attachments (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A3 added:
+- `GET/POST /api/beneficiaries/{id}/attachments` → `BeneficiaryAttachmentItem`;
+- `GET …/{aid}/content`: the server's content type, with `Content-Disposition` `inline` for images and `attachment`
+  otherwise, plus RFC 6266 `filename*`;
+- `DELETE …/{aid}` → 204.
+
+Gates: `Inventory.Beneficiaries.Attachments.View` (Admin, InventoryManager, Storekeeper) and `.Manage` (Admin,
+InventoryManager). Limits: 50 per beneficiary (409), 10 MB (413), jpg/jpeg/png/webp/pdf/doc/docx/xls/xlsx with a content
+check (400), title 1..150.
+
+**What changed.**
+- **`data/beneficiaries/beneficiary-attachments-api.service.ts`:**
+  - `list`;
+  - `upload`: multipart `file` + `title`, `observe: 'events'`;
+  - `content`, read as a blob through `HttpClient`, so the bearer token applies;
+  - `contentUrl`;
+  - `remove`.
+- **Models:** `BeneficiaryAttachmentItem` and the limits (`ATTACHMENT_LIMIT` 50, `ATTACHMENT_MAX_MB` 10, `ATTACHMENT_TITLE_MAX`
+  150, `ATTACHMENT_EXTENSIONS`).
+- **New tab «المرفقات» in the beneficiary drawer** (and so on the profile page), after «البيانات», shown only with
+  `.Attachments.View`. Component `features/beneficiaries/attachments/beneficiary-attachments.*`:
+  - the counter «n / 50 مرفقًا»;
+  - **images** are a grid of thumbnails (W-R3):
+    - `appInView` (IntersectionObserver) starts a fetch only on screen;
+    - `FetchQueue` keeps at most 4 in flight;
+    - a skeleton shows until each one loads;
+    - the blob URLs live in `BlobUrlCache` (LRU, 32): revoked on eviction (re-fetched if still on screen), on a reload
+      that dropped the row (`retain`), when the beneficiary changes, and on destroy;
+  - **the lightbox:**
+    - `role="dialog" aria-modal="true"` named by the title, `CdkTrapFocus`, `useOverlay` and `useFocusReturn`;
+    - Escape when it is on top; ArrowLeft = «التالي», ArrowRight = «السابق» in RTL;
+    - «السابق» / «التالي» / «تنزيل»;
+    - it reuses the cached blob, else fetches it;
+  - **other files** are rows: a type badge (PDF / وورد / إكسل / ملف, `dir="ltr"`), the title, the original name in
+    `<bdi>`, the size («ك.ب» / «م.ب», Latin digits), the uploader name or «—», and `<ams-date time>`, with
+    «تنزيل» through `downloadFile`;
+  - **with `.Manage`:**
+    - the upload form (title + `ams-file-drop` with the API's 9 extensions and 10 MB, checked before any request; one
+      upload at a time);
+    - while it runs, the title, the drop and the button are disabled and the button reads «جارٍ الرفع…»;
+    - «حذف» goes through the confirm dialog (BR-007 exception #2);
+    - at 50 the form is replaced by «بلغ المستفيد الحد الأقصى…».
+- **`features/beneficiaries/beneficiary-errors.ts` `attachmentErrorText`:**
+  - the server's own Arabic `detail` for every `Beneficiary.Attachment*` code;
+  - the title's field error;
+  - a body-less 413 from a proxy → «حجم الملف أكبر من 10 ميجابايت.»;
+  - a body-less 404 → «المرفق أو المستفيد غير موجود.».
+- **New `ui/confirm-dialog` (`ams-confirm-dialog`):**
+  - modal, named by its title and described by its text;
+  - focus trapped, with «رجوع» first;
+  - Escape = «رجوع» when it is on top, never reaching the drawer;
+  - focus returned to the opener;
+  - `request()` → boolean; `busy` keeps it open while the caller's DELETE runs.
+
+  BS-W4 reuses it.
+- **`core/http/download.ts`** already reads `filename*` (W-R4); a spec case now pins the exact .NET
+  `ContentDispositionHeaderValue` shape (an ASCII `_` fallback plus the Arabic `filename*`).
+- **e2e `login.mjs` `launch()`** sets `LANG` / `LC_ALL` to `C.UTF-8` when the environment has none. Without it this
+  container's Chromium:
+  - saved a blob download named «شهادة.pdf» as «download» (proved: the same anchor saves the right name once the locale
+    is UTF-8);
+  - never fired `change` for an upload whose path was non-ASCII.
+
+  bsw3 also picks its files as buffers with their real Arabic names.
+
+**Specs (W-R5):**
+- `ui/confirm-dialog/confirm-dialog.spec.ts`, 5 cases: modal / named / described; focus captured on «رجوع» and trapped;
+  Escape → false, closed, focus back on the opener; confirm → true; «رجوع» → false. The CDK's
+  `InteractivityChecker` is given a layout-free checker, because jsdom has no layout.
+- `features/beneficiaries/attachments/thumb-loader.spec.ts`, 11 cases:
+  - LRU eviction revokes;
+  - `retain` / replace / `clear` give create count = revoke count;
+  - 12 tasks run ≤ 4 at a time, in order;
+  - a stopped queue starts nothing;
+  - the type badges;
+  - the size text.
+- `core/http/download.spec.ts`: + the .NET header case.
+
+**Proof `e2e/cloud/bsw3.mjs` (API @ `7f2cadd`): 22 steps, 0 failures.**
+```
+ok   while uploading (5 MB at ~1 MB/s): «جارٍ الرفع…», the title, the file drop and the button disabled (one upload at a time) — «جارٍ الرفع…» over 12 samples (3000 ms+); disabled title true, drop true, button true
+ok   png upload → 200 {id}, multipart title + file — 200 multipart/form-data; boundary=
+ok   the thumbnail is an authenticated blob: URL that decodes (64x48) — blob:http://localhost:4200/3b1… 64x48
+ok   pdf upload → 200; a file row: «PDF» badge, title, the Arabic file name, size, uploader name, dd/mm/yyyy HH:mm — PDF KPROOF-شهادة الميلاد BS3G8T6 شهادة ميلاد BS3G8T6.pdf · 133 بايت · KPROOF مدير المخزون · 17/10/2026 20:07 تنزيل حذف
+ok   the counter reads «2 / 50» — 2 / 50 مرفقًا
+ok   «تنزيل» saves the exact Arabic name (filename*) and the same bytes — «شهادة ميلاد BS3G8T6.pdf», 133 bytes
+ok   lightbox: a modal dialog named by the title, focus inside, the cached blob reused — named «KPROOF-صورة الهوية BS3G8T6», focus inside true, same blob true
+ok   InventoryManager  lightbox open → /beneficiaries/<id> {"200":28}
+ok   Escape closes the lightbox only (the page stays), focus back on its thumbnail — focus on thumb true, page /beneficiaries/<id>
+ok   attachments tab: Arabic only (file names and the type badges are data / dir=ltr) — none
+ok   an .exe and an 11 MB png are refused client-side, no request — «امتداد الملف غير مسموح به (.jpg .jpeg .png .webp .pdf .doc .docx .xls .xlsx فقط)» / «حجم الملف أكبر من الحد المسموح به (10 ميجابايت).», POSTs +0
+ok   a «.pdf» holding MZ bytes → 400 AttachmentContentMismatch, the server Arabic shown, nothing stored — 400 Beneficiary.AttachmentContentMismatch «محتوى الملف لا يطابق امتداده.»; psql rows 2
+ok   InventoryManager  uploads + refusals → /beneficiaries/<id> {"400":1}
+ok   «حذف» → the confirm dialog names it; «رجوع» keeps it, no DELETE — «سيُحذف «KPROOF-شهادة الميلاد BS3G8T6» وملفه نهائيًا ولا يمكن استرجاعه.»
+ok   «حذف» → DELETE 204, the row leaves the list and psql (BR-007 exception #2) — 204, psql rows for it: 0, total 1
+ok   InventoryManager  attachment removed → /beneficiaries/<id> {"200":1,"204":1}
+ok   13 images on a 480 px viewport: 0 fetched below the fold; after scrolling to the grid only the on-screen ones (10 of 13), ≤ 4 in flight — before scroll 0, fetched 10 [all on screen], on screen 10, peak in flight 4
+ok   scrolling down loads the rest (still ≤ 4 in flight, each fetched once) — loaded 13/13, fetches 13, peak 4
+ok   InventoryManager  thumbnails lazy-loaded → /beneficiaries/<id> {"200":35}
+ok   leaving the page revokes every object URL it created (W-R3) — {"created":13,"revoked":13,"open":0}
+ok   Storekeeper (Attachments.View only): the list, no upload, no remove — upload 0, remove buttons 0
+ok   Storekeeper       attachments, view only → /beneficiaries/<id> {"200":20}
+tag BS3G8T6
+bsw3: 22 steps, 0 failures
+```
+- **The busy state** is watched on a real request: CDP throttles the upload to ~1 MB/s, and the png carries 5 MB after
+  its `IEND`, which browsers ignore.
+- **The 13 images** are the UI png plus 12 added through the API (KPROOF titles, Arabic file names). Every `/content`
+  response was held for 500 ms, so the in-flight count is observable; the peak is 4.
+- **The content check:** the MZ «.pdf» passes the client checks (its name is allowed, its size is small) and reaches the
+  API, which refuses it on content.
+
+**Deviations:**
+- **W-R4 «with progress»:** the app's `HttpClient` uses Angular 22's default fetch backend, which reports no upload
+  progress. The button reads «جارٍ الرفع…» and shows a % only when progress events exist. Switching the whole app to
+  `withXhr()` for one bar is out of scope.
+- **W-R7 Firefox:** not available in this container (BS-W0 already recorded this).
+
+**`w12.mjs InventoryManager Storekeeper`: 170 steps, 0 failures.**
+```
+InventoryManager: landing /home, 27 pages, 14 drawers, 403 0, GUIDs 0, failures 0
+Storekeeper: landing /home, 22 pages, 13 drawers, 403 0, GUIDs 0, failures 0
+```
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 48 files, 352 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.

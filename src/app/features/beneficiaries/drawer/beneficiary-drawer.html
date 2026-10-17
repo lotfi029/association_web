@@ -102,6 +102,11 @@
         </div>
       }
 
+      @case ('att') {
+        @if (canSeeAttachments() && beneficiaryId(); as id) {
+          <app-beneficiary-attachments [beneficiaryId]="id" />
+        }
+      }
       @case ('dst') {
         <div class="tab-dst">
           @if (permissions.has(InventoryPermissions.Distributions.View)) {

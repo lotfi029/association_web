@@ -48,7 +48,10 @@ function password() {
 }
 
 export async function launch() {
-  return chromium.launch({ headless: true });
+  // BS-W3: without a UTF-8 locale (this container sets no LANG) Chromium saves a download with an Arabic name as
+  // «download» and never fires `change` for a non-ASCII upload path.
+  const lang = process.env.LANG || 'C.UTF-8';
+  return chromium.launch({ headless: true, env: { ...process.env, LANG: lang, LC_ALL: process.env.LC_ALL || lang } });
 }
 
 /**

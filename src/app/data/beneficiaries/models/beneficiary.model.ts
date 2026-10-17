@@ -97,3 +97,23 @@ export interface BeneficiaryListQuery {
   readonly priorityId?: string;
   readonly sort?: 'priorityRank';
 }
+
+/** BS-A3: `GET /api/beneficiaries/{id}/attachments` (`Inventory.Beneficiaries.Attachments.View`), newest first, ≤ 50 —
+ * `BeneficiaryAttachmentItem`. `uploadedByNameAr` is null when the employee no longer resolves («—», never the id). */
+export interface BeneficiaryAttachmentItem {
+  readonly id: string;
+  readonly title: string;
+  readonly originalName: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly isImage: boolean;
+  readonly uploadedByEmployeeId: string;
+  readonly uploadedByNameAr: string | null;
+  readonly uploadedAtUtc: string;
+}
+
+/** BS-A3 limits, the API's own: 50 per beneficiary (409), 10 MB (413), these extensions (400), a title of 1..150. */
+export const ATTACHMENT_LIMIT = 50;
+export const ATTACHMENT_MAX_MB = 10;
+export const ATTACHMENT_TITLE_MAX = 150;
+export const ATTACHMENT_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx'] as const;

@@ -26,12 +26,15 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { CASE_TYPES_MAX, CASE_TYPES_MIN, caseTypeNames } from '../list/beneficiaries-list';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
 import { BeneficiarySponsorships } from './beneficiary-sponsorships';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
   { id: 'dst', label: 'ما صُرف له' },
 ];
+/** BS-W3: «المرفقات» — only with `Inventory.Beneficiaries.Attachments.View`. */
+const ATTACHMENTS_TAB: DrawerTab = { id: 'att', label: 'المرفقات' };
 /** W10: «الكفالات» — only with `Finance.Sponsorships.View` (prototype v3.5 `ben` drawer). */
 const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
 
@@ -49,10 +52,11 @@ interface InfoFormModel {
 }
 
 /** M2 — the beneficiary drawer (prototype `ben` kind): «البيانات», «ما صُرف له» and, with `Finance.Sponsorships.View`,
- * «الكفالات». BS-W1: the needs tab is gone with the API's Needs (BS-A1). */
+ * «الكفالات». BS-W1: the needs tab is gone with the API's Needs (BS-A1). BS-W3: «المرفقات» with
+ * `Inventory.Beneficiaries.Attachments.View`. */
 @Component({
   selector: 'app-beneficiary-drawer',
-  imports: [AmsDate, AmsButton, AmsCheckList, AmsDrawer, AmsField, AmsPill, BeneficiarySponsorships],
+  imports: [AmsDate, AmsButton, BeneficiaryAttachments, AmsCheckList, AmsDrawer, AmsField, AmsPill, BeneficiarySponsorships],
   templateUrl: './beneficiary-drawer.html',
   styleUrl: './beneficiary-drawer.scss',
 })
@@ -74,7 +78,13 @@ export class BeneficiaryDrawer {
   readonly saved = output<void>();
 
   protected readonly canSeeSponsorships = computed(() => this.permissions.has(FinancePermissions.Sponsorships.View));
-  protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canSeeSponsorships() ? [...TABS, SPONSORSHIPS_TAB] : TABS));
+  protected readonly canSeeAttachments = computed(() => this.permissions.has(BeneficiariesPermissions.Attachments.View));
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => [
+    TABS[0],
+    ...(this.canSeeAttachments() ? [ATTACHMENTS_TAB] : []),
+    ...TABS.slice(1),
+    ...(this.canSeeSponsorships() ? [SPONSORSHIPS_TAB] : []),
+  ]);
   protected readonly activeTabId = signal('info');
 
   /** M9 F5/R7 (B1.2-2): the role-safe lookups — see `BeneficiariesListPage`'s identical comment. */

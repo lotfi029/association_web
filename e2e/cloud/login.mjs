@@ -114,7 +114,24 @@ export function plainText(text) {
  */
 export const FOREIGN_DATE = /\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b|\b\d{4}\/\d{1,2}\/\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/\d{2}\b(?!\/)|\b\d\/\d{1,2}\/\d{4}\b|\b\d{1,2}\/\d\/\d{4}\b|[\u0660-\u0669\u06f0-\u06f9]+/g;
 export async function foreignDates(page) {
-  const text = plainText(await page.evaluate(() => document.body.innerText));
+  // A text node of named KPROOF test data is stored content (an API proof may name a meal «… ٢ …»), not the app's own
+  // formatting — skipped like `latinWords` skips it.
+  const text = plainText(
+    await page.evaluate(() => {
+      const out = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const el = n.parentElement;
+        if (!el || el.closest('script, style, [hidden]') || n.textContent.includes('KPROOF')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        out.push(n.textContent);
+      }
+      return out.join('\n');
+    }),
+  );
   return [...new Set(text.match(FOREIGN_DATE) ?? [])];
 }
 
@@ -135,6 +152,7 @@ export async function visibleGuids(page) {
  * KS-W1 W1 Latin sweep: Latin words in the page's visible text, outside `dir="ltr"` elements, inputs and e-mails. A word
  * with no lowercase letter (a code or tag: KPR-S-…, EMP_0005, KPROOF, a run tag) or with a digit is allowed — the
  * plan's exemptions for codes, SKUs and batch numbers; KPROOF test data carries such tags in its Arabic names.
+ * A text node containing `KPROOF` is named test data and is skipped whole (CLAUDE.md: Latin is allowed in named stored data).
  * `allow` names data words a caller knows are stored content, not UI text (e.g. a seeded employee's English note).
  */
 export async function latinWords(page, root = 'body', { allow = [] } = {}) {
@@ -145,7 +163,8 @@ export async function latinWords(page, root = 'body', { allow = [] } = {}) {
     const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement;
-      if (!el || el.closest('[dir="ltr"], script, style, code.dev, [hidden]')) continue;
+      // BS-W2: a text node of named KPROOF test data is stored content (an API proof's English role note), skipped whole.
+      if (!el || el.closest('[dir="ltr"], script, style, code.dev, [hidden]') || n.textContent.includes('KPROOF')) continue;
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       const r = el.getBoundingClientRect();

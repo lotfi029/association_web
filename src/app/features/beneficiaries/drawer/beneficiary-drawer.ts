@@ -11,6 +11,7 @@ import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lo
 import type {
   BeneficiarySummary,
   CaseTypeLookupItem,
+  PriorityLookupItem,
   SocialStatusLookupItem,
   UpdateBeneficiaryRequest,
 } from '@data/beneficiaries/models/beneficiary.model';
@@ -20,8 +21,10 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
 import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsPill } from '@ui/pill/pill';
+import { AmsPill, priorityVariant } from '@ui/pill/pill';
+import { CASE_TYPES_MAX, CASE_TYPES_MIN, caseTypeNames } from '../list/beneficiaries-list';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { BeneficiarySponsorships } from './beneficiary-sponsorships';
 
@@ -37,7 +40,8 @@ interface InfoFormModel {
   nationalId: string;
   phone: string;
   socialStatusId: string;
-  caseTypeId: string;
+  caseTypeIds: readonly string[];
+  priorityId: string;
   householdSize: number | null;
   address: string;
   dateOfBirth: string;
@@ -48,7 +52,7 @@ interface InfoFormModel {
  * «الكفالات». BS-W1: the needs tab is gone with the API's Needs (BS-A1). */
 @Component({
   selector: 'app-beneficiary-drawer',
-  imports: [AmsDate, AmsButton, AmsDrawer, AmsField, AmsPill, BeneficiarySponsorships],
+  imports: [AmsDate, AmsButton, AmsCheckList, AmsDrawer, AmsField, AmsPill, BeneficiarySponsorships],
   templateUrl: './beneficiary-drawer.html',
   styleUrl: './beneficiary-drawer.scss',
 })
@@ -80,17 +84,34 @@ export class BeneficiaryDrawer {
   protected readonly caseTypes = rxResource<readonly CaseTypeLookupItem[], void>({
     stream: () => this.lookupsApi.caseTypeLookups(true),
   });
+  protected readonly priorities = rxResource<readonly PriorityLookupItem[], void>({
+    stream: () => this.lookupsApi.priorityLookups(true),
+  });
+  protected readonly priorityVariant = priorityVariant;
+  protected readonly caseTypeNames = caseTypeNames;
+  protected readonly caseTypesMin = CASE_TYPES_MIN;
+  protected readonly caseTypesMax = CASE_TYPES_MAX;
   protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() =>
     (this.socialStatuses.value() ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
   );
-  protected readonly caseTypeOptions = computed<readonly FieldOption[]>(() =>
-    (this.caseTypes.value() ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.nameAr })),
-  );
+  /** BS-A2 (A2.3): active case types, plus the ones this beneficiary already holds even if since deactivated (they may
+   * stay; a new pick must be active). A held inactive one is marked and can be unticked, never re-ticked once removed. */
+  protected readonly caseTypeOptions = computed<readonly CheckListOption[]>(() => {
+    const held = new Set((this.beneficiary()?.caseTypes ?? []).map((c) => c.id));
+    return (this.caseTypes.value() ?? [])
+      .filter((c) => c.isActive || held.has(c.id))
+      .map((c) => ({ value: c.id, label: c.isActive ? c.nameAr : `${c.nameAr} (غير مفعّل)`, disabled: !c.isActive }));
+  });
+  /** Same rule for the priority: active ones by rank, plus the held one when it was deactivated. */
+  protected readonly priorityOptions = computed<readonly FieldOption[]>(() => {
+    const heldId = this.beneficiary()?.priority?.id;
+    return [...(this.priorities.value() ?? [])]
+      .filter((p) => p.isActive || p.id === heldId)
+      .sort((a, b) => a.rank - b.rank)
+      .map((p) => ({ value: p.id, label: p.isActive ? p.nameAr : `${p.nameAr} (غير مفعّلة)` }));
+  });
   protected socialStatusName(id: string): string {
     return this.socialStatuses.value()?.find((s) => s.id === id)?.nameAr ?? '—';
-  }
-  protected caseTypeName(id: string): string {
-    return this.caseTypes.value()?.find((c) => c.id === id)?.nameAr ?? '—';
   }
   constructor() {
     effect(() => {
@@ -106,7 +127,8 @@ export class BeneficiaryDrawer {
     nationalId: '',
     phone: '',
     socialStatusId: '',
-    caseTypeId: '',
+    caseTypeIds: [],
+    priorityId: '',
     householdSize: null,
     address: '',
     dateOfBirth: '',
@@ -114,6 +136,7 @@ export class BeneficiaryDrawer {
   });
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
+  protected readonly triedSave = signal(false);
   protected readonly togglingActive = signal(false);
 
 
@@ -125,13 +148,15 @@ export class BeneficiaryDrawer {
       nationalId: d.nationalId ?? '',
       phone: d.phone ?? '',
       socialStatusId: d.socialStatusId,
-      caseTypeId: d.caseTypeId,
+      caseTypeIds: d.caseTypes.map((c) => c.id),
+      priorityId: d.priority?.id ?? '',
       householdSize: d.householdSize,
       address: d.address ?? '',
       dateOfBirth: d.dateOfBirth ?? '',
       notes: d.notes ?? '',
     });
     this.infoError.set(null);
+    this.triedSave.set(false);
     this.editingInfo.set(true);
   }
 
@@ -143,8 +168,13 @@ export class BeneficiaryDrawer {
     const id = this.beneficiaryId();
     if (!id) return;
     const f = this.infoForm();
-    if (!f.fullNameAr.trim() || !f.socialStatusId || !f.caseTypeId) {
-      this.infoError.set('الاسم بالعربية والحالة الاجتماعية ونوع الحالة حقول مطلوبة.');
+    this.triedSave.set(true);
+    if (!f.fullNameAr.trim() || !f.socialStatusId || f.caseTypeIds.length < CASE_TYPES_MIN) {
+      this.infoError.set('الاسم بالعربية والحالة الاجتماعية ونوع حالة واحد على الأقل حقول مطلوبة.');
+      return;
+    }
+    if (f.caseTypeIds.length > CASE_TYPES_MAX) {
+      this.infoError.set(`أنواع الحالة ${CASE_TYPES_MAX} على الأكثر.`);
       return;
     }
     const request: UpdateBeneficiaryRequest = {
@@ -152,7 +182,8 @@ export class BeneficiaryDrawer {
       nationalId: f.nationalId.trim() || null,
       phone: f.phone.trim() || null,
       socialStatusId: f.socialStatusId,
-      caseTypeId: f.caseTypeId,
+      caseTypeIds: f.caseTypeIds,
+      priorityId: f.priorityId || null,
       householdSize: f.householdSize,
       address: f.address.trim() || null,
       // M9 F4/R5: the server sets `DateOfBirth = dateOfBirth` unconditionally on every update

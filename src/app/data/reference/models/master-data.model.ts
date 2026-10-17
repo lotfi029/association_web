@@ -90,6 +90,20 @@ export interface SupplierSummary {
   readonly isActive: boolean;
 }
 
+/** BS-A2: one of a beneficiary's case types (`CaseTypeRef`), its name included. */
+export interface CaseTypeRef {
+  readonly id: string;
+  readonly nameAr: string;
+}
+
+/** BS-A2: a beneficiary's priority (`PriorityRef`); `colorToken` names a design-token tone (danger, warning, …). */
+export interface PriorityRef {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly rank: number;
+  readonly colorToken: string;
+}
+
 export interface BeneficiarySummary {
   readonly id: string;
   readonly beneficiaryNumber: string;
@@ -98,10 +112,13 @@ export interface BeneficiarySummary {
   readonly dateOfBirth: string | null;
   readonly phone: string | null;
   readonly socialStatusId: string;
-  readonly caseTypeId: string;
   readonly householdSize: number | null;
   readonly address: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
   readonly registeredOn: string;
+  /** BS-A2: 1..10 case types (was one `caseTypeId`), names included. */
+  readonly caseTypes: readonly CaseTypeRef[];
+  /** BS-A2: `null` for a beneficiary with no priority (every pre-BS row — never guessed). */
+  readonly priority: PriorityRef | null;
 }

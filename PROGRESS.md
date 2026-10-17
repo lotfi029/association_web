@@ -7359,3 +7359,118 @@ w12: 162 steps, 0 failures
 - `ng test`: 44 files, 313 tests;
 - `ng build --configuration production` exits 0;
 - hex 0, date 0, NameEn 0.
+
+## BS-W2 — beneficiary priority and case types (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A2 replaced the beneficiary's one `caseTypeId` with `caseTypes[]`
+(1..10, with names). It added an optional `priority {id, nameAr, rank, colorToken}`, the requests `caseTypeIds` and
+`priorityId`, the list filters `caseTypeId`, `priorityId` and `sort=priorityRank`, `/api/beneficiary-priorities`
+(`Settings.View` / `Settings.Update`, rank 1..1000 unique, no delete) and `/api/beneficiaries/lookups/priorities`.
+
+**What changed.**
+- **Models:** `master-data.model.ts` `BeneficiarySummary` gains `caseTypes: CaseTypeRef[]` and
+  `priority: PriorityRef | null`, and loses `caseTypeId`. `beneficiary.model.ts` adds `caseTypeIds`, `priorityId`,
+  `PrioritySummary`, the priority create/update bodies and `BeneficiaryListQuery`.
+- **API service:**
+  - `priorities()`, `createPriority()` and `updatePriority()` call the admin routes;
+  - `priorityLookups()` calls the role-safe echo.
+- **New `ui/check-list`** (`ams-check-list`), a fieldset of native checkboxes named by its legend:
+  - keyboard as is: Tab, then Space;
+  - `min` / `max`: at max the unchecked boxes are disabled;
+  - the Arabic errors «اختر خيارًا واحدًا على الأقل.» and «الحد الأقصى N.»;
+  - the hint «المختار n من max كحد أقصى»;
+  - a search above 8 options;
+  - the model keeps the options' order;
+  - an inactive option is checkable only while already held.
+- **`ui/pill` `priorityVariant(colorToken)`:** a stored tone name (danger/warning/success/info/accent/archived/neutral,
+  case and spaces ignored) gives that pill; anything else gives neutral, never a raw colour.
+  `PRIORITY_TONE_OPTIONS` holds the six tones with Arabic names.
+- **Beneficiary list:**
+  - a «الأولوية» column (pill or «—»), and «نوع الحالة» = the row's own names joined «، » (`caseTypeNames`);
+  - toolbar filters «نوع الحالة» / «الأولوية» and «ترتيب حسب الأولوية» → `caseTypeId` / `priorityId` /
+    `sort=priorityRank` (the server's order);
+  - the create card has a priority select (optional) and the case-type check-list (1..10, full width `.span-all`);
+  - a submit with 0 case types shows the error and sends nothing.
+- **Beneficiary drawer:**
+  - the details show «نوع الحالة» by name and «الأولوية» as a pill (`dateOfBirth` through `<ams-date>`);
+  - the edit form uses the same two controls;
+  - an inactive case type or priority the beneficiary already holds stays in the options, marked «(غير مفعّل)» /
+    «(غير مفعّلة)», so an unchanged save sends it back (A2.3); a new pick is active only.
+- **Profile page:** the meta line uses the row's case-type names (no lookup read), and the header shows the priority pill.
+- **Settings «البيانات الأساسية للمستفيدين» → a third card, «أولويات المستفيدين»:**
+  - rows by rank: rank, pill, colour name, active state;
+  - «تعديل» and «إلغاء التفعيل» / «تفعيل», with `Settings.Update`; **no delete** (BR-007);
+  - the form has name, rank (1..1000, prefilled with the next free one), colour (Arabic tone names) and a live pill
+    preview;
+  - a 409 `Priority.RankTaken` shows the server's `detail`.
+- **Date gate widened:** the interpolation and cell rules match any `…[Dd]ate…` field and a `||` fallback. That catches
+  the drawer's `{{ d.dateOfBirth || '—' }}`, which the BS-W0 rules missed; it now goes through `<ams-date>`.
+- **e2e `login.mjs`:** `latinWords` and `foreignDates` skip a text node that contains `KPROOF`. Named test data is stored
+  content (CLAUDE.md: Latin is allowed in named stored data). See the w12 note below.
+
+**Specs (W-R5):**
+- `ui/pill/pill.spec.ts`: 14 table cases for `priorityVariant`, plus every tone option round-trips with an Arabic name;
+- `ui/check-list/check-list.spec.ts`: 7 cases — fieldset/legend, order, max disabling, the held-inactive rule, min/max
+  errors and hint, search keeping checked rows.
+
+**Proof `e2e/cloud/bsw2.mjs` (API @ `7f2cadd`): 22 steps, 0 failures.**
+```
+ok   0 case types: refused client-side, Arabic error, no POST — «اختر خيارًا واحدًا على الأقل.», POSTs 0
+ok   at 10 case types the 11th box is disabled (an 11th can never be sent) — 39 boxes, disabled after 10: true ×29; «المختار 10 من 10 كحد أقصى»
+ok   InventoryManager  create form, 2 case types → /beneficiaries {"200":24}
+ok   create form: Arabic only — none
+ok   POST /api/beneficiaries → 201, caseTypeIds = the 2 ticked, priorityId = «عالية», no caseTypeId / *En key — 201 ticked [KPROOF-نوع BS0BYY01، KPROOF-نوع BS0BZP1I] caseTypeIds ["01a14a95-…","01a14a96-…"] priorityId = عالية
+ok   psql ben."BeneficiaryCaseTypes" = the 2 sent, priority «عالية» — psql [KPROOF-نوع BS0BYY01، KPROOF-نوع BS0BZP1I], priority عالية
+ok   filter «نوع الحالة» = «KPROOF-نوع BS0BYY01»: UI rows = API rows, same order, the new one in — UI 7 [BEN_0003, BEN_0004, BEN_0005, BEN_0008, BEN_0018…] API 7
+ok   filter «الأولوية» = «عالية»: UI rows = API rows, every pill «عالية» — UI 5 API 5; pills عالية
+ok   «ترتيب حسب الأولوية» (sort=priorityRank): UI order = API order, ranks ascending, no priority last — UI 44 rows, first BEN_0008, BEN_0009, BEN_0012; ranks 1 → 3 → 900 → 901 → Infinity
+ok   InventoryManager  list filtered + sorted → /beneficiaries {"200":7,"201":1}
+ok   settings: «أولويات المستفيدين» lists the priorities by rank — 1 عالية أحمر نشط … | 2 متوسطة برتقالي نشط … | 3 منخفضة أخضر نشط …
+ok   a rank already taken → 409 Priority.RankTaken, the server text shown — 409 «يوجد أولوية أخرى بنفس الترتيب.»
+ok   add a priority (rank free, «أزرق») → 201; psql row — 201 psql KPROOF-أولوية BS26IYA|902|info|t; preview ams-pill ams-pill--info
+ok   Admin             priority added → /settings?s=ben-lookups {"200":45,"201":1,"409":1}
+ok   deactivate: the row reads «غير نشط», no delete button, psql IsActive = f — 902 KPROOF-أولوية BS26IYA أزرق غير نشط تعديل تفعيل
+ok   a deactivated priority is still shown on the beneficiary holding it (header pill + details), case types by name — pill «KPROOF-أولوية BS26IYA», details «KPROOF-أولوية BS26IYA», case types «KPROOF-نوع BS0BYY01، KPROOF-نوع BS0BZP1I»
+ok   unchanged save keeps the held inactive priority + case types: PUT → 204, no caseTypeId / *En key — 204 option «KPROOF-أولوية BS26IYA (غير مفعّلة)», body keys fullNameAr,nationalId,phone,socialStatusId,caseTypeIds,priorityId,householdSize,address,dateOfBirth,notes
+ok   Admin             profile with inactive priority → /beneficiaries/<id> {"200":25,"204":2}
+ok   Storekeeper: no priorities card (no Settings.View) — /not-authorized
+ok   Storekeeper       settings refused → /not-authorized {"200":14}
+ok   Storekeeper list: «الأولوية» and «نوع الحالة» columns, no «+ إضافة أولوية» — الرقم | الاسم | الأولوية | الحالة الاجتماعية | نوع الحالة | #أفراد الأسرة | التسجيل | الحالة
+ok   Storekeeper       beneficiary list → /beneficiaries {"200":14}
+tag BS26IYA
+bsw2: 22 steps, 0 failures
+```
+- **Unchanged-save check:** the unchanged edit save (Admin, `«تعديل» → «حفظ»`) is the beneficiary edit body that bsw0b
+  deferred to this session. It carries `caseTypeIds` and no `*En` / `caseTypeId` key.
+- **11 case types:**
+  - The 11-case-type refusal is structural: at 10 every unchecked box is disabled, so an 11th can't be ticked, and the
+    save path also refuses > 10.
+  - The dev DB had only a few real case types, so the proof keeps 8 `KPROOF-نوع BS2-n` case types for the check. It
+    reactivates them at the start and deactivates them at the end (never deletes them).
+- **Ranks 900 / 901 / 902:**
+  - 900 is a priority another session left in the shared dev DB;
+  - 901 and 902 are this proof's earlier and final runs, each deactivated by the proof.
+- **Proof fixes during the session:**
+  - **Zoneless change detection:** it re-renders after a click resolves, so the proof waits for the check-list hint
+    before reading the disabled boxes.
+  - **Response waits:** each list read waits for its own `GET /api/beneficiaries?<param>` response and the re-rendered
+    row count.
+  - **Filter selects:** these are targeted as `select[aria-label=…]`. `ams-field`'s host keeps the static
+    `aria-label` attribute, so `getByLabel` matched both.
+
+**`w12.mjs Admin InventoryManager Storekeeper`: 400 steps, 0 failures** (Admin 115, InventoryManager 46,
+Storekeeper 39 page/drawer steps, plus the Arabic-only checks).
+- **The first run had 13 failures, all stored KPROOF rows** created today by the API's kproof suite (run in the
+  background, **446 / 446 passed**):
+  - the role `KPROOF-LD-MVCL279X`, whose description reads «KPROOF LD: no Loans.View (and no Finance claim - fin1 2
+    checks that)» — `/roles`;
+  - an adjustment reason «KPROOF KXF6 args»;
+  - the meal «KPROOF-وجبة مفتوح ٢ MVCL279X-47», whose «٢» tripped the foreign-date check on four kitchen pages.
+- None of them is UI text. The sweep helpers now skip a text node containing `KPROOF`, the rule CLAUDE.md states, and
+  the re-run is clean. The rows are left as they are (BR-007).
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 46 files, 335 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.

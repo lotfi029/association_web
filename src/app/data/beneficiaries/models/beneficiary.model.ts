@@ -6,7 +6,7 @@
  * `BeneficiarySummary` is the same shape `data/reference`'s `MasterDataApiService` already reads —
  * reused from there, per the `data -> data/reference` boundary carve-out.
  */
-export type { BeneficiarySummary } from '@data/reference/models/master-data.model';
+export type { BeneficiarySummary, CaseTypeRef, PriorityRef } from '@data/reference/models/master-data.model';
 
 export interface CreateBeneficiaryCommand {
   readonly fullNameAr: string;
@@ -14,7 +14,10 @@ export interface CreateBeneficiaryCommand {
   readonly dateOfBirth?: string | null;
   readonly phone?: string | null;
   readonly socialStatusId: string;
-  readonly caseTypeId: string;
+  /** BS-A2: 1..10 distinct case types; a new one must be active (409 `CaseType.Inactive`), one already held may stay. */
+  readonly caseTypeIds: readonly string[];
+  /** BS-A2: optional; same active rule (409 `Priority.Inactive`). */
+  readonly priorityId?: string | null;
   readonly householdSize?: number | null;
   readonly address?: string | null;
   readonly notes?: string | null;
@@ -59,4 +62,38 @@ export interface CreateBeneficiaryLookupCommand {
 export interface UpdateBeneficiaryLookupRequest {
   readonly nameAr: string;
   readonly isActive: boolean;
+}
+
+/** BS-A2: `GET /api/beneficiary-priorities` (`Settings.View`) — `PrioritySummary`. */
+export interface PrioritySummary {
+  readonly id: string;
+  readonly nameAr: string;
+  /** 1..1000, unique (409 `Priority.RankTaken`); lower ranks first in `sort=priorityRank`. */
+  readonly rank: number;
+  readonly colorToken: string;
+  readonly isActive: boolean;
+}
+
+/** BS-A2: the role-safe picker echo (`/api/beneficiaries/lookups/priorities`, `Inventory.Beneficiaries.View`). */
+export type PriorityLookupItem = PrioritySummary;
+
+/** `POST /api/beneficiary-priorities` (`Settings.Update`). */
+export interface CreatePriorityCommand {
+  readonly nameAr: string;
+  readonly rank: number;
+  readonly colorToken: string;
+}
+
+/** `PUT /api/beneficiary-priorities/{id}` — deactivating is `isActive: false`; there is no delete (BR-007). */
+export interface UpdatePriorityRequest extends CreatePriorityCommand {
+  readonly isActive: boolean;
+}
+
+/** BS-A2: the list's query (`GET /api/beneficiaries`): `caseTypeId` matches any of a beneficiary's case types. */
+export interface BeneficiaryListQuery {
+  readonly includeInactive?: boolean;
+  readonly searchText?: string;
+  readonly caseTypeId?: string;
+  readonly priorityId?: string;
+  readonly sort?: 'priorityRank';
 }

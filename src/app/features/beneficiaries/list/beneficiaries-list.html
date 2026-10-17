@@ -26,11 +26,22 @@
         (valueChange)="updateCreateField('socialStatusId', $any($event) ?? '')"
       />
       <ams-field
-        label="نوع الحالة"
+        label="الأولوية (اختياري)"
         kind="select"
+        [optional]="true"
+        [options]="priorityOptions()"
+        [value]="createForm().priorityId"
+        (valueChange)="updateCreateField('priorityId', $any($event) ?? '')"
+      />
+      <ams-check-list
+        class="span-all"
+        label="نوع الحالة (من 1 إلى 10)"
         [options]="caseTypeOptions()"
-        [value]="createForm().caseTypeId"
-        (valueChange)="updateCreateField('caseTypeId', $any($event) ?? '')"
+        [min]="caseTypesMin"
+        [max]="caseTypesMax"
+        [showErrors]="triedCreate()"
+        [value]="createForm().caseTypeIds"
+        (valueChange)="updateCreateField('caseTypeIds', $event)"
       />
       <ams-field
         label="أفراد الأسرة (اختياري)"
@@ -65,6 +76,26 @@
       [value]="searchText()"
       (input)="searchText.set($any($event.target).value)"
     />
+    <ams-field
+      class="filter"
+      aria-label="نوع الحالة"
+      kind="select"
+      [options]="caseTypeFilterOptions()"
+      [value]="caseTypeFilter()"
+      (valueChange)="caseTypeFilter.set($any($event) ?? '')"
+    />
+    <ams-field
+      class="filter"
+      aria-label="الأولوية"
+      kind="select"
+      [options]="priorityFilterOptions()"
+      [value]="priorityFilter()"
+      (valueChange)="priorityFilter.set($any($event) ?? '')"
+    />
+    <label class="checkbox-row">
+      <input type="checkbox" [checked]="sortByPriority()" (change)="sortByPriority.set($any($event.target).checked)" />
+      ترتيب حسب الأولوية
+    </label>
     <label class="checkbox-row">
       <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
       عرض غير النشطين
@@ -76,6 +107,13 @@
     <ams-empty message="لا نتائج." />
   } @else {
     <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openProfile($event.id)">
+      <ng-template amsCellTemplate="priority" let-row>
+        @if (row.priority; as p) {
+          <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
+        } @else {
+          —
+        }
+      </ng-template>
       <ng-template amsCellTemplate="isActive" let-row>
         <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
       </ng-template>

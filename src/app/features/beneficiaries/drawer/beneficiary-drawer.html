@@ -12,13 +12,21 @@
               <dt>الرقم القومي</dt>
               <dd dir="ltr">{{ d.nationalId || '—' }}</dd>
               <dt>تاريخ الميلاد</dt>
-              <dd>{{ d.dateOfBirth || '—' }}</dd>
+              <dd><ams-date [value]="d.dateOfBirth" /></dd>
               <dt>الهاتف</dt>
               <dd dir="ltr">{{ d.phone || '—' }}</dd>
               <dt>الحالة الاجتماعية</dt>
               <dd>{{ socialStatusName(d.socialStatusId) }}</dd>
               <dt>نوع الحالة</dt>
-              <dd>{{ caseTypeName(d.caseTypeId) }}</dd>
+              <dd data-testid="ben-case-types">{{ caseTypeNames(d) }}</dd>
+              <dt>الأولوية</dt>
+              <dd data-testid="ben-priority">
+                @if (d.priority; as p) {
+                  <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
+                } @else {
+                  —
+                }
+              </dd>
               <dt>أفراد الأسرة</dt>
               <dd>{{ d.householdSize === null ? '—' : d.householdSize }}</dd>
               <dt>العنوان</dt>
@@ -51,11 +59,22 @@
                 (valueChange)="updateInfoField('socialStatusId', $any($event) ?? '')"
               />
               <ams-field
-                label="نوع الحالة"
+                label="الأولوية (اختياري)"
                 kind="select"
+                [optional]="true"
+                [options]="priorityOptions()"
+                [value]="infoForm().priorityId"
+                (valueChange)="updateInfoField('priorityId', $any($event) ?? '')"
+              />
+              <ams-check-list
+                class="span-all"
+                label="نوع الحالة (من 1 إلى 10)"
                 [options]="caseTypeOptions()"
-                [value]="infoForm().caseTypeId"
-                (valueChange)="updateInfoField('caseTypeId', $any($event) ?? '')"
+                [min]="caseTypesMin"
+                [max]="caseTypesMax"
+                [showErrors]="triedSave()"
+                [value]="infoForm().caseTypeIds"
+                (valueChange)="updateInfoField('caseTypeIds', $event)"
               />
               <ams-field
                 label="أفراد الأسرة"

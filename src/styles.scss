@@ -3,6 +3,7 @@
 @use 'styles/breakpoints' as bp;
 @use 'styles/print';
 @use 'styles/shell';
+@use 'styles/field';
 
 // Base resets, ported from the prototype's own body/heading/.num rules.
 * {

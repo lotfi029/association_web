@@ -265,3 +265,29 @@ export function formatInstantCairo(value: string | null | undefined): string {
 export function cairoDateOf(value: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO_TZ }).format(new Date(value));
 }
+
+/** The date-range shortcuts (`ams-date-range`): ids and their ISO range for a given Cairo `today`. */
+export type DateRangePreset = 'today' | 'yesterday' | 'last7' | 'thisMonth' | 'lastMonth' | 'yearStart';
+
+export const DATE_RANGE_PRESETS: readonly DateRangePreset[] = ['today', 'yesterday', 'last7', 'thisMonth', 'lastMonth', 'yearStart'];
+
+/** One shortcut's `{ from, to }` (inclusive), computed from `today` by string arithmetic only. */
+export function datePresetRange(preset: DateRangePreset, today: string): { readonly from: string; readonly to: string } {
+  const monthStart = `${today.slice(0, 7)}-01`;
+  switch (preset) {
+    case 'today':
+      return { from: today, to: today };
+    case 'yesterday': {
+      const y = addDays(today, -1);
+      return { from: y, to: y };
+    }
+    case 'last7':
+      return { from: addDays(today, -6), to: today };
+    case 'thisMonth':
+      return { from: monthStart, to: today };
+    case 'lastMonth':
+      return { from: addMonths(monthStart, -1), to: addDays(monthStart, -1) };
+    case 'yearStart':
+      return { from: `${today.slice(0, 4)}-01-01`, to: today };
+  }
+}

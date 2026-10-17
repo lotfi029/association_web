@@ -15,6 +15,7 @@ import { ServerPaging, totalCount } from '@util/server-paging';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
@@ -72,7 +73,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-extras-list-page',
-  imports: [AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, AmsTabs, KitExtraDrawer, KitExtraForm],
+  imports: [AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, AmsTabs, KitExtraDrawer, KitExtraForm],
   templateUrl: './extras-list.html',
   styleUrl: './extras-list.scss',
 })

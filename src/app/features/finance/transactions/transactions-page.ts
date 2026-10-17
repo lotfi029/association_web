@@ -18,6 +18,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { ListPager } from './list-pager';
@@ -57,6 +58,7 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
     AmsButton,
     AmsCard,
     AmsEmpty,
+    AmsDateRange,
     AmsField,
     AmsTable,
     ListPager,

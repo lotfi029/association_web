@@ -10,8 +10,7 @@
     <ams-field placeholder="بحث برقم المستند…" aria-label="بحث برقم المستند" [value]="search()" (valueChange)="set(search, $event)" />
     <ams-field label="النوع" kind="select" [options]="typeOptions()" [value]="type()" (valueChange)="set(type, $event)" />
     <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="set(status, $event)" />
-    <ams-field label="من" kind="date" [value]="from()" (valueChange)="set(from, $event)" />
-    <ams-field label="إلى" kind="date" [value]="to()" (valueChange)="set(to, $event)" />
+    <ams-date-range [from]="from()" [to]="to()" (fromChange)="set(from, $event)" (toChange)="set(to, $event)" />
     <button type="button" class="chip" data-testid="drafts-only" [attr.aria-pressed]="draftsOnly()" (click)="toggleDrafts()">المسودات فقط</button>
     <button type="button" class="chip chip--ghost" (click)="clear()">مسح التصفية</button>
   </div>

@@ -18,15 +18,28 @@
         </div>
       }
       <div class="filters" data-testid="report-filters">
-        @for (f of report().filters; track f.param) {
+        @for (f of report().filters; track f.param; let i = $index) {
           @switch (f.kind) {
             @case ('date') {
-              <ams-field
-                [label]="f.label"
-                kind="date"
-                [value]="valueOf(f)"
-                (valueChange)="setFilter(f.param, $any($event))"
-              />
+              @if (rangeRoles()[f.param]; as r) {
+                @if (r.role === 'from') {
+                  <ams-date-range
+                    [fromLabel]="f.label"
+                    [toLabel]="r.toLabel"
+                    [from]="valueOf(f)"
+                    [to]="valueOf(report().filters[i + 1])"
+                    (fromChange)="setFilter(f.param, $event)"
+                    (toChange)="setFilter(r.toParam, $event)"
+                  />
+                }
+              } @else {
+                <ams-field
+                  [label]="f.label"
+                  kind="date"
+                  [value]="valueOf(f)"
+                  (valueChange)="setFilter(f.param, $any($event))"
+                />
+              }
             }
             @case ('month') {
               <ams-field

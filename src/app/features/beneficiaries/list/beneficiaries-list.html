@@ -53,6 +53,7 @@
       <ams-field
         label="تاريخ الميلاد (اختياري)"
         kind="date"
+        startView="year"
         [value]="createForm().dateOfBirth"
         (valueChange)="updateCreateField('dateOfBirth', $any($event))"
       />

@@ -78,6 +78,7 @@ export interface FieldOption {
           [disabled]="disabled()"
           [minDate]="minDate()"
           [maxDate]="maxDate()"
+          [startView]="startView()"
           [value]="$any(value()) ?? ''"
           (valueChange)="value.set($any($event))"
           (blurred)="touched.set(true)"
@@ -139,6 +140,8 @@ export class AmsField<TValue extends string | number | null = string> {
   /** BS-W0: `kind="date"`/`"month"` only — ISO bounds (not `min`/`max`: see `minValue`'s note on Signal Forms). */
   readonly minDate = input<string | null>(null);
   readonly maxDate = input<string | null>(null);
+  /** `kind="date"` only: `'year'` opens an empty field's calendar on the years (a birth date). */
+  readonly startView = input<'day' | 'year'>('day');
 
   // FormValueControl<TValue> contract — Signal Forms' [formField] binds directly to these.
   readonly value = model<TValue>('' as TValue);

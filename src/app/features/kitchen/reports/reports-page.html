@@ -11,7 +11,20 @@
     <div class="filters">
       @for (f of def.filters; track f.param) {
         @if (f.kind === 'date') {
-          <ams-field [label]="f.label" kind="date" [value]="filterValues()[f.param] ?? ''" (valueChange)="updateFilter(f.param, $any($event) ?? '')" />
+          @if (rangeRoles()[f.param]; as r) {
+            @if (r.role === 'from') {
+              <ams-date-range
+                [fromLabel]="f.label"
+                [toLabel]="r.toLabel"
+                [from]="filterValues()[f.param] ?? ''"
+                [to]="filterValues()[r.toParam] ?? ''"
+                (fromChange)="updateFilter(f.param, $event)"
+                (toChange)="updateFilter(r.toParam, $event)"
+              />
+            }
+          } @else {
+            <ams-field [label]="f.label" kind="date" [value]="filterValues()[f.param] ?? ''" (valueChange)="updateFilter(f.param, $any($event) ?? '')" />
+          }
         } @else {
           <ams-field
             [label]="f.label"

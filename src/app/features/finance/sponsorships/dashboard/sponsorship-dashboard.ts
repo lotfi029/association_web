@@ -13,6 +13,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPill } from '@ui/pill/pill';
 import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
 
@@ -42,7 +43,7 @@ interface Range {
  */
 @Component({
   selector: 'app-sponsorship-dashboard',
-  imports: [AmsButton, AmsCard, AmsDate, AmsField, AmsPill, RouterLink],
+  imports: [AmsButton, AmsCard, AmsDate, AmsDateRange, AmsField, AmsPill, RouterLink],
   templateUrl: './sponsorship-dashboard.html',
   styleUrls: ['../../shared/finance.scss', './sponsorship-dashboard.scss'],
 })

@@ -7,8 +7,7 @@
       }
     </p>
     <div class="sd-filters" data-testid="dashboard-filters">
-      <ams-field label="من" kind="date" [value]="draft().from" (valueChange)="setDraft('from', $any($event) ?? '')" />
-      <ams-field label="إلى" kind="date" [value]="draft().to" (valueChange)="setDraft('to', $any($event) ?? '')" />
+      <ams-date-range [from]="draft().from" [to]="draft().to" (fromChange)="setDraft('from', $event)" (toChange)="setDraft('to', $event)" />
       <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="draft().fundId" (valueChange)="pickFund($any($event) ?? '')" data-testid="dashboard-fund" />
       <ams-button variant="primary" size="sm" (click)="apply()">تطبيق</ams-button>
     </div>

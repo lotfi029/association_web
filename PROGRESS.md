@@ -8176,3 +8176,46 @@ w12 opens a drawer only for lists that have rows.
    API's text: a `blob` request's error body is a Blob. «تنزيل» uses it too.
 3. **The C-1 component spec runs in jsdom,** where every tile counts as on screen. The real IntersectionObserver is
    covered by the bsw3 lazy step (13 images, ≤ 4 in flight, every blob URL revoked).
+
+## DF-W1 — date fields: the matching box (design أ) and the range calendar (design د) (cloud, claude/happy-franklin-7puadd)
+
+**Why.** Every date box rendered as the browser's bare input (square, ~26 px, neighbours overlapping). The cause was
+`.ams-field` living in `field.scss`: Angular scopes that file to `AmsField`'s view, and the date box is
+`ams-date-input`'s own `<input class="ams-field">`, so the rule never reached it. The owner picked design أ (the box) and
+design د (the calendar) from four mockups.
+
+**Changes.**
+- `.ams-field` moved to the global `src/styles/_field.scss` (38 px, `--r-input`, plus a focus ring). This fixes all 67
+  date and month fields at once.
+- The calendar button sits at the inline start, in the accent colour. A month field reads «أكتوبر 2026» and shows
+  `mm/yyyy` while edited.
+- `ui/field/calendar.ts` (`ams-calendar`) is the one grid, extracted from `date-input.ts`:
+  - 7 full weekday columns;
+  - the title climbs day → month → a page of 12 years;
+  - range highlighting;
+  - `startView="year"`, used by the beneficiary birth date in the create form and the drawer.
+- `ui/field/date-range.ts` (`ams-date-range`) shows two boxes and one calendar, with the shortcuts اليوم، أمس، آخر 7
+  أيام، هذا الشهر، الشهر الماضي، منذ بداية السنة (`util/date` `datePresetRange`).
+  - The first click starts a range and the second ends it (swapped if earlier) and commits both. A shortcut commits both
+    at once; «مسح» clears both.
+- **Converted to `ams-date-range`:**
+  - transactions, entries, the sponsorship dashboard, loan collections, the loan fund summary, all documents, kitchen
+    extras;
+  - every adjacent from/to pair in the inventory, kitchen and finance report registries, through `util/date-filters`
+    `dateRangeRoles` at render time. The registries and query strings are unchanged.
+- **Kept as two single fields:** the season form, the leave request, the loan wizard and drawer, and the permission
+  expiry. Each has its own start/end rules or is not a range.
+
+**Checks.**
+- `ng lint` 0 errors.
+- `ng test` 56 files, 423 tests: the new `date-range.spec.ts` and `date-filters.spec.ts`, plus the year path and month
+  name in `date-input.spec.ts`, and the presets in `date.spec.ts`.
+- Gates: hex 0, date 0, NameEn 0, secrets 0.
+- `ng build --configuration production` passed with no budget warning.
+- Live (`ng serve` → the dev API, Admin) screenshots:
+  - the dashboard range open on «منذ بداية السنة»;
+  - an R-S1 filter row;
+  - the R-S2 month field open on its months;
+  - the beneficiary birth date opening on 1992–2003.
+- The e2e hooks are kept: `input[data-date]`, `.ams-date`, `.ams-date__btn`, `[data-iso]`.
+

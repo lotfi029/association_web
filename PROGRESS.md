@@ -7265,3 +7265,97 @@ kind|KPROOF-مساهمة BS0BZP1I
 **Deviation:** the beneficiary create/edit body is proved in `bsw2`, not here. Until BS-W2 the form still sends
 `caseTypeId`, which the BS-A2 API refuses (it needs `caseTypeIds`), so the save can't succeed before W2. Every one of
 the 6 `fullNameEn` uses is removed in this commit.
+
+## BS-W1 — Needs removed, permission catalog 201 (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A1 removed `/api/needs*`, `/api/beneficiaries/{id}/needs`, the
+needs-fulfilment report, `needId` on distribution lines, the confirm body, `needsDueThisPeriod` and the
+`Inventory.NeedPeriodAnchor` setting. BS-A3/A4 added the attachment permissions and the beneficiary delete
+(catalog 201).
+
+**What changed.**
+- **Deleted:** `features/beneficiaries/needs/*` (the «الاحتياجات» page) and `data/beneficiaries/needs-api.service.ts`.
+  The Need types are gone from `beneficiary.model.ts`.
+- **IA:**
+  - the `bens` page keeps one tab (`ia.ts`), and its `needs` loader is gone (`app.pages.ts`);
+  - `/beneficiaries/needs` now redirects to `/beneficiaries`, the list (`legacy-map.ts`); the old URL is kept, as
+    CLAUDE.md asks;
+  - the generated `legacy-routes.fixture.ts` line's guard becomes `Inventory.Beneficiaries.View`. That is a hand edit,
+    commented in place, because its old guard is a permission the API no longer has. The legacy spec still checks 68
+    routes.
+- **Beneficiary drawer:**
+  - the needs tab, its form and actions are gone, along with the reason dialog and the product helpers only needs used;
+  - the `dst` tab's class `tab-needs` is renamed `tab-dst`;
+  - the profile page doc is updated.
+- **Inventory distribution drawer:**
+  - the «الاحتياج» column (the empty row's `colspan` goes 6 → 5), the need select and the entitlement-override field
+    and row are gone;
+  - `DistributionsApiService.confirm(id)` sends no body;
+  - the model loses `needId` (line, add request), `entitlementOverrideReason` and `ConfirmDistributionRequest`.
+- **Inventory dashboard:** the «احتياجات مستحقة» attention row and `needsDueThisPeriod` are gone.
+- **Inventory settings:** the `enum-anchor` editor, its text and options, and `INVENTORY_SETTING_KEYS.NeedPeriodAnchor`
+  are gone.
+- **Inventory reports:**
+  - the `needs-fulfilment` registry entry is gone, and with it the now-dead `caseType` filter kind in the registry and
+    in `reports-page.ts` (its case-type lookup read);
+  - `ReportsApiService.needsFulfilment` and `NeedsFulfilmentRow` are gone.
+- **Labels (`enum-labels.ts`):**
+  - `needFrequency` and `permissionEntity['Inventory.Needs']` are gone;
+  - `permissionEntity['Inventory.BeneficiaryAttachments']` «مرفقات المستفيدين» is new (the API catalog's entity for
+    `Inventory.Beneficiaries.Attachments.*`).
+  - That keeps 57 entities, the same count the live catalog has.
+- **Permissions (`permissions.ts`):**
+  - removed: `BeneficiariesPermissions.Needs.*` (5) and `InventoryPermissions.Distributions.OverrideEntitlement`;
+  - added: `BeneficiariesPermissions.Beneficiaries.Delete` and `BeneficiariesPermissions.Attachments.View/Manage`;
+  - **201**, with `ia.spec` 204 → 201.
+- **e2e:** `d5.mjs` (the need lifecycle block is gone; the tabs and the old URL now expect the list) and `w2.mjs`
+  (`needId` out of a line body).
+
+**Proof `e2e/cloud/bsw1.mjs` (API @ `7f2cadd`): 15 steps, 0 failures.**
+```
+ok   catalog: web = API = 201, labelEn keys 0 — web 201, API 201, only web [], only API [], labelEn 0; {"Finance":39,"HR":27,"Identity":9,"Inventory":71,"Kitchen":53,"Settings":2}
+ok   catalog: the three BS permissions are in, Needs/OverrideEntitlement out — Inventory.Beneficiaries.Attachments.View «عرض مرفقات المستفيد»; Inventory.Beneficiaries.Attachments.Manage «إدارة مرفقات المستفيد»; Invento
+ok   `/beneficiaries/needs` lands on the beneficiary list — /beneficiaries
+ok   the beneficiary profile has no «الاحتياجات» tab — البيانات | ما صُرف له
+ok   inventory dashboard: opens (/inventory), no 404 (no needs read) — none
+ok   inventory settings: opens (/settings), no 404 (no needs read) — none
+ok   inventory settings: no «بداية فترة الاستحقاق» row, «إعدادات المخزون» shown
+ok   distribution drawer: no «الاحتياج» column, no override field — الصنف | الدفعة | مصدر الدفعة | #الكمية
+ok   distribution drawer: Arabic only — none
+ok   Storekeeper: «تأكيد الصرف» → PUT …/confirm with no body → 204, Confirmed — 204 body null → Confirmed DST_000012
+tag BS1DUZS
+bsw1: 15 steps, 0 failures
+```
+- The web catalog is read from `permissions.ts` itself, through Node type stripping, so it can't drift from the app.
+- The module split equals BS-A7's `{"Finance":39,"HR":27,"Identity":9,"Inventory":71,"Kitchen":53,"Settings":2}`.
+- The distribution stock came from a confirmed KPROOF receipt into the Storekeeper's `KPROOF-MAIN` (5 of an untracked
+  product, through the API).
+- The beneficiary is a KPROOF row created through the API with `caseTypeIds` (BS-A2).
+- **A proof fix during the session:** the settings check first ran as InventoryManager, landed on `/not-authorized`
+  (no `Settings.View`) and passed vacuously. It now runs as Admin and asserts that the page opened.
+
+**Kept:** `STATUS_MAP.Paused`. The plan listed it for removal, but its API twin `KitchenCsvLabels.cs:33` still has
+`["Paused"]`, so the both-repos label rule keeps it.
+
+**`w12.mjs Storekeeper InventoryManager`** (every step fails on a foreign date format): **162 steps, 0 failures.**
+```
+Storekeeper: landing /home, 22 pages, 11 drawers, 403 0, GUIDs 0, failures 0
+InventoryManager: landing /home, 27 pages, 12 drawers, 403 0, GUIDs 0, failures 0
+w12: 162 steps, 0 failures
+```
+- **The first run found 2 real foreign dates** (`2026-10-17`) on «طلبات المطابخ»: `r.neededBy` shown raw. The same field
+  was raw in the kitchen request drawer and the kitchen requests list cell. All three now go through the formatter.
+  - The date gate missed them: the field name has no `Date`/`On`/`At` suffix.
+  - The gate now also matches `…By` / `…Until` interpolations and a cell `return row.<dateField>;`. Positive
+    control: a temp file with `return row.receiptDate;` gives `date gate: 1`.
+  - These are BS-W0 fixes, found by the BS-W1 sweep, so they are folded into this commit.
+- The first run's InventoryManager abort was self-inflicted: W2 edits were in the tree `ng serve` was serving, and the
+  Vite error overlay blocked clicks. The re-run had W2 stashed. Proof sweeps now run only on a clean tree.
+- `ui/field/date-input.scss` gains the error-line style. `.ams-fgroup__error` lives in `ams-field`'s encapsulated
+  styles, so the date field's own message was unstyled.
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 44 files, 313 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.

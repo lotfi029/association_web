@@ -12,7 +12,6 @@ import type {
   DistributionReportRow,
   ExpiringStockRow,
   LowStockRow,
-  NeedsFulfilmentRow,
   ReportPage,
   StockMovementRow,
   SupplierCatalogueRow,
@@ -35,7 +34,6 @@ export type ReportFilterKind =
   | 'category'
   | 'product'
   | 'beneficiary'
-  | 'caseType'
   | 'date'
   | 'number'
   | 'checkbox'
@@ -242,25 +240,6 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'quantity', label: 'الكمية', value: (r: DistributionReportRow) => number(r.quantity), csvValue: (r: DistributionReportRow) => r.quantity },
     ],
     fetch: (api, p) => api.distributions(p),
-  },
-  {
-    key: 'needs-fulfilment',
-    label: 'تلبية الاحتياجات',
-    description: 'استحقاق كل احتياج مقابل ما صُرف فعليًا، والفجوة المتبقية.',
-    filters: [
-      { param: 'evaluatedAt', label: 'كما في تاريخ', kind: 'date' },
-      { param: 'caseTypeId', label: 'نوع الحالة', kind: 'caseType' },
-      { param: 'productId', label: 'الصنف', kind: 'product' },
-    ],
-    columns: [
-      { key: 'beneficiary', label: 'المستفيد', value: (r: NeedsFulfilmentRow, c) => beneficiaryName(c, r.beneficiaryId) },
-      { key: 'product', label: 'الصنف', value: (r: NeedsFulfilmentRow, c) => productName(c, r.productId) },
-      { key: 'periodStart', label: 'بداية الفترة', value: (r: NeedsFulfilmentRow) => formatDateOnly(r.periodStart) },
-      { key: 'entitlement', label: 'الاستحقاق', value: (r: NeedsFulfilmentRow) => number(r.entitlement), csvValue: (r: NeedsFulfilmentRow) => r.entitlement },
-      { key: 'issued', label: 'المصروف', value: (r: NeedsFulfilmentRow) => number(r.issued), csvValue: (r: NeedsFulfilmentRow) => r.issued },
-      { key: 'shortfall', label: 'الفجوة', value: (r: NeedsFulfilmentRow) => number(r.shortfall), csvValue: (r: NeedsFulfilmentRow) => r.shortfall },
-    ],
-    fetch: (api, p) => api.needsFulfilment(p),
   },
   {
     key: 'beneficiary-assistance',

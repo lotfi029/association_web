@@ -14,8 +14,7 @@ import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
 /**
  * D5 (design v2, artboard Beneficiary; plan §1.2 `/beneficiaries/:id`): «ملف المستفيد» — the breadcrumb, initials, name,
  * status and household · case type · social status · number · registration date, then every tab of today's
- * beneficiary drawer inline (`amsDrawerPage`): البيانات (edit, activate), الاحتياجات (add, pause / resume / complete /
- * cancel), ما صُرف له, and الكفالات (Finance's sponsorship card, only with `Finance.Sponsorships.View`, fund-scoped).
+ * beneficiary drawer inline (`amsDrawerPage`): البيانات (edit, activate), ما صُرف له, and الكفالات (Finance's sponsorship card, only with `Finance.Sponsorships.View`, fund-scoped).
  * A beneficiary the API refuses reads «غير موجود أو خارج نطاقك».
  */
 @Component({

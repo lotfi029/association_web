@@ -7,8 +7,6 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
-import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
-import type { NeedSummary } from '@data/beneficiaries/models/beneficiary.model';
 import type {
   AddDistributionItemRequest,
   AvailableStockRow,
@@ -47,13 +45,12 @@ interface HeaderFormModel {
 interface LineFormModel {
   productId: string;
   quantity: number | null;
-  needId: string;
   /** W2 (DS-W W4): an explicit batch from the same source (`Inventory.Batches.OverrideAllocation`). */
   overrideEnabled: boolean;
   overrideBatchId: string;
 }
 
-const EMPTY_LINE_FORM: LineFormModel = { productId: '', quantity: null, needId: '', overrideEnabled: false, overrideBatchId: '' };
+const EMPTY_LINE_FORM: LineFormModel = { productId: '', quantity: null, overrideEnabled: false, overrideBatchId: '' };
 
 /** M3 — the distribution drawer (prototype `dst` kind). No tabs, single continuous panel. */
 @Component({
@@ -64,7 +61,6 @@ const EMPTY_LINE_FORM: LineFormModel = { productId: '', quantity: null, needId: 
 })
 export class DistributionDrawer {
   private readonly api = inject(DistributionsApiService);
-  private readonly needsApi = inject(NeedsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -184,12 +180,6 @@ export class DistributionDrawer {
     return this.referenceStore.beneficiaries().get(id)?.fullNameAr ?? '—';
   }
 
-  /** The open distribution's own beneficiary's needs, for the add-line form's `needId` select —
-   * only needs for the same product actually make sense to link, but the server itself validates
-   * that (`AddDistributionItemCommand` fails if the need's product/beneficiary don't match), so
-   * this just offers every one of the beneficiary's needs and lets the server be the final word. */
-  protected readonly beneficiaryNeeds = signal<readonly NeedSummary[]>([]);
-
   constructor() {
     // W2: the source supplier and every line batch's supplier, by name (lookup for a role without Suppliers.View).
     useResolvedNames(
@@ -204,27 +194,9 @@ export class DistributionDrawer {
       'supplier',
     );
     effect(() => {
-      const beneficiaryId = this.detail.value()?.beneficiaryId;
       const issuedBy = this.detail.value()?.issuedByEmployeeId;
       if (issuedBy) this.referenceStore.resolveEmployeeNames([issuedBy]);
-      if (!beneficiaryId) {
-        this.beneficiaryNeeds.set([]);
-        return;
-      }
-      firstValueFrom(this.needsApi.byBeneficiary(beneficiaryId)).then(
-        (needs) => this.beneficiaryNeeds.set(needs.filter((n) => n.status === 'Active')),
-        () => this.beneficiaryNeeds.set([]),
-      );
     });
-  }
-
-  protected needOptions(productId: string): readonly FieldOption[] {
-    return [
-      { value: '', label: 'بدون احتياج' },
-      ...this.beneficiaryNeeds()
-        .filter((n) => n.productId === productId)
-        .map((n) => ({ value: n.id, label: `${this.productName(n.productId)} · ${n.requiredQuantity}` })),
-    ];
   }
 
   // ─── header ───────────────────────────────────────────────────────────────────────────────
@@ -344,7 +316,6 @@ export class DistributionDrawer {
     const request: AddDistributionItemRequest = {
       productId,
       quantity: f.quantity,
-      needId: f.needId || null,
       overrideBatchId: f.overrideEnabled ? f.overrideBatchId : null,
     };
     this.addingLine.set(true);
@@ -417,7 +388,6 @@ export class DistributionDrawer {
   }
 
   // ─── confirm / cancel ─────────────────────────────────────────────────────────────────────
-  protected readonly overrideReason = signal('');
   protected readonly confirming = signal(false);
   protected readonly actionError = signal<string | null>(null);
   protected readonly cancelling = signal(false);
@@ -429,9 +399,8 @@ export class DistributionDrawer {
     this.confirming.set(true);
     this.actionError.set(null);
     try {
-      await firstValueFrom(this.api.confirm(id, { entitlementOverrideReason: this.overrideReason().trim() || null }));
+      await firstValueFrom(this.api.confirm(id));
       this.toast.show('تم تأكيد الصرف.', 'success');
-      this.overrideReason.set('');
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
@@ -463,7 +432,6 @@ export class DistributionDrawer {
   protected onClose(): void {
     this.editingHeader.set(false);
     this.showLineForm.set(false);
-    this.overrideReason.set('');
     this.closed.emit();
   }
 }

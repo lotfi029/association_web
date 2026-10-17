@@ -56,7 +56,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Beneficiaries & suppliers
   bens: {
     list: () => import('@features/beneficiaries/list/beneficiaries-list').then((m) => m.BeneficiariesListPage),
-    needs: () => import('@features/beneficiaries/needs/needs-page').then((m) => m.NeedsPage),
   },
   sups: {
     list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),

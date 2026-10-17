@@ -189,3 +189,10 @@
     padding-top: var(--s2);
   }
 }
+
+// The field error line (ams-field styles it inside its own view only).
+.ams-fgroup__error {
+  font-size: 12px;
+  color: var(--danger);
+  line-height: 1.5;
+}

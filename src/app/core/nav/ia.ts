@@ -256,10 +256,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'heart',
         path: '/beneficiaries',
         tabParam: 'tab',
-        tabs: [
-          tab('list', 'المستفيدون', ['Inventory.Beneficiaries.View'], null),
-          tab('needs', 'الاحتياجات', ['Inventory.Needs.View'], null),
-        ],
+        // BS-W1: «الاحتياجات» removed with the API's Needs (BS-A1); /beneficiaries/needs redirects to the list.
+        tabs: [tab('list', 'المستفيدون', ['Inventory.Beneficiaries.View'], null)],
       },
       {
         id: 'sups',

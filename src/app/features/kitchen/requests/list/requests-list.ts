@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { openOnNewParam } from '@core/router/new-param';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -88,7 +89,7 @@ export class RequestsListPage {
       case 'kitchen':
         return this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—';
       case 'neededBy':
-        return row.neededBy;
+        return formatDateOnly(row.neededBy);
       case 'status':
         return docStatusPill(row.status).label;
       default:

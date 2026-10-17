@@ -175,7 +175,7 @@ try {
   // ─── a mismatched override: the Arabic 409 (API — the UI only offers the source's own batches) ────
   const dst3 = (await lib.api('POST', '/api/inventory/distributions', sk, { beneficiaryId: f.ids.beneficiary, warehouseId: W, distributionDate: lib.today(), notes: 'KPROOF W2', source: 'Supplier', supplierId: venB })).id;
   const batchA = batches.items.find((b) => b.batchNumber === `KPROOF-A-${f.tag}`).batchId;
-  const ov = await lib.request('POST', `/api/inventory/distributions/${dst3}/items`, { token: admin, body: { productId: P, quantity: 1, needId: null, overrideBatchId: batchA } });
+  const ov = await lib.request('POST', `/api/inventory/distributions/${dst3}/items`, { token: admin, body: { productId: P, quantity: 1, overrideBatchId: batchA } });
   proof.check('W2 an override batch from A under source B → 409 Distribution.OverrideBatchNotFromSource (Arabic detail)', ov.status === 409 && ov.data?.title === 'Distribution.OverrideBatchNotFromSource',
     `${ov.status} ${ov.data?.title} «${ov.data?.detail}»`);
   await s.context.close();

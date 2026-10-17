@@ -21,10 +21,6 @@ export type WarehouseType = 'Main' | 'Branch' | 'ColdStorage' | 'Other';
 /** KS-A1 (S2): `GET /api/inventory/warehouses?kind=` — Main (the API's default) | Kitchen | All. */
 export type WarehouseKind = 'Main' | 'Kitchen' | 'All';
 
-/** `NeedPeriodAnchor` (`Inventory.Domain/Enums/NeedPeriodAnchor.cs`) — the `Inventory.NeedPeriodAnchor`
- * setting's enum value. */
-export type NeedPeriodAnchor = 'Calendar' | 'Rolling';
-
 export interface CreateProductCommand {
   readonly sku?: string | null;
   readonly nameAr: string;
@@ -142,10 +138,9 @@ export interface InventorySettingItem {
   readonly description: string | null;
 }
 
-/** The 7 keys verbatim from `Inventory.Domain/SettingKeys.cs`. `DefaultWarehouseId`'s value is
+/** The keys verbatim from `Inventory.Domain/SettingKeys.cs` (BS-W1: `NeedPeriodAnchor` removed with BS-A1). `DefaultWarehouseId`'s value is
  * either a real warehouse id or the literal sentinel `"(none)"` for "no default". */
 export const INVENTORY_SETTING_KEYS = {
-  NeedPeriodAnchor: 'Inventory.NeedPeriodAnchor',
   ExpiryWarningDays: 'Inventory.ExpiryWarningDays',
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
   AdjustmentApprovalThreshold: 'Inventory.AdjustmentApprovalThreshold',

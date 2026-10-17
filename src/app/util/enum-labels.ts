@@ -32,12 +32,13 @@ export const ENUM_LABELS = {
     'Inventory.Adjustments': 'التسويات',
     'Inventory.Batches': 'الدفعات',
     'Inventory.Beneficiaries': 'المستفيدون',
+    // BS-W1: the API's BS-A3 entity of `Inventory.Beneficiaries.Attachments.*` (its catalog says «مرفقات المستفيد»).
+    'Inventory.BeneficiaryAttachments': 'مرفقات المستفيدين',
     'Inventory.Categories': 'التصنيفات',
     'Inventory.Dashboard': 'لوحة المخزون',
     'Inventory.Distributions': 'الصرف للمستفيدين',
     'Inventory.KitchenIssues': 'الصرف للمطابخ',
     'Inventory.KitchenReturns': 'مرتجعات المطابخ',
-    'Inventory.Needs': 'الاحتياجات',
     'Inventory.Products': 'الأصناف',
     'Inventory.PurchaseOrders': 'أوامر الشراء',
     'Inventory.Receipts': 'الاستلام',
@@ -136,13 +137,6 @@ export const ENUM_LABELS = {
     Vendor: 'مورد',
     Government: 'جهة حكومية',
     Other: 'أخرى',
-  },
-  /** KS-W1 (D8): Beneficiaries `NeedFrequency` (a beneficiary need's `frequency`). */
-  needFrequency: {
-    OneTime: 'مرة واحدة',
-    Weekly: 'أسبوعي',
-    Monthly: 'شهري',
-    Quarterly: 'ربع سنوي',
   },
   /** KS-W1 (D8): the seeded roles' Latin `name` → Arabic. Used only when the API sends no `nameAr`
    * (see `roleLabel`); a custom role with no entry here shows its stored name. */

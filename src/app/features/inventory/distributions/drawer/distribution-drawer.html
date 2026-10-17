@@ -31,10 +31,6 @@
             <span>غير مطلوب</span>
           }
         </dd>
-        @if (d.entitlementOverrideReason) {
-          <dt>سبب تجاوز الاستحقاق</dt>
-          <dd>{{ d.entitlementOverrideReason }}</dd>
-        }
         @if (d.cancelReason) {
           <dt>سبب الإلغاء</dt>
           <dd>{{ d.cancelReason }}</dd>
@@ -118,7 +114,6 @@
           <th>الدفعة</th>
           <th>مصدر الدفعة</th>
           <th class="num">#الكمية</th>
-          <th>الاحتياج</th>
           @if (d.status === 'Draft') {
             <th></th>
           }
@@ -131,7 +126,6 @@
             <td>{{ batchText(item, d.warehouseId) }}</td>
             <td>{{ batchSourceText(item, d.warehouseId) }}</td>
             <td class="num">{{ item.quantity }}</td>
-            <td>{{ item.needId ? 'مرتبط' : 'بدون' }}</td>
             @if (d.status === 'Draft') {
               <td>
                 @if (permissions.has(InventoryPermissions.Distributions.Update) && scopeStore.canOperateWarehouse(d.warehouseId)) {
@@ -142,7 +136,7 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="6" class="empty">لا توجد بنود بعد.</td>
+            <td colspan="5" class="empty">لا توجد بنود بعد.</td>
           </tr>
         }
       </tbody>
@@ -168,13 +162,6 @@
               [minValue]="lineQtyRules().minValue"
               [value]="lineForm().quantity"
               (valueChange)="updateLineField('quantity', $any($event))"
-            />
-            <ams-field
-              label="الاحتياج (اختياري)"
-              kind="select"
-              [options]="needOptions(lineForm().productId)"
-              [value]="lineForm().needId"
-              (valueChange)="updateLineField('needId', $any($event) ?? '')"
             />
           </div>
           @if (canOverride()) {
@@ -226,13 +213,6 @@
     }
 
     @if (d.status === 'Draft') {
-      @if (permissions.has(InventoryPermissions.Distributions.OverrideEntitlement) && scopeStore.canOperateWarehouse(d.warehouseId)) {
-        <div class="fgroup">
-          <label for="override">سبب تجاوز الاستحقاق (اختياري)</label>
-          <span class="hint">مطلوب فقط إذا تجاوز بند ما المتبقي من استحقاقه.</span>
-          <input id="override" class="ams-field" [value]="overrideReason()" (input)="overrideReason.set($any($event.target).value)" />
-        </div>
-      }
       <div class="doc-actions">
         @if (permissions.has(InventoryPermissions.Distributions.Confirm) && scopeStore.canOperateWarehouse(d.warehouseId)) {
           <ams-button variant="primary" [disabled]="confirming() || d.items.length === 0" (click)="confirmDistribution()">تأكيد الصرف</ams-button>

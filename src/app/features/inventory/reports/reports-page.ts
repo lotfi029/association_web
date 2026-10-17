@@ -5,9 +5,8 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions } from '@core/permissions/permissions';
 import { downloadCsv, toCsv } from '@core/csv/csv';
-import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import { InventoryReportsApiService } from '@data/inventory/reports-api.service';
 import type { BatchTraceReport, ReportPage } from '@data/inventory/models/report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -66,7 +65,6 @@ const TRANSFER_STATUS_OPTIONS: readonly FieldOption[] = [
 })
 export class InventoryReportsPage {
   private readonly api = inject(InventoryReportsApiService);
-  private readonly beneficiaryLookups = inject(BeneficiaryLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -104,7 +102,6 @@ export class InventoryReportsPage {
     { value: '', label: 'اختر مستفيدًا' },
     ...[...this.referenceStore.beneficiaries().values()].map((b) => ({ value: b.id, label: b.fullNameAr })),
   ]);
-  protected readonly caseTypeOptions = signal<readonly FieldOption[]>([{ value: '', label: 'كل الأنواع' }]);
   protected readonly transactionTypeOptions = TRANSACTION_TYPE_OPTIONS;
   protected readonly supplierTypeOptions = SUPPLIER_TYPE_OPTIONS;
   protected readonly adjustmentReasonOptions = ADJUSTMENT_REASON_OPTIONS;
@@ -122,8 +119,6 @@ export class InventoryReportsPage {
         return this.productOptions();
       case 'beneficiary':
         return this.beneficiaryOptions();
-      case 'caseType':
-        return this.caseTypeOptions();
       case 'transactionType':
         return this.transactionTypeOptions;
       case 'supplierType':
@@ -199,15 +194,6 @@ export class InventoryReportsPage {
    * already warm. Without this, an id that was never resolved elsewhere in the session renders as
    * a raw GUID (caught live on `batch-traceability`, not assumed from reading the code alone). */
   constructor() {
-    // W0 (web chain, found by the w0 walkthrough): `GET /api/case-types` is `Settings.View`-gated, which the
-    // InventoryManager doesn't hold (403 on every report open). The role-safe echo
-    // `/api/beneficiaries/lookups/case-types` (`Inventory.Beneficiaries.View`) is read instead, and only by a caller
-    // who holds that; anyone else simply gets no case-type filter options (never a 403).
-    if (this.permissions.has(BeneficiariesPermissions.Beneficiaries.View)) {
-      firstValueFrom(this.beneficiaryLookups.caseTypeLookups()).then((rows) => {
-        this.caseTypeOptions.set([{ value: '', label: 'كل الأنواع' }, ...rows.map((r) => ({ value: r.id, label: r.nameAr }))]);
-      });
-    }
     effect(() => {
       const ids = [...new Set(this.items().map((row) => (row as { employeeId?: string }).employeeId).filter((id): id is string => !!id))];
       if (ids.length > 0) this.referenceStore.resolveEmployeeNames(ids);

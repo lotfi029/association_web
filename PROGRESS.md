@@ -7808,3 +7808,153 @@ FinanceManager: landing /home, 23 pages, 11 drawers, 403 0, GUIDs 0, failures 0
 
 **Left for BS-W6:** `w10.mjs` still creates its sponsorship with «إلى» and the Reject/Credit policy steps. BS-W6 rewrites
 those steps to the FIFO/advance case, as planned.
+
+## BS-W5b — the sponsorship dashboard and reports R-S1 … R-S4 (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.**
+- **Dashboard (BS-A9, D2–D6):** `GET /api/finance/sponsorships/dashboard?from&to&fundId`, defaulting to 1 January → today
+  (400 on a range the API refuses).
+- **Reports:** R-S1 `/reports/sponsorships/monthly` (`rows` / `note`, K1; unpaged, K2); R-S2 `…/sponsors-due`; R-S3
+  `…/paid-out`. R-S2 and R-S3 page 0-based with `pageSize` and `X-Total-Count`.
+- **R-S4 `overdue-aging`:** gains `fundId`, and its rows gain `sponsorSupplierId` and `sponsorPhone`.
+- **`sponsorships` report rows:** gain `startDate` / `endDate` / `isOpenEnded` (with `groupBy=sponsorship`).
+
+**What changed.**
+- **IA:** the page `fspn` is now `dashboard` «لوحة الكفالات» (first) plus `sponsorships`, each `Finance.Sponsorships.View`,
+  `scope: 'fund'`; the loader is in `app.pages.ts`. A link that opens a sponsorship by `?open=` now names
+  `tab=sponsorships`: the beneficiary and supplier sponsorship tabs, and the finance dashboard's overdue row.
+- **`features/finance/sponsorships/dashboard/sponsorship-dashboard.*`** (Main.dc.html, tokens only):
+  - **the head:** «اليوم dd/mm/yyyy · الشهر الحالي …», and the filters من / إلى / الصندوق («كل الصناديق», the header
+    fund by default) with «تطبيق»;
+  - **«المطلوب هذا الشهر»:**
+    - المطلوب / المحصّل / المتبقي, with «x كفالة · y كفلاء»;
+    - a token progress bar (`role="progressbar"`);
+    - «تم تحصيل n% من المطلوب · يشمل ما دُفع مقدمًا لهذا الشهر»;
+  - **the other cards:**
+    - «متأخرات الشهور السابقة», linking to R-S4;
+    - «الشهر الماضي» and «الفترة المختارة» (paid out / collected);
+  - **the owing sponsors (Q1 (a)):**
+    - the 10 prototype columns, with «تواصل» = اتصال · واتساب (`telHref` / `waHref`, «—» when not dialable);
+    - «متأخر سابق» as a warning pill;
+    - «عرض N من M كفيل مستحق عليه» and «عرض الكل (تقرير المطلوب من الكفلاء)» → R-S2 with the same month and fund;
+    - **no footer** (W-R1);
+  - the prototype's closing note, and the four report cards (`Finance.Reports.View`).
+- **`util/phone.ts` `telHref` / `waHref` (W-R6) — this file already existed** (R2W1, the borrower's links). Its two
+  helpers became the strict normalisers:
+  - spaces, dashes, dots and parentheses stripped;
+  - `01X…` → `201X…`; `+20` / `0020` → `20`;
+  - WhatsApp only for `20` + an Egyptian mobile `1[0125]` + 8 digits;
+  - `tel:` only for 6–15 digits with an optional `+`;
+  - otherwise null.
+
+  The loan drawer and dashboard call the same helpers. Every original R2W1 case is kept in the spec and passes. (This
+  session first overwrote the file without noticing it existed; that was caught by `git status` and merged — recorded
+  here.)
+- **Reports hub (`finance-report-registry.ts`, `finance-reports-page.*`):**
+  - **Paging:** `pageParam` per report — `DEFAULT_PAGING` `{base: 1, size: 'size'}` (register) and
+    `SPONSOR_REPORT_PAGING` `{base: 0, size: 'pageSize'}`. `pageParams()` builds a page's parameters; the URL's page stays
+    1-based. The reply's `X-Total-Count` is read (`FinanceReportsApiService.getWithTotal`), and `totalCount(data,
+    headerTotal)` prefers it.
+  - **CSV:** a base-0 report's CSV sends no page (the API exports the whole filter).
+  - **New filter kinds:** `month` (an `ams-field kind="month"`, max = the current month + 12, N3) and `dueOnly` («من عليه
+    مستحقات فقط» / «كل الكفلاء»).
+  - **New defaults:** `yearStart`, `currentMonth`, `true`.
+  - **`rs1` «ملخص الكفالات الشهري»:**
+    - filters: from (1 January) / to / fund;
+    - five tiles from `total`;
+    - one row per month by Arabic name, with the API total as the footer;
+    - the API `note` shown.
+  - **`rs2` «المطلوب من الكفلاء»:**
+    - filters: month / fund / onlyWithDue;
+    - five tiles;
+    - the dashboard columns plus «البريد» (phone and e-mail bidi-isolated);
+    - the server `total` as the footer; paged.
+  - **`rs3` «مصروفات الكفالات»:**
+    - filters: from / to / fund / beneficiary;
+    - the documents (a reversal reads «عكس»), «لكل شهر» and «لكل مستفيد», the total; paged.
+  - **`aging` → «الكفالات المتأخرة» (R-S4):** + the fund filter, + «هاتف الكافل», paged.
+  - **`spn`:** «رصيد دائن» dropped; «تاريخ البدء» / «تاريخ الانتهاء» / «مفتوحة» for `groupBy=sponsorship`.
+- **W-R8:** the hub already took every filter from the query string on load (`valueOf` = the query value, else the
+  default) and writes changes back (`setFilter`). The dashboard's links pass `month` / `fundId` / `from` / `to`, so a new
+  tab opens pre-filled (proved below).
+- **Models:** `SponsorshipDashboard`, `SponsorDueRow` (with N2's Active-only `advance`), `MonthlySponsorshipReport`,
+  `SponsorsDueReport`, `SponsorshipPaidOutReport`; `OverdueInstallmentRow` + sponsor id and phone; `SponsorshipReportRow`
+  + its term.
+
+**Specs:**
+- `util/phone.spec.ts` (W-R6): 23 cases, the 3 R2W1 cases included;
+- `finance-report-registry.spec.ts` (W-R5, the hub `pageParam`), 5 new cases:
+  - register `{page: 3, size}` vs `rs2` / `rs3` / `aging` `{page: n−1, pageSize}`; `rs1` unpaged;
+  - `X-Total-Count` wins;
+  - the R-S1 rows, footer and note;
+  - the R-S2 columns and footer with «—» for a missing phone or date;
+  - R-S4's fund filter, and `spn` without «رصيد دائن» but with its dates.
+
+**Proof `e2e/cloud/bsw5b.mjs` (API @ `7f2cadd`; Admin, then a KitchenAccountant): 28 steps, 0 failures.**
+```
+ok   «لوحة الكفالات» is the first tab; the request is 1 Jan → today with no fund («كل الصناديق») — tabs لوحة الكفالات | الكفالات 74; ?from=2026-01-01&to=2026-10-17
+ok   every tile: UI = API = SQL (P3 predicates, D1 late rule with each sponsor's grace, money net of reversals) — required 198500/198500/198500; collected 8560/8560/8560; remaining 189940/189940/189940; late 314270/314270/314270; lastPaidOut 0/0/0; lastCollected 0/0/0; rangePaidOut 40/40/40; rangeCollected 180860/180860/180860
+ok   «المطلوب هذا الشهر» counts: x كفالة · y كفلاء = API = SQL — API 43/11, SQL 43/11; «المطلوب هذا الشهر 43 كفالة · 11 كفلاء»
+ok   Admin             sponsorship dashboard (all funds) → /finance/sponsorships {"200":45}
+ok   the dashboard: Arabic only — none
+ok   the table = the API's first 20 (order, names); «عرض N من M كفيل مستحق عليه» = sponsorsTotal; no footer row (W-R1) — 11 rows, first «KPROOF-كافل لوحة MVCP2KUX»; «عرض 11 من 11 كفيل مستحق عليه»; tfoot 0
+ok   «010 1234-5678» → tel:01012345678 and https://wa.me/201012345678; a sponsor with no phone reads «—» (W-R6) — tel:01012345678 · https://wa.me/201012345678; phone-less «KPROOF-متبرع MVCL279X» → «—»
+ok   «عرض الكل» → R-S2 in a new tab: month and fund pre-filled (W-R8); its first 20 = the dashboard's; late = the dashboard's; page=0&pageSize=50 (K2) — /reports?m=finance&r=rs2&month=2026-10&fundId=; month «10/2026», fund «»; rows 11; «متأخرات الشهور السابقة 314,270.00 ج.م.»; ?month=2026-10&onlyWithDue=true&page=0&pageSize=50
+ok   R-S2 total = Σ rows (API, unpaged) — total 504210, Σ 504210, 11 sponsors
+ok   Admin             R-S2 from «عرض الكل» → /reports?m=finance&r=rs2&month=2026-10&fundId= {"200":45}
+ok   R-S2: Arabic only — none
+ok   R-S1: the current month = the dashboard's (required, collected for the month); the note shown — R-S1 198500/8560, dashboard 198500/8560; UI row «أكتوبر 2026 198,500.00 ج.م. 8,560.00 ج.م. 189,940.00 ج.م. 188,670.00 ج.م. 40.00 ج.م. 180,860.00 ج.م.»
+ok   Admin             R-S1 → /reports?m=finance&r=rs1&from=2026-01-01&to=2026-10-17&fundId= {"200":20}
+ok   R-S1 CSV: downloads «sponsorships-monthly-20260101-20261017.csv», dd/MM/yyyy dates, no ISO date — 15 lines, 12 dd/MM/yyyy, ISO 0
+ok   R-S3: total = paidOutInRange = SQL — UI «إجمالي المصروف للمستفيدين 40.00 ج.م. من 01/01/2026 إلى 17/10/2026», API 40, SQL 40
+ok   Admin             R-S3 → /reports?m=finance&r=rs3&from=2026-01-01&to=2026-10-17&fundId= {"200":21}
+ok   R-S3 CSV: downloads «sponsorships-paid-out-20260101-20261017.csv», dd/MM/yyyy dates, no ISO date — 9 lines, 4 dd/MM/yyyy, ISO 0
+ok   R-S2 CSV: downloads «sponsors-due-202610.csv», dd/MM/yyyy dates, no ISO date — 15 lines, 10 dd/MM/yyyy, ISO 0
+ok   R-S4 «الكفالات المتأخرة»: «هاتف الكافل» column, a fund filter — الكفالة | الكافل | هاتف الكافل | المستفيد | القسط | تاريخ الاستحقاق | أيام المهلة | أيام التأخير | الفئة | المتبقي
+ok   Admin             R-S4 → /reports?m=finance&r=aging&fundId= {"200":42}
+ok   R-S4 CSV: downloads «overdue-aging-20261017.csv», dd/MM/yyyy dates, no ISO date — 80 lines, 74 dd/MM/yyyy, ISO 0
+ok   «تقرير الكفالات»: no «رصيد دائن»; «تاريخ البدء» / «تاريخ الانتهاء» / «مفتوحة» per sponsorship — الكفالة | الكفالات | المتوقع | المستحق حتى اليوم | المحصَّل | المتبقي | المتأخر | أقساط متأخرة | نسبة التحصيل | تاريخ البدء | تاريخ الانتهاء | مفتوحة
+ok   Admin             sponsorships report → /reports?m=finance&r=spn {"200":21}
+ok   KitchenAccountant without Finance.Reports.Export: no «تصدير CSV» — buttons 0
+ok   KitchenAccountant R-S2 without Export → /reports?m=finance&r=rs2&month=2026-10 {"200":15}
+ok   KitchenAccountant asking for the General fund: «غير موجود أو خارج صناديقك» (a 404, never a 403)
+ok   KitchenAccountant R-S1 out-of-scope fund → /reports?m=finance&r=rs1&from=2026-01-01&to=2026-10-17&fundId=<id> {"200":6,"404":1}
+ok   KitchenAccountant dashboard (kitchen fund) → /finance/sponsorships {"200":7}
+bsw5b: 28 steps, 0 failures
+```
+- **K4 — this database vs the API session's A9.5.** The A9.5 reference numbers came from the API session's dev database
+  (paid out 440, collected 589020; current month required 134460, collected 48280, sponsorships 371, sponsors 121; late
+  earlier 133610). This container's database differs. The proof therefore checks **UI = API JSON = SQL** with the
+  same predicates the API's own A9.5 proof uses:
+  - P3: Open installments of Active / Suspended / Cancelled sponsorships;
+  - late = D1 with each sponsor's grace (`SponsorSettings`, else the global value);
+  - paid out / collected = approved documents net of their approved reversals.
+- **What the proof data adds:** a KPROOF donor typed «010 1234-5678», with 90,000 a month from two months back and 30,000
+  paid. It heads the list (it owes the most) and carries the contact links.
+- **The first run's three failures were the proof's own:**
+  - the list tab's text carries its badge («الكفالات 74»);
+  - `amount()` parsed «108,500.00 ج.م.» as NaN — the «ج.م.» dots survived the strip;
+  - so the tiles check passed vacuously. It now fails on any NaN.
+- **The Export check** uses an override deny of `Finance.Reports.Export` for the KitchenAccountant with `expiresAt`
+  15 minutes ahead, so it lapses by itself; nothing is deleted.
+
+**`w12.mjs Accountant FinanceManager KitchenAccountant`: 202 steps, 0 failures.**
+```
+Accountant: landing /home, 21 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+FinanceManager: landing /home, 24 pages, 11 drawers, 403 0, GUIDs 0, failures 0
+KitchenAccountant: landing /home, 23 pages, 5 drawers, 403 0, GUIDs 0, failures 0
+```
+
+**Deviations:**
+- **No «تصدير CSV» on the dashboard:** Main.dc.html has one, but the API has no dashboard CSV. The four reports export
+  (proved).
+- **No «لدى N كفلاء» under the late card:** the dashboard JSON has no count of late sponsors, so the card shows the rule
+  «متأخر = شهر بدأ ولم يُسدَّد» and links to R-S4.
+- **The reports appear in the hub's «الحسابات» list:** the hub has no sub-groups, so there is no «الكفالات» group;
+  R-S1 / R-S2 / R-S3 are listed right after «تقرير الكفالات», then «الكفالات المتأخرة».
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 51 files, 399 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.

@@ -28,6 +28,24 @@
                 (valueChange)="setFilter(f.param, $any($event))"
               />
             }
+            @case ('month') {
+              <ams-field
+                [label]="f.label"
+                kind="month"
+                [maxDate]="monthMax()"
+                [value]="valueOf(f)"
+                (valueChange)="setFilter(f.param, $any($event))"
+              />
+            }
+            @case ('dueOnly') {
+              <ams-field
+                [label]="f.label"
+                kind="select"
+                [options]="dueOnlyOptions"
+                [value]="valueOf(f)"
+                (valueChange)="setFilter(f.param, $any($event))"
+              />
+            }
             @case ('sponsor') {
               @if (canLookupSuppliers()) {
                 <ams-supplier-lookup-picker

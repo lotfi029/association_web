@@ -25,7 +25,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
 /**
  * W10: the supplier drawer's «الكفالات» tab, for a donor (a vendor is never a sponsor — D-FIN-2):
  * - `GET /api/finance/sponsors/{supplierId}/sponsorships` (`Finance.Sponsorships.View` — the drawer renders the tab only
- *   then), the caller's funds only; a row opens `/finance/sponsorships?open=`.
+ *   then), the caller's funds only; a row opens `/finance/sponsorships?tab=sponsorships&open=`.
  * - «إعدادات الكافل» (`…Manage` only — the read needs it too): `GET/PUT /sponsors/{supplierId}/settings` — grace days
  *   (0–365) and the overpayment policy (Reject | Credit); `isDefault` reads «الافتراضي العام». A 404 means one of the
  *   sponsor's sponsorships is outside the caller's funds (FIN-FIX-1 C2).
@@ -55,7 +55,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
           <tbody>
             @for (s of rows(); track s.id) {
               <tr>
-                <td><a class="ss-link" routerLink="/finance/sponsorships" [queryParams]="{ open: s.id }">{{ s.number }}</a></td>
+                <td><a class="ss-link" routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }">{{ s.number }}</a></td>
                 <td>{{ s.beneficiaryNameAr }}</td>
                 <td class="num">{{ money(s.amount) }} / {{ enumLabel('sponsorshipPreset', s.preset) }}</td>
                 <td class="num">{{ money(s.totals.received) }}</td>

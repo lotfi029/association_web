@@ -203,3 +203,61 @@ export interface SponsorSettingsItem {
 export interface SponsorSettingsRequest {
   readonly graceDays: number;
 }
+
+// ─── BS-A9: the sponsorship dashboard (`GET /api/finance/sponsorships/dashboard?from&to&fundId`) ─────────────────────
+
+export interface DateRange {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** D2: a month's money — paid out to sponsored beneficiaries and collected from sponsors (each reversal on its own date). */
+export interface MonthMoney {
+  readonly monthStart: string;
+  readonly monthEnd: string;
+  readonly paidOut: number;
+  readonly collected: number;
+}
+
+/** D3: the installments due in the current month (Open rows of Active / Suspended / Cancelled sponsorships, P3);
+ * `collected` includes what was paid in advance for this month; `sponsorships` / `sponsors` count those with a row due. */
+export interface CurrentMonthFigures {
+  readonly monthStart: string;
+  readonly monthEnd: string;
+  readonly required: number;
+  readonly collected: number;
+  readonly remaining: number;
+  readonly sponsorships: number;
+  readonly sponsors: number;
+}
+
+/** D6: one sponsor (the dashboard's first 20 owing ones, and every row of R-S2). `totalDue` = remaining this month + late
+ * earlier months. `advance` covers the sponsor's ACTIVE sponsorships only (N2) — never the sum of their detail screens.
+ * `email` only in R-S2. */
+export interface SponsorDueRow {
+  readonly sponsorSupplierId: string;
+  readonly sponsorNameAr: string;
+  readonly phone: string | null;
+  readonly sponsorships: number;
+  readonly requiredThisMonth: number;
+  readonly paidThisMonth: number;
+  readonly remainingThisMonth: number;
+  readonly lateEarlierMonths: number;
+  readonly totalDue: number;
+  readonly advance: number;
+  readonly lastPaymentDate: string | null;
+  readonly email?: string | null;
+}
+
+/** `from` / `to` default to 1 January → today; 400 `Finance.ReportRangeInvalid` (from > to) or `…RangeTooLong` (> 120
+ * months). `sponsors` = the first 20 OWING sponsors (`totalDue > 0`), `sponsorsTotal` = how many owe (Q1 (a)). */
+export interface SponsorshipDashboard {
+  readonly range: DateRange;
+  readonly paidOutInRange: number;
+  readonly collectedInRange: number;
+  readonly lastMonth: MonthMoney;
+  readonly currentMonth: CurrentMonthFigures;
+  readonly lateEarlierMonths: number;
+  readonly sponsors: readonly SponsorDueRow[];
+  readonly sponsorsTotal: number;
+}

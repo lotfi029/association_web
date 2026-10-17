@@ -475,7 +475,11 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'heart',
         path: '/finance/sponsorships',
         tabParam: 'tab',
-        tabs: [tab('sponsorships', 'الكفالات', ['Finance.Sponsorships.View'], 'fund', { badgeKeys: ['fOver'] })],
+        // BS-W5b (BS-A9 D2–D6, Main.dc.html): «لوحة الكفالات» first, then the list.
+        tabs: [
+          tab('dashboard', 'لوحة الكفالات', ['Finance.Sponsorships.View'], 'fund'),
+          tab('sponsorships', 'الكفالات', ['Finance.Sponsorships.View'], 'fund', { badgeKeys: ['fOver'] }),
+        ],
       },
       {
         id: 'facc',

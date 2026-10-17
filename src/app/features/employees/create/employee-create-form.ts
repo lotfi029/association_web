@@ -106,8 +106,6 @@ export class EmployeeCreateForm {
     const body: CreateEmployeeRequest = {
       firstNameAr: f.firstNameAr,
       lastNameAr: f.lastNameAr,
-      firstNameEn: null,
-      lastNameEn: null,
       nationalId: f.nationalId,
       jobTitleId: Number(f.jobTitleId),
       departmentId: f.departmentId,

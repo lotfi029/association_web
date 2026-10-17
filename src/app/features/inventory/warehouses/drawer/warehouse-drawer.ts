@@ -37,7 +37,6 @@ interface InfoFormModel {
   code: string;
   nameAr: string;
   /** Never shown (Arabic-only, KS-W1 W1) — resent unchanged so an edit keeps the stored value (D8). */
-  nameEn: string;
   warehouseType: WarehouseType;
   /** W4 (KS-W1 W2): '' = a main warehouse. Locked server-side once the store holds stock or an open document. */
   kitchenId: string;
@@ -104,7 +103,7 @@ export class WarehouseDrawer {
 
   // ─── info tab ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', nameEn: '', warehouseType: 'Main', kitchenId: '', address: '', notes: '' });
+  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', warehouseType: 'Main', kitchenId: '', address: '', notes: '' });
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
@@ -115,7 +114,6 @@ export class WarehouseDrawer {
     this.infoForm.set({
       code: d.code,
       nameAr: d.nameAr,
-      nameEn: d.nameEn ?? '',
       warehouseType: d.warehouseType as WarehouseType,
       kitchenId: d.kitchenId ?? '',
       address: d.address ?? '',
@@ -140,7 +138,6 @@ export class WarehouseDrawer {
     const request: UpdateWarehouseRequest = {
       code: f.code.trim(),
       nameAr: f.nameAr.trim(),
-      nameEn: f.nameEn.trim() || null,
       warehouseType: f.warehouseType,
       kitchenId: f.kitchenId || null,
       address: f.address.trim() || null,

@@ -21,7 +21,7 @@ import { NOT_IN_SCOPE, activePill, financeErrorMessage, safeValue } from '../sha
 
 /**
  * W8 (prototype v3.5 `ffund` drawer) — one fund. «الصندوق»: code, kind, balances, notes, status; edit (`Funds.Manage`: name
- * and notes — `nameEn` is resent as loaded, never shown) and «تعطيل الصندوق» / «تفعيل الصندوق» (never for a system fund).
+ * and notes) and «تعطيل الصندوق» / «تفعيل الصندوق» (never for a system fund).
  * «صلاحية الوصول» (`Funds.AssignAccess` only): `GET /funds/{id}/access`, and every add / remove is one
  * `PUT /funds/{id}/access` with the whole new list (it replaces the list, D-FIN-19). A 404 reads «غير موجود أو خارج صناديقك».
  */
@@ -133,7 +133,7 @@ export class FundDrawer {
       return;
     }
     await this.run(async () => {
-      await firstValueFrom(this.api.update(d.id, { nameAr: f.nameAr.trim(), nameEn: d.nameEn, notes: f.notes.trim() || null }));
+      await firstValueFrom(this.api.update(d.id, { nameAr: f.nameAr.trim(), notes: f.notes.trim() || null }));
       this.toast.show('حُفظ الصندوق.', 'success');
       this.editing.set(false);
     });

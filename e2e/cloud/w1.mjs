@@ -18,7 +18,7 @@ try {
   const units = await lib.api('GET', '/api/inventory/units-of-measure?includeInactive=true', admin);
   const piece = units.find((u) => !u.allowsFractions && u.isActive);
   const wholeProduct = (await lib.api('POST', '/api/inventory/products', admin, {
-    sku: null, nameAr: `KPROOF-صنف بالقطعة ${f.tag}`, nameEn: null, categoryId: f.ids.category, unitOfMeasureId: piece.id,
+    sku: null, nameAr: `KPROOF-صنف بالقطعة ${f.tag}`, categoryId: f.ids.category, unitOfMeasureId: piece.id,
     isBatchTracked: false, shelfLifeDays: null, description: null,
   })).id;
   const rice = await f.product('أرز');
@@ -40,7 +40,7 @@ try {
   const draftReceipt = await f.receipt(f.ids.main, [[rice, 3, 12.5]], { token: sk, confirm: false });
   numbers.draftReceipt = (await lib.api('GET', `/api/inventory/receipts/${draftReceipt}`, sk)).receiptNumber;
   // G2: a Draft receipt the Storekeeper can't see (a warehouse it doesn't keep) — Admin's dRcv is then higher
-  const otherWh = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W1-${f.tag}`, nameAr: `KPROOF-مخزن W1 ${f.tag}`, nameEn: null, warehouseType: 'Main', address: null, notes: 'KPROOF W1' })).id;
+  const otherWh = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W1-${f.tag}`, nameAr: `KPROOF-مخزن W1 ${f.tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF W1' })).id;
   await f.receipt(otherWh, [[rice, 1, 12.5]], { confirm: false });
   // G4: a submitted material request from the kitchen
   const request = await f.manualRequest([[rice, 4]]);

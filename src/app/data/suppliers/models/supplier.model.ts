@@ -14,7 +14,6 @@ export type SupplierType = 'Vendor' | 'DonorIndividual' | 'DonorOrganisation' | 
 
 export interface CreateSupplierCommand {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly supplierType: SupplierType;
   readonly phone?: string | null;
   readonly email?: string | null;

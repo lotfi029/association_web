@@ -178,7 +178,6 @@ export class BeneficiariesListPage {
     }
     const command: CreateBeneficiaryCommand = {
       fullNameAr: f.fullNameAr.trim(),
-      fullNameEn: null,
       nationalId: f.nationalId.trim() || null,
       phone: f.phone.trim() || null,
       socialStatusId,

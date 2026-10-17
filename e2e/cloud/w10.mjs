@@ -230,7 +230,7 @@ try {
 
   // ─── KitchenAccountant: a sponsor with a Kitchen and a General sponsorship → settings 404 (FIN-FIX-1 C2) ──────
   const mixed = (await lib.api('POST', '/api/suppliers', f.tokens.admin, {
-    nameAr: `KPROOF-كافل مختلط W10 ${tag}`, nameEn: null, supplierType: 'DonorIndividual', phone: null, email: null, address: null,
+    nameAr: `KPROOF-كافل مختلط W10 ${tag}`, supplierType: 'DonorIndividual', phone: null, email: null, address: null,
     contactPerson: null, taxNumber: null, notes: 'KPROOF W10' })).id;
   const mk = async (fundId) => (await lib.api('POST', '/api/finance/sponsorships', fm, {
     sponsorSupplierId: mixed, beneficiaryId: f.ids.beneficiary, fundId, categoryId: null, amount: 200, preset: 'Monthly', intervalUnit: null,

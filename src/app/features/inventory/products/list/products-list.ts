@@ -156,7 +156,6 @@ export class ProductsListPage {
     }
     const command: CreateProductCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: null,
       categoryId,
       unitOfMeasureId,
       isBatchTracked: f.isBatchTracked,

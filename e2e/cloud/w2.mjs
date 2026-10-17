@@ -36,7 +36,7 @@ try {
   await lib.api('POST', `/api/inventory/adjustments/${adj}/items`, admin, { productId: Q, batchId: null, countedQuantity: 4 });
   await lib.api('PUT', `/api/inventory/adjustments/${adj}/confirm`, admin, undefined, [204]);
   // W2: VEN-B stock only (no association stock), kept by the Storekeeper
-  const W2 = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W2-${f.tag}`, nameAr: `KPROOF-مخزن مصدر ${f.tag}`, nameEn: null, warehouseType: 'Main', address: null, notes: 'KPROOF W2' })).id;
+  const W2 = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W2-${f.tag}`, nameAr: `KPROOF-مخزن مصدر ${f.tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF W2' })).id;
   await lib.api('POST', `/api/inventory/warehouses/${W2}/keepers`, admin, { employeeId: f.users.sk.id });
   await f.receipt(W2, [[P, 2, 11, `KPROOF-B2-${f.tag}`, lib.dayOffset(60)]], { supplierId: venB });
   const benName = (await lib.api('GET', '/api/beneficiaries?includeInactive=true', admin)).find((b) => b.id === f.ids.beneficiary)?.fullNameAr

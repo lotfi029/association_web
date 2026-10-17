@@ -151,13 +151,10 @@ export class BeneficiaryDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
-  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
-  private loadedFullNameEn: string | null = null;
 
   protected startEditInfo(): void {
     const d = this.beneficiary();
     if (!d) return;
-    this.loadedFullNameEn = d.fullNameEn ?? null;
     this.infoForm.set({
       fullNameAr: d.fullNameAr,
       nationalId: d.nationalId ?? '',
@@ -187,7 +184,6 @@ export class BeneficiaryDrawer {
     }
     const request: UpdateBeneficiaryRequest = {
       fullNameAr: f.fullNameAr.trim(),
-      fullNameEn: this.loadedFullNameEn,
       nationalId: f.nationalId.trim() || null,
       phone: f.phone.trim() || null,
       socialStatusId: f.socialStatusId,

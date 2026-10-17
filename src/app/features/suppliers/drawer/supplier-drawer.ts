@@ -122,13 +122,10 @@ export class SupplierDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
-  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
-  private loadedNameEn: string | null = null;
 
   protected startEditInfo(): void {
     const d = this.supplier();
     if (!d) return;
-    this.loadedNameEn = d.nameEn ?? null;
     this.infoForm.set({
       nameAr: d.nameAr,
       supplierType: d.supplierType as SupplierType,
@@ -157,7 +154,6 @@ export class SupplierDrawer {
     }
     const request: UpdateSupplierRequest = {
       nameAr: f.nameAr.trim(),
-      nameEn: this.loadedNameEn,
       supplierType: f.supplierType,
       phone: f.phone.trim() || null,
       email: f.email.trim() || null,

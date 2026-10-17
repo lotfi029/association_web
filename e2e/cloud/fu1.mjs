@@ -53,7 +53,7 @@ try {
   const tag = f.tag;
   const sponsorName = `KPROOF-كافل FU1 ${tag}`;
   const sponsor = (await lib.api('POST', '/api/suppliers', f.tokens.admin, {
-    nameAr: sponsorName, nameEn: null, supplierType: 'DonorIndividual', phone: null, email: null, address: null,
+    nameAr: sponsorName, supplierType: 'DonorIndividual', phone: null, email: null, address: null,
     contactPerson: null, taxNumber: null, notes: 'KPROOF FU-1' })).id;
   const box = await fin.createAccount(fm, { nameAr: `KPROOF-FU1 خزينة الكفالات ${tag}`, fundId: fin.FUND.general(), opening: 0 });
   let n = 0;

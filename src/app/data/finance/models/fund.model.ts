@@ -11,7 +11,6 @@ export interface FundSummary {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly kind: FundKind;
   readonly isSystem: boolean;
   readonly isActive: boolean;
@@ -32,17 +31,15 @@ export interface FundAccessItem {
   readonly grantedAtUtc: string;
 }
 
-/** `CreateFundCommand` (the body of `POST /funds`). The screen never shows an English name — it sends `nameEn: null`. */
+/** `CreateFundCommand` (the body of `POST /funds`). Arabic name only (BS-A1b: no English name). */
 export interface CreateFundCommand {
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly notes: string | null;
 }
 
-/** The endpoint's `FundRequest` (`PUT /funds/{id}`) — `nameEn` is resent as loaded (never edited on screen). */
+/** The endpoint's `FundRequest` (`PUT /funds/{id}`) — Arabic name only (BS-A1b). */
 export interface UpdateFundRequest {
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly notes: string | null;
 }

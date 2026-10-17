@@ -10,7 +10,6 @@ export type { BeneficiarySummary } from '@data/reference/models/master-data.mode
 
 export interface CreateBeneficiaryCommand {
   readonly fullNameAr: string;
-  readonly fullNameEn?: string | null;
   readonly nationalId?: string | null;
   readonly dateOfBirth?: string | null;
   readonly phone?: string | null;
@@ -87,18 +86,16 @@ export interface UpdateNeedRequest {
 export interface SocialStatusSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly isActive: boolean;
 }
 
 export interface CaseTypeSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly isActive: boolean;
 }
 
-/** M9 F5/R7 (B1.2-2): the role-safe `/api/beneficiaries/lookups/*` echoes carry no `nameEn` —
+/** M9 F5/R7 (B1.2-2): the role-safe `/api/beneficiaries/lookups/*` echoes —
  * `SocialStatusLookupItem`/`CaseTypeLookupItem` in `BeneficiaryLookupContracts.cs`. */
 export interface SocialStatusLookupItem {
   readonly id: string;
@@ -114,13 +111,11 @@ export interface CaseTypeLookupItem {
 
 export interface CreateBeneficiaryLookupCommand {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
 }
 
 /** Shared by both `/api/social-statuses/{id}` and `/api/case-types/{id}` — `isActive` travels on
  * the same update body, no separate activate/deactivate route (unlike Suppliers/Beneficiaries). */
 export interface UpdateBeneficiaryLookupRequest {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly isActive: boolean;
 }

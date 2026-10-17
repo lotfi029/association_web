@@ -57,7 +57,7 @@ export class BeneficiaryLookupsPage {
       this.socialStatusError.set('الاسم بالعربية مطلوب.');
       return;
     }
-    const command: CreateBeneficiaryLookupCommand = { nameAr: f.nameAr.trim(), nameEn: null };
+    const command: CreateBeneficiaryLookupCommand = { nameAr: f.nameAr.trim() };
     this.savingSocialStatus.set(true);
     this.socialStatusError.set(null);
     try {
@@ -76,7 +76,7 @@ export class BeneficiaryLookupsPage {
   protected async toggleSocialStatusActive(row: SocialStatusSummary): Promise<void> {
     this.togglingSocialStatusId.set(row.id);
     try {
-      await firstValueFrom(this.api.updateSocialStatus(row.id, { nameAr: row.nameAr, nameEn: row.nameEn ?? null, isActive: !row.isActive }));
+      await firstValueFrom(this.api.updateSocialStatus(row.id, { nameAr: row.nameAr, isActive: !row.isActive }));
       this.socialStatuses.reload();
     } catch (error: unknown) {
       this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
@@ -102,7 +102,7 @@ export class BeneficiaryLookupsPage {
       this.caseTypeError.set('الاسم بالعربية مطلوب.');
       return;
     }
-    const command: CreateBeneficiaryLookupCommand = { nameAr: f.nameAr.trim(), nameEn: null };
+    const command: CreateBeneficiaryLookupCommand = { nameAr: f.nameAr.trim() };
     this.savingCaseType.set(true);
     this.caseTypeError.set(null);
     try {
@@ -121,7 +121,7 @@ export class BeneficiaryLookupsPage {
   protected async toggleCaseTypeActive(row: CaseTypeSummary): Promise<void> {
     this.togglingCaseTypeId.set(row.id);
     try {
-      await firstValueFrom(this.api.updateCaseType(row.id, { nameAr: row.nameAr, nameEn: row.nameEn ?? null, isActive: !row.isActive }));
+      await firstValueFrom(this.api.updateCaseType(row.id, { nameAr: row.nameAr, isActive: !row.isActive }));
       this.caseTypes.reload();
     } catch (error: unknown) {
       this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');

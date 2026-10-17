@@ -136,8 +136,6 @@ export class EmployeeDrawer {
   protected readonly infoForm = signal({
     firstNameAr: '',
     lastNameAr: '',
-    firstNameEn: '',
-    lastNameEn: '',
     email: '',
     phoneNumber: '',
     notes: '',
@@ -153,8 +151,6 @@ export class EmployeeDrawer {
     this.infoForm.set({
       firstNameAr: d.firstNameAr,
       lastNameAr: d.lastNameAr,
-      firstNameEn: d.firstNameEn ?? '',
-      lastNameEn: d.lastNameEn ?? '',
       email: d.email ?? '',
       phoneNumber: d.phoneNumber ?? '',
       notes: d.notes ?? '',
@@ -176,8 +172,6 @@ export class EmployeeDrawer {
         this.api.update(id, {
           firstNameAr: f.firstNameAr,
           lastNameAr: f.lastNameAr,
-          firstNameEn: f.firstNameEn || null,
-          lastNameEn: f.lastNameEn || null,
           jobTitleId: d.jobTitleId,
           departmentId: d.departmentId,
           contractTypeId: d.contractTypeId,

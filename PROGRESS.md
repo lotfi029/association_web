@@ -7200,3 +7200,68 @@ The full 10-role sweep runs at BS-W6.
   with no numeric date format.
 - **The thin dev database:** `cloud-kproof-data.sh` seeds a small fixture, so list pages hold few rows. The date sweep
   becomes denser once the later sessions' proofs create documents.
+
+## BS-W0b — English names removed everywhere (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A1b dropped the 18 English-name columns and `labelEn`; the API
+ignores them in a request, and a response no longer carries them.
+
+**What changed:** **148 occurrences in 35 files (122 lines) removed**, plus 15 in `e2e/` payloads.
+- By key: `nameEn` 97, `NameEn` 21, `firstNameEn` 11, `lastNameEn` 11, `fullNameEn` 6, `labelEn` 2.
+- **Models:** reference / master data, inventory, beneficiaries, suppliers, finance funds and categories, kitchens,
+  meals, employees, departments, lookups, roles (members), permissions (`labelEn` on the catalog; the picker rows'
+  first/last English names).
+- **Requests:** every create body that sent `nameEn: null` / `fullNameEn: null` / `firstNameEn` / `lastNameEn`, and
+  every update that resent the loaded English name. That covers the D8/BR-007 "resent as loaded" fields in the supplier,
+  department, kitchen, product, meal, contribution-kind, beneficiary, fund, category and lookup screens, together with
+  their doc comments.
+- **Forms:** the warehouse drawer's hidden `nameEn` model field and the employee drawer's first/last English fields.
+  No screen ever showed an English input, so no visible field was removed.
+- **Lists, report registries, CSV:** 0 occurrences before and after. The web builds no CSV.
+- **`scripts/nameen-gate.sh`** (in CI `release.yml`) runs exactly
+  `grep -rnE 'nameEn|NameEn|fullNameEn|firstNameEn|lastNameEn|labelEn' src` and needs 0. Positive control: the BS-W0
+  tree gives `NameEn gate: 122`.
+
+**Proof `e2e/cloud/bsw0b.mjs` (Admin, API @ `7f2cadd`): 38 steps, 0 failures.**
+- 7 creates through the real screens: department, job title, social status, case type, contribution kind, fund,
+  kitchen.
+- 6 edits through the drawers («تعديل» → «حفظ» unchanged, so the PUT resends the row as loaded): employee, warehouse,
+  supplier, product, meal, kitchen.
+- Every POST/PUT body is checked for an English-name key, and every form for Latin words.
+```
+ok   department create: POST /api/departments → 201, no English-name key — {"code":"KPR-BS0BZP1I","nameAr":"KPROOF-قسم BS0BZP1I"}
+ok   job title create: POST /api/job-titles → 201, no English-name key — {"nameAr":"KPROOF-مسمى BS0BZP1I"}
+ok   social status create: POST /api/social-statuses → 201, no English-name key — {"nameAr":"KPROOF-حالة BS0BZP1I"}
+ok   case type create: POST /api/case-types → 201, no English-name key — {"nameAr":"KPROOF-نوع BS0BZP1I"}
+ok   contribution kind create: POST /api/inventory/contribution-kinds → 201, no English-name key — {"nameAr":"KPROOF-مساهمة BS0BZP1I","routesToInventory":false}
+ok   fund create: POST /api/finance/funds → 201, no English-name key — {"code":"KPR-BS0BZP1I","nameAr":"KPROOF-صندوق BS0BZP1I","notes":null}
+ok   kitchen create: POST /api/kitchens → 201, no English-name key — {"nameAr":"KPROOF-مطبخ BS0BZP1I","location":null}
+ok   employee edit: PUT /api/employees/01a14a82-c74f-76d0-b605-21b83ffc4ceb → 204, no English-name key — {"firstNameAr":"مدير","lastNameAr":"النظام","jobTitleId":1,"departmentId":"01a14a82-c1e2-7334-b162-d18ef1adb9c
+ok   warehouse edit: PUT /api/inventory/warehouses/01a14a85-2ffc-7a2b-8c92-020bc2a015fd → 204, no English-name key — {"code":"KPROOF-MAIN","nameAr":"KPROOF-مخزن رئيسي","warehouseType":"Main","kitchenId":null,"address":null,"not
+ok   supplier edit: PUT /api/suppliers/01a14a85-30b8-7a16-8e5c-741333d0e269 → 204, no English-name key — {"nameAr":"KPROOF-DON-A","supplierType":"DonorOrganisation","phone":null,"email":null,"address":null,"contactP
+ok   product edit: PUT /api/inventory/products/01a14a85-31ce-7057-813e-1986f75ed9ff → 204, no English-name key — {"nameAr":"KPROOF-أرز","categoryId":"01a14a85-3129-7b80-8bdd-79c6b46efc92","unitOfMeasureId":"01a14a85-3172-77
+ok   meal edit: PUT /api/meals/01a14a85-326e-70b5-93f2-b8ce25c62250 → 204, no English-name key — {"nameAr":"KPROOF-كشري","yieldServings":10,"shelfLifeHours":24,"sponsorSupplierId":null}
+ok   kitchen edit: PUT /api/kitchens/01a14a85-3045-7640-aa7d-c39b6342690e → 204, no English-name key — {"nameAr":"KPROOF-مطبخ","location":"KPROOF"}
+ok   all 13 POST/PUT bodies carry no English-name key — none
+bsw0b: 38 steps, 0 failures
+```
+psql, the stored rows (UTF-8 Arabic, typed by Playwright):
+```
+dept|KPROOF-قسم BS0BZP1I
+jobtitle|KPROOF-مسمى BS0BZP1I
+social|KPROOF-حالة BS0BZP1I
+case|KPROOF-نوع BS0BZP1I
+fund|KPROOF-صندوق BS0BZP1I
+kitchen|KPROOF-مطبخ BS0BZP1I
+kind|KPROOF-مساهمة BS0BZP1I
+```
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 44 files, 313 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+**Deviation:** the beneficiary create/edit body is proved in `bsw2`, not here. Until BS-W2 the form still sends
+`caseTypeId`, which the BS-A2 API refuses (it needs `caseTypeIds`), so the save can't succeed before W2. Every one of
+the 6 `fullNameEn` uses is removed in this commit.

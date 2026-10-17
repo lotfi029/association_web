@@ -11,7 +11,6 @@ export interface FinanceCategorySummary {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly direction: CategoryDirection;
   readonly appliesTo: CategoryAppliesTo;
   readonly parentId: string | null;
@@ -21,20 +20,18 @@ export interface FinanceCategorySummary {
   readonly kind: string;
 }
 
-/** `CreateCategoryCommand` (`POST /categories`). The screen never shows an English name — it sends `nameEn: null`. */
+/** `CreateCategoryCommand` (`POST /categories`). Arabic name only (BS-A1b: no English name). */
 export interface CreateFinanceCategoryCommand {
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly direction: CategoryDirection;
   readonly appliesTo: CategoryAppliesTo;
   readonly parentId: string | null;
 }
 
-/** The endpoint's `CategoryRequest` (`PUT /categories/{id}`) — `nameEn` is resent as loaded. */
+/** The endpoint's `CategoryRequest` (`PUT /categories/{id}`) — Arabic name only (BS-A1b). */
 export interface UpdateFinanceCategoryRequest {
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly appliesTo: CategoryAppliesTo;
   readonly parentId: string | null;
 }

@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -11,19 +12,21 @@ import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.s
 import type { BeneficiarySummary, CreateBeneficiaryCommand } from '@data/beneficiaries/models/beneficiary.model';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
-import type { CaseTypeLookupItem, SocialStatusLookupItem } from '@data/beneficiaries/models/beneficiary.model';
+import type { CaseTypeLookupItem, PriorityLookupItem, SocialStatusLookupItem } from '@data/beneficiaries/models/beneficiary.model';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsPill } from '@ui/pill/pill';
+import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'beneficiaryNumber', label: 'الرقم' },
   { key: 'fullNameAr', label: 'الاسم' },
+  { key: 'priority', label: 'الأولوية' },
   { key: 'socialStatus', label: 'الحالة الاجتماعية' },
   { key: 'caseType', label: 'نوع الحالة' },
   { key: 'householdSize', label: '#أفراد الأسرة', numeric: true },
@@ -36,31 +39,39 @@ interface CreateFormModel {
   nationalId: string;
   phone: string;
   socialStatusId: string;
-  caseTypeId: string;
+  /** BS-W2: 1..10 case types (the API's `caseTypeIds`). */
+  caseTypeIds: readonly string[];
+  priorityId: string;
   householdSize: number | null;
   address: string;
   dateOfBirth: string;
   notes: string;
 }
 
+/** BS-A2: a beneficiary holds 1..10 case types. */
+export const CASE_TYPES_MIN = 1;
+export const CASE_TYPES_MAX = 10;
+
 const EMPTY_FORM: CreateFormModel = {
   fullNameAr: '',
   nationalId: '',
   phone: '',
   socialStatusId: '',
-  caseTypeId: '',
+  caseTypeIds: [],
+  priorityId: '',
   householdSize: null,
   address: '',
   dateOfBirth: '',
   notes: '',
 };
 
-/** M2 — `/beneficiaries/list` (prototype `vBens`). Names for `socialStatusId`/`caseTypeId` come
- * from `BeneficiaryLookupsApiService` directly (not `ReferenceStore`, which has no cache for these
- * two — they're specific to this module and small enough to fetch plainly here). */
+/** M2 — `/beneficiaries/list` (prototype `vBens`). The social status name comes from `BeneficiaryLookupsApiService`
+ * directly (not `ReferenceStore`, which has no cache for it); BS-W2: the case types and the priority come with the row
+ * (`caseTypes[]`, `priority`), and the list filters by case type / priority and sorts by the priority's rank
+ * (`sort=priorityRank`, the server's order: rank ascending, no priority last). */
 @Component({
   selector: 'app-beneficiaries-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, BeneficiaryDrawer],
+  imports: [AmsButton, AmsCard, AmsCheckList, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, BeneficiaryDrawer],
   templateUrl: './beneficiaries-list.html',
   styleUrl: './beneficiaries-list.scss',
 })
@@ -83,12 +94,22 @@ export class BeneficiariesListPage {
 
   protected readonly includeInactive = signal(false);
   protected readonly searchText = signal('');
+  /** BS-W2 filters: any match among the beneficiary's case types; one priority; the priority-rank order. */
+  protected readonly caseTypeFilter = signal('');
+  protected readonly priorityFilter = signal('');
+  protected readonly sortByPriority = signal(false);
+  protected readonly priorityVariant = priorityVariant;
+  protected readonly caseTypesMin = CASE_TYPES_MIN;
+  protected readonly caseTypesMax = CASE_TYPES_MAX;
 
   protected readonly beneficiaries = httpResource<readonly BeneficiarySummary[]>(() => ({
     url: '/api/beneficiaries',
     params: {
       includeInactive: this.includeInactive(),
       ...(this.searchText() ? { searchText: this.searchText() } : {}),
+      ...(this.caseTypeFilter() ? { caseTypeId: this.caseTypeFilter() } : {}),
+      ...(this.priorityFilter() ? { priorityId: this.priorityFilter() } : {}),
+      ...(this.sortByPriority() ? { sort: 'priorityRank' } : {}),
     },
   }));
   protected readonly items = computed(() => this.beneficiaries.value() ?? []);
@@ -107,20 +128,38 @@ export class BeneficiariesListPage {
   protected readonly caseTypes = rxResource<readonly CaseTypeLookupItem[], void>({
     stream: () => this.lookupsApi.caseTypeLookups(true),
   });
+  protected readonly priorities = rxResource<readonly PriorityLookupItem[], void>({
+    stream: () => this.lookupsApi.priorityLookups(true),
+  });
 
   protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() =>
     (this.socialStatuses.value() ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
   );
-  protected readonly caseTypeOptions = computed<readonly FieldOption[]>(() =>
+  /** A new beneficiary's case types: active ones only (a new pick must be active — 409 `CaseType.Inactive`). */
+  protected readonly caseTypeOptions = computed<readonly CheckListOption[]>(() =>
     (this.caseTypes.value() ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.nameAr })),
   );
+  /** The priority select: active ones, sorted by rank; optional («بدون»). */
+  protected readonly priorityOptions = computed<readonly FieldOption[]>(() =>
+    [...(this.priorities.value() ?? [])]
+      .filter((p) => p.isActive)
+      .sort((a, b) => a.rank - b.rank)
+      .map((p) => ({ value: p.id, label: p.nameAr })),
+  );
+  /** The filters list every case type / priority (inactive ones still label held rows). */
+  protected readonly caseTypeFilterOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل الأنواع' },
+    ...(this.caseTypes.value() ?? []).map((c) => ({ value: c.id, label: c.isActive ? c.nameAr : `${c.nameAr} (غير مفعّل)` })),
+  ]);
+  protected readonly priorityFilterOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل الأولويات' },
+    ...[...(this.priorities.value() ?? [])]
+      .sort((a, b) => a.rank - b.rank)
+      .map((p) => ({ value: p.id, label: p.isActive ? p.nameAr : `${p.nameAr} (غير مفعّلة)` })),
+  ]);
 
   protected socialStatusName(id: string): string {
     return this.socialStatuses.value()?.find((s) => s.id === id)?.nameAr ?? '—';
-  }
-
-  protected caseTypeName(id: string): string {
-    return this.caseTypes.value()?.find((c) => c.id === id)?.nameAr ?? '—';
   }
 
   protected readonly rowId = (row: BeneficiarySummary) => row.id;
@@ -133,11 +172,13 @@ export class BeneficiariesListPage {
       case 'socialStatus':
         return this.socialStatusName(row.socialStatusId);
       case 'caseType':
-        return this.caseTypeName(row.caseTypeId);
+        return caseTypeNames(row);
+      case 'priority':
+        return row.priority?.nameAr ?? '—';
       case 'householdSize':
         return row.householdSize == null ? '—' : String(row.householdSize);
       case 'registeredOn':
-        return row.registeredOn;
+        return formatDateOnly(row.registeredOn);
       case 'isActive':
         return row.isActive ? 'نشط' : 'غير نشط';
       default:
@@ -150,13 +191,14 @@ export class BeneficiariesListPage {
   protected readonly createForm = signal<CreateFormModel>(EMPTY_FORM);
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+  protected readonly triedCreate = signal(false);
 
   protected openCreateForm(): void {
     this.createForm.set({
       ...EMPTY_FORM,
       socialStatusId: this.socialStatusOptions()[0]?.value ?? '',
-      caseTypeId: this.caseTypeOptions()[0]?.value ?? '',
     });
+    this.triedCreate.set(false);
     this.createError.set(null);
     this.showCreateForm.set(true);
   }
@@ -170,18 +212,22 @@ export class BeneficiariesListPage {
     // Falls back to the live options' first value — same reasoning as `SupplierDrawer.submitLink`'s
     // own doc comment (seeded once, when the form opens; the lookup fetch may still be in flight).
     const socialStatusId = f.socialStatusId || this.socialStatusOptions()[0]?.value;
-    const caseTypeId = f.caseTypeId || this.caseTypeOptions()[0]?.value;
-    if (!f.fullNameAr.trim() || !socialStatusId || !caseTypeId) {
-      this.createError.set('الاسم بالعربية والحالة الاجتماعية ونوع الحالة حقول مطلوبة.');
+    this.triedCreate.set(true);
+    if (!f.fullNameAr.trim() || !socialStatusId || f.caseTypeIds.length < CASE_TYPES_MIN) {
+      this.createError.set('الاسم بالعربية والحالة الاجتماعية ونوع حالة واحد على الأقل حقول مطلوبة.');
+      return;
+    }
+    if (f.caseTypeIds.length > CASE_TYPES_MAX) {
+      this.createError.set(`أنواع الحالة ${CASE_TYPES_MAX} على الأكثر.`);
       return;
     }
     const command: CreateBeneficiaryCommand = {
       fullNameAr: f.fullNameAr.trim(),
-      fullNameEn: null,
       nationalId: f.nationalId.trim() || null,
       phone: f.phone.trim() || null,
       socialStatusId,
-      caseTypeId,
+      caseTypeIds: f.caseTypeIds,
+      priorityId: f.priorityId || null,
       householdSize: f.householdSize,
       address: f.address.trim() || null,
       dateOfBirth: f.dateOfBirth || null,
@@ -209,4 +255,9 @@ export class BeneficiariesListPage {
     this.beneficiaries.reload();
     this.allBeneficiaries.reload();
   }
+}
+
+/** BS-W2: a beneficiary's case type names, «، »-joined (they come with the row — never an id). */
+export function caseTypeNames(b: Pick<BeneficiarySummary, 'caseTypes'>): string {
+  return b.caseTypes?.length ? b.caseTypes.map((c) => c.nameAr).join('، ') : '—';
 }

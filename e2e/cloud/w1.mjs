@@ -2,7 +2,7 @@
 // fresh through the API (the API's own KPROOF fixture, e2e/cloud/chain.mjs); every UI step records role, action, URL,
 // /api/ statuses (no 403, no 5xx) and the visible-GUID check. Document numbers are printed for PROGRESS.
 import { chain, lib } from './chain.mjs';
-import { navBadge, atLegacy, launch, log, login, Proof, signInOnPage, visit } from './login.mjs';
+import { navBadge, atLegacy, launch, log, login, Proof, signInOnPage, visit, fillDate } from './login.mjs';
 
 const proof = new Proof('w1');
 const browser = await launch();
@@ -18,7 +18,7 @@ try {
   const units = await lib.api('GET', '/api/inventory/units-of-measure?includeInactive=true', admin);
   const piece = units.find((u) => !u.allowsFractions && u.isActive);
   const wholeProduct = (await lib.api('POST', '/api/inventory/products', admin, {
-    sku: null, nameAr: `KPROOF-صنف بالقطعة ${f.tag}`, nameEn: null, categoryId: f.ids.category, unitOfMeasureId: piece.id,
+    sku: null, nameAr: `KPROOF-صنف بالقطعة ${f.tag}`, categoryId: f.ids.category, unitOfMeasureId: piece.id,
     isBatchTracked: false, shelfLifeDays: null, description: null,
   })).id;
   const rice = await f.product('أرز');
@@ -40,7 +40,7 @@ try {
   const draftReceipt = await f.receipt(f.ids.main, [[rice, 3, 12.5]], { token: sk, confirm: false });
   numbers.draftReceipt = (await lib.api('GET', `/api/inventory/receipts/${draftReceipt}`, sk)).receiptNumber;
   // G2: a Draft receipt the Storekeeper can't see (a warehouse it doesn't keep) — Admin's dRcv is then higher
-  const otherWh = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W1-${f.tag}`, nameAr: `KPROOF-مخزن W1 ${f.tag}`, nameEn: null, warehouseType: 'Main', address: null, notes: 'KPROOF W1' })).id;
+  const otherWh = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W1-${f.tag}`, nameAr: `KPROOF-مخزن W1 ${f.tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF W1' })).id;
   await f.receipt(otherWh, [[rice, 1, 12.5]], { confirm: false });
   // G4: a submitted material request from the kitchen
   const request = await f.manualRequest([[rice, 4]]);
@@ -190,7 +190,7 @@ try {
   await drawer(kms.page).getByRole('tab', { name: 'الخطة' }).click();
   await drawer(kms.page).getByRole('button', { name: 'تعديل' }).first().click();
   const newDate = lib.dayOffset(3);
-  await drawer(kms.page).locator('input[type="date"]').fill(newDate);
+  await fillDate(drawer(kms.page), newDate);
   const m2 = kms.net.length;
   await Promise.all([
     kms.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/production-plans/${plan}`)),

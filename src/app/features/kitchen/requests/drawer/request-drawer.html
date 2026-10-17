@@ -11,7 +11,7 @@
       <dt>المطبخ</dt>
       <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
       <dt>مطلوب بحلول</dt>
-      <dd>{{ d.neededBy }}</dd>
+      <dd><ams-date [value]="d.neededBy" /></dd>
       @if (d.rejectReason) {
         <dt>سبب الرفض</dt>
         <dd>{{ d.rejectReason }}</dd>

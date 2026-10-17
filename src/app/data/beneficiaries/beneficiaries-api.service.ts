@@ -32,4 +32,11 @@ export class BeneficiariesApiService {
   setActive(id: string, isActive: boolean) {
     return this.http.put<void>(`/api/beneficiaries/${id}/active`, { isActive });
   }
+
+  /** BS-A4 — `Inventory.Beneficiaries.Delete` (Admin only), BR-007 exception #1: an INACTIVE beneficiary nothing links to
+   * is deleted with its case-type links and attachments (204). 409 `Beneficiary.Active` while active; 409
+   * `Beneficiary.InUse` with the usage list (its `detail` and a top-level `usages` array, see `beneficiaryUsages`). */
+  delete(id: string) {
+    return this.http.delete<void>(`/api/beneficiaries/${id}`);
+  }
 }

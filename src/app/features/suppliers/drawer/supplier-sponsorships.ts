@@ -7,11 +7,11 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
-import type { OverpaymentPolicy, SponsorSettingsItem, SponsorshipSummary } from '@data/finance/models/sponsorship.model';
-import { enumLabel, enumOptions } from '@util/enum-labels';
+import type { SponsorSettingsItem, SponsorshipSummary } from '@data/finance/models/sponsorship.model';
+import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 
 const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
@@ -25,7 +25,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
 /**
  * W10: the supplier drawer's «الكفالات» tab, for a donor (a vendor is never a sponsor — D-FIN-2):
  * - `GET /api/finance/sponsors/{supplierId}/sponsorships` (`Finance.Sponsorships.View` — the drawer renders the tab only
- *   then), the caller's funds only; a row opens `/finance/sponsorships?open=`.
+ *   then), the caller's funds only; a row opens `/finance/sponsorships?tab=sponsorships&open=`.
  * - «إعدادات الكافل» (`…Manage` only — the read needs it too): `GET/PUT /sponsors/{supplierId}/settings` — grace days
  *   (0–365) and the overpayment policy (Reject | Credit); `isDefault` reads «الافتراضي العام». A 404 means one of the
  *   sponsor's sponsorships is outside the caller's funds (FIN-FIX-1 C2).
@@ -55,7 +55,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
           <tbody>
             @for (s of rows(); track s.id) {
               <tr>
-                <td><a class="ss-link" routerLink="/finance/sponsorships" [queryParams]="{ open: s.id }">{{ s.number }}</a></td>
+                <td><a class="ss-link" routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }">{{ s.number }}</a></td>
                 <td>{{ s.beneficiaryNameAr }}</td>
                 <td class="num">{{ money(s.amount) }} / {{ enumLabel('sponsorshipPreset', s.preset) }}</td>
                 <td class="num">{{ money(s.totals.received) }}</td>
@@ -82,8 +82,6 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
         <dl class="ss-deflist" data-testid="sponsor-settings">
           <dt>مهلة التأخر</dt>
           <dd>{{ s.graceDays }} يوم{{ s.isDefault ? ' (الافتراضي العام)' : ' (مخصص)' }}</dd>
-          <dt>الدفع الزائد</dt>
-          <dd>{{ enumLabel('overpaymentPolicy', s.overpaymentPolicy) }}{{ s.isDefault ? ' (الافتراضي العام)' : ' (مخصص)' }}</dd>
         </dl>
         <div class="ss-form">
           <ams-field
@@ -93,17 +91,10 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
             [minValue]="0"
             [maxValue]="365"
             [value]="$any(form().graceDays)"
-            (valueChange)="form.set({ graceDays: $any($event), policy: form().policy })"
-          />
-          <ams-field
-            label="الدفع الزائد"
-            kind="select"
-            [options]="policyOptions"
-            [value]="form().policy"
-            (valueChange)="form.set({ graceDays: form().graceDays, policy: $any($event) })"
+            (valueChange)="form.set({ graceDays: $any($event) })"
           />
         </div>
-        <p class="ss-hint">ينطبق على كل كفالات هذا الكافل. تغيير «رصيد دائن» إلى «رفض الزيادة» يُبقي الرصيد الدائن الموجود.</p>
+        <p class="ss-hint">ينطبق على كل كفالات هذا الكافل. 0 = الشهر متأخر من أول يوم إن بدأ ولم يُسدَّد كاملًا.</p>
         @if (saveError(); as msg) {
           <p class="ss-error">{{ msg }}</p>
         }
@@ -136,7 +127,6 @@ export class SupplierSponsorships {
   private readonly permissions = inject(PermissionService);
   protected readonly money = money;
   protected readonly enumLabel = enumLabel;
-  protected readonly policyOptions: readonly FieldOption[] = enumOptions('overpaymentPolicy');
 
   readonly supplierId = input.required<string>();
 
@@ -159,7 +149,7 @@ export class SupplierSponsorships {
       ? 'إعدادات هذا الكافل غير متاحة لك: له كفالات في صناديق خارج صلاحيتك.'
       : this.message(error);
   });
-  protected readonly form = signal<{ graceDays: number | null; policy: OverpaymentPolicy }>({ graceDays: 7, policy: 'Reject' });
+  protected readonly form = signal<{ graceDays: number | null }>({ graceDays: 0 });
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
 
@@ -167,7 +157,7 @@ export class SupplierSponsorships {
     effect(() => {
       const s = this.settings.hasValue() ? this.settings.value() : undefined;
       if (!s) return;
-      untracked(() => this.form.set({ graceDays: s.graceDays, policy: s.overpaymentPolicy }));
+      untracked(() => this.form.set({ graceDays: s.graceDays }));
     });
   }
 
@@ -186,7 +176,7 @@ export class SupplierSponsorships {
     this.saving.set(true);
     this.saveError.set(null);
     try {
-      await firstValueFrom(this.api.setSettings(this.supplierId(), { graceDays: grace, overpaymentPolicy: f.policy }));
+      await firstValueFrom(this.api.setSettings(this.supplierId(), { graceDays: grace }));
       this.toast.show('حُفظت إعدادات الكافل — تنطبق على كل كفالاته.', 'success');
       this.settings.reload();
       this.list.reload();

@@ -8,14 +8,13 @@ import { financeErrorMessage } from '../shared/finance-errors';
  * «غير موجود أو خارج صناديقك»). Kept here, not in `shared/finance-errors.ts` (W9 owns that file).
  */
 const SPONSORSHIP_MESSAGES: Readonly<Record<string, string>> = {
-  'Sponsorship.Overpaid':
-    'المبلغ أكبر من المتبقي على الكفالة (بعد خصم الرصيد الدائن والدفعات التي تنتظر الاعتماد)، وسياسة هذا الكافل رفض الزيادة. سجّل مبلغًا لا يتجاوز المتبقي، أو غيّر سياسة الكافل إلى «رصيد دائن».',
-  'Sponsorship.HasCredit': 'على الكفالة رصيد دائن لم يُستخدم. لإنهائها اختر «التنازل عن المتبقي» ثم أعد المحاولة.',
   'Sponsorship.HasUnpaid': 'على الكفالة أقساط غير مدفوعة. لإنهائها اختر «التنازل عن المتبقي» ثم أعد المحاولة.',
   'Sponsorship.HasPendingPayments': 'على الكفالة دفعة تنتظر الاعتماد. اعتمدها أو ألغها من شاشة الاعتمادات أولًا، ثم أعد المحاولة.',
   'Sponsorship.InvalidTransition': 'حالة الكفالة لا تسمح بهذا الإجراء الآن — ربما غيّرها مستخدم آخر. حدّث الصفحة لترى حالتها الحالية.',
   'Sponsorship.AccountFundMismatch': 'حساب الدفعة يجب أن يتبع صندوق الكفالة نفسه.',
   'Sponsorship.SponsorNotDonor': 'الكافل يجب أن يكون متبرعًا، لا موردًا.',
+  // BS-A9: a payment dated after today.
+  'Finance.FutureDate': 'تاريخ الدفعة لا يكون بعد اليوم.',
 };
 
 /** The code (ProblemDetails `title`) of a failed call, or null. */

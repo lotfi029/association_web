@@ -34,7 +34,7 @@ try {
   const [order1, order2] = orders;
   for (const o of orders) await f.waitStatus(o, lib.ORDER.Ready, 'KXW2 order Ready');
   // a second kitchen the KitchenManager staffs, with NO season (K1: the header on it must not hide the order's button)
-  const kitchen2 = (await lib.api('POST', '/api/kitchens', f.tokens.admin, { nameAr: `KPROOF-مطبخ بلا موسم ${f.tag}`, nameEn: null, location: null })).id;
+  const kitchen2 = (await lib.api('POST', '/api/kitchens', f.tokens.admin, { nameAr: `KPROOF-مطبخ بلا موسم ${f.tag}`, location: null })).id;
   await lib.api('POST', `/api/kitchens/${kitchen2}/staff`, f.tokens.admin, { employeeId: f.users.km.id });
   const name = (id) => lib.sql1(`select "NameAr" from inv."Products" where "Id"='${id}'`);
   const extrasOf = (filter) => lib.api('GET', `/api/kitchen/extras?status=all&${filter}`, km);

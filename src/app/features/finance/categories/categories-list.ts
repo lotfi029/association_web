@@ -32,8 +32,8 @@ const DIRECTIONS: readonly CategoryDirection[] = ['Income', 'Expense'];
 /**
  * W8 (prototype v3.5 `vFCat`) — «بنود الإيرادات والمصروفات»: `GET /categories?direction&appliesTo&includeInactive=true`
  * (`Finance.Categories.View`), one card per direction, «بند جديد» (`…Manage`: code, name, direction — fixed at create —,
- * applies-to, optional parent of the same direction; `nameEn: null`) and a drawer (`?open=`) built from the list row (the
- * API has no `GET /categories/{id}`) with edit (name, applies-to, parent — `nameEn` resent as loaded) and status (never for a
+ * applies-to, optional parent of the same direction) and a drawer (`?open=`) built from the list row (the
+ * API has no `GET /categories/{id}`) with edit (name, applies-to, parent) and status (never for a
  * system category).
  */
 @Component({
@@ -145,7 +145,7 @@ export class CategoriesListPage {
     this.createError.set(null);
     try {
       const { id } = await firstValueFrom(
-        this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: null, direction: f.direction, appliesTo: f.appliesTo, parentId: f.parentId || null }),
+        this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), direction: f.direction, appliesTo: f.appliesTo, parentId: f.parentId || null }),
       );
       this.toast.show('أُنشئ البند.', 'success');
       this.showCreate.set(false);
@@ -197,7 +197,7 @@ export class CategoriesListPage {
       return;
     }
     await this.run(async () => {
-      await firstValueFrom(this.api.update(c.id, { nameAr: f.nameAr.trim(), nameEn: c.nameEn, appliesTo: f.appliesTo, parentId: f.parentId || null }));
+      await firstValueFrom(this.api.update(c.id, { nameAr: f.nameAr.trim(), appliesTo: f.appliesTo, parentId: f.parentId || null }));
       this.toast.show('حُفظ البند.', 'success');
       this.editing.set(false);
     });

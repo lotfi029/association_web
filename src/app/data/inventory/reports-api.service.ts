@@ -9,7 +9,6 @@ import type {
   DistributionReportRow,
   ExpiringStockRow,
   LowStockRow,
-  NeedsFulfilmentRow,
   ReportPage,
   StockMovementRow,
   SupplierCatalogueRow,
@@ -61,10 +60,6 @@ export class InventoryReportsApiService {
 
   distributions(params: Record<string, unknown>) {
     return this.http.get<ReportPage<DistributionReportRow>>('/api/inventory/reports/distributions', { params: cleanParams(params) });
-  }
-
-  needsFulfilment(params: Record<string, unknown>) {
-    return this.http.get<ReportPage<NeedsFulfilmentRow>>('/api/inventory/reports/needs-fulfilment', { params: cleanParams(params) });
   }
 
   /** `beneficiaryId` is required by the server (not nullable on the query). */

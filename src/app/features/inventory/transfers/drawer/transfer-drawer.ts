@@ -14,6 +14,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { quantityError, quantityRules } from '@util/quantity';
+import { AmsDate } from '@ui/date/date';
 
 interface LineFormModel {
   productId: string;
@@ -24,7 +25,7 @@ interface LineFormModel {
  * Receipts/Distributions drawers' own single-pane shape. */
 @Component({
   selector: 'app-transfer-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsField, AmsStatusFlow],
   templateUrl: './transfer-drawer.html',
   styleUrl: './transfer-drawer.scss',
 })

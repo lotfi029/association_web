@@ -107,8 +107,8 @@ try {
   await visit(fm.page, '/reports?m=finance&r=loan-fund');
   await fm.page.locator('.repbody table').first().waitFor({ timeout: 15000 });
   const dates = await fm.page
-    .locator('[data-testid="report-filters"] input[type="date"]')
-    .evaluateAll((els) => els.map((e) => e.value));
+    .locator('[data-testid="report-filters"] input[data-date]')
+    .evaluateAll((els) => els.map((e) => e.value.split('/').reverse().join('-')));
   const summary = await must(
     FM,
     'GET',

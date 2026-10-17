@@ -7,7 +7,6 @@
 export interface KitchenSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly location: string | null;
   readonly isActive: boolean;
 }
@@ -23,7 +22,6 @@ export interface KitchenStaffItem {
 
 export interface CreateKitchenCommand {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly location?: string | null;
 }
 

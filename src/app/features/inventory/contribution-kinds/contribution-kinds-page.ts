@@ -80,7 +80,6 @@ export class ContributionKindsPage {
     }
     const command: CreateContributionKindCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: null,
       routesToInventory: f.routesToInventory,
     };
     this.creating.set(true);
@@ -104,12 +103,9 @@ export class ContributionKindsPage {
   protected readonly savingId = signal<string | null>(null);
   protected readonly editError = signal<string | null>(null);
 
-  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
-  private loadedNameEn: string | null = null;
 
   protected startEdit(row: ContributionKindSummary): void {
     this.editingId.set(row.id);
-    this.loadedNameEn = row.nameEn ?? null;
     this.editForm.set({
       nameAr: row.nameAr,
       routesToInventory: row.routesToInventory,
@@ -131,7 +127,7 @@ export class ContributionKindsPage {
     this.savingId.set(id);
     this.editError.set(null);
     try {
-      await firstValueFrom(this.api.update(id, { nameAr: f.nameAr.trim(), nameEn: this.loadedNameEn, isActive: f.isActive }));
+      await firstValueFrom(this.api.update(id, { nameAr: f.nameAr.trim(), isActive: f.isActive }));
       this.toast.show('تم الحفظ.', 'success');
       this.editingId.set(null);
       this.kinds.reload();

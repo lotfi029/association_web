@@ -8,7 +8,7 @@
       <dt>المخزن</dt>
       <dd>{{ referenceStore.warehouses().get(d.warehouseId)?.nameAr ?? '—' }}</dd>
       <dt>تاريخ الجرد</dt>
-      <dd>{{ d.adjustmentDate }}</dd>
+      <dd><ams-date [value]="d.adjustmentDate" /></dd>
       <dt>السبب</dt>
       <dd>{{ reasonLabel(d.reason) }}</dd>
       @if (d.reasonText) {

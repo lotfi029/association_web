@@ -1,0 +1,114 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AmsCheckList, CheckListOption } from './check-list';
+
+const OPTIONS: CheckListOption[] = [
+  { value: 'a', label: 'أيتام' },
+  { value: 'b', label: 'أرامل' },
+  { value: 'c', label: 'مرضى' },
+  { value: 'd', label: 'قديم', disabled: true },
+];
+
+@Component({
+  imports: [AmsCheckList],
+  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [showErrors]="tried()" [(value)]="value" />`,
+})
+class Host {
+  readonly options = signal<readonly CheckListOption[]>(OPTIONS);
+  readonly max = signal(2);
+  readonly tried = signal(false);
+  readonly value = signal<readonly string[]>([]);
+}
+
+function setup(initial: readonly string[] = []) {
+  const fixture = TestBed.createComponent(Host);
+  fixture.componentInstance.value.set(initial);
+  document.body.append(fixture.nativeElement);
+  fixture.detectChanges();
+  const el: HTMLElement = fixture.nativeElement;
+  const boxes = () => [...el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+  const click = (i: number) => {
+    boxes()[i].click();
+    fixture.detectChanges();
+  };
+  return { fixture, el, host: fixture.componentInstance, boxes, click };
+}
+
+/** BS-W2 (W-R5): the case-type multi-select — min/max, the Arabic error, keyboard, order kept. */
+describe('ams-check-list (BS-W2)', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    document.body.innerHTML = '';
+  });
+
+  it('is a fieldset named by its legend, of native checkboxes (Tab + Space work natively)', () => {
+    const { el, boxes } = setup();
+    expect(el.querySelector('fieldset legend')?.textContent).toBe('نوع الحالة');
+    expect(boxes().length).toBe(4);
+    expect(boxes().every((b) => b.tabIndex === 0 || b.disabled)).toBe(true);
+  });
+
+  it('keeps the options order whatever the click order', () => {
+    const { host, click } = setup();
+    click(1);
+    click(0);
+    expect(host.value()).toEqual(['a', 'b']);
+  });
+
+  it('disables the unchecked boxes at max and frees them below it', () => {
+    const { boxes, click } = setup();
+    click(0);
+    click(1);
+    expect(boxes()[2].disabled).toBe(true);
+    expect(boxes()[0].disabled).toBe(false);
+    click(0);
+    expect(boxes()[2].disabled).toBe(false);
+  });
+
+  it('an inactive option is disabled unless already held; once unticked it cannot be re-ticked', () => {
+    const fresh = setup();
+    expect(fresh.boxes()[3].disabled).toBe(true);
+    TestBed.resetTestingModule();
+    document.body.innerHTML = '';
+    const held = setup(['d']);
+    expect(held.boxes()[3].disabled).toBe(false);
+    expect(held.boxes()[3].checked).toBe(true);
+    held.click(3);
+    expect(held.host.value()).toEqual([]);
+    expect(held.boxes()[3].disabled).toBe(true);
+  });
+
+  it('shows the Arabic min error after a submit was tried or the group was touched, and the count hint', () => {
+    const { el, host, fixture, click } = setup();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    host.tried.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toBe('اختر خيارًا واحدًا على الأقل.');
+    click(0);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelector('.ams-checks__hint')?.textContent).toBe('المختار 1 من 2 كحد أقصى');
+  });
+
+  it('shows the max error when the model already holds more than max', () => {
+    const { el, host, fixture } = setup(['a', 'b', 'c']);
+    host.tried.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toBe('الحد الأقصى 2.');
+  });
+
+  it('offers a search above 8 options and keeps checked ones visible', () => {
+    const { el, host, fixture, click } = setup();
+    expect(el.querySelector('input[type="search"]')).toBeNull();
+    host.options.set(Array.from({ length: 10 }, (_, i) => ({ value: `o${i}`, label: i === 3 ? 'حالة خاصة' : `نوع ${i}` })));
+    host.max.set(10);
+    fixture.detectChanges();
+    click(0);
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'خاصة';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const labels = [...el.querySelectorAll('.ams-checks__row span')].map((s) => s.textContent);
+    expect(labels).toEqual(['نوع 0', 'حالة خاصة']);
+  });
+});

@@ -26,8 +26,6 @@ export interface RoleMember {
   readonly employeeNumber: string;
   readonly firstNameAr: string;
   readonly lastNameAr: string;
-  readonly firstNameEn: string | null;
-  readonly lastNameEn: string | null;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
 }
@@ -42,7 +40,6 @@ export interface PermissionCatalogEntry {
   readonly entity: string;
   readonly action: string;
   readonly labelAr: string;
-  readonly labelEn: string | null;
   readonly isDangerous: boolean;
   readonly impliedBy: string | null;
 }

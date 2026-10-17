@@ -13,6 +13,9 @@
         <div class="profile-head__title">
           <h1>{{ b.fullNameAr }}</h1>
           <ams-pill [variant]="b.isActive ? 'success' : 'archived'">{{ b.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+          @if (b.priority; as p) {
+            <ams-pill [variant]="priorityVariant(p.colorToken)" data-testid="profile-priority">{{ p.nameAr }}</ams-pill>
+          }
         </div>
         <p>
           {{ meta() }} · <span class="num" dir="ltr">{{ b.beneficiaryNumber }}</span>

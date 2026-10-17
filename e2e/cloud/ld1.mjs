@@ -82,7 +82,7 @@ async function customRoleUser() {
   const department = (await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive);
   const email = `kproof.ldw.${TAG}@local`.toLowerCase();
   const id = (await must('Admin', 'POST', '/api/employees', {
-    firstNameAr: 'KPROOF-LD', lastNameAr: `دور مخصص ${TAG}`, firstNameEn: 'KPROOF-LD', lastNameEn: `custom ${TAG}`,
+    firstNameAr: 'KPROOF-LD', lastNameAr: `دور مخصص ${TAG}`,
     nationalId: freeNationalId(), jobTitleId: jobTitle.id, departmentId: department.id, contractTypeId: contractType.id,
     hireDate: '2026-01-01', notes: 'KPROOF-LD اختبار', email, phoneNumber: null, dateOfBirth: null, address: null,
   })).id;

@@ -1,8 +1,7 @@
 /**
  * M5. `GET /api/inventory/dashboard` — read verbatim from
  * `Inventory.Contracts/Reports/ReportContracts.cs`. Every count/value is narrowed to the caller's
- * own warehouse scope, **except** `needsDueThisPeriod`, which is deliberately org-wide — a
- * `BeneficiaryNeed` carries no `WarehouseId` of its own.
+ * own warehouse scope. BS-W1: `needsDueThisPeriod` is gone with the API's Needs (BS-A1).
  */
 export interface InventoryDashboard {
   readonly totalStockValue: number;
@@ -10,5 +9,4 @@ export interface InventoryDashboard {
   readonly batchesExpiringSoon: number;
   readonly distributionsThisMonth: number;
   readonly beneficiariesServedThisMonth: number;
-  readonly needsDueThisPeriod: number;
 }

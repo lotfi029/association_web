@@ -8,14 +8,14 @@ import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lo
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import { AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
-import { AmsPill } from '@ui/pill/pill';
+import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
+import { caseTypeNames } from '../list/beneficiaries-list';
 
 /**
  * D5 (design v2, artboard Beneficiary; plan §1.2 `/beneficiaries/:id`): «ملف المستفيد» — the breadcrumb, initials, name,
- * status and household · case type · social status · number · registration date, then every tab of today's
- * beneficiary drawer inline (`amsDrawerPage`): البيانات (edit, activate), الاحتياجات (add, pause / resume / complete /
- * cancel), ما صُرف له, and الكفالات (Finance's sponsorship card, only with `Finance.Sponsorships.View`, fund-scoped).
+ * status and household · case types (BS-A2: the row's own names) · social status · number · registration date, then every tab of today's
+ * beneficiary drawer inline (`amsDrawerPage`): البيانات (edit, activate), ما صُرف له, and الكفالات (Finance's sponsorship card, only with `Finance.Sponsorships.View`, fund-scoped).
  * A beneficiary the API refuses reads «غير موجود أو خارج نطاقك».
  */
 @Component({
@@ -36,8 +36,8 @@ export class BeneficiaryProfilePage {
   });
   /** The role-safe lookups the drawer itself reads (M9 F5/R7). */
   private readonly socialStatuses = rxResource({ stream: () => this.lookups.socialStatusLookups(true) });
-  private readonly caseTypes = rxResource({ stream: () => this.lookups.caseTypeLookups(true) });
 
+  protected readonly priorityVariant = priorityVariant;
   protected readonly beneficiary = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
   protected readonly initials = computed(() =>
     (this.beneficiary()?.fullNameAr ?? '')
@@ -52,7 +52,7 @@ export class BeneficiaryProfilePage {
     if (!b) return '';
     return [
       b.householdSize ? `أسرة من ${b.householdSize} أفراد` : '',
-      this.caseTypes.value()?.find((c) => c.id === b.caseTypeId)?.nameAr ?? '',
+      caseTypeNames(b),
       this.socialStatuses.value()?.find((s) => s.id === b.socialStatusId)?.nameAr ?? '',
       `مسجّل منذ ${formatDateOnly(b.registeredOn)}`,
     ]

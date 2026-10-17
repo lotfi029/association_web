@@ -65,9 +65,9 @@
     }
   </section>
 
-  <ams-card heading="حسابات لم تُسوَّ منذ ٣٠ يومًا" [subheading]="number(d.accountsNotReconciled.length) + ' حساب'" [flush]="true">
+  <ams-card heading="حسابات لم تُسوَّ منذ 30 يومًا" [subheading]="number(d.accountsNotReconciled.length) + ' حساب'" [flush]="true">
     @if (d.accountsNotReconciled.length === 0) {
-      <ams-empty message="كل الحسابات سُوِّيت خلال آخر ٣٠ يومًا." />
+      <ams-empty message="كل الحسابات سُوِّيت خلال آخر 30 يومًا." />
     } @else {
       <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
         <table class="lines" data-testid="stale-accounts">

@@ -1,3 +1,4 @@
+import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
@@ -32,7 +33,7 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
  */
 @Component({
   selector: 'app-kitchen-requests-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsReasonDialog],
+  imports: [AmsDate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsReasonDialog],
   templateUrl: './kitchen-requests-list.html',
   styleUrl: './kitchen-requests-list.scss',
 })

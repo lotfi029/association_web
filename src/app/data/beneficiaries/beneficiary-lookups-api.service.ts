@@ -4,9 +4,13 @@ import type {
   CaseTypeLookupItem,
   CaseTypeSummary,
   CreateBeneficiaryLookupCommand,
+  CreatePriorityCommand,
+  PriorityLookupItem,
+  PrioritySummary,
   SocialStatusLookupItem,
   SocialStatusSummary,
   UpdateBeneficiaryLookupRequest,
+  UpdatePriorityRequest,
 } from './models/beneficiary.model';
 
 /**
@@ -57,5 +61,25 @@ export class BeneficiaryLookupsApiService {
 
   caseTypeLookups(includeInactive = false) {
     return this.http.get<readonly CaseTypeLookupItem[]>('/api/beneficiaries/lookups/case-types', { params: { includeInactive } });
+  }
+
+  /** BS-A2: the priority list (`Settings.View`, admin — the settings card). */
+  priorities(includeInactive = false) {
+    return this.http.get<readonly PrioritySummary[]>('/api/beneficiary-priorities', { params: { includeInactive } });
+  }
+
+  /** `Settings.Update`. 409 `Priority.RankTaken` when the rank is in use. */
+  createPriority(command: CreatePriorityCommand) {
+    return this.http.post<{ id: string }>('/api/beneficiary-priorities', command);
+  }
+
+  /** `Settings.Update`. Deactivate with `isActive: false` — never a delete. */
+  updatePriority(id: string, request: UpdatePriorityRequest) {
+    return this.http.put<void>(`/api/beneficiary-priorities/${id}`, request);
+  }
+
+  /** BS-A2: the role-safe picker echo (`Inventory.Beneficiaries.View`), for the beneficiary form and filters. */
+  priorityLookups(includeInactive = false) {
+    return this.http.get<readonly PriorityLookupItem[]>('/api/beneficiaries/lookups/priorities', { params: { includeInactive } });
   }
 }

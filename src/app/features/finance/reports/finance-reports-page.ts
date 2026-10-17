@@ -19,7 +19,15 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
-import { FINANCE_REPORTS, FinanceReportDef, FinanceReportFilterDef, FinanceReportView, GROUP_BY_OPTIONS, findFinanceReport } from './finance-report-registry';
+import {
+  FINANCE_REPORTS,
+  FinanceReportDef,
+  FinanceReportFilterDef,
+  FinanceReportView,
+  GROUP_BY_OPTIONS,
+  findFinanceReport,
+  pageParams,
+} from './finance-report-registry';
 
 const PAGE_SIZE = 50;
 const CSV_PAGE_SIZE = 5000;
@@ -99,6 +107,13 @@ export class FinanceReportsPage {
         return todayCairo();
       case 'sponsorship':
         return 'sponsorship';
+      // BS-W5b: R-S1 / R-S3 open on 1 January (the dashboard's default range); R-S2 on the current month.
+      case 'yearStart':
+        return `${todayCairo().slice(0, 4)}-01-01`;
+      case 'currentMonth':
+        return todayCairo().slice(0, 7);
+      case 'true':
+        return 'true';
       case 'headerFund':
         return this.fundScope.fundIdParam() ?? (f.required ? (this.fundScope.funds()[0]?.id ?? '') : '');
       default:
@@ -123,16 +138,14 @@ export class FinanceReportsPage {
       const value = this.valueOf(f);
       if (value) params[f.param] = value;
     }
-    if (def.paged) {
-      params['page'] = this.page();
-      params['size'] = PAGE_SIZE;
-    }
+    if (def.paged) Object.assign(params, pageParams(def, this.page(), PAGE_SIZE));
     return { def, params };
   });
 
-  protected readonly result = rxResource<unknown, ReportRequest | undefined>({
+  /** The reply with its `X-Total-Count` (BS-W5b: the sponsorship reports' total comes from the header). */
+  protected readonly result = rxResource<{ readonly data: unknown; readonly total: number | null }, ReportRequest | undefined>({
     params: () => this.request(),
-    stream: ({ params }) => this.api.get<unknown>(params.def.path, params.params),
+    stream: ({ params }) => this.api.getWithTotal<unknown>(params.def.path, params.params),
   });
   protected readonly resultError = computed(() => {
     const error = this.result.error();
@@ -144,15 +157,25 @@ export class FinanceReportsPage {
     return 'حدث خطأ أثناء تحميل التقرير.';
   });
   protected readonly view = computed<FinanceReportView | null>(() => {
-    const data = safeValue(this.result);
+    const reply = safeValue(this.result);
     const req = this.request();
-    return data !== undefined && req ? req.def.view(data, { headerFundId: this.fundScope.fundIdParam() }) : null;
+    return reply !== undefined && req ? req.def.view(reply.data, { headerFundId: this.fundScope.fundIdParam() }) : null;
   });
   protected readonly totalCount = computed(() => {
-    const data = safeValue(this.result);
+    const reply = safeValue(this.result);
     const def = this.report();
-    return data !== undefined && def.totalCount ? def.totalCount(data) : 0;
+    return reply !== undefined && def.totalCount ? def.totalCount(reply.data, reply.total) : 0;
   });
+  /** BS-W5b: R-S2's month picker — up to the current month + 12 (N3; the lower bound is the API's, its 400 shown). */
+  protected readonly monthMax = computed(() => {
+    const [y, m] = todayCairo().split('-').map(Number);
+    const next = new Date(Date.UTC(y, m - 1 + 12, 1));
+    return next.toISOString().slice(0, 7);
+  });
+  protected readonly dueOnlyOptions: readonly FieldOption[] = [
+    { value: 'true', label: 'من عليه مستحقات فقط' },
+    { value: 'false', label: 'كل الكفلاء' },
+  ];
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / PAGE_SIZE)));
   protected readonly pageSize = PAGE_SIZE;
 
@@ -293,7 +316,11 @@ export class FinanceReportsPage {
     const req = this.request();
     if (!req || !this.canExport()) return; // gate the call, not only the button
     const params: Record<string, string | number> = { ...req.params };
-    if (req.def.paged) {
+    if (req.def.paged && req.def.pageParam?.base === 0) {
+      // BS-A9: the CSV is the whole filter (the endpoint ignores the page when exporting).
+      delete params['page'];
+      delete params[req.def.pageParam.size];
+    } else if (req.def.paged) {
       params['page'] = 1;
       params['size'] = CSV_PAGE_SIZE;
     }

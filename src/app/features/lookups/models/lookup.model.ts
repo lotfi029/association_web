@@ -4,7 +4,6 @@
 export interface LookupItem {
   readonly id: number;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly isActive: boolean;
 }
 
@@ -14,14 +13,12 @@ export type LookupResource = 'job-titles' | 'contract-types';
 
 export interface CreateLookupBody {
   readonly nameAr: string;
-  readonly nameEn: string | null;
 }
 
 /** `UpdateJobTitleCommand`/`UpdateContractTypeCommand` both carry `IsActive` — there is no
  * separate activate/deactivate route; every save, including a pure status flip, is a full
- * `PUT` resending `nameAr`/`nameEn` alongside it. */
+ * `PUT` resending `nameAr` alongside it. */
 export interface UpdateLookupBody {
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly isActive: boolean;
 }

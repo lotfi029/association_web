@@ -175,7 +175,6 @@ export class WarehousesListPage {
     const command: CreateWarehouseCommand = {
       code: f.code.trim(),
       nameAr: f.nameAr.trim(),
-      nameEn: null,
       warehouseType: f.warehouseType,
       kitchenId: f.kitchenId || null,
       address: f.address.trim() || null,

@@ -7068,3 +7068,1111 @@ ok   LoansOfficer      landing /home → /home {"200":3}
 LoansOfficer: landing /home, 5 pages, 0 drawers, 403 0, GUIDs 0, failures 0
 w12: 706 steps, 0 failures
 ```
+
+## BS-W0 — dates: one formatter, one date field, the date gate (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`** (PR #30, BS-A0…A9), recorded in `data/reference/bs-baseline.ts`. The
+web branch is `ben-sponsor-changes-web` from master `fe174c2`. Plan: STEP 0 (owner-approved) + `BS-WEB-PLAN-REVIEW.md`
+W-R1…W-R8.
+
+**Environment.**
+- The API checkout is `/home/user/association_api`.
+- `cloud-setup.sh` gave Postgres 16 on :5544 (the apt fallback: Docker Hub answered 429 for `postgres:17`).
+- The first run stopped at the migrations with «Run "dotnet tool restore"», because the API's root `dotnet-tools.json` makes
+  `dotnet ef` a local tool. A restore and a second run worked.
+- Then `cloud-seed-users.sh`, `cloud-kproof-data.sh` and `scope-kitchen-accountant.mjs` ran.
+- Node 24.22 is in `~/.node` (Angular CLI 22 refuses Node 22.22.0).
+- `scripts/cloud-setup-web.sh` now:
+  - takes `AMS_API_DIR`, defaulting to `../association_api` (it cloned `../accosiation_api`, a second, misspelt copy);
+  - requires `## BS-A7` / `## BS-A8/A9` in the API PROGRESS;
+  - restores the dotnet tools and re-runs the API setup once when the first run fails;
+  - names the work branch `ben-sponsor-changes-web`.
+
+**What changed.**
+- **One formatter, `util/date.ts`.** It moved from `core/date/date.ts`, which now re-exports it, so all 125 + 35 call
+  sites are unchanged. It moved because `ui` may import `util` but not `core` (eslint boundaries), and the date field is
+  `ui`.
+  - `formatDateOnly` gives `dd/mm/yyyy`; `formatInstantCairo` gives `dd/mm/yyyy HH:mm` (Cairo).
+  - Both return the text wrapped in U+2066/U+2069 (LTR isolate): a table cell, option label or toast can't carry
+    `dir="ltr"`.
+  - `plainText()` strips the marks (W-R7); it is also in `e2e/cloud/login.mjs`.
+  - New: `MONTHS_AR` / `monthNameAr` / `formatMonth` (the loan dashboard, depreciation and payroll copies are gone),
+    `formatDateRange`, the field's parse/mask helpers, and calendar arithmetic with no timezone.
+- **`<ams-date [value] [time]>`** (`ui/date/date.ts`): the template form, a `<span class="num" dir="ltr">`.
+- **One date field.** `ams-field kind="date"` (and new `kind="month"`) renders `ui/field/date-input.ts`, never a native
+  date input. That covers all 67 `kind="date"` uses in 41 files with no call-site change.
+  - The text input is `dir="ltr"`, Latin digits, with a `dd/mm/yyyy` mask.
+  - A whole value in one event (a paste, autofill, a programmatic ISO fill) is read as is; Arabic-Indic digits are read
+    as Latin.
+  - The calendar is a named `role="dialog" aria-modal` with `CdkTrapFocus`, `useOverlay` + `useFocusReturn`, and Escape
+    only when on top. Saturday is the first day. Arrows (RTL: ← is the next day), PageUp/PageDown, Home/End, Alt+↓ opens.
+  - The model is ISO, or `''` while incomplete or invalid.
+  - `minDate`/`maxDate` (ISO) disable days and refuse a typed value, with an Arabic message.
+  - No new dependency (no cdk/overlay, no Material).
+- **`kind="time"`** (2 uses) stays the native time input, now in `dir="ltr"`.
+- **The 32 raw ISO sites now go through the formatter:**
+  - 17 template sites (kitchen and inventory drawers, the beneficiary drawer, the supplier drawer) use `<ams-date>`;
+  - 8 list cells and 7 built labels use `formatDateOnly` / `formatDateRange`.
+- **`scripts/date-gate.sh`** (also in CI `release.yml`) fails on:
+  - `| date` / `DatePipe`;
+  - `type="date|datetime-local|month|week"`;
+  - `toLocale(Date|Time)?String(`;
+  - `Intl.DateTimeFormat` outside `util/date`;
+  - a template interpolating a `…Date` / `…On` / `…At` / `…AtUtc` field;
+  - an Arabic-Indic digit.
+
+  Specs and comments are skipped. Positive control: a `{{ x | date }}` file gives `date gate: 1`, and master's own tree
+  fails it (the 12 raw template sites and the Arabic-Indic labels).
+- **Arabic-Indic digits in labels, found by the new sweep** and changed to Latin:
+  - the finance overview «منذ ٣٠ يومًا» (×2);
+  - the aging buckets «٣١ / ٦٠ / ٦١ / ٩٠»;
+  - the attachment hint «١٠ ميجابايت».
+- **e2e:**
+  - `login.mjs` gains `FOREIGN_DATE` / `foreignDates(page)`: an ISO date or instant, `yyyy/mm/dd`, a two-digit year, an
+    unpadded day or month, Arabic-Indic digits. **`Proof.step` now fails on any of them**, like a GUID, so every proof is
+    a date proof.
+  - `fillDate(locator, iso)` is new.
+  - `w1`, `r2w8` and `r2wfu6` read `input[data-date]` instead of `input[type="date"]`.
+  - `w12`'s allow list gains the API cloud seed's stored notes «CLOUD-0A test donor» / «CLOUD-0A test data» (`donor`,
+    `data`), which show on a freshly seeded database.
+
+**Specs (new):** `util/date.spec.ts` (6) and `ui/field/date-input.spec.ts` (8). They cover formatting, isolates, Cairo
+time, parse (31/02, leap years, Arabic-Indic), the mask, the native-input absence, ISO out, a whole-ISO fill, `maxDate`,
+the calendar dialog (name, Saturday first, a pick, disabled days, Escape) and `kind="month"`.
+
+**Proof `e2e/cloud/bsw0.mjs` (Admin, API @ `7f2cadd`): 27 steps, 0 failures.**
+- The route proof checks each BS route answers. A missing route is a bare 404; an existing route returns 404 only with
+  its own ProblemDetails.
+- Every Needs route is a bare 404, and the catalog has 201 entries.
+- Five date filters, typed as dd/mm/yyyy, reach the API as ISO.
+- The calendar is a named modal; Escape closes it with focus returned, a click picks a day, Alt+↓ opens it, and ← moves
+  to the next day.
+- W-R7: the option label with isolates measures the same as without in Chromium. The screenshot `out/bsw0-option.png`
+  shows the two rows identical.
+```
+ok   route GET /api/beneficiaries/lookups/priorities — → 200
+ok   route GET /api/beneficiary-priorities — → 200
+ok   route GET /api/beneficiaries/{id}/attachments — → 404 Beneficiary.NotFound
+ok   route GET /api/finance/sponsorships/dashboard — → 200
+ok   route GET /api/finance/reports/sponsorships/monthly — → 200
+ok   route GET /api/finance/reports/sponsorships/sponsors-due — → 200
+ok   route GET /api/finance/reports/sponsorships/paid-out — → 200
+ok   route GET /api/finance/reports/overdue-aging — → 200
+ok   removed GET /api/needs — → 404 (bare)
+ok   removed GET /api/beneficiaries/{id}/needs — → 404 (bare)
+ok   removed GET /api/inventory/reports/needs-fulfilment — → 404 (bare)
+ok   catalog = 201 — 201 permissions
+ok   inventory documents: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/inventory/documents?page=1&size=50&warehouseId=01a14a85-2ffc-7a2b-8c92-020bc2a015fd&from=2026-09-01 
+ok   transactions: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/finance/transactions?from=2026-09-01&page=1&size=50 
+ok   entries: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/finance/entries?page=0&pageSize=50&from=2026-09-01 
+ok   report «الأرصدة»: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/finance/reports/balances?asOf=2026-09-01 
+ok   report «الإيرادات والمصروفات»: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/finance/reports/income-expense?from=2026-09-01&to=2026-10-17 
+ok   calendar: a named modal dialog; Escape closes it and focus returns to its button — title «أكتوبر 2026», modal true, closed true, focus back true
+ok   calendar: a day click fills dd/mm/yyyy — 2026-10-06 → «06/10/2026»
+ok   calendar: Alt+↓ opens on the value, ← is the next day — 2026-10-06 → 2026-10-07
+ok   W-R7: an option label with isolates measures the same as without (Chromium; no boxes) — {"withIsolates":119.3,"plain":119.3}
+bsw0: 27 steps, 0 failures
+```
+The last run's «list date cell» check (vacuous on a freshly seeded database, no rows) was dropped rather than reported.
+
+**`w12.mjs Admin` (every step now fails on a foreign date format): 176 steps, 0 failures.**
+```
+Admin: landing /home, 78 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+w12: 176 steps, 0 failures
+```
+The first run had 3 failures:
+- `/finance`: `٣٠`, the Arabic-Indic label, now fixed;
+- `donor` and `data`: the stored seed notes, now allowed.
+
+The full 10-role sweep runs at BS-W6.
+
+**Gates:**
+- `ng lint`: all files pass;
+- `ng test`: 44 files, 313 tests (299 + 14 new);
+- `ng build --configuration production`: exit 0 (the existing NG8113 warning on `AssetsCards` only);
+- `hex-gate` 0;
+- `date-gate` 0.
+
+**Deviations.**
+- **Firefox is not in the container** (`/opt/pw-browsers` has Chromium only, and the environment forbids
+  `playwright install`). W-R7's option check ran in Chromium; Firefox has rendered U+2066–U+2069 since version 57.
+- **`longDateCairo`** (the topbar and dashboard «الأربعاء، 30 سبتمبر») is kept as planned: it is an Arabic long date
+  with no numeric date format.
+- **The thin dev database:** `cloud-kproof-data.sh` seeds a small fixture, so list pages hold few rows. The date sweep
+  becomes denser once the later sessions' proofs create documents.
+
+## BS-W0b — English names removed everywhere (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A1b dropped the 18 English-name columns and `labelEn`; the API
+ignores them in a request, and a response no longer carries them.
+
+**What changed:** **148 occurrences in 35 files (122 lines) removed**, plus 15 in `e2e/` payloads.
+- By key: `nameEn` 97, `NameEn` 21, `firstNameEn` 11, `lastNameEn` 11, `fullNameEn` 6, `labelEn` 2.
+- **Models:** reference / master data, inventory, beneficiaries, suppliers, finance funds and categories, kitchens,
+  meals, employees, departments, lookups, roles (members), permissions (`labelEn` on the catalog; the picker rows'
+  first/last English names).
+- **Requests:** every create body that sent `nameEn: null` / `fullNameEn: null` / `firstNameEn` / `lastNameEn`, and
+  every update that resent the loaded English name. That covers the D8/BR-007 "resent as loaded" fields in the supplier,
+  department, kitchen, product, meal, contribution-kind, beneficiary, fund, category and lookup screens, together with
+  their doc comments.
+- **Forms:** the warehouse drawer's hidden `nameEn` model field and the employee drawer's first/last English fields.
+  No screen ever showed an English input, so no visible field was removed.
+- **Lists, report registries, CSV:** 0 occurrences before and after. The web builds no CSV.
+- **`scripts/nameen-gate.sh`** (in CI `release.yml`) runs exactly
+  `grep -rnE 'nameEn|NameEn|fullNameEn|firstNameEn|lastNameEn|labelEn' src` and needs 0. Positive control: the BS-W0
+  tree gives `NameEn gate: 122`.
+
+**Proof `e2e/cloud/bsw0b.mjs` (Admin, API @ `7f2cadd`): 38 steps, 0 failures.**
+- 7 creates through the real screens: department, job title, social status, case type, contribution kind, fund,
+  kitchen.
+- 6 edits through the drawers («تعديل» → «حفظ» unchanged, so the PUT resends the row as loaded): employee, warehouse,
+  supplier, product, meal, kitchen.
+- Every POST/PUT body is checked for an English-name key, and every form for Latin words.
+```
+ok   department create: POST /api/departments → 201, no English-name key — {"code":"KPR-BS0BZP1I","nameAr":"KPROOF-قسم BS0BZP1I"}
+ok   job title create: POST /api/job-titles → 201, no English-name key — {"nameAr":"KPROOF-مسمى BS0BZP1I"}
+ok   social status create: POST /api/social-statuses → 201, no English-name key — {"nameAr":"KPROOF-حالة BS0BZP1I"}
+ok   case type create: POST /api/case-types → 201, no English-name key — {"nameAr":"KPROOF-نوع BS0BZP1I"}
+ok   contribution kind create: POST /api/inventory/contribution-kinds → 201, no English-name key — {"nameAr":"KPROOF-مساهمة BS0BZP1I","routesToInventory":false}
+ok   fund create: POST /api/finance/funds → 201, no English-name key — {"code":"KPR-BS0BZP1I","nameAr":"KPROOF-صندوق BS0BZP1I","notes":null}
+ok   kitchen create: POST /api/kitchens → 201, no English-name key — {"nameAr":"KPROOF-مطبخ BS0BZP1I","location":null}
+ok   employee edit: PUT /api/employees/01a14a82-c74f-76d0-b605-21b83ffc4ceb → 204, no English-name key — {"firstNameAr":"مدير","lastNameAr":"النظام","jobTitleId":1,"departmentId":"01a14a82-c1e2-7334-b162-d18ef1adb9c
+ok   warehouse edit: PUT /api/inventory/warehouses/01a14a85-2ffc-7a2b-8c92-020bc2a015fd → 204, no English-name key — {"code":"KPROOF-MAIN","nameAr":"KPROOF-مخزن رئيسي","warehouseType":"Main","kitchenId":null,"address":null,"not
+ok   supplier edit: PUT /api/suppliers/01a14a85-30b8-7a16-8e5c-741333d0e269 → 204, no English-name key — {"nameAr":"KPROOF-DON-A","supplierType":"DonorOrganisation","phone":null,"email":null,"address":null,"contactP
+ok   product edit: PUT /api/inventory/products/01a14a85-31ce-7057-813e-1986f75ed9ff → 204, no English-name key — {"nameAr":"KPROOF-أرز","categoryId":"01a14a85-3129-7b80-8bdd-79c6b46efc92","unitOfMeasureId":"01a14a85-3172-77
+ok   meal edit: PUT /api/meals/01a14a85-326e-70b5-93f2-b8ce25c62250 → 204, no English-name key — {"nameAr":"KPROOF-كشري","yieldServings":10,"shelfLifeHours":24,"sponsorSupplierId":null}
+ok   kitchen edit: PUT /api/kitchens/01a14a85-3045-7640-aa7d-c39b6342690e → 204, no English-name key — {"nameAr":"KPROOF-مطبخ","location":"KPROOF"}
+ok   all 13 POST/PUT bodies carry no English-name key — none
+bsw0b: 38 steps, 0 failures
+```
+psql, the stored rows (UTF-8 Arabic, typed by Playwright):
+```
+dept|KPROOF-قسم BS0BZP1I
+jobtitle|KPROOF-مسمى BS0BZP1I
+social|KPROOF-حالة BS0BZP1I
+case|KPROOF-نوع BS0BZP1I
+fund|KPROOF-صندوق BS0BZP1I
+kitchen|KPROOF-مطبخ BS0BZP1I
+kind|KPROOF-مساهمة BS0BZP1I
+```
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 44 files, 313 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+**Deviation:** the beneficiary create/edit body is proved in `bsw2`, not here. Until BS-W2 the form still sends
+`caseTypeId`, which the BS-A2 API refuses (it needs `caseTypeIds`), so the save can't succeed before W2. Every one of
+the 6 `fullNameEn` uses is removed in this commit.
+
+## BS-W1 — Needs removed, permission catalog 201 (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A1 removed `/api/needs*`, `/api/beneficiaries/{id}/needs`, the
+needs-fulfilment report, `needId` on distribution lines, the confirm body, `needsDueThisPeriod` and the
+`Inventory.NeedPeriodAnchor` setting. BS-A3/A4 added the attachment permissions and the beneficiary delete
+(catalog 201).
+
+**What changed.**
+- **Deleted:** `features/beneficiaries/needs/*` (the «الاحتياجات» page) and `data/beneficiaries/needs-api.service.ts`.
+  The Need types are gone from `beneficiary.model.ts`.
+- **IA:**
+  - the `bens` page keeps one tab (`ia.ts`), and its `needs` loader is gone (`app.pages.ts`);
+  - `/beneficiaries/needs` now redirects to `/beneficiaries`, the list (`legacy-map.ts`); the old URL is kept, as
+    CLAUDE.md asks;
+  - the generated `legacy-routes.fixture.ts` line's guard becomes `Inventory.Beneficiaries.View`. That is a hand edit,
+    commented in place, because its old guard is a permission the API no longer has. The legacy spec still checks 68
+    routes.
+- **Beneficiary drawer:**
+  - the needs tab, its form and actions are gone, along with the reason dialog and the product helpers only needs used;
+  - the `dst` tab's class `tab-needs` is renamed `tab-dst`;
+  - the profile page doc is updated.
+- **Inventory distribution drawer:**
+  - the «الاحتياج» column (the empty row's `colspan` goes 6 → 5), the need select and the entitlement-override field
+    and row are gone;
+  - `DistributionsApiService.confirm(id)` sends no body;
+  - the model loses `needId` (line, add request), `entitlementOverrideReason` and `ConfirmDistributionRequest`.
+- **Inventory dashboard:** the «احتياجات مستحقة» attention row and `needsDueThisPeriod` are gone.
+- **Inventory settings:** the `enum-anchor` editor, its text and options, and `INVENTORY_SETTING_KEYS.NeedPeriodAnchor`
+  are gone.
+- **Inventory reports:**
+  - the `needs-fulfilment` registry entry is gone, and with it the now-dead `caseType` filter kind in the registry and
+    in `reports-page.ts` (its case-type lookup read);
+  - `ReportsApiService.needsFulfilment` and `NeedsFulfilmentRow` are gone.
+- **Labels (`enum-labels.ts`):**
+  - `needFrequency` and `permissionEntity['Inventory.Needs']` are gone;
+  - `permissionEntity['Inventory.BeneficiaryAttachments']` «مرفقات المستفيدين» is new (the API catalog's entity for
+    `Inventory.Beneficiaries.Attachments.*`).
+  - That keeps 57 entities, the same count the live catalog has.
+- **Permissions (`permissions.ts`):**
+  - removed: `BeneficiariesPermissions.Needs.*` (5) and `InventoryPermissions.Distributions.OverrideEntitlement`;
+  - added: `BeneficiariesPermissions.Beneficiaries.Delete` and `BeneficiariesPermissions.Attachments.View/Manage`;
+  - **201**, with `ia.spec` 204 → 201.
+- **e2e:** `d5.mjs` (the need lifecycle block is gone; the tabs and the old URL now expect the list) and `w2.mjs`
+  (`needId` out of a line body).
+
+**Proof `e2e/cloud/bsw1.mjs` (API @ `7f2cadd`): 15 steps, 0 failures.**
+```
+ok   catalog: web = API = 201, labelEn keys 0 — web 201, API 201, only web [], only API [], labelEn 0; {"Finance":39,"HR":27,"Identity":9,"Inventory":71,"Kitchen":53,"Settings":2}
+ok   catalog: the three BS permissions are in, Needs/OverrideEntitlement out — Inventory.Beneficiaries.Attachments.View «عرض مرفقات المستفيد»; Inventory.Beneficiaries.Attachments.Manage «إدارة مرفقات المستفيد»; Invento
+ok   `/beneficiaries/needs` lands on the beneficiary list — /beneficiaries
+ok   the beneficiary profile has no «الاحتياجات» tab — البيانات | ما صُرف له
+ok   inventory dashboard: opens (/inventory), no 404 (no needs read) — none
+ok   inventory settings: opens (/settings), no 404 (no needs read) — none
+ok   inventory settings: no «بداية فترة الاستحقاق» row, «إعدادات المخزون» shown
+ok   distribution drawer: no «الاحتياج» column, no override field — الصنف | الدفعة | مصدر الدفعة | #الكمية
+ok   distribution drawer: Arabic only — none
+ok   Storekeeper: «تأكيد الصرف» → PUT …/confirm with no body → 204, Confirmed — 204 body null → Confirmed DST_000012
+tag BS1DUZS
+bsw1: 15 steps, 0 failures
+```
+- The web catalog is read from `permissions.ts` itself, through Node type stripping, so it can't drift from the app.
+- The module split equals BS-A7's `{"Finance":39,"HR":27,"Identity":9,"Inventory":71,"Kitchen":53,"Settings":2}`.
+- The distribution stock came from a confirmed KPROOF receipt into the Storekeeper's `KPROOF-MAIN` (5 of an untracked
+  product, through the API).
+- The beneficiary is a KPROOF row created through the API with `caseTypeIds` (BS-A2).
+- **A proof fix during the session:** the settings check first ran as InventoryManager, landed on `/not-authorized`
+  (no `Settings.View`) and passed vacuously. It now runs as Admin and asserts that the page opened.
+
+**Kept:** `STATUS_MAP.Paused`. The plan listed it for removal, but its API twin `KitchenCsvLabels.cs:33` still has
+`["Paused"]`, so the both-repos label rule keeps it.
+
+**`w12.mjs Storekeeper InventoryManager`** (every step fails on a foreign date format): **162 steps, 0 failures.**
+```
+Storekeeper: landing /home, 22 pages, 11 drawers, 403 0, GUIDs 0, failures 0
+InventoryManager: landing /home, 27 pages, 12 drawers, 403 0, GUIDs 0, failures 0
+w12: 162 steps, 0 failures
+```
+- **The first run found 2 real foreign dates** (`2026-10-17`) on «طلبات المطابخ»: `r.neededBy` shown raw. The same field
+  was raw in the kitchen request drawer and the kitchen requests list cell. All three now go through the formatter.
+  - The date gate missed them: the field name has no `Date`/`On`/`At` suffix.
+  - The gate now also matches `…By` / `…Until` interpolations and a cell `return row.<dateField>;`. Positive
+    control: a temp file with `return row.receiptDate;` gives `date gate: 1`.
+  - These are BS-W0 fixes, found by the BS-W1 sweep, so they are folded into this commit.
+- The first run's InventoryManager abort was self-inflicted: W2 edits were in the tree `ng serve` was serving, and the
+  Vite error overlay blocked clicks. The re-run had W2 stashed. Proof sweeps now run only on a clean tree.
+- `ui/field/date-input.scss` gains the error-line style. `.ams-fgroup__error` lives in `ams-field`'s encapsulated
+  styles, so the date field's own message was unstyled.
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 44 files, 313 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+## BS-W2 — beneficiary priority and case types (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A2 replaced the beneficiary's one `caseTypeId` with `caseTypes[]`
+(1..10, with names). It added an optional `priority {id, nameAr, rank, colorToken}`, the requests `caseTypeIds` and
+`priorityId`, the list filters `caseTypeId`, `priorityId` and `sort=priorityRank`, `/api/beneficiary-priorities`
+(`Settings.View` / `Settings.Update`, rank 1..1000 unique, no delete) and `/api/beneficiaries/lookups/priorities`.
+
+**What changed.**
+- **Models:** `master-data.model.ts` `BeneficiarySummary` gains `caseTypes: CaseTypeRef[]` and
+  `priority: PriorityRef | null`, and loses `caseTypeId`. `beneficiary.model.ts` adds `caseTypeIds`, `priorityId`,
+  `PrioritySummary`, the priority create/update bodies and `BeneficiaryListQuery`.
+- **API service:**
+  - `priorities()`, `createPriority()` and `updatePriority()` call the admin routes;
+  - `priorityLookups()` calls the role-safe echo.
+- **New `ui/check-list`** (`ams-check-list`), a fieldset of native checkboxes named by its legend:
+  - keyboard as is: Tab, then Space;
+  - `min` / `max`: at max the unchecked boxes are disabled;
+  - the Arabic errors «اختر خيارًا واحدًا على الأقل.» and «الحد الأقصى N.»;
+  - the hint «المختار n من max كحد أقصى»;
+  - a search above 8 options;
+  - the model keeps the options' order;
+  - an inactive option is checkable only while already held.
+- **`ui/pill` `priorityVariant(colorToken)`:** a stored tone name (danger/warning/success/info/accent/archived/neutral,
+  case and spaces ignored) gives that pill; anything else gives neutral, never a raw colour.
+  `PRIORITY_TONE_OPTIONS` holds the six tones with Arabic names.
+- **Beneficiary list:**
+  - a «الأولوية» column (pill or «—»), and «نوع الحالة» = the row's own names joined «، » (`caseTypeNames`);
+  - toolbar filters «نوع الحالة» / «الأولوية» and «ترتيب حسب الأولوية» → `caseTypeId` / `priorityId` /
+    `sort=priorityRank` (the server's order);
+  - the create card has a priority select (optional) and the case-type check-list (1..10, full width `.span-all`);
+  - a submit with 0 case types shows the error and sends nothing.
+- **Beneficiary drawer:**
+  - the details show «نوع الحالة» by name and «الأولوية» as a pill (`dateOfBirth` through `<ams-date>`);
+  - the edit form uses the same two controls;
+  - an inactive case type or priority the beneficiary already holds stays in the options, marked «(غير مفعّل)» /
+    «(غير مفعّلة)», so an unchanged save sends it back (A2.3); a new pick is active only.
+- **Profile page:** the meta line uses the row's case-type names (no lookup read), and the header shows the priority pill.
+- **Settings «البيانات الأساسية للمستفيدين» → a third card, «أولويات المستفيدين»:**
+  - rows by rank: rank, pill, colour name, active state;
+  - «تعديل» and «إلغاء التفعيل» / «تفعيل», with `Settings.Update`; **no delete** (BR-007);
+  - the form has name, rank (1..1000, prefilled with the next free one), colour (Arabic tone names) and a live pill
+    preview;
+  - a 409 `Priority.RankTaken` shows the server's `detail`.
+- **Date gate widened:** the interpolation and cell rules match any `…[Dd]ate…` field and a `||` fallback. That catches
+  the drawer's `{{ d.dateOfBirth || '—' }}`, which the BS-W0 rules missed; it now goes through `<ams-date>`.
+- **e2e `login.mjs`:** `latinWords` and `foreignDates` skip a text node that contains `KPROOF`. Named test data is stored
+  content (CLAUDE.md: Latin is allowed in named stored data). See the w12 note below.
+
+**Specs (W-R5):**
+- `ui/pill/pill.spec.ts`: 14 table cases for `priorityVariant`, plus every tone option round-trips with an Arabic name;
+- `ui/check-list/check-list.spec.ts`: 7 cases — fieldset/legend, order, max disabling, the held-inactive rule, min/max
+  errors and hint, search keeping checked rows.
+
+**Proof `e2e/cloud/bsw2.mjs` (API @ `7f2cadd`): 22 steps, 0 failures.**
+```
+ok   0 case types: refused client-side, Arabic error, no POST — «اختر خيارًا واحدًا على الأقل.», POSTs 0
+ok   at 10 case types the 11th box is disabled (an 11th can never be sent) — 39 boxes, disabled after 10: true ×29; «المختار 10 من 10 كحد أقصى»
+ok   InventoryManager  create form, 2 case types → /beneficiaries {"200":24}
+ok   create form: Arabic only — none
+ok   POST /api/beneficiaries → 201, caseTypeIds = the 2 ticked, priorityId = «عالية», no caseTypeId / *En key — 201 ticked [KPROOF-نوع BS0BYY01، KPROOF-نوع BS0BZP1I] caseTypeIds ["01a14a95-…","01a14a96-…"] priorityId = عالية
+ok   psql ben."BeneficiaryCaseTypes" = the 2 sent, priority «عالية» — psql [KPROOF-نوع BS0BYY01، KPROOF-نوع BS0BZP1I], priority عالية
+ok   filter «نوع الحالة» = «KPROOF-نوع BS0BYY01»: UI rows = API rows, same order, the new one in — UI 7 [BEN_0003, BEN_0004, BEN_0005, BEN_0008, BEN_0018…] API 7
+ok   filter «الأولوية» = «عالية»: UI rows = API rows, every pill «عالية» — UI 5 API 5; pills عالية
+ok   «ترتيب حسب الأولوية» (sort=priorityRank): UI order = API order, ranks ascending, no priority last — UI 44 rows, first BEN_0008, BEN_0009, BEN_0012; ranks 1 → 3 → 900 → 901 → Infinity
+ok   InventoryManager  list filtered + sorted → /beneficiaries {"200":7,"201":1}
+ok   settings: «أولويات المستفيدين» lists the priorities by rank — 1 عالية أحمر نشط … | 2 متوسطة برتقالي نشط … | 3 منخفضة أخضر نشط …
+ok   a rank already taken → 409 Priority.RankTaken, the server text shown — 409 «يوجد أولوية أخرى بنفس الترتيب.»
+ok   add a priority (rank free, «أزرق») → 201; psql row — 201 psql KPROOF-أولوية BS26IYA|902|info|t; preview ams-pill ams-pill--info
+ok   Admin             priority added → /settings?s=ben-lookups {"200":45,"201":1,"409":1}
+ok   deactivate: the row reads «غير نشط», no delete button, psql IsActive = f — 902 KPROOF-أولوية BS26IYA أزرق غير نشط تعديل تفعيل
+ok   a deactivated priority is still shown on the beneficiary holding it (header pill + details), case types by name — pill «KPROOF-أولوية BS26IYA», details «KPROOF-أولوية BS26IYA», case types «KPROOF-نوع BS0BYY01، KPROOF-نوع BS0BZP1I»
+ok   unchanged save keeps the held inactive priority + case types: PUT → 204, no caseTypeId / *En key — 204 option «KPROOF-أولوية BS26IYA (غير مفعّلة)», body keys fullNameAr,nationalId,phone,socialStatusId,caseTypeIds,priorityId,householdSize,address,dateOfBirth,notes
+ok   Admin             profile with inactive priority → /beneficiaries/<id> {"200":25,"204":2}
+ok   Storekeeper: no priorities card (no Settings.View) — /not-authorized
+ok   Storekeeper       settings refused → /not-authorized {"200":14}
+ok   Storekeeper list: «الأولوية» and «نوع الحالة» columns, no «+ إضافة أولوية» — الرقم | الاسم | الأولوية | الحالة الاجتماعية | نوع الحالة | #أفراد الأسرة | التسجيل | الحالة
+ok   Storekeeper       beneficiary list → /beneficiaries {"200":14}
+tag BS26IYA
+bsw2: 22 steps, 0 failures
+```
+- **Unchanged-save check:** the unchanged edit save (Admin, `«تعديل» → «حفظ»`) is the beneficiary edit body that bsw0b
+  deferred to this session. It carries `caseTypeIds` and no `*En` / `caseTypeId` key.
+- **11 case types:**
+  - The 11-case-type refusal is structural: at 10 every unchecked box is disabled, so an 11th can't be ticked, and the
+    save path also refuses > 10.
+  - The dev DB had only a few real case types, so the proof keeps 8 `KPROOF-نوع BS2-n` case types for the check. It
+    reactivates them at the start and deactivates them at the end (never deletes them).
+- **Ranks 900 / 901 / 902:**
+  - 900 is a priority another session left in the shared dev DB;
+  - 901 and 902 are this proof's earlier and final runs, each deactivated by the proof.
+- **Proof fixes during the session:**
+  - **Zoneless change detection:** it re-renders after a click resolves, so the proof waits for the check-list hint
+    before reading the disabled boxes.
+  - **Response waits:** each list read waits for its own `GET /api/beneficiaries?<param>` response and the re-rendered
+    row count.
+  - **Filter selects:** these are targeted as `select[aria-label=…]`. `ams-field`'s host keeps the static
+    `aria-label` attribute, so `getByLabel` matched both.
+
+**`w12.mjs Admin InventoryManager Storekeeper`: 400 steps, 0 failures** (Admin 115, InventoryManager 46,
+Storekeeper 39 page/drawer steps, plus the Arabic-only checks).
+- **The first run had 13 failures, all stored KPROOF rows** created today by the API's kproof suite (run in the
+  background, **446 / 446 passed**):
+  - the role `KPROOF-LD-MVCL279X`, whose description reads «KPROOF LD: no Loans.View (and no Finance claim - fin1 2
+    checks that)» — `/roles`;
+  - an adjustment reason «KPROOF KXF6 args»;
+  - the meal «KPROOF-وجبة مفتوح ٢ MVCL279X-47», whose «٢» tripped the foreign-date check on four kitchen pages.
+- None of them is UI text. The sweep helpers now skip a text node containing `KPROOF`, the rule CLAUDE.md states, and
+  the re-run is clean. The rows are left as they are (BR-007).
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 46 files, 335 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+## BS-W3 — beneficiary attachments (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A3 added:
+- `GET/POST /api/beneficiaries/{id}/attachments` → `BeneficiaryAttachmentItem`;
+- `GET …/{aid}/content`: the server's content type, with `Content-Disposition` `inline` for images and `attachment`
+  otherwise, plus RFC 6266 `filename*`;
+- `DELETE …/{aid}` → 204.
+
+Gates: `Inventory.Beneficiaries.Attachments.View` (Admin, InventoryManager, Storekeeper) and `.Manage` (Admin,
+InventoryManager). Limits: 50 per beneficiary (409), 10 MB (413), jpg/jpeg/png/webp/pdf/doc/docx/xls/xlsx with a content
+check (400), title 1..150.
+
+**What changed.**
+- **`data/beneficiaries/beneficiary-attachments-api.service.ts`:**
+  - `list`;
+  - `upload`: multipart `file` + `title`, `observe: 'events'`;
+  - `content`, read as a blob through `HttpClient`, so the bearer token applies;
+  - `contentUrl`;
+  - `remove`.
+- **Models:** `BeneficiaryAttachmentItem` and the limits (`ATTACHMENT_LIMIT` 50, `ATTACHMENT_MAX_MB` 10, `ATTACHMENT_TITLE_MAX`
+  150, `ATTACHMENT_EXTENSIONS`).
+- **New tab «المرفقات» in the beneficiary drawer** (and so on the profile page), after «البيانات», shown only with
+  `.Attachments.View`. Component `features/beneficiaries/attachments/beneficiary-attachments.*`:
+  - the counter «n / 50 مرفقًا»;
+  - **images** are a grid of thumbnails (W-R3):
+    - `appInView` (IntersectionObserver) starts a fetch only on screen;
+    - `FetchQueue` keeps at most 4 in flight;
+    - a skeleton shows until each one loads;
+    - the blob URLs live in `BlobUrlCache` (LRU, 32): revoked on eviction (re-fetched if still on screen), on a reload
+      that dropped the row (`retain`), when the beneficiary changes, and on destroy;
+  - **the lightbox:**
+    - `role="dialog" aria-modal="true"` named by the title, `CdkTrapFocus`, `useOverlay` and `useFocusReturn`;
+    - Escape when it is on top; ArrowLeft = «التالي», ArrowRight = «السابق» in RTL;
+    - «السابق» / «التالي» / «تنزيل»;
+    - it reuses the cached blob, else fetches it;
+  - **other files** are rows: a type badge (PDF / وورد / إكسل / ملف, `dir="ltr"`), the title, the original name in
+    `<bdi>`, the size («ك.ب» / «م.ب», Latin digits), the uploader name or «—», and `<ams-date time>`, with
+    «تنزيل» through `downloadFile`;
+  - **with `.Manage`:**
+    - the upload form (title + `ams-file-drop` with the API's 9 extensions and 10 MB, checked before any request; one
+      upload at a time);
+    - while it runs, the title, the drop and the button are disabled and the button reads «جارٍ الرفع…»;
+    - «حذف» goes through the confirm dialog (BR-007 exception #2);
+    - at 50 the form is replaced by «بلغ المستفيد الحد الأقصى…».
+- **`features/beneficiaries/beneficiary-errors.ts` `attachmentErrorText`:**
+  - the server's own Arabic `detail` for every `Beneficiary.Attachment*` code;
+  - the title's field error;
+  - a body-less 413 from a proxy → «حجم الملف أكبر من 10 ميجابايت.»;
+  - a body-less 404 → «المرفق أو المستفيد غير موجود.».
+- **New `ui/confirm-dialog` (`ams-confirm-dialog`):**
+  - modal, named by its title and described by its text;
+  - focus trapped, with «رجوع» first;
+  - Escape = «رجوع» when it is on top, never reaching the drawer;
+  - focus returned to the opener;
+  - `request()` → boolean; `busy` keeps it open while the caller's DELETE runs.
+
+  BS-W4 reuses it.
+- **`core/http/download.ts`** already reads `filename*` (W-R4); a spec case now pins the exact .NET
+  `ContentDispositionHeaderValue` shape (an ASCII `_` fallback plus the Arabic `filename*`).
+- **e2e `login.mjs` `launch()`** sets `LANG` / `LC_ALL` to `C.UTF-8` when the environment has none. Without it this
+  container's Chromium:
+  - saved a blob download named «شهادة.pdf» as «download» (proved: the same anchor saves the right name once the locale
+    is UTF-8);
+  - never fired `change` for an upload whose path was non-ASCII.
+
+  bsw3 also picks its files as buffers with their real Arabic names.
+
+**Specs (W-R5):**
+- `ui/confirm-dialog/confirm-dialog.spec.ts`, 5 cases: modal / named / described; focus captured on «رجوع» and trapped;
+  Escape → false, closed, focus back on the opener; confirm → true; «رجوع» → false. The CDK's
+  `InteractivityChecker` is given a layout-free checker, because jsdom has no layout.
+- `features/beneficiaries/attachments/thumb-loader.spec.ts`, 11 cases:
+  - LRU eviction revokes;
+  - `retain` / replace / `clear` give create count = revoke count;
+  - 12 tasks run ≤ 4 at a time, in order;
+  - a stopped queue starts nothing;
+  - the type badges;
+  - the size text.
+- `core/http/download.spec.ts`: + the .NET header case.
+
+**Proof `e2e/cloud/bsw3.mjs` (API @ `7f2cadd`): 22 steps, 0 failures.**
+```
+ok   while uploading (5 MB at ~1 MB/s): «جارٍ الرفع…», the title, the file drop and the button disabled (one upload at a time) — «جارٍ الرفع…» over 12 samples (3000 ms+); disabled title true, drop true, button true
+ok   png upload → 200 {id}, multipart title + file — 200 multipart/form-data; boundary=
+ok   the thumbnail is an authenticated blob: URL that decodes (64x48) — blob:http://localhost:4200/3b1… 64x48
+ok   pdf upload → 200; a file row: «PDF» badge, title, the Arabic file name, size, uploader name, dd/mm/yyyy HH:mm — PDF KPROOF-شهادة الميلاد BS3G8T6 شهادة ميلاد BS3G8T6.pdf · 133 بايت · KPROOF مدير المخزون · 17/10/2026 20:07 تنزيل حذف
+ok   the counter reads «2 / 50» — 2 / 50 مرفقًا
+ok   «تنزيل» saves the exact Arabic name (filename*) and the same bytes — «شهادة ميلاد BS3G8T6.pdf», 133 bytes
+ok   lightbox: a modal dialog named by the title, focus inside, the cached blob reused — named «KPROOF-صورة الهوية BS3G8T6», focus inside true, same blob true
+ok   InventoryManager  lightbox open → /beneficiaries/<id> {"200":28}
+ok   Escape closes the lightbox only (the page stays), focus back on its thumbnail — focus on thumb true, page /beneficiaries/<id>
+ok   attachments tab: Arabic only (file names and the type badges are data / dir=ltr) — none
+ok   an .exe and an 11 MB png are refused client-side, no request — «امتداد الملف غير مسموح به (.jpg .jpeg .png .webp .pdf .doc .docx .xls .xlsx فقط)» / «حجم الملف أكبر من الحد المسموح به (10 ميجابايت).», POSTs +0
+ok   a «.pdf» holding MZ bytes → 400 AttachmentContentMismatch, the server Arabic shown, nothing stored — 400 Beneficiary.AttachmentContentMismatch «محتوى الملف لا يطابق امتداده.»; psql rows 2
+ok   InventoryManager  uploads + refusals → /beneficiaries/<id> {"400":1}
+ok   «حذف» → the confirm dialog names it; «رجوع» keeps it, no DELETE — «سيُحذف «KPROOF-شهادة الميلاد BS3G8T6» وملفه نهائيًا ولا يمكن استرجاعه.»
+ok   «حذف» → DELETE 204, the row leaves the list and psql (BR-007 exception #2) — 204, psql rows for it: 0, total 1
+ok   InventoryManager  attachment removed → /beneficiaries/<id> {"200":1,"204":1}
+ok   13 images on a 480 px viewport: 0 fetched below the fold; after scrolling to the grid only the on-screen ones (10 of 13), ≤ 4 in flight — before scroll 0, fetched 10 [all on screen], on screen 10, peak in flight 4
+ok   scrolling down loads the rest (still ≤ 4 in flight, each fetched once) — loaded 13/13, fetches 13, peak 4
+ok   InventoryManager  thumbnails lazy-loaded → /beneficiaries/<id> {"200":35}
+ok   leaving the page revokes every object URL it created (W-R3) — {"created":13,"revoked":13,"open":0}
+ok   Storekeeper (Attachments.View only): the list, no upload, no remove — upload 0, remove buttons 0
+ok   Storekeeper       attachments, view only → /beneficiaries/<id> {"200":20}
+tag BS3G8T6
+bsw3: 22 steps, 0 failures
+```
+- **The busy state** is watched on a real request: CDP throttles the upload to ~1 MB/s, and the png carries 5 MB after
+  its `IEND`, which browsers ignore.
+- **The 13 images** are the UI png plus 12 added through the API (KPROOF titles, Arabic file names). Every `/content`
+  response was held for 500 ms, so the in-flight count is observable; the peak is 4.
+- **The content check:** the MZ «.pdf» passes the client checks (its name is allowed, its size is small) and reaches the
+  API, which refuses it on content.
+
+**Deviations:**
+- **W-R4 «with progress»:** the app's `HttpClient` uses Angular 22's default fetch backend, which reports no upload
+  progress. The button reads «جارٍ الرفع…» and shows a % only when progress events exist. Switching the whole app to
+  `withXhr()` for one bar is out of scope.
+- **W-R7 Firefox:** not available in this container (BS-W0 already recorded this).
+
+**`w12.mjs InventoryManager Storekeeper`: 170 steps, 0 failures.**
+```
+InventoryManager: landing /home, 27 pages, 14 drawers, 403 0, GUIDs 0, failures 0
+Storekeeper: landing /home, 22 pages, 13 drawers, 403 0, GUIDs 0, failures 0
+```
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 48 files, 352 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+## BS-W4 — delete a beneficiary (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A4 added `DELETE /api/beneficiaries/{id}`
+(`Inventory.Beneficiaries.Delete`, Admin only). This is BR-007 exception #1: an inactive beneficiary that nothing links
+to is deleted with its case-type links and attachments → 204. Refusals:
+- 409 `Beneficiary.Active` («أوقف تفعيل المستفيد قبل حذفه.»);
+- 409 `Beneficiary.InUse`, whose `detail` is «لا يمكن حذف المستفيد لأنه مرتبط بسجلات أخرى ({0}).» with the BS-A8 M3
+  wording «كفالات: 2 (منها 1 ملغاة)», plus a top-level `usages` array `[{moduleAr, kindAr, count, cancelled}]`.
+
+**What changed.**
+- **`BeneficiariesApiService.delete(id)`;** the `BeneficiaryUsage` model.
+- **Beneficiary drawer** (so the profile page too):
+  - «حذف المستفيد» (danger) shows only when the beneficiary is inactive and the user holds
+    `Inventory.Beneficiaries.Delete`;
+  - it goes through `ams-confirm-dialog` (BS-W3): «سيُحذف «…» نهائيًا مع أنواع حالته ومرفقاته…»;
+  - **204** → toast, `referenceStore.invalidateAll()`, `saved`, and navigate to `/beneficiaries`;
+  - **a refusal** closes the dialog and shows a `role="alert"` panel: the server's sentence, one line per usage
+    «moduleAr — kindAr: count (منها N ملغاة)», and «المستفيد المرتبط بسجلات لا يُحذف؛ يبقى غير نشط.».
+- **`beneficiary-errors.ts`:** `beneficiaryUsages(error)` reads `usages` from a `Beneficiary.InUse` only, and
+  `usageText(u)` uses the API's own wording.
+- **Link codes (BS-A4/A8):**
+  - `financeErrorMessage` names `Finance.BeneficiaryNotFound` («المستفيد لم يعد موجودًا (ربما حُذف) — اختر مستفيدًا
+    آخر.») and `Finance.BeneficiaryInactive` before its 404 rule. A deleted payee, sponsored beneficiary or borrower no
+    longer reads «غير موجود أو خارج صناديقك». This one helper covers transactions, sponsorships and loans.
+  - `Return.BeneficiaryInactive` and `MealDistribution.BeneficiaryInactive` reach the user as the server's Arabic text
+    through `ErrorDisplayService`; there is no local map in those screens.
+- **Pickers on link paths:**
+  - offer active beneficiaries only — inventory distributions (list and drawer) and returns use
+    `referenceStore.activeBeneficiaries()`;
+  - kitchen meal lines, finance payees, sponsorships and borrowers use search-mode lookups, which the API limits to
+    active ones (B1).
+
+**Specs:**
+- `features/beneficiaries/beneficiary-errors.spec.ts`: 2 cases — the usages and their wording; nothing for another code, a
+  body-less error or a non-HTTP error;
+- `features/finance/shared/finance-errors.spec.ts`: 3 cases — the deleted / inactive beneficiary texts, and every other
+  404 still reads the fund-scope text.
+
+**Proof `e2e/cloud/bsw4.mjs` (API @ `7f2cadd`): 12 steps, 0 failures.**
+```
+ok   Admin, an ACTIVE beneficiary: no «حذف المستفيد» — buttons: تعديل إيقاف
+ok   Admin             active beneficiary → /beneficiaries/<id> {"200":47}
+ok   InventoryManager, an INACTIVE beneficiary: no «حذف المستفيد» (no Inventory.Beneficiaries.Delete) — تعديل تفعيل
+ok   InventoryManager  inactive, no delete permission → /beneficiaries/<id> {"200":21}
+ok   409 Beneficiary.InUse: the server sentence + «المالية — كفالات: 1 (منها 1 ملغاة)» = psql; the dialog closed, the row stays — 409 «لا يمكن حذف المستفيد لأنه مرتبط بسجلات أخرى (كفالات: 1 (منها 1 ملغاة)). المالية — كفالات: 1 (منها 1 ملغاة) المستفيد المرتبط بسجلات لا يُحذف؛ يبقى غير نشط.»; psql sponsorships 1, cancelled 1; usages [{"moduleAr":"المالية","kindAr":"كفالات","count":1,"cancelled":1}]
+ok   the refusal panel: Arabic only — none
+ok   Admin             delete refused (InUse) → /beneficiaries/<id> {"200":23,"409":1}
+ok   «رجوع» keeps the beneficiary: no DELETE, focus back on «حذف المستفيد» — «سيُحذف «KPROOF-مستفيد للحذف BS4TFV7» نهائيًا مع أنواع حالته ومرفقاته، ولا يمكن استرجاعه. يُحذف المستفيد غير النشط غير المرتبط بأي سجل فقط.»
+ok   «حذف المستفيد» → DELETE 204 → /beneficiaries; psql: beneficiary 0, case types 0, attachments 0; audit Delete row with deleteSnapshot — 204; psql 0|0|0; audit 3|KPROOF-مستفيد للحذف BS4TFV7|KPROOF-مرفق للحذف BS4TFV7|KPROOF-نوع BS0BYY01
+ok   Admin             beneficiary deleted → /beneficiaries {"200":23,"204":1}
+ok   the list no longer shows it — rows 0
+ok   a finance link to the deleted beneficiary → 404 Finance.BeneficiaryNotFound (the web names it, not «خارج صناديقك») — 404 Finance.BeneficiaryNotFound «المستفيد غير موجود.»
+tag BS4TFV7
+bsw4: 12 steps, 0 failures
+```
+- **Data, all KPROOF and created through the API:**
+  - an active beneficiary;
+  - an inactive one whose only link is a Donor-sponsored sponsorship that was cancelled (`Status` 5 in psql);
+  - an inactive, unlinked one with one attachment.
+- **The audit row** is `shared.audit_logs` `action = 3` (Delete) for the beneficiary. Its
+  `old_values.deleteSnapshot` carries the name, the attachment's title and the case type's name (R9).
+- **The finance link check:**
+  - the API returns 404 `Finance.BeneficiaryNotFound` for an expense whose payee is the deleted beneficiary;
+  - the web's text for that code is pinned by `finance-errors.spec.ts`;
+  - a UI pass is not possible: the pickers never offer a deleted beneficiary.
+
+**`w12.mjs Admin`: 230 steps, 0 failures.**
+```
+Admin: landing /home, 78 pages, 36 drawers, 403 0, GUIDs 0, failures 0
+```
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 50 files, 357 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+## BS-W5a — sponsorships: open-ended, FIFO with advance, the late rule, the month grid (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** This session covers BS-A5 and BS-A9.
+- **Shape:** `endDate: date | null` plus `isOpenEnded`.
+- **Removed:** the overpayment policy (from the detail, the sponsor settings — now `{graceDays}` + `isDefault` — and the
+  setting `Finance.SponsorshipOverpaymentPolicy`), the codes `Overpaid` / `HasCredit` / `PaidBeyondEnd`, and the label
+  group.
+- **Amend** is `{amount, effectiveDate, makeOpenEnded?}`.
+- **Totals** gain `advance` and `paidToDate`; `remaining` and `collectionRate` change meaning (P1).
+- **Allocation (D1/D1b):** FIFO over every Open row, the advance included. An Active open-ended sponsorship grows up to
+  60 periods ahead; the rest is plain income.
+- **The late rule (D1):** Open, started, `dueDate + grace <= today`, not fully paid; grace defaults to 0.
+
+**What changed.**
+- **`sponsorship.model.ts`:** the BS-A5/A9 shape. The doc comments carry the P1 totals and the two Advance figures (N2:
+  the detail's `totals.advance` covers one sponsorship, whatever its status; the dashboard / R-S2 sponsor row is
+  Active-only — never sum one into the other).
+- **`sponsorship-view.ts`:**
+  - **`monthStatus(i, today)`:** the eight statuses — مدفوع / مدفوع مقدمًا / متأخر / لم يبدأ / موقوف / ملغى / معفى, plus
+    K3's «مستحق». They come from the API's `state`, the paid / expected amounts, `isOverdue` and `periodStart` against
+    Cairo today. **Lateness is never computed here.**
+  - **`monthTitle`:** «أكتوبر 2026», or «الفترة n» for weekly / day-based periods.
+  - **`periodText`:** «من dd/mm/yyyy · مفتوحة المدة», or «dd/mm/yyyy — dd/mm/yyyy».
+  - `payableAmount` is gone (there is no ceiling).
+- **Form:**
+  - there is no end-date field: a read-only «المدة» cell says «مفتوحة المدة — يُضاف شهر جديد تلقائيًا…»;
+  - a Draft created with an end date shows it and sends it back unchanged;
+  - «من» becomes «تبدأ من»;
+  - the list's default form loses the +1-year math.
+- **Drawer:**
+  - the header gets a «مفتوحة المدة» pill;
+  - five tiles: المتوقع, المحصَّل, المتبقي, المتأخر, **مدفوع مقدمًا** (the accent tile, Detail.dc.html);
+  - the pending note «لا يُسقط تأخر شهر قبل ذلك»; there is no credit note;
+  - «الفترة» uses `periodText`; «نسبة التحصيل» is `number()` % with «المحصَّل عن المستحق حتى اليوم: paidToDate من
+    dueToDate»;
+  - «الدفع الزائد» is gone.
+  - **Amend:** the amount, «يسري من» bounded to the term (`minDate` / `maxDate`), and on a closed-ended sponsorship
+    «جعلها مفتوحة المدة». The hint reads «الشهور المدفوعة مقدمًا تبقى بسعرها القديم».
+  - **The tab «جدول الشهور»:**
+    - a legend of the statuses shown;
+    - «شهور» / «جدول» toggle buttons (`aria-pressed`) — the table is kept for long schedules;
+    - month cards: the title, `<ams-date>`, `paid / expected`, the pill;
+    - the hints «متأخر = بدأ ولم يُسدَّد كاملًا بعد مهلة الكافل», «الدفعة المعلّقة لا تُسقط تأخر الشهر حتى تُعتمد»,
+      «المبلغ في الخزينة؛ الصرف للمستفيد يتم يدويًا من المسؤول.» (D7).
+  - **Payment:**
+    - the amount defaults to one period, with no ceiling;
+    - the date has `maxDate` today;
+    - the hint reads «يُوزَّع المبلغ على أقدم الشهور غير المسددة ثم الشهور القادمة (مدفوع مقدمًا)؛ ما يزيد على الجدول
+      يبقى إيرادًا. المبلغ يبقى في الخزينة.»;
+    - each row's allocation shows «على الشهور», «رصيد دائن سابق» (pre-BS-A5 history only) and «خارج الجدول (إيراد)».
+  - **«إعدادات الكافل»:** grace only, with «0 = الشهر متأخر من أول يوم».
+- **Removals:**
+  - the supplier card's policy;
+  - the finance settings `policy` editor and key;
+  - `enum-labels` `overpaymentPolicy` (its API twin went at BS-A5);
+  - the `Sponsorship.Overpaid` / `HasCredit` messages.
+
+  `Finance.FutureDate` gains its way-out text.
+- **List:** the period cell uses `periodText`; the «المتبقي» caption reads «غير المسدد من المستحق — المفتوحة حتى اليوم».
+- **e2e:**
+  - `api.mjs`, `scope-kitchen-accountant.mjs` and `scripts/contract-inventory.mjs` defaulted to the misspelt
+    `../accosiation_api` (the bug BS-W0 fixed in `cloud-setup-web.sh`); all now default to `../association_api`;
+  - `fillDate` takes a field wrapper or the input itself (its `.or()` matched both).
+
+**Spec `sponsorship-view.spec.ts` (W-R5), 17 cases, table-driven, K3 included:**
+- started paid; overpaid by rounding;
+- not started fully paid → advance;
+- started unpaid or partly paid with `isOverdue` → late;
+- K3: started unpaid or partly paid inside the grace → «مستحق»;
+- not started unpaid, or partly paid in advance → «لم يبدأ»;
+- starts today;
+- suspended / cancelled / waived, whatever the flag;
+- an old unpaid row is «مستحق» unless the server flags it;
+- the labels; the titles; the period texts.
+
+**Proof `e2e/cloud/bsw5a.mjs` (API @ `7f2cadd`; Accountant in the UI, FinanceManager approving through the API): 21 steps, 0 failures.**
+```
+ok   the form has no end-date field and reads «مفتوحة المدة»; POST → 201 with endDate null — «المدة مفتوحة المدة — يُضاف شهر جديد تلقائيًا ليبقى الجدول سنة إلى الأمام»; body endDate null, startDate 2026-10-17
+ok   «تفعيل» → 204: 13 monthly rows a year ahead (psql) = 13 month cards; the first card «<month> <year>», dd/mm/yyyy, 0 / 1,000, «مستحق» or «متأخر» — psql 13, cards 13; first «أكتوبر 2026 17/10/2026 0 / 1,000 متأخر»
+ok   Accountant        open-ended sponsorship activated → /finance/sponsorships?open=<id> {"200":22,"201":1,"204":1}
+ok   6,000 (6 periods) recorded with no ceiling → 201 PendingApproval; the hint names FIFO + advance and the money staying in the account — «تُنشأ إيرادًا «بانتظار الاعتماد» (بند كفالات، المصدر: الكافل). عند الاعتماد يُوزَّع المبلغ على أقدم الشهور غير المسددة ثم الشهور القادمة (مدفوع مقدمًا)؛ ما يزيد على الجدول يبقى إيرادًا. المبلغ يبقى في الخزينة.»
+ok   approved: 1 «مدفوع» + 5 «مدفوع مقدمًا» + 7 «لم يبدأ»; tile «مدفوع مقدمًا» 5,000.00 = API totals.advance = psql — cards paid,advance,advance,advance,advance,advance,notStarted,notStarted,notStarted,notStarted,notStarted,notStarted,notStarted; tile 5,000.00 ج.م., received 6,000.00 ج.م.; API advance 5000, paidToDate 1000; psql 5000
+ok   the payment row: «على الشهور: 6,000.00», approved — INC_000152 17/10/2026 6,000.00 ج.م. على الشهور: 6,000.00 ج.م. معتمد
+ok   Accountant        advance shown → /finance/sponsorships?open=<id> {"200":13,"201":1}
+ok   Arabic only: «الكفالة» — none
+ok   Arabic only: «جدول الشهور» — none
+ok   Arabic only: «المدفوعات» — none
+ok   started last month: its started months «متأخر» (= the server late rows); a pending 500 leaves them late — psql late 2; before late,late,notStarted; pending late,late,notStarted; «بانتظار الاعتماد: 500.00 ج.م. — يُوزَّع على الشهور عند الاعتماد، ولا يُسقط تأخر شهر قبل ذلك.»
+ok   approved: the oldest month «مدفوع», the next still «متأخر»; the legend lists the shown statuses — paid,late,notStarted; legend «مدفوع متأخر لم يبدأ»
+ok   Accountant        late months → /finance/sponsorships?open=<id> {"200":21,"201":1}
+ok   Amend + «جعلها مفتوحة المدة» → body {amount, effectiveDate, makeOpenEnded: true}, no endDate → 204; psql EndDate null, rows grown a year ahead; the box is gone — body {"amount":450,"effectiveDate":"2026-10-17","makeOpenEnded":true}; psql EndDate null, rows 4 → 13; «17/10/2026 — 16/02/2027» → «من 17/10/2026 · مفتوحة المدة»
+ok   Accountant        amended to open-ended → /finance/sponsorships?open=<id> {"200":9,"204":1}
+ok   sponsor settings: grace only (no «الدفع الزائد»), PUT {graceDays} → 204 — «الكافل KPROOF-متبرع MVCOGXZX مهلة التأخر 0 يوم (الافتراضي العام)»; body {"graceDays":0}
+ok   a payment dated tomorrow: refused in the form (no request); the API answers 400 Finance.FutureDate — form «تاريخ الدفعة مطلوب، ولا يكون في المستقبل.» / field «التاريخ»; API 400 Finance.FutureDate
+ok   Accountant        future date refused → /finance/sponsorships?open=<id> {"200":7,"204":1}
+ok   the list period cell «من dd/mm/yyyy · مفتوحة المدة» — SPN_000059 KPROOF-متبرع MVCOGXZX KPROOF-مستفيد MVCOGXZX 450.00 ج.م. شهري من 17/10/2026 · مفتوحة المدة 0.00 ج.م. 450.00 ج.م. نشطة
+ok   Accountant        list → /finance/sponsorships {"200":5}
+ok   no Amend body carried an endDate — 6 writes
+bsw5a: 21 steps, 0 failures
+```
+- **Late from the first day (D1):** the first card of a sponsorship started today reads «متأخر», not «مستحق». It
+  started today, is unpaid, has grace 0 and `dueDate = today ≤ today`. «مستحق» (K3) needs a sponsor's own grace; it is
+  pinned by the spec.
+- **The late check:** psql counts the server's late rows with the A9 predicate (`State = 1` Open, started,
+  `DueDate <= today`, unpaid), grace 0. The first run's SQL used `State = 0`, which is wrong — Open is 1 — and that was
+  fixed.
+- **The FIFO + advance figures** are the A9.1 shape: `advance` 5000 = psql Σ paid where `PeriodStart > today`, and
+  `paidToDate` 1000.
+- **Amend:** 4 rows → 13 (the extender grows the schedule a year ahead on Amend).
+
+**`w12.mjs Accountant FinanceManager`: 136 steps, 0 failures.**
+```
+Accountant: landing /home, 20 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+FinanceManager: landing /home, 23 pages, 11 drawers, 403 0, GUIDs 0, failures 0
+```
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 51 files, 374 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+**Left for BS-W6:** `w10.mjs` still creates its sponsorship with «إلى» and the Reject/Credit policy steps. BS-W6 rewrites
+those steps to the FIFO/advance case, as planned.
+
+## BS-W5b — the sponsorship dashboard and reports R-S1 … R-S4 (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.**
+- **Dashboard (BS-A9, D2–D6):** `GET /api/finance/sponsorships/dashboard?from&to&fundId`, defaulting to 1 January → today
+  (400 on a range the API refuses).
+- **Reports:** R-S1 `/reports/sponsorships/monthly` (`rows` / `note`, K1; unpaged, K2); R-S2 `…/sponsors-due`; R-S3
+  `…/paid-out`. R-S2 and R-S3 page 0-based with `pageSize` and `X-Total-Count`.
+- **R-S4 `overdue-aging`:** gains `fundId`, and its rows gain `sponsorSupplierId` and `sponsorPhone`.
+- **`sponsorships` report rows:** gain `startDate` / `endDate` / `isOpenEnded` (with `groupBy=sponsorship`).
+
+**What changed.**
+- **IA:** the page `fspn` is now `dashboard` «لوحة الكفالات» (first) plus `sponsorships`, each `Finance.Sponsorships.View`,
+  `scope: 'fund'`; the loader is in `app.pages.ts`. A link that opens a sponsorship by `?open=` now names
+  `tab=sponsorships`: the beneficiary and supplier sponsorship tabs, and the finance dashboard's overdue row.
+- **`features/finance/sponsorships/dashboard/sponsorship-dashboard.*`** (Main.dc.html, tokens only):
+  - **the head:** «اليوم dd/mm/yyyy · الشهر الحالي …», and the filters من / إلى / الصندوق («كل الصناديق», the header
+    fund by default) with «تطبيق»;
+  - **«المطلوب هذا الشهر»:**
+    - المطلوب / المحصّل / المتبقي, with «x كفالة · y كفلاء»;
+    - a token progress bar (`role="progressbar"`);
+    - «تم تحصيل n% من المطلوب · يشمل ما دُفع مقدمًا لهذا الشهر»;
+  - **the other cards:**
+    - «متأخرات الشهور السابقة», linking to R-S4;
+    - «الشهر الماضي» and «الفترة المختارة» (paid out / collected);
+  - **the owing sponsors (Q1 (a)):**
+    - the 10 prototype columns, with «تواصل» = اتصال · واتساب (`telHref` / `waHref`, «—» when not dialable);
+    - «متأخر سابق» as a warning pill;
+    - «عرض N من M كفيل مستحق عليه» and «عرض الكل (تقرير المطلوب من الكفلاء)» → R-S2 with the same month and fund;
+    - **no footer** (W-R1);
+  - the prototype's closing note, and the four report cards (`Finance.Reports.View`).
+- **`util/phone.ts` `telHref` / `waHref` (W-R6) — this file already existed** (R2W1, the borrower's links). Its two
+  helpers became the strict normalisers:
+  - spaces, dashes, dots and parentheses stripped;
+  - `01X…` → `201X…`; `+20` / `0020` → `20`;
+  - WhatsApp only for `20` + an Egyptian mobile `1[0125]` + 8 digits;
+  - `tel:` only for 6–15 digits with an optional `+`;
+  - otherwise null.
+
+  The loan drawer and dashboard call the same helpers. Every original R2W1 case is kept in the spec and passes. (This
+  session first overwrote the file without noticing it existed; that was caught by `git status` and merged — recorded
+  here.)
+- **Reports hub (`finance-report-registry.ts`, `finance-reports-page.*`):**
+  - **Paging:** `pageParam` per report — `DEFAULT_PAGING` `{base: 1, size: 'size'}` (register) and
+    `SPONSOR_REPORT_PAGING` `{base: 0, size: 'pageSize'}`. `pageParams()` builds a page's parameters; the URL's page stays
+    1-based. The reply's `X-Total-Count` is read (`FinanceReportsApiService.getWithTotal`), and `totalCount(data,
+    headerTotal)` prefers it.
+  - **CSV:** a base-0 report's CSV sends no page (the API exports the whole filter).
+  - **New filter kinds:** `month` (an `ams-field kind="month"`, max = the current month + 12, N3) and `dueOnly` («من عليه
+    مستحقات فقط» / «كل الكفلاء»).
+  - **New defaults:** `yearStart`, `currentMonth`, `true`.
+  - **`rs1` «ملخص الكفالات الشهري»:**
+    - filters: from (1 January) / to / fund;
+    - five tiles from `total`;
+    - one row per month by Arabic name, with the API total as the footer;
+    - the API `note` shown.
+  - **`rs2` «المطلوب من الكفلاء»:**
+    - filters: month / fund / onlyWithDue;
+    - five tiles;
+    - the dashboard columns plus «البريد» (phone and e-mail bidi-isolated);
+    - the server `total` as the footer; paged.
+  - **`rs3` «مصروفات الكفالات»:**
+    - filters: from / to / fund / beneficiary;
+    - the documents (a reversal reads «عكس»), «لكل شهر» and «لكل مستفيد», the total; paged.
+  - **`aging` → «الكفالات المتأخرة» (R-S4):** + the fund filter, + «هاتف الكافل», paged.
+  - **`spn`:** «رصيد دائن» dropped; «تاريخ البدء» / «تاريخ الانتهاء» / «مفتوحة» for `groupBy=sponsorship`.
+- **W-R8:** the hub already took every filter from the query string on load (`valueOf` = the query value, else the
+  default) and writes changes back (`setFilter`). The dashboard's links pass `month` / `fundId` / `from` / `to`, so a new
+  tab opens pre-filled (proved below).
+- **Models:** `SponsorshipDashboard`, `SponsorDueRow` (with N2's Active-only `advance`), `MonthlySponsorshipReport`,
+  `SponsorsDueReport`, `SponsorshipPaidOutReport`; `OverdueInstallmentRow` + sponsor id and phone; `SponsorshipReportRow`
+  + its term.
+
+**Specs:**
+- `util/phone.spec.ts` (W-R6): 23 cases, the 3 R2W1 cases included;
+- `finance-report-registry.spec.ts` (W-R5, the hub `pageParam`), 5 new cases:
+  - register `{page: 3, size}` vs `rs2` / `rs3` / `aging` `{page: n−1, pageSize}`; `rs1` unpaged;
+  - `X-Total-Count` wins;
+  - the R-S1 rows, footer and note;
+  - the R-S2 columns and footer with «—» for a missing phone or date;
+  - R-S4's fund filter, and `spn` without «رصيد دائن» but with its dates.
+
+**Proof `e2e/cloud/bsw5b.mjs` (API @ `7f2cadd`; Admin, then a KitchenAccountant): 28 steps, 0 failures.**
+```
+ok   «لوحة الكفالات» is the first tab; the request is 1 Jan → today with no fund («كل الصناديق») — tabs لوحة الكفالات | الكفالات 74; ?from=2026-01-01&to=2026-10-17
+ok   every tile: UI = API = SQL (P3 predicates, D1 late rule with each sponsor's grace, money net of reversals) — required 198500/198500/198500; collected 8560/8560/8560; remaining 189940/189940/189940; late 314270/314270/314270; lastPaidOut 0/0/0; lastCollected 0/0/0; rangePaidOut 40/40/40; rangeCollected 180860/180860/180860
+ok   «المطلوب هذا الشهر» counts: x كفالة · y كفلاء = API = SQL — API 43/11, SQL 43/11; «المطلوب هذا الشهر 43 كفالة · 11 كفلاء»
+ok   Admin             sponsorship dashboard (all funds) → /finance/sponsorships {"200":45}
+ok   the dashboard: Arabic only — none
+ok   the table = the API's first 20 (order, names); «عرض N من M كفيل مستحق عليه» = sponsorsTotal; no footer row (W-R1) — 11 rows, first «KPROOF-كافل لوحة MVCP2KUX»; «عرض 11 من 11 كفيل مستحق عليه»; tfoot 0
+ok   «010 1234-5678» → tel:01012345678 and https://wa.me/201012345678; a sponsor with no phone reads «—» (W-R6) — tel:01012345678 · https://wa.me/201012345678; phone-less «KPROOF-متبرع MVCL279X» → «—»
+ok   «عرض الكل» → R-S2 in a new tab: month and fund pre-filled (W-R8); its first 20 = the dashboard's; late = the dashboard's; page=0&pageSize=50 (K2) — /reports?m=finance&r=rs2&month=2026-10&fundId=; month «10/2026», fund «»; rows 11; «متأخرات الشهور السابقة 314,270.00 ج.م.»; ?month=2026-10&onlyWithDue=true&page=0&pageSize=50
+ok   R-S2 total = Σ rows (API, unpaged) — total 504210, Σ 504210, 11 sponsors
+ok   Admin             R-S2 from «عرض الكل» → /reports?m=finance&r=rs2&month=2026-10&fundId= {"200":45}
+ok   R-S2: Arabic only — none
+ok   R-S1: the current month = the dashboard's (required, collected for the month); the note shown — R-S1 198500/8560, dashboard 198500/8560; UI row «أكتوبر 2026 198,500.00 ج.م. 8,560.00 ج.م. 189,940.00 ج.م. 188,670.00 ج.م. 40.00 ج.م. 180,860.00 ج.م.»
+ok   Admin             R-S1 → /reports?m=finance&r=rs1&from=2026-01-01&to=2026-10-17&fundId= {"200":20}
+ok   R-S1 CSV: downloads «sponsorships-monthly-20260101-20261017.csv», dd/MM/yyyy dates, no ISO date — 15 lines, 12 dd/MM/yyyy, ISO 0
+ok   R-S3: total = paidOutInRange = SQL — UI «إجمالي المصروف للمستفيدين 40.00 ج.م. من 01/01/2026 إلى 17/10/2026», API 40, SQL 40
+ok   Admin             R-S3 → /reports?m=finance&r=rs3&from=2026-01-01&to=2026-10-17&fundId= {"200":21}
+ok   R-S3 CSV: downloads «sponsorships-paid-out-20260101-20261017.csv», dd/MM/yyyy dates, no ISO date — 9 lines, 4 dd/MM/yyyy, ISO 0
+ok   R-S2 CSV: downloads «sponsors-due-202610.csv», dd/MM/yyyy dates, no ISO date — 15 lines, 10 dd/MM/yyyy, ISO 0
+ok   R-S4 «الكفالات المتأخرة»: «هاتف الكافل» column, a fund filter — الكفالة | الكافل | هاتف الكافل | المستفيد | القسط | تاريخ الاستحقاق | أيام المهلة | أيام التأخير | الفئة | المتبقي
+ok   Admin             R-S4 → /reports?m=finance&r=aging&fundId= {"200":42}
+ok   R-S4 CSV: downloads «overdue-aging-20261017.csv», dd/MM/yyyy dates, no ISO date — 80 lines, 74 dd/MM/yyyy, ISO 0
+ok   «تقرير الكفالات»: no «رصيد دائن»; «تاريخ البدء» / «تاريخ الانتهاء» / «مفتوحة» per sponsorship — الكفالة | الكفالات | المتوقع | المستحق حتى اليوم | المحصَّل | المتبقي | المتأخر | أقساط متأخرة | نسبة التحصيل | تاريخ البدء | تاريخ الانتهاء | مفتوحة
+ok   Admin             sponsorships report → /reports?m=finance&r=spn {"200":21}
+ok   KitchenAccountant without Finance.Reports.Export: no «تصدير CSV» — buttons 0
+ok   KitchenAccountant R-S2 without Export → /reports?m=finance&r=rs2&month=2026-10 {"200":15}
+ok   KitchenAccountant asking for the General fund: «غير موجود أو خارج صناديقك» (a 404, never a 403)
+ok   KitchenAccountant R-S1 out-of-scope fund → /reports?m=finance&r=rs1&from=2026-01-01&to=2026-10-17&fundId=<id> {"200":6,"404":1}
+ok   KitchenAccountant dashboard (kitchen fund) → /finance/sponsorships {"200":7}
+bsw5b: 28 steps, 0 failures
+```
+- **K4 — this database vs the API session's A9.5.** The A9.5 reference numbers came from the API session's dev database
+  (paid out 440, collected 589020; current month required 134460, collected 48280, sponsorships 371, sponsors 121; late
+  earlier 133610). This container's database differs. The proof therefore checks **UI = API JSON = SQL** with the
+  same predicates the API's own A9.5 proof uses:
+  - P3: Open installments of Active / Suspended / Cancelled sponsorships;
+  - late = D1 with each sponsor's grace (`SponsorSettings`, else the global value);
+  - paid out / collected = approved documents net of their approved reversals.
+- **What the proof data adds:** a KPROOF donor typed «010 1234-5678», with 90,000 a month from two months back and 30,000
+  paid. It heads the list (it owes the most) and carries the contact links.
+- **The first run's three failures were the proof's own:**
+  - the list tab's text carries its badge («الكفالات 74»);
+  - `amount()` parsed «108,500.00 ج.م.» as NaN — the «ج.م.» dots survived the strip;
+  - so the tiles check passed vacuously. It now fails on any NaN.
+- **The Export check** uses an override deny of `Finance.Reports.Export` for the KitchenAccountant with `expiresAt`
+  15 minutes ahead, so it lapses by itself; nothing is deleted.
+
+**`w12.mjs Accountant FinanceManager KitchenAccountant`: 202 steps, 0 failures.**
+```
+Accountant: landing /home, 21 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+FinanceManager: landing /home, 24 pages, 11 drawers, 403 0, GUIDs 0, failures 0
+KitchenAccountant: landing /home, 23 pages, 5 drawers, 403 0, GUIDs 0, failures 0
+```
+
+**Deviations:**
+- **No «تصدير CSV» on the dashboard:** Main.dc.html has one, but the API has no dashboard CSV. The four reports export
+  (proved).
+- **No «لدى N كفلاء» under the late card:** the dashboard JSON has no count of late sponsors, so the card shows the rule
+  «متأخر = شهر بدأ ولم يُسدَّد» and links to R-S4.
+- **The reports appear in the hub's «الحسابات» list:** the hub has no sub-groups, so there is no «الكفالات» group;
+  R-S1 / R-S2 / R-S3 are listed right after «تقرير الكفالات», then «الكفالات المتأخرة».
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 51 files, 399 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.
+
+## BS-W6 — close-out: older proofs, the 10-role sweep, docs (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.**
+
+**What changed.**
+- **A tab-less record link still opens its record.** When BS-W5b put «لوحة الكفالات» first, `/finance/sponsorships?open=<id>`
+  (an older bookmark, or a link from before BS-W5b) landed on the dashboard and lost its drawer. Two changes fix it:
+  - `IaPage.drawerTab` (`ia.ts`): `fspn` sets it to `sponsorships`;
+  - `resolveTab(page, requested, has, opensRecord)`: with no tab requested and an `open` / `new` query, it picks that tab.
+    It is read by the hub (`hub-page.ts`) and by the shell's header-scope rule (`shell.ts`).
+
+  A bare `/finance/sponsorships` still opens the dashboard. Spec `ia.spec.ts` (+1 case, 400 tests).
+- **Older proofs moved to the BS contract:**
+  - **`w10.mjs`** is rewritten for BS-A5/A9:
+    - the form has no end date and its start label is «تبدأ من»; dates are entered with `fillDate`;
+    - the policy steps (Reject / Credit) became the FIFO-with-advance case: month 1 paid, month 2 «لم يبدأ» carrying 500;
+    - the expected totals are expected 1000, received 1500, advance 500;
+    - a 20,000 payment goes to advance (API advance 20500, received 21500);
+    - the settings are grace only, and no supplier policy is shown.
+  - **`fu1.mjs` / `d7.mjs`:** list visits name `?tab=sponsorships`. d7's tab-less `?open=` still opens the drawer (the
+    `drawerTab` fix above).
+  - **`d5.mjs`:** the beneficiary drawer tabs are now البيانات | المرفقات | ما صُرف له (BS-W3).
+- **Docs:**
+  - **README:**
+    - 76 tabs, catalog 201, «المستفيدون» without Needs;
+    - «الكفالات» = لوحة الكفالات + الكفالات;
+    - 15 finance reports;
+    - a BS paragraph, and the date / NameEn gates in Linting.
+  - **CLAUDE.md:** the R2 catalog line is now 201, plus a new `## BS (web)` section.
+
+**Gates:**
+- `ng lint`: all files pass;
+- `ng test`: 51 files, 400 tests;
+- `ng build --configuration production`: OK;
+- hex gate 0, date gate 0, NameEn gate 0.
+
+**Older proofs re-run (API @ `7f2cadd`):**
+```
+w10: 68 steps, 0 failures
+fu1: 23 steps, 0 failures
+  ok   FU-1 tile «المحصَّل» = psql Σ PaidAmount — 150.00 ج.م. vs 150
+  ok   FU-1 tile «المتأخر» = psql, its caption counts the overdue sponsorships — 250.00 ج.م. / 2 كفالة متأخرة بعد مهلة كافلها vs 250 / 2
+d5: 34 steps, 0 failures
+  ok   Profile: the drawer tabs inline — البيانات | المرفقات | ما صُرف له
+d7: 38 steps, 0 failures
+  ok   `/finance/sponsorships?open=` still opens the drawer
+w2: 28 steps, 0 failures
+w11: 92 steps, 0 failures
+```
+On the first run, before these edits, fu1 (0/1), d5 (34/1) and d7 (21/1) each failed on exactly the BS change named
+above.
+
+**BS proofs re-run after the `drawerTab` change:** `bsw5a` 21 steps, 0 failures; `bsw5b` 28 steps, 0 failures. bsw5a
+was written before BS-W5b put the dashboard first, so its two list visits now name `?tab=sponsorships`. Its first
+re-run aborted on «كفالة جديدة», because it had landed on the dashboard.
+
+**`w12.mjs`, all 10 roles (GUIDs, `latinWords`, `foreignDates`, 403 / 5xx on every nav page and a drawer per list):
+778 steps, 0 failures, `latinHits` [].**
+
+| Role | Pages | Drawers | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|
+| Admin | 79 | 36 | 0 | 0 | 0 |
+| HR | 6 | 1 | 0 | 0 | 0 |
+| InventoryManager | 27 | 14 | 0 | 0 | 0 |
+| Storekeeper | 22 | 13 | 0 | 0 | 0 |
+| KitchenManager | 23 | 4 | 0 | 0 | 0 |
+| Cook | 23 | 4 | 0 | 0 | 0 |
+| Accountant | 21 | 9 | 0 | 0 | 0 |
+| KitchenAccountant | 23 | 5 | 0 | 0 | 0 |
+| FinanceManager | 24 | 11 | 0 | 0 | 0 |
+| LoansOfficer | 5 | 1 | 0 | 0 | 0 |
+
+**Deviations, the whole BS web run (W0 … W6):**
+1. **The plan documents were not attached.** SPONSOR-DASHBOARD-LATE-PLAN, BEN-SPONSOR-CHANGES-PLAN and REMOVE-NAMEEN-PLAN
+   were missing. The contract was API PROGRESS BS-A0…A9, the API CLAUDE.md `## BS`, the API code @ `7f2cadd`, and the two
+   prototypes.
+2. **K1-K4:**
+   - K1: R-S1 returns `rows` / `note`;
+   - K2: R-S1 is unpaged, and R-S2…R-S4 page 0-based with `pageSize`;
+   - K3: a month inside a sponsor's grace reads «مستحق»;
+   - K4: the live database differs from A9.5, so every proof compares UI = API = SQL live.
+3. **Upload progress:** Angular's default fetch backend emits no upload progress, so the button reads «جارٍ الرفع…», with
+   a % only when progress events exist (BS-W3).
+4. **`util/phone.ts` already existed** (R2W1). BS-W5b first overwrote it, then merged it back: the strict normalisers, with
+   every R2W1 case kept.
+5. **The `drawerTab` fix** (this session) was not in the plan. Without it, a tab-less `?open=` link to a sponsorship would
+   lose its drawer.
+6. **Not changed:** `longDateCairo` (an Arabic long date), `kind="time"` (a native time input), and `money()` «ج.م.»
+   (owner's decision).
+
+**Release:** merge and deploy together with API PR #30 (lotfi029/association_api#30), following
+`deploy/BS-RELEASE-CHECKLIST.md`. The web PR stays a draft until then.
+
+## BS-W7 — review fixes C-1 … C-4 (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.**
+
+**Sources:**
+- the findings: `BS-WEB-IMPLEMENTATION-REVIEW.md` v2, "Code findings";
+- `BS-W7-PLAN-REVIEW.md`, notes N1 and N2.
+
+UAT changes: none.
+
+**What changed.**
+- **C-1 — the thumbnail loop** (`features/beneficiaries/attachments/beneficiary-attachments.ts`).
+  - The bug: the cache held 32 object URLs while a beneficiary can have 50 attachments, and `onEvict` re-requested a
+    thumbnail that was still visible. With more than 32 images on screen, each new thumbnail evicted a visible one, which
+    was fetched again and evicted the next.
+  - The fix: `CACHED_URLS = ATTACHMENT_LIMIT`, and an eviction only drops the URL. A thumbnail that comes back on screen
+    is requested by `onInView` as usual.
+  - Reproduced first: with the old size and callback put back temporarily, the new component spec counted **160**
+    content requests for 50 images and was still going when its 40-round cap stopped it. With the fix it counts exactly
+    50.
+- **C-2 — a failed thumbnail.**
+  - A `failed` id set drives a «تعذّر التحميل» tile (an icon, tokens only). The tile stays the thumbnail's button.
+  - A failed thumbnail is never retried from the queue. The lightbox retries it and shows the API's text; a success
+    clears the failure and puts the image in the tile.
+  - **N2:** a list reload (an upload or a remove) clears every failure and asks again for the failed thumbnails still on
+    screen. Each failure gets one fresh try per reload, never a loop.
+  - **Found while doing it:** the content route is read as a `blob`, so its error body (the API's ProblemDetails) also
+    arrives as a Blob, and `ErrorDisplayService` could only show a generic message. The new
+    `core/http/blob-error.ts` `withParsedBlobError` parses a JSON Blob body back into the ProblemDetails. The lightbox
+    and «تنزيل» both use it, so a failed download now shows the API's text too.
+- **C-3 — «مدفوع جزئيًا مقدمًا».**
+  - `monthStatus`: a month that hasn't started, with `0 < paid < expected`, is the new status `partAdvance` (accent),
+    placed after `advance` in `MONTH_STATUS`.
+  - `monthLegend()` (moved out of the drawer into `sponsorship-view.ts`, so it can be specced) lists statuses in
+    `MONTH_STATUS` key order.
+  - The card style is `.spn-month--partAdvance`: the accent border, without the advance fill.
+  - The label is web-only: the API has no month-status label table.
+- **C-4 — the dashboard follows the header fund.**
+  - The effect now tracks `fundIdParam()` on every change. Until the user picks a fund, a header switch moves both the
+    form and the applied filter, so the dashboard reloads.
+  - **N1:** only `pickFund()` sets `fundPicked`, and it is called from the fund select's own `valueChange`.
+    `ams-field`'s `value` is a `model()`, which emits only on its own `set` (user input) and never when `[value]` changes
+    from code. The f1 → f2 → f3 spec, which renders the real select, proves that the follow writing the select does not
+    count as a pick.
+
+**Specs: 54 files, 411 tests (+3 files, +11 tests).**
+- **`beneficiary-attachments.spec.ts`** (component level, jsdom; with no IntersectionObserver every tile is visible at
+  once):
+  - C-1: 50 images → exactly 50 content requests, at most 4 open at once, then 0 more; revoke = create (50) after
+    destroy;
+  - C-2: a failed tile is not retried, the lightbox retry shows the API `detail`, and a later success replaces the tile;
+  - N2: after a reload, each failed thumbnail gets exactly one fresh request.
+- **`thumb-loader.spec.ts`:** a cache sized `ATTACHMENT_LIMIT` takes 50 thumbnails with 0 evictions; `clear()` gives
+  50 revokes.
+- **`blob-error.spec.ts`:** a JSON Blob body is parsed (the status kept); a non-JSON body, a broken body and a non-HTTP
+  error come back unchanged.
+- **`sponsorship-view.spec.ts`:**
+  - partly paid future months (300 and 0.01) → `partAdvance`; 0 → `notStarted`;
+  - the label list in order;
+  - `monthLegend` puts «مدفوع جزئيًا مقدمًا» right after «مدفوع مقدمًا».
+- **`sponsorship-dashboard.spec.ts`:**
+  - f1 → f2 → f3 with no pick: every request and the select follow;
+  - the user picks «كل الصناديق» + «تطبيق»: a request with no `fundId`; a later header switch gives no request and the
+    filter stays `''`;
+  - run against the old dashboard, both cases fail.
+
+**Gates:**
+- `ng lint`: all files pass;
+- `ng test`: 54 files, 411 tests;
+- `ng build --configuration production`: OK;
+- hex gate 0, date gate 0, NameEn gate 0.
+
+**Live proofs (API @ `7f2cadd`, `ng serve` :4200):**
+```
+bsw3: 26 steps, 0 failures   (22 → 26: the C-2 step)
+  ok   C-2: the failed thumbnail reads «تعذّر التحميل», stays a button, and is not asked again — «تعذّر التحميل», requests 1 (API 404 «المرفق غير موجود.»)
+  ok   C-2: the lightbox retries and shows the API's own error text — requests 2; «المرفق غير موجود.» vs API «المرفق غير موجود.»
+  ok   InventoryManager  C-2 failed thumbnail → lightbox error → /beneficiaries/<KPROOF beneficiary> {"200":34,"404":2}
+  ok   C-2: a later lightbox try loads it, and the tile shows the image — requests 3
+bsw5a: 23 steps, 0 failures  (21 → 23: the C-3 step)
+  ok   C-3: 500 more → month 7 (not started, 500 / 1,000 = psql) «مدفوع جزئيًا مقدمًا»; months 8… «لم يبدأ»; the legend lists it after «مدفوع مقدمًا» — cards paid,advance×5,partAdvance,notStarted×6; card 7 «أبريل 2027 17/04/2027 500 / 1,000 مدفوع جزئيًا مقدمًا»; psql 500; legend «مدفوع مدفوع مقدمًا مدفوع جزئيًا مقدمًا لم يبدأ»
+bsw5b: 31 steps, 0 failures  (28 → 31: the C-4 step)
+  ok   C-4: with no pick, the dashboard follows every header switch (A → B → C): the request and the filter — requests fund,fund,fund, matches true; filter matches true
+  ok   C-4: after the user picks «كل الصناديق», a header switch no longer moves the filter (no new request, still «كل الصناديق») — picked request ?from=2026-01-01&to=2026-10-17; requests after the switch 0; filter «»
+w10: 68 steps, 0 failures
+  ok   W10 Accountant: after approval month 1 «مدفوع» (1,000.00), month 2 not started with 500.00 paid in advance (FIFO) — «مدفوع جزئيًا مقدمًا» (BS-W7 C-3)
+w12 Admin InventoryManager Accountant: 318 steps, 0 failures, latinHits []
+```
+
+**What the new proof steps do:**
+- **bsw3 (C-2):**
+  - It reads the API's real 404 ProblemDetails, by reading the content of an attachment id that doesn't exist.
+  - `page.route` replays that body for one real image: on the tile's request and on the lightbox's first try. The third
+    request reaches the API and loads.
+  - The two 404s in its step are these two replays.
+- **bsw5b (C-4):** it switches the topbar fund A → B → C, then picks «كل الصناديق» in the filter, switches the header
+  again, and finally puts the header back to «كل الصناديق».
+
+**w12, per role:**
+
+| Role | Pages | Drawers | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|
+| Admin | 79 | 13 | 0 | 0 | 0 |
+| InventoryManager | 27 | 5 | 0 | 0 | 0 |
+| Accountant | 21 | 5 | 0 | 0 | 0 |
+
+There are fewer drawers than at BS-W6 because this container's database was rebuilt (see the environment notes):
+w12 opens a drawer only for lists that have rows.
+
+**Environment:**
+- The container was recycled, so the stack was rebuilt with the API's own scripts at `7f2cadd`:
+  `cloud-setup.sh` → `cloud-seed-users.sh` → `cloud-kproof-data.sh` → `scope-kitchen-accountant.mjs` → `ng serve`.
+- `scripts/cloud-setup-web.sh` was not used. This environment has `AMS_API_TARGET_BRANCH=master`, and the script would
+  have checked the API out to master.
+- On the fresh database, bsw3's first run stopped before any step: it found no active social status. bsw5a's fixture
+  created two, and the re-run passed. This is fixture ordering, not a code issue.
+
+**Deviations:**
+1. **w10 was re-run** (it was not in the requested list), because its month-2 assertion now reads «مدفوع جزئيًا مقدمًا»
+   (C-3).
+2. **`core/http/blob-error.ts`** was added for C-2. It wasn't in the plan, but without it the lightbox couldn't show the
+   API's text: a `blob` request's error body is a Blob. «تنزيل» uses it too.
+3. **The C-1 component spec runs in jsdom,** where every tile counts as on screen. The real IntersectionObserver is
+   covered by the bsw3 lazy step (13 images, ≤ 4 in flight, every blob URL revoked).

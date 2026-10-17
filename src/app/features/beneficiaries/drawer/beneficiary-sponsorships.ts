@@ -18,7 +18,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
 /**
  * W10 (prototype v3.5 `finBenSection`): the beneficiary drawer's «الكفالات» tab — `GET /api/finance/beneficiaries/{id}/sponsorships`
  * (`Finance.Sponsorships.View`; the drawer renders the tab only then, so never a 403). The API returns the sponsorships in
- * the caller's funds only. A row opens the sponsorship on the finance screen (`/finance/sponsorships?open=`, same gate).
+ * the caller's funds only. A row opens the sponsorship on the finance screen (`/finance/sponsorships?tab=sponsorships&open=`, same gate).
  * Lives in this feature (a feature may not import another) and reads `data/finance` directly.
  */
 @Component({
@@ -45,7 +45,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
           <tbody>
             @for (s of rows(); track s.id) {
               <tr>
-                <td><a class="bs-link" routerLink="/finance/sponsorships" [queryParams]="{ open: s.id }">{{ s.number }}</a></td>
+                <td><a class="bs-link" routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }">{{ s.number }}</a></td>
                 <td>{{ s.sponsorNameAr }}</td>
                 <td class="num">{{ money(s.amount) }} / {{ enumLabel('sponsorshipPreset', s.preset) }}</td>
                 <td class="num">{{ money(s.totals.received) }}</td>

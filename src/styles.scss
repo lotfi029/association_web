@@ -151,6 +151,11 @@ svg {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s5);
+
+  // BS-W2: a field spanning both columns (a check-list of case types).
+  > .span-all {
+    grid-column: 1 / -1;
+  }
 }
 
 @include bp.bp-phone {

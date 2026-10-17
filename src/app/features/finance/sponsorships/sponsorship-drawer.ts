@@ -4,20 +4,20 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { money } from '@core/format/format';
+import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
 import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
 import type {
   InstallmentItem,
-  OverpaymentPolicy,
   SponsorSettingsItem,
   SponsorshipDetail,
   SponsorshipPaymentItem,
   SponsorshipRequest,
 } from '@data/finance/models/sponsorship.model';
 import { enumLabel, enumOptions } from '@util/enum-labels';
+import { AmsDate } from '@ui/date/date';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
@@ -27,11 +27,22 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, isMoney, safeValue } from '../shared/finance-errors';
 import { errorCode, sponsorshipErrorMessage } from './sponsorship-errors';
 import { SponsorshipForm, SponsorshipFormValue } from './sponsorship-form';
-import { installmentPill as pillOf, installmentRemaining, payableAmount, periodicityLabel, sponsorshipStatusPill } from './sponsorship-view';
+import {
+  MONTH_STATUS,
+  monthLegend,
+  installmentPill as pillOf,
+  installmentRemaining,
+  monthStatus,
+  monthTitle,
+  periodText,
+  periodicityLabel,
+  round2,
+  sponsorshipStatusPill,
+} from './sponsorship-view';
 
 const BASE_TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'الكفالة' },
-  { id: 'sch', label: 'جدول الاستحقاقات' },
+  { id: 'sch', label: 'جدول الشهور' },
   { id: 'pay', label: 'المدفوعات' },
 ];
 const SETTINGS_TAB: DrawerTab = { id: 'sset', label: 'إعدادات الكافل' };
@@ -54,19 +65,23 @@ interface PaymentForm {
 /**
  * W10 (prototype v3.5 `fspn` drawer) — one sponsorship: `GET /api/finance/sponsorships/{id}` (`Finance.Sponsorships.View`;
  * 404 = «غير موجود أو خارج صناديقك»). Tabs:
- * - «الكفالة»: totals (expected / received / remaining / overdue, pending and «رصيد دائن»), the terms, grace and policy,
- *   and the workflow by `…Manage` and status — Draft: edit / activate / cancel; Active: amend, suspend from a date,
- *   complete, cancel; Suspended: resume, complete, cancel. Cancel and complete ask for a reason.
- * - «جدول الاستحقاقات»: the installments with the server's derived status and overdue flag.
- * - «المدفوعات»: the payments with their allocation; «تسجيل دفعة» (`…RecordPayment`, Active or Suspended) creates a
- *   PendingApproval income and links to it (approvals with `Transactions.Approve`, the register with `Transactions.View`).
+ * - «الكفالة»: totals (expected / received / remaining / overdue / «مدفوع مقدمًا» — the API's one calculator, BS-A9 P1;
+ *   pending), the terms («مفتوحة المدة» or the end date), grace, and the workflow by `…Manage` and status — Draft: edit /
+ *   activate / cancel; Active: amend (amount + effective date, «جعلها مفتوحة المدة» on a closed-ended one), suspend from a
+ *   date, complete, cancel; Suspended: resume, complete, cancel. Cancel and complete ask for a reason.
+ * - «جدول الشهور» (BS-W5a, Detail.dc.html): a grid of month cards (name, date, paid / expected, status) with a legend, or the
+ *   table view; each status from the API's `state`, amounts and `isOverdue` (`monthStatus` — lateness is never computed
+ *   here).
+ * - «المدفوعات»: the payments with their allocation (on installments, and the part beyond the schedule as plain income);
+ *   «تسجيل دفعة» (`…RecordPayment`, Active or Suspended) creates a PendingApproval income and links to it (approvals with
+ *   `Transactions.Approve`, the register with `Transactions.View`). No ceiling: the API allocates oldest first, then ahead.
  * - «إعدادات الكافل» (`…Manage` only — the read needs it): `GET/PUT /sponsors/{supplierId}/settings`; a 404 means one of
  *   the sponsor's sponsorships is outside the caller's funds (FIN-FIX-1 C2).
  * Every call is gated by permission and state here too, not only its button.
  */
 @Component({
   selector: 'app-sponsorship-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, RouterLink, SponsorshipForm],
+  imports: [AmsButton, AmsDate, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, RouterLink, SponsorshipForm],
   templateUrl: './sponsorship-drawer.html',
   styleUrls: ['../shared/finance.scss', './sponsorships.scss'],
 })
@@ -76,6 +91,8 @@ export class SponsorshipDrawer {
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly money = money;
+  protected readonly number = number;
+  protected readonly periodText = periodText;
   protected readonly enumLabel = enumLabel;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly statusPill = sponsorshipStatusPill;
@@ -83,7 +100,18 @@ export class SponsorshipDrawer {
   protected readonly installmentRemaining = installmentRemaining;
   protected readonly today = todayCairo();
   protected readonly installmentPill = (i: InstallmentItem) => pillOf(i, this.today);
-  protected readonly policyOptions: readonly FieldOption[] = enumOptions('overpaymentPolicy');
+  /** «شهور» (the cards) or «جدول» (the rows) — the table stays for long schedules. */
+  protected readonly scheduleView = signal<'grid' | 'table'>('grid');
+  protected readonly months = computed(() => {
+    const d = safeValue(this.detail);
+    if (!d) return [];
+    return d.installments.map((i) => {
+      const status = monthStatus(i, this.today);
+      return { i, status, title: monthTitle(i, d), pill: MONTH_STATUS[status] };
+    });
+  });
+  /** The legend: the statuses this schedule shows, in the prototype's order. */
+  protected readonly legend = computed(() => monthLegend(this.months().map((m) => m.status)));
 
   readonly sponsorshipId = input<string | null>(null);
   readonly closed = output<void>();
@@ -133,15 +161,16 @@ export class SponsorshipDrawer {
       const d = safeValue(this.detail);
       if (!d) return;
       untracked(() => {
-        this.amend.set({ amount: d.amount, effectiveDate: this.today, endDate: '' });
+        this.amend.set({ amount: d.amount, effectiveDate: this.today < d.startDate ? d.startDate : this.today, makeOpenEnded: false });
         this.suspendFrom.set(this.today);
-        this.payment.update((p) => ({ ...p, amount: payableAmount(d) || null, date: this.today }));
+        // One period's amount; more is allowed (an advance), the API allocates it at approval.
+        this.payment.update((p) => ({ ...p, amount: d.amount, date: this.today }));
       });
     });
     effect(() => {
       const s = safeValue(this.settings);
       if (!s) return;
-      untracked(() => this.settingsForm.set({ graceDays: s.graceDays, policy: s.overpaymentPolicy }));
+      untracked(() => this.settingsForm.set({ graceDays: s.graceDays }));
     });
   }
 
@@ -189,7 +218,7 @@ export class SponsorshipDrawer {
       intervalUnit: d.intervalUnit,
       intervalCount: d.intervalCount,
       startDate: d.startDate,
-      endDate: d.endDate,
+      endDate: d.endDate ?? '',
       purpose: d.purpose ?? '',
       notes: d.notes ?? '',
     };
@@ -210,7 +239,11 @@ export class SponsorshipDrawer {
   }
 
   // ─── Active: amend, suspend ───────────────────────────────────────────────────────────────
-  protected readonly amend = signal<{ amount: number | null; effectiveDate: string; endDate: string }>({ amount: null, effectiveDate: '', endDate: '' });
+  protected readonly amend = signal<{ amount: number | null; effectiveDate: string; makeOpenEnded: boolean }>({ amount: null, effectiveDate: '', makeOpenEnded: false });
+
+  protected setAmend<K extends 'amount' | 'effectiveDate' | 'makeOpenEnded'>(key: K, value: { amount: number | null; effectiveDate: string; makeOpenEnded: boolean }[K]): void {
+    this.amend.update((a) => ({ ...a, [key]: value }));
+  }
 
   protected async submitAmend(): Promise<void> {
     const d = this.manageable('Active');
@@ -220,18 +253,16 @@ export class SponsorshipDrawer {
       this.error.set('المبلغ الجديد أكبر من صفر، بمنزلتين عشريتين على الأكثر.');
       return;
     }
-    if (!a.effectiveDate || a.effectiveDate < d.startDate || a.effectiveDate > d.endDate) {
+    if (!a.effectiveDate || a.effectiveDate < d.startDate || (d.endDate !== null && a.effectiveDate > d.endDate)) {
       this.error.set('تاريخ السريان يجب أن يقع داخل مدة الكفالة.');
       return;
     }
-    if (a.endDate && a.endDate < d.startDate) {
-      this.error.set('تاريخ النهاية الجديد يجب أن يكون بعد بداية الكفالة.');
-      return;
-    }
     const amount = a.amount;
+    // `makeOpenEnded` only on a closed-ended sponsorship (never the reverse — R4).
+    const makeOpenEnded = a.makeOpenEnded && !d.isOpenEnded;
     await this.run(
-      () => firstValueFrom(this.api.amend(d.id, { amount, effectiveDate: a.effectiveDate, endDate: a.endDate || null })),
-      'عُدّلت الأقساط القادمة غير المدفوعة.',
+      () => firstValueFrom(this.api.amend(d.id, { amount, effectiveDate: a.effectiveDate, ...(makeOpenEnded ? { makeOpenEnded: true } : {}) })),
+      makeOpenEnded ? 'عُدّلت الأقساط القادمة وأصبحت الكفالة مفتوحة المدة.' : 'عُدّلت الأقساط القادمة غير المدفوعة.',
     );
   }
 
@@ -283,10 +314,6 @@ export class SponsorshipDrawer {
   protected readonly canPay = computed(() => {
     const d = safeValue(this.detail);
     return !!d && this.canRecord() && (d.status === 'Active' || d.status === 'Suspended');
-  });
-  protected readonly payable = computed(() => {
-    const d = safeValue(this.detail);
-    return d ? payableAmount(d) : 0;
   });
   protected readonly payment = signal<PaymentForm>({ amount: null, accountId: '', date: '', method: '', reference: '', notes: '' });
   protected readonly paymentError = signal<string | null>(null);
@@ -370,8 +397,12 @@ export class SponsorshipDrawer {
   protected allocationText(p: SponsorshipPaymentItem): string {
     if (p.status === 'PendingApproval' || p.status === 'Draft') return 'يُوزَّع عند الاعتماد';
     const parts: string[] = [];
-    if (p.allocatedToInstallments > 0) parts.push(`على الأقساط: ${money(p.allocatedToInstallments)}`);
-    if (p.credit > 0) parts.push(`رصيد دائن: ${money(p.credit)}`);
+    if (p.allocatedToInstallments > 0) parts.push(`على الشهور: ${money(p.allocatedToInstallments)}`);
+    // Pre-BS-A5 history only: no new payment is ever split into credit.
+    if (p.credit > 0) parts.push(`رصيد دائن سابق: ${money(p.credit)}`);
+    // BS-A9: what is beyond the whole generated schedule stays plain income in the account.
+    const outside = round2(p.amount - p.allocatedToInstallments - p.credit);
+    if (p.status === 'Approved' && !p.reversedByTransactionId && outside > 0) parts.push(`خارج الجدول (إيراد): ${money(outside)}`);
     return parts.join('، ') || '—';
   }
 
@@ -403,7 +434,7 @@ export class SponsorshipDrawer {
       ? 'إعدادات هذا الكافل غير متاحة لك: له كفالات في صناديق خارج صلاحيتك.'
       : sponsorshipErrorMessage(error, this.errorDisplay);
   });
-  protected readonly settingsForm = signal<{ graceDays: number | null; policy: OverpaymentPolicy }>({ graceDays: 7, policy: 'Reject' });
+  protected readonly settingsForm = signal<{ graceDays: number | null }>({ graceDays: 0 });
   protected readonly settingsError = signal<string | null>(null);
   protected readonly savingSettings = signal(false);
 
@@ -420,7 +451,7 @@ export class SponsorshipDrawer {
     this.savingSettings.set(true);
     this.settingsError.set(null);
     try {
-      await firstValueFrom(this.api.setSettings(d.sponsorSupplierId, { graceDays: grace, overpaymentPolicy: f.policy }));
+      await firstValueFrom(this.api.setSettings(d.sponsorSupplierId, { graceDays: grace }));
       this.toast.show('حُفظت إعدادات الكافل — تنطبق على كل كفالاته.', 'success');
       this.settings.reload();
       this.reload();

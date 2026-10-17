@@ -80,3 +80,67 @@
     }
   </ams-card>
 </div>
+
+<ams-card heading="أولويات المستفيدين" [subheading]="priorityItems().length + ''" data-testid="priorities-card">
+  <p class="card-note">تظهر الأولوية لونًا بجانب اسم المستفيد، ويرتّب «ترتيب حسب الأولوية» القائمة من الترتيب 1 فما بعده. لا تُحذف الأولوية؛ يُلغى تفعيلها.</p>
+  <div class="rows">
+    @for (p of priorityItems(); track p.id) {
+      <div class="row" data-testid="priority-row">
+        <span class="rank num" dir="ltr" title="الترتيب">{{ p.rank }}</span>
+        <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
+        <span class="tone">{{ toneName(p.colorToken) }}</span>
+        <div class="end">
+          <ams-pill [variant]="p.isActive ? 'success' : 'archived'">{{ p.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+          @if (permissions.has(SettingsPermissions.Update)) {
+            <ams-button variant="ghost" size="sm" (click)="editPriority(p)">تعديل</ams-button>
+            <ams-button variant="ghost" size="sm" [disabled]="togglingPriorityId() === p.id" (click)="togglePriorityActive(p)">
+              {{ p.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+            </ams-button>
+          }
+        </div>
+      </div>
+    } @empty {
+      <p class="empty-note">لا توجد أولويات.</p>
+    }
+  </div>
+
+  @if (permissions.has(SettingsPermissions.Update)) {
+    @if (!showPriorityForm()) {
+      <ams-button variant="secondary" size="sm" (click)="newPriority()">+ إضافة أولوية</ams-button>
+    } @else {
+      <div class="inline-form" data-testid="priority-form">
+        <div class="priority-fields">
+          <ams-field label="الاسم بالعربية" [value]="priorityForm().nameAr" (valueChange)="updatePriorityField('nameAr', $any($event))" />
+          <ams-field
+            label="الترتيب"
+            kind="number"
+            [step]="1"
+            [minValue]="1"
+            [maxValue]="1000"
+            hint="1 أعلى أولوية"
+            [value]="priorityForm().rank"
+            (valueChange)="updatePriorityField('rank', $any($event))"
+          />
+          <ams-field
+            label="اللون"
+            kind="select"
+            [options]="toneOptions"
+            [value]="priorityForm().colorToken"
+            (valueChange)="updatePriorityField('colorToken', $any($event))"
+          />
+          <div class="preview">
+            <span class="preview__label">المعاينة</span>
+            <ams-pill [variant]="priorityVariant(priorityForm().colorToken)">{{ priorityForm().nameAr || 'الأولوية' }}</ams-pill>
+          </div>
+        </div>
+        @if (priorityError(); as msg) {
+          <p class="inline-error" role="alert">{{ msg }}</p>
+        }
+        <div class="form-actions">
+          <ams-button variant="primary" size="sm" [disabled]="savingPriority()" (click)="submitPriority()">حفظ</ams-button>
+          <ams-button variant="ghost" size="sm" (click)="cancelPriority()">إلغاء</ams-button>
+        </div>
+      </div>
+    }
+  }
+</ams-card>

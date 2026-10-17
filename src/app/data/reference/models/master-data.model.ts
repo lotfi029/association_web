@@ -24,7 +24,6 @@ export interface ProductSummary {
   readonly id: string;
   readonly sku: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly categoryId: string;
   readonly unitOfMeasureId: string;
   readonly isBatchTracked: boolean;
@@ -36,7 +35,6 @@ export interface ProductSummary {
 export interface CategorySummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly parentCategoryId: string | null;
   readonly isActive: boolean;
 }
@@ -44,7 +42,6 @@ export interface CategorySummary {
 export interface UnitOfMeasureSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly symbol: string | null;
   readonly allowsFractions: boolean;
   readonly isActive: boolean;
@@ -54,7 +51,6 @@ export interface WarehouseSummary {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly warehouseType: string;
   readonly address: string | null;
   readonly notes: string | null;
@@ -68,7 +64,6 @@ export interface WarehouseSummary {
 export interface KitchenSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly location: string | null;
   readonly isActive: boolean;
 }
@@ -77,7 +72,6 @@ export interface MealSummary {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly yieldServings: number;
   readonly shelfLifeHours: number;
   readonly isActive: boolean;
@@ -86,7 +80,6 @@ export interface MealSummary {
 export interface SupplierSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly supplierType: string;
   readonly phone: string | null;
   readonly email: string | null;
@@ -97,19 +90,35 @@ export interface SupplierSummary {
   readonly isActive: boolean;
 }
 
+/** BS-A2: one of a beneficiary's case types (`CaseTypeRef`), its name included. */
+export interface CaseTypeRef {
+  readonly id: string;
+  readonly nameAr: string;
+}
+
+/** BS-A2: a beneficiary's priority (`PriorityRef`); `colorToken` names a design-token tone (danger, warning, …). */
+export interface PriorityRef {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly rank: number;
+  readonly colorToken: string;
+}
+
 export interface BeneficiarySummary {
   readonly id: string;
   readonly beneficiaryNumber: string;
   readonly fullNameAr: string;
-  readonly fullNameEn: string | null;
   readonly nationalId: string | null;
   readonly dateOfBirth: string | null;
   readonly phone: string | null;
   readonly socialStatusId: string;
-  readonly caseTypeId: string;
   readonly householdSize: number | null;
   readonly address: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
   readonly registeredOn: string;
+  /** BS-A2: 1..10 case types (was one `caseTypeId`), names included. */
+  readonly caseTypes: readonly CaseTypeRef[];
+  /** BS-A2: `null` for a beneficiary with no priority (every pre-BS row — never guessed). */
+  readonly priority: PriorityRef | null;
 }

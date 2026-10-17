@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -18,6 +19,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { adjustmentReasonLabel } from '../list/adjustments-list';
 import { quantityError, quantityRules } from '@util/quantity';
+import { AmsDate } from '@ui/date/date';
 
 interface LineFormModel {
   productId: string;
@@ -31,7 +33,7 @@ const EMPTY_LINE_FORM: LineFormModel = { productId: '', batchId: '', countedQuan
  * other N7/N8 document drawers. */
 @Component({
   selector: 'app-adjustment-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStatusFlow],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsField, AmsStatusFlow],
   templateUrl: './adjustment-drawer.html',
   styleUrl: './adjustment-drawer.scss',
 })
@@ -91,7 +93,7 @@ export class AdjustmentDrawer {
     const source = all.length ? all : (this.batches.value()?.items ?? []);
     return source
       .filter((b) => b.productId === productId && b.batchNumber !== '(none)')
-      .map((b) => ({ value: b.batchId, label: b.expiryDate ? `${b.batchNumber} — ينتهي ${b.expiryDate}` : b.batchNumber }));
+      .map((b) => ({ value: b.batchId, label: b.expiryDate ? `${b.batchNumber} — ينتهي ${formatDateOnly(b.expiryDate)}` : b.batchNumber }));
   }
 
   // ─── lines ────────────────────────────────────────────────────────────────────────────────

@@ -61,6 +61,13 @@ describe('IA (D1)', () => {
     expect(resolveTab(page('kmeals'), null, holder())).toBeNull();
   });
 
+  it('BS-W6: a record link with no tab lands on the page drawerTab, a bare link on the first tab', () => {
+    const viewer = holder('Finance.Sponsorships.View');
+    expect(resolveTab(page('fspn'), null, viewer)?.id).toBe('dashboard');
+    expect(resolveTab(page('fspn'), null, viewer, true)?.id).toBe('sponsorships');
+    expect(resolveTab(page('fspn'), 'dashboard', viewer, true)?.id).toBe('dashboard');
+  });
+
   it('links /kitchen/meals with its tab (the bare path is the old recipes URL)', () => {
     expect(pageLink(page('kmeals'), holder('Kitchen.MealWaste.View'))).toEqual({ path: '/kitchen/meals', query: { tab: 'waste' } });
     expect(pageLink(page('invdocs'), holder('Inventory.Receipts.View'))).toEqual({ path: '/inventory/documents', query: null });
@@ -91,7 +98,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(204);
+    expect(catalog.size).toBe(201); // BS-W1: the API catalog at ben-sponsor-changes 7f2cadd
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });

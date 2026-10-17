@@ -48,7 +48,10 @@ function password() {
 }
 
 export async function launch() {
-  return chromium.launch({ headless: true });
+  // BS-W3: without a UTF-8 locale (this container sets no LANG) Chromium saves a download with an Arabic name as
+  // «download» and never fires `change` for a non-ASCII upload path.
+  const lang = process.env.LANG || 'C.UTF-8';
+  return chromium.launch({ headless: true, env: { ...process.env, LANG: lang, LC_ALL: process.env.LC_ALL || lang } });
 }
 
 /**
@@ -102,6 +105,48 @@ export async function signInOnPage(page, role) {
   if (page.url().includes('/change-password')) throw new Error(`${role}: must change password (run the API's cloud-seed-users.sh)`);
 }
 
+/** BS-W0 (W-R7): the text without bidi isolate marks (U+2066–U+2069) — use it in every exact text compare. */
+export function plainText(text) {
+  return String(text ?? '').replace(/[\u2066-\u2069]/g, '');
+}
+
+/**
+ * BS-W0: date shapes on screen other than the app's dd/mm/yyyy (and dd/mm/yyyy HH:mm): an ISO date or instant, yyyy/mm/dd,
+ * a two-digit year, an unpadded day or month, Arabic-Indic digits. Input values are not text nodes, so a field being
+ * typed into never counts. Returns the distinct matches.
+ */
+export const FOREIGN_DATE = /\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b|\b\d{4}\/\d{1,2}\/\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/\d{2}\b(?!\/)|\b\d\/\d{1,2}\/\d{4}\b|\b\d{1,2}\/\d\/\d{4}\b|[\u0660-\u0669\u06f0-\u06f9]+/g;
+export async function foreignDates(page) {
+  // A text node of named KPROOF test data is stored content (an API proof may name a meal «… ٢ …»), not the app's own
+  // formatting — skipped like `latinWords` skips it.
+  const text = plainText(
+    await page.evaluate(() => {
+      const out = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const el = n.parentElement;
+        if (!el || el.closest('script, style, [hidden]') || n.textContent.includes('KPROOF')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        out.push(n.textContent);
+      }
+      return out.join('\n');
+    }),
+  );
+  return [...new Set(text.match(FOREIGN_DATE) ?? [])];
+}
+
+/** BS-W0: types an ISO date into the app's date field (`ams-field kind="date"`) as dd/mm/yyyy. */
+export async function fillDate(locator, iso) {
+  // The date field's own input inside a wrapper, else the locator itself (already the input).
+  const inner = locator.locator('input[data-date]').first();
+  const field = (await inner.count()) ? inner : locator;
+  await field.fill(iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+  await field.blur();
+}
+
 /** The distinct GUIDs in the page's visible text (open drawers and dialogs included). */
 export async function visibleGuids(page) {
   const text = await page.evaluate(() => document.body.innerText);
@@ -112,6 +157,7 @@ export async function visibleGuids(page) {
  * KS-W1 W1 Latin sweep: Latin words in the page's visible text, outside `dir="ltr"` elements, inputs and e-mails. A word
  * with no lowercase letter (a code or tag: KPR-S-…, EMP_0005, KPROOF, a run tag) or with a digit is allowed — the
  * plan's exemptions for codes, SKUs and batch numbers; KPROOF test data carries such tags in its Arabic names.
+ * A text node containing `KPROOF` is named test data and is skipped whole (CLAUDE.md: Latin is allowed in named stored data).
  * `allow` names data words a caller knows are stored content, not UI text (e.g. a seeded employee's English note).
  */
 export async function latinWords(page, root = 'body', { allow = [] } = {}) {
@@ -122,7 +168,8 @@ export async function latinWords(page, root = 'body', { allow = [] } = {}) {
     const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement;
-      if (!el || el.closest('[dir="ltr"], script, style, code.dev, [hidden]')) continue;
+      // BS-W2: a text node of named KPROOF test data is stored content (an API proof's English role note), skipped whole.
+      if (!el || el.closest('[dir="ltr"], script, style, code.dev, [hidden]') || n.textContent.includes('KPROOF')) continue;
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       const r = el.getBoundingClientRect();
@@ -312,14 +359,16 @@ export class Proof {
     this.marks.set(session, net.length);
     const url = new URL(page.url()).pathname + new URL(page.url()).search;
     const guids = await visibleGuids(page);
+    const dates = await foreignDates(page);
     const forbidden = calls.filter((c) => c.status === 403);
     const statuses = {};
     for (const c of calls) statuses[c.status] = (statuses[c.status] ?? 0) + 1;
-    const row = { role, action, url, statuses, forbidden: forbidden.map((c) => `${c.method} ${c.path}`), guids, ...(extra ? { extra } : {}) };
+    const row = { role, action, url, statuses, forbidden: forbidden.map((c) => `${c.method} ${c.path}`), guids, dates, ...(extra ? { extra } : {}) };
     this.rows.push(row);
     const problems = [];
     if (!allow403 && forbidden.length) problems.push(`403 on ${row.forbidden.join(', ')}`);
     if (guids.length) problems.push(`visible GUIDs ${guids.join(', ')}`);
+    if (dates.length) problems.push(`foreign date formats ${dates.join(', ')}`);
     if (expectUrl && !atLegacyUrl(url, expectUrl)) problems.push(`url ${url}, expected ${expectUrl} (→ ${legacyUrl(expectUrl)})`);
     const server5xx = calls.filter((c) => c.status >= 500);
     if (server5xx.length) problems.push(`5xx on ${server5xx.map((c) => `${c.method} ${c.path}`).join(', ')}`);

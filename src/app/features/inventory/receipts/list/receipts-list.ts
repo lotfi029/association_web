@@ -2,7 +2,7 @@ import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { todayCairo } from '@core/date/date';
+import { formatDateOnly, todayCairo } from '@core/date/date';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -109,7 +109,7 @@ export class ReceiptsListPage {
       case 'contributionKind':
         return this.contributionKindName(row.contributionKindId);
       case 'receiptDate':
-        return row.receiptDate;
+        return formatDateOnly(row.receiptDate);
       case 'referenceNumber':
         return row.referenceNumber ?? '—';
       case 'status':

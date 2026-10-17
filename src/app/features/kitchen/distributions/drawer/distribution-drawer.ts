@@ -1,3 +1,4 @@
+import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -43,7 +44,7 @@ interface LineFormModel {
  * reads «دفعة n» (never an id). */
 @Component({
   selector: 'app-distribution-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsStatusFlow],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsStatusFlow],
   templateUrl: './distribution-drawer.html',
   styleUrl: './distribution-drawer.scss',
 })

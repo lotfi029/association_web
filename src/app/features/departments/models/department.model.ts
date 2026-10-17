@@ -7,7 +7,6 @@ export interface DepartmentSummary {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly managerId: string | null;
   readonly managerName: string | null;
   readonly isActive: boolean;
@@ -23,11 +22,9 @@ export interface EmployeeRef {
 export interface CreateDepartmentBody {
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
 }
 
 export interface UpdateDepartmentBody {
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
 }

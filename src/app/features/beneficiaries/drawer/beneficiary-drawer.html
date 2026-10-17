@@ -12,19 +12,27 @@
               <dt>الرقم القومي</dt>
               <dd dir="ltr">{{ d.nationalId || '—' }}</dd>
               <dt>تاريخ الميلاد</dt>
-              <dd>{{ d.dateOfBirth || '—' }}</dd>
+              <dd><ams-date [value]="d.dateOfBirth" /></dd>
               <dt>الهاتف</dt>
               <dd dir="ltr">{{ d.phone || '—' }}</dd>
               <dt>الحالة الاجتماعية</dt>
               <dd>{{ socialStatusName(d.socialStatusId) }}</dd>
               <dt>نوع الحالة</dt>
-              <dd>{{ caseTypeName(d.caseTypeId) }}</dd>
+              <dd data-testid="ben-case-types">{{ caseTypeNames(d) }}</dd>
+              <dt>الأولوية</dt>
+              <dd data-testid="ben-priority">
+                @if (d.priority; as p) {
+                  <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
+                } @else {
+                  —
+                }
+              </dd>
               <dt>أفراد الأسرة</dt>
               <dd>{{ d.householdSize === null ? '—' : d.householdSize }}</dd>
               <dt>العنوان</dt>
               <dd>{{ d.address || '—' }}</dd>
               <dt>تاريخ التسجيل</dt>
-              <dd>{{ d.registeredOn }}</dd>
+              <dd><ams-date [value]="d.registeredOn" /></dd>
               <dt>الحالة</dt>
               <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
             </dl>
@@ -37,7 +45,23 @@
                   {{ d.isActive ? 'إيقاف' : 'تفعيل' }}
                 </ams-button>
               }
+              @if (canDelete()) {
+                <ams-button variant="danger" size="sm" [disabled]="deleting()" (click)="deleteBeneficiary()" data-testid="ben-delete">حذف المستفيد</ams-button>
+              }
             </div>
+            @if (deleteError(); as msg) {
+              <div class="delete-refused" role="alert" data-testid="ben-delete-error">
+                <p>{{ msg }}</p>
+                @if (deleteUsages().length) {
+                  <ul>
+                    @for (u of deleteUsages(); track u.moduleAr + u.kindAr) {
+                      <li><b>{{ u.moduleAr }}</b> — {{ usageText(u) }}</li>
+                    }
+                  </ul>
+                  <p class="delete-refused__hint">المستفيد المرتبط بسجلات لا يُحذف؛ يبقى غير نشط.</p>
+                }
+              </div>
+            }
           } @else {
             <div class="formgrid">
               <ams-field label="الاسم بالعربية" [value]="infoForm().fullNameAr" (valueChange)="updateInfoField('fullNameAr', $any($event))" />
@@ -51,11 +75,22 @@
                 (valueChange)="updateInfoField('socialStatusId', $any($event) ?? '')"
               />
               <ams-field
-                label="نوع الحالة"
+                label="الأولوية (اختياري)"
                 kind="select"
+                [optional]="true"
+                [options]="priorityOptions()"
+                [value]="infoForm().priorityId"
+                (valueChange)="updateInfoField('priorityId', $any($event) ?? '')"
+              />
+              <ams-check-list
+                class="span-all"
+                label="نوع الحالة (من 1 إلى 10)"
                 [options]="caseTypeOptions()"
-                [value]="infoForm().caseTypeId"
-                (valueChange)="updateInfoField('caseTypeId', $any($event) ?? '')"
+                [min]="caseTypesMin"
+                [max]="caseTypesMax"
+                [showErrors]="triedSave()"
+                [value]="infoForm().caseTypeIds"
+                (valueChange)="updateInfoField('caseTypeIds', $event)"
               />
               <ams-field
                 label="أفراد الأسرة"
@@ -83,97 +118,13 @@
         </div>
       }
 
-      @case ('needs') {
-        <div class="tab-needs">
-          @if (permissions.has(BeneficiariesPermissions.Needs.Create)) {
-            @if (!showNeedForm()) {
-              <ams-button variant="secondary" size="sm" (click)="openNeedForm()">احتياج جديد</ams-button>
-            } @else {
-              <div class="inline-form">
-                <div class="formgrid">
-                  <ams-field
-                    label="الصنف"
-                    kind="select"
-                    [options]="productOptions()"
-                    [value]="needForm().productId"
-                    (valueChange)="updateNeedField('productId', $any($event) ?? '')"
-                  />
-                  <ams-field
-                    label="الكمية"
-                    kind="number"
-                    [value]="needForm().requiredQuantity"
-                    (valueChange)="updateNeedField('requiredQuantity', $any($event))"
-                  />
-                  <ams-field
-                    label="التكرار"
-                    kind="select"
-                    [options]="frequencyOptions"
-                    [value]="needForm().frequency"
-                    (valueChange)="updateNeedField('frequency', $any($event))"
-                  />
-                  <ams-field
-                    label="تاريخ البداية"
-                    kind="date"
-                    [value]="needForm().startDate"
-                    (valueChange)="updateNeedField('startDate', $any($event))"
-                  />
-                  <ams-field label="ملاحظات" [value]="needForm().notes" (valueChange)="updateNeedField('notes', $any($event))" />
-                </div>
-                @if (needError(); as msg) {
-                  <p class="inline-error">{{ msg }}</p>
-                }
-                <div class="form-actions">
-                  <ams-button variant="primary" size="sm" [disabled]="creatingNeed()" (click)="submitNeed()">حفظ</ams-button>
-                  <ams-button variant="ghost" size="sm" (click)="showNeedForm.set(false)">إلغاء</ams-button>
-                </div>
-              </div>
-            }
-          }
-
-          @if (needs.isLoading() && !needs.hasValue()) {
-            <div class="drawer-loading">جارٍ التحميل…</div>
-          } @else {
-            <div class="rows">
-              @for (n of needs.value() ?? []; track n.id) {
-                <div class="row">
-                  <div>
-                    <b>{{ productName(n.productId) }} · {{ n.requiredQuantity }}</b>
-                    <span class="meta">
-                      {{ frequencyLabel(n.frequency) }} · من {{ n.startDate }}{{ n.endDate ? ' إلى ' + n.endDate : '' }}
-                      {{ n.notes ? ' · ' + n.notes : '' }}
-                    </span>
-                  </div>
-                  <div class="end">
-                    @if (permissions.has(BeneficiariesPermissions.Needs.ChangeStatus)) {
-                      @if (n.status === 'Active') {
-                        <ams-button variant="ghost" size="sm" [disabled]="needActionId() === n.id" (click)="pauseNeed(n)">إيقاف مؤقت</ams-button>
-                        <ams-button variant="ghost" size="sm" [disabled]="needActionId() === n.id" (click)="completeNeed(n)">إكمال</ams-button>
-                      } @else if (n.status === 'Paused') {
-                        <ams-button variant="ghost" size="sm" [disabled]="needActionId() === n.id" (click)="resumeNeed(n)">استئناف</ams-button>
-                      }
-                    }
-                    @if (
-                      permissions.has(BeneficiariesPermissions.Needs.Cancel) &&
-                      (n.status === 'Active' || n.status === 'Paused')
-                    ) {
-                      <ams-button variant="ghost" size="sm" [disabled]="needActionId() === n.id" (click)="askCancelNeed(n)">إلغاء</ams-button>
-                    }
-                    <ams-pill [variant]="docStatusPill(n.status).variant">{{ docStatusPill(n.status).label }}</ams-pill>
-                  </div>
-                </div>
-              } @empty {
-                <p class="empty-note">لا احتياجات.</p>
-              }
-            </div>
-            @if (needActionError(); as msg) {
-              <p class="inline-error">{{ msg }}</p>
-            }
-          }
-        </div>
+      @case ('att') {
+        @if (canSeeAttachments() && beneficiaryId(); as id) {
+          <app-beneficiary-attachments [beneficiaryId]="id" />
+        }
       }
-
       @case ('dst') {
-        <div class="tab-needs">
+        <div class="tab-dst">
           @if (permissions.has(InventoryPermissions.Distributions.View)) {
             @if (loadingDistributions()) {
               <div class="drawer-loading">جارٍ التحميل…</div>
@@ -186,7 +137,7 @@
                     <div class="row">
                       <div>
                         <b>{{ dst.distributionNumber }}</b>
-                        <span class="meta">{{ dst.distributionDate }} · المصدر: {{ sourceOf(dst) }}</span>
+                        <span class="meta"><ams-date [value]="dst.distributionDate" /> · المصدر: {{ sourceOf(dst) }}</span>
                       </div>
                       <div class="end">
                         <ams-pill [variant]="docStatusPill(dst.status).variant">{{ docStatusPill(dst.status).label }}</ams-pill>
@@ -213,4 +164,9 @@
   }
 </ams-drawer>
 
-<ams-reason-dialog title="إلغاء احتياج" fieldLabel="سبب الإلغاء" confirmLabel="إلغاء الاحتياج" />
+<ams-confirm-dialog
+  title="حذف المستفيد"
+  [description]="'سيُحذف «' + (beneficiary()?.fullNameAr ?? '') + '» نهائيًا مع أنواع حالته ومرفقاته، ولا يمكن استرجاعه. يُحذف المستفيد غير النشط غير المرتبط بأي سجل فقط.'"
+  confirmLabel="حذف المستفيد"
+  [busy]="deleting()"
+/>

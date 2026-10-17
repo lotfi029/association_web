@@ -139,3 +139,18 @@ ams-card + ams-empty {
   padding: 0 var(--s3);
   font-weight: 600;
 }
+
+// BS-W5a: the sponsorship form's read-only «المدة» cell (no end-date field: open-ended).
+.spn-end {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  font-size: 13px;
+  color: var(--text-2);
+
+  &__label {
+    font-size: var(--fs-label);
+    font-weight: 600;
+    color: var(--text);
+  }
+}

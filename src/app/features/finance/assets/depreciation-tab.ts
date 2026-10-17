@@ -1,3 +1,4 @@
+import { monthNameAr } from '@core/date/date';
 import { HttpResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -13,8 +14,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { assetErrorMessage } from './asset-errors';
 
-const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-const monthName = (year: number, month: number) => `${MONTHS_AR[month - 1]} ${year}`;
+const monthName = (year: number, month: number) => `${monthNameAr(month)} ${year}`;
 
 interface MonthOption {
   readonly value: string;

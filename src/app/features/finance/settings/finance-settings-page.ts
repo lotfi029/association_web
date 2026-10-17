@@ -6,7 +6,6 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { SettingsPermissions } from '@core/permissions/permissions';
 import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
 import { FINANCE_SETTING_KEYS, FINANCE_SETTING_NO_DATE, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
-import { enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -14,7 +13,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 
-type EditorKind = 'bool' | 'number' | 'money' | 'date' | 'policy' | 'extensions' | 'text';
+type EditorKind = 'bool' | 'number' | 'money' | 'date' | 'extensions' | 'text';
 
 interface SettingText {
   readonly label: string;
@@ -40,16 +39,9 @@ const SETTING_TEXT: Record<string, SettingText> = {
   [FINANCE_SETTING_KEYS.SponsorshipGraceDays]: {
     label: 'مهلة التأخر (يوم)',
     group: 'الكفالات',
-    description: 'بعدها يُعد القسط غير المدفوع متأخرًا (من 0 إلى 365). يمكن تخصيصها لكل كفيل.',
+    description: 'أيام بعد بداية الشهر قبل أن يُعد غير المسدد متأخرًا (من 0 إلى 365؛ 0 = متأخر من أول يوم). يمكن تخصيصها لكل كفيل.',
     editor: 'number',
     order: 2,
-  },
-  [FINANCE_SETTING_KEYS.SponsorshipOverpaymentPolicy]: {
-    label: 'الدفع بأكثر من المتبقي',
-    group: 'الكفالات',
-    description: 'يُرفض، أو يُسجَّل رصيدًا دائنًا على الكفالة. يُطبَّق عند التسجيل وعند الاعتماد، ويمكن تخصيصه لكل كفيل.',
-    editor: 'policy',
-    order: 3,
   },
   [FINANCE_SETTING_KEYS.AttachmentMaxMb]: {
     label: 'الحد الأقصى لحجم المرفق (م.ب)',
@@ -133,7 +125,6 @@ export class FinanceSettingsPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
   protected readonly boolOptions = BOOL_OPTIONS;
-  protected readonly policyOptions: readonly FieldOption[] = enumOptions('overpaymentPolicy');
   protected readonly extensions = EXTENSIONS;
   protected readonly noDate = FINANCE_SETTING_NO_DATE;
 

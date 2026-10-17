@@ -181,7 +181,7 @@ try {
   await s.page.locator('#app-shell-kitchen-scope').selectOption('all');
 
   // 7. reactivating a kitchen with no season
-  const kitchen = (await api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ بلا موسم ${f.tag}`, nameEn: null, location: null })).id;
+  const kitchen = (await api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ بلا موسم ${f.tag}`, location: null })).id;
   await api('PUT', `/api/kitchens/${kitchen}/active`, admin, { isActive: false }, [204]);
   await visit(s.page, `/kitchen/kitchens?open=${kitchen}`);
   const activate = s.page.getByRole('button', { name: 'تفعيل', exact: true });

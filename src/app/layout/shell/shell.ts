@@ -92,7 +92,7 @@ export class Shell {
   protected readonly scope = computed<IaScope>(() => {
     const page = this.activePage();
     if (!page || page.tabs.length === 0) return null;
-    return resolveTab(page, this.urlParts().query.get(page.tabParam), this.has)?.scope ?? null;
+    return resolveTab(page, this.urlParts().query.get(page.tabParam), this.has, this.urlParts().query.has('open') || this.urlParts().query.has('new'))?.scope ?? null;
   });
 
   /** The badge counts of a page's visible tabs, one entry per badge key (a key shared by two tabs counts once). */

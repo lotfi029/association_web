@@ -21,14 +21,9 @@ export type WarehouseType = 'Main' | 'Branch' | 'ColdStorage' | 'Other';
 /** KS-A1 (S2): `GET /api/inventory/warehouses?kind=` — Main (the API's default) | Kitchen | All. */
 export type WarehouseKind = 'Main' | 'Kitchen' | 'All';
 
-/** `NeedPeriodAnchor` (`Inventory.Domain/Enums/NeedPeriodAnchor.cs`) — the `Inventory.NeedPeriodAnchor`
- * setting's enum value. */
-export type NeedPeriodAnchor = 'Calendar' | 'Rolling';
-
 export interface CreateProductCommand {
   readonly sku?: string | null;
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly categoryId: string;
   readonly unitOfMeasureId: string;
   readonly isBatchTracked: boolean;
@@ -40,7 +35,6 @@ export interface CreateProductCommand {
  * neither field is part of this request (unlike `CreateProductCommand`). */
 export interface UpdateProductRequest {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly categoryId: string;
   readonly unitOfMeasureId: string;
   readonly shelfLifeDays?: number | null;
@@ -56,26 +50,22 @@ export interface MinimumStockLevelItem {
 
 export interface CreateCategoryCommand {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly parentCategoryId?: string | null;
 }
 
 export interface UpdateCategoryRequest {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly parentCategoryId?: string | null;
 }
 
 export interface CreateUnitOfMeasureCommand {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly symbol?: string | null;
   readonly allowsFractions: boolean;
 }
 
 export interface UpdateUnitRequest {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly symbol?: string | null;
   readonly allowsFractions: boolean;
 }
@@ -83,7 +73,6 @@ export interface UpdateUnitRequest {
 export interface CreateWarehouseCommand {
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly warehouseType: WarehouseType;
   readonly address?: string | null;
   readonly notes?: string | null;
@@ -95,7 +84,6 @@ export interface CreateWarehouseCommand {
 export interface UpdateWarehouseRequest {
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly warehouseType: WarehouseType;
   readonly address?: string | null;
   readonly notes?: string | null;
@@ -116,13 +104,12 @@ export interface WarehouseKeeperItem {
 export interface ContributionKindSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly routesToInventory: boolean;
   readonly isActive: boolean;
 }
 
 /** M9 F5/R6 (B1.2-1): the role-safe `/api/inventory/lookups/contribution-kinds` echo carries no
- * `nameEn`/`routesToInventory` — `ContributionKindLookupItem` in `ContributionKindLookupContracts.cs`. */
+ * `routesToInventory` — `ContributionKindLookupItem` in `ContributionKindLookupContracts.cs`. */
 export interface ContributionKindLookupItem {
   readonly id: string;
   readonly nameAr: string;
@@ -131,7 +118,6 @@ export interface ContributionKindLookupItem {
 
 export interface CreateContributionKindCommand {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly routesToInventory: boolean;
 }
 
@@ -139,7 +125,6 @@ export interface CreateContributionKindCommand {
  * Contribution Kinds has no separate `/active` route; `isActive` travels directly on the update. */
 export interface UpdateContributionKindRequest {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly isActive: boolean;
 }
 
@@ -153,10 +138,9 @@ export interface InventorySettingItem {
   readonly description: string | null;
 }
 
-/** The 7 keys verbatim from `Inventory.Domain/SettingKeys.cs`. `DefaultWarehouseId`'s value is
+/** The keys verbatim from `Inventory.Domain/SettingKeys.cs` (BS-W1: `NeedPeriodAnchor` removed with BS-A1). `DefaultWarehouseId`'s value is
  * either a real warehouse id or the literal sentinel `"(none)"` for "no default". */
 export const INVENTORY_SETTING_KEYS = {
-  NeedPeriodAnchor: 'Inventory.NeedPeriodAnchor',
   ExpiryWarningDays: 'Inventory.ExpiryWarningDays',
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
   AdjustmentApprovalThreshold: 'Inventory.AdjustmentApprovalThreshold',

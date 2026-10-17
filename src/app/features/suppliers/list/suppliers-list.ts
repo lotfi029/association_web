@@ -159,7 +159,6 @@ export class SuppliersListPage {
     }
     const command: CreateSupplierCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: null,
       supplierType: f.supplierType,
       phone: f.phone.trim() || null,
       email: f.email.trim() || null,

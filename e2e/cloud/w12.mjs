@@ -14,7 +14,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // adjustments («KPROOF W2 association stock» — Arabic since W12; confirmed documents are not edited, BR-007).
 // D0: 'suite' — the API's KPROOF fixture writes the warehouse note «KPROOF suite» (stored data, not UI text).
 // KXW-5: the API's kx proof runs (FR-017, KXF-1…5) name their products «KPROOF-مكوّن زعفران KXF-a …» — stored data.
-const ALLOW = ['Bank', 'test', 'login', 'product', 'association', 'stock', 'suite', 'position', 'KXF-a', 'KXF-b', 'KXF-c', 'KXF-d', 'KXF-e', 'KXF-f', 'KXF-g'];
+// BS-W0: the API cloud seed's notes «CLOUD-0A test donor» / «CLOUD-0A test data» (stored data; a freshly seeded database).
+const ALLOW = ['Bank', 'test', 'login', 'product', 'donor', 'data', 'association', 'stock', 'suite', 'position', 'KXF-a', 'KXF-b', 'KXF-c', 'KXF-d', 'KXF-e', 'KXF-f', 'KXF-g'];
 // One URL per role that its permissions don't reach (the guard sends it to /not-authorized).
 // R2W9: a list per role — the original URL plus the rev. 2 pages the role may not open (loans, assets, payroll).
 // KXW-5: «المواد الإضافية» for every role without Kitchen.Extras.View (only Admin, KitchenManager, Cook, FinanceManager hold it).

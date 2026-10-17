@@ -48,7 +48,8 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/suppliers/list', to: '/suppliers' },
   { from: '/suppliers/catalogue', to: '/suppliers', query: { tab: 'catalogue' } },
   { from: '/beneficiaries/list', to: '/beneficiaries' },
-  { from: '/beneficiaries/needs', to: '/beneficiaries', query: { tab: 'needs' } },
+  // BS-W1: Needs are gone (API BS-A1); the old URL lands on the beneficiary list.
+  { from: '/beneficiaries/needs', to: '/beneficiaries', query: {} },
   { from: '/beneficiaries/lookups', to: '/settings', query: { s: 'ben-lookups' } },
 
   // Kitchen

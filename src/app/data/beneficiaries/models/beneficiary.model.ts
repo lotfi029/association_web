@@ -1,21 +1,23 @@
 /**
- * M2. Wire shapes for `/api/beneficiaries`, `/api/needs`, `/api/social-statuses` and
- * `/api/case-types`, read verbatim from `Beneficiaries.Contracts/{Beneficiaries/BeneficiaryContracts,
- * Beneficiaries/NeedContracts,Lookups/BeneficiaryLookupContracts}.cs` and
+ * M2. Wire shapes for `/api/beneficiaries`, `/api/social-statuses` and `/api/case-types`, read verbatim from
+ * `Beneficiaries.Contracts/{Beneficiaries/BeneficiaryContracts,Lookups/BeneficiaryLookupContracts}.cs` (BS-W1: Needs
+ * removed with the API's BS-A1) and
  * `Beneficiaries.Infrastructure/Endpoints/{BeneficiaryEndpoints,BeneficiaryLookupEndpoints}.cs`.
  * `BeneficiarySummary` is the same shape `data/reference`'s `MasterDataApiService` already reads —
  * reused from there, per the `data -> data/reference` boundary carve-out.
  */
-export type { BeneficiarySummary } from '@data/reference/models/master-data.model';
+export type { BeneficiarySummary, CaseTypeRef, PriorityRef } from '@data/reference/models/master-data.model';
 
 export interface CreateBeneficiaryCommand {
   readonly fullNameAr: string;
-  readonly fullNameEn?: string | null;
   readonly nationalId?: string | null;
   readonly dateOfBirth?: string | null;
   readonly phone?: string | null;
   readonly socialStatusId: string;
-  readonly caseTypeId: string;
+  /** BS-A2: 1..10 distinct case types; a new one must be active (409 `CaseType.Inactive`), one already held may stay. */
+  readonly caseTypeIds: readonly string[];
+  /** BS-A2: optional; same active rule (409 `Priority.Inactive`). */
+  readonly priorityId?: string | null;
   readonly householdSize?: number | null;
   readonly address?: string | null;
   readonly notes?: string | null;
@@ -25,80 +27,19 @@ export interface CreateBeneficiaryCommand {
  * `setActive`, never through this body. */
 export type UpdateBeneficiaryRequest = CreateBeneficiaryCommand;
 
-/**
- * `NeedSummary` — no entitlement/issued-so-far field exists here (confirmed against the real
- * contract): that data lives in a separate Inventory-module report
- * (`GET /api/inventory/reports/needs-fulfilment`, gated on `InventoryPermissions.Reports.View`, a
- * different permission than `Needs.View`) — out of scope for this screen; the prototype's own
- * "issued in period" meter is not rendered here as a result. `frequency`/`status` travel as plain
- * strings (enum `.ToString()` server-side).
- */
-export interface NeedSummary {
-  readonly id: string;
-  readonly beneficiaryId: string;
-  readonly productId: string;
-  readonly requiredQuantity: number;
-  readonly frequency: string;
-  readonly startDate: string;
-  readonly endDate: string | null;
-  readonly status: string;
-  readonly notes: string | null;
-}
-
-/** M9 F8/F22 (B1.2-4): `GET /api/needs` — a flat, paged, filterable list joined against
- * `Beneficiary` in-module, read verbatim from `NeedContracts.cs`'s `NeedListItem`/`NeedListPage`. */
-export interface NeedListItem {
-  readonly id: string;
-  readonly beneficiaryId: string;
-  readonly beneficiaryNumber: string;
-  readonly beneficiaryFullNameAr: string;
-  readonly productId: string;
-  readonly requiredQuantity: number;
-  readonly frequency: string;
-  readonly startDate: string;
-  readonly endDate: string | null;
-  readonly status: string;
-  readonly notes: string | null;
-}
-
-export interface NeedListPage {
-  readonly items: readonly NeedListItem[];
-  readonly totalCount: number;
-}
-
-export interface CreateNeedCommand {
-  readonly beneficiaryId: string;
-  readonly productId: string;
-  readonly requiredQuantity: number;
-  readonly frequency: string;
-  readonly startDate: string;
-  readonly endDate?: string | null;
-  readonly notes?: string | null;
-}
-
-/** PUT `/api/needs/{id}` — only quantity/end date/notes are updatable; `beneficiaryId`,
- * `productId`, `frequency` and `startDate` are not part of this body. */
-export interface UpdateNeedRequest {
-  readonly requiredQuantity: number;
-  readonly endDate?: string | null;
-  readonly notes?: string | null;
-}
-
 export interface SocialStatusSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly isActive: boolean;
 }
 
 export interface CaseTypeSummary {
   readonly id: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly isActive: boolean;
 }
 
-/** M9 F5/R7 (B1.2-2): the role-safe `/api/beneficiaries/lookups/*` echoes carry no `nameEn` —
+/** M9 F5/R7 (B1.2-2): the role-safe `/api/beneficiaries/lookups/*` echoes —
  * `SocialStatusLookupItem`/`CaseTypeLookupItem` in `BeneficiaryLookupContracts.cs`. */
 export interface SocialStatusLookupItem {
   readonly id: string;
@@ -114,13 +55,74 @@ export interface CaseTypeLookupItem {
 
 export interface CreateBeneficiaryLookupCommand {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
 }
 
 /** Shared by both `/api/social-statuses/{id}` and `/api/case-types/{id}` — `isActive` travels on
  * the same update body, no separate activate/deactivate route (unlike Suppliers/Beneficiaries). */
 export interface UpdateBeneficiaryLookupRequest {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly isActive: boolean;
+}
+
+/** BS-A2: `GET /api/beneficiary-priorities` (`Settings.View`) — `PrioritySummary`. */
+export interface PrioritySummary {
+  readonly id: string;
+  readonly nameAr: string;
+  /** 1..1000, unique (409 `Priority.RankTaken`); lower ranks first in `sort=priorityRank`. */
+  readonly rank: number;
+  readonly colorToken: string;
+  readonly isActive: boolean;
+}
+
+/** BS-A2: the role-safe picker echo (`/api/beneficiaries/lookups/priorities`, `Inventory.Beneficiaries.View`). */
+export type PriorityLookupItem = PrioritySummary;
+
+/** `POST /api/beneficiary-priorities` (`Settings.Update`). */
+export interface CreatePriorityCommand {
+  readonly nameAr: string;
+  readonly rank: number;
+  readonly colorToken: string;
+}
+
+/** `PUT /api/beneficiary-priorities/{id}` — deactivating is `isActive: false`; there is no delete (BR-007). */
+export interface UpdatePriorityRequest extends CreatePriorityCommand {
+  readonly isActive: boolean;
+}
+
+/** BS-A2: the list's query (`GET /api/beneficiaries`): `caseTypeId` matches any of a beneficiary's case types. */
+export interface BeneficiaryListQuery {
+  readonly includeInactive?: boolean;
+  readonly searchText?: string;
+  readonly caseTypeId?: string;
+  readonly priorityId?: string;
+  readonly sort?: 'priorityRank';
+}
+
+/** BS-A3: `GET /api/beneficiaries/{id}/attachments` (`Inventory.Beneficiaries.Attachments.View`), newest first, ≤ 50 —
+ * `BeneficiaryAttachmentItem`. `uploadedByNameAr` is null when the employee no longer resolves («—», never the id). */
+export interface BeneficiaryAttachmentItem {
+  readonly id: string;
+  readonly title: string;
+  readonly originalName: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly isImage: boolean;
+  readonly uploadedByEmployeeId: string;
+  readonly uploadedByNameAr: string | null;
+  readonly uploadedAtUtc: string;
+}
+
+/** BS-A3 limits, the API's own: 50 per beneficiary (409), 10 MB (413), these extensions (400), a title of 1..150. */
+export const ATTACHMENT_LIMIT = 50;
+export const ATTACHMENT_MAX_MB = 10;
+export const ATTACHMENT_TITLE_MAX = 150;
+export const ATTACHMENT_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx'] as const;
+
+/** BS-A4: one row of a 409 `Beneficiary.InUse`'s `usages` (a top-level ProblemDetails member): which module holds how many
+ * links of which kind, `cancelled` of them cancelled or rejected (they still block). */
+export interface BeneficiaryUsage {
+  readonly moduleAr: string;
+  readonly kindAr: string;
+  readonly count: number;
+  readonly cancelled: number;
 }

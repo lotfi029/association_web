@@ -48,7 +48,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   A role without a module's whole list (`Suppliers.View`, `Inventory.Products.View`, …) resolves through the
   lookups' `?ids=` (`resolveSuppliers` / `resolveProducts` / … — chunked ≤ 150: the API accepts 200, but 200 GUIDs pass Kestrel's 8 KB request line → 414); a page showing rows calls the
   matching `resolve*` for the ids it renders. Proofs fail on any visible GUID.
-- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**204** since FR-017 extras; 200 at Finance rev. 2); a new API
+- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**201** since BS — 204 at FR-017 extras, 200 at Finance rev. 2); a new API
   permission is added there before any screen gates on it, and every call is gated like its button (zero 403).
 - **R3 — Finance pickers and scope.** Employees for Finance come from `GET /api/finance/lookups/employees` (never
   `/api/employees`); fund-scoped lists pass the header fund (`data/reference/fund-scope.store.ts`), and a 404 on a
@@ -142,4 +142,72 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   list).
 - **The web PR stays a draft until API PR #28 merges**; then move `data/kitchen/kx-baseline.ts` to the merge commit and
   re-run the KXW-0 route proof (W12/K6).
+
+## BS (web) — beneficiary and sponsorship changes (`ben-sponsor-changes-web`, BS-W0 … BS-W6)
+
+The contract is API `ben-sponsor-changes` (PR #30) @ `7f2cadd`, recorded in `data/reference/bs-baseline.ts` (routes, the
+removed routes, catalog 201). Coupled release: this web merges and deploys **together with API PR #30**
+(`deploy/BS-RELEASE-CHECKLIST.md`).
+
+- **One date formatter, one date field.**
+  - **The formatter is `util/date.ts`:**
+    - `formatDateOnly` gives dd/mm/yyyy and `formatInstantCairo` dd/mm/yyyy HH:mm Cairo, both bidi-isolated;
+    - `formatMonth` gives «أكتوبر 2026», from the one `MONTHS_AR`;
+    - Latin digits only;
+    - `core/date/date.ts` re-exports it.
+  - **Templates** use `<ams-date [value] [time]>`.
+  - **A date or month input is `ams-field kind="date" | "month"`:** a masked `dir="ltr"` text field with a calendar
+    dialog, ISO in and out, bounded by `minDate` / `maxDate`. Never a native date input.
+  - **`scripts/date-gate.sh` (CI) fails on:** `| date`, a native date type, `toLocale*`, `Intl` outside `util/date`, a raw
+    `…Date / …On / …At…` interpolation or cell return, and an Arabic-Indic digit.
+- **No English names.** No `nameEn` / `fullNameEn` / `firstNameEn` / `lastNameEn` / `labelEn` in models, bodies or forms;
+  `scripts/nameen-gate.sh` (CI) fails on any.
+- **Needs are gone** (BS-A1). The `/beneficiaries/needs` redirect is kept, landing on the list. A distribution confirm
+  sends no body.
+- **Beneficiary case types and priority:**
+  - `caseTypes[]` (1..10, chosen with `ui/check-list`) and an optional `priority` (`priorityVariant(colorToken)` gives the
+    pill; an unknown token is neutral);
+  - an inactive case type or priority the beneficiary already holds stays selectable on edit; a new pick is active only;
+  - priorities are deactivated, never deleted.
+- **Attachments** (`features/beneficiaries/attachments`):
+  - thumbnails are authenticated blobs, fetched only on screen (`appInView`) and at most 4 in flight (`FetchQueue`);
+  - `BlobUrlCache` revokes every object URL on eviction, on a reload that dropped the row, and on destroy;
+  - **BS-W7 (C-1):** the cache is sized `ATTACHMENT_LIMIT` (one beneficiary never evicts its own thumbnails), and an
+    eviction only drops the URL — it never re-requests; a thumbnail back on screen is asked for by `onInView`;
+  - **BS-W7 (C-2):** a failed thumbnail is a «تعذّر التحميل» tile, still clickable, never retried from the queue; the
+    lightbox retries and shows the API's text (`core/http/blob-error.ts` `withParsedBlobError`: a `blob` request's
+    ProblemDetails arrives as a Blob); a list reload clears the failures, one fresh try per reload (N2);
+  - one upload at a time, checked client-side (9 extensions, 10 MB) before any request;
+  - every refusal shows the server's Arabic `detail`.
+- **The two BR-007 exceptions, and only these:**
+  - removing a beneficiary attachment;
+  - deleting an INACTIVE, unlinked beneficiary (`Inventory.Beneficiaries.Delete`, Admin).
+
+  Both go through `ui/confirm-dialog` (`ams-confirm-dialog`). A refused delete shows the server's sentence and its
+  `usages` («كفالات: 2 (منها 1 ملغاة)»).
+- **Sponsorships:**
+  - a new sponsorship has no end date (open-ended); Amend can make one open-ended, never the reverse;
+  - a payment has no ceiling — the API allocates it FIFO and then ahead;
+  - a coming month paid in part is «مدفوع جزئيًا مقدمًا» (`partAdvance`, accent; BS-W7 C-3) — web-only, the API has no
+    month-status label;
+  - **month statuses come from the API's own fields only** (`sponsorship-view.ts` `monthStatus`: `state`, the amounts,
+    `isOverdue`, `periodStart` vs today) — lateness is never computed in the web;
+  - sponsor settings are the grace only;
+  - **the two «مدفوع مقدمًا» figures are different** (N2): the detail's `totals.advance` covers one sponsorship, whatever
+    its status; the dashboard / R-S2 sponsor row's `advance` covers Active sponsorships only. Never sum one into the
+    other.
+- **«لوحة الكفالات»** is the first tab of «الكفالات». A link that opens a sponsorship by `?open=` names
+  `tab=sponsorships`. A tab-less `?open=` / `?new=` (an older link) still lands there through the page's `drawerTab`
+  (`ia.ts`, read by `resolveTab`). Every figure is the API's. The dashboard's fund filter follows the header fund until
+  the user picks a fund in the filter (BS-W7 C-4, `pickFund`, the select's own `valueChange` only). The table lists the first 20 owing sponsors with no footer; «عرض الكل»
+  opens R-S2.
+- **The reports hub:**
+  - a paged report declares `pageParam`: `DEFAULT_PAGING` `{1, 'size'}`, or `SPONSOR_REPORT_PAGING` `{0, 'pageSize'}`
+    for R-S2 / R-S3 / R-S4, whose total is read from `X-Total-Count`;
+  - every filter is read from, and written to, the query string, so a link can open a report pre-filled.
+- **Phone links:** `util/phone.ts` `telHref` / `waHref` normalise strictly (Egyptian mobiles for WhatsApp) or return null,
+  and the screen then shows «—».
+- **Proofs:** `e2e/cloud/bsw0.mjs` … `bsw5b.mjs`. The sweep helpers skip a text node that contains `KPROOF` (named
+  stored data). `e2e/cloud/login.mjs` `launch()` sets a UTF-8 locale, without which Chromium saves an Arabic download
+  name as «download».
 

@@ -160,7 +160,7 @@ try {
   // ─── 3d. kitchen request → issue ─────────────────────────────────────────────────────────────────────────────────
   // a kitchen WITHOUT its own store (a kitchen with one must be issued from it — KitchenIssue.WarehouseNotKitchenStore —
   // and the inventory issue form offers main warehouses only): KPROOF kitchen, the KitchenManager on staff, a season
-  const k2 = (await lib.api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ بلا مخزن ${f.tag}`, nameEn: null, location: null })).id;
+  const k2 = (await lib.api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ بلا مخزن ${f.tag}`, location: null })).id;
   await lib.api('POST', `/api/kitchens/${k2}/staff`, admin, { employeeId: f.users.km.id });
   const s2 = (await lib.api('POST', '/api/kitchen/seasons', f.tokens.km, { kitchenId: k2, nameAr: `KPROOF-موسم D4 ${f.tag}`, startDate: lib.today(), endDate: lib.dayOffset(60) })).id;
   await lib.api('POST', `/api/kitchen/seasons/${s2}/activate`, f.tokens.km, undefined, [204]);

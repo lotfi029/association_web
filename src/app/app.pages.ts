@@ -56,7 +56,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Beneficiaries & suppliers
   bens: {
     list: () => import('@features/beneficiaries/list/beneficiaries-list').then((m) => m.BeneficiariesListPage),
-    needs: () => import('@features/beneficiaries/needs/needs-page').then((m) => m.NeedsPage),
   },
   sups: {
     list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),
@@ -122,7 +121,10 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     depreciation: () => import('@features/finance/assets/depreciation-tab').then((m) => m.DepreciationTab),
   },
   fpay: { months: () => import('@features/finance/payroll/payroll-months').then((m) => m.PayrollMonthsPage) },
-  fspn: { sponsorships: () => import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage) },
+  fspn: {
+    dashboard: () => import('@features/finance/sponsorships/dashboard/sponsorship-dashboard').then((m) => m.SponsorshipDashboardPage),
+    sponsorships: () => import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage),
+  },
   facc: {
     accounts: () => import('@features/finance/accounts/accounts-list').then((m) => m.AccountsListPage),
     reconciliations: () => import('@features/finance/reconciliations/reconciliations-page').then((m) => m.ReconciliationsPage),

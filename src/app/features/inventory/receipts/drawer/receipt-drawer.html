@@ -13,7 +13,7 @@
         <dt>نوع المساهمة</dt>
         <dd>{{ contributionKindName(d.contributionKindId) }}</dd>
         <dt>تاريخ الاستلام</dt>
-        <dd>{{ d.receiptDate }}</dd>
+        <dd><ams-date [value]="d.receiptDate" /></dd>
         <dt>رقم مرجعي</dt>
         <dd>{{ d.referenceNumber || '—' }}</dd>
         <dt>استلمه</dt>
@@ -102,7 +102,7 @@
             <td>{{ productName(item.productId) }}</td>
             <td class="num">{{ item.quantity }}</td>
             <td>{{ item.batchNumber || '—' }}</td>
-            <td>{{ item.expiryDate || '—' }}</td>
+            <td><ams-date [value]="item.expiryDate" /></td>
             <td class="num">{{ item.unitValue ?? '—' }}</td>
             @if (d.status === 'Draft') {
               <td>

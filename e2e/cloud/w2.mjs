@@ -36,7 +36,7 @@ try {
   await lib.api('POST', `/api/inventory/adjustments/${adj}/items`, admin, { productId: Q, batchId: null, countedQuantity: 4 });
   await lib.api('PUT', `/api/inventory/adjustments/${adj}/confirm`, admin, undefined, [204]);
   // W2: VEN-B stock only (no association stock), kept by the Storekeeper
-  const W2 = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W2-${f.tag}`, nameAr: `KPROOF-مخزن مصدر ${f.tag}`, nameEn: null, warehouseType: 'Main', address: null, notes: 'KPROOF W2' })).id;
+  const W2 = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W2-${f.tag}`, nameAr: `KPROOF-مخزن مصدر ${f.tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF W2' })).id;
   await lib.api('POST', `/api/inventory/warehouses/${W2}/keepers`, admin, { employeeId: f.users.sk.id });
   await f.receipt(W2, [[P, 2, 11, `KPROOF-B2-${f.tag}`, lib.dayOffset(60)]], { supplierId: venB });
   const benName = (await lib.api('GET', '/api/beneficiaries?includeInactive=true', admin)).find((b) => b.id === f.ids.beneficiary)?.fullNameAr
@@ -175,7 +175,7 @@ try {
   // ─── a mismatched override: the Arabic 409 (API — the UI only offers the source's own batches) ────
   const dst3 = (await lib.api('POST', '/api/inventory/distributions', sk, { beneficiaryId: f.ids.beneficiary, warehouseId: W, distributionDate: lib.today(), notes: 'KPROOF W2', source: 'Supplier', supplierId: venB })).id;
   const batchA = batches.items.find((b) => b.batchNumber === `KPROOF-A-${f.tag}`).batchId;
-  const ov = await lib.request('POST', `/api/inventory/distributions/${dst3}/items`, { token: admin, body: { productId: P, quantity: 1, needId: null, overrideBatchId: batchA } });
+  const ov = await lib.request('POST', `/api/inventory/distributions/${dst3}/items`, { token: admin, body: { productId: P, quantity: 1, overrideBatchId: batchA } });
   proof.check('W2 an override batch from A under source B → 409 Distribution.OverrideBatchNotFromSource (Arabic detail)', ov.status === 409 && ov.data?.title === 'Distribution.OverrideBatchNotFromSource',
     `${ov.status} ${ov.data?.title} «${ov.data?.detail}»`);
   await s.context.close();

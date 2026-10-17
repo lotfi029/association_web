@@ -1,9 +1,8 @@
 // D5 live proof (design v2: Beneficiaries + Suppliers — docs/DESIGN-V2-PLAN.md §2 D5), through the real /login; KPROOF data
 // through the UI (UTF-8) or the API (Node fetch, UTF-8).
 //   1. Beneficiaries — a row opens «ملف المستفيد» /beneficiaries/:id (header + every drawer tab inline); `?open=` keeps
-//      the drawer; an old `/beneficiaries/needs` URL still reaches its tab (not the profile).
-//   2. InventoryManager: a need's lifecycle on the profile — created, paused, resumed, completed; a second one cancelled
-//      with a reason — each = the API.
+//      the drawer; an old `/beneficiaries/needs` URL lands on the list (BS-W1: Needs removed with the API's BS-A1).
+//   2. (BS-W1: the need lifecycle proof is gone with Needs.)
 //   3. The sponsorship card («الكفالات», Finance, gated): a role holding Finance.Sponsorships.View + the beneficiaries
 //      list sees the fixture's sponsorship; a role without the Finance permission has no such tab.
 //   4. Suppliers — the side panel: «الاستلامات» lists the vendor's receipts (each opens its InvDoc page); «إذن استلام
@@ -68,41 +67,10 @@ try {
   const headText = (await head.innerText()).replace(/\s+/g, ' ');
   proof.check('InventoryManager: a row opens «ملف المستفيد» with name, status, number', headText.includes(benName) && headText.includes('نشط') && /BEN_/.test(headText), headText);
   const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
-  proof.check('Profile: the drawer tabs inline', tabs.slice(0, 3).join('|') === 'البيانات|الاحتياجات|ما صُرف له', tabs.join(' | '));
+  proof.check('Profile: the drawer tabs inline', tabs.slice(0, 3).join('|') === 'البيانات|المرفقات|ما صُرف له', tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');
   await latin(im, 'the beneficiary profile');
 
-  await tab(im.page, 'الاحتياجات').click();
-  const page = im.page.locator('.ams-drawer--page');
-  const addNeed = async (note) => {
-    await page.getByRole('button', { name: 'احتياج جديد' }).click();
-    await page.getByLabel('الصنف').selectOption({ label: pName });
-    await page.getByLabel('الكمية').fill('2');
-    await page.getByLabel('ملاحظات').fill(note);
-    const [r] = await Promise.all([resp(im.page, 'POST', '/api/needs'), page.getByRole('button', { name: 'حفظ', exact: true }).click()]);
-    return (await r.json()).id;
-  };
-  const needRow = (note) => page.locator('.row', { hasText: note });
-  const needStatus = async (id) => (await lib.api('GET', `/api/needs/${id}`, f.tokens.im)).status;
-  const note1 = `KPROOF-D5 احتياج ${f.tag}`;
-  const need1 = await addNeed(note1);
-  const trail = [await needStatus(need1)];
-  for (const [label, verb] of [['إيقاف مؤقت', 'pause'], ['استئناف', 'resume'], ['إكمال', 'complete']]) {
-    await needRow(note1).getByRole('button', { name: label, exact: true }).waitFor({ timeout: 10000 });
-    const [r] = await Promise.all([resp(im.page, 'PUT', `/api/needs/${need1}/${verb}`), needRow(note1).getByRole('button', { name: label, exact: true }).click()]);
-    await im.page.waitForTimeout(300);
-    trail.push(`${r.status()}→${await needStatus(need1)}`);
-  }
-  proof.check('InventoryManager: a need created → paused → resumed → completed on the profile (= the API)', trail.join(' ') === 'Active 204→Paused 204→Active 204→Completed', trail.join(' '));
-  const note2 = `KPROOF-D5 احتياج للإلغاء ${f.tag}`;
-  const need2 = await addNeed(note2);
-  await needRow(note2).getByRole('button', { name: 'إلغاء', exact: true }).click();
-  const dialog = im.page.getByRole('dialog');
-  await dialog.locator('textarea').fill(`KPROOF-D5 سبب الإلغاء ${f.tag}`);
-  const [cx] = await Promise.all([resp(im.page, 'PUT', `/api/needs/${need2}/cancel`), dialog.getByRole('button').filter({ hasText: /إلغاء الاحتياج|تأكيد|إلغاء/ }).last().click()]);
-  proof.check('InventoryManager: a second need cancelled with a reason (= the API)', cx.status() === 204 && (await needStatus(need2)) === 'Cancelled', `${cx.status()}`);
-  numbers.needs = `${trail.join(' ')}; cancel ${cx.status()}`;
-  await proof.step(im, 'need lifecycle');
   await shoot(im, 'd5-beneficiary-profile');
 
   // old deep links
@@ -110,7 +78,7 @@ try {
   proof.check('`/beneficiaries/list?open=` still opens the drawer', await im.page.locator('.ams-scrim .ams-drawer').waitFor({ timeout: 10000 }).then(() => true, () => false));
   await im.page.keyboard.press('Escape');
   await visit(im.page, '/beneficiaries/needs');
-  proof.check('`/beneficiaries/needs` still lands on the needs tab (not a profile)', (await im.page.locator('.hub').getAttribute('data-tab-id')) === 'needs');
+  proof.check('`/beneficiaries/needs` lands on the beneficiary list (BS-W1)', new URL(im.page.url()).pathname === '/beneficiaries' && (await im.page.locator('.hub').getAttribute('data-tab-id')) === 'list');
   await proof.step(im, 'old beneficiary URLs');
   await visit(im.page, '/beneficiaries');
   await shoot(im, 'd5-beneficiaries', { table: true });

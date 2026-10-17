@@ -35,8 +35,7 @@
     }
     <app-account-picker label="الحساب" [fundId]="fundId()" [value]="accountId() || null" (valueChange)="setFilter(accountId, $event)" />
     <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="setFilter(categoryId, $any($event))" />
-    <ams-field label="من تاريخ" kind="date" [value]="from()" (valueChange)="setFilter(from, $any($event))" />
-    <ams-field label="إلى تاريخ" kind="date" [value]="to()" (valueChange)="setFilter(to, $any($event))" />
+    <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFilter(from, $event)" (toChange)="setFilter(to, $event)" />
     <ams-field label="بحث" placeholder="رقم المستند أو مرجع أو ملاحظة" [value]="searchText()" (valueChange)="onSearch($any($event))" />
   </div>
   <div class="filters-foot">

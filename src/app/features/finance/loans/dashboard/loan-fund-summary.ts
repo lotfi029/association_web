@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, input, signal } from '@angular/core';
 import { money } from '@core/format/format';
 import type { LoanFundSummary } from '@data/finance/models/loan.model';
-import { AmsField } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { safeValue } from '../../shared/finance-errors';
 
 /**
@@ -13,12 +13,11 @@ import { safeValue } from '../../shared/finance-errors';
  */
 @Component({
   selector: 'app-loan-fund-summary',
-  imports: [AmsField],
+  imports: [AmsDateRange],
   template: `
     @if (withDates()) {
       <div class="filters">
-        <ams-field label="من تاريخ" kind="date" [(value)]="from" />
-        <ams-field label="إلى تاريخ" kind="date" [(value)]="to" />
+        <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
       </div>
     }
     @if (summary(); as s) {

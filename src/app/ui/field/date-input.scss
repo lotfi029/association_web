@@ -1,17 +1,18 @@
-// BS-W0 date field: the text input keeps the v2 field look; the calendar button sits inside its inline end.
+// BS-W0 date field (design أ): the box is the global .ams-field; the calendar button sits at the inline start (right),
+// inside the box. The grid itself is ams-calendar's (calendar.scss).
 .ams-date {
   position: relative;
   display: flex;
   align-items: center;
 
+  // The input is dir="ltr": its inline end is the right edge, where the button sits in this RTL layout.
   &__text {
     padding-inline-start: var(--s3);
     padding-inline-end: 40px;
-    text-align: end;
+    text-align: right;
     font-variant-numeric: tabular-nums;
   }
 
-  // dir="ltr" on the input: its "end" is the right; the button sits at the right edge of the box either way.
   &__btn {
     position: absolute;
     inset-inline-start: 4px;
@@ -20,15 +21,14 @@
     border: 0;
     border-radius: var(--r-input);
     background: transparent;
-    color: var(--text-2);
+    color: var(--accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
 
     &:hover:not(:disabled) {
-      background: var(--hover);
-      color: var(--accent);
+      background: var(--accent-bg);
     }
 
     &:focus-visible {
@@ -44,45 +44,41 @@
 
   &__pop {
     position: absolute;
-    top: calc(100% + 4px);
+    top: calc(100% + 6px);
     inset-inline-start: 0;
     z-index: 60;
-    width: 296px;
+    width: 320px;
+    max-width: calc(100vw - 32px);
     padding: var(--s3);
     background: var(--surface);
     border: 1px solid var(--border-card);
     border-radius: var(--r-card);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-pop);
     display: flex;
     flex-direction: column;
     gap: var(--s2);
   }
 
-  &__head {
+  &__foot {
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: var(--s2);
+    border-top: 1px solid var(--border);
+    padding-top: var(--s2);
   }
 
-  &__title {
-    font-weight: 600;
-    color: var(--heading);
-    font-variant-numeric: tabular-nums;
-  }
-
-  &__nav,
   &__link {
     border: 0;
     background: transparent;
-    color: var(--text-2);
     border-radius: var(--r-input);
     cursor: pointer;
     font: inherit;
+    padding: 4px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
 
     &:hover:not(:disabled) {
-      background: var(--hover);
-      color: var(--accent);
+      background: var(--accent-bg);
     }
 
     &:focus-visible {
@@ -94,99 +90,6 @@
       opacity: 0.5;
       cursor: not-allowed;
     }
-  }
-
-  &__nav {
-    width: 32px;
-    height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  &__link {
-    padding: 4px 8px;
-    font-size: 13px;
-    color: var(--accent);
-  }
-
-  &__grid {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  &__row {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 2px;
-  }
-
-  &__wd {
-    text-align: center;
-    font-size: 11px;
-    color: var(--text-3);
-    padding-block: 4px;
-  }
-
-  &__day,
-  &__month {
-    height: 34px;
-    border: 1px solid transparent;
-    border-radius: var(--r-input);
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-      background: var(--row-hover);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
-
-    &:disabled {
-      color: var(--text-4);
-      cursor: not-allowed;
-    }
-  }
-
-  &__day--out {
-    color: var(--text-3);
-  }
-
-  &__day--today {
-    border-color: var(--accent-bd);
-    color: var(--accent-fg);
-    font-weight: 600;
-  }
-
-  &__day--sel {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
-
-    &:hover:not(:disabled) {
-      background: var(--accent-h);
-    }
-  }
-
-  &__months {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-  }
-
-  &__foot {
-    display: flex;
-    justify-content: space-between;
-    border-top: 1px solid var(--border);
-    padding-top: var(--s2);
   }
 }
 

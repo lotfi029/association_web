@@ -158,6 +158,14 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
   - **Templates** use `<ams-date [value] [time]>`.
   - **A date or month input is `ams-field kind="date" | "month"`:** a masked `dir="ltr"` text field with a calendar
     dialog, ISO in and out, bounded by `minDate` / `maxDate`. Never a native date input.
+    - **The box is the global `.ams-field`** (`src/styles/_field.scss`), never a component-scoped rule:
+      `ams-date-input` renders its own `<input class="ams-field">`, which a rule in `field.scss` can't reach (DF-W1).
+    - **One calendar grid, `ui/field/calendar.ts` (`ams-calendar`):** Saturday first; the title climbs day → month →
+      year; `startView="year"` opens an empty birth date on the years.
+    - **A من/إلى filter pair is ONE `ams-date-range`** (`[(from)]`, `[(to)]`): two date boxes, one range calendar with
+      the shortcuts (`util/date` `datePresetRange`). Report registries keep two date filters; `util/date-filters`
+      `dateRangeRoles` pairs adjacent `from`/`to` or `fromDate`/`toDate` at render time. A start/end pair with its own
+      rules (a season, a leave, a loan) stays two `ams-field`s.
   - **`scripts/date-gate.sh` (CI) fails on:** `| date`, a native date type, `toLocale*`, `Intl` outside `util/date`, a raw
     `…Date / …On / …At…` interpolation or cell return, and an Arabic-Indic digit.
 - **No English names.** No `nameEn` / `fullNameEn` / `firstNameEn` / `lastNameEn` / `labelEn` in models, bodies or forms;

@@ -3,6 +3,7 @@ import {
   addDays,
   addMonths,
   dateInputText,
+  datePresetRange,
   formatDateOnly,
   formatDateRange,
   formatInstantCairo,
@@ -72,5 +73,24 @@ describe('core/date (BS-W0)', () => {
     expect(addMonths('2026-12-15', 1)).toBe('2027-01-15');
     expect(addMonths('2026-01-15', -1)).toBe('2025-12-15');
     expect(weekdayOf('2026-10-17')).toBe(6); // a Saturday
+  });
+});
+
+describe('datePresetRange (date-range shortcuts)', () => {
+  it('computes each shortcut from the Cairo today, inclusive', () => {
+    const today = '2026-10-18';
+    expect(datePresetRange('today', today)).toEqual({ from: '2026-10-18', to: '2026-10-18' });
+    expect(datePresetRange('yesterday', today)).toEqual({ from: '2026-10-17', to: '2026-10-17' });
+    expect(datePresetRange('last7', today)).toEqual({ from: '2026-10-12', to: '2026-10-18' });
+    expect(datePresetRange('thisMonth', today)).toEqual({ from: '2026-10-01', to: '2026-10-18' });
+    expect(datePresetRange('lastMonth', today)).toEqual({ from: '2026-09-01', to: '2026-09-30' });
+    expect(datePresetRange('yearStart', today)).toEqual({ from: '2026-01-01', to: '2026-10-18' });
+  });
+
+  it('crosses month and year edges', () => {
+    expect(datePresetRange('lastMonth', '2026-01-05')).toEqual({ from: '2025-12-01', to: '2025-12-31' });
+    expect(datePresetRange('lastMonth', '2026-03-31')).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+    expect(datePresetRange('last7', '2026-03-03')).toEqual({ from: '2026-02-25', to: '2026-03-03' });
+    expect(datePresetRange('yesterday', '2026-01-01')).toEqual({ from: '2025-12-31', to: '2025-12-31' });
   });
 });

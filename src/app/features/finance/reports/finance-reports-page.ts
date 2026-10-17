@@ -16,6 +16,8 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
+import { dateRangeRoles } from '@util/date-filters';
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
@@ -57,7 +59,7 @@ interface ReportRequest {
  */
 @Component({
   selector: 'app-finance-reports-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsEntityPicker, AmsField, AmsMetric, AmsSupplierLookupPicker],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsEntityPicker, AmsDateRange, AmsField, AmsMetric, AmsSupplierLookupPicker],
   templateUrl: './finance-reports-page.html',
   styleUrls: ['../shared/finance.scss', './finance-reports-page.scss'],
 })
@@ -73,6 +75,8 @@ export class FinanceReportsPage {
 
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   protected readonly report = computed(() => findFinanceReport(this.query().get('r')));
+  /** من/إلى pairs render as one `ams-date-range`; the params and query string stay two. */
+  protected readonly rangeRoles = computed(() => dateRangeRoles(this.report().filters));
   protected readonly page = computed(() => Math.max(1, Number.parseInt(this.query().get('page') ?? '1', 10) || 1));
   protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export) && !this.report().noCsv);
   /** R2W8: a report gated beyond Reports.View (the loan fund's Loans.View) is not run without it — never a 403. */

@@ -1,0 +1,45 @@
+// Design v2 field: 38px, --border-2, radius 10, 0 12px, 14px. Global, not in field.scss: the date field
+// (`ams-date-input`) renders its own <input class="ams-field">, and a component-scoped rule never reached it, so every
+// date box fell back to the browser's bare input (square, short, overlapping its neighbour).
+.ams-field {
+  height: 38px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-input);
+  background: var(--surface);
+  padding: 0 var(--s3);
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  width: 100%;
+  min-width: 0;
+
+  &::placeholder {
+    color: var(--text-3);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--text-4);
+  }
+
+  &:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-bg);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+textarea.ams-field {
+  height: auto;
+  min-height: 80px;
+  padding-block: var(--s2);
+  resize: vertical;
+}

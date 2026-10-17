@@ -110,10 +110,47 @@ describe('ams-field kind="date" (BS-W0)', () => {
     expect(el.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('kind="month" emits YYYY-MM', () => {
-    const { host, month, type } = setup();
+  it('kind="month" emits YYYY-MM; it shows mm/yyyy while edited and the Arabic month name otherwise', () => {
+    const { fixture, host, month, type } = setup();
+    month.dispatchEvent(new Event('focus'));
     type(month, '102026');
     expect(month.value).toBe('10/2026');
     expect(host.month()).toBe('2026-10');
+    month.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(month.value).toBe('أكتوبر 2026');
+    month.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+    expect(month.value).toBe('10/2026');
+  });
+
+  it('the box is the global .ams-field with the calendar button inside it', () => {
+    const { date } = setup();
+    expect(date.classList).toContain('ams-field');
+    expect(date.closest('.ams-date')?.querySelector('.ams-date__btn')).not.toBeNull();
+  });
+
+  it('the title climbs day → month → year; a year then a month lead back to its days', () => {
+    const { fixture, el, host } = setup();
+    host.value.set('2026-10-10');
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('.ams-date__btn')!.click();
+    fixture.detectChanges();
+    const title = () => el.querySelector<HTMLButtonElement>('.ams-date__title')!;
+    title().click();
+    fixture.detectChanges();
+    expect(title().textContent).toBe('2026');
+    expect(el.querySelector('[data-iso="2026-03"]')?.textContent?.trim()).toBe('مارس');
+    title().click();
+    fixture.detectChanges();
+    expect(title().disabled).toBe(true);
+    el.querySelector<HTMLButtonElement>('[data-iso="2019"]')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('[data-iso="2019-03"]')!.click();
+    fixture.detectChanges();
+    expect(title().textContent).toBe('مارس 2019');
+    el.querySelector<HTMLButtonElement>('[data-iso="2019-03-15"]')!.click();
+    fixture.detectChanges();
+    expect(host.value()).toBe('2019-03-15');
   });
 });

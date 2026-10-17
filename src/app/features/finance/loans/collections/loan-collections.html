@@ -7,18 +7,7 @@
 
 <ams-card [flush]="true">
   <div class="filters" data-testid="collections-filters">
-    <ams-field
-      label="من"
-      kind="date"
-      [value]="from() ?? ''"
-      (valueChange)="from.set($any($event) || null)"
-    />
-    <ams-field
-      label="إلى"
-      kind="date"
-      [value]="to() ?? ''"
-      (valueChange)="to.set($any($event) || null)"
-    />
+    <ams-date-range [from]="from() ?? ''" [to]="to() ?? ''" (fromChange)="from.set($event || null)" (toChange)="to.set($event || null)" />
     <ams-field
       label="الحالة"
       kind="select"

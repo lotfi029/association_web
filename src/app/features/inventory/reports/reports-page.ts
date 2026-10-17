@@ -14,6 +14,8 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
+import { dateRangeRoles } from '@util/date-filters';
 import { AmsTable, TableColumn } from '@ui/table/table';
 import { INVENTORY_REPORTS, ReportCtx, findInventoryReport } from './report-registry';
 
@@ -59,7 +61,7 @@ const TRANSFER_STATUS_OPTIONS: readonly FieldOption[] = [
  * CSV export (`Inventory.Reports.Export`), rather than 13 near-identical bespoke components. */
 @Component({
   selector: 'app-inventory-reports-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsTable],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsTable],
   templateUrl: './reports-page.html',
   styleUrl: './reports-page.scss',
 })
@@ -79,6 +81,8 @@ export class InventoryReportsPage {
    * hub without `r` opens the report the old nav item opened (current-stock). */
   protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'current-stock');
   protected readonly report = computed(() => findInventoryReport(this.reportKey()));
+  /** من/إلى pairs render as one `ams-date-range`; the params and query string stay two. */
+  protected readonly rangeRoles = computed(() => dateRangeRoles(this.report()?.filters ?? []));
 
   protected readonly ctx = computed<ReportCtx>(() => ({ referenceStore: this.referenceStore }));
 

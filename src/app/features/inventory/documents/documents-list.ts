@@ -7,6 +7,7 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
@@ -54,7 +55,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-inventory-documents-list',
-  imports: [AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsPagedTable, AmsPill],
+  imports: [AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsDateRange, AmsField, AmsPagedTable, AmsPill],
   templateUrl: './documents-list.html',
   styleUrl: './documents-list.scss',
 })

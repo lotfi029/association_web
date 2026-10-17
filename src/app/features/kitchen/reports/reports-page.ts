@@ -17,6 +17,8 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
+import { dateRangeRoles } from '@util/date-filters';
 import { AmsTable, TableColumn } from '@ui/table/table';
 import { KITCHEN_REPORTS, KitchenReportCtx, findKitchenReport } from './report-registry';
 
@@ -30,7 +32,7 @@ const MODE_OPTIONS: readonly FieldOption[] = [
  * from `report-registry.ts`'s own config, mirroring `InventoryReportsPage`'s own shape exactly. */
 @Component({
   selector: 'app-kitchen-reports-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsTable],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsTable],
   templateUrl: './reports-page.html',
   styleUrl: './reports-page.scss',
 })
@@ -52,6 +54,8 @@ export class KitchenReportsPage {
    * hub without `r` opens the report the old nav item opened (stock). */
   protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'stock');
   protected readonly report = computed(() => findKitchenReport(this.reportKey()));
+  /** من/إلى pairs render as one `ams-date-range`; the params and query string stay two. */
+  protected readonly rangeRoles = computed(() => dateRangeRoles(this.report()?.filters ?? []));
 
   protected readonly ctx = computed<KitchenReportCtx>(() => ({ referenceStore: this.referenceStore }));
 

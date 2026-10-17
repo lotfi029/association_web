@@ -45,7 +45,23 @@
                   {{ d.isActive ? 'إيقاف' : 'تفعيل' }}
                 </ams-button>
               }
+              @if (canDelete()) {
+                <ams-button variant="danger" size="sm" [disabled]="deleting()" (click)="deleteBeneficiary()" data-testid="ben-delete">حذف المستفيد</ams-button>
+              }
             </div>
+            @if (deleteError(); as msg) {
+              <div class="delete-refused" role="alert" data-testid="ben-delete-error">
+                <p>{{ msg }}</p>
+                @if (deleteUsages().length) {
+                  <ul>
+                    @for (u of deleteUsages(); track u.moduleAr + u.kindAr) {
+                      <li><b>{{ u.moduleAr }}</b> — {{ usageText(u) }}</li>
+                    }
+                  </ul>
+                  <p class="delete-refused__hint">المستفيد المرتبط بسجلات لا يُحذف؛ يبقى غير نشط.</p>
+                }
+              </div>
+            }
           } @else {
             <div class="formgrid">
               <ams-field label="الاسم بالعربية" [value]="infoForm().fullNameAr" (valueChange)="updateInfoField('fullNameAr', $any($event))" />
@@ -148,3 +164,9 @@
   }
 </ams-drawer>
 
+<ams-confirm-dialog
+  title="حذف المستفيد"
+  [description]="'سيُحذف «' + (beneficiary()?.fullNameAr ?? '') + '» نهائيًا مع أنواع حالته ومرفقاته، ولا يمكن استرجاعه. يُحذف المستفيد غير النشط غير المرتبط بأي سجل فقط.'"
+  confirmLabel="حذف المستفيد"
+  [busy]="deleting()"
+/>

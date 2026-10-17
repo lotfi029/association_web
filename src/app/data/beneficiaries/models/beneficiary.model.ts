@@ -117,3 +117,12 @@ export const ATTACHMENT_LIMIT = 50;
 export const ATTACHMENT_MAX_MB = 10;
 export const ATTACHMENT_TITLE_MAX = 150;
 export const ATTACHMENT_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf', '.doc', '.docx', '.xls', '.xlsx'] as const;
+
+/** BS-A4: one row of a 409 `Beneficiary.InUse`'s `usages` (a top-level ProblemDetails member): which module holds how many
+ * links of which kind, `cancelled` of them cancelled or rejected (they still block). */
+export interface BeneficiaryUsage {
+  readonly moduleAr: string;
+  readonly kindAr: string;
+  readonly count: number;
+  readonly cancelled: number;
+}

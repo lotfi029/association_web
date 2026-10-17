@@ -1,7 +1,8 @@
 import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -13,6 +14,7 @@ import type {
   CaseTypeLookupItem,
   PriorityLookupItem,
   SocialStatusLookupItem,
+  BeneficiaryUsage,
   UpdateBeneficiaryRequest,
 } from '@data/beneficiaries/models/beneficiary.model';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
@@ -20,6 +22,7 @@ import type { DistributionSummary } from '@data/inventory/models/distribution.mo
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
+import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -27,6 +30,7 @@ import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { CASE_TYPES_MAX, CASE_TYPES_MIN, caseTypeNames } from '../list/beneficiaries-list';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
+import { beneficiaryUsages, usageText } from '../beneficiary-errors';
 import { BeneficiarySponsorships } from './beneficiary-sponsorships';
 
 const TABS: readonly DrawerTab[] = [
@@ -56,7 +60,7 @@ interface InfoFormModel {
  * `Inventory.Beneficiaries.Attachments.View`. */
 @Component({
   selector: 'app-beneficiary-drawer',
-  imports: [AmsDate, AmsButton, BeneficiaryAttachments, AmsCheckList, AmsDrawer, AmsField, AmsPill, BeneficiarySponsorships],
+  imports: [AmsDate, AmsButton, AmsConfirmDialog, BeneficiaryAttachments, AmsCheckList, AmsDrawer, AmsField, AmsPill, BeneficiarySponsorships],
   templateUrl: './beneficiary-drawer.html',
   styleUrl: './beneficiary-drawer.scss',
 })
@@ -127,6 +131,8 @@ export class BeneficiaryDrawer {
     effect(() => {
       this.beneficiaryId();
       this.distributionsHistory.set(null);
+      this.deleteError.set(null);
+      this.deleteUsages.set([]);
     });
   }
 
@@ -232,6 +238,43 @@ export class BeneficiaryDrawer {
       this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
     } finally {
       this.togglingActive.set(false);
+    }
+  }
+
+  // ─── delete (BS-A4, BR-007 exception #1) ──────────────────────────────────────────────────
+  private readonly router = inject(Router);
+  private readonly deleteDialog = viewChild.required(AmsConfirmDialog);
+  protected readonly usageText = usageText;
+  /** «حذف المستفيد» exists only for an INACTIVE beneficiary and a holder of `Inventory.Beneficiaries.Delete` (Admin). */
+  protected readonly canDelete = computed(() => {
+    const d = this.beneficiary();
+    return !!d && !d.isActive && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Delete);
+  });
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
+  protected readonly deleteUsages = signal<readonly BeneficiaryUsage[]>([]);
+
+  protected async deleteBeneficiary(): Promise<void> {
+    const id = this.beneficiaryId();
+    if (!id || !this.canDelete()) return;
+    this.deleteError.set(null);
+    this.deleteUsages.set([]);
+    if (!(await this.deleteDialog().request())) return;
+    this.deleting.set(true);
+    try {
+      await firstValueFrom(this.api.delete(id));
+      this.deleteDialog().close();
+      this.toast.show('تم حذف المستفيد.', 'success');
+      this.referenceStore.invalidateAll();
+      this.saved.emit();
+      void this.router.navigate(['/beneficiaries']);
+    } catch (error: unknown) {
+      this.deleteDialog().close();
+      // 409 `Beneficiary.InUse`: the server's sentence plus its rows; 409 `Beneficiary.Active`: its own text.
+      this.deleteUsages.set(beneficiaryUsages(error));
+      this.deleteError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.deleting.set(false);
     }
   }
 

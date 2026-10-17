@@ -7606,3 +7606,80 @@ Storekeeper: landing /home, 22 pages, 13 drawers, 403 0, GUIDs 0, failures 0
 - `ng test`: 48 files, 352 tests;
 - `ng build --configuration production` exits 0;
 - hex 0, date 0, NameEn 0.
+
+## BS-W4 — delete a beneficiary (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.** BS-A4 added `DELETE /api/beneficiaries/{id}`
+(`Inventory.Beneficiaries.Delete`, Admin only). This is BR-007 exception #1: an inactive beneficiary that nothing links
+to is deleted with its case-type links and attachments → 204. Refusals:
+- 409 `Beneficiary.Active` («أوقف تفعيل المستفيد قبل حذفه.»);
+- 409 `Beneficiary.InUse`, whose `detail` is «لا يمكن حذف المستفيد لأنه مرتبط بسجلات أخرى ({0}).» with the BS-A8 M3
+  wording «كفالات: 2 (منها 1 ملغاة)», plus a top-level `usages` array `[{moduleAr, kindAr, count, cancelled}]`.
+
+**What changed.**
+- **`BeneficiariesApiService.delete(id)`;** the `BeneficiaryUsage` model.
+- **Beneficiary drawer** (so the profile page too):
+  - «حذف المستفيد» (danger) shows only when the beneficiary is inactive and the user holds
+    `Inventory.Beneficiaries.Delete`;
+  - it goes through `ams-confirm-dialog` (BS-W3): «سيُحذف «…» نهائيًا مع أنواع حالته ومرفقاته…»;
+  - **204** → toast, `referenceStore.invalidateAll()`, `saved`, and navigate to `/beneficiaries`;
+  - **a refusal** closes the dialog and shows a `role="alert"` panel: the server's sentence, one line per usage
+    «moduleAr — kindAr: count (منها N ملغاة)», and «المستفيد المرتبط بسجلات لا يُحذف؛ يبقى غير نشط.».
+- **`beneficiary-errors.ts`:** `beneficiaryUsages(error)` reads `usages` from a `Beneficiary.InUse` only, and
+  `usageText(u)` uses the API's own wording.
+- **Link codes (BS-A4/A8):**
+  - `financeErrorMessage` names `Finance.BeneficiaryNotFound` («المستفيد لم يعد موجودًا (ربما حُذف) — اختر مستفيدًا
+    آخر.») and `Finance.BeneficiaryInactive` before its 404 rule. A deleted payee, sponsored beneficiary or borrower no
+    longer reads «غير موجود أو خارج صناديقك». This one helper covers transactions, sponsorships and loans.
+  - `Return.BeneficiaryInactive` and `MealDistribution.BeneficiaryInactive` reach the user as the server's Arabic text
+    through `ErrorDisplayService`; there is no local map in those screens.
+- **Pickers on link paths:**
+  - offer active beneficiaries only — inventory distributions (list and drawer) and returns use
+    `referenceStore.activeBeneficiaries()`;
+  - kitchen meal lines, finance payees, sponsorships and borrowers use search-mode lookups, which the API limits to
+    active ones (B1).
+
+**Specs:**
+- `features/beneficiaries/beneficiary-errors.spec.ts`: 2 cases — the usages and their wording; nothing for another code, a
+  body-less error or a non-HTTP error;
+- `features/finance/shared/finance-errors.spec.ts`: 3 cases — the deleted / inactive beneficiary texts, and every other
+  404 still reads the fund-scope text.
+
+**Proof `e2e/cloud/bsw4.mjs` (API @ `7f2cadd`): 12 steps, 0 failures.**
+```
+ok   Admin, an ACTIVE beneficiary: no «حذف المستفيد» — buttons: تعديل إيقاف
+ok   Admin             active beneficiary → /beneficiaries/<id> {"200":47}
+ok   InventoryManager, an INACTIVE beneficiary: no «حذف المستفيد» (no Inventory.Beneficiaries.Delete) — تعديل تفعيل
+ok   InventoryManager  inactive, no delete permission → /beneficiaries/<id> {"200":21}
+ok   409 Beneficiary.InUse: the server sentence + «المالية — كفالات: 1 (منها 1 ملغاة)» = psql; the dialog closed, the row stays — 409 «لا يمكن حذف المستفيد لأنه مرتبط بسجلات أخرى (كفالات: 1 (منها 1 ملغاة)). المالية — كفالات: 1 (منها 1 ملغاة) المستفيد المرتبط بسجلات لا يُحذف؛ يبقى غير نشط.»; psql sponsorships 1, cancelled 1; usages [{"moduleAr":"المالية","kindAr":"كفالات","count":1,"cancelled":1}]
+ok   the refusal panel: Arabic only — none
+ok   Admin             delete refused (InUse) → /beneficiaries/<id> {"200":23,"409":1}
+ok   «رجوع» keeps the beneficiary: no DELETE, focus back on «حذف المستفيد» — «سيُحذف «KPROOF-مستفيد للحذف BS4TFV7» نهائيًا مع أنواع حالته ومرفقاته، ولا يمكن استرجاعه. يُحذف المستفيد غير النشط غير المرتبط بأي سجل فقط.»
+ok   «حذف المستفيد» → DELETE 204 → /beneficiaries; psql: beneficiary 0, case types 0, attachments 0; audit Delete row with deleteSnapshot — 204; psql 0|0|0; audit 3|KPROOF-مستفيد للحذف BS4TFV7|KPROOF-مرفق للحذف BS4TFV7|KPROOF-نوع BS0BYY01
+ok   Admin             beneficiary deleted → /beneficiaries {"200":23,"204":1}
+ok   the list no longer shows it — rows 0
+ok   a finance link to the deleted beneficiary → 404 Finance.BeneficiaryNotFound (the web names it, not «خارج صناديقك») — 404 Finance.BeneficiaryNotFound «المستفيد غير موجود.»
+tag BS4TFV7
+bsw4: 12 steps, 0 failures
+```
+- **Data, all KPROOF and created through the API:**
+  - an active beneficiary;
+  - an inactive one whose only link is a Donor-sponsored sponsorship that was cancelled (`Status` 5 in psql);
+  - an inactive, unlinked one with one attachment.
+- **The audit row** is `shared.audit_logs` `action = 3` (Delete) for the beneficiary. Its
+  `old_values.deleteSnapshot` carries the name, the attachment's title and the case type's name (R9).
+- **The finance link check:**
+  - the API returns 404 `Finance.BeneficiaryNotFound` for an expense whose payee is the deleted beneficiary;
+  - the web's text for that code is pinned by `finance-errors.spec.ts`;
+  - a UI pass is not possible: the pickers never offer a deleted beneficiary.
+
+**`w12.mjs Admin`: 230 steps, 0 failures.**
+```
+Admin: landing /home, 78 pages, 36 drawers, 403 0, GUIDs 0, failures 0
+```
+
+**Gates:**
+- `ng lint` passes;
+- `ng test`: 50 files, 357 tests;
+- `ng build --configuration production` exits 0;
+- hex 0, date 0, NameEn 0.

@@ -8,7 +8,7 @@
       <dt>المطبخ</dt>
       <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
       <dt>التاريخ</dt>
-      <dd>{{ d.date }}</dd>
+      <dd><ams-date [value]="d.date" /></dd>
       <dt>النوع</dt>
       <dd>{{ distributionModeLabel(d.mode) }}</dd>
       @if (d.mode === 'Bulk') {

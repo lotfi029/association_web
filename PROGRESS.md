@@ -7068,3 +7068,135 @@ ok   LoansOfficer      landing /home → /home {"200":3}
 LoansOfficer: landing /home, 5 pages, 0 drawers, 403 0, GUIDs 0, failures 0
 w12: 706 steps, 0 failures
 ```
+
+## BS-W0 — dates: one formatter, one date field, the date gate (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`** (PR #30, BS-A0…A9), recorded in `data/reference/bs-baseline.ts`. The
+web branch is `ben-sponsor-changes-web` from master `fe174c2`. Plan: STEP 0 (owner-approved) + `BS-WEB-PLAN-REVIEW.md`
+W-R1…W-R8.
+
+**Environment.**
+- The API checkout is `/home/user/association_api`.
+- `cloud-setup.sh` gave Postgres 16 on :5544 (the apt fallback: Docker Hub answered 429 for `postgres:17`).
+- The first run stopped at the migrations with «Run "dotnet tool restore"», because the API's root `dotnet-tools.json` makes
+  `dotnet ef` a local tool. A restore and a second run worked.
+- Then `cloud-seed-users.sh`, `cloud-kproof-data.sh` and `scope-kitchen-accountant.mjs` ran.
+- Node 24.22 is in `~/.node` (Angular CLI 22 refuses Node 22.22.0).
+- `scripts/cloud-setup-web.sh` now:
+  - takes `AMS_API_DIR`, defaulting to `../association_api` (it cloned `../accosiation_api`, a second, misspelt copy);
+  - requires `## BS-A7` / `## BS-A8/A9` in the API PROGRESS;
+  - restores the dotnet tools and re-runs the API setup once when the first run fails;
+  - names the work branch `ben-sponsor-changes-web`.
+
+**What changed.**
+- **One formatter, `util/date.ts`.** It moved from `core/date/date.ts`, which now re-exports it, so all 125 + 35 call
+  sites are unchanged. It moved because `ui` may import `util` but not `core` (eslint boundaries), and the date field is
+  `ui`.
+  - `formatDateOnly` gives `dd/mm/yyyy`; `formatInstantCairo` gives `dd/mm/yyyy HH:mm` (Cairo).
+  - Both return the text wrapped in U+2066/U+2069 (LTR isolate): a table cell, option label or toast can't carry
+    `dir="ltr"`.
+  - `plainText()` strips the marks (W-R7); it is also in `e2e/cloud/login.mjs`.
+  - New: `MONTHS_AR` / `monthNameAr` / `formatMonth` (the loan dashboard, depreciation and payroll copies are gone),
+    `formatDateRange`, the field's parse/mask helpers, and calendar arithmetic with no timezone.
+- **`<ams-date [value] [time]>`** (`ui/date/date.ts`): the template form, a `<span class="num" dir="ltr">`.
+- **One date field.** `ams-field kind="date"` (and new `kind="month"`) renders `ui/field/date-input.ts`, never a native
+  date input. That covers all 67 `kind="date"` uses in 41 files with no call-site change.
+  - The text input is `dir="ltr"`, Latin digits, with a `dd/mm/yyyy` mask.
+  - A whole value in one event (a paste, autofill, a programmatic ISO fill) is read as is; Arabic-Indic digits are read
+    as Latin.
+  - The calendar is a named `role="dialog" aria-modal` with `CdkTrapFocus`, `useOverlay` + `useFocusReturn`, and Escape
+    only when on top. Saturday is the first day. Arrows (RTL: ← is the next day), PageUp/PageDown, Home/End, Alt+↓ opens.
+  - The model is ISO, or `''` while incomplete or invalid.
+  - `minDate`/`maxDate` (ISO) disable days and refuse a typed value, with an Arabic message.
+  - No new dependency (no cdk/overlay, no Material).
+- **`kind="time"`** (2 uses) stays the native time input, now in `dir="ltr"`.
+- **The 32 raw ISO sites now go through the formatter:**
+  - 17 template sites (kitchen and inventory drawers, the beneficiary drawer, the supplier drawer) use `<ams-date>`;
+  - 8 list cells and 7 built labels use `formatDateOnly` / `formatDateRange`.
+- **`scripts/date-gate.sh`** (also in CI `release.yml`) fails on:
+  - `| date` / `DatePipe`;
+  - `type="date|datetime-local|month|week"`;
+  - `toLocale(Date|Time)?String(`;
+  - `Intl.DateTimeFormat` outside `util/date`;
+  - a template interpolating a `…Date` / `…On` / `…At` / `…AtUtc` field;
+  - an Arabic-Indic digit.
+
+  Specs and comments are skipped. Positive control: a `{{ x | date }}` file gives `date gate: 1`, and master's own tree
+  fails it (the 12 raw template sites and the Arabic-Indic labels).
+- **Arabic-Indic digits in labels, found by the new sweep** and changed to Latin:
+  - the finance overview «منذ ٣٠ يومًا» (×2);
+  - the aging buckets «٣١ / ٦٠ / ٦١ / ٩٠»;
+  - the attachment hint «١٠ ميجابايت».
+- **e2e:**
+  - `login.mjs` gains `FOREIGN_DATE` / `foreignDates(page)`: an ISO date or instant, `yyyy/mm/dd`, a two-digit year, an
+    unpadded day or month, Arabic-Indic digits. **`Proof.step` now fails on any of them**, like a GUID, so every proof is
+    a date proof.
+  - `fillDate(locator, iso)` is new.
+  - `w1`, `r2w8` and `r2wfu6` read `input[data-date]` instead of `input[type="date"]`.
+  - `w12`'s allow list gains the API cloud seed's stored notes «CLOUD-0A test donor» / «CLOUD-0A test data» (`donor`,
+    `data`), which show on a freshly seeded database.
+
+**Specs (new):** `util/date.spec.ts` (6) and `ui/field/date-input.spec.ts` (8). They cover formatting, isolates, Cairo
+time, parse (31/02, leap years, Arabic-Indic), the mask, the native-input absence, ISO out, a whole-ISO fill, `maxDate`,
+the calendar dialog (name, Saturday first, a pick, disabled days, Escape) and `kind="month"`.
+
+**Proof `e2e/cloud/bsw0.mjs` (Admin, API @ `7f2cadd`): 27 steps, 0 failures.**
+- The route proof checks each BS route answers. A missing route is a bare 404; an existing route returns 404 only with
+  its own ProblemDetails.
+- Every Needs route is a bare 404, and the catalog has 201 entries.
+- Five date filters, typed as dd/mm/yyyy, reach the API as ISO.
+- The calendar is a named modal; Escape closes it with focus returned, a click picks a day, Alt+↓ opens it, and ← moves
+  to the next day.
+- W-R7: the option label with isolates measures the same as without in Chromium. The screenshot `out/bsw0-option.png`
+  shows the two rows identical.
+```
+ok   route GET /api/beneficiaries/lookups/priorities — → 200
+ok   route GET /api/beneficiary-priorities — → 200
+ok   route GET /api/beneficiaries/{id}/attachments — → 404 Beneficiary.NotFound
+ok   route GET /api/finance/sponsorships/dashboard — → 200
+ok   route GET /api/finance/reports/sponsorships/monthly — → 200
+ok   route GET /api/finance/reports/sponsorships/sponsors-due — → 200
+ok   route GET /api/finance/reports/sponsorships/paid-out — → 200
+ok   route GET /api/finance/reports/overdue-aging — → 200
+ok   removed GET /api/needs — → 404 (bare)
+ok   removed GET /api/beneficiaries/{id}/needs — → 404 (bare)
+ok   removed GET /api/inventory/reports/needs-fulfilment — → 404 (bare)
+ok   catalog = 201 — 201 permissions
+ok   inventory documents: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/inventory/documents?page=1&size=50&warehouseId=01a14a85-2ffc-7a2b-8c92-020bc2a015fd&from=2026-09-01 
+ok   transactions: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/finance/transactions?from=2026-09-01&page=1&size=50 
+ok   entries: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/finance/entries?page=0&pageSize=50&from=2026-09-01 
+ok   report «الأرصدة»: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/finance/reports/balances?asOf=2026-09-01 
+ok   report «الإيرادات والمصروفات»: dd/mm/yyyy typed («01/09/2026») → ISO to the API — 1 ISO call(s), 0 dd/mm/yyyy; e.g. http://localhost:4200/api/finance/reports/income-expense?from=2026-09-01&to=2026-10-17 
+ok   calendar: a named modal dialog; Escape closes it and focus returns to its button — title «أكتوبر 2026», modal true, closed true, focus back true
+ok   calendar: a day click fills dd/mm/yyyy — 2026-10-06 → «06/10/2026»
+ok   calendar: Alt+↓ opens on the value, ← is the next day — 2026-10-06 → 2026-10-07
+ok   W-R7: an option label with isolates measures the same as without (Chromium; no boxes) — {"withIsolates":119.3,"plain":119.3}
+bsw0: 27 steps, 0 failures
+```
+The last run's «list date cell» check (vacuous on a freshly seeded database, no rows) was dropped rather than reported.
+
+**`w12.mjs Admin` (every step now fails on a foreign date format): 176 steps, 0 failures.**
+```
+Admin: landing /home, 78 pages, 9 drawers, 403 0, GUIDs 0, failures 0
+w12: 176 steps, 0 failures
+```
+The first run had 3 failures:
+- `/finance`: `٣٠`, the Arabic-Indic label, now fixed;
+- `donor` and `data`: the stored seed notes, now allowed.
+
+The full 10-role sweep runs at BS-W6.
+
+**Gates:**
+- `ng lint`: all files pass;
+- `ng test`: 44 files, 313 tests (299 + 14 new);
+- `ng build --configuration production`: exit 0 (the existing NG8113 warning on `AssetsCards` only);
+- `hex-gate` 0;
+- `date-gate` 0.
+
+**Deviations.**
+- **Firefox is not in the container** (`/opt/pw-browsers` has Chromium only, and the environment forbids
+  `playwright install`). W-R7's option check ran in Chromium; Firefox has rendered U+2066–U+2069 since version 57.
+- **`longDateCairo`** (the topbar and dashboard «الأربعاء، 30 سبتمبر») is kept as planned: it is an Arabic long date
+  with no numeric date format.
+- **The thin dev database:** `cloud-kproof-data.sh` seeds a small fixture, so list pages hold few rows. The date sweep
+  becomes denser once the later sessions' proofs create documents.

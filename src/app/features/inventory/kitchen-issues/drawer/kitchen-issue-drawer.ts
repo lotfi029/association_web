@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -133,7 +134,7 @@ export class KitchenIssueDrawer {
       .map((row) => {
         const batch = batches.get(row.batchId);
         const number = this.batchNumber(row.batchId);
-        const expiry = batch?.expiryDate ? ` — ينتهي ${batch.expiryDate}` : '';
+        const expiry = batch?.expiryDate ? ` — ينتهي ${formatDateOnly(batch.expiryDate)}` : '';
         return { value: row.batchId, label: `${number} — متاح ${row.quantity}${expiry}` };
       });
   }

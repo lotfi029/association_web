@@ -1,7 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { todayCairo } from '@core/date/date';
+import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
@@ -122,7 +122,7 @@ export class ReturnsListPage {
       case 'warehouse':
         return this.referenceStore.warehouses().get(row.warehouseId)?.nameAr ?? '—';
       case 'returnDate':
-        return row.returnDate;
+        return formatDateOnly(row.returnDate);
       case 'status':
         return docStatusPill(row.status).label;
       default:
@@ -144,7 +144,7 @@ export class ReturnsListPage {
   protected readonly sourceDistributionOptions = computed<readonly FieldOption[]>(() =>
     this.sourceDistributionsList()
       .filter((d) => d.status === 'Confirmed')
-      .map((d) => ({ value: d.id, label: `${d.distributionNumber} — ${d.distributionDate}` })),
+      .map((d) => ({ value: d.id, label: `${d.distributionNumber} — ${formatDateOnly(d.distributionDate)}` })),
   );
 
   protected async loadSourceDistributions(beneficiaryId: string): Promise<void> {

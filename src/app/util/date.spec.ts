@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addDays,
+  addMonths,
+  dateInputText,
+  formatDateOnly,
+  formatDateRange,
+  formatInstantCairo,
+  formatMonth,
+  maskDateDigits,
+  monthNameAr,
+  parseDateText,
+  parseMonthText,
+  plainText,
+  weekdayOf,
+} from './date';
+
+/** BS-W0: the one formatter (dd/mm/yyyy, dd/mm/yyyy HH:mm, Latin digits, bidi-isolated) and the date field's parser. */
+describe('core/date (BS-W0)', () => {
+  it('formats a DateOnly as dd/mm/yyyy, isolated, «—» when empty', () => {
+    expect(formatDateOnly('2026-10-17')).toBe('⁦17/10/2026⁩');
+    expect(plainText(formatDateOnly('2026-10-17'))).toBe('17/10/2026');
+    expect(plainText(formatDateOnly('2026-10-17T00:00:00'))).toBe('17/10/2026');
+    expect(formatDateOnly(null)).toBe('—');
+    expect(formatDateOnly('')).toBe('—');
+  });
+
+  it('formats an instant in Cairo time as dd/mm/yyyy HH:mm with Latin digits', () => {
+    // 21:59 UTC on 21 Sep = 00:59 on 22 Sep in Cairo (UTC+3, summer time)
+    expect(plainText(formatInstantCairo('2026-09-21T21:59:59Z'))).toBe('22/09/2026 00:59');
+    expect(formatInstantCairo(undefined)).toBe('—');
+  });
+
+  it('names months and ranges', () => {
+    expect(monthNameAr(10)).toBe('أكتوبر');
+    expect(monthNameAr(13)).toBe('');
+    expect(formatMonth('2026-10')).toBe('أكتوبر 2026');
+    expect(formatMonth('2026-01-15')).toBe('يناير 2026');
+    expect(plainText(formatDateRange('2026-10-01', '2026-10-31'))).toBe('01/10/2026 – 31/10/2026');
+  });
+
+  it('parses the field text: dd/mm/yyyy, ISO, Arabic-Indic digits; refuses impossible dates', () => {
+    expect(parseDateText('17/10/2026')).toBe('2026-10-17');
+    expect(parseDateText('1/2/2026')).toBe('2026-02-01');
+    expect(parseDateText('2026-10-17')).toBe('2026-10-17');
+    expect(parseDateText('١٧/١٠/٢٠٢٦')).toBe('2026-10-17');
+    expect(parseDateText('31/02/2026')).toBeNull();
+    expect(parseDateText('29/02/2028')).toBe('2028-02-29');
+    expect(parseDateText('29/02/2027')).toBeNull();
+    expect(parseDateText('17/13/2026')).toBeNull();
+    expect(parseDateText('17/10')).toBeNull();
+    expect(parseMonthText('10/2026')).toBe('2026-10');
+    expect(parseMonthText('2026-10')).toBe('2026-10');
+    expect(parseMonthText('13/2026')).toBeNull();
+  });
+
+  it('masks typed digits', () => {
+    expect(maskDateDigits('17')).toBe('17');
+    expect(maskDateDigits('1710')).toBe('17/10');
+    expect(maskDateDigits('17102026')).toBe('17/10/2026');
+    expect(maskDateDigits('17/10/20269')).toBe('17/10/2026');
+    expect(maskDateDigits('ab17x')).toBe('17');
+    expect(maskDateDigits('102026', 'month')).toBe('10/2026');
+    expect(dateInputText('2026-10-17')).toBe('17/10/2026');
+    expect(dateInputText(null)).toBe('');
+  });
+
+  it('does calendar arithmetic without a timezone', () => {
+    expect(addDays('2026-10-31', 1)).toBe('2026-11-01');
+    expect(addDays('2026-01-01', -1)).toBe('2025-12-31');
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2026-12-15', 1)).toBe('2027-01-15');
+    expect(addMonths('2026-01-15', -1)).toBe('2025-12-15');
+    expect(weekdayOf('2026-10-17')).toBe(6); // a Saturday
+  });
+});

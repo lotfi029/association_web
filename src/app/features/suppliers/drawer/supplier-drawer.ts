@@ -18,6 +18,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { SupplierSponsorships } from './supplier-sponsorships';
+import { AmsDate } from '@ui/date/date';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
@@ -57,7 +58,7 @@ interface InfoFormModel {
  * duplicate-fetch-staleness lesson) rather than a second fetch here. */
 @Component({
   selector: 'app-supplier-drawer',
-  imports: [RouterLink, AmsButton, AmsDrawer, AmsField, AmsPill, SupplierSponsorships],
+  imports: [AmsDate, RouterLink, AmsButton, AmsDrawer, AmsField, AmsPill, SupplierSponsorships],
   templateUrl: './supplier-drawer.html',
   styleUrl: './supplier-drawer.scss',
 })

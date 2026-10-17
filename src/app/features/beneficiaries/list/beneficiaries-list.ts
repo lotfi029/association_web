@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -137,7 +138,7 @@ export class BeneficiariesListPage {
       case 'householdSize':
         return row.householdSize == null ? '—' : String(row.householdSize);
       case 'registeredOn':
-        return row.registeredOn;
+        return formatDateOnly(row.registeredOn);
       case 'isActive':
         return row.isActive ? 'نشط' : 'غير نشط';
       default:

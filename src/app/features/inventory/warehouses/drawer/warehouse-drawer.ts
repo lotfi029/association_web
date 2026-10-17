@@ -16,6 +16,7 @@ import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsDate } from '@ui/date/date';
 
 const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
 const KEEPERS_TAB: DrawerTab = { id: 'keepers', label: 'أمناء المخزن' };
@@ -49,7 +50,7 @@ interface InfoFormModel {
  * shown) and check the staleness notice. */
 @Component({
   selector: 'app-warehouse-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
   templateUrl: './warehouse-drawer.html',
   styleUrl: './warehouse-drawer.scss',
 })

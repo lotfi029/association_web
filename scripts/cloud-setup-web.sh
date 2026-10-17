@@ -2,7 +2,8 @@
 # Linux cloud container only. Not for local Windows.
 #
 # Web-chain bring-up (docs/WEB-CHAIN-CLOUD-SETUP.md), idempotent - run it again after any container restart:
-#   1. the API repo next to this one (../accosiation_api) at $AMS_API_TARGET_BRANCH (clone, else fetch + pull);
+#   1. the API repo next to this one ($AMS_API_DIR, default ../association_api) at $AMS_API_TARGET_BRANCH (clone, else
+#      fetch + pull);
 #   2. the API: scripts/cloud-setup.sh -> cloud-seed-users.sh -> cloud-kproof-data.sh (each is idempotent itself);
 #   3. the Kitchen-only accountant scoped (e2e/cloud/scope-kitchen-accountant.mjs, idempotent, proves the fund scope);
 #   4. the web: npm ci (only when node_modules is missing), the e2e/cloud Playwright package, `ng serve` in the
@@ -14,10 +15,11 @@
 set -euo pipefail
 { set +x; } 2>/dev/null
 
-WEB_CHAIN_BRANCH=web-chain
+WEB_CHAIN_BRANCH=ben-sponsor-changes-web
 
 WEB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-API_DIR="$(cd "$WEB_ROOT/.." && pwd)/accosiation_api"
+# BS-W0: the API checkout is ../association_api (the old default misspelt it, so a second copy was cloned).
+API_DIR="${AMS_API_DIR:-$(cd "$WEB_ROOT/.." && pwd)/association_api}"
 WEB_LOG="$HOME/ams-web.log"
 WEB_PID="$HOME/ams-web.pid"
 
@@ -52,13 +54,20 @@ else
     || die "cannot clone the API repo (GitHub access for the session? see docs/WEB-CHAIN-CLOUD-SETUP.md)"
 fi
 log "API at $(git -C "$API_DIR" branch --show-current) @ $(git -C "$API_DIR" rev-parse --short HEAD)"
-for section in '## KITCHEN FIX-6' '## FINANCE F9'; do
+# BS-W0: the web targets the BS API (ben-sponsor-changes @ 7f2cadd, data/bs-baseline.ts).
+for section in '## KITCHEN FIX-6' '## FINANCE F9' '## BS-A7' '## BS-A8/A9'; do
   grep -q "^$section" "$API_DIR/PROGRESS.md" || die "API PROGRESS has no '$section' - wrong target branch?"
 done
 if grep -q '^## FINANCE FIX-1' "$API_DIR/PROGRESS.md"; then log "API has FINANCE FIX-1"; else log "API has no FINANCE FIX-1"; fi
 
 # --- 2) API up --------------------------------------------------------------------------------------
-(cd "$API_DIR" && bash scripts/cloud-setup.sh)
+# The API's root dotnet-tools.json makes `dotnet ef` a local tool: a first run that installed the SDK stops at the
+# migrations with «Run "dotnet tool restore"». Restore and run it once more (it is idempotent).
+if ! (cd "$API_DIR" && bash scripts/cloud-setup.sh); then
+  log "API setup failed once - dotnet tool restore, then again"
+  (cd "$API_DIR" && PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$PATH" DOTNET_ROOT="$HOME/.dotnet" dotnet tool restore >/dev/null)
+  (cd "$API_DIR" && bash scripts/cloud-setup.sh)
+fi
 (cd "$API_DIR" && bash scripts/cloud-seed-users.sh)
 (cd "$API_DIR" && bash scripts/cloud-kproof-data.sh)
 

@@ -102,6 +102,29 @@ export async function signInOnPage(page, role) {
   if (page.url().includes('/change-password')) throw new Error(`${role}: must change password (run the API's cloud-seed-users.sh)`);
 }
 
+/** BS-W0 (W-R7): the text without bidi isolate marks (U+2066–U+2069) — use it in every exact text compare. */
+export function plainText(text) {
+  return String(text ?? '').replace(/[\u2066-\u2069]/g, '');
+}
+
+/**
+ * BS-W0: date shapes on screen other than the app's dd/mm/yyyy (and dd/mm/yyyy HH:mm): an ISO date or instant, yyyy/mm/dd,
+ * a two-digit year, an unpadded day or month, Arabic-Indic digits. Input values are not text nodes, so a field being
+ * typed into never counts. Returns the distinct matches.
+ */
+export const FOREIGN_DATE = /\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b|\b\d{4}\/\d{1,2}\/\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/\d{2}\b(?!\/)|\b\d\/\d{1,2}\/\d{4}\b|\b\d{1,2}\/\d\/\d{4}\b|[\u0660-\u0669\u06f0-\u06f9]+/g;
+export async function foreignDates(page) {
+  const text = plainText(await page.evaluate(() => document.body.innerText));
+  return [...new Set(text.match(FOREIGN_DATE) ?? [])];
+}
+
+/** BS-W0: types an ISO date into the app's date field (`ams-field kind="date"`) as dd/mm/yyyy. */
+export async function fillDate(locator, iso) {
+  const field = locator.locator('input[data-date]').first().or(locator);
+  await field.fill(iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+  await field.blur();
+}
+
 /** The distinct GUIDs in the page's visible text (open drawers and dialogs included). */
 export async function visibleGuids(page) {
   const text = await page.evaluate(() => document.body.innerText);
@@ -312,14 +335,16 @@ export class Proof {
     this.marks.set(session, net.length);
     const url = new URL(page.url()).pathname + new URL(page.url()).search;
     const guids = await visibleGuids(page);
+    const dates = await foreignDates(page);
     const forbidden = calls.filter((c) => c.status === 403);
     const statuses = {};
     for (const c of calls) statuses[c.status] = (statuses[c.status] ?? 0) + 1;
-    const row = { role, action, url, statuses, forbidden: forbidden.map((c) => `${c.method} ${c.path}`), guids, ...(extra ? { extra } : {}) };
+    const row = { role, action, url, statuses, forbidden: forbidden.map((c) => `${c.method} ${c.path}`), guids, dates, ...(extra ? { extra } : {}) };
     this.rows.push(row);
     const problems = [];
     if (!allow403 && forbidden.length) problems.push(`403 on ${row.forbidden.join(', ')}`);
     if (guids.length) problems.push(`visible GUIDs ${guids.join(', ')}`);
+    if (dates.length) problems.push(`foreign date formats ${dates.join(', ')}`);
     if (expectUrl && !atLegacyUrl(url, expectUrl)) problems.push(`url ${url}, expected ${expectUrl} (→ ${legacyUrl(expectUrl)})`);
     const server5xx = calls.filter((c) => c.status >= 500);
     if (server5xx.length) problems.push(`5xx on ${server5xx.map((c) => `${c.method} ${c.path}`).join(', ')}`);

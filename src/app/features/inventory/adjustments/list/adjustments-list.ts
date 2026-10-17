@@ -1,7 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { todayCairo } from '@core/date/date';
+import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
@@ -102,7 +102,7 @@ export class AdjustmentsListPage {
       case 'warehouse':
         return this.referenceStore.warehouses().get(row.warehouseId)?.nameAr ?? '—';
       case 'adjustmentDate':
-        return row.adjustmentDate;
+        return formatDateOnly(row.adjustmentDate);
       case 'reason':
         return adjustmentReasonLabel(row.reason);
       case 'status':

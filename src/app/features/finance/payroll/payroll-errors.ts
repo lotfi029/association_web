@@ -31,7 +31,7 @@ export function payrollErrorMessage(error: unknown, errorDisplay: ErrorDisplaySe
   return (code ? PAYROLL_WAY_OUT[code] : undefined) ?? financeErrorMessage(error, errorDisplay);
 }
 
-export const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+export { MONTHS_AR } from '@core/date/date';
 
 /** The sheet's net = gross − insurance − tax − other (the employer's share is on top, not deducted). */
 export function lineNet(gross: number, insurance: number, tax: number, other: number): number {

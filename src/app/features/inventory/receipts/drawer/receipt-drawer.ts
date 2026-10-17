@@ -18,6 +18,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { quantityError, quantityRules } from '@util/quantity';
+import { AmsDate } from '@ui/date/date';
 
 interface LineFormModel {
   productId: string;
@@ -43,7 +44,7 @@ interface HeaderFormModel {
  * header, lines, actions), matching the prototype's own single-pane document drawers. */
 @Component({
   selector: 'app-receipt-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsReasonDialog, AmsStatusFlow],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsField, AmsReasonDialog, AmsStatusFlow],
   templateUrl: './receipt-drawer.html',
   styleUrl: './receipt-drawer.scss',
 })

@@ -18,7 +18,7 @@
           }
         </dd>
         <dt>التاريخ</dt>
-        <dd>{{ d.distributionDate }}</dd>
+        <dd><ams-date [value]="d.distributionDate" /></dd>
         <dt>أصدره</dt>
         <dd>{{ referenceStore.employeeNames().get(d.issuedByEmployeeId)?.fullNameAr ?? '—' }}</dd>
         <dt>إثبات الاستلام</dt>

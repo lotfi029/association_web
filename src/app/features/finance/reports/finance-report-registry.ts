@@ -116,10 +116,10 @@ const FUND_OPTIONAL: FinanceReportFilterDef = { param: 'fundId', label: 'الص�
 
 /** The aging buckets the API sends (`1-30` / `31-60` / `61-90` / `90+`), in Arabic. */
 export const AGING_BUCKET_LABELS: Readonly<Record<string, string>> = {
-  '1-30': 'من يوم إلى ٣٠ يومًا',
-  '31-60': 'من ٣١ إلى ٦٠ يومًا',
-  '61-90': 'من ٦١ إلى ٩٠ يومًا',
-  '90+': 'أكثر من ٩٠ يومًا',
+  '1-30': 'من يوم إلى 30 يومًا',
+  '31-60': 'من 31 إلى 60 يومًا',
+  '61-90': 'من 61 إلى 90 يومًا',
+  '90+': 'أكثر من 90 يومًا',
 };
 export const GROUP_BY_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
   { value: 'sponsorship', label: 'لكل كفالة' },

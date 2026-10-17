@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { longDateCairo } from '@core/date/date';
+import { formatDateOnly, formatDateRange, longDateCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { QUICK_ACTIONS } from '@core/nav/quick-actions';
@@ -209,8 +209,8 @@ export class HomePage {
         actions.push({ id: 'approve-leave', label: 'اعتماد', variant: 'primary' });
       const when =
         l.kind === 'HourlyPermission'
-          ? `${l.startDate} · ${(l.startTime ?? '').slice(0, 5)} – ${(l.endTime ?? '').slice(0, 5)} · ${number(l.hours)} ساعة`
-          : `${l.startDate} – ${l.endDate} · ${number(l.days)} يوم`;
+          ? `${formatDateOnly(l.startDate)} · ${(l.startTime ?? '').slice(0, 5)} – ${(l.endTime ?? '').slice(0, 5)} · ${number(l.hours)} ساعة`
+          : `${formatDateRange(l.startDate, l.endDate)} · ${number(l.days)} يوم`;
       return {
         id: `leave:${l.id}`,
         module: 'hr' as const,

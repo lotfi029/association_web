@@ -1,3 +1,5 @@
+import { formatDateOnly } from '@core/date/date';
+import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -56,7 +58,7 @@ const EMPTY_LINE_FORM: LineFormModel = { productId: '', quantity: null, needId: 
 /** M3 — the distribution drawer (prototype `dst` kind). No tabs, single continuous panel. */
 @Component({
   selector: 'app-distribution-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStatusFlow],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStatusFlow],
   templateUrl: './distribution-drawer.html',
   styleUrl: './distribution-drawer.scss',
 })
@@ -123,7 +125,7 @@ export class DistributionDrawer {
       .filter((row) => row.productId === productId)
       .map((row) => ({
         value: row.batchId,
-        label: `${row.batchNumber === '(none)' ? 'بدون دفعة' : row.batchNumber}${row.expiryDate ? ` — ينتهي ${row.expiryDate}` : ''} — المتاح ${row.quantity}`,
+        label: `${row.batchNumber === '(none)' ? 'بدون دفعة' : row.batchNumber}${row.expiryDate ? ` — ينتهي ${formatDateOnly(row.expiryDate)}` : ''} — المتاح ${row.quantity}`,
       }));
   });
   protected readonly canOverride = computed(() => this.permissions.has(InventoryPermissions.Batches.OverrideAllocation));

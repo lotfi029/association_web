@@ -47,6 +47,9 @@ jobs:
       - name: hex gate
         run: bash scripts/hex-gate.sh
 
+      - name: date gate (BS-W0)
+        run: bash scripts/date-gate.sh
+
       - name: secret gate (patterns; value checks are local-only)
         run: bash scripts/secret-grep.sh --ci
 

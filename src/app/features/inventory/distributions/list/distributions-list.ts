@@ -1,7 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { todayCairo } from '@core/date/date';
+import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
@@ -112,7 +112,7 @@ export class DistributionsListPage {
       case 'source':
         return distributionSourceLabel(row, (id) => this.referenceStore.suppliers().get(id)?.nameAr);
       case 'distributionDate':
-        return row.distributionDate;
+        return formatDateOnly(row.distributionDate);
       case 'proof':
         return row.hasProof ? 'مرفوع' : 'لا يوجد';
       case 'status':

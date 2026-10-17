@@ -1,3 +1,4 @@
+import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { todayCairo } from '@core/date/date';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
@@ -69,7 +70,7 @@ const EMPTY_NEED_FORM: NeedFormModel = { productId: '', requiredQuantity: null, 
  * see `NeedSummary`'s own doc comment for why that data isn't available from this module. */
 @Component({
   selector: 'app-beneficiary-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, BeneficiarySponsorships],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, BeneficiarySponsorships],
   templateUrl: './beneficiary-drawer.html',
   styleUrl: './beneficiary-drawer.scss',
 })

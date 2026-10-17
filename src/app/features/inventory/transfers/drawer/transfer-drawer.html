@@ -11,11 +11,11 @@
       <dd>{{ referenceStore.warehouses().get(d.destinationWarehouseId)?.nameAr ?? '—' }}</dd>
       @if (d.dispatchDate) {
         <dt>تاريخ الإرسال</dt>
-        <dd>{{ d.dispatchDate }}</dd>
+        <dd><ams-date [value]="d.dispatchDate" /></dd>
       }
       @if (d.receiptDate) {
         <dt>تاريخ الاستلام</dt>
-        <dd>{{ d.receiptDate }}</dd>
+        <dd><ams-date [value]="d.receiptDate" /></dd>
       }
       @if (d.discrepancyReason) {
         <dt>سبب الفرق</dt>

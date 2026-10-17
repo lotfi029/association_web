@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { number } from '@core/format/format';
@@ -75,7 +76,7 @@ export class KitchenStockListPage {
         // Inventory's Stock/Batches screens (M5) — defensive here too in case it ever surfaces.
         return !row.batchNumber || row.batchNumber === '(none)' ? 'بدون دفعة' : row.batchNumber;
       case 'expiryDate':
-        return row.expiryDate ?? '—';
+        return formatDateOnly(row.expiryDate);
       case 'quantity':
         return number(row.quantity);
       case 'warehouse':

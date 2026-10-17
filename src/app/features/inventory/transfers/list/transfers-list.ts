@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -89,7 +90,7 @@ export class TransfersListPage {
       case 'destination':
         return this.referenceStore.warehouses().get(row.destinationWarehouseId)?.nameAr ?? '—';
       case 'dispatchDate':
-        return row.dispatchDate ?? '—';
+        return formatDateOnly(row.dispatchDate);
       case 'status':
         return docStatusPill(row.status).label;
       default:

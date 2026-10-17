@@ -16,6 +16,7 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { returnDirectionLabel } from '../list/returns-list';
 import { quantityError, quantityRules } from '@util/quantity';
+import { AmsDate } from '@ui/date/date';
 
 interface LineFormModel {
   productId: string;
@@ -27,7 +28,7 @@ interface LineFormModel {
  * source distribution's own batches for `FromBeneficiary`) — no batch picker on the line form. */
 @Component({
   selector: 'app-return-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsReasonDialog, AmsStatusFlow],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsField, AmsReasonDialog, AmsStatusFlow],
   templateUrl: './return-drawer.html',
   styleUrl: './return-drawer.scss',
 })

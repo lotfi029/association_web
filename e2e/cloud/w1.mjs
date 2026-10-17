@@ -2,7 +2,7 @@
 // fresh through the API (the API's own KPROOF fixture, e2e/cloud/chain.mjs); every UI step records role, action, URL,
 // /api/ statuses (no 403, no 5xx) and the visible-GUID check. Document numbers are printed for PROGRESS.
 import { chain, lib } from './chain.mjs';
-import { navBadge, atLegacy, launch, log, login, Proof, signInOnPage, visit } from './login.mjs';
+import { navBadge, atLegacy, launch, log, login, Proof, signInOnPage, visit, fillDate } from './login.mjs';
 
 const proof = new Proof('w1');
 const browser = await launch();
@@ -190,7 +190,7 @@ try {
   await drawer(kms.page).getByRole('tab', { name: 'الخطة' }).click();
   await drawer(kms.page).getByRole('button', { name: 'تعديل' }).first().click();
   const newDate = lib.dayOffset(3);
-  await drawer(kms.page).locator('input[type="date"]').fill(newDate);
+  await fillDate(drawer(kms.page), newDate);
   const m2 = kms.net.length;
   await Promise.all([
     kms.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/production-plans/${plan}`)),

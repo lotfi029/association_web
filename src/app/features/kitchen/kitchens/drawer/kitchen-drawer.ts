@@ -15,6 +15,7 @@ import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsDate } from '@ui/date/date';
 
 const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
 const STAFF_TAB: DrawerTab = { id: 'staff', label: 'الطاقم' };
@@ -28,7 +29,7 @@ interface InfoFormModel {
  * pattern, mirroring `WarehouseDrawer`'s own keepers tab exactly. */
 @Component({
   selector: 'app-kitchen-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
   templateUrl: './kitchen-drawer.html',
   styleUrl: './kitchen-drawer.scss',
 })

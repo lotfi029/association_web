@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -84,7 +85,7 @@ export class NeedsPage {
       case 'frequency':
         return enumLabel('needFrequency', row.frequency);
       case 'period':
-        return `${row.startDate} — ${row.endDate ?? 'مفتوح'}`;
+        return `${formatDateOnly(row.startDate)} — ${row.endDate ? formatDateOnly(row.endDate) : 'مفتوح'}`;
       case 'status':
         return docStatusPill(row.status).label;
       default:

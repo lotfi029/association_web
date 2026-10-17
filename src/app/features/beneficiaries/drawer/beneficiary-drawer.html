@@ -24,7 +24,7 @@
               <dt>العنوان</dt>
               <dd>{{ d.address || '—' }}</dd>
               <dt>تاريخ التسجيل</dt>
-              <dd>{{ d.registeredOn }}</dd>
+              <dd><ams-date [value]="d.registeredOn" /></dd>
               <dt>الحالة</dt>
               <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
             </dl>
@@ -139,7 +139,7 @@
                   <div>
                     <b>{{ productName(n.productId) }} · {{ n.requiredQuantity }}</b>
                     <span class="meta">
-                      {{ frequencyLabel(n.frequency) }} · من {{ n.startDate }}{{ n.endDate ? ' إلى ' + n.endDate : '' }}
+                      {{ frequencyLabel(n.frequency) }} · من <ams-date [value]="n.startDate" />@if (n.endDate) { إلى <ams-date [value]="n.endDate" />}
                       {{ n.notes ? ' · ' + n.notes : '' }}
                     </span>
                   </div>
@@ -186,7 +186,7 @@
                     <div class="row">
                       <div>
                         <b>{{ dst.distributionNumber }}</b>
-                        <span class="meta">{{ dst.distributionDate }} · المصدر: {{ sourceOf(dst) }}</span>
+                        <span class="meta"><ams-date [value]="dst.distributionDate" /> · المصدر: {{ sourceOf(dst) }}</span>
                       </div>
                       <div class="end">
                         <ams-pill [variant]="docStatusPill(dst.status).variant">{{ docStatusPill(dst.status).label }}</ams-pill>

@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { money } from '@core/format/format';
@@ -83,7 +84,7 @@ export class BatchesListPage {
       case 'product':
         return this.referenceStore.products().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
       case 'expiryDate':
-        return row.expiryDate ?? '—';
+        return formatDateOnly(row.expiryDate);
       case 'supplier':
         return row.supplierId ? (this.referenceStore.suppliers().get(row.supplierId)?.nameAr ?? '—') : '—';
       case 'unitValue':

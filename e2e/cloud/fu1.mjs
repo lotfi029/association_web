@@ -99,8 +99,8 @@ try {
 
   // ─── 1. Accountant: the tiles = psql over the sponsor filter ─────────────────────────────────────────────────
   const acs = await login(browser, 'Accountant');
-  await visit(acs.page, '/finance/sponsorships');
-  await acs.page.locator('h1', { hasText: 'الكفالات' }).waitFor({ timeout: 10000 });
+  await visit(acs.page, '/finance/sponsorships?tab=sponsorships');
+  await acs.page.locator('h1', { hasText: 'الكفالات' }).first().waitFor({ timeout: 10000 });
   await acs.page.locator('[data-testid="sponsorship-filters"] ams-supplier-lookup-picker .ams-entity-picker__input').waitFor();
   const [listed] = await Promise.all([
     acs.page.waitForResponse((r) => r.url().includes('/api/finance/sponsorships?') && r.url().includes(`sponsorId=${sponsor}`)),
@@ -133,7 +133,7 @@ try {
     delete json.totals;
     await route.fulfill({ response, json });
   });
-  await visit(acs.page, '/finance/sponsorships');
+  await visit(acs.page, '/finance/sponsorships?tab=sponsorships');
   await acs.page.locator('[data-testid="spn-metrics"] ams-metric').first().waitFor();
   const t2 = await tiles(acs.page);
   numbers.tilesWithoutTotals = t2;

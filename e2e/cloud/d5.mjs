@@ -67,7 +67,7 @@ try {
   const headText = (await head.innerText()).replace(/\s+/g, ' ');
   proof.check('InventoryManager: a row opens «ملف المستفيد» with name, status, number', headText.includes(benName) && headText.includes('نشط') && /BEN_/.test(headText), headText);
   const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
-  proof.check('Profile: the drawer tabs inline', tabs.slice(0, 2).join('|') === 'البيانات|ما صُرف له', tabs.join(' | '));
+  proof.check('Profile: the drawer tabs inline', tabs.slice(0, 3).join('|') === 'البيانات|المرفقات|ما صُرف له', tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');
   await latin(im, 'the beneficiary profile');
 

@@ -7958,3 +7958,96 @@ KitchenAccountant: landing /home, 23 pages, 5 drawers, 403 0, GUIDs 0, failures 
 - `ng test`: 51 files, 399 tests;
 - `ng build --configuration production` exits 0;
 - hex 0, date 0, NameEn 0.
+
+## BS-W6 — close-out: older proofs, the 10-role sweep, docs (cloud, ben-sponsor-changes-web)
+
+**Against API `ben-sponsor-changes` @ `7f2cadd`.**
+
+**What changed.**
+- **A tab-less record link still opens its record.** When BS-W5b put «لوحة الكفالات» first, `/finance/sponsorships?open=<id>`
+  (an older bookmark, or a link from before BS-W5b) landed on the dashboard and lost its drawer. Two changes fix it:
+  - `IaPage.drawerTab` (`ia.ts`): `fspn` sets it to `sponsorships`;
+  - `resolveTab(page, requested, has, opensRecord)`: with no tab requested and an `open` / `new` query, it picks that tab.
+    It is read by the hub (`hub-page.ts`) and by the shell's header-scope rule (`shell.ts`).
+
+  A bare `/finance/sponsorships` still opens the dashboard. Spec `ia.spec.ts` (+1 case, 400 tests).
+- **Older proofs moved to the BS contract:**
+  - **`w10.mjs`** is rewritten for BS-A5/A9:
+    - the form has no end date and its start label is «تبدأ من»; dates are entered with `fillDate`;
+    - the policy steps (Reject / Credit) became the FIFO-with-advance case: month 1 paid, month 2 «لم يبدأ» carrying 500;
+    - the expected totals are expected 1000, received 1500, advance 500;
+    - a 20,000 payment goes to advance (API advance 20500, received 21500);
+    - the settings are grace only, and no supplier policy is shown.
+  - **`fu1.mjs` / `d7.mjs`:** list visits name `?tab=sponsorships`. d7's tab-less `?open=` still opens the drawer (the
+    `drawerTab` fix above).
+  - **`d5.mjs`:** the beneficiary drawer tabs are now البيانات | المرفقات | ما صُرف له (BS-W3).
+- **Docs:**
+  - **README:**
+    - 76 tabs, catalog 201, «المستفيدون» without Needs;
+    - «الكفالات» = لوحة الكفالات + الكفالات;
+    - 15 finance reports;
+    - a BS paragraph, and the date / NameEn gates in Linting.
+  - **CLAUDE.md:** the R2 catalog line is now 201, plus a new `## BS (web)` section.
+
+**Gates:**
+- `ng lint`: all files pass;
+- `ng test`: 51 files, 400 tests;
+- `ng build --configuration production`: OK;
+- hex gate 0, date gate 0, NameEn gate 0.
+
+**Older proofs re-run (API @ `7f2cadd`):**
+```
+w10: 68 steps, 0 failures
+fu1: 23 steps, 0 failures
+  ok   FU-1 tile «المحصَّل» = psql Σ PaidAmount — 150.00 ج.م. vs 150
+  ok   FU-1 tile «المتأخر» = psql, its caption counts the overdue sponsorships — 250.00 ج.م. / 2 كفالة متأخرة بعد مهلة كافلها vs 250 / 2
+d5: 34 steps, 0 failures
+  ok   Profile: the drawer tabs inline — البيانات | المرفقات | ما صُرف له
+d7: 38 steps, 0 failures
+  ok   `/finance/sponsorships?open=` still opens the drawer
+w2: 28 steps, 0 failures
+w11: 92 steps, 0 failures
+```
+On the first run, before these edits, fu1 (0/1), d5 (34/1) and d7 (21/1) each failed on exactly the BS change named
+above.
+
+**BS proofs re-run after the `drawerTab` change:** `bsw5a` 21 steps, 0 failures; `bsw5b` 28 steps, 0 failures. bsw5a
+was written before BS-W5b put the dashboard first, so its two list visits now name `?tab=sponsorships`. Its first
+re-run aborted on «كفالة جديدة», because it had landed on the dashboard.
+
+**`w12.mjs`, all 10 roles (GUIDs, `latinWords`, `foreignDates`, 403 / 5xx on every nav page and a drawer per list):
+778 steps, 0 failures, `latinHits` [].**
+
+| Role | Pages | Drawers | 403 | GUIDs | Failures |
+|---|---|---|---|---|---|
+| Admin | 79 | 36 | 0 | 0 | 0 |
+| HR | 6 | 1 | 0 | 0 | 0 |
+| InventoryManager | 27 | 14 | 0 | 0 | 0 |
+| Storekeeper | 22 | 13 | 0 | 0 | 0 |
+| KitchenManager | 23 | 4 | 0 | 0 | 0 |
+| Cook | 23 | 4 | 0 | 0 | 0 |
+| Accountant | 21 | 9 | 0 | 0 | 0 |
+| KitchenAccountant | 23 | 5 | 0 | 0 | 0 |
+| FinanceManager | 24 | 11 | 0 | 0 | 0 |
+| LoansOfficer | 5 | 1 | 0 | 0 | 0 |
+
+**Deviations, the whole BS web run (W0 … W6):**
+1. **The plan documents were not attached.** SPONSOR-DASHBOARD-LATE-PLAN, BEN-SPONSOR-CHANGES-PLAN and REMOVE-NAMEEN-PLAN
+   were missing. The contract was API PROGRESS BS-A0…A9, the API CLAUDE.md `## BS`, the API code @ `7f2cadd`, and the two
+   prototypes.
+2. **K1-K4:**
+   - K1: R-S1 returns `rows` / `note`;
+   - K2: R-S1 is unpaged, and R-S2…R-S4 page 0-based with `pageSize`;
+   - K3: a month inside a sponsor's grace reads «مستحق»;
+   - K4: the live database differs from A9.5, so every proof compares UI = API = SQL live.
+3. **Upload progress:** Angular's default fetch backend emits no upload progress, so the button reads «جارٍ الرفع…», with
+   a % only when progress events exist (BS-W3).
+4. **`util/phone.ts` already existed** (R2W1). BS-W5b first overwrote it, then merged it back: the strict normalisers, with
+   every R2W1 case kept.
+5. **The `drawerTab` fix** (this session) was not in the plan. Without it, a tab-less `?open=` link to a sponsorship would
+   lose its drawer.
+6. **Not changed:** `longDateCairo` (an Arabic long date), `kind="time"` (a native time input), and `money()` «ج.م.»
+   (owner's decision).
+
+**Release:** merge and deploy together with API PR #30 (lotfi029/association_api#30), following
+`deploy/BS-RELEASE-CHECKLIST.md`. The web PR stays a draft until then.

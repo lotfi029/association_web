@@ -83,6 +83,9 @@ export interface IaPage {
   /** D4: «جديد» actions of the page header (several → a menu). */
   readonly actionsLabel?: string;
   readonly actions?: readonly IaAction[];
+  /** BS-W6: the tab a URL with no tab but `?open=` / `?new=` lands on (the tab that hosts the drawer) — so a link from
+   * before a dashboard tab was put first keeps opening its record. */
+  readonly drawerTab?: string;
   readonly tabs: readonly IaTab[];
 }
 
@@ -475,6 +478,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'heart',
         path: '/finance/sponsorships',
         tabParam: 'tab',
+        drawerTab: 'sponsorships',
         // BS-W5b (BS-A9 D2–D6, Main.dc.html): «لوحة الكفالات» first, then the list.
         tabs: [
           tab('dashboard', 'لوحة الكفالات', ['Finance.Sponsorships.View'], 'fund'),
@@ -578,7 +582,8 @@ export function pageForPath(path: string): IaPage | null {
 }
 
 /** The tab a page shows for a requested tab id: that tab if allowed, else the first allowed one. */
-export function resolveTab(page: IaPage, requested: string | null, has: (p: string) => boolean): IaTab | null {
+export function resolveTab(page: IaPage, requested: string | null, has: (p: string) => boolean, opensRecord = false): IaTab | null {
   const allowed = page.tabs.filter((t) => tabAllowed(t, has));
-  return allowed.find((t) => t.id === requested) ?? allowed[0] ?? null;
+  const wanted = requested ?? (opensRecord ? (page.drawerTab ?? null) : null);
+  return allowed.find((t) => t.id === wanted) ?? allowed[0] ?? null;
 }

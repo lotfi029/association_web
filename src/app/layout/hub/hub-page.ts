@@ -123,11 +123,16 @@ export class HubPage {
     initialValue: this.route.snapshot.queryParamMap.get(this.page()?.tabParam ?? 'tab'),
   });
 
+  /** BS-W6: a URL opening a record (`?open=` / `?new=`) with no tab lands on the page's `drawerTab`. */
+  private readonly opensRecord = toSignal(this.route.queryParamMap.pipe(map((q) => q.has('open') || q.has('new'))), {
+    initialValue: this.route.snapshot.queryParamMap.has('open') || this.route.snapshot.queryParamMap.has('new'),
+  });
+
   private readonly has = (p: string) => this.permissions.has(p);
 
   protected readonly activeTab = computed(() => {
     const page = this.page();
-    return page ? resolveTab(page, this.requested(), this.has) : null;
+    return page ? resolveTab(page, this.requested(), this.has, this.opensRecord()) : null;
   });
 
   protected readonly tabItems = computed<readonly TabItem[]>(() =>

@@ -78,7 +78,7 @@ try {
 
     // ─── 3. the sponsorship page ───────────────────────────────────────────────────────────────────────────────────
     if (role === 'Accountant') {
-      await visit(s.page, '/finance/sponsorships');
+      await visit(s.page, '/finance/sponsorships?tab=sponsorships');
       const row = s.page.locator('tr.ams-table-row', { hasText: numbers.sponsorship }).first();
       await row.waitFor({ timeout: 15000 });
       await row.click();

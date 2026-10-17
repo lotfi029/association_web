@@ -37,6 +37,10 @@ Enforces the `core`/`ui`/`util`/`layout`/`feature` module boundary via `eslint-p
 `feature`. This mirrors the two Roslyn analyzers (`AMS0001`/`AMS0002`) the API repo uses to enforce
 its own boundaries in `src/Ams.Analyzers`.
 
+BS adds two source gates beside `scripts/hex-gate.sh` (all three run in CI): `scripts/date-gate.sh` (no `| date`, native
+date input, `toLocale*`, raw `…Date` interpolation or Arabic-Indic digit) and `scripts/nameen-gate.sh` (no English-name
+field).
+
 ## Testing hooks
 
 The cloud live proofs (`e2e/cloud/*.mjs`, Playwright + headless Chromium, see
@@ -60,19 +64,20 @@ Arabic only, axe, 390/768/1440)
 The UI follows design v2 (`docs/DESIGN-V2-PLAN.md`, the artboards in `design/v2/`): Tajawal + Inter (self-hosted,
 `public/fonts/`), the tokens in `src/styles/_tokens.scss` (components use tokens only — `scripts/hex-gate.sh`), light
 theme only. The navigation is one table, **`core/nav/ia.ts`** (pure data): Home, five groups, Reports and Settings —
-**28 nav items**, each a *hub page* whose tabs host the screens (75 tabs). A page shows when any of its tabs is allowed;
+**28 nav items**, each a *hub page* whose tabs host the screens (76 tabs). A page shows when any of its tabs is allowed;
 a tab shows only with its old route's own guard (`anyOf` / `allOf`), so the permissions per screen are unchanged
 (`canMatch: permissionGuard(...)` on every route, every call gated like its button — zero 403). The permission catalog is
-200 (`core/permissions/permissions.ts`; Finance rev. 2 added 16).
+201 (`core/permissions/permissions.ts`; Finance rev. 2 added 16, FR-017 4; BS removed Needs ×5 and
+`Distributions.OverrideEntitlement` and added `Beneficiaries.Delete` and `Beneficiaries.Attachments.View/Manage`).
 
 | Group | Pages (path, tabs) |
 |---|---|
 | **الرئيسية** | `/home` — greeting, «بحاجة إلى إجراء» (inline leave / finance approvals), quick actions, KPIs, «آخر النشاط» |
 | **الموارد البشرية** `hr` | الموظفون `/employees` (3) · الإجازات والأذونات `/leaves` (1) · الأقسام `/departments` (1) · الأدوار والصلاحيات `/roles` (1) |
 | **المخزون** `inv` | نظرة عامة `/inventory` (1) · المستندات `/inventory/documents` (8: «الكل» + one per kind) · طلبات المطابخ `/inventory/kitchen-requests` (3) · الأرصدة والحركات `/inventory/stock` (3) · الأصناف `/inventory/products` (2) |
-| **المستفيدون والموردون** `bensup` | المستفيدون `/beneficiaries` (2) · الموردون والمتبرعون `/suppliers` (2) |
+| **المستفيدون والموردون** `bensup` | المستفيدون `/beneficiaries` (1) · الموردون والمتبرعون `/suppliers` (2) |
 | **المطبخ** `kit` | اليوم `/kitchen` (2) · الإنتاج `/kitchen/production` (3: + «المواد الإضافية», no header kitchen) · الوجبات الجاهزة والصرف `/kitchen/meals` (3) · المواد `/kitchen/materials` (5) · مخزن المطبخ والشراء `/kitchen/store` (2) · الوجبات والوصفات `/kitchen/recipes` (1) · المطابخ والطاقم والمواسم `/kitchen/setup` (2) |
-| **الحسابات** `fin` | نظرة عامة `/finance` (1) · الحركات والاعتمادات `/finance/transactions` (4: + التسويات البسيطة، المستحقات المفتوحة) · القرض الحسن `/finance/loans` (4) · الأصول الثابتة `/finance/assets` (3) · الرواتب `/finance/payroll` (1) · الكفالات `/finance/sponsorships` (1) · الخزائن والبنوك `/finance/accounts` (2) |
+| **الحسابات** `fin` | نظرة عامة `/finance` (1) · الحركات والاعتمادات `/finance/transactions` (4: + التسويات البسيطة، المستحقات المفتوحة) · القرض الحسن `/finance/loans` (4) · الأصول الثابتة `/finance/assets` (3) · الرواتب `/finance/payroll` (1) · الكفالات `/finance/sponsorships` (2: لوحة الكفالات، الكفالات) · الخزائن والبنوك `/finance/accounts` (2) |
 | **التقارير / الإعدادات** | `/reports?m=` (3 modules' registries + R1/R2) · `/settings?s=` (11 sections, + فئات الأصول) |
 
 **Routing.** `app.routes.ts` → `app.pages.ts` (app-root, may reach every feature): one route per hub page
@@ -107,6 +112,34 @@ master with R2-FIX-1 + R2-FIX-2) put every screen on the real reads — no fallb
 wizard's opening mode), the asset purchase picker, payroll «المتاح», «نقل عهدة» for the Accountant, and «منها قروض قائمة
 عند البدء» in the two reports.
 
+**Beneficiary and sponsorship changes** (BS, `ben-sponsor-changes-web`, coupled to API PR #30 `ben-sponsor-changes`;
+contract in `data/reference/bs-baseline.ts`):
+- **dates:** dd/mm/yyyy everywhere (dd/mm/yyyy HH:mm Cairo for instants), Latin digits:
+  - one formatter, `util/date.ts`, plus `<ams-date>` in templates;
+  - one date field, `ams-field kind="date" | "month"` — a masked text input with a calendar dialog, ISO in and out, never
+    a native date input;
+  - the gate is `scripts/date-gate.sh`;
+- **Arabic-only data:** no English-name field or key (`scripts/nameen-gate.sh`);
+- **Needs removed:** «الاحتياجات» is gone; its old URL lands on the beneficiary list;
+- **beneficiaries:**
+  - 1..10 case types (`ui/check-list`) and an optional priority pill (`priorityVariant`), with filters and a
+    «ترتيب حسب الأولوية» sort;
+  - settings «أولويات المستفيدين» (rank, colour token, deactivate, no delete);
+  - attachments: lazy authenticated thumbnails ≤ 4 in flight, a lightbox, uploads one at a time, remove through
+    `ams-confirm-dialog`;
+  - delete for an inactive, unlinked beneficiary (Admin; the server's «(منها N ملغاة)» usages shown when refused);
+- **sponsorships:**
+  - open-ended (no end date);
+  - payments FIFO with advance;
+  - «جدول الشهور», with statuses from the API's own fields (`monthStatus`; lateness is the server's `isOverdue`);
+  - Amend «جعلها مفتوحة المدة»;
+  - grace-only sponsor settings;
+- **«لوحة الكفالات»** (the first tab of الكفالات), with the owing sponsors and «اتصال / واتساب» (`util/phone.ts`);
+- **reports:** R-S1 «ملخص الكفالات الشهري», R-S2 «المطلوب من الكفلاء», R-S3 «مصروفات الكفالات», and R-S4 «الكفالات
+  المتأخرة» (0-based `pageSize` paging read from `X-Total-Count`).
+
+Proofs: `e2e/cloud/bsw0.mjs` … `bsw5b.mjs`.
+
 **Search and activity** (association_api `design-reads`, DA): the topbar search (Ctrl K) reads `GET /api/search` and Home
 «آخر النشاط» `GET /api/activity` — both filtered by the caller's permissions and scope on the server
 (`data/reference/discovery-api.service.ts`); «كل المستندات» reads `GET /api/inventory/documents` (server paging).
@@ -120,7 +153,7 @@ Kitchen meal-distribution (FEFO-consumed) / meal-waste.
 **Reports** (hosted by the `/reports?m=` hub since design v2; the old `reports/:key` URLs redirect there) share one generic, config-driven page per
 module (`features/inventory/reports/report-registry.ts`, `features/kitchen/reports/report-registry.ts`)
 rather than one bespoke component per report (Finance has its own registry,
-`features/finance/reports/finance-report-registry.ts`, for its 12 statement-shaped reports — server CSV except «صندوق القرض الحسن», which is listed only with `Finance.Loans.View`) — 13 + 9 report definitions, each declaring its own
+`features/finance/reports/finance-report-registry.ts`, for its 15 statement-shaped reports — server CSV except «صندوق القرض الحسن», which is listed only with `Finance.Loans.View`) — 13 + 9 report definitions, each declaring its own
 filters/columns/fetch call. Every report supports CSV export (`…Reports.Export`-gated), written
 client-side with a UTF-8 BOM so Arabic text opens correctly in Excel (`core/csv/csv.ts`).
 

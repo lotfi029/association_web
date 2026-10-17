@@ -68,7 +68,7 @@ try {
   });
 
   // --- 1. create (no end date) and activate -------------------------------------------------------------------------------
-  await visit(acs.page, '/finance/sponsorships');
+  await visit(acs.page, '/finance/sponsorships?tab=sponsorships');
   await acs.page.getByRole('button', { name: 'كفالة جديدة' }).click();
   const form = acs.page.locator('[data-testid="sponsorship-form"]');
   await form.waitFor();
@@ -219,7 +219,7 @@ try {
   await proof.step(acs, 'future date refused');
 
   // the list
-  await visit(acs.page, '/finance/sponsorships');
+  await visit(acs.page, '/finance/sponsorships?tab=sponsorships');
   const listRow = acs.page.locator('tr.ams-table-row', { hasText: `KPROOF-متبرع ${tag}` }).first();
   await listRow.waitFor({ timeout: 10000 });
   const listText = await text(listRow);

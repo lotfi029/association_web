@@ -98,7 +98,11 @@ try {
 
   // ── reports hub: the extras report's totals = psql; the CSV is the server's ─────────────────────────────────────
   await visit(a.page, '/reports?m=kitchen&r=extras');
-  await a.page.locator('ams-field', { hasText: 'المطبخ' }).first().locator('select').selectOption(f.ids.kitchen);
+  // UIA-R: an optional filter is added from «+ فلتر», chosen, then applied with «تطبيق».
+  await a.page.click('.rchip__add');
+  await a.page.click('[data-add="kitchenId"]');
+  await a.page.locator('[data-editor="kitchenId"] select').selectOption(f.ids.kitchen);
+  await a.page.click('[data-testid="report-apply"]');
   await a.page.locator('[data-testid="report-summary"]').waitFor({ timeout: 15000 });
   const summary = (await a.page.locator('[data-testid="report-summary"]').innerText()).trim();
   const sqlRow = lib.sql1(`select count(*)||'|'||coalesce(sum("Quantity"),0) from kit."ProductionExtras" where "KitchenId"='${f.ids.kitchen}' and "Status"=2`);

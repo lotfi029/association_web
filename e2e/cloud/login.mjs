@@ -340,6 +340,8 @@ export async function axeCheck(page, { exclude = [] } = {}) {
 export const tabSel = (id) => `.hub [role="tab"][data-tab-id="${id}"], .hub [data-side-tab][data-tab-id="${id}"]`;
 export async function hubTabs(page) {
   if (await page.locator('.hub--side').count()) await page.locator('.hub--side[data-side-ready]').waitFor({ timeout: 10000 });
+  // UIA-R: the Reports catalog (its module chips are the tabs).
+  if (await page.locator('.hub--catalog').count()) await page.locator('.hub--catalog[data-catalog-ready]').waitFor({ timeout: 10000 });
   const ids = await page.$$eval('.hub [role="tab"][data-tab-id], .hub [data-side-tab][data-tab-id]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
   return [...new Set(ids)];
 }

@@ -86,8 +86,9 @@ export interface IaPage {
   readonly tabParam: 'tab' | 's' | 'm';
   /** Always linked with its tab param (the bare path is an old URL of another screen — see `legacy-map.ts`). */
   readonly requiresTab?: boolean;
-  /** D2 (artboards Reports / Settings): the tabs as a two-pane side list instead of a tab strip. */
-  readonly layout?: 'side';
+  /** D2 (artboards Reports / Settings): the tabs as a two-pane side list instead of a tab strip; UIA-R: `catalog` — the
+   * Reports catalog with no `r`, the report full width with it. */
+  readonly layout?: 'side' | 'catalog';
   /** D4: «جديد» actions of the page header (several → a menu). */
   readonly actionsLabel?: string;
   readonly actions?: readonly IaAction[];
@@ -518,7 +519,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/reports',
         subtitle: 'كل تقارير المخزون والمطبخ والحسابات في مكان واحد.',
         tabParam: 'm',
-        layout: 'side',
+        layout: 'catalog',
         tabs: [
           tab('inventory', 'المخزون', ['Inventory.Reports.View'], 'warehouse'),
           tab('kitchen', 'المطبخ', ['Kitchen.Reports.View'], 'kitchen'),
@@ -556,6 +557,19 @@ export const IA_GROUPS: readonly IaGroup[] = [
 
 /** Every page in nav order (Home first). */
 export const IA_PAGES: readonly IaPage[] = [IA_HOME, ...IA_GROUPS.flatMap((g) => g.pages)];
+
+/** UIA-R: each report category's icon — the sidebar's icon for the same module, keyed by the Reports tab id. */
+export const REPORT_CATEGORY_ICON: Readonly<Record<string, IaIcon>> = {
+  inventory: 'package',
+  kitchen: 'chef',
+  finance: 'wallet',
+};
+
+/** UIA-R: a report category's name (its Reports tab label) and icon — the report view's breadcrumb and header. */
+export function reportCategory(tabId: string): { readonly id: string; readonly label: string; readonly icon: IaIcon } {
+  const tab = IA_PAGES.find((p) => p.id === 'reports')?.tabs.find((t) => t.id === tabId);
+  return { id: tabId, label: tab?.label ?? '', icon: REPORT_CATEGORY_ICON[tabId] ?? 'chartColumn' };
+}
 
 /** The link to a page for this caller: its path, plus the first visible tab when the page `requiresTab`. */
 export function pageLink(page: IaPage, has: (p: string) => boolean): { path: string; query: Record<string, string> | null } {

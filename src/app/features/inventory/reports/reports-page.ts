@@ -1,23 +1,22 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
+import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { reportCategory } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import { ReportQuery } from '@core/report/report-query';
 import { downloadCsv, toCsv } from '@core/csv/csv';
 import { InventoryReportsApiService } from '@data/inventory/reports-api.service';
 import type { BatchTraceReport, ReportPage } from '@data/inventory/models/report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsDateRange } from '@ui/field/date-range';
-import { dateRangeRoles } from '@util/date-filters';
-import { AmsTable, TableColumn } from '@ui/table/table';
-import { INVENTORY_REPORTS, ReportCtx, findInventoryReport } from './report-registry';
+import type { FieldOption } from '@ui/field/field';
+import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
+import type { ReportFilterKind, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
 
 const TRANSACTION_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الأنواع' },
@@ -56,62 +55,82 @@ const TRANSFER_STATUS_OPTIONS: readonly FieldOption[] = [
   { value: 'Cancelled', label: 'ملغي' },
 ];
 
-/** M8 — `/inventory/reports/:key` (FR-RPT-001..013). One generic page drives every one of the 13
- * reports from `report-registry.ts`'s own config — filters, a paged table, and a permission-gated
- * CSV export (`Inventory.Reports.Export`), rather than 13 near-identical bespoke components. */
+/** UIA-R: how a registry filter kind is edited in the report shell. */
+function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
+  switch (kind) {
+    case 'date':
+    case 'number':
+    case 'text':
+    case 'checkbox':
+      return kind;
+    default:
+      return 'select';
+  }
+}
+
+/** M8 — the inventory reports (FR-RPT-001..013), one generic screen over `report-registry.ts`. UIA-R: an adapter from
+ * the registry to `ams-report-shell` — the filters live in the URL (`f.<param>`, applied with «تطبيق»), the page is
+ * 1-based on screen and 0-based on the wire (`ReportQuery.wirePage()`), and the CSV export (`Inventory.Reports.Export`)
+ * pages through the server's export cap as before. */
 @Component({
   selector: 'app-inventory-reports-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsTable],
-  templateUrl: './reports-page.html',
-  styleUrl: './reports-page.scss',
+  imports: [AmsReportShell],
+  template: `
+    <ams-report-shell
+      [vm]="vm()"
+      [query]="query"
+      [status]="status()"
+      [error]="resultError()"
+      [moduleId]="category.id"
+      [moduleLabel]="category.label"
+      [icon]="category.icon"
+      [canExport]="permissions.has(InventoryPermissions.Reports.Export)"
+      [exporting]="exporting()"
+      [exportProgress]="exportProgress()"
+      [exportError]="exportError()"
+      (exportCsv)="exportCsv()"
+    />
+  `,
 })
 export class InventoryReportsPage {
   private readonly api = inject(InventoryReportsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
-  protected readonly reports = INVENTORY_REPORTS;
+  protected readonly category = reportCategory('inventory');
 
   private readonly paramMap = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   private readonly queryMap = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
-  /** D1 (design v2): hosted by the Reports hub (`/reports?m=…&r=<key>`); `:key` is the pre-v2 `/inventory/reports/:key` form. The
-   * hub without `r` opens the report the old nav item opened (current-stock). */
+  /** Hosted by the Reports hub (`/reports?m=inventory&r=<key>`); `:key` is the pre-v2 `/inventory/reports/:key` form. */
   protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'current-stock');
   protected readonly report = computed(() => findInventoryReport(this.reportKey()));
-  /** من/إلى pairs render as one `ams-date-range`; the params and query string stay two. */
-  protected readonly rangeRoles = computed(() => dateRangeRoles(this.report()?.filters ?? []));
 
   protected readonly ctx = computed<ReportCtx>(() => ({ referenceStore: this.referenceStore }));
 
-  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
+  private readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },
     ...[...this.referenceStore.warehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
   ]);
-  protected readonly supplierOptions = computed<readonly FieldOption[]>(() => [
+  private readonly supplierOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الموردين' },
     ...[...this.referenceStore.suppliers().values()].map((s) => ({ value: s.id, label: s.nameAr })),
   ]);
-  protected readonly categoryOptions = computed<readonly FieldOption[]>(() => [
+  private readonly categoryOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الفئات' },
     ...[...this.referenceStore.categories().values()].map((c) => ({ value: c.id, label: c.nameAr })),
   ]);
-  protected readonly productOptions = computed<readonly FieldOption[]>(() => [
+  private readonly productOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الأصناف' },
     ...[...this.referenceStore.products().values()].map((p) => ({ value: p.id, label: p.nameAr })),
   ]);
-  protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() => [
+  private readonly beneficiaryOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'اختر مستفيدًا' },
     ...[...this.referenceStore.beneficiaries().values()].map((b) => ({ value: b.id, label: b.fullNameAr })),
   ]);
-  protected readonly transactionTypeOptions = TRANSACTION_TYPE_OPTIONS;
-  protected readonly supplierTypeOptions = SUPPLIER_TYPE_OPTIONS;
-  protected readonly adjustmentReasonOptions = ADJUSTMENT_REASON_OPTIONS;
-  protected readonly transferStatusOptions = TRANSFER_STATUS_OPTIONS;
 
-  protected optionsFor(kind: string): readonly FieldOption[] {
+  private optionsFor(kind: string): readonly FieldOption[] {
     switch (kind) {
       case 'warehouse':
         return this.warehouseOptions();
@@ -124,63 +143,71 @@ export class InventoryReportsPage {
       case 'beneficiary':
         return this.beneficiaryOptions();
       case 'transactionType':
-        return this.transactionTypeOptions;
+        return TRANSACTION_TYPE_OPTIONS;
       case 'supplierType':
-        return this.supplierTypeOptions;
+        return SUPPLIER_TYPE_OPTIONS;
       case 'adjustmentReason':
-        return this.adjustmentReasonOptions;
+        return ADJUSTMENT_REASON_OPTIONS;
       case 'transferStatus':
-        return this.transferStatusOptions;
+        return TRANSFER_STATUS_OPTIONS;
       default:
         return [];
     }
   }
 
-  protected readonly filterValues = signal<Record<string, string>>({});
-  protected readonly page = signal(0);
-  protected readonly pageSize = 50;
+  protected readonly query: ReportQuery = new ReportQuery({
+    params: () => this.report()?.filters.map((f) => f.param) ?? [],
+    total: () => this.totalCount(),
+  });
 
-  protected navigateTo(key: string): void {
-    this.filterValues.set({});
-    this.page.set(0);
-    // D1: stay in the hub, keeping its module (`m`); drop the previous report's filters.
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { m: this.queryMap().get('m'), r: key } });
-  }
+  private readonly filterVms = computed<readonly ReportFilterVm[]>(() =>
+    (this.report()?.filters ?? []).map((f) => {
+      const kind = shellKind(f.kind);
+      const options = kind === 'select' ? this.optionsFor(f.kind) : undefined;
+      return {
+        param: f.param,
+        label: f.label,
+        required: !!f.required,
+        kind,
+        options,
+        display: (value: string) => {
+          if (kind === 'select') return options?.find((o) => o.value === value)?.label ?? '—';
+          if (kind === 'date') return value ? formatDateOnly(value) : '—';
+          if (kind === 'checkbox') return value === 'true' ? 'نعم' : 'لا';
+          return value || '—';
+        },
+      };
+    }),
+  );
 
-  protected updateFilter(param: string, value: string): void {
-    this.filterValues.set({ ...this.filterValues(), [param]: value });
-    this.page.set(0);
-  }
-
+  /** Every required filter has a value in the URL. */
   protected readonly canRun = computed(() => {
     const def = this.report();
     if (!def) return false;
-    const values = this.filterValues();
-    return def.filters.filter((f) => f.required).every((f) => values[f.param]);
+    const applied = this.query.applied();
+    return def.requires.every((p) => !!applied[p]);
   });
 
-  private buildRequestParams(def: NonNullable<ReturnType<typeof findInventoryReport>>): Record<string, unknown> {
-    const values = this.filterValues();
-    const params: Record<string, unknown> = def.notPaged ? {} : { page: this.page(), pageSize: this.pageSize };
+  private buildRequestParams(def: ReportDef, paged: boolean): Record<string, unknown> {
+    const applied = this.query.applied();
+    const params: Record<string, unknown> = paged && !def.notPaged ? { ...this.query.wirePage() } : {};
     for (const f of def.filters) {
-      const raw = values[f.param];
+      const raw = applied[f.param];
       if (raw) params[f.param] = f.kind === 'checkbox' ? raw === 'true' : f.kind === 'number' ? Number(raw) : raw;
     }
     return params;
   }
 
-  protected readonly result = rxResource<ReportPage<unknown> | BatchTraceReport, { def: NonNullable<ReturnType<typeof findInventoryReport>>; params: Record<string, unknown> } | undefined>({
+  protected readonly result = rxResource<ReportPage<unknown> | BatchTraceReport, { def: ReportDef; params: Record<string, unknown> } | undefined>({
     params: () => {
       const def = this.report();
       if (!def || !this.canRun()) return undefined;
-      return { def, params: this.buildRequestParams(def) };
+      return { def, params: this.buildRequestParams(def, true) };
     },
     stream: ({ params }) => params.def.fetch(this.api, params.params),
   });
 
-  /** M9 F10/R11: `.value()` throws while the resource is in its error state — every read of it
-   * must be guarded by `hasValue()` first (or, for a template branch, by checking `resultError()`
-   * before falling through to a "read the value" branch), never called bare. */
+  /** M9 F10/R11: `.value()` throws while the resource is in its error state — every read is guarded by `hasValue()`. */
   protected readonly resultError = computed(() => {
     const error = this.result.error();
     if (!error) return null;
@@ -192,11 +219,8 @@ export class InventoryReportsPage {
     return 'items' in v ? v.items : (v as BatchTraceReport).transactions;
   });
 
-  /** Several report rows (`stock-movement`, `batch-traceability`) carry a raw `employeeId` their
-   * own column renders through `ReferenceStore.employeeNames()` — the same batch-resolve cache
-   * `TransactionsListPage` (M5) already uses, just triggered here instead of assuming it's
-   * already warm. Without this, an id that was never resolved elsewhere in the session renders as
-   * a raw GUID (caught live on `batch-traceability`, not assumed from reading the code alone). */
+  /** Several report rows (`stock-movement`, `batch-traceability`) carry a raw `employeeId` their column renders through
+   * `ReferenceStore.employeeNames()` — resolved here for the rows on screen, never shown as a GUID. */
   constructor() {
     effect(() => {
       const ids = [...new Set(this.items().map((row) => (row as { employeeId?: string }).employeeId).filter((id): id is string => !!id))];
@@ -208,51 +232,63 @@ export class InventoryReportsPage {
     const v = this.result.value();
     return 'totalCount' in v ? v.totalCount : (v as BatchTraceReport).transactions.length;
   });
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
 
-  protected readonly columns = computed<readonly TableColumn[]>(() => (this.report()?.columns ?? []).map((c) => ({ key: c.key, label: c.label })));
-  /** Report rows have no shared id field across 13 differently-shaped reports, and this table
-   * never enables `[selectable]` (identity is only ever used for `trackBy`-style diffing), so a
-   * stable content hash is a fine substitute for a real key. */
-  protected readonly rowId = (row: unknown) => JSON.stringify(row);
-  protected readonly cellText = (row: unknown, key: string): string => {
-    const def = this.report();
-    const col = def?.columns.find((c) => c.key === key);
+  protected readonly status = computed<ReportStatus>(() => {
+    if (!this.canRun()) return 'idle';
+    if (this.result.error()) return 'error';
+    if (this.result.hasValue()) return 'ready';
+    return 'loading';
+  });
+
+  private readonly cellText = (row: unknown, key: string): string => {
+    const col = this.report()?.columns.find((c) => c.key === key);
     return col ? col.value(row, this.ctx()) : '';
   };
 
-  protected nextPage(): void {
-    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
-  }
-  protected prevPage(): void {
-    if (this.page() > 0) this.page.update((p) => p - 1);
-  }
+  /** No inventory report sends totals beyond its row count, so no metric tiles (UIA-R §R.3). */
+  protected readonly vm = computed<ReportViewModel>(() => {
+    const def = this.report();
+    return {
+      key: def?.key ?? this.reportKey(),
+      title: def?.label ?? 'التقارير',
+      description: def?.description ?? '',
+      filters: this.filterVms(),
+      tables: [
+        {
+          columns: (def?.columns ?? []).map((c) => ({ key: c.key, label: c.label })),
+          rows: this.items(),
+          cellText: this.cellText,
+          empty: 'لا توجد بيانات مطابقة.',
+        },
+      ],
+      totalCount: def && !def.notPaged ? this.totalCount() : undefined,
+      printable: def?.printable,
+    };
+  });
 
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
   protected readonly exportProgress = signal<{ readonly loaded: number; readonly total: number } | null>(null);
 
-  /** M9 F11/R12: a single `pageSize: 5000` request silently dropped every row past 5,000 — this
-   * now pages through `export: true` (the server's own export-aware cap) until every row is
-   * collected, showing "جارٍ التصدير… x / y" as it goes. `notPaged` reports (only
-   * `batch-traceability`) already return everything in one call, so they skip the loop entirely. */
+  /** M9 F11/R12: pages through `export: true` (the server's own export-aware cap) until every row is collected, showing
+   * «جارٍ التصدير… x / y»; `notPaged` reports (only `batch-traceability`) return everything in one call. Uses the
+   * applied filters only (never pending edits). */
   protected async exportCsv(): Promise<void> {
     const def = this.report();
-    if (!def || !this.canRun()) return;
+    if (!def || !this.canRun() || !this.permissions.has(InventoryPermissions.Reports.Export)) return;
     this.exporting.set(true);
     this.exportError.set(null);
     this.exportProgress.set(null);
     try {
       const rows: unknown[] = [];
       if (def.notPaged) {
-        const params = { ...this.buildRequestParams(def), page: undefined, pageSize: undefined };
-        const data = await firstValueFrom(def.fetch(this.api, params));
+        const data = await firstValueFrom(def.fetch(this.api, this.buildRequestParams(def, false)));
         rows.push(...('items' in data ? data.items : (data as BatchTraceReport).transactions));
       } else {
         let page = 0;
         let total = Infinity;
         while (rows.length < total) {
-          const params = { ...this.buildRequestParams(def), page, pageSize: 5000, export: true };
+          const params = { ...this.buildRequestParams(def, false), page, pageSize: 5000, export: true };
           const data = await firstValueFrom(def.fetch(this.api, params));
           const pageRows = 'items' in data ? data.items : (data as BatchTraceReport).transactions;
           total = 'totalCount' in data ? data.totalCount : pageRows.length;

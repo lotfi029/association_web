@@ -51,6 +51,12 @@ const SHOTS = {
       },
     },
   ],
+  // UIA-R: the Reports page — the catalog (master: the side list), an inventory report and a finance statement.
+  R: [
+    { name: 'catalog', role: 'Admin', path: '/reports', widths: [1440, 390] },
+    { name: 'inventory-report', role: 'Admin', path: '/reports?m=inventory&r=current-stock', widths: [1440] },
+    { name: 'finance-report', role: 'Admin', path: '/reports?m=finance&r=fund', widths: [1440, 390] },
+  ],
 };
 
 const browser = await launch();

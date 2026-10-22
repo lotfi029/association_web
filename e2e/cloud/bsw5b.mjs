@@ -179,8 +179,12 @@ try {
   await rs2Page.goto(new URL(allHref, WEB_URL).toString());
   await rs2Page.locator('[data-report-view="rs2"]').waitFor({ timeout: 20000 });
   await rs2Page.waitForLoadState('networkidle');
-  const monthInput = await rs2Page.getByTestId('report-filters').locator('input[data-date]').inputValue();
-  const fundSelect = await rs2Page.getByTestId('report-filters').locator('select').first().inputValue();
+  // UIA-R: the filters are chips — open the month chip to read its field; an empty fund has no chip (it sits under «+ فلتر»).
+  await rs2Page.click('[data-chip="month"] .rchip__main');
+  // DF-W1: a month field reads «أكتوبر 2026» until it is edited; focused, it shows its mm/yyyy text.
+  await rs2Page.locator('[data-editor="month"] input[data-date]').focus();
+  const monthInput = await rs2Page.locator('[data-editor="month"] input[data-date]').inputValue();
+  const fundSelect = (await rs2Page.locator('[data-chip="fundId"]').count()) ? await rs2Page.locator('[data-chip="fundId"] .rchip__value').innerText() : '';
   const rs2Names = (await rs2Page.locator('[data-report-view="rs2"] table').first().locator('tbody tr td:first-child').allInnerTexts()).map((t) => t.trim());
   const rs2Late = await text(rs2Page.locator('ams-metric', { hasText: 'متأخرات الشهور السابقة' }));
   const call0 = rs2Calls[0];
@@ -229,7 +233,10 @@ try {
   await visit(ad.page, '/reports?m=finance&r=aging&fundId=');
   await ad.page.locator('[data-report-view="aging"]').waitFor();
   const agingHeads = (await ad.page.locator('[data-report-view="aging"] table').nth(1).locator('thead th').allInnerTexts()).map((t) => t.trim());
-  const agingFilters = await ad.page.getByTestId('report-filters').locator('label').allInnerTexts();
+  // UIA-R: the filters on the bar plus the ones under «+ فلتر».
+  await ad.page.click('.rchip__add');
+  await ad.page.locator('[data-add]').first().waitFor();
+  const agingFilters = await ad.page.getByTestId('report-filters').locator('.rchip__label, [data-add]').allInnerTexts();
   proof.check('R-S4 «الكفالات المتأخرة»: «هاتف الكافل» column, a fund filter', agingHeads.includes('هاتف الكافل') && agingFilters.some((l) => l.includes('الصندوق')), agingHeads.join(' | '));
   await proof.step(ad, 'R-S4');
   await csvCheck(ad.page, 'R-S4');

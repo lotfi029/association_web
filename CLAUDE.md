@@ -222,7 +222,7 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
 ## UIA-W — pager, sidebar, Reports (`docs/UIA-W-PLAN-REVISED.md` v2; plan `docs/UI-REDESIGN-A-PLAN.md`)
 
 - **One pager: `ui/pager` (`ams-pager`)**, 1-based, also inside `ams-paged-table`. No list draws its own «السابق / التالي»
-  and no `.pagination` / `.pager` / `.page-btn` class exists outside it (the three report screens until UIA-R). It hides while every row fits the smallest size
+  and no `.pagination` / `.pager` / `.page-btn` class exists anywhere outside it. It hides while every row fits the smallest size
   (20); its breakpoints are the three mixins only (`bp-tablet` hides «اذهب إلى», `bp-phone` takes two rows).
 - **Page and size live in the URL** (`page`, `pageSize`, dropped at their defaults) through
   `core/paging/paging-query.ts` `PagingQuery`: `reset` names the filters (a change goes back to page 1), `ready` holds
@@ -242,3 +242,21 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
 - **Pins** (≤ 5, «المثبّتة», expanded list only): `ams.sidebar.pins.<employeeId>`, no id → nothing stored; a pin to a page
   the role can't open is dropped on read and the stored list rewritten. All storage goes through `util/safe-storage.ts`.
 - **No two pages in one module share an icon** (`ia.spec.ts`; the module's own icon and `dashboard` exempt).
+- **Reports: `/reports` with no `r` is the catalog** (`layout/hub/report-catalog`, its own chunk; search folded by
+  `util/arabic-normalize.ts`, module chips in `?m=`, no favourites or recents); **with `r` the report is full width in
+  `ui/report-shell` (`ams-report-shell`)** — one `h1` (the hub's, `sr-only` there), the title an `h2`, the breadcrumb
+  back. Settings keeps the side list (`IaPage.layout: 'side'` vs `'catalog'`).
+- **One report shell, three adapters.** Each module's screen only maps its registry to `ReportViewModel`
+  (`ui/report-shell/report-view-model.ts`, types only — `ui` can't import `core`) and keeps its own fetch and CSV loop.
+  Never a second filter bar, pager, table or header in a report screen.
+- **Report filters live in the URL as `f.<param>`** (`core/report/report-query.ts` `ReportQuery`): an edit stays pending
+  («تغييرات غير مطبّقة») until «تطبيق», which writes every filter and goes back to page 1; a chip's ✕ applies at once;
+  nothing is fetched while a required filter is empty («اختر … لعرض التقرير.»). Finance's old bare names (`fundId`,
+  `from`, …) are mapped once with `replaceUrl` [V8]. A required select opens on «اختر …», never on its first option.
+- **`requires` is a static registry field** [W5] (the catalog's «يحتاج اختيار» reads it with no screen loaded); each
+  registry's spec checks it equals the filters marked required.
+- **Report tables are `ams-table`s in `ams-table-group`** (titles, a `footer` row — kept under an empty table too,
+  `customizable` off for several tables). Metrics come only from the API's totals, never a sum of one page's rows.
+- **Printing a report is `ams-print-page` + the one `styles/_print.scss`**: title, the applied filters and «طُبع في» on
+  paper; a paged report prints its current page with «صفحة x من y». `ams-table`'s card mode is `screen` only, so paper
+  keeps the table. R1 / plan / R2 prints are unchanged (pixel-compared).

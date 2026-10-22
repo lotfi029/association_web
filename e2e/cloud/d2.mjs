@@ -54,6 +54,16 @@ async function sideState(page) {
   }));
 }
 
+/** UIA-R: the Reports catalog — section names and cards (a card with «يُفتح من سجله» is a link to another page). */
+async function catalogState(page) {
+  await page.locator('.hub--catalog[data-catalog-ready]').waitFor({ timeout: 10000 });
+  return page.evaluate(() => ({
+    groups: [...document.querySelectorAll('.rcat__head')].map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()),
+    items: [...document.querySelectorAll('.rcat__card')].map((e) => ({ tab: e.getAttribute('data-tab-id'), report: e.getAttribute('data-report'), link: !!e.querySelector('.rcat__badge--link') })),
+    tab: document.querySelector('.hub')?.getAttribute('data-tab-id'),
+  }));
+}
+
 /** A leave for the Cook on a free future day (Admin, for-employee); returns its id. */
 async function leaveFor(admin, employeeId, reason) {
   for (let i = 0; i < 12; i++) {
@@ -144,7 +154,7 @@ try {
     // Reports
     if (repAllowed) {
       await visit(s.page, '/reports');
-      const st = await sideState(s.page);
+      const st = await catalogState(s.page);
       const mods = REPORTS_PAGE.tabs.filter((t) => tabAllowed(t, has));
       proof.check(`${role}: Reports groups = its modules`, eq(st.groups, mods.map((t) => t.label)), st.groups.join(' | '));
       for (const t of mods) {
@@ -251,17 +261,14 @@ try {
   for (const [m, list] of Object.entries(REPORTS)) {
     for (const r of list) {
       await visit(adm.page, `/reports?m=${m}&r=${r.key}`);
-      await adm.page.locator('.hub--side[data-side-ready]').waitFor();
-      const ok =
-        m === 'finance'
-          ? // a report with a required filter (e.g. «كشف حساب» needs the account) opens on its card + filters, the view after
-            await adm.page.locator('.hub__panel--side [data-testid="report-filters"]').waitFor({ timeout: 10000 }).then(
-              async () => (await adm.page.locator('.hub__panel--side').innerText()).includes(r.label),
-              () => false,
-            )
-          : await adm.page.locator('.hub__panel--side h1', { hasText: r.label }).waitFor({ timeout: 10000 }).then(() => true, () => false);
-      const current = await adm.page.locator('.hside__item[aria-current="page"]').getAttribute('data-report');
-      proof.check(`Reports › ${m} › «${r.label}» opens and is the current item`, ok && current === r.key, `${current}`);
+      // UIA-R: the report opens full width in the report shell (its h2 + breadcrumb), even when a required filter is
+      // still to be chosen (the filters show, the view after).
+      const ok = await adm.page.locator('.hub--report [data-testid="report-filters"]').waitFor({ timeout: 10000 }).then(
+        async () => (await adm.page.locator('.hub--report h2').innerText()).includes(r.label),
+        () => false,
+      );
+      const current = (await adm.page.locator('.rshell__crumbs [aria-current="page"]').innerText().catch(() => '')).trim();
+      proof.check(`Reports › ${m} › «${r.label}» opens and is the breadcrumb's current item`, ok && current === r.label, `${current}`);
       await proof.step(adm, `report ${m}/${r.key}`);
     }
   }
@@ -282,18 +289,19 @@ try {
     proof.check(`Reports › ${m} › ${key}: CSV exports as before (UTF-8 Arabic)`, !!dl && arabic, name);
   }
   await visit(adm.page, '/reports');
-  await adm.page.locator('.hub--side[data-side-ready]').waitFor();
-  await adm.page.locator('.hside__search input').fill('حركة');
+  await adm.page.locator('.hub--catalog[data-catalog-ready]').waitFor();
+  await adm.page.locator('[data-testid="report-search"]').fill('حركة');
   await adm.page.waitForTimeout(200);
-  const hits = await adm.page.$$eval('.hside__item', (els) => els.map((e) => e.textContent.trim()));
-  proof.check('Reports: the list search filters («حركة»)', hits.length > 0 && hits.every((h) => h.includes('حركة')), hits.join(' | '));
+  // UIA-R: the catalog searches the name and the description.
+  const hits = await adm.page.$$eval('.rcat__card', (els) => els.map((e) => e.textContent.trim()));
+  proof.check('Reports: the catalog search filters («حركة»)', hits.length > 0 && hits.every((h) => h.includes('حركة')), hits.join(' | '));
   await adm.page.screenshot({ path: out('d2-reports-search-1440.png') });
 
   // R1 from the hub (KitchenManager)
   const km = await login(browser, 'KitchenManager');
   await visit(km.page, '/reports?m=kitchen');
-  await km.page.locator('.hub--side[data-side-ready]').waitFor();
-  const kmLinks = await km.page.$$eval('a.hside__item', (els) => els.map((e) => e.getAttribute('data-report')));
+  await km.page.locator('.hub--catalog[data-catalog-ready]').waitFor();
+  const kmLinks = await km.page.$$eval('.rcat__card:has(.rcat__badge--link)', (els) => els.map((e) => e.getAttribute('data-report')));
   proof.check('KitchenManager: R1 / plan / R2 listed under «المطبخ» (D-4)', eq(kmLinks, ['r1-production', 'r1-plan', 'r2-season']), kmLinks.join(','));
   await km.page.locator('a[data-report="r1-production"]').click();
   await km.page.waitForURL(/\/kitchen\/production\?tab=orders/);

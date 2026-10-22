@@ -58,6 +58,12 @@ try {
   });
   for (const [name, path] of PAGES) {
     await visit(s.page, path);
+    // UIA-R: a report's date filter is in its chip's editor, applied with «تطبيق».
+    const report = path.startsWith('/reports');
+    if (report) {
+      await s.page.locator('[data-chip="asOf"] .rchip__main, [data-chip="from"] .rchip__main').first().click();
+      await s.page.locator('[data-editor] input[data-date]').first().waitFor();
+    }
     const field = s.page.locator('input[data-date]:visible').first();
     if (!(await field.count())) {
       proof.fail(`${name}: no date field on ${path}`);
@@ -65,9 +71,12 @@ try {
     }
     const from = sent.length;
     await fillDate(field, '2026-09-01');
+    // A report's chip editor closes on «تطبيق», so its field is read before applying.
+    const typed = report ? await field.inputValue() : null;
+    if (report) await s.page.click('[data-testid="report-apply"]');
     await s.page.waitForLoadState('networkidle');
     await s.page.waitForTimeout(400);
-    const shown = await field.inputValue();
+    const shown = typed ?? (await field.inputValue());
     const calls = sent.slice(from);
     const iso = calls.filter((c) => c.includes('2026-09-01'));
     const dmy = calls.filter((c) => c.includes('01/09/2026'));

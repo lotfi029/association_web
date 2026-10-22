@@ -8431,6 +8431,9 @@ Quick nav (Ctrl+K) is descoped (owner): `layout/search/search-dialog.ts` already
   `.sb__scroll .sb__badge`.
 - `app-sidebar.scss` is 7.37 kB: a new build warning over the 4 kB component budget (error at 8 kB) — the mixin is
   emitted twice by design (W4).
+- **Correction (found at UIA-R): the UIA-S build was also over the initial-bundle budget** — 527.85 kB against 510 kB
+  (`master` 509.81 kB), mostly `app-sidebar.ts` (29.6 kB minified). The gate printed it but my `tail` cut the line, so
+  the UIA-S report said only the component budget. A warning, not an error; the budget itself is the owner's call.
 
 **Checks.**
 - `ng lint` 0 errors; `ng test` 62 files, 461 tests (new: `safe-storage`, `ia` icon uniqueness, `app-sidebar` — hooks once,
@@ -8458,3 +8461,128 @@ Quick nav (Ctrl+K) is descoped (owner): `layout/search/search-dialog.ts` already
 
 **Findings.** ① fixed (collapse, saved); ② fixed (flyout with names, unique icons per module); ③ fixed (dot in the rail,
 badges in the flyout); ④ pins fixed, quick nav descoped (above).
+
+## UIA-R — reports catalog and shared report shell (cloud, claude/nifty-cori-xh6jw6)
+
+**Why.** `docs/REPORTS-REDESIGN-REVIEW.md` ①–⑨. Plan §R, `docs/UIA-W-PLAN-REVISED.md` v2 (V3, V8, V9, V10, W2, W5, W7, W8).
+
+**Changes.**
+- **`ui/report-shell`** — `report-view-model.ts` (types only [W2]: `ReportViewModel`, `ReportFilterVm`, `ReportQueryState`,
+  `missingRequired`) and `ams-report-shell`: breadcrumb «التقارير › module › report» (links back to the catalog and to
+  the module), header (category icon, `h2`, description), «نسخ الرابط» (toast «تم نسخ الرابط») / «طباعة» / «تصدير CSV»
+  in the same place on every report; filter chips — required first on `--warning-bg`, a من/إلى pair as one «الفترة»
+  chip («من … إلى …»), an editor under the bar for the open chip (the existing `ams-field` / `ams-date-range` /
+  checkbox, or a `custom` template from the screen), «+ فلتر» for unset optional filters, ✕ on an optional chip
+  (applies at once), «تغييرات غير مطبّقة» + «تطبيق» (disabled until something changed and every required filter is set
+  [W8]); then metrics, `ams-table-group`, notes (`data-testid="report-summary"` [V10]) and `ams-pager`.
+- **`core/report/report-query.ts` `ReportQuery`** — the filters in the URL as `f.<param>` (an explicit empty value is
+  kept when the filter has a non-empty default), pending edits, `linked` (a new kitchen clears the season), `legacy`
+  (finance: bare names read once and rewritten with `replaceUrl` [V8]), the page through `PagingQuery`.
+- **`ams-table`, additive:** `footer` (`<tfoot>`; a «الإجمالي» card in card mode and under an empty table), `label`
+  (the scroll region's name), `customizable`; the card switch is `screen and (max-width: 1080px)` so paper keeps the
+  table. **`ui/table/table-group.ts` `ams-table-group`**: titled tables, rows wrapped with their index (two identical
+  rows keep distinct ids).
+- **Registries [W5]:** a static `requires` and optional `printable` on every entry of the three registries; a spec per
+  registry checks `requires` = the filters marked required (inventory: beneficiary-assistance, batch-traceability;
+  finance: the ten listed in pre-flight 8; kitchen: none). Two existing specs were extended, not replaced.
+- **Screens → adapters**, in order inventory → kitchen → finance: each keeps its fetch, its name resolution and its CSV
+  loop (`Reports.Export` gate unchanged), maps its registry to the view model, and lost its `.pagehead`, filter grid,
+  export row and pager (`reports-page.{html,scss}` ×2 and `finance-reports-page.{html,scss}` deleted). Finance moves
+  from `table.lines` to `ams-table-group`, its sponsor / beneficiary pickers are `custom` editors owned by the screen,
+  and «التقارير المالية» with its intro is gone: «— من الحركات المعتمدة في صناديق نطاقك.» now ends the descriptions of the
+  eight ledger reports (fund, account, balances, cash, bank, ie, kitchen, position).
+- **Catalog** (`layout/hub/report-catalog`): search over name + description through **`util/arabic-normalize.ts`** [W7]
+  («اصناف» finds «الأصناف»), «الكل» + one chip per allowed module (`?m=`), one section per module (icon, name, count), a
+  3 / 2 / 1-column grid of `<a>` cards with «يحتاج اختيار» / «يُفتح من سجله». Gating unchanged (`sideEntryVisible`, the
+  R1/plan/R2 links' `anyOf` / `allOf`). `REPORT_CATEGORY_ICON` in `core/nav/ia.ts` (`package`, `chef`, `wallet` — the
+  sidebar's module icons, `chef` kept [V6]); a new `link` icon.
+- **Hub:** `IaPage.layout: 'side' | 'catalog'`; Reports is `catalog`, Settings stays `side` (`HubSide` for Settings
+  only). No `r` → the catalog (`hub--catalog`, `data-catalog-ready` and the old `data-side-ready`); `r` → the screen full
+  width (`hub--report`) — only on the catalog page [V9]. The catalog is its own chunk (dynamic import through
+  `NgComponentOutlet`, the hub's pattern for screens).
+
+**Deviations / decisions.**
+- **The one `h1` in the report view is `sr-only`** («التقارير», the hub's): the breadcrumb shows the path and the shell's
+  `h2` the report, so a visible page header would only repeat them.
+- **Chip editors open under the bar, not in a floating popover** — no anchored-overlay primitive exists (pre-flight 6),
+  and an inline panel works the same at 390px.
+- **Catalog grid breakpoints:** the plan's 1200 / 768 replaced by `bp-tablet` / `bp-phone` [W1].
+- **Print reconciliation:** `report-common.scss` holds no print rules; the one A4 sheet was already `styles/_print.scss`
+  (`ams-print-page`). Nothing moved; four print rules were added there (no table min-width, no scroll region, static
+  `th`, auto row height). **R1, plan and R2 prints are pixel-identical before / after** (full-page print-media captures,
+  master on :4300 vs this branch). **A paged report prints its current page** with «صفحة x من y» in the header line
+  (not the export loop).
+- **A required select opens on «اختر …»** (finance «الحساب» / «الصندوق»): found by the shell spec — without it the native
+  select showed the first account as if chosen and set it as a pending value.
+- **An empty finance table keeps its footer** under the empty message (the first comparison found «مصروفات الكفالات» lost
+  its two «الإجمالي 0.00» rows).
+
+**Reports without metric tiles:** every inventory report (12) and every kitchen report (11) — their replies carry rows
+and a row count only; the kitchen extras report's totals line is a note. Finance's tiles are its views' `metrics`.
+
+**Correctness.** `grep -rn "reduce(\|\bsum\b"` over the three adapters, `ui/report-shell` and `layout/hub`: only the
+hub's existing badge count — no metric or footer is computed from a page's rows. The finance views are unchanged (they
+map API totals). **Every finance report compared with master** (Admin, the same filters, cell for cell — head, rows,
+footers, metrics): fund, account, balances, cash, bank, ie, spn, rs1, rs2, aging, register, position, loan-fund
+identical; kitchen and rs3 have only empty tables — the same titles and empty texts, and rs3's two footers now kept.
+`grep` for `.pagination` / `.pager` / `.page-btn` anywhere in `src`: **no match**.
+
+**Checks.**
+- `ng lint` 0 errors; `ng test` 67 files, 486 tests (new: `arabic-normalize`, `report-query`, `report-shell` — layout,
+  chips, pending + «تطبيق», a missing required filter, «+ فلتر» / ✕, a custom editor, copy / print / CSV, states —,
+  `report-catalog`, the three registries' `requires`; `ia.spec` Reports = catalog + category icons);
+  `ng build --configuration production`: the old `AssetsCards` warning, the two component-style budgets
+  (`app-sidebar.scss` 7.57 kB from UIA-S, `report-shell.scss` 4.64 kB) and **the initial bundle at 530.68 kB** (UIA-S
+  527.85 kB; this phase +2.8 kB for the hub's catalog logic — the catalog itself loads on demand); hex / date / NameEn /
+  secret gates 0.
+- **Live — `e2e/cloud/uiar.mjs`, 52 checks, 0 failures, zero 403, no GUID:**
+  - the catalog shows exactly each role's modules (InventoryManager inventory, KitchenManager kitchen, Accountant finance,
+    Admin all three), every section and card with its category icon, exactly one `h1`; Storekeeper (no report module)
+    refused as before;
+  - search «اصناف» finds; a module chip keeps `?m=`; three «يُفتح من سجله» cards; «يحتاج اختيار» on beneficiary-assistance,
+    batch-traceability, fund, account and not on current-stock; Arabic only; axe 0 serious on `/reports` and on a report;
+  - a card opens stock-movement full width (no side list, one `h1`, `h2` = the title); size 20, page 2 →
+    `page=2&pageSize=20` in the URL and `page=1` on the wire (0-based); a reload keeps both;
+  - an edit is pending («تغييرات غير مطبّقة», nothing in the URL); «تطبيق» writes `f.transactionType=Receipt` and page 1;
+    the link opened in a new tab shows «استلام»; the breadcrumb «التقارير» goes back to the catalog;
+  - «نسخ الرابط» puts the URL on the clipboard with «تم نسخ الرابط»; CSV downloads in UTF-8 Arabic for inventory,
+    kitchen and finance;
+  - print (`ie`): title, «من تاريخ … · إلى تاريخ … · طُبع في …» (Cairo), the table on paper; the shell, sidebar and buttons
+    hidden; `e2e/cloud/out/uiar-print-ie.pdf` is A4;
+  - [V8] `/finance/reports?r=ie&from=2026-01-01&to=2026-03-31` → `/reports?…&f.from=2026-01-01&f.to=2026-03-31`, the
+    same period sent to the API;
+  - «كشف حساب» without an account: «اختر الحساب لعرض التقرير.», no `account-statement` request, «تطبيق» disabled;
+  - `scrollWidth ≤ clientWidth` at 390 / 768 / 1100 / 1440 on the catalog, a blocked report and current-stock.
+- **Screenshots** (master on :4300 vs this branch): `docs/uia-w/R-{catalog-1440,catalog-390,inventory-report-1440,finance-report-1440,finance-report-390}-{before,after}.jpg`.
+
+**Older suites** on this branch (`w0`–`w12`, `fu1`, `d1`, `d2`, and the report proofs `bsw0`, `bsw5b`, `kxw4`, `r2w8`,
+`r2wfu6`):
+- pass: `d2` (310), `bsw5b` (31), `kxw4` (15), `r2w8` (52), `r2wfu6` (10), `w2`–`w12` (`w11` opens the ten finance
+  reports through the old `/finance/reports?r=…` links and downloads each CSV; `w12` 748 steps, the Arabic-only sweep
+  now over the catalog and the report views), `fu1`;
+- not this change (each checked):
+  - `w0` — the stale catalog-200 assertion (UIA-P);
+  - `w1` — the `fillDate` crash (identical on `master`), and a new 390px overflow on `/inventory/kitchen-requests`: the hub
+    tab strip («مرتجعات المطبخ» at x = −22, page 490 / 390) — **the same 490 / 390 on `master`** with this data (a tab
+    badge widens the strip); `ams-tabs` is untouched here — a follow-up;
+  - `d1` — its stale sponsorship-tab assertion (UIA-S); every legacy report redirect passes;
+  - `bsw0` — the calendar dialog on `/finance/transactions` never opens: **`master`'s own `bsw0` fails at the same step**
+    (`.ams-date` → `[role="dialog"]`); its two report date checks pass after the changes below.
+- **e2e changes** (the DOM really changed):
+  - `login.mjs` `hubTabs`: waits for `.hub--catalog[data-catalog-ready]` too (its module chips carry `data-side-tab`);
+  - `d2`: the side-list reads (`.hside__item`, `.hub__panel--side h1`, `.hside__search`, `a.hside__item`) → the catalog
+    (`.rcat__card` with `data-report` / `data-tab-id`, `.rcat__badge--link`, `[data-testid="report-search"]`) and the
+    report view (`.hub--report h2`, the breadcrumb's `aria-current`); the search check now matches name or description;
+  - `bsw5b`: R-S2's month and fund read from the chips (the month field focused first — DF-W1 shows «أكتوبر 2026» until
+    edited, which the old check never met because it read the always-visible field); R-S4's filters = the chips plus
+    «+ فلتر»;
+  - `bsw0`: a report's date chip opened, typed, read, then «تطبيق»;
+  - `kxw4`: the kitchen filter added from «+ فلتر», chosen, applied;
+  - `r2w8`, `r2wfu6`: `.repbody` → `[data-report-view="…"]`; the loan-fund period read from the «الفترة» chip's editor.
+
+**Findings.** ① fixed (one `h1`, the report an `h2`); ② fixed (filters in the URL, «تطبيق», copy link); ③ fixed (the three
+actions in one place, print for every report); ④ fixed (a catalog, no 37-item scroll on a phone); ⑤ fixed (one pager,
+one table); ⑥ partly — the shared metrics slot exists and finance uses it; inventory and kitchen have no API totals
+(listed above), tiles for them need an API session; ⑦ fixed (descriptions and «يحتاج اختيار» / «يُفتح من سجله» on the
+cards; favourites and recents out of scope by decision); ⑧ already gone (pre-flight 4); ⑨ fixed («تطبيق» and the
+«اختر … لعرض التقرير.» state).

@@ -17,15 +17,12 @@
         <ams-empty message="لا توجد دفعات مطابقة." />
       </div>
     </ams-table>
-    @if (totalCount() > pageSize) {
-      <div class="pagination">
-        <span>صفحة {{ page() + 1 }} من {{ pageCount() }} — {{ totalCount() }} صف</span>
-        <div class="pagination__actions">
-          <button type="button" class="page-btn" [disabled]="page() === 0" (click)="prevPage()">السابق</button>
-          <button type="button" class="page-btn" [disabled]="page() + 1 >= pageCount()" (click)="nextPage()">التالي</button>
-        </div>
-      </div>
-    }
+    <ams-pager
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="totalCount()"
+      (pageChanged)="paging.changed($event)"
+    />
   }
 </ams-card>
 

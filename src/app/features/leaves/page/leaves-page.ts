@@ -5,13 +5,14 @@ import { currentYearCairo, formatDateOnly, formatTimeOnly } from '@core/date/dat
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { HrPermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
-import { ServerPaging } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsMeter } from '@ui/meter/meter';
+import { AmsPager } from '@ui/pager/pager';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
@@ -40,7 +41,7 @@ import { LeaveApiService } from '../services/leave-api.service';
  */
 @Component({
   selector: 'app-leaves-page',
-  imports: [AmsAttentionList, AmsButton, AmsCard, AmsDrawer, AmsEmpty, AmsField, AmsMeter, AmsPill, AmsReasonDialog, LeaveRequestForm, RouterLink],
+  imports: [AmsAttentionList, AmsButton, AmsCard, AmsDrawer, AmsEmpty, AmsField, AmsMeter, AmsPager, AmsPill, AmsReasonDialog, LeaveRequestForm, RouterLink],
   templateUrl: './leaves-page.html',
   styleUrl: './leaves-page.scss',
 })
@@ -77,8 +78,8 @@ export class LeavesPage {
   // ---- filters + list (manager/HR) ----
   protected readonly statusFilter = signal<LeaveStatus | ''>('');
   protected readonly kindFilter = signal<LeaveKind | ''>('');
-  /** WEBF-5: 0-based on the wire; any filter change returns to the first page. */
-  protected readonly paging = new ServerPaging(() => [this.statusFilter(), this.kindFilter()], { firstPage: 0 });
+  /** WEBF-5: 0-based on the wire; any filter change returns to the first page. UIA-P: page and size in the URL. */
+  protected readonly paging = new PagingQuery(() => [this.statusFilter(), this.kindFilter()], { firstPage: 0, total: (): number => this.listTotal() });
 
   protected readonly list = httpResource<LeaveRequestListPage>(() => {
     if (!this.canViewAll()) return undefined;
@@ -95,10 +96,6 @@ export class LeavesPage {
   protected readonly listItems = computed<readonly LeaveRequestSummary[]>(() => this.list.value()?.items ?? []);
   /** The leave list carries its total in the body (`LeaveRequestListPage.totalCount`), not `X-Total-Count`. */
   protected readonly listTotal = computed(() => this.list.value()?.totalCount ?? 0);
-  protected readonly listPages = computed(() => Math.max(1, Math.ceil(this.listTotal() / this.paging.pageSize())));
-  protected goToPage(page: number): void {
-    this.paging.page.set(Math.min(Math.max(1, page), this.listPages()));
-  }
 
   // ---- "my requests" (plain Employee) ----
   protected readonly mine = httpResource<readonly LeaveRequestSummary[]>(() =>

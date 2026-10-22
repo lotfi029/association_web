@@ -136,8 +136,11 @@ try {
     const q = new URL(dr.url()).search;
     const direct = await lib.api('GET', `/api/inventory/documents${q}`, f.tokens.sk);
     await s.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
-    const summary = await s.page.locator('.ams-paged-table__summary').innerText();
-    proof.check(`Storekeeper «الكل»: the list = the API (${direct.totalCount}, kinds ${direct.types.join(',')})`, mine.totalCount === direct.totalCount && summary.includes(String(direct.totalCount)), summary);
+    // UIA-P: ams-pager hides while every row fits the smallest page (20) — then the rows are the count.
+    const rowCount = await s.page.locator('tr.ams-table-row').count();
+    const summary = direct.totalCount > 20 ? await s.page.locator('.ams-pager__summary').innerText() : `${rowCount} صف، بلا ترقيم`;
+    const shown = direct.totalCount > 20 ? summary.includes(String(direct.totalCount)) : rowCount === direct.totalCount;
+    proof.check(`Storekeeper «الكل»: the list = the API (${direct.totalCount}, kinds ${direct.types.join(',')})`, mine.totalCount === direct.totalCount && shown, summary);
     const typeOpts = await s.page.locator('[data-testid="docs-filters"] select').first().locator('option').allInnerTexts();
     proof.check('Storekeeper: the type filter offers only the kinds the API returned', typeOpts.length === direct.types.length + 1, typeOpts.join(' | '));
     await proof.step(s, 'inventory › all documents');
@@ -187,13 +190,13 @@ try {
     proof.check('Admin: «الكل» is the first InvDocs tab and selected', (await s.page.locator(`${tabSel('all')}[aria-selected="true"], ${tabSel('all')}[aria-current]`).count()) > 0 || (await s.page.locator('.hub [role="tab"]').first().getAttribute('data-tab-id')) === 'all');
     proof.check(`Admin: more than 200 documents (${first.totalCount})`, first.totalCount > 200, `${first.totalCount}`);
     numbers.total = first.totalCount;
-    const [r100] = await Promise.all([docsResp(s.page), s.page.locator('.ams-paged-table__size select').selectOption('100')]);
+    const [r100] = await Promise.all([docsResp(s.page), s.page.locator('.ams-pager__size select').selectOption('100')]);
     await r100.finished();
     for (let i = 0; i < 2; i++) {
       await Promise.all([docsResp(s.page), s.page.getByRole('button', { name: 'الصفحة التالية' }).click()]);
     }
     await s.page.waitForTimeout(400);
-    const sum = await s.page.locator('.ams-paged-table__summary').innerText();
+    const sum = await s.page.locator('.ams-pager__summary').innerText();
     const p3 = await lib.api('GET', '/api/inventory/documents?page=3&size=100', f.tokens.admin);
     const shown = await s.page.$$eval('tr.ams-table-row [data-doc]', (els) => els.map((e) => e.getAttribute('data-doc')));
     proof.check(`Admin: rows 201–300 = the API page 3 (${sum})`, sum.includes('201') && sum.includes('300') && JSON.stringify(shown) === JSON.stringify(p3.items.map((x) => x.number)), `${shown[0]}…${shown.at(-1)} vs ${p3.items[0]?.number}…${p3.items.at(-1)?.number}`);

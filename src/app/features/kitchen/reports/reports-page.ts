@@ -1,26 +1,25 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
+import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { reportCategory } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import { ReportQuery } from '@core/report/report-query';
 import { downloadCsv, toCsv } from '@core/csv/csv';
 import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
 import { KitchenSeasonReportsApiService } from '@data/kitchen/kitchen-season-reports-api.service';
 import { ProductionExtrasApiService } from '@data/kitchen/production-extras-api.service';
-import { enumOptions } from '@util/enum-labels';
 import type { KitchenReportPage } from '@data/kitchen/models/kitchen-report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsDateRange } from '@ui/field/date-range';
-import { dateRangeRoles } from '@util/date-filters';
-import { AmsTable, TableColumn } from '@ui/table/table';
-import { KITCHEN_REPORTS, KitchenReportCtx, findKitchenReport } from './report-registry';
+import type { FieldOption } from '@ui/field/field';
+import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
+import type { ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { enumOptions } from '@util/enum-labels';
+import { KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
 
 const MODE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الأنواع' },
@@ -28,13 +27,29 @@ const MODE_OPTIONS: readonly FieldOption[] = [
   { value: 'Bulk', label: 'جماعي' },
 ];
 
-/** M8 — `/kitchen/reports/:key` (K10). One generic page drives every Kitchen report (W6: + «الوجبات حسب الراعي»)
- * from `report-registry.ts`'s own config, mirroring `InventoryReportsPage`'s own shape exactly. */
+/** M8 — the kitchen reports (K10; W6 «الوجبات حسب الراعي»; KXW-4 the extras), one generic screen over
+ * `report-registry.ts`. UIA-R: an adapter from the registry to `ams-report-shell` — the inventory screen's shape: filters
+ * in the URL (`f.<param>`), 1-based page on screen and 0-based on the wire, the CSV loop (or the server's own CSV,
+ * W13) unchanged. The extras report's totals line is a note (`data-testid="report-summary"`). */
 @Component({
   selector: 'app-kitchen-reports-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsTable],
-  templateUrl: './reports-page.html',
-  styleUrl: './reports-page.scss',
+  imports: [AmsReportShell],
+  template: `
+    <ams-report-shell
+      [vm]="vm()"
+      [query]="query"
+      [status]="status()"
+      [error]="resultError()"
+      [moduleId]="category.id"
+      [moduleLabel]="category.label"
+      [icon]="category.icon"
+      [canExport]="permissions.has(KitchenPermissions.Reports.Export)"
+      [exporting]="exporting()"
+      [exportProgress]="exportProgress()"
+      [exportError]="exportError()"
+      (exportCsv)="exportCsv()"
+    />
+  `,
 })
 export class KitchenReportsPage {
   private readonly api = inject(KitchenReportsApiService);
@@ -42,42 +57,37 @@ export class KitchenReportsPage {
   private readonly extrasApi = inject(ProductionExtrasApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
-  protected readonly reports = KITCHEN_REPORTS;
+  protected readonly category = reportCategory('kitchen');
 
   private readonly paramMap = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   private readonly queryMap = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
-  /** D1 (design v2): hosted by the Reports hub (`/reports?m=…&r=<key>`); `:key` is the pre-v2 `/kitchen/reports/:key` form. The
-   * hub without `r` opens the report the old nav item opened (stock). */
+  /** Hosted by the Reports hub (`/reports?m=kitchen&r=<key>`); `:key` is the pre-v2 `/kitchen/reports/:key` form. */
   protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'stock');
   protected readonly report = computed(() => findKitchenReport(this.reportKey()));
-  /** من/إلى pairs render as one `ams-date-range`; the params and query string stay two. */
-  protected readonly rangeRoles = computed(() => dateRangeRoles(this.report()?.filters ?? []));
 
   protected readonly ctx = computed<KitchenReportCtx>(() => ({ referenceStore: this.referenceStore }));
 
-  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
+  private readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المطابخ' },
     ...[...this.referenceStore.kitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
   ]);
-  protected readonly productOptions = computed<readonly FieldOption[]>(() => [
+  private readonly productOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الأصناف' },
     ...[...this.referenceStore.products().values()].map((p) => ({ value: p.id, label: p.nameAr })),
   ]);
-  protected readonly mealOptions = computed<readonly FieldOption[]>(() => [
+  private readonly mealOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الوجبات' },
     ...[...this.referenceStore.meals().values()].map((m) => ({ value: m.id, label: m.nameAr })),
   ]);
-  protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() => [
+  private readonly beneficiaryOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المستفيدين' },
     ...[...this.referenceStore.beneficiaries().values()].map((b) => ({ value: b.id, label: b.fullNameAr })),
   ]);
-  protected readonly modeOptions = MODE_OPTIONS;
 
-  protected optionsFor(kind: string): readonly FieldOption[] {
+  private optionsFor(kind: string): readonly FieldOption[] {
     switch (kind) {
       case 'kitchen':
         return this.kitchenOptions();
@@ -88,7 +98,7 @@ export class KitchenReportsPage {
       case 'beneficiary':
         return this.beneficiaryOptions();
       case 'mealDistributionMode':
-        return this.modeOptions;
+        return MODE_OPTIONS;
       case 'extraReason':
         return [{ value: '', label: 'كل الأسباب' }, ...enumOptions('extraReason')];
       case 'extraCharge':
@@ -98,45 +108,48 @@ export class KitchenReportsPage {
     }
   }
 
-  protected readonly filterValues = signal<Record<string, string>>({});
-  protected readonly page = signal(0);
-  protected readonly pageSize = 50;
+  protected readonly query: ReportQuery = new ReportQuery({
+    params: () => this.report()?.filters.map((f) => f.param) ?? [],
+    total: () => this.totalCount(),
+  });
 
-  protected navigateTo(key: string): void {
-    this.filterValues.set({});
-    this.page.set(0);
-    // D1: stay in the hub, keeping its module (`m`); drop the previous report's filters.
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { m: this.queryMap().get('m'), r: key } });
-  }
+  private readonly filterVms = computed<readonly ReportFilterVm[]>(() =>
+    (this.report()?.filters ?? []).map((f) => {
+      if (f.kind === 'date') {
+        return { param: f.param, label: f.label, required: false, kind: 'date', display: (v: string) => (v ? formatDateOnly(v) : '—') };
+      }
+      const options = this.optionsFor(f.kind);
+      return {
+        param: f.param,
+        label: f.label,
+        required: false,
+        kind: 'select',
+        options,
+        display: (v: string) => options.find((o) => o.value === v)?.label ?? '—',
+      };
+    }),
+  );
 
-  protected updateFilter(param: string, value: string): void {
-    this.filterValues.set({ ...this.filterValues(), [param]: value });
-    this.page.set(0);
-  }
-
-  protected readonly canRun = computed(() => !!this.report());
-
-  private buildRequestParams(def: NonNullable<ReturnType<typeof findKitchenReport>>): Record<string, unknown> {
-    const values = this.filterValues();
-    const params: Record<string, unknown> = { page: this.page(), pageSize: this.pageSize };
+  private buildRequestParams(def: KitchenReportDef, paged: boolean): Record<string, unknown> {
+    const applied = this.query.applied();
+    const params: Record<string, unknown> = paged ? { ...this.query.wirePage() } : {};
     for (const f of def.filters) {
-      const raw = values[f.param];
+      const raw = applied[f.param];
       if (raw) params[f.param] = raw;
     }
     return params;
   }
 
-  protected readonly result = rxResource<KitchenReportPage<unknown>, { def: NonNullable<ReturnType<typeof findKitchenReport>>; params: Record<string, unknown> } | undefined>({
+  protected readonly result = rxResource<KitchenReportPage<unknown>, { def: KitchenReportDef; params: Record<string, unknown> } | undefined>({
     params: () => {
       const def = this.report();
       if (!def) return undefined;
-      return { def, params: this.buildRequestParams(def) };
+      return { def, params: this.buildRequestParams(def, true) };
     },
     stream: ({ params }) => params.def.fetch(this.api, params.params, this.seasonApi, this.extrasApi),
   });
 
-  /** M9 F10/R11: see `InventoryReportsPage`'s identical comment — `.value()` throws in the error
-   * state, so every read is guarded by `hasValue()` first. */
+  /** M9 F10/R11: `.value()` throws in the error state, so every read is guarded by `hasValue()` first. */
   protected readonly resultError = computed(() => {
     const error = this.result.error();
     if (!error) return null;
@@ -144,14 +157,14 @@ export class KitchenReportsPage {
   });
   protected readonly items = computed<readonly unknown[]>(() => (this.result.hasValue() ? this.result.value().items : []));
   protected readonly totalCount = computed(() => (this.result.hasValue() ? this.result.value().totalCount : 0));
-  /** KXW-4: an optional totals line (the extras report). */
-  protected readonly summary = computed(() => {
+  /** KXW-4: the extras report's totals line (the API's totals over the whole filter, not one page). */
+  private readonly summary = computed(() => {
     const def = this.report();
     return def?.summary && this.result.hasValue() ? def.summary(this.result.value()) : null;
   });
 
-  /** W12: a caller without the whole product / beneficiary / employee lists (e.g. Cook, no `Inventory.Products.View`)
-   * gets the names of the rows on screen through the ReferenceStore's `?ids=` lookups — never a raw id in a cell. */
+  /** W12: a caller without the whole product / beneficiary / employee lists (e.g. Cook) gets the names of the rows on
+   * screen through the ReferenceStore's `?ids=` lookups — never a raw id in a cell. */
   private readonly resolveRowNames = effect(() => {
     const ids = { productId: new Set<string>(), beneficiaryId: new Set<string>(), employeeId: new Set<string>() };
     for (const row of this.items()) {
@@ -162,46 +175,64 @@ export class KitchenReportsPage {
     if (ids.beneficiaryId.size) this.referenceStore.resolveBeneficiaries([...ids.beneficiaryId]);
     if (ids.employeeId.size) this.referenceStore.resolveEmployeeNames([...ids.employeeId]);
   });
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
 
-  protected readonly columns = computed<readonly TableColumn[]>(() => (this.report()?.columns ?? []).map((c) => ({ key: c.key, label: c.label })));
-  protected readonly rowId = (row: unknown) => JSON.stringify(row);
-  protected readonly cellText = (row: unknown, key: string): string => {
-    const def = this.report();
-    const col = def?.columns.find((c) => c.key === key);
+  protected readonly status = computed<ReportStatus>(() => {
+    if (!this.report()) return 'idle';
+    if (this.result.error()) return 'error';
+    if (this.result.hasValue()) return 'ready';
+    return 'loading';
+  });
+
+  private readonly cellText = (row: unknown, key: string): string => {
+    const col = this.report()?.columns.find((c) => c.key === key);
     return col ? col.value(row, this.ctx()) : '';
   };
 
-  protected nextPage(): void {
-    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
-  }
-  protected prevPage(): void {
-    if (this.page() > 0) this.page.update((p) => p - 1);
-  }
+  /** No kitchen report sends totals for tiles; the extras report's totals line is its note (UIA-R [V10]). */
+  protected readonly vm = computed<ReportViewModel>(() => {
+    const def = this.report();
+    const summary = this.summary();
+    return {
+      key: def?.key ?? this.reportKey(),
+      title: def?.label ?? 'تقارير المطبخ',
+      description: def?.description ?? '',
+      filters: this.filterVms(),
+      tables: [
+        {
+          columns: (def?.columns ?? []).map((c) => ({ key: c.key, label: c.label })),
+          rows: this.items(),
+          cellText: this.cellText,
+          empty: 'لا توجد بيانات مطابقة.',
+        },
+      ],
+      notes: summary ? [summary] : [],
+      totalCount: def ? this.totalCount() : undefined,
+      printable: def?.printable,
+    };
+  });
 
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
   protected readonly exportProgress = signal<{ readonly loaded: number; readonly total: number } | null>(null);
 
-  /** M9 F11/R12 — see `InventoryReportsPage.exportCsv`'s identical comment; every Kitchen report is
-   * paged (no `notPaged` variant here), so this is always the loop. */
+  /** M9 F11/R12 — the inventory screen's loop (every kitchen report is paged), or the server's own CSV (W13). Applied
+   * filters only. */
   protected async exportCsv(): Promise<void> {
     const def = this.report();
-    if (!def) return;
+    if (!def || !this.permissions.has(KitchenPermissions.Reports.Export)) return;
     this.exporting.set(true);
     this.exportError.set(null);
     this.exportProgress.set(null);
     try {
       if (def.serverCsv) {
-        // W13: the server's CSV (its Arabic labels), downloaded through core/http/download.ts
-        await def.serverCsv(this.extrasApi, this.buildRequestParams(def));
+        await def.serverCsv(this.extrasApi, this.buildRequestParams(def, true));
         return;
       }
       const rows: unknown[] = [];
       let page = 0;
       let total = Infinity;
       while (rows.length < total) {
-        const params = { ...this.buildRequestParams(def), page, pageSize: 5000, export: true };
+        const params = { ...this.buildRequestParams(def, false), page, pageSize: 5000, export: true };
         const data = await firstValueFrom(def.fetch(this.api, params, this.seasonApi, this.extrasApi));
         total = data.totalCount;
         rows.push(...data.items);

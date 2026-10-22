@@ -1,3 +1,5 @@
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -19,7 +21,8 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { ReturnDrawer } from '../drawer/return-drawer';
 
@@ -57,7 +60,7 @@ interface CreateFormModel {
  * decreases it, BR-INV-003/004). */
 @Component({
   selector: 'app-returns-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, ReturnDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, ReturnDrawer],
   templateUrl: './returns-list.html',
   styleUrl: './returns-list.scss',
 })
@@ -81,6 +84,9 @@ export class ReturnsListPage {
   });
   protected readonly items = computed(() => this.returns.value() ?? []);
 
+  /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
+  protected readonly paging = new PagingQuery(() => [this.scopeStore.selectedWarehouseId()], { ready: () => this.scopeStore.warehouseScopeLoaded(), total: (): number => this.items().length });
+  protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
   protected readonly directionOptions: readonly FieldOption[] = [
     { value: 'FromBeneficiary', label: 'من مستفيد' },
     { value: 'ToSupplier', label: 'إلى مورد' },

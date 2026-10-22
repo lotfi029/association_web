@@ -78,7 +78,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 - **The real reads (R2W-FU)**: `data/finance/r2-baseline.ts` records that API master (f8110ac) serves every A-1 … A-6, I-1,
   I-5 read — all true, no fallback read left. A future missing read is a flag set from the route list of the API commit
   you run against, never a guess. The contracts: `/loans/pending` (null sections, `canApprove`), `/loans/collections`
-  (**1-based** `page` — `ServerPaging` with `firstPage: 1`), the A-1 links on transaction rows, `POST /loans/opening` +
+  (**1-based** `page` — `PagingQuery` with `firstPage: 1`), the A-1 links on transaction rows, `POST /loans/opening` +
   `PUT /{id}/opening` (Loans.Setup — FinanceManager / Admin only), `/assets/purchase-candidates`, `/payroll/{id}/accounts`
   (Payroll.Post), the employee lookup with Assets.Manage (A-6), `openingLoans` in the two reports. A row the caller may
   not act on (`canApprove` false) reads «أنشأتها أنت — يعتمدها شخص آخر» with no buttons; the coverage wording is always the
@@ -219,3 +219,44 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
   stored data). `e2e/cloud/login.mjs` `launch()` sets a UTF-8 locale, without which Chromium saves an Arabic download
   name as «download».
 
+## UIA-W — pager, sidebar, Reports (`docs/UIA-W-PLAN-REVISED.md` v2; plan `docs/UI-REDESIGN-A-PLAN.md`)
+
+- **One pager: `ui/pager` (`ams-pager`)**, 1-based, also inside `ams-paged-table`. No list draws its own «السابق / التالي»
+  and no `.pagination` / `.pager` / `.page-btn` class exists anywhere outside it. It hides while every row fits the smallest size
+  (20); its breakpoints are the three mixins only (`bp-tablet` hides «اذهب إلى», `bp-phone` takes two rows).
+- **Page and size live in the URL** (`page`, `pageSize`, dropped at their defaults) through
+  `core/paging/paging-query.ts` `PagingQuery`: `reset` names the filters (a change goes back to page 1), `ready` holds
+  that back while a header scope is still loading, `total` brings a page past the end back to the last page,
+  `firstPage` is the wire base (the 1-based → 0-based step happens in `params()`, never in a component).
+- **A list the API answers whole** (beneficiaries, suppliers, products, receipts, returns, production orders, purchase
+  orders) pages on the client with `core/paging/client-page.ts` after its search and filters — server paging later.
+- **The sidebar has one rail look, `@mixin rail-look` (`layout/shell/app-sidebar.scss`), under two triggers:** the user's
+  collapse (`ams.sidebar.collapsed`, the `app-sidebar--rail` host class, ≥ 901px only) and the forced 901–1199px range.
+  `matchMedia` decides behaviour (flyout vs. accordion), never a style. The collapse button shows only ≥ 1200px.
+- **In the rail a module opens a flyout menu** (`role="menu"`, outside `.sb__scroll`, `position: fixed`, clamped to the
+  viewport; hover 120 ms / focus / Enter / Space; Escape through `useOverlay` returns focus to the module button). Its items
+  are `data-flyout-nav-id`, pins `data-pin-nav-id`: **`data-nav-id` / `data-mod-id` / `data-group-id` stay on exactly one
+  element each** (`[hidden]`, never `@if`), so `collectNav` works in both states.
+- **No nav control carries an `aria-label`** (only the `nav` and sign-out): a hidden label is `.sr-only` text, because
+  Playwright's `getByLabel('الموظف')` matches `aria-label`s by substring and would find «تثبيت الموظفون».
+- **Pins** (≤ 5, «المثبّتة», expanded list only): `ams.sidebar.pins.<employeeId>`, no id → nothing stored; a pin to a page
+  the role can't open is dropped on read and the stored list rewritten. All storage goes through `util/safe-storage.ts`.
+- **No two pages in one module share an icon** (`ia.spec.ts`; the module's own icon and `dashboard` exempt).
+- **Reports: `/reports` with no `r` is the catalog** (`layout/hub/report-catalog`, its own chunk; search folded by
+  `util/arabic-normalize.ts`, module chips in `?m=`, no favourites or recents); **with `r` the report is full width in
+  `ui/report-shell` (`ams-report-shell`)** — one `h1` (the hub's, `sr-only` there), the title an `h2`, the breadcrumb
+  back. Settings keeps the side list (`IaPage.layout: 'side'` vs `'catalog'`).
+- **One report shell, three adapters.** Each module's screen only maps its registry to `ReportViewModel`
+  (`ui/report-shell/report-view-model.ts`, types only — `ui` can't import `core`) and keeps its own fetch and CSV loop.
+  Never a second filter bar, pager, table or header in a report screen.
+- **Report filters live in the URL as `f.<param>`** (`core/report/report-query.ts` `ReportQuery`): an edit stays pending
+  («تغييرات غير مطبّقة») until «تطبيق», which writes every filter and goes back to page 1; a chip's ✕ applies at once;
+  nothing is fetched while a required filter is empty («اختر … لعرض التقرير.»). Finance's old bare names (`fundId`,
+  `from`, …) are mapped once with `replaceUrl` [V8]. A required select opens on «اختر …», never on its first option.
+- **`requires` is a static registry field** [W5] (the catalog's «يحتاج اختيار» reads it with no screen loaded); each
+  registry's spec checks it equals the filters marked required.
+- **Report tables are `ams-table`s in `ams-table-group`** (titles, a `footer` row — kept under an empty table too,
+  `customizable` off for several tables). Metrics come only from the API's totals, never a sum of one page's rows.
+- **Printing a report is `ams-print-page` + the one `styles/_print.scss`**: title, the applied filters and «طُبع في» on
+  paper; a paged report prints its current page with «صفحة x من y». `ams-table`'s card mode is `screen` only, so paper
+  keeps the table. R1 / plan / R2 prints are unchanged (pixel-compared).

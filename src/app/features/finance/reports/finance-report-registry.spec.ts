@@ -144,3 +144,13 @@ describe('the sponsorship reports (BS-W5b)', () => {
     expect(spn.tables[0].rows[0]['end']).toBe('—');
   });
 });
+
+/** UIA-R [W5]: `requires` is static (the catalog reads it with no screen loaded) and must match the filters. */
+describe('FINANCE_REPORTS requires', () => {
+  it('names only real filter params, and equals the filters marked required', () => {
+    for (const r of FINANCE_REPORTS) {
+      const required = r.filters.filter((f) => f.required).map((f) => f.param);
+      expect([...r.requires].sort(), r.key).toEqual(required.sort());
+    }
+  });
+});

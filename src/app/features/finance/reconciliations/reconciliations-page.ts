@@ -1,3 +1,5 @@
+import { PagingQuery } from '@core/paging/paging-query';
+import { AmsPager } from '@ui/pager/pager';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -34,7 +36,6 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة' },
 ];
 
-const PAGE_SIZE = 50;
 
 /** The wire fields the account pickers read (`AccountSummary` of `GET /accounts`, or `AccountLookupItem`). */
 interface AccountOptionRow {
@@ -62,7 +63,7 @@ interface CreateForm {
  */
 @Component({
   selector: 'app-reconciliations-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
   templateUrl: './reconciliations-page.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })
@@ -77,11 +78,11 @@ export class ReconciliationsPage {
   protected readonly pill = reconciliationPill;
   protected readonly drawer = drawerParam();
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('reconciliationStatus')];
-  protected readonly pageSize = PAGE_SIZE;
 
   protected readonly accountFilter = signal('');
   protected readonly statusFilter = signal('');
-  protected readonly page = signal(1);
+  /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(() => [this.accountFilter(), this.statusFilter()], { firstPage: 1, total: (): number => this.totalCount() });
 
   constructor() {
     this.fundScope.ensureLoaded();
@@ -108,7 +109,7 @@ export class ReconciliationsPage {
 
   // ─── list ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly list = httpResource<ReconciliationPage>(() => {
-    const params: Record<string, string | number> = { page: this.page(), size: PAGE_SIZE };
+    const params: Record<string, string | number> = { page: this.paging.page(), size: this.paging.pageSize() };
     if (this.accountFilter()) params['accountId'] = this.accountFilter();
     if (this.statusFilter()) params['status'] = this.statusFilter();
     return { url: '/api/finance/reconciliations', params };
@@ -122,15 +123,12 @@ export class ReconciliationsPage {
     return (safeValue(this.list)?.items ?? []).filter((r) => !fundId || r.fundId === fundId);
   });
   protected readonly totalCount = computed(() => safeValue(this.list)?.totalCount ?? 0);
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / PAGE_SIZE)));
 
   protected setAccountFilter(value: string): void {
     this.accountFilter.set(value);
-    this.page.set(1);
   }
   protected setStatusFilter(value: string): void {
     this.statusFilter.set(value);
-    this.page.set(1);
   }
 
   protected readonly rowId = (row: ReconciliationSummary) => row.id;

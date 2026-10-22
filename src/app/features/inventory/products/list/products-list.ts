@@ -1,3 +1,5 @@
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -14,7 +16,8 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { ProductDrawer } from '../drawer/product-drawer';
 import { wholeNumberError } from '@util/quantity';
 
@@ -53,7 +56,7 @@ const EMPTY_FORM: CreateFormModel = {
  */
 @Component({
   selector: 'app-products-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, ProductDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, ProductDrawer],
   templateUrl: './products-list.html',
   styleUrl: './products-list.scss',
 })
@@ -75,6 +78,9 @@ export class ProductsListPage {
   }));
   protected readonly items = computed(() => this.products.value() ?? []);
 
+  /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
+  protected readonly paging = new PagingQuery(() => [this.includeInactive()], { total: (): number => this.items().length });
+  protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
   /** Always `includeInactive: true`, independent of the table's own toggle — the source for
    * `ProductDrawer`'s `product` input (see that component's doc comment for why it no longer
    * fetches its own copy), so deactivating the currently-open row doesn't make its own drawer go

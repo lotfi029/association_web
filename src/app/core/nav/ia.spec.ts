@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as catalogModule from '@core/permissions/permissions';
-import { IA_GROUPS, IA_PAGES, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
+import { IA_GROUPS, IA_PAGES, REPORT_CATEGORY_ICON, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
 import { QUICK_ACTIONS } from './quick-actions';
 
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
@@ -13,6 +13,16 @@ describe('IA (D1)', () => {
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
     expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
+  });
+
+  it('UIA-S: no two pages in one module share an icon (the module\'s own icon and «نظرة عامة»\'s dashboard exempt)', () => {
+    for (const group of IA_GROUPS.filter((g) => g.id)) {
+      const icons = group.pages.map((p) => p.icon).filter((icon) => icon !== group.icon && icon !== 'dashboard');
+      expect(new Set(icons).size, `${group.id}: ${icons.join(', ')}`).toBe(icons.length);
+    }
+    expect(page('emps').icon).toBe('user');
+    expect(page('kstore').icon).toBe('store');
+    expect(page('fpay').icon).toBe('banknote');
   });
 
   it('R2W0: the loan tabs are unscoped (R3), entries/assets carry the header fund, payroll does not (C3)', () => {
@@ -87,8 +97,11 @@ describe('IA (D1)', () => {
 
 /** D2 (design v2): the side-list hubs and Home's quick actions. */
 describe('IA (D2)', () => {
-  it('lays out Reports and Settings as side lists; every Settings section sits under a module group (D-11)', () => {
-    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['reports', 'settings']);
+  it('lays out Settings as a side list and Reports as a catalog (UIA-R); every Settings section sits under a module group (D-11)', () => {
+    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['settings']);
+    expect(IA_PAGES.filter((p) => p.layout === 'catalog').map((p) => p.id)).toEqual(['reports']);
+    // UIA-R: each report category's icon is the sidebar icon of its module.
+    expect(page('reports').tabs.map((t) => REPORT_CATEGORY_ICON[t.id])).toEqual(['package', 'chef', 'wallet']);
     expect(page('settings').tabs.every((t) => !!t.group)).toBe(true);
     const accountant = holder('Finance.Funds.View', 'Finance.Categories.View');
     expect(page('settings').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds', 'categories']);

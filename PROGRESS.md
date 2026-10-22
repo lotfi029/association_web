@@ -8219,3 +8219,370 @@ design د (the calendar) from four mockups.
   - the beneficiary birth date opening on 1992–2003.
 - The e2e hooks are kept: `input[data-date]`, `.ams-date`, `.ams-date__btn`, `[data-iso]`.
 
+
+## UIA-W pre-flight — pager, sidebar, Reports (cloud, claude/nifty-cori-xh6jw6)
+
+Plan: `docs/UIA-W-PLAN-REVISED.md` (v2), with `docs/UI-REDESIGN-A-PLAN.md`, `docs/NAV-PAGER-REDESIGN-REVIEW.md`,
+`docs/REPORTS-REDESIGN-REVIEW.md` and `docs/UIA-W-PLAN-REVIEW-2.md` copied in. **Not available:** the first review
+`UIA-W-PLAN-REVIEW.md` (its V1–V12 are carried inline in the revised plan) and the two mockups
+`design/nav-pager-variations.html` / `design/reports-variations.html` (not in the repo or the uploads; the work follows
+the plan text).
+
+1. **Branch [V1].** `git branch --show-current` → `claude/nifty-cori-xh6jw6` (the session's designated branch);
+   `git log -1 --oneline` → `df9a4d6 Merge pull request #19 …`, the same commit as `origin/master`. So the base is
+   `master`; the commits land on the designated branch, and nothing is pushed.
+2. **Pager inventory** (confirmed in code):
+
+   | Pattern | Files |
+   |---|---|
+   | `ams-paged-table` | 18 lists: inventory documents, adjustments, distributions, transfers, kitchen issues, kitchen returns; kitchen deliveries, distributions, extras, plans, requests, returns, waste, write-offs; finance entries, loans, loan collections, sponsorships; plus the asset register (`asset-register.ts`) and the design-system page |
+   | `app-list-pager` | `finance/transactions/transactions-page`, `finance/approvals/approvals-page` |
+   | 0-based `.pagination` | `employees/list/employees-list`, `inventory/batches/batches-list`, `inventory/stock/stock-list`, `inventory/transactions/transactions-list`, `inventory/kitchen-requests/kitchen-requests-list`, `kitchen/meal-batches/list/meal-batches-list` (**six**, no needs-page — item 4). Deferred to R: `inventory/reports/reports-page`, `kitchen/reports/reports-page`. Dead CSS only: `kitchen/stock/kitchen-stock-list.scss` |
+   | 1-based `.pager` | `finance/reconciliations/reconciliations-page`, `leaves/page/leaves-page`; deferred to R: `finance/reports/finance-reports-page` |
+   | unpaged | beneficiaries, suppliers, products, receipts, returns, kitchen production orders (each a plain `list(...)` with no page parameter), purchase orders (`kitchen-store/purchase-orders-page` reads `GET /api/inventory/purchase-orders` through its own `httpResource` — the same endpoint `PurchaseOrdersApiService.list` wraps, unused by the page; the `KitchenStoreOverview` read is only its store lookup. Corrected in `## UIA-P`; source unchanged) |
+
+3. **Paging URL names today [V7].** No list keeps its page in the URL today; the only page parameter in a URL is
+   finance reports' `page` (Phase R). The wire base per list:
+   - `ServerPaging` (`util/server-paging.ts`), **0-based** `page` + `pageSize`: adjustments, inventory distributions,
+     transfers, kitchen issues, kitchen returns, all eight kitchen lists, entries, loans, the asset register, leaves;
+   - `ServerPaging` with `firstPage: 1`: loan collections;
+   - **1-based** `page` + `size`, built in the component: inventory documents, sponsorships;
+   - the custom pagers: employees, batches, stock, inventory transactions, kitchen requests, meal batches send a 0-based
+     `page`; reconciliations and leaves keep a 1-based UI page.
+   - e2e: the proofs call these endpoints directly (`d8`, `kxw0`, `kxw3`, `r2w*`, `r2wfu2`, `ld1` — wire values, not
+     web URLs, so unaffected). `cr3.mjs` reads the leaves pager's text «صفحة 2» (`data-testid="leaves-pager"`) — it
+     changes with the leaves migration, listed in `## UIA-P`.
+   - **Where the conversion lives.** The 1-based UI → 0-based wire conversion is already centralised in
+     `util/server-paging.ts` (`ServerPaging.params()`), not in `data/`. Phase P keeps that one place (the migrated
+     custom pagers use it too, or convert inside their `data/` client) — no component does page arithmetic.
+4. **Needs [V1].** `git grep -n "needs-fulfilment\|needs-page\|NeedsApi"` in the web → only the removed-route list in
+   `data/reference/bs-baseline.ts`. `accosiation_api` (master `c84de2b`) has no Needs route (the only hit is a doc
+   comment in `GetKitchenDashboard.cs`). **Routes gone, and there is no web UI left to remove**: P0 has nothing to do,
+   so there is no P0 commit. `needs-fulfilment` is not in the inventory registry.
+5. **`ams-paged-table` templates [V2].** `forwardedTemplates` is in place (`ui/paged-table/paged-table.ts`); P adds a
+   spec, no rewrite.
+6. **Overlay.** `ui/overlay` has only `overlay-stack.ts` (`OverlayStack`, `useOverlay()`/`isTop()`) and
+   `focus-return.ts`; no anchored panel. The flyout is `position: fixed` at the sidebar root, outside `.sb__scroll` [V4].
+7. **Report URLs [V8][V9].**
+   - Finance writes its filters under their own names: `fundId`, `from`, `to`, `accountId`, `asOf`, `categoryId`,
+     `kitchenId`, `seasonId`, `groupBy`, `status`, `sponsorId`, `beneficiaryId`, `month`, …, plus `page`. These are the
+     legacy names mapped once to `f.<param>`. Inventory and kitchen write only `m` and `r`.
+   - Legacy redirects to `/reports` (`core/router/legacy-map.ts`): `/inventory/reports/:key` → `m=inventory&r=:key`;
+     `/kitchen/reports/:key` → `m=kitchen&r=:key`; `/finance/reports` → `m=finance` (a bare module → the catalog
+     filtered to finance).
+   - e2e opening `/reports?m=…` without `r`: `d2.mjs:294` (`/reports?m=kitchen`).
+8. **Reports `requires`** (from the filter definitions):
+   - inventory: `beneficiary-assistance` → `beneficiaryId`; `batch-traceability` → `productId`, `batchNumber`; the
+     other 11 → none;
+   - finance: `fund` → `fundId`, `from`, `to`; `account` → `accountId`, `from`, `to`; `cash`, `bank`, `ie`, `kitchen`,
+     `rs1`, `rs3`, `loan-fund` → `from`, `to`; `rs2` → `month`; `balances`, `spn`, `aging`, `register`, `position` →
+     none. Most of these have a default (`monthStart`, `today`, `headerFund`, `currentMonth`), so only `account`
+     (no default for `accountId`) opens blocked;
+   - kitchen: none.
+9. **Search dialog.** Untouched (quick nav descoped).
+
+**Verdict.** Nothing contradicts v2. The six-not-seven `.pagination` count and the empty P0 are the outcomes the plan
+anticipated; the existing `ServerPaging` conversion point is kept (item 3). Next: Phase P.
+
+## UIA-P — one numbered pager everywhere (cloud, claude/nifty-cori-xh6jw6)
+
+**Why.** Four pager patterns plus seven unpaged lists (`docs/NAV-PAGER-REDESIGN-REVIEW.md` ①–⑤). Plan §P,
+`docs/UIA-W-PLAN-REVISED.md` v2 (V5, V7, W1, W6). P0 did not run: the Needs routes and UI are already gone (pre-flight 4).
+
+**Changes.**
+- **`ui/pager/pager.ts` (`ams-pager`)**, 1-based:
+  - first, current ±1, last with «…» (a one-page gap shows the page; ≤ 7 pages show all);
+  - first / previous / next / last with Arabic `aria-label`s, RTL as the calendar (previous = `chevronR`; new
+    `chevronsR` / `chevronsL` icons for first / last);
+  - «اذهب إلى» on Enter / blur, clamped, non-numbers ignored; «عرض a–b من n»; rows 20 / 50 / 100;
+  - `nav[aria-label]` + `data-testid="list-pager"` (W6), `aria-current="page"`;
+  - hidden only while `totalCount ≤ 20` (V5: 60 rows at size 100 keeps it);
+  - responsive on the three approved mixins only (W1): all above `bp-tablet`, «اذهب إلى» hidden at `bp-tablet`, two
+    rows at `bp-phone` (no size, no first / last, 40px buttons, wraps rather than overflow).
+- **`ams-paged-table`** renders `ams-pager` (its public API unchanged, `paged-table.scss` deleted). Its template
+  forwarding (W12) is now proven by `paged-table.spec.ts` — no code change was needed (V2).
+- **`core/paging/paging-query.ts` `PagingQuery`** — page and size in the URL (`page`, `pageSize`, merged,
+  `replaceUrl`, dropped at their defaults):
+  - `reset`: a filter change goes back to page 1;
+  - `ready`: a filter that settles while the header scope loads after a reload is not a change (else a reload lost
+    its page); the scope-following lists that copied the header through an effect (`batches`, `stock`, inventory
+    `transactions`, `meal-batches`) now use `linkedSignal`, so there is no one-tick lag;
+  - `total`: a URL page past the end goes to the last page even when the list shows its empty state (found live:
+    `?page=40` showed «لا مستندات» — the API answers `items: []` with the real total);
+  - `firstPage` 0 / 1: the wire base; the conversion is `params()`, never a component.
+  It replaces `util/server-paging.ts` `ServerPaging` (18 users; `totalCount()` / `TOTAL_COUNT_HEADER` stay).
+- **`core/paging/client-page.ts` `clientPage()`** — slices after search and filters.
+- **Migrated:**
+  - `app-list-pager` deleted; finance transactions and approvals → `ams-paged-table` (both are plain `ams-table`s);
+  - the six 0-based `.pagination` lists (employees, batches, stock, inventory transactions, kitchen requests,
+    meal batches) → bare `ams-pager` beside their `ams-table` (it keeps their `amsTableEmpty` slot, which
+    `ams-paged-table` does not forward);
+  - reconciliations and leaves → `ams-pager` — **new behaviour: they now keep their page in the URL**;
+  - documents and sponsorships (component signals before) → `PagingQuery`;
+  - the seven whole-array lists → `ams-paged-table` + `clientPage()`.
+- **Deleted styles:** every `.pagination` / `.pagination__actions` / `.page-btn` / `.pager` outside the three report
+  screens (Phase R), including the dead copy in `kitchen-stock-list.scss`.
+- `CLAUDE.md`: a «UIA-W» rules section; the `ServerPaging` mention renamed.
+
+**Proof: one pager** — `grep -rn "pagination\|\.pager\b\|page-btn" src --include=*.html --include=*.scss --include=*.ts`
+outside `inventory/reports`, `kitchen/reports`, `finance/reports`: **no match**.
+
+**Paging params [V7].** No list kept its page in the URL before (pre-flight 3), so there were no legacy names to map;
+every list now writes `page` / `pageSize`. Finance reports' own `page` stays until Phase R.
+
+| List | URL | Wire before → after (first read of `?page=2`) |
+|---|---|---|
+| employees | `page`, `pageSize` | UI page 2 → `page=1` (0-based) → **`page=1&pageSize=20`** (live, HR) |
+| stock, batches, inventory transactions | same | page 2 → `page=1` → **`page=1&pageSize=50`** (live, Admin) |
+| kitchen requests | same | page 2 → `page=1` → **`page=1&pageSize=50`** |
+| meal batches | same | page 2 → `page=1` → **`page=1&pageSize=50`** |
+| leaves | same | page 2 → `page=1` → **`page=1&pageSize=50`** |
+| reconciliations | same | page 2 → `page=2&size=50` (1-based) → **`page=2&size=50`** |
+| documents | same | page 3 → `page=3&size=50` → **`page=3&size=50`** (Storekeeper) |
+| transactions / approvals | same | page 2 → `page=2&size=20` (1-based, unchanged) |
+
+**Client-paged, flagged for server paging later:** beneficiaries (`GET /api/beneficiaries`), suppliers, inventory
+products, receipts, returns, kitchen production orders, purchase orders. The search on beneficiaries runs on the API
+(`searchText`), which answers every match, so the slice after it covers every page.
+
+**Checks.**
+- `ng lint` 0 errors (no `boundaries/dependencies`); `ng test` 60 files, 448 tests (new: `client-page`, `paging-query`
+  incl. `ready` and `total`, `pager`, `paged-table`); `ng build --configuration production` (one warning,
+  `AssetsCards` imports `AmsButton` unused — on `master` before this work); hex / date / NameEn / secret gates 0.
+- **Live — `e2e/cloud/uiap.mjs`, 62 checks, 0 failures, zero 403, no GUID** (data: `e2e/cloud/uia-seed.mjs`, KPROOF-UIA
+  rows created through the API — the cloud database started empty; never a delete):
+  - Storekeeper, documents: «الصفحة 3» → `page=3&size=50`, «عرض 101–150 من 160», reload keeps page 3; size 20 → page 1;
+    «اذهب إلى» 3 → strip «1 2 3 4 … 8»; reload keeps `?pageSize=20&page=3`; «الصفحة الأخيرة» → 8; «اذهب إلى» 99 → 8;
+    `?page=40` → `?page=8`;
+  - Storekeeper, beneficiaries (45, whole list): size 20, page 2 = rows 21–40; searching «KPROOF-UIA مستفيد 28» (row 8 of
+    page 2) finds it on page 1; size 100 keeps the pager (V5) and survives a reload;
+  - HR, employees: page 2 → `?page=2`, wire `page=1&pageSize=20`; reload keeps it («عرض 21–30 من 30»);
+  - Accountant, transactions: `page=1&size=50`; no `app-list-pager`; size 20, page 2 → `page=2&size=20`; reload keeps it;
+  - FinanceManager, approvals (30 pending; the Accountant has no Approve, the API answers 403): page 2 → `page=2&size=20`;
+  - Admin: the table above.
+- **Responsive** (`e2e/cloud/uiap-sweep.mjs` + `uiap.mjs`): 390 / 768 / 1100 / 1440 (1100 added to
+  `responsiveSweep`) — `scrollWidth ≤ clientWidth` on 20 pages (documents, beneficiaries, employees, transactions,
+  stock, batches, inventory transactions, kitchen requests, receipts, returns, products, suppliers, meal batches,
+  production orders, purchase orders, reconciliations, approvals, entries, sponsorships, leaves).
+- **axe** 0 serious: `/inventory/documents`, `/beneficiaries`, `/finance/transactions` (`/reports` and a report view: R).
+- **Screenshots** (master from a worktree on :4300 vs this branch): `docs/uia-w/P-documents-{1440,1100,390}-{before,after}.jpg`.
+
+**Older suites** (`w0`–`w12`, `fu1`, and the four proofs whose DOM changed), on this branch:
+- pass: `w2`–`w12`, `fu1` (`w12`: 734 steps; `w10` after its own data existed — its first run swept an empty
+  sponsorship list, «لا كفالات.», before it creates one).
+- not this change:
+  - `w0` — asserts a permission catalog of 200; it is 201 since BS (stale assertion);
+  - `w1` — crashes in `fillDate` on the plan drawer; **identical on `master`** (run against :4300);
+  - `rv` — needs `AMS_ADMIN_USER` / `AMS_ADMIN_PASSWORD`, not set in this environment;
+  - `cr3`, `r2wfu2` — abort creating a loan («الصندوق غير موجود»): the fresh database has no loan-fund setup;
+  - `d8` — two data checks: HR has no leave activity, and «rows 201–300» needs > 300 documents (228 here: page 3
+    reads «عرض 201–228 من 228» and its rows equal the API's page 3).
+- **e2e hooks changed** (DOM really changed):
+  - `.ams-paged-table__summary` → `.ams-pager__summary` (`rv`, `d8`); `.ams-paged-table__size select` →
+    `.ams-pager__size select` (`rv`, `d8`, `r2wfu2`); `.ams-paged-table__nav button[aria-label="الصفحة التالية"]` →
+    `.ams-pager__nav button[…]` (`rv`);
+  - the pager is absent while ≤ 20 rows: `rv` checks the summary and the size change only above 20; `d8` counts the
+    rows instead;
+  - leaves: `[data-testid="leaves-pager"]` is now the `ams-pager` host, its `nav` inside; «التالي» → «الصفحة التالية»;
+    «صفحة 2» → `aria-current` = 2 (`cr3`);
+  - `responsiveSweep` adds 1100.
+
+**Findings.** ① fixed (`app-list-pager` gone); ② fixed (six lists; needs-page did not exist); ③ fixed for
+reconciliations and leaves, finance reports in R; ④ fixed on the client, server paging deferred to an API session;
+⑤ fixed (first / last, «اذهب إلى», page and size in the URL everywhere).
+
+
+## UIA-S — collapsible sidebar, rail flyouts, pins (cloud, claude/nifty-cori-xh6jw6)
+
+**Why.** `docs/NAV-PAGER-REDESIGN-REVIEW.md` sidebar ①–④. Plan §S, `docs/UIA-W-PLAN-REVISED.md` v2 (V4, V6, V11, W3, W4).
+Quick nav (Ctrl+K) is descoped (owner): `layout/search/search-dialog.ts` already owns Ctrl/Cmd+K and is untouched.
+
+**Changes.**
+- **`util/safe-storage.ts`** `readJson` / `writeJson`, each in try/catch (a parse error or a throwing storage gives the
+  fallback). `token-store.ts` untouched.
+- **Icons [V6]:** + Lucide `user`, `handHeart`, `salad`, `store`, `bookOpen`, `monitor`, `pin`, `pinOff` (`ui/icon` and
+  `IaIcon` together; `chef` kept). Pages: الموظفون `user`, المستفيدون `handHeart`, الوجبات الجاهزة `salad`, المواد `package`,
+  مخزن المطبخ `store`, الوجبات والوصفات `bookOpen`, المطابخ والطاقم `chef`, الأصول `monitor`, الرواتب `banknote`,
+  الكفالات `handHeart`. `ia.spec.ts`: no two pages in one module share an icon (the module icon and `dashboard` exempt).
+- **Collapse (①):** `Shell` owns `collapsed` (`ams.sidebar.collapsed`) and passes `[rail]`; a 24px button under the brand
+  («طي القائمة» / «توسيع القائمة», `aria-pressed`), shown ≥ 1200 only. **[W4]** one `@mixin rail-look`, included under
+  `:host(.app-sidebar--rail)` inside `min-width: 901px` (the drawer is never a rail) and under the existing 901–1199
+  media; `matchMedia` only chooses flyout vs. accordion.
+- **Rail (②, ③):** home, module buttons, root links; a gold dot on a module with `groupBadge() > 0`; the module holding the
+  active page highlighted; a styled tooltip for home / root links (fixed, from the link's rect).
+- **Flyout [V4]:** `role="menu"` at the `.sb` root, outside `.sb__scroll`, `position: fixed`, top from the trigger and
+  clamped 8px inside the viewport after render; title = module name, one `menuitem` per allowed page with icon, name,
+  badge and `aria-current`. Opens on hover (120 ms), focus, Enter / Space / ↓ / ↑ (focusing the first / last item); ↓ ↑
+  wrap, Home / End. Closes on Escape (`useOverlay` + `isTop`, focus back to the module button), outside click, 200 ms after
+  leaving, focus leaving both, a scroll of the list, navigation, or the rail turning off. Module buttons carry
+  `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` in the rail, the accordion ARIA otherwise.
+- **Pins (④):** ≤ 5 under «المثبّتة» (expanded only, `[hidden]` when empty), keyed `ams.sidebar.pins.<employeeId>`; no id →
+  nothing read or written; a pin the role can't open is dropped on read and the stored list rewritten.
+- **Hooks [W3]:** `data-nav-id` / `data-mod-id` / `data-group-id` unchanged, each on exactly one element (pins
+  `data-pin-nav-id`, flyout `data-flyout-nav-id`); `collectNav` needs no change.
+
+**Deviations.**
+- Pins are toggled from the expanded list only (owner decision 2026-10-22); the flyout is a plain menu of pages.
+- `ui/overlay/focus-return.ts` is table-row based; the flyout returns focus to its own trigger directly.
+- **No nav control carries an `aria-label`** (only the `nav` and sign-out). A first cut put the names on `aria-label`;
+  `w0` then crashed: Playwright's `getByLabel('الموظف')` matches `aria-label`s by substring and found «تثبيت الموظفون».
+  The names are now `.sr-only` text (pins, collapse) or the visually clipped `.sb__label` in the rail (module, home, root).
+- The rail mixin first hid every `.sb__badge`, the flyout's too (seen in the screenshot); it now hides only
+  `.sb__scroll .sb__badge`.
+- `app-sidebar.scss` is 7.37 kB: a new build warning over the 4 kB component budget (error at 8 kB) — the mixin is
+  emitted twice by design (W4).
+- **Correction (found at UIA-R): the UIA-S build was also over the initial-bundle budget** — 527.85 kB against 510 kB
+  (`master` 509.81 kB), mostly `app-sidebar.ts` (29.6 kB minified). The gate printed it but my `tail` cut the line, so
+  the UIA-S report said only the component budget. A warning, not an error; the budget itself is the owner's call.
+
+**Checks.**
+- `ng lint` 0 errors; `ng test` 62 files, 461 tests (new: `safe-storage`, `ia` icon uniqueness, `app-sidebar` — hooks once,
+  collapse labels, accordion, focus / hover / keyboard / Escape / outside click / scroll, pins at five);
+  `ng build --configuration production` (the budget warning above); hex / date / NameEn / secret gates 0.
+- **Live — `e2e/cloud/uias.mjs`, 45 checks, 0 failures, zero 403, no GUID:** Admin at 1440 collapses (256 → 72px) and a
+  reload keeps it; dots on المخزون, المطبخ, الحسابات; 28 nav ids, each once; keyboard only — 37 Tabs to «المطبخ», Enter
+  opens the menu on «اليوم», ↓ «الإنتاج», Enter → `/kitchen/production`; Escape returns focus to «المخزون»; two pins survive
+  a reload and «الكفالات» opens from «المثبّتة»; pins hidden in the rail; 1100×900 and 1100×600: the forced rail, the last
+  module's (الحسابات) menu whole and beside the rail; the menu shows its pages' badges; only the nav and sign-out carry an
+  `aria-label`; axe 0 serious on `/inventory/documents`, `/finance/transactions`, `/beneficiaries` with a menu open;
+  `scrollWidth ≤ clientWidth` at 390 / 768 / 1100 / 1440 on `/home`, `/kitchen/production`, `/finance/transactions`;
+  Storekeeper's stored pin to a finance page dropped and the storage rewritten; `localStorage` throwing → the page renders
+  expanded with no error; 390: no collapse button, the drawer opens from the topbar and navigates as before.
+- **Screenshots** (master on :4300 vs this branch): `docs/uia-w/S-{expanded-1440,collapsed-1440,rail-flyout-1100,drawer-390}-{before,after}.jpg`
+  (before = master, which has no collapse button and no flyout).
+
+**Older suites** on this branch: pass — `w2`–`w12` (`w12` 734 steps), `fu1`, `d2` (310). Not this change:
+- `w0` — the stale catalog-200 assertion (201 since BS), as in UIA-P; its nav walk passes (306 steps);
+- `w1` — the `fillDate` crash, identical on `master` (UIA-P);
+- `d1` (605 steps, 1 failure) — expects `/finance/sponsorships?open=…` on the first tab; since BS-W a tab-less `?open=`
+  lands on «الكفالات» through `drawerTab` (CLAUDE.md BS), so the assertion is stale.
+
+**e2e changes:** `uias.mjs` (new); `uia-shots.mjs` phase S. No older proof changed: their hooks resolve as before.
+
+**Findings.** ① fixed (collapse, saved); ② fixed (flyout with names, unique icons per module); ③ fixed (dot in the rail,
+badges in the flyout); ④ pins fixed, quick nav descoped (above).
+
+## UIA-R — reports catalog and shared report shell (cloud, claude/nifty-cori-xh6jw6)
+
+**Why.** `docs/REPORTS-REDESIGN-REVIEW.md` ①–⑨. Plan §R, `docs/UIA-W-PLAN-REVISED.md` v2 (V3, V8, V9, V10, W2, W5, W7, W8).
+
+**Changes.**
+- **`ui/report-shell`** — `report-view-model.ts` (types only [W2]: `ReportViewModel`, `ReportFilterVm`, `ReportQueryState`,
+  `missingRequired`) and `ams-report-shell`: breadcrumb «التقارير › module › report» (links back to the catalog and to
+  the module), header (category icon, `h2`, description), «نسخ الرابط» (toast «تم نسخ الرابط») / «طباعة» / «تصدير CSV»
+  in the same place on every report; filter chips — required first on `--warning-bg`, a من/إلى pair as one «الفترة»
+  chip («من … إلى …»), an editor under the bar for the open chip (the existing `ams-field` / `ams-date-range` /
+  checkbox, or a `custom` template from the screen), «+ فلتر» for unset optional filters, ✕ on an optional chip
+  (applies at once), «تغييرات غير مطبّقة» + «تطبيق» (disabled until something changed and every required filter is set
+  [W8]); then metrics, `ams-table-group`, notes (`data-testid="report-summary"` [V10]) and `ams-pager`.
+- **`core/report/report-query.ts` `ReportQuery`** — the filters in the URL as `f.<param>` (an explicit empty value is
+  kept when the filter has a non-empty default), pending edits, `linked` (a new kitchen clears the season), `legacy`
+  (finance: bare names read once and rewritten with `replaceUrl` [V8]), the page through `PagingQuery`.
+- **`ams-table`, additive:** `footer` (`<tfoot>`; a «الإجمالي» card in card mode and under an empty table), `label`
+  (the scroll region's name), `customizable`; the card switch is `screen and (max-width: 1080px)` so paper keeps the
+  table. **`ui/table/table-group.ts` `ams-table-group`**: titled tables, rows wrapped with their index (two identical
+  rows keep distinct ids).
+- **Registries [W5]:** a static `requires` and optional `printable` on every entry of the three registries; a spec per
+  registry checks `requires` = the filters marked required (inventory: beneficiary-assistance, batch-traceability;
+  finance: the ten listed in pre-flight 8; kitchen: none). Two existing specs were extended, not replaced.
+- **Screens → adapters**, in order inventory → kitchen → finance: each keeps its fetch, its name resolution and its CSV
+  loop (`Reports.Export` gate unchanged), maps its registry to the view model, and lost its `.pagehead`, filter grid,
+  export row and pager (`reports-page.{html,scss}` ×2 and `finance-reports-page.{html,scss}` deleted). Finance moves
+  from `table.lines` to `ams-table-group`, its sponsor / beneficiary pickers are `custom` editors owned by the screen,
+  and «التقارير المالية» with its intro is gone: «— من الحركات المعتمدة في صناديق نطاقك.» now ends the descriptions of the
+  eight ledger reports (fund, account, balances, cash, bank, ie, kitchen, position).
+- **Catalog** (`layout/hub/report-catalog`): search over name + description through **`util/arabic-normalize.ts`** [W7]
+  («اصناف» finds «الأصناف»), «الكل» + one chip per allowed module (`?m=`), one section per module (icon, name, count), a
+  3 / 2 / 1-column grid of `<a>` cards with «يحتاج اختيار» / «يُفتح من سجله». Gating unchanged (`sideEntryVisible`, the
+  R1/plan/R2 links' `anyOf` / `allOf`). `REPORT_CATEGORY_ICON` in `core/nav/ia.ts` (`package`, `chef`, `wallet` — the
+  sidebar's module icons, `chef` kept [V6]); a new `link` icon.
+- **Hub:** `IaPage.layout: 'side' | 'catalog'`; Reports is `catalog`, Settings stays `side` (`HubSide` for Settings
+  only). No `r` → the catalog (`hub--catalog`, `data-catalog-ready` and the old `data-side-ready`); `r` → the screen full
+  width (`hub--report`) — only on the catalog page [V9]. The catalog is its own chunk (dynamic import through
+  `NgComponentOutlet`, the hub's pattern for screens).
+
+**Deviations / decisions.**
+- **The one `h1` in the report view is `sr-only`** («التقارير», the hub's): the breadcrumb shows the path and the shell's
+  `h2` the report, so a visible page header would only repeat them.
+- **Chip editors open under the bar, not in a floating popover** — no anchored-overlay primitive exists (pre-flight 6),
+  and an inline panel works the same at 390px.
+- **Catalog grid breakpoints:** the plan's 1200 / 768 replaced by `bp-tablet` / `bp-phone` [W1].
+- **Print reconciliation:** `report-common.scss` holds no print rules; the one A4 sheet was already `styles/_print.scss`
+  (`ams-print-page`). Nothing moved; four print rules were added there (no table min-width, no scroll region, static
+  `th`, auto row height). **R1, plan and R2 prints are pixel-identical before / after** (full-page print-media captures,
+  master on :4300 vs this branch). **A paged report prints its current page** with «صفحة x من y» in the header line
+  (not the export loop).
+- **A required select opens on «اختر …»** (finance «الحساب» / «الصندوق»): found by the shell spec — without it the native
+  select showed the first account as if chosen and set it as a pending value.
+- **An empty finance table keeps its footer** under the empty message (the first comparison found «مصروفات الكفالات» lost
+  its two «الإجمالي 0.00» rows).
+
+**Reports without metric tiles:** every inventory report (12) and every kitchen report (11) — their replies carry rows
+and a row count only; the kitchen extras report's totals line is a note. Finance's tiles are its views' `metrics`.
+
+**Correctness.** `grep -rn "reduce(\|\bsum\b"` over the three adapters, `ui/report-shell` and `layout/hub`: only the
+hub's existing badge count — no metric or footer is computed from a page's rows. The finance views are unchanged (they
+map API totals). **Every finance report compared with master** (Admin, the same filters, cell for cell — head, rows,
+footers, metrics): fund, account, balances, cash, bank, ie, spn, rs1, rs2, aging, register, position, loan-fund
+identical; kitchen and rs3 have only empty tables — the same titles and empty texts, and rs3's two footers now kept.
+`grep` for `.pagination` / `.pager` / `.page-btn` anywhere in `src`: **no match**.
+
+**Checks.**
+- `ng lint` 0 errors; `ng test` 67 files, 486 tests (new: `arabic-normalize`, `report-query`, `report-shell` — layout,
+  chips, pending + «تطبيق», a missing required filter, «+ فلتر» / ✕, a custom editor, copy / print / CSV, states —,
+  `report-catalog`, the three registries' `requires`; `ia.spec` Reports = catalog + category icons);
+  `ng build --configuration production`: the old `AssetsCards` warning, the two component-style budgets
+  (`app-sidebar.scss` 7.57 kB from UIA-S, `report-shell.scss` 4.64 kB) and **the initial bundle at 530.68 kB** (UIA-S
+  527.85 kB; this phase +2.8 kB for the hub's catalog logic — the catalog itself loads on demand); hex / date / NameEn /
+  secret gates 0.
+- **Live — `e2e/cloud/uiar.mjs`, 52 checks, 0 failures, zero 403, no GUID:**
+  - the catalog shows exactly each role's modules (InventoryManager inventory, KitchenManager kitchen, Accountant finance,
+    Admin all three), every section and card with its category icon, exactly one `h1`; Storekeeper (no report module)
+    refused as before;
+  - search «اصناف» finds; a module chip keeps `?m=`; three «يُفتح من سجله» cards; «يحتاج اختيار» on beneficiary-assistance,
+    batch-traceability, fund, account and not on current-stock; Arabic only; axe 0 serious on `/reports` and on a report;
+  - a card opens stock-movement full width (no side list, one `h1`, `h2` = the title); size 20, page 2 →
+    `page=2&pageSize=20` in the URL and `page=1` on the wire (0-based); a reload keeps both;
+  - an edit is pending («تغييرات غير مطبّقة», nothing in the URL); «تطبيق» writes `f.transactionType=Receipt` and page 1;
+    the link opened in a new tab shows «استلام»; the breadcrumb «التقارير» goes back to the catalog;
+  - «نسخ الرابط» puts the URL on the clipboard with «تم نسخ الرابط»; CSV downloads in UTF-8 Arabic for inventory,
+    kitchen and finance;
+  - print (`ie`): title, «من تاريخ … · إلى تاريخ … · طُبع في …» (Cairo), the table on paper; the shell, sidebar and buttons
+    hidden; `e2e/cloud/out/uiar-print-ie.pdf` is A4;
+  - [V8] `/finance/reports?r=ie&from=2026-01-01&to=2026-03-31` → `/reports?…&f.from=2026-01-01&f.to=2026-03-31`, the
+    same period sent to the API;
+  - «كشف حساب» without an account: «اختر الحساب لعرض التقرير.», no `account-statement` request, «تطبيق» disabled;
+  - `scrollWidth ≤ clientWidth` at 390 / 768 / 1100 / 1440 on the catalog, a blocked report and current-stock.
+- **Screenshots** (master on :4300 vs this branch): `docs/uia-w/R-{catalog-1440,catalog-390,inventory-report-1440,finance-report-1440,finance-report-390}-{before,after}.jpg`.
+
+**Older suites** on this branch (`w0`–`w12`, `fu1`, `d1`, `d2`, and the report proofs `bsw0`, `bsw5b`, `kxw4`, `r2w8`,
+`r2wfu6`):
+- pass: `d2` (310), `bsw5b` (31), `kxw4` (15), `r2w8` (52), `r2wfu6` (10), `w2`–`w12` (`w11` opens the ten finance
+  reports through the old `/finance/reports?r=…` links and downloads each CSV; `w12` 748 steps, the Arabic-only sweep
+  now over the catalog and the report views), `fu1`;
+- not this change (each checked):
+  - `w0` — the stale catalog-200 assertion (UIA-P);
+  - `w1` — the `fillDate` crash (identical on `master`), and a new 390px overflow on `/inventory/kitchen-requests`: the hub
+    tab strip («مرتجعات المطبخ» at x = −22, page 490 / 390) — **the same 490 / 390 on `master`** with this data (a tab
+    badge widens the strip); `ams-tabs` is untouched here — a follow-up;
+  - `d1` — its stale sponsorship-tab assertion (UIA-S); every legacy report redirect passes;
+  - `bsw0` — the calendar dialog on `/finance/transactions` never opens: **`master`'s own `bsw0` fails at the same step**
+    (`.ams-date` → `[role="dialog"]`); its two report date checks pass after the changes below.
+- **e2e changes** (the DOM really changed):
+  - `login.mjs` `hubTabs`: waits for `.hub--catalog[data-catalog-ready]` too (its module chips carry `data-side-tab`);
+  - `d2`: the side-list reads (`.hside__item`, `.hub__panel--side h1`, `.hside__search`, `a.hside__item`) → the catalog
+    (`.rcat__card` with `data-report` / `data-tab-id`, `.rcat__badge--link`, `[data-testid="report-search"]`) and the
+    report view (`.hub--report h2`, the breadcrumb's `aria-current`); the search check now matches name or description;
+  - `bsw5b`: R-S2's month and fund read from the chips (the month field focused first — DF-W1 shows «أكتوبر 2026» until
+    edited, which the old check never met because it read the always-visible field); R-S4's filters = the chips plus
+    «+ فلتر»;
+  - `bsw0`: a report's date chip opened, typed, read, then «تطبيق»;
+  - `kxw4`: the kitchen filter added from «+ فلتر», chosen, applied;
+  - `r2w8`, `r2wfu6`: `.repbody` → `[data-report-view="…"]`; the loan-fund period read from the «الفترة» chip's editor.
+
+**Findings.** ① fixed (one `h1`, the report an `h2`); ② fixed (filters in the URL, «تطبيق», copy link); ③ fixed (the three
+actions in one place, print for every report); ④ fixed (a catalog, no 37-item scroll on a phone); ⑤ fixed (one pager,
+one table); ⑥ partly — the shared metrics slot exists and finance uses it; inventory and kitchen have no API totals
+(listed above), tiles for them need an API session; ⑦ fixed (descriptions and «يحتاج اختيار» / «يُفتح من سجله» on the
+cards; favourites and recents out of scope by decision); ⑧ already gone (pre-flight 4); ⑨ fixed («تطبيق» and the
+«اختر … لعرض التقرير.» state).

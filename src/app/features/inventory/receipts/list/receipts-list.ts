@@ -1,3 +1,5 @@
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -20,7 +22,8 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsPill } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { ReceiptDrawer } from '../drawer/receipt-drawer';
@@ -48,7 +51,7 @@ interface CreateFormModel {
  * warehouse scope when one is chosen (a receipt always belongs to exactly one warehouse). */
 @Component({
   selector: 'app-receipts-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsTable, ReceiptDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, ReceiptDrawer],
   templateUrl: './receipts-list.html',
   styleUrl: './receipts-list.scss',
 })
@@ -72,6 +75,9 @@ export class ReceiptsListPage {
   protected readonly items = computed(() => this.receipts.value() ?? []);
 
 
+  /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
+  protected readonly paging = new PagingQuery(() => [this.scopeStore.selectedWarehouseId()], { ready: () => this.scopeStore.warehouseScopeLoaded(), total: (): number => this.items().length });
+  protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
   /** M9 F5/R6 (B1.2-1): the role-safe lookup, gated `Receipts.View` instead of `Settings.View` —
    * a Storekeeper/InventoryManager creating a receipt holds the former but not the latter, so the
    * old admin route 403'd and left this dropdown empty. */

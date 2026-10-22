@@ -1,0 +1,58 @@
+<div class="rcat__bar">
+  <label class="rcat__search">
+    <ams-icon name="search" [size]="18" />
+    <span class="sr-only">ابحث في التقارير</span>
+    <input type="search" placeholder="ابحث في التقارير بالاسم أو الوصف" [value]="search()" (input)="onSearch($event)" data-testid="report-search" />
+  </label>
+  <nav class="rcat__chips" aria-label="أقسام التقارير">
+    <a class="rcat__chip" routerLink="/reports" [class.rcat__chip--on]="!module()" [attr.aria-current]="module() ? null : 'page'">الكل</a>
+    @for (s of sections(); track s.id) {
+      <a
+        class="rcat__chip"
+        routerLink="/reports"
+        [queryParams]="{ m: s.id }"
+        data-side-tab
+        [attr.data-tab-id]="s.id"
+        [class.rcat__chip--on]="module() === s.id"
+        [attr.aria-current]="module() === s.id ? 'page' : null"
+        >{{ s.label }}</a
+      >
+    }
+  </nav>
+</div>
+
+<div class="rcat__list" data-testid="report-list">
+  @for (s of shown(); track s.id) {
+    <section class="rcat__section" [attr.data-section]="s.id" [attr.aria-labelledby]="'rcat-' + s.id">
+      <h2 class="rcat__head" [id]="'rcat-' + s.id">
+        <span class="rcat__icon" aria-hidden="true"><ams-icon [name]="s.icon" [size]="18" /></span>
+        {{ s.label }}
+        <span class="rcat__count num">{{ s.cards.length }}</span>
+      </h2>
+      <div class="rcat__grid">
+        @for (c of s.cards; track c.id) {
+          <a class="rcat__card" [routerLink]="c.path" [queryParams]="c.query" [attr.data-report]="c.id" [attr.data-tab-id]="s.id">
+            <span class="rcat__card-icon" aria-hidden="true"><ams-icon [name]="s.icon" [size]="18" /></span>
+            <span class="rcat__card-body">
+              <b>{{ c.label }}</b>
+              <span class="rcat__desc">{{ c.description }}</span>
+              @if (c.needsChoice || c.external) {
+                <span class="rcat__badges">
+                  @if (c.needsChoice) {
+                    <span class="rcat__badge">يحتاج اختيار</span>
+                  }
+                  @if (c.external) {
+                    <span class="rcat__badge rcat__badge--link">يُفتح من سجله</span>
+                  }
+                </span>
+              }
+            </span>
+          </a>
+        }
+      </div>
+    </section>
+  }
+  @if (empty()) {
+    <p class="rcat__empty">لا يوجد تقرير بهذا الاسم.</p>
+  }
+</div>

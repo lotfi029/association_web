@@ -1,6 +1,7 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmsIcon, IconName } from '@ui/icon/icon';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 
 export interface SidebarPageLink {
   readonly id: string;
@@ -19,12 +20,27 @@ export interface SidebarGroupLinks {
   readonly pages: readonly SidebarPageLink[];
 }
 
+/** UIA-S: at most this many pinned pages. */
+export const MAX_PINS = 5;
+
+const FLYOUT_OPEN_MS = 120;
+const FLYOUT_CLOSE_MS = 200;
+const VIEWPORT_GAP = 8;
+/** The forced rail (D-5) — the same range as the stylesheet's rail media query; this only decides behaviour. */
+const FORCED_RAIL_QUERY = '(max-width: 1199px) and (min-width: 901px)';
+const DRAWER_QUERY = '(max-width: 900px)';
+
 /**
  * D1 (design v2): the one dark sidebar, ported from `design/v2/Sidebar.dc.html` — 256px on `--side-bg`, the 84px brand
  * header, «الرئيسية» with its badge, «الوحدات» and the five collapsible module groups (the active one opens on its own,
  * gold header, chevron turned), «التقارير» / «الإعدادات» at the root, and the user card with sign-out at the bottom.
  * The active page is white with `aria-current="page"`. Every group's links stay in the DOM (a collapsed group's are
- * `hidden`), so `data-nav-id` lists the user's whole nav. `rail` = the < 1200px icon strip; `open` = the < 900px drawer.
+ * `hidden`), so `data-nav-id` lists the user's whole nav, each id on exactly one element.
+ *
+ * UIA-S (plan §S): `rail` = the user collapsed it (the shell keeps that in `ams.sidebar.collapsed`); between 901 and
+ * 1199px the rail is forced. In the rail a module icon opens a flyout (menu-button pattern) listing its pages by name and
+ * badge; home / reports / settings show a styled tooltip. «المثبّتة» lists up to five pinned pages, expanded only; pins are
+ * toggled from the expanded list. `open` = the < 900px drawer, unchanged.
  */
 @Component({
   selector: 'app-sidebar',
@@ -34,6 +50,9 @@ export interface SidebarGroupLinks {
   host: {
     class: 'app-sidebar',
     '[class.app-sidebar--open]': 'open()',
+    '[class.app-sidebar--rail]': 'rail()',
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'onEscape()',
   },
 })
 export class AppSidebar {
@@ -43,8 +62,15 @@ export class AppSidebar {
   readonly userName = input('');
   readonly userRole = input('');
   readonly open = input(false);
+  /** The user's own collapse choice (the 901–1199px rail is forced regardless). */
+  readonly rail = input(false);
+  readonly pinnedIds = input<readonly string[]>([]);
   readonly signedOut = output<void>();
   readonly navigated = output<void>();
+  readonly collapseToggled = output<void>();
+  readonly pinToggled = output<string>();
+
+  private readonly injector = inject(Injector);
 
   /** Groups the user opened or closed by hand; the active page's group is open unless closed by hand. */
   private readonly toggled = signal<Record<string, boolean>>({});
@@ -66,12 +92,47 @@ export class AppSidebar {
       .join(' '),
   );
 
+  // ─── rail ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  private readonly forcedRail = mediaSignal(FORCED_RAIL_QUERY);
+  private readonly drawer = mediaSignal(DRAWER_QUERY);
+  /** The icon rail is on screen: the user's choice or the forced range, never in the drawer. */
+  protected readonly railActive = computed(() => !this.drawer() && (this.rail() || this.forcedRail()));
+
+  // ─── pins ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly pinned = computed(() => {
+    const pages = new Map(this.modules().flatMap((g) => g.pages).map((p) => [p.id, p] as const));
+    return this.pinnedIds().flatMap((id) => pages.get(id) ?? []);
+  });
+  protected readonly canPinMore = computed(() => this.pinnedIds().length < MAX_PINS);
+
+  // ─── flyout ───────────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly flyoutGroupId = signal<string | null>(null);
+  protected readonly flyoutTop = signal(0);
+  protected readonly flyoutGroup = computed(() => this.modules().find((g) => g.id === this.flyoutGroupId()) ?? null);
+  private readonly flyout = viewChild<ElementRef<HTMLElement>>('flyout');
+  private trigger: HTMLElement | null = null;
+  /** Escape gives focus back to the module button; that focus must not open the menu again. */
+  private returningFocus = false;
+  private openTimer: ReturnType<typeof setTimeout> | null = null;
+  private closeTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly overlay = useOverlay(() => this.flyoutGroupId() !== null, 'sidebar-flyout');
+
+  // ─── tooltip (rail home / root items) ─────────────────────────────────────────────────────────────────────────────
+  protected readonly tooltip = signal<{ readonly label: string; readonly top: number } | null>(null);
+
   constructor() {
     // Navigating into another module re-opens it (a hand-closed state belongs to the page it was closed on).
     effect(() => {
       const active = this.activeGroupId();
       if (active) this.toggled.update((t) => ({ ...t, [active]: true }));
     });
+    // A navigation, or leaving the rail, closes the flyout and the tooltip.
+    effect(() => {
+      this.activePageId();
+      if (!this.railActive()) this.tooltip.set(null);
+      untracked(() => this.closeFlyout(false));
+    });
+    inject(DestroyRef).onDestroy(() => this.clearTimers());
   }
 
   protected isOpen(id: string): boolean {
@@ -85,4 +146,177 @@ export class AppSidebar {
   protected groupBadge(group: SidebarGroupLinks): number {
     return group.pages.reduce((sum, p) => sum + (p.badge ?? 0), 0);
   }
+
+  protected isPinned(id: string): boolean {
+    return this.pinnedIds().includes(id);
+  }
+
+  protected pinLabel(page: SidebarPageLink): string {
+    if (this.isPinned(page.id)) return `إلغاء تثبيت ${page.label}`;
+    return this.canPinMore() ? `تثبيت ${page.label}` : `تثبيت ${page.label} (الحد ${MAX_PINS} صفحات)`;
+  }
+
+  // ─── module button ────────────────────────────────────────────────────────────────────────────────────────────────
+  protected onModuleClick(group: SidebarGroupLinks, event: MouseEvent): void {
+    if (!this.railActive()) {
+      this.toggle(group.id!);
+      return;
+    }
+    this.openFlyout(group.id!, event.currentTarget as HTMLElement);
+  }
+
+  protected onModuleKeydown(group: SidebarGroupLinks, event: KeyboardEvent): void {
+    if (!this.railActive()) return;
+    if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.openFlyout(group.id!, event.currentTarget as HTMLElement);
+      const last = event.key === 'ArrowUp';
+      afterNextRender(() => this.focusItem(last ? -1 : 0), { injector: this.injector });
+    }
+  }
+
+  protected onModuleFocus(group: SidebarGroupLinks, event: FocusEvent): void {
+    if (this.returningFocus) {
+      this.returningFocus = false;
+      return;
+    }
+    if (this.railActive()) this.openFlyout(group.id!, event.currentTarget as HTMLElement);
+  }
+
+  protected onModulePointerEnter(group: SidebarGroupLinks, event: PointerEvent): void {
+    if (!this.railActive()) return;
+    this.cancelClose();
+    const target = event.currentTarget as HTMLElement;
+    if (this.openTimer) clearTimeout(this.openTimer);
+    this.openTimer = setTimeout(() => {
+      this.openTimer = null;
+      this.openFlyout(group.id!, target);
+    }, FLYOUT_OPEN_MS);
+  }
+
+  protected onPointerLeave(): void {
+    if (this.openTimer) clearTimeout(this.openTimer);
+    this.openTimer = null;
+    if (this.flyoutGroupId()) this.scheduleClose();
+  }
+
+  protected onFlyoutPointerEnter(): void {
+    this.cancelClose();
+  }
+
+  /** Focus leaving both the trigger and the panel closes the flyout. */
+  protected onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && (this.flyout()?.nativeElement.contains(next) || this.trigger?.contains(next))) return;
+    this.closeFlyout(false);
+  }
+
+  protected onFlyoutKeydown(event: KeyboardEvent): void {
+    const items = this.items();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const move: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };
+    if (!(event.key in move)) return;
+    event.preventDefault();
+    const next = move[event.key];
+    this.focusItem(next < 0 ? items.length - 1 : next >= items.length ? 0 : next);
+  }
+
+  protected onFlyoutNavigate(): void {
+    this.closeFlyout(false);
+    this.navigated.emit();
+  }
+
+  protected onDocumentClick(event: MouseEvent): void {
+    if (!this.flyoutGroupId()) return;
+    const target = event.target as Node | null;
+    if (target && (this.flyout()?.nativeElement.contains(target) || this.trigger?.contains(target))) return;
+    this.closeFlyout(false);
+  }
+
+  protected onEscape(): void {
+    if (!this.flyoutGroupId() || !this.overlay.isTop()) return;
+    this.closeFlyout(true);
+  }
+
+  // ─── tooltip ──────────────────────────────────────────────────────────────────────────────────────────────────────
+  protected showTooltip(label: string, event: Event): void {
+    if (!this.railActive()) return;
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    this.tooltip.set({ label, top: rect.top + rect.height / 2 });
+  }
+
+  protected hideTooltip(): void {
+    this.tooltip.set(null);
+  }
+
+  // ─── flyout mechanics ─────────────────────────────────────────────────────────────────────────────────────────────
+  private openFlyout(groupId: string, trigger: HTMLElement): void {
+    this.cancelClose();
+    this.tooltip.set(null);
+    this.trigger = trigger;
+    this.flyoutTop.set(trigger.getBoundingClientRect().top);
+    this.flyoutGroupId.set(groupId);
+    afterNextRender(() => this.clampFlyout(), { injector: this.injector });
+  }
+
+  /** Keeps the whole panel inside the viewport (the last module's flyout opens upward when it must). */
+  private clampFlyout(): void {
+    const panel = this.flyout()?.nativeElement;
+    if (!panel) return;
+    const height = panel.getBoundingClientRect().height;
+    const max = Math.max(VIEWPORT_GAP, window.innerHeight - height - VIEWPORT_GAP);
+    this.flyoutTop.set(Math.min(Math.max(VIEWPORT_GAP, this.flyoutTop()), max));
+  }
+
+  protected closeFlyout(returnFocus: boolean): void {
+    this.clearTimers();
+    if (!this.flyoutGroupId()) return;
+    this.flyoutGroupId.set(null);
+    if (returnFocus && this.trigger) {
+      this.returningFocus = true;
+      this.trigger.focus({ preventScroll: true });
+      this.returningFocus = false;
+    }
+    this.trigger = null;
+  }
+
+  private scheduleClose(): void {
+    this.cancelClose();
+    this.closeTimer = setTimeout(() => {
+      this.closeTimer = null;
+      this.closeFlyout(false);
+    }, FLYOUT_CLOSE_MS);
+  }
+
+  private cancelClose(): void {
+    if (this.closeTimer) clearTimeout(this.closeTimer);
+    this.closeTimer = null;
+  }
+
+  private clearTimers(): void {
+    if (this.openTimer) clearTimeout(this.openTimer);
+    this.openTimer = null;
+    this.cancelClose();
+  }
+
+  private items(): HTMLElement[] {
+    return [...(this.flyout()?.nativeElement.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  }
+
+  private focusItem(index: number): void {
+    const items = this.items();
+    (index < 0 ? items.at(-1) : items[index])?.focus();
+  }
+}
+
+/** A media query's current match as a signal (false where `matchMedia` is missing, e.g. in tests). */
+function mediaSignal(query: string) {
+  const mql = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null;
+  const value = signal(mql?.matches ?? false);
+  if (mql) {
+    const listener = (e: MediaQueryListEvent) => value.set(e.matches);
+    mql.addEventListener('change', listener);
+    inject(DestroyRef).onDestroy(() => mql.removeEventListener('change', listener));
+  }
+  return value.asReadonly();
 }

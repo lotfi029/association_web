@@ -107,7 +107,7 @@
   } @else if (items().length === 0) {
     <ams-empty message="لا نتائج." />
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openProfile($event.id)">
+    <ams-paged-table [columns]="columns" [rows]="pageRows().rows" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="pageRows().totalCount" (pageChanged)="paging.changed($event)" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openProfile($event.id)">
       <ng-template amsCellTemplate="priority" let-row>
         @if (row.priority; as p) {
           <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
@@ -118,7 +118,7 @@
       <ng-template amsCellTemplate="isActive" let-row>
         <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
       </ng-template>
-    </ams-table>
+    </ams-paged-table>
   }
 </ams-card>
 

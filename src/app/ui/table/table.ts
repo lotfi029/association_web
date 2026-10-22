@@ -95,6 +95,12 @@ export class AmsTable<T> implements AfterContentInit {
   /** W12: cell templates a wrapper (`ams-paged-table`) collected from its own content and hands on — Angular's
    * content queries don't see templates re-projected through a wrapper's `<ng-content>`. Own templates win. */
   readonly forwardedTemplates = input<readonly AmsCellTemplateDirective<T>[]>([]);
+  /** UIA-R: a totals row under the body (`<tfoot>`; a «الإجمالي» card in card mode), text per column key. */
+  readonly footer = input<Readonly<Record<string, string>> | null>(null);
+  /** UIA-R: the scroll region's accessible name (a report table's title). */
+  readonly label = input('جدول البيانات');
+  /** UIA-R: false hides the column-customization button (a report's several small tables). */
+  readonly customizable = input(true);
 
   @ContentChildren(AmsCellTemplateDirective)
   private cellTemplateList!: QueryList<AmsCellTemplateDirective<T>>;
@@ -128,7 +134,8 @@ export class AmsTable<T> implements AfterContentInit {
     return all.filter((c) => visible.has(c.key));
   });
 
-  private readonly mediaQuery = window.matchMedia(`(max-width: ${CARD_BREAKPOINT_PX}px)`);
+  // UIA-R: `screen` — on paper the table stays a table (A4 is narrower than the card threshold).
+  private readonly mediaQuery = window.matchMedia(`screen and (max-width: ${CARD_BREAKPOINT_PX}px)`);
   protected readonly isNarrow = signal(this.mediaQuery.matches);
 
   private readonly focusReturn = inject(FocusReturn);

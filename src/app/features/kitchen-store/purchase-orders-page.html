@@ -25,11 +25,11 @@
   } @else if (rows().length === 0) {
     <ams-empty message="لا توجد أوامر شراء." />
   } @else {
-    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-paged-table [columns]="columns" [rows]="pageRows().rows" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="pageRows().totalCount" (pageChanged)="paging.changed($event)" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
       </ng-template>
-    </ams-table>
+    </ams-paged-table>
   }
 </ams-card>
 

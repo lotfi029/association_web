@@ -112,7 +112,7 @@ try {
     '',
   );
   await lo.page
-    .locator('[data-testid="collections-table"] .ams-paged-table__size select')
+    .locator('[data-testid="collections-table"] .ams-pager__size select')
     .selectOption('20');
   await lo.page.waitForLoadState('networkidle');
   await lo.page.waitForTimeout(500);

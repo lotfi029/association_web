@@ -105,6 +105,11 @@ export interface FinanceReportDef {
   readonly noCsv?: boolean;
   readonly label: string;
   readonly description: string;
+  /** UIA-R [W5]: the params the report does not run without — static, so the catalog reads it with no screen loaded;
+   * equals the filters marked `required` (checked in `finance-report-registry.spec.ts`). */
+  readonly requires: readonly string[];
+  /** UIA-R: «طباعة» is offered (default true). */
+  readonly printable?: boolean;
   readonly filters: readonly FinanceReportFilterDef[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
   readonly paged?: boolean;
@@ -307,7 +312,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'fund',
     path: 'fund-statement',
     label: 'كشف الصندوق',
-    description: 'رصيد أول الفترة والإيرادات والمصروفات والتحويلات والتسويات والعكس حتى رصيد آخر الفترة، مع حركة كل حساب.',
+    description: 'رصيد أول الفترة والإيرادات والمصروفات والتحويلات والتسويات والعكس حتى رصيد آخر الفترة، مع حركة كل حساب — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['fundId', 'from', 'to'],
     filters: [{ param: 'fundId', label: 'الصندوق', kind: 'fund', required: true, defaultValue: 'headerFund' }, FROM, TO],
     view: (data) => {
       const r = data as FundStatement;
@@ -353,7 +359,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'account',
     path: 'account-statement',
     label: 'كشف حساب',
-    description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة.',
+    description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['accountId', 'from', 'to'],
     filters: [{ param: 'accountId', label: 'الحساب', kind: 'account', required: true }, FROM, TO],
     paged: true,
     totalCount: (data) => (data as AccountStatement).totalCount,
@@ -399,7 +406,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'balances',
     path: 'balances',
     label: 'الأرصدة في تاريخ',
-    description: 'رصيد كل حساب في تاريخ محدد، مجمّعًا حسب الصندوق والنوع.',
+    description: 'رصيد كل حساب في تاريخ محدد، مجمّعًا حسب الصندوق والنوع — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }, FUND_OPTIONAL],
     view: (data) => {
       const r = data as BalancesReport;
@@ -435,7 +443,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'cash',
     path: 'cash-movement',
     label: 'حركة النقدية',
-    description: 'حركة الخزائن النقدية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها.',
+    description: 'حركة الخزائن النقدية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => movementView(data as MovementReport),
   },
@@ -443,7 +452,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'bank',
     path: 'bank-movement',
     label: 'حركة البنوك',
-    description: 'حركة الحسابات البنكية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها.',
+    description: 'حركة الحسابات البنكية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => movementView(data as MovementReport),
   },
@@ -451,7 +461,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'ie',
     path: 'income-expense',
     label: 'الإيرادات والمصروفات',
-    description: 'الإيرادات والمصروفات المعتمدة حسب البند والشهر، وما عُكس منها.',
+    description: 'الإيرادات والمصروفات المعتمدة حسب البند والشهر، وما عُكس منها — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['from', 'to'],
     filters: [
       FROM,
       TO,
@@ -498,7 +509,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'kitchen',
     path: 'kitchen',
     label: 'تقرير المطبخ المالي',
-    description: 'تمويل صندوق المطبخ ومصروفاته حسب البند والمطبخ والموسم، والمسودات الآلية المفتوحة.',
+    description: 'تمويل صندوق المطبخ ومصروفاته حسب البند والمطبخ والموسم، والمسودات الآلية المفتوحة — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['from', 'to'],
     filters: [FROM, TO, { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' }, { param: 'seasonId', label: 'الموسم', kind: 'season' }],
     view: (data) => {
       const r = data as KitchenFinanceReport;
@@ -526,6 +538,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'sponsorships',
     label: 'تقرير الكفالات',
     description: 'المتوقع والمستحق والمحصَّل والمتبقي والمتأخر ونسبة التحصيل — لكل كفالة أو كافل أو مستفيد.',
+    requires: [],
     filters: [
       { param: 'groupBy', label: 'التجميع', kind: 'groupBy', defaultValue: 'sponsorship' },
       { param: 'status', label: 'حالة الكفالة', kind: 'sponsorshipStatus' },
@@ -575,6 +588,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'sponsorships/monthly',
     label: 'ملخص الكفالات الشهري',
     description: 'لكل شهر: المطلوب والمحصّل عنه والمتبقي، وغير المسدد حتى اليوم، والمصروف للمستفيدين والمقبوض فعليًا.',
+    requires: ['from', 'to'],
     filters: [
       { param: 'from', label: 'من تاريخ', kind: 'date', required: true, defaultValue: 'yearStart' },
       TO,
@@ -608,6 +622,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'sponsorships/sponsors-due',
     label: 'المطلوب من الكفلاء',
     description: 'كل الكفلاء لشهر تختاره: المطلوب والمدفوع والمتبقي، والمتأخر من الشهور السابقة، والمدفوع مقدمًا.',
+    requires: ['month'],
     filters: [
       { param: 'month', label: 'الشهر', kind: 'month', required: true, defaultValue: 'currentMonth' },
       FUND_OPTIONAL,
@@ -643,6 +658,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'sponsorships/paid-out',
     label: 'مصروفات الكفالات',
     description: 'ما صُرف للمستفيدين المكفولين في فترة، والعكس سطرًا سالبًا بتاريخه، مجمّعًا لكل شهر ولكل مستفيد.',
+    requires: ['from', 'to'],
     filters: [
       { param: 'from', label: 'من تاريخ', kind: 'date', required: true, defaultValue: 'yearStart' },
       TO,
@@ -708,6 +724,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'overdue-aging',
     label: 'الكفالات المتأخرة',
     description: 'الشهور التي بدأت ولم تُسدَّد بعد مهلة كل كافل، موزعة على فئات أيام التأخير.',
+    requires: [],
     filters: [{ param: 'sponsorId', label: 'الكافل', kind: 'sponsor' }, FUND_OPTIONAL],
     // BS-A9: the rows page (0-based, X-Total-Count); the buckets and totals cover the whole filter.
     paged: true,
@@ -767,6 +784,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'register',
     label: 'سجل المستندات',
     description: 'كل مستند بأي حالة، ومن أنشأه وأرسله واعتمده أو رفضه أو ألغاه ومتى.',
+    requires: [],
     filters: [
       { param: 'from', label: 'من تاريخ', kind: 'date', defaultValue: 'monthStart' },
       { param: 'to', label: 'إلى تاريخ', kind: 'date', defaultValue: 'today' },
@@ -834,7 +852,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'position',
     path: 'position',
     label: 'ما نملكه وما علينا',
-    description: 'النقدية والقروض لدى المستفيدين وقيمة الأصول والمستحقات لنا وعلينا، لكل صندوق في تاريخ.',
+    description: 'النقدية والقروض لدى المستفيدين وقيمة الأصول والمستحقات لنا وعلينا، لكل صندوق في تاريخ — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }],
     view: (data, context) => {
       const r = data as PositionReport;
@@ -902,6 +921,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     noCsv: true,
     label: 'صندوق القرض الحسن',
     description: 'رصيد أول المدة + التبرعات + التحصيلات − الصرف ± الباقي = رصيد آخر المدة، ثم ما لدى المستفيدين والمنح والإعفاءات والمتبرعون.',
+    requires: ['from', 'to'],
     filters: [FROM, TO],
     view: (data) => {
       const s = data as LoanFundSummary;

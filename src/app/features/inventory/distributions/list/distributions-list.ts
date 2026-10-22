@@ -26,7 +26,8 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { DistributionDrawer } from '../drawer/distribution-drawer';
 
@@ -80,7 +81,7 @@ export class DistributionsListPage {
   protected readonly docStatusPill = docStatusPill;
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header warehouse changes. */
-  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedWarehouseId());
+  protected readonly paging = new PagingQuery(() => this.scopeStore.selectedWarehouseId(), { ready: () => this.scopeStore.warehouseScopeLoaded(), total: (): number => this.total() });
   protected readonly distributions = httpResource<readonly DistributionSummary[]>(() => {
     const warehouseId = this.scopeStore.selectedWarehouseId();
     return { url: '/api/inventory/distributions', params: { ...(warehouseId ? { warehouseId } : {}), ...this.paging.params() } };

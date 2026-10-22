@@ -1,5 +1,7 @@
+import { PagingQuery } from '@core/paging/paging-query';
+import { AmsPager } from '@ui/pager/pager';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
@@ -28,7 +30,7 @@ const COLUMNS: readonly TableColumn[] = [
  * batches too. */
 @Component({
   selector: 'app-meal-batches-list-page',
-  imports: [AmsCard, AmsEmpty, AmsField, AmsCellTemplateDirective, AmsTable, AmsUseBy, MealBatchDrawer],
+  imports: [AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsPager, AmsTable, AmsUseBy, MealBatchDrawer],
   templateUrl: './meal-batches-list.html',
   styleUrl: './meal-batches-list.scss',
 })
@@ -44,18 +46,11 @@ export class MealBatchesListPage {
   protected readonly number = number;
   protected readonly money = money;
 
-  protected readonly kitchenId = signal('');
+  /** Follows the header kitchen; the select below overrides it until the header changes again. */
+  protected readonly kitchenId = linkedSignal(() => this.scopeStore.selectedKitchenId() ?? '');
   protected readonly mealId = signal('');
   protected readonly includeUnavailable = signal(false);
-  protected readonly page = signal(0);
-  protected readonly pageSize = 50;
 
-  constructor() {
-    effect(() => {
-      this.kitchenId.set(this.scopeStore.selectedKitchenId() ?? '');
-      this.page.set(0);
-    });
-  }
 
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المطابخ' },
@@ -66,12 +61,11 @@ export class MealBatchesListPage {
     ...[...this.referenceStore.activeMeals().values()].map((m) => ({ value: m.id, label: m.nameAr })),
   ]);
 
+  /** UIA-P: 1-based in the URL (`page`, `pageSize`), 0-based on the wire; a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.mealId(), this.includeUnavailable()], { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.totalCount() });
+
   protected readonly batches = httpResource<MealBatchPage>(() => {
-    const params = new URLSearchParams({
-      onlyAvailable: String(!this.includeUnavailable()),
-      page: String(this.page()),
-      pageSize: String(this.pageSize),
-    });
+    const params = new URLSearchParams({ onlyAvailable: String(!this.includeUnavailable()), ...this.paging.params() });
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId());
     if (this.mealId()) params.set('mealId', this.mealId());
     return `/api/meal-batches?${params.toString()}`;
@@ -79,19 +73,6 @@ export class MealBatchesListPage {
 
   protected readonly items = computed(() => this.batches.value()?.items ?? []);
   protected readonly totalCount = computed(() => this.batches.value()?.totalCount ?? 0);
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
-
-  protected nextPage(): void {
-    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
-  }
-
-  protected prevPage(): void {
-    if (this.page() > 0) this.page.update((p) => p - 1);
-  }
-
-  protected onFilterChange(): void {
-    this.page.set(0);
-  }
 
   protected readonly rowId = (row: MealBatchPage['items'][number]) => row.id;
   protected readonly cellText = (row: MealBatchPage['items'][number], key: string): string => {

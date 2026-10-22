@@ -32,7 +32,15 @@ export type IaIcon =
   | 'repeat'
   | 'landmark'
   | 'chartColumn'
-  | 'handCoins';
+  | 'handCoins'
+  // UIA-S (plan §S.4): one icon per page inside a module.
+  | 'user'
+  | 'handHeart'
+  | 'salad'
+  | 'store'
+  | 'bookOpen'
+  | 'monitor'
+  | 'banknote';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
 export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
@@ -78,8 +86,9 @@ export interface IaPage {
   readonly tabParam: 'tab' | 's' | 'm';
   /** Always linked with its tab param (the bare path is an old URL of another screen — see `legacy-map.ts`). */
   readonly requiresTab?: boolean;
-  /** D2 (artboards Reports / Settings): the tabs as a two-pane side list instead of a tab strip. */
-  readonly layout?: 'side';
+  /** D2 (artboards Reports / Settings): the tabs as a two-pane side list instead of a tab strip; UIA-R: `catalog` — the
+   * Reports catalog with no `r`, the report full width with it. */
+  readonly layout?: 'side' | 'catalog';
   /** D4: «جديد» actions of the page header (several → a menu). */
   readonly actionsLabel?: string;
   readonly actions?: readonly IaAction[];
@@ -124,7 +133,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'emps',
         label: 'الموظفون',
-        icon: 'users',
+        icon: 'user',
         path: '/employees',
         tabParam: 'tab',
         tabs: [
@@ -256,7 +265,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'bens',
         label: 'المستفيدون',
-        icon: 'heart',
+        icon: 'handHeart',
         path: '/beneficiaries',
         tabParam: 'tab',
         // BS-W1: «الاحتياجات» removed with the API's Needs (BS-A1); /beneficiaries/needs redirects to the list.
@@ -318,7 +327,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'kmeals',
         label: 'الوجبات الجاهزة والصرف',
-        icon: 'utensils',
+        icon: 'salad',
         path: '/kitchen/meals',
         tabParam: 'tab',
         requiresTab: true,
@@ -332,7 +341,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'kmat',
         label: 'المواد',
         title: 'مواد المطبخ',
-        icon: 'box',
+        icon: 'package',
         path: '/kitchen/materials',
         tabParam: 'tab',
         actionsLabel: 'جديد',
@@ -351,7 +360,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'kstore',
         label: 'مخزن المطبخ والشراء',
         title: 'مخزن المطبخ',
-        icon: 'building',
+        icon: 'store',
         path: '/kitchen/store',
         tabParam: 'tab',
         tabs: [
@@ -362,7 +371,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'krecipes',
         label: 'الوجبات والوصفات',
-        icon: 'utensils',
+        icon: 'bookOpen',
         path: '/kitchen/recipes',
         tabParam: 'tab',
         tabs: [tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], 'kitchen')],
@@ -370,7 +379,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'ksetup',
         label: 'المطابخ والطاقم والمواسم',
-        icon: 'settings',
+        icon: 'chef',
         path: '/kitchen/setup',
         ownsPaths: ['/kitchen/seasons'], // the R2 season report
         tabParam: 'tab',
@@ -451,7 +460,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // R2W7 (G7-B): cards per category + drawer, the register, and the monthly depreciation.
         id: 'fasset',
         label: 'الأصول الثابتة',
-        icon: 'box',
+        icon: 'monitor',
         path: '/finance/assets',
         tabParam: 'tab',
         actions: [{ id: 'asset', label: 'أصل', detail: 'تسجيل أصل ثابت', tab: 'assets', permission: 'Finance.Assets.Manage' }],
@@ -466,7 +475,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // spans funds and the API scopes it by FundAccess.
         id: 'fpay',
         label: 'الرواتب',
-        icon: 'users',
+        icon: 'banknote',
         path: '/finance/payroll',
         tabParam: 'tab',
         actions: [{ id: 'payroll', label: 'مسير جديد', detail: 'مسير شهر', tab: 'months', permission: 'Finance.Payroll.Post' }],
@@ -475,7 +484,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'fspn',
         label: 'الكفالات',
-        icon: 'heart',
+        icon: 'handHeart',
         path: '/finance/sponsorships',
         tabParam: 'tab',
         drawerTab: 'sponsorships',
@@ -510,7 +519,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/reports',
         subtitle: 'كل تقارير المخزون والمطبخ والحسابات في مكان واحد.',
         tabParam: 'm',
-        layout: 'side',
+        layout: 'catalog',
         tabs: [
           tab('inventory', 'المخزون', ['Inventory.Reports.View'], 'warehouse'),
           tab('kitchen', 'المطبخ', ['Kitchen.Reports.View'], 'kitchen'),
@@ -548,6 +557,19 @@ export const IA_GROUPS: readonly IaGroup[] = [
 
 /** Every page in nav order (Home first). */
 export const IA_PAGES: readonly IaPage[] = [IA_HOME, ...IA_GROUPS.flatMap((g) => g.pages)];
+
+/** UIA-R: each report category's icon — the sidebar's icon for the same module, keyed by the Reports tab id. */
+export const REPORT_CATEGORY_ICON: Readonly<Record<string, IaIcon>> = {
+  inventory: 'package',
+  kitchen: 'chef',
+  finance: 'wallet',
+};
+
+/** UIA-R: a report category's name (its Reports tab label) and icon — the report view's breadcrumb and header. */
+export function reportCategory(tabId: string): { readonly id: string; readonly label: string; readonly icon: IaIcon } {
+  const tab = IA_PAGES.find((p) => p.id === 'reports')?.tabs.find((t) => t.id === tabId);
+  return { id: tabId, label: tab?.label ?? '', icon: REPORT_CATEGORY_ICON[tabId] ?? 'chartColumn' };
+}
 
 /** The link to a page for this caller: its path, plus the first visible tab when the page `requiresTab`. */
 export function pageLink(page: IaPage, has: (p: string) => boolean): { path: string; query: Record<string, string> | null } {

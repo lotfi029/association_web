@@ -293,7 +293,7 @@ export async function responsiveSweep(page, name, { table, drawer } = {}) {
   mkdirSync(out, { recursive: true });
   const results = [];
   const original = page.viewportSize();
-  for (const width of [390, 768, 1440]) {
+  for (const width of [390, 768, 1100, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.waitForTimeout(350);
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({
@@ -340,6 +340,8 @@ export async function axeCheck(page, { exclude = [] } = {}) {
 export const tabSel = (id) => `.hub [role="tab"][data-tab-id="${id}"], .hub [data-side-tab][data-tab-id="${id}"]`;
 export async function hubTabs(page) {
   if (await page.locator('.hub--side').count()) await page.locator('.hub--side[data-side-ready]').waitFor({ timeout: 10000 });
+  // UIA-R: the Reports catalog (its module chips are the tabs).
+  if (await page.locator('.hub--catalog').count()) await page.locator('.hub--catalog[data-catalog-ready]').waitFor({ timeout: 10000 });
   const ids = await page.$$eval('.hub [role="tab"][data-tab-id], .hub [data-side-tab][data-tab-id]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
   return [...new Set(ids)];
 }

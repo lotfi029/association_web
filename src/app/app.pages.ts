@@ -151,10 +151,19 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
 };
 
-const entries = (list: readonly { key: string; label: string; permission?: string }[]): readonly HubSideEntry[] =>
-  list.map((r) => ({ key: r.key, label: r.label, ...(r.permission ? { anyOf: [r.permission] } : {}) }));
+const entries = (
+  list: readonly { key: string; label: string; description: string; requires: readonly string[]; permission?: string }[],
+): readonly HubSideEntry[] =>
+  list.map((r) => ({
+    key: r.key,
+    label: r.label,
+    description: r.description,
+    requires: r.requires,
+    ...(r.permission ? { anyOf: [r.permission] } : {}),
+  }));
 
-/** D2 (artboard Reports): the hub's report list reads the three registries unchanged (lazily — only when the hub opens). */
+/** D2 (artboard Reports): the hub's report list reads the three registries unchanged (lazily — only when the hub opens);
+ * UIA-R: with each report's description and static `requires` for the catalog's cards. */
 const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>> = {
   inventory: () => import('@features/inventory/reports/report-registry').then((m) => entries(m.INVENTORY_REPORTS)),
   kitchen: () => import('@features/kitchen/reports/report-registry').then((m) => entries(m.KITCHEN_REPORTS)),

@@ -293,7 +293,7 @@ export async function responsiveSweep(page, name, { table, drawer } = {}) {
   mkdirSync(out, { recursive: true });
   const results = [];
   const original = page.viewportSize();
-  for (const width of [390, 768, 1440]) {
+  for (const width of [390, 768, 1100, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.waitForTimeout(350);
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({

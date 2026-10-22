@@ -1,3 +1,5 @@
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -19,7 +21,8 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { PoStoreOption, PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import type { StoreSide } from './store-section';
 
@@ -53,7 +56,7 @@ const STATUS_FILTER: readonly FieldOption[] = [
  */
 @Component({
   selector: 'app-purchase-orders-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, PurchaseOrderDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, PurchaseOrderDrawer],
   templateUrl: './purchase-orders-page.html',
   styleUrl: './kitchen-store-page.scss',
 })
@@ -83,6 +86,9 @@ export class PurchaseOrdersPage {
   });
   protected readonly rows = computed(() => [...(this.orders.value() ?? [])].sort((a, b) => b.number.localeCompare(a.number)));
 
+  /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
+  protected readonly paging = new PagingQuery(() => [this.side(), this.status(), this.kitchenId()], { ready: () => this.side() !== 'kitchen' || this.scopeStore.kitchenScopeLoaded(), total: (): number => this.rows().length });
+  protected readonly pageRows = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
   /** Every store in scope (unfiltered): a PO opened by `?open=` may belong to any kitchen the caller sees. */
   protected readonly overview = httpResource<KitchenStoreOverview>(() => {
     this.version();

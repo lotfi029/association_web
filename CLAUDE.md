@@ -78,7 +78,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 - **The real reads (R2W-FU)**: `data/finance/r2-baseline.ts` records that API master (f8110ac) serves every A-1 … A-6, I-1,
   I-5 read — all true, no fallback read left. A future missing read is a flag set from the route list of the API commit
   you run against, never a guess. The contracts: `/loans/pending` (null sections, `canApprove`), `/loans/collections`
-  (**1-based** `page` — `ServerPaging` with `firstPage: 1`), the A-1 links on transaction rows, `POST /loans/opening` +
+  (**1-based** `page` — `PagingQuery` with `firstPage: 1`), the A-1 links on transaction rows, `POST /loans/opening` +
   `PUT /{id}/opening` (Loans.Setup — FinanceManager / Admin only), `/assets/purchase-candidates`, `/payroll/{id}/accounts`
   (Payroll.Post), the employee lookup with Assets.Manage (A-6), `openingLoans` in the two reports. A row the caller may
   not act on (`canApprove` false) reads «أنشأتها أنت — يعتمدها شخص آخر» with no buttons; the coverage wording is always the
@@ -218,4 +218,16 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
 - **Proofs:** `e2e/cloud/bsw0.mjs` … `bsw5b.mjs`. The sweep helpers skip a text node that contains `KPROOF` (named
   stored data). `e2e/cloud/login.mjs` `launch()` sets a UTF-8 locale, without which Chromium saves an Arabic download
   name as «download».
+
+## UIA-W — pager, sidebar, Reports (`docs/UIA-W-PLAN-REVISED.md` v2; plan `docs/UI-REDESIGN-A-PLAN.md`)
+
+- **One pager: `ui/pager` (`ams-pager`)**, 1-based, also inside `ams-paged-table`. No list draws its own «السابق / التالي»
+  and no `.pagination` / `.pager` / `.page-btn` class exists outside it (the three report screens until UIA-R). It hides while every row fits the smallest size
+  (20); its breakpoints are the three mixins only (`bp-tablet` hides «اذهب إلى», `bp-phone` takes two rows).
+- **Page and size live in the URL** (`page`, `pageSize`, dropped at their defaults) through
+  `core/paging/paging-query.ts` `PagingQuery`: `reset` names the filters (a change goes back to page 1), `ready` holds
+  that back while a header scope is still loading, `total` brings a page past the end back to the last page,
+  `firstPage` is the wire base (the 1-based → 0-based step happens in `params()`, never in a component).
+- **A list the API answers whole** (beneficiaries, suppliers, products, receipts, returns, production orders, purchase
+  orders) pages on the client with `core/paging/client-page.ts` after its search and filters — server paging later.
 

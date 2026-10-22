@@ -1,3 +1,4 @@
+import { PagingQuery } from '@core/paging/paging-query';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -70,8 +71,10 @@ export class InventoryDocumentsListPage {
   protected readonly search = signal('');
   protected readonly from = signal('');
   protected readonly to = signal('');
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(50);
+  /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.search().trim(), this.from(), this.to(), this.scope.selectedWarehouseId()], { firstPage: 1, ready: () => this.scope.warehouseScopeLoaded(), total: (): number => this.total() });
+  protected readonly page = this.paging.page;
+  protected readonly pageSize = this.paging.pageSize;
 
   protected readonly result = httpResource<DocPage>(() => {
     if (!this.scope.warehouseScopeLoaded()) return undefined;
@@ -100,22 +103,18 @@ export class InventoryDocumentsListPage {
 
   protected set(target: { set(v: string): void }, value: unknown): void {
     target.set(String(value ?? ''));
-    this.page.set(1);
   }
 
   protected toggleDrafts(): void {
     this.status.set(this.draftsOnly() ? '' : 'Draft');
-    this.page.set(1);
   }
 
   protected clear(): void {
     for (const s of [this.type, this.status, this.search, this.from, this.to]) s.set('');
-    this.page.set(1);
   }
 
   protected onPage(e: { readonly page: number; readonly pageSize: number }): void {
-    this.page.set(e.page);
-    this.pageSize.set(e.pageSize);
+    this.paging.changed(e);
   }
 
   protected open(row: DocRow): void {

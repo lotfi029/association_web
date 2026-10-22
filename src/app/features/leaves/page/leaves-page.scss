@@ -18,20 +18,6 @@
   color: var(--text);
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2);
-  margin-top: var(--s4);
-  flex-wrap: wrap;
-}
-
-.pager__info {
-  font-size: 13px;
-  color: var(--text-2);
-}
-
 .loading {
   padding: var(--s6) 0;
   text-align: center;

@@ -1,3 +1,4 @@
+import { PagingQuery } from '@core/paging/paging-query';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -94,8 +95,10 @@ export class SponsorshipsPage {
   protected readonly sponsorFilter = signal<string | null>(null);
   protected readonly beneficiaryFilter = signal<{ readonly id: string; readonly label: string } | null>(null);
   protected readonly overdueOnly = signal(false);
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(50);
+  /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(() => [this.statusFilter(), this.sponsorFilter(), this.beneficiaryFilter()?.id ?? null, this.overdueOnly()], { firstPage: 1, total: (): number => this.totalCount() });
+  protected readonly page = this.paging.page;
+  protected readonly pageSize = this.paging.pageSize;
 
   protected readonly sponsorFilterLabel = computed(() => {
     const id = this.sponsorFilter();
@@ -144,28 +147,23 @@ export class SponsorshipsPage {
 
   protected setStatus(value: string): void {
     this.statusFilter.set(value);
-    this.page.set(1);
   }
 
   protected setSponsor(id: string | null): void {
     this.sponsorFilter.set(id);
     if (id) this.referenceStore.resolveSuppliers([id]);
-    this.page.set(1);
   }
 
   protected setBeneficiary(row: { readonly id: string; readonly fullNameAr: string } | null): void {
     this.beneficiaryFilter.set(row ? { id: row.id, label: row.fullNameAr } : null);
-    this.page.set(1);
   }
 
   protected setOverdueOnly(event: Event): void {
     this.overdueOnly.set((event.target as HTMLInputElement).checked);
-    this.page.set(1);
   }
 
-  protected onPage(event: { readonly page: number; readonly pageSize: number }): void {
-    this.page.set(event.page);
-    this.pageSize.set(event.pageSize);
+  protected onPage(e: { readonly page: number; readonly pageSize: number }): void {
+    this.paging.changed(e);
   }
 
   protected readonly rowId = (row: SponsorshipSummary) => row.id;

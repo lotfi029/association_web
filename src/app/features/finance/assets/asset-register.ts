@@ -10,7 +10,8 @@ import { AssetsApiService } from '@data/finance/assets-api.service';
 import type { AssetCategoryItem, AssetItem, AssetRegister } from '@data/finance/models/asset.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -41,7 +42,7 @@ const COLUMNS: readonly TableColumn[] = [
 
 /**
  * R2W7 (G7-A's register, kept as a tab for review and export) — tab `fasset.register`: `GET /api/finance/assets?fundId&
- * categoryId&status&search&page&pageSize` (`Finance.Assets.View`; `ServerPaging`), the totals over the whole filter
+ * categoryId&status&search&page&pageSize` (`Finance.Assets.View`; `PagingQuery`), the totals over the whole filter
  * (`AssetRegister`), CSV with `Finance.Reports.Export`. A row opens the asset drawer (`?open=`).
  */
 @Component({
@@ -118,7 +119,7 @@ export class AssetRegisterTab {
   protected readonly searchText = signal('');
   private readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  protected readonly paging = new ServerPaging(() => [this.categoryId(), this.status(), this.search(), this.fundScope.fundIdParam()]);
+  protected readonly paging = new PagingQuery(() => [this.categoryId(), this.status(), this.search(), this.fundScope.fundIdParam()], { ready: () => this.fundScope.ready(), total: (): number => this.total() });
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...enumOptions('assetStatus')];
   private readonly categories = httpResource<readonly AssetCategoryItem[]>(() => ({ url: '/api/finance/assets/categories', params: { includeInactive: true } }));
   protected readonly categoryOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'كل الفئات' }, ...(safeValue(this.categories) ?? []).map((c) => ({ value: c.id, label: c.nameAr }))]);

@@ -9,7 +9,8 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { TableColumn } from '@ui/table/table';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 
 const SYSTEM_ACTOR_LABEL = 'آلي (النظام)';
 
@@ -36,7 +37,7 @@ export class WasteListPage {
   protected readonly columns = COLUMNS;
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
-  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());
+  protected readonly paging = new PagingQuery(() => this.scopeStore.selectedKitchenId(), { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.total() });
   protected readonly waste = httpResource<readonly MealWasteSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return { url: '/api/meal-waste', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };

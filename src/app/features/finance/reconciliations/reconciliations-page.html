@@ -76,15 +76,12 @@
     } @else {
       <ams-empty message="لا تسويات." />
     }
-    @if (totalCount() > pageSize) {
-      <div class="pager">
-        <span>صفحة {{ page() }} من {{ pageCount() }}</span>
-        <div class="pager__actions">
-          <ams-button size="sm" [disabled]="page() <= 1" (click)="page.set(page() - 1)">السابق</ams-button>
-          <ams-button size="sm" [disabled]="page() >= pageCount()" (click)="page.set(page() + 1)">التالي</ams-button>
-        </div>
-      </div>
-    }
+    <ams-pager
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="totalCount()"
+      (pageChanged)="paging.changed($event)"
+    />
   </ams-card>
 }
 

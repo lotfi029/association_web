@@ -10,7 +10,8 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { DeliveryDrawer } from '../drawer/delivery-drawer';
 
@@ -39,7 +40,7 @@ export class DeliveriesListPage {
   protected readonly docStatusPill = docStatusPill;
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
-  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());
+  protected readonly paging = new PagingQuery(() => this.scopeStore.selectedKitchenId(), { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.total() });
   protected readonly deliveries = httpResource<readonly KitchenDeliverySummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return { url: '/api/kitchen-deliveries', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };

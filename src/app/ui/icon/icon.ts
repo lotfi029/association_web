@@ -56,6 +56,9 @@ export const ICON_PATHS = {
   // Not in the prototype's own `P` map — `ams-paged-table`'s "next page" control needs a
   // right-pointing chevron and `chevronL` is left-pointing only; same geometry, mirrored.
   chevronR: '<path d="m9 18 6-6-6-6"/>',
+  // UIA-P: `ams-pager`'s first / last page (Lucide chevrons-left / chevrons-right).
+  chevronsL: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
+  chevronsR: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
   // W0 (web chain): prototype v3.5 icons for the Finance module and the new Kitchen/Inventory items.
   wallet:
     '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',

@@ -1,3 +1,5 @@
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { formatDateOnly } from '@core/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -20,7 +22,8 @@ import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -71,7 +74,7 @@ const EMPTY_FORM: CreateFormModel = {
  * (`sort=priorityRank`, the server's order: rank ascending, no priority last). */
 @Component({
   selector: 'app-beneficiaries-list-page',
-  imports: [AmsButton, AmsCard, AmsCheckList, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, BeneficiaryDrawer],
+  imports: [AmsButton, AmsCard, AmsCheckList, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, BeneficiaryDrawer],
   templateUrl: './beneficiaries-list.html',
   styleUrl: './beneficiaries-list.scss',
 })
@@ -114,6 +117,9 @@ export class BeneficiariesListPage {
   }));
   protected readonly items = computed(() => this.beneficiaries.value() ?? []);
 
+  /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
+  protected readonly paging = new PagingQuery(() => [this.includeInactive(), this.searchText(), this.caseTypeFilter(), this.priorityFilter(), this.sortByPriority()], { total: (): number => this.items().length });
+  protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
   protected readonly allBeneficiaries = httpResource<readonly BeneficiarySummary[]>(() => '/api/beneficiaries?includeInactive=true');
   protected readonly openBeneficiary = computed(() => (this.allBeneficiaries.value() ?? []).find((b) => b.id === this.drawer.id()) ?? null);
 

@@ -1,3 +1,4 @@
+import { PagingQuery } from '@core/paging/paging-query';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -18,8 +19,8 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
-import { ListPager } from '../transactions/list-pager';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue, transactionErrorMessage } from '../shared/finance-errors';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { accountCell, typePill } from '../transactions/transaction-labels';
@@ -52,8 +53,7 @@ const COLUMNS: readonly TableColumn[] = [
     AmsButton,
     AmsCard,
     AmsEmpty,
-    AmsTable,
-    ListPager,
+    AmsPagedTable,
     AmsPill,
     AmsCellTemplateDirective,
     TransactionDrawer,
@@ -72,11 +72,11 @@ export class ApprovalsPage {
   protected readonly typePill = typePill;
   protected readonly drawer = drawerParam();
 
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(50);
+  /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(undefined, { firstPage: 1, total: (): number => this.totalCount() });
   protected readonly queue = httpResource<TransactionPage>(() => ({
     url: '/api/finance/approvals',
-    params: { page: this.page(), size: this.pageSize() },
+    params: { page: this.paging.page(), size: this.paging.pageSize() },
   }));
   protected readonly rows = computed(() => safeValue(this.queue)?.items ?? []);
   protected readonly totalCount = computed(() => safeValue(this.queue)?.totalCount ?? 0);
@@ -170,10 +170,6 @@ export class ApprovalsPage {
     }
   };
 
-  protected onPage(event: { readonly page: number; readonly pageSize: number }): void {
-    this.page.set(event.page);
-    this.pageSize.set(event.pageSize);
-  }
 
   protected readonly busyId = signal<string | null>(null);
   protected readonly rowError = signal<{ readonly id: string; readonly message: string } | null>(null);

@@ -1,3 +1,5 @@
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -15,7 +17,8 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { SupplierDrawer } from '../drawer/supplier-drawer';
 
 const BASE_COLUMNS: readonly TableColumn[] = [
@@ -65,7 +68,7 @@ const EMPTY_FORM: CreateFormModel = {
  * second tab. */
 @Component({
   selector: 'app-suppliers-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, SupplierDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, SupplierDrawer],
   templateUrl: './suppliers-list.html',
   styleUrl: './suppliers-list.scss',
 })
@@ -94,6 +97,9 @@ export class SuppliersListPage {
   }));
   protected readonly items = computed(() => this.suppliers.value() ?? []);
 
+  /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
+  protected readonly paging = new PagingQuery(() => [this.includeInactive()], { total: (): number => this.items().length });
+  protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
   /** Always `includeInactive: true` — the source for `SupplierDrawer`'s `supplier` input. */
   protected readonly allSuppliers = httpResource<readonly SupplierSummary[]>(() => '/api/suppliers?includeInactive=true');
   protected readonly openSupplier = computed(() => (this.allSuppliers.value() ?? []).find((s) => s.id === this.drawer.id()) ?? null);

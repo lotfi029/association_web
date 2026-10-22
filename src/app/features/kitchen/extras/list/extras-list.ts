@@ -11,7 +11,8 @@ import { EXTRA_STATUS_TONE, hasMoney, type ExtraListStatus, type ProductionExtra
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel } from '@util/enum-labels';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
@@ -115,7 +116,7 @@ export class ExtrasListPage {
       : [],
   );
 
-  protected readonly paging = new ServerPaging(() => [this.segment(), this.kitchenId(), this.mealId(), this.from(), this.to()].join('|'));
+  protected readonly paging = new PagingQuery(() => [this.segment(), this.kitchenId(), this.mealId(), this.from(), this.to()].join('|'), { total: (): number => this.total() });
   protected readonly extras = httpResource<readonly ProductionExtraSummary[]>(() => ({
     url: '/api/kitchen/extras',
     params: new HttpParams({

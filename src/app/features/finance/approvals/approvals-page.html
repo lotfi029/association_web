@@ -28,12 +28,16 @@
     @if (rows().length === 0) {
       <ams-empty message="لا شيء بانتظار الاعتماد." />
     } @else {
-      <ams-table
+      <ams-paged-table
         data-testid="approvals-table"
         [columns]="columns"
         [rows]="rows()"
         [rowId]="rowId"
         [cellText]="cellText"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="totalCount()"
+        (pageChanged)="paging.changed($event)"
         (rowClicked)="drawer.open($event.id)"
       >
         <ng-template amsCellTemplate="number" let-row>
@@ -65,8 +69,7 @@
         <ng-template amsCellTemplate="actions" let-row>
           <ams-button variant="primary" size="sm" [disabled]="busyId() !== null" (click)="approve(row, $event)">اعتماد</ams-button>
         </ng-template>
-      </ams-table>
-      <app-list-pager [page]="page()" [pageSize]="pageSize()" [totalCount]="totalCount()" (pageChanged)="onPage($event)" />
+      </ams-paged-table>
     }
   </ams-card>
 }

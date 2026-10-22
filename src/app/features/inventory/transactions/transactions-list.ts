@@ -1,5 +1,7 @@
+import { PagingQuery } from '@core/paging/paging-query';
+import { AmsPager } from '@ui/pager/pager';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { formatInstantCairo } from '@core/date/date';
 import { number } from '@core/format/format';
 import type { StockMovementListPage, StockTransactionType } from '@data/inventory/models/transaction.model';
@@ -41,7 +43,7 @@ export function transactionTypeLabel(type: string): string {
  * own warehouse's history without the broader Reports grant. */
 @Component({
   selector: 'app-transactions-list-page',
-  imports: [AmsCard, AmsEmpty, AmsField, AmsTable],
+  imports: [AmsCard, AmsEmpty, AmsField, AmsPager, AmsTable],
   templateUrl: './transactions-list.html',
   styleUrl: './transactions-list.scss',
 })
@@ -51,10 +53,9 @@ export class TransactionsListPage {
   protected readonly columns = COLUMNS;
   protected readonly typeLabel = transactionTypeLabel;
 
-  protected readonly warehouseId = signal('');
+  /** Follows the header warehouse; the select below overrides it until the header changes again. */
+  protected readonly warehouseId = linkedSignal(() => this.scopeStore.selectedWarehouseId() ?? '');
   protected readonly transactionType = signal('');
-  protected readonly page = signal(0);
-  protected readonly pageSize = 50;
 
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },
@@ -65,8 +66,11 @@ export class TransactionsListPage {
     ...(Object.keys(TYPE_LABELS) as StockTransactionType[]).map((t) => ({ value: t, label: TYPE_LABELS[t] })),
   ];
 
+  /** UIA-P: 1-based in the URL (`page`, `pageSize`), 0-based on the wire; a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(() => [this.warehouseId(), this.transactionType()], { ready: () => this.scopeStore.warehouseScopeLoaded(), total: (): number => this.totalCount() });
+
   protected readonly transactions = httpResource<StockMovementListPage>(() => {
-    const params = new URLSearchParams({ page: String(this.page()), pageSize: String(this.pageSize) });
+    const params = new URLSearchParams(this.paging.params());
     if (this.warehouseId()) params.set('warehouseId', this.warehouseId());
     if (this.transactionType()) params.set('transactionType', this.transactionType());
     return `/api/inventory/transactions?${params.toString()}`;
@@ -74,35 +78,20 @@ export class TransactionsListPage {
 
   protected readonly items = computed(() => this.transactions.value()?.items ?? []);
   protected readonly totalCount = computed(() => this.transactions.value()?.totalCount ?? 0);
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
 
   constructor() {
     effect(() => {
       const ids = [...new Set(this.items().map((i) => i.employeeId))];
       if (ids.length > 0) this.referenceStore.resolveEmployeeNames(ids);
     });
-    effect(() => {
-      this.warehouseId.set(this.scopeStore.selectedWarehouseId() ?? '');
-      this.page.set(0);
-    });
-  }
-
-  protected nextPage(): void {
-    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
-  }
-
-  protected prevPage(): void {
-    if (this.page() > 0) this.page.update((p) => p - 1);
   }
 
   protected onWarehouseChange(value: string): void {
     this.warehouseId.set(value);
-    this.page.set(0);
   }
 
   protected onTypeChange(value: string): void {
     this.transactionType.set(value);
-    this.page.set(0);
   }
 
   protected readonly rowId = (row: StockMovementListPage['items'][number]) => row.id;

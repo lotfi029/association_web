@@ -15,6 +15,16 @@ describe('IA (D1)', () => {
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
   });
 
+  it('UIA-S: no two pages in one module share an icon (the module\'s own icon and «نظرة عامة»\'s dashboard exempt)', () => {
+    for (const group of IA_GROUPS.filter((g) => g.id)) {
+      const icons = group.pages.map((p) => p.icon).filter((icon) => icon !== group.icon && icon !== 'dashboard');
+      expect(new Set(icons).size, `${group.id}: ${icons.join(', ')}`).toBe(icons.length);
+    }
+    expect(page('emps').icon).toBe('user');
+    expect(page('kstore').icon).toBe('store');
+    expect(page('fpay').icon).toBe('banknote');
+  });
+
   it('R2W0: the loan tabs are unscoped (R3), entries/assets carry the header fund, payroll does not (C3)', () => {
     expect(page('floan').tabs.every((t) => t.scope === null)).toBe(true);
     expect(page('fpay').tabs.every((t) => t.scope === null)).toBe(true);

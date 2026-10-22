@@ -16,6 +16,41 @@ const SHOTS = {
   P: [
     { name: 'documents', role: 'Storekeeper', path: '/inventory/documents?page=3&pageSize=20', widths: [1440, 1100, 390], pager: true },
   ],
+  // UIA-S: the sidebar. Before (master) has no collapse button and no flyout: the same frames show what it had.
+  S: [
+    { name: 'expanded', role: 'Admin', path: '/kitchen/production', widths: [1440] },
+    {
+      name: 'collapsed',
+      role: 'Admin',
+      path: '/kitchen/production',
+      widths: [1440],
+      prepare: async (page) => {
+        if (await page.locator('[data-testid="sb-collapse"]').isVisible()) await page.click('[data-testid="sb-collapse"]');
+      },
+      cleanup: async (page) => {
+        if (await page.locator('app-shell.shell--rail').count()) await page.click('[data-testid="sb-collapse"]');
+      },
+    },
+    {
+      name: 'rail-flyout',
+      role: 'Admin',
+      path: '/kitchen/production',
+      widths: [1100],
+      prepare: async (page) => {
+        await page.focus('[data-mod-id="kit"]');
+      },
+    },
+    {
+      name: 'drawer',
+      role: 'Admin',
+      path: '/kitchen/production',
+      widths: [390],
+      prepare: async (page) => {
+        await page.click('button.tb__menu');
+        await page.locator('[data-group-id="kit"]').scrollIntoViewIfNeeded();
+      },
+    },
+  ],
 };
 
 const browser = await launch();
@@ -33,6 +68,7 @@ try {
       await s.page.waitForTimeout(300);
       await s.page.screenshot({ path: file, type: 'jpeg', quality: 60 });
       log(`shot ${file}`);
+      if (shot.cleanup) await shot.cleanup(s.page);
     }
     await s.context.close();
   }

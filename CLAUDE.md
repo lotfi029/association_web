@@ -230,4 +230,15 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
   `firstPage` is the wire base (the 1-based → 0-based step happens in `params()`, never in a component).
 - **A list the API answers whole** (beneficiaries, suppliers, products, receipts, returns, production orders, purchase
   orders) pages on the client with `core/paging/client-page.ts` after its search and filters — server paging later.
-
+- **The sidebar has one rail look, `@mixin rail-look` (`layout/shell/app-sidebar.scss`), under two triggers:** the user's
+  collapse (`ams.sidebar.collapsed`, the `app-sidebar--rail` host class, ≥ 901px only) and the forced 901–1199px range.
+  `matchMedia` decides behaviour (flyout vs. accordion), never a style. The collapse button shows only ≥ 1200px.
+- **In the rail a module opens a flyout menu** (`role="menu"`, outside `.sb__scroll`, `position: fixed`, clamped to the
+  viewport; hover 120 ms / focus / Enter / Space; Escape through `useOverlay` returns focus to the module button). Its items
+  are `data-flyout-nav-id`, pins `data-pin-nav-id`: **`data-nav-id` / `data-mod-id` / `data-group-id` stay on exactly one
+  element each** (`[hidden]`, never `@if`), so `collectNav` works in both states.
+- **No nav control carries an `aria-label`** (only the `nav` and sign-out): a hidden label is `.sr-only` text, because
+  Playwright's `getByLabel('الموظف')` matches `aria-label`s by substring and would find «تثبيت الموظفون».
+- **Pins** (≤ 5, «المثبّتة», expanded list only): `ams.sidebar.pins.<employeeId>`, no id → nothing stored; a pin to a page
+  the role can't open is dropped on read and the stored list rewritten. All storage goes through `util/safe-storage.ts`.
+- **No two pages in one module share an icon** (`ia.spec.ts`; the module's own icon and `dashboard` exempt).

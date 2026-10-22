@@ -32,7 +32,15 @@ export type IaIcon =
   | 'repeat'
   | 'landmark'
   | 'chartColumn'
-  | 'handCoins';
+  | 'handCoins'
+  // UIA-S (plan §S.4): one icon per page inside a module.
+  | 'user'
+  | 'handHeart'
+  | 'salad'
+  | 'store'
+  | 'bookOpen'
+  | 'monitor'
+  | 'banknote';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
 export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
@@ -124,7 +132,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'emps',
         label: 'الموظفون',
-        icon: 'users',
+        icon: 'user',
         path: '/employees',
         tabParam: 'tab',
         tabs: [
@@ -256,7 +264,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'bens',
         label: 'المستفيدون',
-        icon: 'heart',
+        icon: 'handHeart',
         path: '/beneficiaries',
         tabParam: 'tab',
         // BS-W1: «الاحتياجات» removed with the API's Needs (BS-A1); /beneficiaries/needs redirects to the list.
@@ -318,7 +326,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'kmeals',
         label: 'الوجبات الجاهزة والصرف',
-        icon: 'utensils',
+        icon: 'salad',
         path: '/kitchen/meals',
         tabParam: 'tab',
         requiresTab: true,
@@ -332,7 +340,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'kmat',
         label: 'المواد',
         title: 'مواد المطبخ',
-        icon: 'box',
+        icon: 'package',
         path: '/kitchen/materials',
         tabParam: 'tab',
         actionsLabel: 'جديد',
@@ -351,7 +359,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'kstore',
         label: 'مخزن المطبخ والشراء',
         title: 'مخزن المطبخ',
-        icon: 'building',
+        icon: 'store',
         path: '/kitchen/store',
         tabParam: 'tab',
         tabs: [
@@ -362,7 +370,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'krecipes',
         label: 'الوجبات والوصفات',
-        icon: 'utensils',
+        icon: 'bookOpen',
         path: '/kitchen/recipes',
         tabParam: 'tab',
         tabs: [tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], 'kitchen')],
@@ -370,7 +378,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'ksetup',
         label: 'المطابخ والطاقم والمواسم',
-        icon: 'settings',
+        icon: 'chef',
         path: '/kitchen/setup',
         ownsPaths: ['/kitchen/seasons'], // the R2 season report
         tabParam: 'tab',
@@ -451,7 +459,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // R2W7 (G7-B): cards per category + drawer, the register, and the monthly depreciation.
         id: 'fasset',
         label: 'الأصول الثابتة',
-        icon: 'box',
+        icon: 'monitor',
         path: '/finance/assets',
         tabParam: 'tab',
         actions: [{ id: 'asset', label: 'أصل', detail: 'تسجيل أصل ثابت', tab: 'assets', permission: 'Finance.Assets.Manage' }],
@@ -466,7 +474,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // spans funds and the API scopes it by FundAccess.
         id: 'fpay',
         label: 'الرواتب',
-        icon: 'users',
+        icon: 'banknote',
         path: '/finance/payroll',
         tabParam: 'tab',
         actions: [{ id: 'payroll', label: 'مسير جديد', detail: 'مسير شهر', tab: 'months', permission: 'Finance.Payroll.Post' }],
@@ -475,7 +483,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'fspn',
         label: 'الكفالات',
-        icon: 'heart',
+        icon: 'handHeart',
         path: '/finance/sponsorships',
         tabParam: 'tab',
         drawerTab: 'sponsorships',

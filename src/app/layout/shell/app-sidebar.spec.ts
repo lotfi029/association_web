@@ -1,0 +1,208 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppSidebar, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
+
+const link = (id: string, label: string, badge: number | null = null): SidebarPageLink => ({
+  id,
+  label,
+  icon: 'file',
+  path: `/${id}`,
+  query: null,
+  badge,
+});
+
+const GROUPS: readonly SidebarGroupLinks[] = [
+  { id: 'inv', label: 'المخزون', icon: 'package', pages: [link('invdocs', 'المستندات', 3), link('stock', 'الأرصدة')] },
+  { id: 'kit', label: 'المطبخ', icon: 'chef', pages: [link('ktoday', 'اليوم'), link('kprod', 'الإنتاج'), link('kmeals', 'الوجبات')] },
+  { id: null, label: '', icon: 'house', pages: [link('reports', 'التقارير')] },
+];
+
+@Component({
+  imports: [AppSidebar],
+  template: `
+    <app-sidebar
+      [home]="home"
+      [groups]="groups"
+      [activePageId]="active()"
+      [rail]="rail()"
+      [pinnedIds]="pins()"
+      (collapseToggled)="collapses = collapses + 1"
+      (pinToggled)="pinned.push($event)"
+    />
+  `,
+})
+class Host {
+  readonly home = link('home', 'الرئيسية');
+  readonly groups = GROUPS;
+  readonly active = signal<string | null>('kprod');
+  readonly rail = signal(true);
+  readonly pins = signal<readonly string[]>([]);
+  collapses = 0;
+  readonly pinned: string[] = [];
+}
+
+function setup(init?: (h: Host) => void) {
+  const fixture = TestBed.createComponent(Host);
+  init?.(fixture.componentInstance);
+  document.body.append(fixture.nativeElement);
+  fixture.detectChanges();
+  TestBed.tick();
+  const el: HTMLElement = fixture.nativeElement;
+  const mod = (id: string) => el.querySelector<HTMLButtonElement>(`[data-mod-id="${id}"]`)!;
+  const flyout = () => el.querySelector<HTMLElement>('[data-testid="sb-flyout"]');
+  const render = () => {
+    fixture.detectChanges();
+    TestBed.tick();
+  };
+  return { fixture, el, host: fixture.componentInstance, mod, flyout, render };
+}
+
+describe('app-sidebar (UIA-S)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps every data-nav-id on exactly one element, with pins and a flyout rendered [W3]', () => {
+    const { el, mod, render, flyout } = setup((h) => h.pins.set(['kprod', 'invdocs']));
+    mod('kit').focus();
+    render();
+    expect(flyout()).not.toBeNull();
+    const ids = [...el.querySelectorAll('[data-nav-id]')].map((e) => e.getAttribute('data-nav-id'));
+    expect(ids).toEqual(['home', 'invdocs', 'stock', 'ktoday', 'kprod', 'kmeals', 'reports']);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...el.querySelectorAll('[data-pin-nav-id]')].map((e) => e.getAttribute('data-pin-nav-id'))).toEqual(['kprod', 'invdocs']);
+    expect([...el.querySelectorAll('[data-flyout-nav-id]')].map((e) => e.getAttribute('data-flyout-nav-id'))).toEqual(['ktoday', 'kprod', 'kmeals']);
+  });
+
+  it('labels the collapse button by state and emits on click', () => {
+    const { el, host, render } = setup((h) => h.rail.set(false));
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="sb-collapse"]')!;
+    expect(button.textContent!.trim()).toBe('طي القائمة');
+    button.click();
+    expect(host.collapses).toBe(1);
+    host.rail.set(true);
+    render();
+    expect(button.textContent!.trim()).toBe('توسيع القائمة');
+    expect(el.querySelector('app-sidebar')!.classList).toContain('app-sidebar--rail');
+  });
+
+  it('expanded: a module button is an accordion, with no menu popup', () => {
+    const { mod, render, flyout } = setup((h) => h.rail.set(false));
+    expect(mod('inv').getAttribute('aria-haspopup')).toBeNull();
+    expect(mod('inv').getAttribute('aria-expanded')).toBe('false');
+    mod('inv').click();
+    render();
+    expect(mod('inv').getAttribute('aria-expanded')).toBe('true');
+    expect(flyout()).toBeNull();
+  });
+
+  it('rail: focus opens a menu beside the rail, outside the scroll area, with the module title and its pages', () => {
+    const { el, mod, render, flyout } = setup();
+    expect(mod('kit').getAttribute('aria-haspopup')).toBe('menu');
+    expect(mod('kit').getAttribute('aria-expanded')).toBe('false');
+    mod('kit').focus();
+    render();
+    const panel = flyout()!;
+    expect(panel.getAttribute('role')).toBe('menu');
+    expect(mod('kit').getAttribute('aria-expanded')).toBe('true');
+    expect(mod('kit').getAttribute('aria-controls')).toBe(panel.id);
+    expect(el.querySelector(`#${panel.getAttribute('aria-labelledby')}`)!.textContent).toBe('المطبخ');
+    expect(panel.closest('.sb__scroll')).toBeNull();
+    expect(panel.querySelectorAll('[role="menuitem"]').length).toBe(3);
+    expect(panel.querySelector('[aria-current="page"]')!.getAttribute('data-flyout-nav-id')).toBe('kprod');
+  });
+
+  it('rail: a hover opens after 120 ms, and leaving closes after 200 ms', () => {
+    vi.useFakeTimers();
+    const { mod, render, flyout } = setup();
+    mod('inv').dispatchEvent(new PointerEvent('pointerenter'));
+    vi.advanceTimersByTime(100);
+    render();
+    expect(flyout()).toBeNull();
+    vi.advanceTimersByTime(30);
+    render();
+    expect(flyout()).not.toBeNull();
+    mod('inv').dispatchEvent(new PointerEvent('pointerleave'));
+    vi.advanceTimersByTime(150);
+    render();
+    expect(flyout()).not.toBeNull();
+    vi.advanceTimersByTime(60);
+    render();
+    expect(flyout()).toBeNull();
+  });
+
+  it('rail: Enter opens and focuses the first item; ↓ ↑ Home End move inside the menu', async () => {
+    const { fixture, mod, render, flyout } = setup();
+    mod('kit').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    render();
+    await fixture.whenStable();
+    const items = () => [...flyout()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const focused = () => (document.activeElement as HTMLElement).getAttribute('data-flyout-nav-id');
+    expect(focused()).toBe('ktoday');
+    const key = (k: string) => flyout()!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('ArrowDown');
+    expect(focused()).toBe('kprod');
+    key('End');
+    expect(focused()).toBe('kmeals');
+    key('ArrowDown');
+    expect(focused()).toBe('ktoday');
+    key('ArrowUp');
+    expect(focused()).toBe('kmeals');
+    key('Home');
+    expect(focused()).toBe('ktoday');
+    expect(items().length).toBe(3);
+  });
+
+  it('rail: Escape closes the menu and puts focus back on its module button', async () => {
+    const { fixture, mod, render, flyout } = setup();
+    mod('kit').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    render();
+    await fixture.whenStable();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    render();
+    expect(flyout()).toBeNull();
+    expect(document.activeElement).toBe(mod('kit'));
+  });
+
+  it('rail: a click outside, or a scroll of the list, closes the menu', () => {
+    const { el, mod, render, flyout } = setup();
+    mod('kit').focus();
+    render();
+    document.body.click();
+    render();
+    expect(flyout()).toBeNull();
+    mod('inv').click();
+    render();
+    expect(flyout()).not.toBeNull();
+    el.querySelector('.sb__scroll')!.dispatchEvent(new Event('scroll'));
+    render();
+    expect(flyout()).toBeNull();
+  });
+
+  it('pins: «المثبّتة» lists the pinned pages; the toggle emits and is disabled at five', () => {
+    const { el, host, render } = setup((h) => {
+      h.rail.set(false);
+      h.pins.set([]);
+    });
+    expect(el.querySelector<HTMLElement>('[data-testid="sb-pins"]')!.hidden).toBe(true);
+    const toggle = (id: string) => el.querySelector(`[data-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('.sb__pin')!;
+    expect(toggle('kprod').textContent!.trim()).toBe('تثبيت الإنتاج');
+    toggle('kprod').click();
+    expect(host.pinned).toEqual(['kprod']);
+    host.pins.set(['kprod']);
+    render();
+    expect(el.querySelector<HTMLElement>('[data-testid="sb-pins"]')!.hidden).toBe(false);
+    expect(toggle('kprod').textContent!.trim()).toBe('إلغاء تثبيت الإنتاج');
+    expect(toggle('kprod').getAttribute('aria-pressed')).toBe('true');
+    host.pins.set(['a', 'b', 'c', 'd', 'kprod']);
+    render();
+    expect(toggle('stock').disabled).toBe(true);
+    expect(toggle('stock').textContent!.trim()).toBe('تثبيت الأرصدة (الحد 5 صفحات)');
+    expect(toggle('kprod').disabled).toBe(false);
+  });
+});

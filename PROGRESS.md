@@ -8391,3 +8391,70 @@ products, receipts, returns, kitchen production orders, purchase orders. The sea
 reconciliations and leaves, finance reports in R; ④ fixed on the client, server paging deferred to an API session;
 ⑤ fixed (first / last, «اذهب إلى», page and size in the URL everywhere).
 
+
+## UIA-S — collapsible sidebar, rail flyouts, pins (cloud, claude/nifty-cori-xh6jw6)
+
+**Why.** `docs/NAV-PAGER-REDESIGN-REVIEW.md` sidebar ①–④. Plan §S, `docs/UIA-W-PLAN-REVISED.md` v2 (V4, V6, V11, W3, W4).
+Quick nav (Ctrl+K) is descoped (owner): `layout/search/search-dialog.ts` already owns Ctrl/Cmd+K and is untouched.
+
+**Changes.**
+- **`util/safe-storage.ts`** `readJson` / `writeJson`, each in try/catch (a parse error or a throwing storage gives the
+  fallback). `token-store.ts` untouched.
+- **Icons [V6]:** + Lucide `user`, `handHeart`, `salad`, `store`, `bookOpen`, `monitor`, `pin`, `pinOff` (`ui/icon` and
+  `IaIcon` together; `chef` kept). Pages: الموظفون `user`, المستفيدون `handHeart`, الوجبات الجاهزة `salad`, المواد `package`,
+  مخزن المطبخ `store`, الوجبات والوصفات `bookOpen`, المطابخ والطاقم `chef`, الأصول `monitor`, الرواتب `banknote`,
+  الكفالات `handHeart`. `ia.spec.ts`: no two pages in one module share an icon (the module icon and `dashboard` exempt).
+- **Collapse (①):** `Shell` owns `collapsed` (`ams.sidebar.collapsed`) and passes `[rail]`; a 24px button under the brand
+  («طي القائمة» / «توسيع القائمة», `aria-pressed`), shown ≥ 1200 only. **[W4]** one `@mixin rail-look`, included under
+  `:host(.app-sidebar--rail)` inside `min-width: 901px` (the drawer is never a rail) and under the existing 901–1199
+  media; `matchMedia` only chooses flyout vs. accordion.
+- **Rail (②, ③):** home, module buttons, root links; a gold dot on a module with `groupBadge() > 0`; the module holding the
+  active page highlighted; a styled tooltip for home / root links (fixed, from the link's rect).
+- **Flyout [V4]:** `role="menu"` at the `.sb` root, outside `.sb__scroll`, `position: fixed`, top from the trigger and
+  clamped 8px inside the viewport after render; title = module name, one `menuitem` per allowed page with icon, name,
+  badge and `aria-current`. Opens on hover (120 ms), focus, Enter / Space / ↓ / ↑ (focusing the first / last item); ↓ ↑
+  wrap, Home / End. Closes on Escape (`useOverlay` + `isTop`, focus back to the module button), outside click, 200 ms after
+  leaving, focus leaving both, a scroll of the list, navigation, or the rail turning off. Module buttons carry
+  `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` in the rail, the accordion ARIA otherwise.
+- **Pins (④):** ≤ 5 under «المثبّتة» (expanded only, `[hidden]` when empty), keyed `ams.sidebar.pins.<employeeId>`; no id →
+  nothing read or written; a pin the role can't open is dropped on read and the stored list rewritten.
+- **Hooks [W3]:** `data-nav-id` / `data-mod-id` / `data-group-id` unchanged, each on exactly one element (pins
+  `data-pin-nav-id`, flyout `data-flyout-nav-id`); `collectNav` needs no change.
+
+**Deviations.**
+- Pins are toggled from the expanded list only (owner decision 2026-10-22); the flyout is a plain menu of pages.
+- `ui/overlay/focus-return.ts` is table-row based; the flyout returns focus to its own trigger directly.
+- **No nav control carries an `aria-label`** (only the `nav` and sign-out). A first cut put the names on `aria-label`;
+  `w0` then crashed: Playwright's `getByLabel('الموظف')` matches `aria-label`s by substring and found «تثبيت الموظفون».
+  The names are now `.sr-only` text (pins, collapse) or the visually clipped `.sb__label` in the rail (module, home, root).
+- The rail mixin first hid every `.sb__badge`, the flyout's too (seen in the screenshot); it now hides only
+  `.sb__scroll .sb__badge`.
+- `app-sidebar.scss` is 7.37 kB: a new build warning over the 4 kB component budget (error at 8 kB) — the mixin is
+  emitted twice by design (W4).
+
+**Checks.**
+- `ng lint` 0 errors; `ng test` 62 files, 461 tests (new: `safe-storage`, `ia` icon uniqueness, `app-sidebar` — hooks once,
+  collapse labels, accordion, focus / hover / keyboard / Escape / outside click / scroll, pins at five);
+  `ng build --configuration production` (the budget warning above); hex / date / NameEn / secret gates 0.
+- **Live — `e2e/cloud/uias.mjs`, 45 checks, 0 failures, zero 403, no GUID:** Admin at 1440 collapses (256 → 72px) and a
+  reload keeps it; dots on المخزون, المطبخ, الحسابات; 28 nav ids, each once; keyboard only — 37 Tabs to «المطبخ», Enter
+  opens the menu on «اليوم», ↓ «الإنتاج», Enter → `/kitchen/production`; Escape returns focus to «المخزون»; two pins survive
+  a reload and «الكفالات» opens from «المثبّتة»; pins hidden in the rail; 1100×900 and 1100×600: the forced rail, the last
+  module's (الحسابات) menu whole and beside the rail; the menu shows its pages' badges; only the nav and sign-out carry an
+  `aria-label`; axe 0 serious on `/inventory/documents`, `/finance/transactions`, `/beneficiaries` with a menu open;
+  `scrollWidth ≤ clientWidth` at 390 / 768 / 1100 / 1440 on `/home`, `/kitchen/production`, `/finance/transactions`;
+  Storekeeper's stored pin to a finance page dropped and the storage rewritten; `localStorage` throwing → the page renders
+  expanded with no error; 390: no collapse button, the drawer opens from the topbar and navigates as before.
+- **Screenshots** (master on :4300 vs this branch): `docs/uia-w/S-{expanded-1440,collapsed-1440,rail-flyout-1100,drawer-390}-{before,after}.jpg`
+  (before = master, which has no collapse button and no flyout).
+
+**Older suites** on this branch: pass — `w2`–`w12` (`w12` 734 steps), `fu1`, `d2` (310). Not this change:
+- `w0` — the stale catalog-200 assertion (201 since BS), as in UIA-P; its nav walk passes (306 steps);
+- `w1` — the `fillDate` crash, identical on `master` (UIA-P);
+- `d1` (605 steps, 1 failure) — expects `/finance/sponsorships?open=…` on the first tab; since BS-W a tab-less `?open=`
+  lands on «الكفالات» through `drawerTab` (CLAUDE.md BS), so the assertion is stale.
+
+**e2e changes:** `uias.mjs` (new); `uia-shots.mjs` phase S. No older proof changed: their hooks resolve as before.
+
+**Findings.** ① fixed (collapse, saved); ② fixed (flyout with names, unique icons per module); ③ fixed (dot in the rail,
+badges in the flyout); ④ pins fixed, quick nav descoped (above).

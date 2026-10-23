@@ -284,6 +284,7 @@ try {
   await visit(sk.page, '/inventory/distributions');
   await sk.page.getByRole('button', { name: 'صرف جديد' }).click();
   const skSel = sk.page.getByLabel('الأسرة', { exact: true });
+  await skSel.locator('option', { hasText: `${TAG} أسرة أ` }).first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
   const skOpts = await skSel.locator('option').allInnerTexts();
   proof.check('9a. Storekeeper distribution form: «الأسرة» lists the new family', skOpts.some((o) => o.includes(`${TAG} أسرة أ`)), `${skOpts.length} options`);
   await proof.step(sk, 'distribution form');

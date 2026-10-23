@@ -171,3 +171,21 @@
     border-color: var(--info-bd);
   }
 }
+.spn-member {
+  margin-inline-start: var(--s1);
+  color: var(--text-2);
+}
+
+.spn-history {
+  margin: 0;
+  padding-inline-start: var(--s5);
+  font-size: 14px;
+
+  li + li {
+    margin-top: var(--s1);
+  }
+
+  .muted {
+    color: var(--text-3);
+  }
+}

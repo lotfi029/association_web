@@ -1,5 +1,10 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { of } from 'rxjs';
+import { PermissionService } from '@core/permissions/permission.service';
+import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.service';
 import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { IntervalUnit, SponsorshipPreset, SponsorshipRequest } from '@data/finance/models/sponsorship.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
@@ -29,6 +34,9 @@ export interface SponsorshipFormValue {
   endDate: string;
   purpose: string;
   notes: string;
+  /** FAM-W3: the sponsored member, or null = the whole family; the label is the member's own name (never an id). */
+  memberId: string | null;
+  memberLabel: string | null;
 }
 
 const MAX_AMOUNT = 100_000_000;
@@ -64,6 +72,30 @@ const MAX_AMOUNT = 100_000_000;
         [selectedLabel]="form().beneficiaryLabel"
         (picked)="pickBeneficiary($event)"
       />
+      <div data-testid="sponsorship-member">
+        @if (canPickMember()) {
+          <ams-field
+            label="الفرد المكفول (اختياري)"
+            kind="select"
+            [optional]="true"
+            emptyLabel="الأسرة كلها"
+            [disabled]="!form().beneficiaryId"
+            [options]="memberOptions()"
+            [value]="form().memberId ?? ''"
+            (valueChange)="pickMember($any($event) || null)"
+          />
+          @if (!form().beneficiaryId) {
+            <p class="hint">اختر الأسرة أولًا.</p>
+          }
+        } @else {
+          <span class="spn-end__label">الفرد المكفول</span>
+          <span>{{ form().memberLabel ?? 'الأسرة كلها' }}</span>
+          <p class="hint">اختيار فرد بعينه يحتاج صلاحية عرض الأسر.</p>
+        }
+        @if (memberError(); as e) {
+          <p class="inline-error" data-testid="sponsorship-member-error">{{ e }}</p>
+        }
+      </div>
       <ams-field
         label="المبلغ لكل فترة"
         kind="number"
@@ -125,6 +157,8 @@ export class SponsorshipForm {
   readonly submitLabel = input('حفظ');
   readonly busy = input(false);
   readonly error = input<string | null>(null);
+  /** FAM-W3: the failed call's code — a `Sponsorship.Member*` refusal is shown under the member field, not below the form. */
+  readonly errorCode = input<string | null>(null);
   readonly cancellable = input(false);
   readonly submitted = output<SponsorshipRequest>();
   readonly cancelled = output<void>();
@@ -144,9 +178,36 @@ export class SponsorshipForm {
     endDate: '',
     purpose: '',
     notes: '',
+    memberId: null,
+    memberLabel: null,
   });
   private readonly localError = signal<string | null>(null);
-  protected readonly message = computed(() => this.localError() ?? this.error());
+  protected readonly memberError = computed(() => (this.errorCode()?.startsWith('Sponsorship.Member') ? this.error() : null));
+  protected readonly message = computed(() => this.localError() ?? (this.memberError() ? null : this.error()));
+
+  // ─── FAM-W3: the sponsored member ───────────────────────────────────────────────────────────
+  private readonly permissions = inject(PermissionService);
+  private readonly membersApi = inject(FamilyMembersApiService);
+  /** The family's members are an `Inventory.Beneficiaries.View` read; without it the member is shown, never chosen, and
+   * nothing is called (V1 — FAM-A6, a Finance-gated members lookup, is still missing on the API). */
+  protected readonly canPickMember = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.View));
+  private readonly members = rxResource({
+    params: () => (this.canPickMember() ? this.form().beneficiaryId : null),
+    stream: ({ params }) => (params ? this.membersApi.list(params) : of([])),
+  });
+  /** Active members, orphans first; a held member no longer active stays listed (the server then decides). */
+  protected readonly memberOptions = computed<readonly FieldOption[]>(() => {
+    const rows = (this.members.hasValue() ? this.members.value() : []).filter((m) => m.status === 'Active').sort((a, b) => Number(b.isOrphan) - Number(a.isOrphan));
+    const options = rows.map((m) => ({ value: m.id, label: `${m.fullNameAr} (${m.relationAr})${m.isOrphan ? ' — يتيم' : ''}` }));
+    const f = this.form();
+    if (f.memberId && !options.some((o) => o.value === f.memberId)) options.unshift({ value: f.memberId, label: f.memberLabel ?? '—' });
+    return options;
+  });
+
+  protected pickMember(id: string | null): void {
+    const label = id ? (this.memberOptions().find((o) => o.value === id)?.label ?? null) : null;
+    this.form.update((f) => ({ ...f, memberId: id, memberLabel: label }));
+  }
 
   constructor() {
     this.fundScope.ensureLoaded();
@@ -209,7 +270,10 @@ export class SponsorshipForm {
   }
 
   protected pickBeneficiary(row: { readonly id: string; readonly fullNameAr: string } | null): void {
-    this.form.update((f) => ({ ...f, beneficiaryId: row?.id ?? null, beneficiaryLabel: row?.fullNameAr ?? null }));
+    // A new family clears the member: the member belongs to the family chosen before.
+    this.form.update((f) =>
+      f.beneficiaryId === (row?.id ?? null) ? f : { ...f, beneficiaryId: row?.id ?? null, beneficiaryLabel: row?.fullNameAr ?? null, memberId: null, memberLabel: null },
+    );
   }
 
   protected pickFund(fundId: string): void {
@@ -235,6 +299,7 @@ export class SponsorshipForm {
       endDate: f.endDate || null,
       purpose: f.purpose.trim() || null,
       notes: f.notes.trim() || null,
+      memberId: f.memberId,
     });
   }
 }

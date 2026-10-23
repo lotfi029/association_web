@@ -5,6 +5,7 @@
 // The Admin nav sweep for dates is `node e2e/cloud/w12.mjs Admin` (same Proof.step check), run beside this one.
 import { fillDate, launch, log, login, Proof, visit } from './login.mjs';
 import { BS_BASELINE } from '../../src/app/data/reference/bs-baseline.ts';
+import { FAM_BASELINE } from '../../src/app/data/reference/fam-baseline.ts';
 
 const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
 const proof = new Proof('bsw0');
@@ -39,7 +40,8 @@ for (const route of BS_BASELINE.removed) {
   proof.check(`removed ${route}`, r.status === 404 && !(r.data && r.data.title), `→ ${r.status} (bare)`);
 }
 const catalog = await call('GET', '/api/permissions/catalog');
-proof.check(`catalog = ${BS_BASELINE.catalog}`, catalog.data.length === BS_BASELINE.catalog, `${catalog.data.length} permissions`);
+// FAM (API PR #34) adds Restructure and Members.Health on top of BS's 201.
+proof.check(`catalog = ${FAM_BASELINE.catalog}`, catalog.data.length === FAM_BASELINE.catalog, `${catalog.data.length} permissions`);
 
 // --- 2. date filters in the browser ---------------------------------------------------------------------------------------
 const PAGES = [

@@ -1,6 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { canOpen } from '@core/nav/ia';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -124,7 +125,10 @@ export class SponsorshipDrawer {
   protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canManage() ? [...BASE_TABS, SETTINGS_TAB] : BASE_TABS));
   protected readonly activeTabId = signal('info');
   protected readonly busy = signal(false);
+  /** FAM-W3 (V3): a family name is a link only when the caller may open the families page. */
+  protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.permissions.has(p)));
   protected readonly error = signal<string | null>(null);
+  protected readonly errorCode = signal<string | null>(null);
   protected readonly reasonDialog = viewChild.required(AmsReasonDialog);
   protected readonly reasonTitle = signal('');
   protected readonly reasonConfirm = signal('');
@@ -182,6 +186,7 @@ export class SponsorshipDrawer {
   private async run(action: () => Promise<unknown>, success: string): Promise<boolean> {
     this.busy.set(true);
     this.error.set(null);
+    this.errorCode.set(null);
     try {
       await action();
       this.toast.show(success, 'success');
@@ -189,6 +194,7 @@ export class SponsorshipDrawer {
       return true;
     } catch (error: unknown) {
       this.error.set(sponsorshipErrorMessage(error, this.errorDisplay));
+      this.errorCode.set(errorCode(error));
       return false;
     } finally {
       this.busy.set(false);
@@ -221,6 +227,8 @@ export class SponsorshipDrawer {
       endDate: d.endDate ?? '',
       purpose: d.purpose ?? '',
       notes: d.notes ?? '',
+      memberId: d.member?.id ?? null,
+      memberLabel: d.member ? `${d.member.fullNameAr} (${d.member.relationAr})` : null,
     };
   });
 

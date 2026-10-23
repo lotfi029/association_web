@@ -92,6 +92,7 @@ function listParams(query: SponsorshipListQuery): HttpParams {
   if (query.status) params = params.set('status', query.status);
   if (query.sponsorId) params = params.set('sponsorId', query.sponsorId);
   if (query.beneficiaryId) params = params.set('beneficiaryId', query.beneficiaryId);
+  if (query.memberId) params = params.set('memberId', query.memberId);
   if (query.overdueOnly) params = params.set('overdueOnly', true);
   if (query.page) params = params.set('page', query.page);
   if (query.size) params = params.set('size', query.size);

@@ -9122,3 +9122,100 @@ hex / date / nameen / secret gates pass · Prettier applied to the files W2 touc
 None found in W2.
 
 ### Next: W3 is blocked (V1) — see FAM-W1 «V1». The run stops here.
+
+## FAM-W3 — sponsorships name a member, displays, close-out (cloud, claude/relaxed-carson-6dc2pf)
+
+Against API `claude/relaxed-gates-rnwsiy` @ `48d1c31` (unchanged since FAM-W0 — re-fetched before starting).
+
+### V1 still open — what the user decided
+FAM-W2 stopped here because the roles that create sponsorships (Accountant, FinanceManager) don't hold
+`Inventory.Beneficiaries.View`, and no Finance-gated members lookup exists (FAM-A6). The user then asked to continue
+with W3. The API is unchanged (still no FAM-A6), and V1 forbids a workaround, so W3 ships the member choice
+**gated on `Inventory.Beneficiaries.View`**:
+- Admin (and anyone holding View) picks a member;
+- Accountant and FinanceManager see «الفرد المكفول: الأسرة كلها» (or the member a Draft already names) plus
+  «اختيار فرد بعينه يحتاج صلاحية عرض الأسر». Their screen never calls the family's member list (zero 403, proof 3), and
+  their Draft edit sends the held member back unchanged.
+- **Once API FAM-A6 lands, only `sponsorship-form.ts`'s member read (and its permission check) changes.**
+No permission was widened and no API was touched.
+
+### What changed
+- **Model** (`data/finance/models/sponsorship.model.ts`): `member` (`SponsorshipMemberRef`) on summary and detail,
+  `history` (`SponsorshipHistoryItem[]`, FAM-A4) on the detail, `memberId` on the create/update body and the list query
+  (`?memberId=`).
+- **Form** (`sponsorship-form.ts`): «الفرد المكفول (اختياري)» — «الأسرة كلها» first, then the family's ACTIVE members,
+  orphans first with «— يتيم». It is disabled until a family is chosen, and another family clears it. A held member who
+  is no longer active stays listed (the server decides). A `Sponsorship.Member*` refusal (`errorCode` input) is shown
+  under the member field, not below the form.
+- **List** (`sponsorships-page`): the family cell reads «الأسرة — الفرد (صلة)» with an «يتيم» pill. Once a family is
+  chosen, a «الفرد المكفول» filter appears. Its options are the members named by that family's own sponsorships
+  (`GET /finance/beneficiaries/{id}/sponsorships`, a Finance read, so it works for the Accountant too), and it sends
+  `?memberId=`.
+- **Detail** (`sponsorship-drawer`):
+  - «الفرد المكفول» (name, relation, `BEN_FAM_` number, «يتيم»);
+  - the family name links to the family only when the caller may open it (V3);
+  - «سجل الأسرة / النقل» from `history[]`: «انتقلت الكفالة من … إلى …», or «بقيت الكفالة مع …» plus the API's note,
+    with both families linked under the same rule.
+- **The family's «الكفالات» tab**: a «الفرد المكفول» column.
+- **Global search**: already rendered the API's `detailAr` (`layout/search/search-dialog.ts`). Verified live: a search
+  by a member's name returns the family hit with «· الاسم (BEN_FAM_x)» (proof 6b). No change needed.
+- **Old suites adjusted for real DOM changes only:**
+  - `bsw0b`: «+ إضافة» on «أنواع الحالات» is no longer the page's last button (W1 added four lookup cards);
+  - `bsw0`: the catalog is checked against `FAM_BASELINE` (203);
+  - `famw1` 9a: now waits for the family option before reading the select (it raced once).
+
+### Live proofs (`node e2e/cloud/famw3.mjs`, real /login): **30 steps, 0 failures**
+- ok — 1a. «الفرد المكفول»: «الأسرة كلها» first, then the orphan with «يتيم», then the others (the head included)
+- ok — 1b. choosing another family clears the member
+- ok — 1c. POST → 201 with memberId = the son; the detail shows «الفرد المكفول» with his relation and number
+- ok — 2a. a family filter offers «الفرد المكفول»; picking the orphan sends ?memberId= and leaves her row only
+- ok — 2b. the row reads «الأسرة — الفرد (صلة)» with «يتيم»
+- ok — 3. Accountant: «الأسرة كلها» + «يحتاج صلاحية عرض الأسر», no member-list call, POST memberId null
+- ok — 4. PUT → 409 `Sponsorship.MemberInactive` («الفرد المختار غير نشط في الأسرة (متوفى أو ترك الأسرة).») under «الفرد
+  المكفول», not below the form; the held member stays selected. Reached through the real race — chosen on screen, then
+  the member leaves before «حفظ» — because the API counts a Draft as live (`FamilyMember.HasLiveSponsorship`), so a member
+  named by a Draft can't leave.
+- ok — 5. «سجل الأسرة / النقل»: «انتقلت الكفالة من» the old family «إلى» the new one, both linked for Admin
+- ok — 6a. the family's «الكفالات» tab names each member (the orphan with «يتيم»)
+- ok — 6b. global search by a member's name: the family hit's detail line names the matched member
+- ok — sweep famw3-sponsorships / famw3-detail @390/768/1100/1440 (8/8); axe 0 serious on both; the detail Arabic only
+- every page step: 0 × 403, 0 visible GUIDs. The proof's sponsorships are cancelled at the end (a status, BR-007).
+
+### Close-out regression (all against the families API, real /login)
+| Suite | Result |
+|---|---|
+| `w12` (every role, every nav page + a drawer per list: 403 / GUID / Latin sweep) | 698 steps, 0 failures |
+| `famw1` / `famw2` / `famw3` | 65 / 50 / 30, 0 failures |
+| `bsw0b`, `bsw3`, `bsw4`, `bsw5a`, `bsw5b`, `w10` | 38 / 26 / 12 / 23 / 31 / 76, 0 failures |
+| `bsw0` | 22 steps, 1 failure — the calendar dialog on `/finance/transactions`. **Pre-existing, unrelated to FAM:** already recorded above (UIA-R, «`master`'s own `bsw0` fails at the same step»; DF-W1 changed the date field after BS-W0) |
+| `bsw1`, `bsw2` (re-run at W2) | 15 / 22, 0 failures |
+
+Gates: `ng lint` clean · production build clean (initial 530.89 kB, the pre-existing budget warning) · `ng test`
+70 files / 506 tests pass · hex / date / nameen / secret gates pass.
+
+### Per-role walkthrough (what each role sees of «الأسر», as proved)
+| Role | Families | Members | Restructure | Health | Sponsorship member |
+|---|---|---|---|---|---|
+| Admin | list, create, edit, activate, delete an inactive unlinked family | add, edit, status, delete a mistaken member | head / move / merge | yes | chooses one |
+| InventoryManager | list, create, edit, activate | add, edit, status (no delete) | head / move / merge | yes | — (no sponsorship screens) |
+| Storekeeper | list, profile (read) | read | — | no column, badge or filter; never sent | — |
+| Accountant / FinanceManager | — (no `Beneficiaries.View`) | — | — | — | «الأسرة كلها» + the note (FAM-A6); finance pickers say «الأسرة» |
+| Cook | the meal-line picker says «الأسرة» | — | — | — | — |
+
+### Decisions (the plan was silent)
+- **The family number is not shown in sponsorship rows.** `SponsorshipSummary` carries `beneficiaryNameAr` but no
+  family number, and a Finance role can't read the family. The row shows the name plus the member; the number appears
+  on the family's own page. Not worked around.
+- **The list's member filter is built from the family's own sponsorships**, not from its member list: only members
+  who have a sponsorship can narrow the list, and it needs no Beneficiaries read.
+
+### Disagreements with the API source
+None new. FAM-A6 remains the one open API item.
+
+### Release (coupled with API PR #34)
+Merge and deploy together with API PR #34. Before deploying:
+1. take a production `pg_dump`;
+2. run `scripts/fam/a0-duplicate-nid.sql` read-only on production;
+3. deploy the API, then the web;
+4. run a smoke test per role (the walkthrough above).
+FAM-A6 can follow in a later pair of PRs.

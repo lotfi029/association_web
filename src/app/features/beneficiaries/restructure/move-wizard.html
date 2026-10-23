@@ -1,0 +1,176 @@
+<ams-drawer [open]="open()" title="فصل / نقل أفراد" (closed)="open.set(false)">
+  @if (open()) {
+    <section data-testid="move-wizard">
+      <h3 class="step-title">1. الأفراد المنقولون</h3>
+      <div class="pick-list">
+        @for (m of active(); track m.id) {
+          <label class="checkbox-row" [attr.data-member-id]="m.id">
+            <input
+              type="checkbox"
+              [checked]="isSelected(m.id)"
+              (change)="toggle(m.id, $any($event.target).checked)"
+              [attr.aria-label]="m.fullNameAr"
+            />
+            {{ m.fullNameAr }} — {{ m.relationAr }}
+            <span class="muted" dir="ltr">{{ m.memberNumber }}</span>
+          </label>
+        }
+      </div>
+      @if (tried() && moved().length === 0) {
+        <p class="inline-error">اختر فردًا واحدًا على الأقل.</p>
+      }
+      @if (everyone()) {
+        <p class="field-warning" data-testid="move-everyone">
+          لا يمكن نقل كل الأفراد — استخدم الدمج في أسرة أخرى.
+        </p>
+      }
+    </section>
+
+    <section>
+      <h3 class="step-title">2. إلى أين</h3>
+      <div class="formgrid">
+        <ams-field
+          label="نوع النقل"
+          kind="select"
+          [options]="targetOptions"
+          [value]="targetKind()"
+          (valueChange)="setTargetKind($any($event))"
+        />
+      </div>
+      @if (targetKind() === 'existing') {
+        <app-family-target-picker [excludeId]="family().id" (picked)="pickTarget($event)" />
+        @if (tried() && !existingTarget()) {
+          <p class="inline-error">اختر الأسرة المستهدفة.</p>
+        }
+      } @else {
+        <div class="formgrid">
+          <ams-field
+            label="رب الأسرة الجديدة"
+            kind="select"
+            [options]="newHeadOptions()"
+            [value]="newHeadId()"
+            (valueChange)="pickNewHead($any($event) ?? '')"
+          />
+          <ams-field
+            label="اسم الأسرة الجديدة"
+            [value]="newName()"
+            (valueChange)="newName.set($any($event))"
+          />
+        </div>
+        <p class="muted">
+          تُنسخ بقية بيانات الأسرة (الهاتف، العنوان، الحالة الاجتماعية، أنواع الحالة، الأولوية،
+          الدخل) من هذه الأسرة، ويمكن تعديلها بعد الفصل.
+        </p>
+        @if (tried() && (!newHeadId() || !newName().trim())) {
+          <p class="inline-error">اختر رب الأسرة الجديدة واكتب اسمها.</p>
+        }
+      }
+    </section>
+
+    @if (moved().length) {
+      <section>
+        <h3 class="step-title">3. صلة كل منقول برب الأسرة المستهدفة ({{ targetHeadName() }})</h3>
+        <app-relations-table
+          testId="move-relations"
+          caption="صلته برب الأسرة المستهدفة"
+          [(rows)]="relations"
+          [labels]="labels()"
+          [showErrors]="tried()"
+        />
+      </section>
+    }
+
+    @if (headMoves() && !everyone()) {
+      <section data-testid="move-source-head">
+        <h3 class="step-title">4. رب الأسرة ينتقل — من يصبح ربًّا لهذه الأسرة؟</h3>
+        <div class="formgrid">
+          <ams-field
+            label="رب الأسرة الجديد لهذه الأسرة"
+            kind="select"
+            [options]="sourceHeadOptions()"
+            [value]="sourceNewHeadId()"
+            (valueChange)="pickSourceHead($any($event) ?? '')"
+          />
+        </div>
+        @if (tried() && !sourceNewHeadId()) {
+          <p class="inline-error">اختر رب الأسرة الجديد لهذه الأسرة.</p>
+        }
+        @if (sourceNewHeadId()) {
+          <app-relations-table
+            testId="move-source-relations"
+            caption="صلته برب الأسرة الجديد"
+            [(rows)]="sourceRelations"
+            [labels]="labels()"
+            [showErrors]="tried()"
+          />
+        }
+      </section>
+    }
+
+    <section>
+      <app-reason-fields [(kind)]="reasonKind" [(text)]="reasonText" [showErrors]="tried()" />
+    </section>
+
+    @if (reviewing()) {
+      <section class="note" data-testid="move-summary">
+        <dl class="summary">
+          <dt>المنقولون</dt>
+          <dd>
+            {{ moved().length }}:
+            @for (m of moved(); track m.id; let last = $last) {
+              {{ m.fullNameAr }}{{ last ? '' : '، ' }}
+            }
+          </dd>
+          <dt>إلى</dt>
+          <dd>
+            @if (targetKind() === 'existing') {
+              أسرة <span dir="ltr">{{ existingTarget()?.beneficiaryNumber }}</span> —
+              {{ existingTarget()?.fullNameAr }}
+            } @else {
+              أسرة جديدة «{{ newName() }}» — رب الأسرة {{ nameOf(newHeadId()) }}
+            }
+          </dd>
+          @for (r of relations(); track r.memberId) {
+            <dt>{{ labels()[r.memberId]?.name }}</dt>
+            <dd>{{ relationText(r) }}</dd>
+          }
+          @if (headMoves()) {
+            <dt>رب هذه الأسرة الجديد</dt>
+            <dd>{{ nameOf(sourceNewHeadId()) }}</dd>
+          }
+          <dt>يبقى في هذه الأسرة</dt>
+          <dd>{{ staying().length }}</dd>
+        </dl>
+      </section>
+    }
+
+    @if (error(); as e) {
+      <div class="note" role="alert" data-testid="move-error">
+        <p class="inline-error">{{ e }}</p>
+        <app-live-usage-list [usages]="live()" [familyId]="family().id" />
+      </div>
+    }
+
+    <div class="form-actions">
+      @if (!reviewing()) {
+        <ams-button
+          variant="primary"
+          [disabled]="everyone()"
+          (click)="review()"
+          data-testid="move-review"
+          >مراجعة</ams-button
+        >
+      } @else {
+        <ams-button
+          variant="primary"
+          [disabled]="busy()"
+          (click)="confirm()"
+          data-testid="move-confirm"
+          >تأكيد النقل</ams-button
+        >
+        <ams-button variant="ghost" (click)="reviewing.set(false)">تعديل</ams-button>
+      }
+      <ams-button variant="ghost" (click)="open.set(false)">إلغاء</ams-button>
+    </div>
+  }
+</ams-drawer>

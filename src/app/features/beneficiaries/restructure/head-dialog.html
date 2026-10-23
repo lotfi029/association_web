@@ -1,0 +1,107 @@
+<ams-drawer [open]="open()" title="تغيير رب الأسرة" (closed)="open.set(false)">
+  @if (open()) {
+    <section data-testid="head-dialog">
+      <p class="muted">رب الأسرة الحالي: {{ oldHead()?.fullNameAr ?? '—' }}</p>
+      <div class="formgrid">
+        <div>
+          <ams-field
+            label="رب الأسرة الجديد"
+            kind="select"
+            [options]="candidateOptions()"
+            [value]="newHeadId()"
+            (valueChange)="pickNewHead($any($event) ?? '')"
+          />
+          @if (tried() && !newHead()) {
+            <p class="inline-error">اختر رب الأسرة الجديد.</p>
+          }
+          @if (minor()) {
+            <p class="field-warning" data-testid="head-minor">عمره أقل من 18 سنة — تأكيد؟</p>
+          }
+        </div>
+        <ams-field
+          label="ماذا يحدث لرب الأسرة الحالي"
+          kind="select"
+          [options]="outcomeOptions"
+          [value]="outcome()"
+          (valueChange)="outcome.set($any($event))"
+        />
+        @if (outcome() !== 'StaysMember') {
+          <ams-field
+            label="التاريخ"
+            kind="date"
+            [maxDate]="today"
+            [value]="statusDate()"
+            (valueChange)="statusDate.set($any($event) ?? '')"
+          />
+        }
+      </div>
+    </section>
+
+    <section>
+      <app-reason-fields [(kind)]="reasonKind" [(text)]="reasonText" [showErrors]="tried()" />
+    </section>
+
+    @if (newHead()) {
+      <section>
+        <p class="muted">صلة كل فرد برب الأسرة الجديد — مقترحة، راجعها قبل التأكيد.</p>
+        <app-relations-table
+          testId="head-relations"
+          [(rows)]="relations"
+          [labels]="labels()"
+          [showErrors]="tried()"
+        />
+      </section>
+    }
+
+    <label class="checkbox-row">
+      <input
+        type="checkbox"
+        [checked]="updateName()"
+        (change)="updateName.set($any($event.target).checked)"
+      />
+      تحديث اسم الأسرة إلى اسم رب الأسرة الجديد
+    </label>
+
+    @if (reviewing() && newHead(); as h) {
+      <section class="note" data-testid="head-summary">
+        <dl class="summary">
+          <dt>رب الأسرة الجديد</dt>
+          <dd>{{ h.fullNameAr }}</dd>
+          <dt>رب الأسرة الحالي</dt>
+          <dd>{{ oldHead()?.fullNameAr ?? '—' }} — {{ outcomeLabels[outcome()] }}</dd>
+          <dt>اسم الأسرة</dt>
+          <dd>{{ updateName() ? h.fullNameAr : family().fullNameAr }}</dd>
+          @for (r of relations(); track r.memberId) {
+            <dt>{{ labels()[r.memberId]?.name }}</dt>
+            <dd>{{ relationText(r) }}</dd>
+          }
+        </dl>
+      </section>
+    }
+
+    @if (error(); as e) {
+      <div class="note" role="alert" data-testid="head-error">
+        <p class="inline-error">{{ e }}</p>
+        <app-live-usage-list [usages]="live()" [familyId]="family().id" />
+      </div>
+    }
+
+    <div class="form-actions">
+      @if (!reviewing()) {
+        <ams-button variant="primary" (click)="review()" data-testid="head-review"
+          >مراجعة</ams-button
+        >
+      } @else {
+        <ams-button
+          variant="primary"
+          [disabled]="busy()"
+          (click)="confirm()"
+          data-testid="head-confirm"
+          >تأكيد تغيير رب الأسرة</ams-button
+        >
+        <ams-button variant="ghost" (click)="reviewing.set(false)">تعديل</ams-button>
+      }
+      <ams-button variant="ghost" (click)="open.set(false)">إلغاء</ams-button>
+    </div>
+  }
+</ams-drawer>

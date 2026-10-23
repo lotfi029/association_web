@@ -1,4 +1,11 @@
-<ams-drawer [open]="beneficiaryId() !== null" [title]="beneficiary()?.fullNameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" [pageLink]="beneficiaryId() ? '/beneficiaries/' + beneficiaryId() : null" (closed)="onClose()">
+<ams-drawer
+  [open]="beneficiaryId() !== null"
+  [title]="beneficiary()?.fullNameAr ?? ''"
+  [tabs]="tabs()"
+  [(activeTabId)]="activeTabId"
+  [pageLink]="beneficiaryId() ? '/beneficiaries/' + beneficiaryId() : null"
+  (closed)="onClose()"
+>
   @if (!beneficiary()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (beneficiary(); as d) {
@@ -21,7 +28,9 @@
                 }
               </dd>
               <dt>الأفراد (المسجَّلون / المعلن)</dt>
-              <dd data-testid="ben-members-count">{{ d.membersCount }} / {{ d.declaredHouseholdSize ?? '—' }}</dd>
+              <dd data-testid="ben-members-count">
+                {{ d.membersCount }} / {{ d.declaredHouseholdSize ?? '—' }}
+              </dd>
               <dt>الهاتف</dt>
               <dd dir="ltr">{{ d.phone || '—' }}</dd>
               <dt>الحالة الاجتماعية</dt>
@@ -49,19 +58,39 @@
               <dt>تاريخ التسجيل</dt>
               <dd><ams-date [value]="d.registeredOn" /></dd>
               <dt>الحالة</dt>
-              <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill></dd>
+              <dd>
+                <ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{
+                  d.isActive ? 'نشطة' : 'غير نشطة'
+                }}</ams-pill>
+              </dd>
             </dl>
             <div class="form-actions">
-              @if (permissions.has(BeneficiariesPermissions.Beneficiaries.Update)) {
-                <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
+              @if (permissions.has(BeneficiariesPermissions.Beneficiaries.Update) && !merged()) {
+                <ams-button variant="secondary" size="sm" (click)="startEditInfo()"
+                  >تعديل</ams-button
+                >
               }
-              @if (permissions.has(BeneficiariesPermissions.Beneficiaries.ChangeStatus) && !merged()) {
-                <ams-button variant="ghost" size="sm" [disabled]="togglingActive()" (click)="toggleActive()">
+              @if (
+                permissions.has(BeneficiariesPermissions.Beneficiaries.ChangeStatus) && !merged()
+              ) {
+                <ams-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="togglingActive()"
+                  (click)="toggleActive()"
+                >
                   {{ d.isActive ? 'إيقاف' : 'تفعيل' }}
                 </ams-button>
               }
-              @if (canDelete()) {
-                <ams-button variant="danger" size="sm" [disabled]="deleting()" (click)="deleteBeneficiary()" data-testid="ben-delete">حذف الأسرة</ams-button>
+              @if (canDelete() && !merged()) {
+                <ams-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="deleting()"
+                  (click)="deleteBeneficiary()"
+                  data-testid="ben-delete"
+                  >حذف الأسرة</ams-button
+                >
               }
             </div>
             @if (deleteError(); as msg) {
@@ -70,10 +99,14 @@
                 @if (deleteUsages().length) {
                   <ul>
                     @for (u of deleteUsages(); track u.moduleAr + u.kindAr) {
-                      <li><b>{{ u.moduleAr }}</b> — {{ usageText(u) }}</li>
+                      <li>
+                        <b>{{ u.moduleAr }}</b> — {{ usageText(u) }}
+                      </li>
                     }
                   </ul>
-                  <p class="delete-refused__hint">الأسرة المرتبطة بسجلات لا تُحذف؛ تبقى غير نشطة.</p>
+                  <p class="delete-refused__hint">
+                    الأسرة المرتبطة بسجلات لا تُحذف؛ تبقى غير نشطة.
+                  </p>
                 }
               </div>
             }
@@ -83,8 +116,12 @@
               <p class="inline-error">{{ msg }}</p>
             }
             <div class="form-actions">
-              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()">حفظ</ams-button>
-              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)">إلغاء</ams-button>
+              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()"
+                >حفظ</ams-button
+              >
+              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)"
+                >إلغاء</ams-button
+              >
             </div>
           }
         </div>
@@ -93,9 +130,12 @@
       @case ('members') {
         <app-family-members-tab [family]="d" (changed)="saved.emit()" />
       }
+      @case ('hist') {
+        <app-family-history [familyId]="d.id" />
+      }
       @case ('att') {
         @if (canSeeAttachments() && beneficiaryId(); as id) {
-          <app-beneficiary-attachments [beneficiaryId]="id" />
+          <app-beneficiary-attachments [beneficiaryId]="id" [readOnly]="!!merged()" />
         }
       }
       @case ('dst') {
@@ -105,17 +145,24 @@
               <div class="drawer-loading">جارٍ التحميل…</div>
             } @else {
               @if (distributionsHistory() === null) {
-                <ams-button variant="secondary" size="sm" (click)="loadDistributions()">تحميل السجل</ams-button>
+                <ams-button variant="secondary" size="sm" (click)="loadDistributions()"
+                  >تحميل السجل</ams-button
+                >
               } @else {
                 <div class="rows">
                   @for (dst of distributionsHistory() ?? []; track dst.id) {
                     <div class="row">
                       <div>
                         <b>{{ dst.distributionNumber }}</b>
-                        <span class="meta"><ams-date [value]="dst.distributionDate" /> · المصدر: {{ sourceOf(dst) }}</span>
+                        <span class="meta"
+                          ><ams-date [value]="dst.distributionDate" /> · المصدر:
+                          {{ sourceOf(dst) }}</span
+                        >
                       </div>
                       <div class="end">
-                        <ams-pill [variant]="docStatusPill(dst.status).variant">{{ docStatusPill(dst.status).label }}</ams-pill>
+                        <ams-pill [variant]="docStatusPill(dst.status).variant">{{
+                          docStatusPill(dst.status).label
+                        }}</ams-pill>
                       </div>
                     </div>
                   } @empty {
@@ -129,7 +176,13 @@
           }
           @if (canOpenMealReport()) {
             <p class="empty-note">
-              الوجبات: <a routerLink="/reports" [queryParams]="{ m: 'kitchen', r: 'meal-distributions', 'f.beneficiaryId': d.id }" data-testid="ben-meals-link">تقرير صرف الوجبات لهذه الأسرة</a>
+              الوجبات:
+              <a
+                routerLink="/reports"
+                [queryParams]="{ m: 'kitchen', r: 'meal-distributions', 'f.beneficiaryId': d.id }"
+                data-testid="ben-meals-link"
+                >تقرير صرف الوجبات لهذه الأسرة</a
+              >
             </p>
           }
         </div>
@@ -146,7 +199,11 @@
 
 <ams-confirm-dialog
   title="حذف الأسرة"
-  [description]="'ستُحذف «' + (beneficiary()?.fullNameAr ?? '') + '» نهائيًا مع أفرادها وأنواع حالتها ومرفقاتها، ولا يمكن استرجاعها. تُحذف الأسرة غير النشطة غير المرتبطة بأي سجل فقط.'"
+  [description]="
+    'ستُحذف «' +
+    (beneficiary()?.fullNameAr ?? '') +
+    '» نهائيًا مع أفرادها وأنواع حالتها ومرفقاتها، ولا يمكن استرجاعها. تُحذف الأسرة غير النشطة غير المرتبطة بأي سجل فقط.'
+  "
   confirmLabel="حذف الأسرة"
   [busy]="deleting()"
 />

@@ -140,3 +140,24 @@ section {
     text-decoration: underline;
   }
 }
+
+.step-title {
+  margin: var(--s5) 0 var(--s2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pick-list {
+  display: grid;
+  gap: var(--s2);
+}
+
+.blockers {
+  margin: var(--s2) 0;
+  padding-inline-start: var(--s5);
+  font-size: 14px;
+
+  li + li {
+    margin-top: var(--s1);
+  }
+}

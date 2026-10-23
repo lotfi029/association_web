@@ -1,22 +1,39 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions, FinancePermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
-import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
 import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.service';
-import type { BeneficiarySummary, BeneficiaryUsage } from '@data/beneficiaries/models/beneficiary.model';
+import type {
+  BeneficiarySummary,
+  BeneficiaryUsage,
+} from '@data/beneficiaries/models/beneficiary.model';
 import {
   GENDER_LABELS,
   type FamilyMemberDto,
   type LiveMemberUsage,
   type MemberStatus,
 } from '@data/beneficiaries/models/family-member.model';
-import { REASON_KIND_LABELS, REASON_TEXT_MAX, REASON_TEXT_MIN, type FamilyReasonKind } from '@data/beneficiaries/models/family-restructure.model';
+import {
+  REASON_KIND_LABELS,
+  REASON_TEXT_MAX,
+  REASON_TEXT_MIN,
+  type FamilyReasonKind,
+  type MoveResult,
+} from '@data/beneficiaries/models/family-restructure.model';
 import { todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -28,18 +45,27 @@ import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { existingMember, familyErrorCode, liveUsages, memberUsages } from '../family-errors';
 import { usageText } from '../beneficiary-errors';
+import { LiveUsageList } from './live-usage-list';
 import { MemberForm, type NationalIdConflict } from './member-form/member-form';
-import { emptyMember, hasMemberErrors, memberDraftOf, toMemberInput, type MemberDraft, type MemberRules } from './member-form/member-form-model';
+import {
+  emptyMember,
+  hasMemberErrors,
+  memberDraftOf,
+  toMemberInput,
+  type MemberDraft,
+  type MemberRules,
+} from './member-form/member-form-model';
+import { HeadDialog } from '../restructure/head-dialog';
+import { MergeWizard } from '../restructure/merge-wizard';
+import { MoveWizard } from '../restructure/move-wizard';
 import { useMemberLookups } from './member-lookups';
 import { locateNationalIdConflict } from './nid-conflict';
 
-const STATUS_VARIANT: Readonly<Record<MemberStatus, PillVariant>> = { Active: 'success', Deceased: 'archived', Left: 'neutral' };
-
-/** One live sponsorship number, linked only when the caller may open the sponsorships page (V2/V3). */
-interface LiveNumber {
-  readonly number: string;
-  readonly id: string | null;
-}
+const STATUS_VARIANT: Readonly<Record<MemberStatus, PillVariant>> = {
+  Active: 'success',
+  Deceased: 'archived',
+  Left: 'neutral',
+};
 
 /**
  * FAM-W1 (plan §7) «أفراد الأسرة»: the members, active first (head, then orphans — the API's order), with the row actions
@@ -49,14 +75,28 @@ interface LiveNumber {
  */
 @Component({
   selector: 'app-family-members-tab',
-  imports: [AmsButton, AmsConfirmDialog, AmsDrawer, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, MemberForm, RouterLink],
+  imports: [
+    AmsButton,
+    AmsConfirmDialog,
+    AmsDrawer,
+    AmsEmpty,
+    AmsField,
+    AmsPill,
+    AmsTable,
+    AmsCellTemplateDirective,
+    HeadDialog,
+    LiveUsageList,
+    MemberForm,
+    MergeWizard,
+    MoveWizard,
+    RouterLink,
+  ],
   templateUrl: './members-tab.html',
   styleUrl: '../family-shared.scss',
 })
 export class FamilyMembersTab {
   private readonly api = inject(FamilyMembersApiService);
   private readonly familiesApi = inject(BeneficiariesApiService);
-  private readonly sponsorshipsApi = inject(SponsorshipsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -66,12 +106,26 @@ export class FamilyMembersTab {
   /** A member change moves the family's head / counts / badges — the host reloads it. */
   readonly changed = output<void>();
 
-  protected readonly members = httpResource<readonly FamilyMemberDto[]>(() => `/api/beneficiaries/${this.family().id}/members`);
+  protected readonly members = httpResource<readonly FamilyMemberDto[]>(
+    () => `/api/beneficiaries/${this.family().id}/members`,
+  );
   protected readonly rows = computed(() => this.members.value() ?? []);
 
   protected readonly merged = computed(() => this.family().mergedInto !== null);
-  protected readonly canUpdate = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
-  protected readonly canDelete = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Delete));
+  protected readonly canUpdate = computed(() =>
+    this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update),
+  );
+  protected readonly canDelete = computed(() =>
+    this.permissions.has(BeneficiariesPermissions.Beneficiaries.Delete),
+  );
+  /** FAM-W2: head change, move / split, merge — `Restructure`, never on a merged (read-only) family. */
+  protected readonly canRestructure = computed(
+    () =>
+      this.permissions.has(BeneficiariesPermissions.Beneficiaries.Restructure) && !this.merged(),
+  );
+  protected readonly canOpenFamily = computed(() =>
+    canOpen('/beneficiaries', (p) => this.permissions.has(p)),
+  );
   protected readonly canHealth = this.memberLookups.canHealth;
 
   protected readonly columns = computed<readonly TableColumn[]>(() => [
@@ -105,7 +159,10 @@ export class FamilyMembersTab {
       case 'work':
         return [m.workStatus?.nameAr, m.occupation].filter(Boolean).join(' — ') || '—';
       case 'health':
-        return [m.healthStatus?.nameAr, m.hasDisability ? 'إعاقة' : null].filter(Boolean).join(' — ') || '—';
+        return (
+          [m.healthStatus?.nameAr, m.hasDisability ? 'إعاقة' : null].filter(Boolean).join(' — ') ||
+          '—'
+        );
       case 'orphan':
         return m.isOrphan ? 'يتيم' : '—';
       case 'status':
@@ -114,14 +171,63 @@ export class FamilyMembersTab {
         return '';
     }
   };
-  protected readonly statusVariant = (m: FamilyMemberDto): PillVariant => STATUS_VARIANT[m.status] ?? 'neutral';
+  protected readonly statusVariant = (m: FamilyMemberDto): PillVariant =>
+    STATUS_VARIANT[m.status] ?? 'neutral';
 
   constructor() {
     effect(() => {
       this.family();
       this.closeEditor();
       this.closeStatus();
+      this.headOpen.set(false);
+      this.moveOpen.set(false);
+      this.mergeOpen.set(false);
     });
+  }
+
+  // ─── restructure (FAM-W2) ───────────────────────────────────────────────────────────────────
+  private readonly router = inject(Router);
+  protected readonly headOpen = signal(false);
+  protected readonly moveOpen = signal(false);
+  protected readonly mergeOpen = signal(false);
+  protected readonly preselect = signal<string | null>(null);
+  /** After a move: the target family, linked when the caller may open it. */
+  protected readonly moved = signal<MoveResult | null>(null);
+
+  protected openHead(member: FamilyMemberDto | null = null): void {
+    this.preselect.set(member?.id ?? null);
+    this.headOpen.set(true);
+  }
+
+  protected openMove(member: FamilyMemberDto | null = null): void {
+    this.preselect.set(member?.id ?? null);
+    this.moveOpen.set(true);
+  }
+
+  protected openMerge(): void {
+    this.mergeOpen.set(true);
+  }
+
+  protected afterHead(): void {
+    this.toast.show('تم تغيير رب الأسرة.', 'success');
+    this.reloadAll();
+  }
+
+  protected afterMove(result: MoveResult): void {
+    this.moved.set(result);
+    this.toast.show(`تم نقل الأفراد إلى أسرة ${result.targetFamilyNumber}.`, 'success');
+    this.reloadAll();
+  }
+
+  protected afterMerge(target: BeneficiarySummary): void {
+    this.toast.show(`تم الدمج في أسرة ${target.beneficiaryNumber}.`, 'success');
+    this.changed.emit();
+    void this.router.navigate(['/beneficiaries', target.id]);
+  }
+
+  private reloadAll(): void {
+    this.members.reload();
+    this.changed.emit();
   }
 
   // ─── add / edit ─────────────────────────────────────────────────────────────────────────────
@@ -182,10 +288,15 @@ export class FamilyMembersTab {
       this.members.reload();
       this.changed.emit();
     } catch (error: unknown) {
-      const message = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
+      const message =
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
       const existing = existingMember(error);
       if (existing) {
-        const { familyId: otherId } = await locateNationalIdConflict(this.familiesApi, [this.draft().nationalId], existing);
+        const { familyId: otherId } = await locateNationalIdConflict(
+          this.familiesApi,
+          [this.draft().nationalId],
+          existing,
+        );
         this.editorConflict.set({
           detail: message,
           familyNumber: existing.familyNumber,
@@ -213,11 +324,12 @@ export class FamilyMembersTab {
   protected readonly statusBusy = signal(false);
   protected readonly statusError = signal<string | null>(null);
   protected readonly statusLive = signal<readonly LiveMemberUsage[]>([]);
-  protected readonly statusLinks = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly today = todayCairo();
   protected readonly reasonMin = REASON_TEXT_MIN;
   protected readonly reasonMax = REASON_TEXT_MAX;
-  protected readonly reasonOptions: readonly FieldOption[] = (Object.keys(REASON_KIND_LABELS) as FamilyReasonKind[]).map((k) => ({
+  protected readonly reasonOptions: readonly FieldOption[] = (
+    Object.keys(REASON_KIND_LABELS) as FamilyReasonKind[]
+  ).map((k) => ({
     value: k,
     label: REASON_KIND_LABELS[k],
   }));
@@ -231,11 +343,10 @@ export class FamilyMembersTab {
   );
   protected readonly reasonError = computed(() => {
     const n = this.statusReason().trim().length;
-    return this.statusTried() && (n < REASON_TEXT_MIN || n > REASON_TEXT_MAX) ? `السبب من ${REASON_TEXT_MIN} إلى ${REASON_TEXT_MAX} حرف.` : null;
+    return this.statusTried() && (n < REASON_TEXT_MIN || n > REASON_TEXT_MAX)
+      ? `السبب من ${REASON_TEXT_MIN} إلى ${REASON_TEXT_MAX} حرف.`
+      : null;
   });
-  protected readonly canLinkSponsorships = computed(
-    () => this.permissions.has(FinancePermissions.Sponsorships.View) && canOpen('/finance/sponsorships', (p) => this.permissions.has(p), 'sponsorships'),
-  );
 
   protected openStatus(m: FamilyMemberDto): void {
     this.statusMember.set(m);
@@ -247,7 +358,6 @@ export class FamilyMembersTab {
     this.statusTried.set(false);
     this.statusError.set(null);
     this.statusLive.set([]);
-    this.statusLinks.set(new Map());
     this.statusOpen.set(true);
   }
 
@@ -259,10 +369,6 @@ export class FamilyMembersTab {
 
   protected closeStatus(): void {
     this.statusOpen.set(false);
-  }
-
-  protected liveNumbers(u: LiveMemberUsage): readonly LiveNumber[] {
-    return u.numbers.map((n) => ({ number: n, id: this.statusLinks().get(n) ?? null }));
   }
 
   protected async saveStatus(): Promise<void> {
@@ -287,24 +393,12 @@ export class FamilyMembersTab {
       this.members.reload();
       this.changed.emit();
     } catch (error: unknown) {
-      this.statusError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-      const live = liveUsages(error);
-      this.statusLive.set(live);
-      if (live.length && this.canLinkSponsorships()) void this.resolveSponsorshipLinks(live);
+      this.statusError.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
+      this.statusLive.set(liveUsages(error));
     } finally {
       this.statusBusy.set(false);
-    }
-  }
-
-  /** V2: the `SPN_` numbers become links only for a holder of `Finance.Sponsorships.View`, resolved through the family's
-   * own sponsorship list (a Finance read — never made without the permission). */
-  private async resolveSponsorshipLinks(live: readonly LiveMemberUsage[]): Promise<void> {
-    try {
-      const page = await firstValueFrom(this.sponsorshipsApi.byBeneficiary(this.family().id));
-      const wanted = new Set(live.flatMap((u) => u.numbers));
-      this.statusLinks.set(new Map(page.filter((s) => wanted.has(s.number)).map((s) => [s.number, s.id])));
-    } catch {
-      // Unresolved numbers stay plain text.
     }
   }
 
@@ -332,7 +426,9 @@ export class FamilyMembersTab {
     } catch (error: unknown) {
       this.deleteDialog().close();
       this.deleteUsages.set(memberUsages(error));
-      this.deleteError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.deleteError.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
     } finally {
       this.deleting.set(false);
     }

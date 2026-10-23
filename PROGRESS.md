@@ -9038,3 +9038,87 @@ members only as `{id, number, fullNameAr, relationAr, isOrphan}`, with no health
 
 ### Disagreements with the API source
 None beyond W0 §2 (all recorded there). The only correction is to W0 §2.7: there is one model, not two.
+
+## FAM-W2 — restructure: head change, move / split, merge, history, merged UI (cloud, claude/relaxed-carson-6dc2pf)
+
+Against API `claude/relaxed-gates-rnwsiy` @ `48d1c31` (worktree `../ams-fam`, :5280), corrections V1–V5 in force.
+
+### What changed
+- **Restructure** (`features/beneficiaries/restructure/`, gated `Inventory.Beneficiaries.Restructure`, never on a
+  merged family):
+  - `relation-prefill.ts` (pure, spec'd) — the starting guess of each relation to a NEW head, confirmed row by row by
+    the user; the server decides (400 `Family.RelationsIncomplete`). Rules, relative to the old head:
+    - the new head was the **wife / husband** → the old head «زوج / زوجة»; the children stay «ابن / ابنة»;
+    - the new head was a **son / daughter** → the old head «أب / أم» (by gender), the old head's spouse «أم / أب», the
+      other children «أخ / أخت»;
+    - the new head was the **father / mother** → the old head «ابن / ابنة»; a **brother / sister** → «أخ / أخت»;
+    - anyone else keeps their relation; the old head, when nothing applies, «أخرى» with an empty text to fill.
+    - `prefillKeep` — joining ANOTHER family's head (move to an existing family, merge): each keeps their own relation,
+      the moving head starts as «أخرى» (to choose).
+  - `relations-table.ts`, `reason-fields.ts` (reason kind + 3..500 text), `family-target-picker.ts` (the server's search,
+    one page of 20, active non-merged families only — V4, no `listAll`), `blocker-list.ts`.
+  - **`head-dialog`** «تغيير رب الأسرة»: new head (an under-18 warning), the old head's fate (يبقى فردًا / متوفى / ترك
+    الأسرة, with a date), the reason, the full relations table, «تحديث اسم الأسرة» (on by default), a summary, then the
+    confirm. A 409 shows the detail plus the `SPN_` list (V2 rules, `live-usage-list`).
+  - **`move-wizard`** «فصل / نقل أفراد»: members → target (a NEW family = a split, its head among the moved, its general
+    fields copied from the source; or an EXISTING family) → each moved member's relation → when the head moves, this
+    family's new head and every stayer's relation → reason → summary → confirm. Everyone selected reads «لا يمكن نقل كل
+    الأفراد — استخدم الدمج في أسرة أخرى» and «مراجعة» is disabled. After the move: a note «نُقل الأفراد إلى أسرة BEN_x»
+    with «فتح الأسرة» (only when the caller may open a family, V3) — `ToastBus` has no actions.
+  - **`merge-wizard`** «دمج في أسرة أخرى»: `GET /restructure-blockers` FIRST; while any exist they are listed (module,
+    kind, count, «فتح» → the page and tab that resolves it, only when permitted — V3) and «مراجعة» is disabled,
+    «إعادة التحقق» re-reads. Then the target, the relations, the reason, a summary and a «تأكيد الدمج». A 409's
+    `blockers[]` replaces the list. On success the target family opens.
+- **History** (`features/beneficiaries/history/`): «سجل الأسرة» is a drawer/profile tab (`View`) — `GET /events`,
+  newest first: the API's kind and reason words, the reason text, actor («النظام» when null) and time
+  (`<ams-date time>`), plus `event-summary.ts` (pure, spec'd) — a summary from the payload keys it knows only, never
+  raw. The other family is a link only when the caller may open a family (V3). Below it «أسر مدمجة في هذه الأسرة»
+  (`?mergedIntoId=&includeInactive=true`, first 50, «و N أخرى» beyond).
+- **Members tab**: header «تغيير رب الأسرة» / «فصل / نقل أفراد» / «دمج في أسرة أخرى»; row «تعيين ربًّا للأسرة» (preselects
+  the new head) and «نقل إلى أسرة…» (preselects the member).
+- **Merged family read-only**: hidden — add member, status / reactivate, delete member, restructure, «تعديل» of the
+  family info, «تفعيل/إيقاف», family delete, attachment upload/remove (`beneficiary-attachments` gains `readOnly`).
+  Member edit stays (the plan's one exception) — though after a merge the source has no active members left.
+
+### Live proofs (`node e2e/cloud/famw2.mjs`, real /login, `AMS_API_DIR=../ams-fam`): **50 steps, 0 failures**
+- ok — 1a. prefill: the old head «زوج», the children stay «ابن/ابنة»
+- ok — 1b. a summary before the confirm: new head, «متوفى», the family name
+- ok — 1c. POST /head → 204, oldHeadStatus Deceased with a date, every other active member in relations (3)
+- ok — 1d. the wife is now «رب الأسرة», the old head «متوفى»
+- ok — 1e. «سجل الأسرة»: the change, from → to, the reason and the actor's name
+- ok — 2a. split prefill: the daughter becomes «أخت» of the son
+- ok — 2b. POST /members/move → 200 with the new family (BEN_0079); «فتح الأسرة» links it
+- ok — 2c. after the outbox the son's sponsorship (memberId set) belongs to the new family
+- ok — 3a. everyone selected → «استخدم الدمج», «مراجعة» disabled
+- ok — 3b. the head selected, no replacement chosen → inline «اختر رب الأسرة الجديد لهذه الأسرة», nothing sent
+- ok — 3c. the API itself: 409 `Family.HeadMoveNeedsReplacement`
+- ok — 4a. a Draft distribution is listed as a blocker («المخزون — توزيعات مسودة: 1 فتح»); «مراجعة» disabled
+- ok — 4b0. merge prefill: the moving head starts as «أخرى», the children keep their relation
+- ok — 4b. the distribution cancelled → «لا شيء يمنع الدمج», POST /merge → 204, the target opens
+- ok — 4c. the target lists the source under «أسر مدمجة»
+- ok — 4d. the source: «هذه الأسرة مدمجة في أسرة BEN_0081 …», no add / restructure / status / delete / move button
+- ok — 4e. the source info tab: no «تعديل», no «تفعيل/إيقاف»
+- ok — sweep famw2-head / -move / -merge / -history @390/768/1100/1440 (16/16); axe 0 serious on the three dialogs
+  and the history tab; the three dialogs Arabic only
+- every page step: 0 × 403, 0 visible GUIDs.
+
+**Regression re-runs after W2:** famw1 65/0, bsw1 15/0, bsw2 22/0.
+
+### Gates
+`ng lint` clean · `ng build --configuration production` clean (initial 530.90 kB — the pre-existing budget warning,
+unchanged since W1; the `AssetsCards` NG8113 warning is pre-existing) · `ng test` 70 files / 506 tests pass ·
+hex / date / nameen / secret gates pass · Prettier applied to the files W2 touched (the repo does not enforce it).
+
+### Decisions (the plan was silent)
+- **Single-option auto-pick.** `ams-field`'s existing rule (a required select with one option picks it) also applies
+  to «رب الأسرة الجديد لهذه الأسرة» when one member stays — the only possible choice; kept.
+- **«أسر مدمجة» lives in the history tab**, under the events, not in «البيانات العامة».
+- **Blocker links open the resolving page and tab** (loans, transactions register, inventory distributions / returns,
+  kitchen meal distributions), not a filtered view — none of those lists takes a family filter in its URL today.
+- **A split's new family** copies phone, address, social status, case types, priority and income from the source;
+  only its name and head are asked (editable afterwards). An inactive copied lookup is the API's 409 detail.
+
+### Disagreements with the API source
+None found in W2.
+
+### Next: W3 is blocked (V1) — see FAM-W1 «V1». The run stops here.

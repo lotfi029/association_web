@@ -1,16 +1,33 @@
 import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { canOpen } from '@core/nav/ia';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
+import {
+  BeneficiariesPermissions,
+  FinancePermissions,
+  InventoryPermissions,
+} from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
-import type { BeneficiarySummary, BeneficiaryUsage, SocialStatusLookupItem } from '@data/beneficiaries/models/beneficiary.model';
+import type {
+  BeneficiarySummary,
+  BeneficiaryUsage,
+  SocialStatusLookupItem,
+} from '@data/beneficiaries/models/beneficiary.model';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
 import type { DistributionSummary } from '@data/inventory/models/distribution.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -21,7 +38,14 @@ import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { caseTypeNames } from '../family/case-type-names';
 import { FamilyInfoForm } from '../family/family-info-form';
-import { familyInfoErrors, familyInfoOf, toFamilyRequest, emptyFamilyInfo, type FamilyInfoDraft } from '../family/family-info-model';
+import {
+  familyInfoErrors,
+  familyInfoOf,
+  toFamilyRequest,
+  emptyFamilyInfo,
+  type FamilyInfoDraft,
+} from '../family/family-info-model';
+import { FamilyHistory } from '../history/family-history';
 import { FamilyMembersTab } from '../members/members-tab';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
@@ -34,17 +58,29 @@ const MEMBERS_TAB: DrawerTab = { id: 'members', label: 'أفراد الأسرة'
 /** FAM-W1: the existing reads — the family's distributions, and its meal lines through the kitchen report. */
 const DST_TAB: DrawerTab = { id: 'dst', label: 'التوزيعات والوجبات' };
 /** BS-W3: «المرفقات» — only with `Inventory.Beneficiaries.Attachments.View`. */
+const HISTORY_TAB: DrawerTab = { id: 'hist', label: 'سجل الأسرة' };
 const ATTACHMENTS_TAB: DrawerTab = { id: 'att', label: 'المرفقات' };
 /** W10: «الكفالات» — only with `Finance.Sponsorships.View` (prototype v3.5 `ben` drawer). */
 const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
-
 
 /** M2 — the family drawer (prototype `ben` kind; rendered inline as the family profile, D5). FAM-W1 (plan §7):
  * «البيانات العامة» (family fields and income), «أفراد الأسرة», «الكفالات» (`Finance.Sponsorships.View`), «التوزيعات
  * والوجبات», «المرفقات» (`Inventory.Beneficiaries.Attachments.View`). A merged family offers no activation. */
 @Component({
   selector: 'app-beneficiary-drawer',
-  imports: [AmsDate, AmsButton, AmsConfirmDialog, BeneficiaryAttachments, AmsDrawer, AmsPill, BeneficiarySponsorships, FamilyInfoForm, FamilyMembersTab, RouterLink],
+  imports: [
+    AmsDate,
+    AmsButton,
+    AmsConfirmDialog,
+    BeneficiaryAttachments,
+    AmsDrawer,
+    AmsPill,
+    BeneficiarySponsorships,
+    FamilyInfoForm,
+    FamilyHistory,
+    FamilyMembersTab,
+    RouterLink,
+  ],
   templateUrl: './beneficiary-drawer.html',
   styleUrl: './beneficiary-drawer.scss',
 })
@@ -65,17 +101,24 @@ export class BeneficiaryDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly canSeeSponsorships = computed(() => this.permissions.has(FinancePermissions.Sponsorships.View));
-  protected readonly canSeeAttachments = computed(() => this.permissions.has(BeneficiariesPermissions.Attachments.View));
+  protected readonly canSeeSponsorships = computed(() =>
+    this.permissions.has(FinancePermissions.Sponsorships.View),
+  );
+  protected readonly canSeeAttachments = computed(() =>
+    this.permissions.has(BeneficiariesPermissions.Attachments.View),
+  );
   protected readonly tabs = computed<readonly DrawerTab[]>(() => [
     INFO_TAB,
     MEMBERS_TAB,
     ...(this.canSeeSponsorships() ? [SPONSORSHIPS_TAB] : []),
     DST_TAB,
     ...(this.canSeeAttachments() ? [ATTACHMENTS_TAB] : []),
+    HISTORY_TAB,
   ]);
   /** V3: the meal lines are a kitchen report — a link only when the caller may open it. */
-  protected readonly canOpenMealReport = computed(() => canOpen('/reports', (p) => this.permissions.has(p), 'kitchen'));
+  protected readonly canOpenMealReport = computed(() =>
+    canOpen('/reports', (p) => this.permissions.has(p), 'kitchen'),
+  );
   protected readonly merged = computed(() => this.beneficiary()?.mergedInto ?? null);
   protected readonly activeTabId = signal('info');
 
@@ -104,7 +147,6 @@ export class BeneficiaryDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly triedSave = signal(false);
   protected readonly togglingActive = signal(false);
-
 
   protected startEditInfo(): void {
     const d = this.beneficiary();
@@ -141,7 +183,9 @@ export class BeneficiaryDrawer {
       this.referenceStore.invalidateAll();
       this.saved.emit();
     } catch (error: unknown) {
-      this.infoError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.infoError.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
     } finally {
       this.savingInfo.set(false);
     }
@@ -158,7 +202,10 @@ export class BeneficiaryDrawer {
       this.referenceStore.invalidateAll();
       this.saved.emit();
     } catch (error: unknown) {
-      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+      this.toast.show(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+        'danger',
+      );
     } finally {
       this.togglingActive.set(false);
     }
@@ -171,7 +218,9 @@ export class BeneficiaryDrawer {
   /** «حذف الأسرة» exists only for an INACTIVE beneficiary and a holder of `Inventory.Beneficiaries.Delete` (Admin). */
   protected readonly canDelete = computed(() => {
     const d = this.beneficiary();
-    return !!d && !d.isActive && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Delete);
+    return (
+      !!d && !d.isActive && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Delete)
+    );
   });
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
@@ -195,7 +244,9 @@ export class BeneficiaryDrawer {
       this.deleteDialog().close();
       // 409 `Beneficiary.InUse`: the server's sentence plus its rows; 409 `Beneficiary.Active`: its own text.
       this.deleteUsages.set(beneficiaryUsages(error));
-      this.deleteError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.deleteError.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
     } finally {
       this.deleting.set(false);
     }
@@ -204,7 +255,8 @@ export class BeneficiaryDrawer {
   // ─── distributions tab (M3) ───────────────────────────────────────────────────────────────
   /** W2 (DS-W W5): the history's «المصدر» — the supplier's name or the source's Arabic label. */
   protected sourceOf(row: DistributionSummary): string {
-    if (row.source === 'Supplier' && row.sourceSupplierId) return this.referenceStore.suppliers().get(row.sourceSupplierId)?.nameAr ?? '—';
+    if (row.source === 'Supplier' && row.sourceSupplierId)
+      return this.referenceStore.suppliers().get(row.sourceSupplierId)?.nameAr ?? '—';
     return row.source === 'Association' ? 'مخزون الجمعية' : 'أي مصدر';
   }
   protected readonly distributionsHistory = signal<readonly DistributionSummary[] | null>(null);

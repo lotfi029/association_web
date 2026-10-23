@@ -82,6 +82,34 @@ export interface SponsorshipSummary {
   readonly status: SponsorshipStatus;
   readonly totals: SponsorshipTotals;
   readonly isOpenEnded: boolean;
+  /** FAM-A3: the sponsored member, or null = the whole family. */
+  readonly member: SponsorshipMemberRef | null;
+  /** FAM-A6: the family's `BEN_` number ('' when the family can't be read). */
+  readonly beneficiaryNumber: string;
+}
+
+/** FAM-A3 `SponsorshipMemberRef` — the sponsored member of the family. */
+export interface SponsorshipMemberRef {
+  readonly id: string;
+  readonly number: string;
+  readonly fullNameAr: string;
+  readonly relationAr: string;
+  readonly isOrphan: boolean;
+}
+
+/** FAM-A4 `SponsorshipHistoryItem` — the sponsorship followed a member (`MemberMoved`) or a merge (`FamilyMerged`):
+ * `Applied` moved it from one family to the other, `Skipped` left it (the `note` says why). */
+export interface SponsorshipHistoryItem {
+  readonly kind: 'MemberMoved' | 'FamilyMerged' | string;
+  readonly kindAr: string;
+  readonly outcome: 'Applied' | 'Skipped' | string;
+  readonly fromBeneficiaryId: string;
+  readonly fromNameAr: string;
+  readonly toBeneficiaryId: string;
+  readonly toNameAr: string;
+  readonly memberId: string | null;
+  readonly note: string | null;
+  readonly atUtc: string;
 }
 
 export interface SponsorshipDetail {
@@ -112,6 +140,11 @@ export interface SponsorshipDetail {
   readonly installments: readonly InstallmentItem[];
   readonly payments: readonly SponsorshipPaymentItem[];
   readonly isOpenEnded: boolean;
+  readonly member: SponsorshipMemberRef | null;
+  /** FAM-A4: the family moves this sponsorship went through; absent before FAM-A4. */
+  readonly history?: readonly SponsorshipHistoryItem[] | null;
+  /** FAM-A6: the family's `BEN_` number (last field). */
+  readonly beneficiaryNumber?: string | null;
 }
 
 /**
@@ -142,6 +175,8 @@ export interface SponsorshipListQuery {
   readonly status?: string | null;
   readonly sponsorId?: string | null;
   readonly beneficiaryId?: string | null;
+  /** FAM-A3: one member's sponsorships (`?memberId=`). */
+  readonly memberId?: string | null;
   readonly overdueOnly?: boolean;
   readonly page?: number;
   readonly size?: number;
@@ -163,6 +198,9 @@ export interface SponsorshipRequest {
   readonly endDate: string | null;
   readonly purpose: string | null;
   readonly notes: string | null;
+  /** FAM-A3: an active member of the family, or null = the whole family (`Sponsorship.MemberNotInFamily` /
+   * `MemberInactive` otherwise). */
+  readonly memberId: string | null;
 }
 
 /** BS-A5: a new amount from `effectiveDate` — the API re-prices only installments with nothing paid, so a month already

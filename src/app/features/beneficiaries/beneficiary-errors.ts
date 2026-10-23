@@ -13,7 +13,7 @@ export function attachmentErrorText(error: unknown, display: ErrorDisplayService
   const titleError = display.fieldError(error, 'Title');
   if (titleError) return titleError;
   if (error.status === 413 && !display.problemOf(error)) return `حجم الملف أكبر من ${ATTACHMENT_MAX_MB} ميجابايت.`;
-  if (error.status === 404 && !display.problemOf(error)) return 'المرفق أو المستفيد غير موجود.';
+  if (error.status === 404 && !display.problemOf(error)) return 'المرفق أو الأسرة غير موجود.';
   return display.messageFor(error);
 }
 

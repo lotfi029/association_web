@@ -5,6 +5,8 @@
 
 .row {
   display: flex;
+  // FAM-W1: a row's actions wrap under its name on a phone (390px overflowed by 75px with two buttons and a pill).
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s3);
   padding: var(--s3) 0;
@@ -17,6 +19,7 @@
   .end {
     margin-inline-start: auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
   }
@@ -88,4 +91,13 @@ ams-card + ams-card,
 .half + ams-card {
   display: block;
   margin-top: var(--s4);
+}
+
+// FAM-W1: the four family lookups, two cards a row like the social-status / case-type pair.
+.family-lookups {
+  margin-top: var(--s5);
+}
+
+.rename {
+  flex: 1;
 }

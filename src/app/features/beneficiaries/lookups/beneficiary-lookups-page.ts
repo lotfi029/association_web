@@ -12,6 +12,7 @@ import type {
   SocialStatusSummary,
 } from '@data/beneficiaries/models/beneficiary.model';
 import { ToastBus } from '@util/toast-bus';
+import { FamilyLookupCard } from './family-lookup-card';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -33,13 +34,13 @@ const EMPTY_PRIORITY: PriorityFormModel = { nameAr: '', rank: null, colorToken: 
 export const PRIORITY_RANK_MAX = 1000;
 
 /** M2 — `/beneficiaries/lookups` (prototype `vBLookups`): two half-cards, social statuses and case
- * types; BS-W2 adds a third, «أولويات المستفيدين» (BS-A2: name, rank 1..1000 unique, a colour token; deactivated, never
+ * types; BS-W2 adds a third, «أولويات الأسر» (BS-A2: name, rank 1..1000 unique, a colour token; deactivated, never
  * deleted). Both are Guid-id lookups with `isActive` on the same `PUT` body (no separate
  * activate/deactivate route) — structurally the same shape as M1's Categories/Units page, but its
  * own component here since `features/beneficiaries` may not import `features/inventory`. */
 @Component({
   selector: 'app-beneficiary-lookups-page',
-  imports: [AmsButton, AmsCard, AmsField, AmsPill],
+  imports: [AmsButton, AmsCard, AmsField, AmsPill, FamilyLookupCard],
   templateUrl: './beneficiary-lookups-page.html',
   styleUrl: './beneficiary-lookups-page.scss',
 })

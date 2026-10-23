@@ -48,8 +48,33 @@
             <dl class="deflist">
               <dt>الكافل</dt>
               <dd>{{ d.sponsorNameAr }}</dd>
-              <dt>المستفيد</dt>
-              <dd>{{ d.beneficiaryNameAr }}</dd>
+              <dt>الأسرة</dt>
+              <dd>
+                @if (canOpenFamily()) {
+                  <a [routerLink]="['/beneficiaries', d.beneficiaryId]">
+                    @if (d.beneficiaryNumber) {
+                      أسرة <span dir="ltr">{{ d.beneficiaryNumber }}</span> —
+                    }
+                    {{ d.beneficiaryNameAr }}</a
+                  >
+                } @else {
+                  @if (d.beneficiaryNumber) {
+                    أسرة <span dir="ltr">{{ d.beneficiaryNumber }}</span> —
+                  }
+                  {{ d.beneficiaryNameAr }}
+                }
+              </dd>
+              <dt>الفرد المكفول</dt>
+              <dd data-testid="sponsorship-member">
+                @if (d.member; as m) {
+                  {{ m.fullNameAr }} ({{ m.relationAr }}) · <span dir="ltr">{{ m.number }}</span>
+                  @if (m.isOrphan) {
+                    <ams-pill variant="info">يتيم</ams-pill>
+                  }
+                } @else {
+                  الأسرة كلها
+                }
+              </dd>
               <dt>الصندوق / البند</dt>
               <dd>{{ d.fundNameAr }} · {{ d.categoryNameAr }}</dd>
               <dt>المبلغ</dt>
@@ -86,6 +111,38 @@
                 <dd>{{ d.completeReason }}</dd>
               }
             </dl>
+
+            @if (d.history?.length) {
+              <h3 class="spn-section">سجل الأسرة / النقل</h3>
+              <ul class="spn-history" data-testid="sponsorship-history">
+                @for (h of d.history!; track $index) {
+                  <li>
+                    <b>{{ h.kindAr }}</b> — <ams-date [value]="h.atUtc" [time]="true" />:
+                    @if (h.outcome === 'Applied') {
+                      انتقلت الكفالة من
+                    } @else {
+                      بقيت الكفالة مع
+                    }
+                    @if (canOpenFamily()) {
+                      <a [routerLink]="['/beneficiaries', h.fromBeneficiaryId]">{{ h.fromNameAr }}</a>
+                    } @else {
+                      {{ h.fromNameAr }}
+                    }
+                    @if (h.outcome === 'Applied') {
+                      إلى
+                      @if (canOpenFamily()) {
+                        <a [routerLink]="['/beneficiaries', h.toBeneficiaryId]">{{ h.toNameAr }}</a>
+                      } @else {
+                        {{ h.toNameAr }}
+                      }
+                    }
+                    @if (h.note) {
+                      <span class="muted">({{ h.note }})</span>
+                    }
+                  </li>
+                }
+              </ul>
+            }
 
             @if (canManage()) {
               @switch (d.status) {
@@ -169,6 +226,7 @@
               submitLabel="حفظ"
               [busy]="busy()"
               [error]="error()"
+              [errorCode]="errorCode()"
               [cancellable]="true"
               (submitted)="saveEdit($event)"
               (cancelled)="editing.set(false)"
@@ -244,7 +302,7 @@
               الكفالة مفتوحة المدة: يُضاف شهر جديد تلقائيًا ليبقى الجدول سنة إلى الأمام.
             }
           </p>
-          <p class="hint">المبلغ في الخزينة؛ الصرف للمستفيد يتم يدويًا من المسؤول.</p>
+          <p class="hint">المبلغ في الخزينة؛ الصرف للأسرة يتم يدويًا من المسؤول.</p>
         }
       }
 

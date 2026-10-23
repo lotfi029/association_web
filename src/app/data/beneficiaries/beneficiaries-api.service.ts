@@ -1,6 +1,25 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { BeneficiarySummary, CreateBeneficiaryCommand, UpdateBeneficiaryRequest } from './models/beneficiary.model';
+import { totalCount } from '@util/server-paging';
+import { map, type Observable } from 'rxjs';
+import type { BeneficiaryListQuery, BeneficiarySummary, CreateBeneficiaryCommand, UpdateBeneficiaryRequest } from './models/beneficiary.model';
+
+/** FAM-W1: the list's query string — only the filters that are set (a `false` boolean filter is "any", never sent). */
+export function beneficiaryListParams(q: BeneficiaryListQuery): Record<string, string | number | boolean> {
+  const params: Record<string, string | number | boolean> = { includeInactive: q.includeInactive ?? false };
+  if (q.searchText?.trim()) params['searchText'] = q.searchText.trim();
+  if (q.caseTypeId) params['caseTypeId'] = q.caseTypeId;
+  if (q.priorityId) params['priorityId'] = q.priorityId;
+  if (q.sort) params['sort'] = q.sort;
+  if (q.incomeStatusId) params['incomeStatusId'] = q.incomeStatusId;
+  if (q.hasOrphans) params['hasOrphans'] = true;
+  if (q.hasDisabledMember) params['hasDisabledMember'] = true;
+  if (q.educationStatusId) params['educationStatusId'] = q.educationStatusId;
+  if (q.mergedIntoId) params['mergedIntoId'] = q.mergedIntoId;
+  if (q.page != null) params['page'] = q.page;
+  if (q.pageSize != null) params['pageSize'] = q.pageSize;
+  return params;
+}
 
 /**
  * M2. `/api/beneficiaries` — read verbatim from
@@ -16,6 +35,18 @@ export class BeneficiariesApiService {
     const params: Record<string, string | boolean> = { includeInactive };
     if (searchText) params['searchText'] = searchText;
     return this.http.get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params });
+  }
+
+  /** FAM-W1: one page of the list (`page` 0-based) and the filtered total from `X-Total-Count`. */
+  page(query: BeneficiaryListQuery): Observable<{ items: readonly BeneficiarySummary[]; totalCount: number }> {
+    return this.http
+      .get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params: beneficiaryListParams(query), observe: 'response' })
+      .pipe(map((res) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, res.body?.length ?? 0) })));
+  }
+
+  /** `Inventory.Beneficiaries.View`. */
+  get(id: string) {
+    return this.http.get<BeneficiarySummary>(`/api/beneficiaries/${id}`);
   }
 
   /** `Inventory.Beneficiaries.Create`. */

@@ -102,7 +102,7 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
     <ng-template #beneficiaryEditor let-value let-label="label" let-set="set">
       <ams-entity-picker
         [label]="label"
-        placeholder="ابحث عن مستفيد…"
+        placeholder="ابحث عن أسرة…"
         [options]="beneficiaryOptions()"
         [loading]="beneficiaryLoading()"
         [selectedLabel]="beneficiaryName(value)"
@@ -339,7 +339,7 @@ export class FinanceReportsPage {
                 ...base,
                 editor: this.beneficiaryEditor(),
                 visible: this.lookupsAllowed(),
-                display: (v) => (v ? (this.beneficiaryName(v) ?? '—') : 'كل المستفيدين'),
+                display: (v) => (v ? (this.beneficiaryName(v) ?? '—') : 'كل الأسر'),
               };
         default: {
           const options = this.optionsFor(f);

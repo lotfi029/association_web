@@ -1,8 +1,9 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -27,14 +28,14 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { safeValue } from '../shared/finance-errors';
 import { FinanceBeneficiaryPicker } from './finance-beneficiary-picker';
 import { SponsorshipDrawer } from './sponsorship-drawer';
-import { sponsorshipErrorMessage } from './sponsorship-errors';
+import { errorCode, sponsorshipErrorMessage } from './sponsorship-errors';
 import { SponsorshipForm, SponsorshipFormValue } from './sponsorship-form';
 import { periodText, periodicityLabel, round2, sponsorshipStatusPill } from './sponsorship-view';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
   { key: 'sponsor', label: 'الكافل' },
-  { key: 'beneficiary', label: 'المستفيد' },
+  { key: 'beneficiary', label: 'الأسرة' },
   { key: 'amount', label: 'المبلغ / الفترة', numeric: true },
   { key: 'preset', label: 'الدورية' },
   { key: 'period', label: 'الفترة' },
@@ -94,9 +95,24 @@ export class SponsorshipsPage {
   protected readonly statusFilter = signal('');
   protected readonly sponsorFilter = signal<string | null>(null);
   protected readonly beneficiaryFilter = signal<{ readonly id: string; readonly label: string } | null>(null);
+  /** FAM-W3: one member's sponsorships (`?memberId=`), offered once a family is chosen. */
+  protected readonly memberFilter = signal('');
   protected readonly overdueOnly = signal(false);
+  /** The members named by the chosen family's own sponsorships (`GET /finance/beneficiaries/{id}/sponsorships`, a Finance
+   * read) — never the family's member list, which needs `Inventory.Beneficiaries.View` (V1). */
+  private readonly familySponsorships = rxResource({
+    params: () => this.beneficiaryFilter()?.id ?? null,
+    stream: ({ params }) => (params ? this.api.byBeneficiary(params) : of([] as readonly SponsorshipSummary[])),
+  });
+  protected readonly memberOptions = computed<readonly FieldOption[]>(() => {
+    const seen = new Map<string, string>();
+    for (const r of this.familySponsorships.hasValue() ? this.familySponsorships.value() : []) {
+      if (r.member && !seen.has(r.member.id)) seen.set(r.member.id, `${r.member.fullNameAr} (${r.member.relationAr})${r.member.isOrphan ? ' — يتيم' : ''}`);
+    }
+    return [{ value: '', label: 'كل الأفراد' }, ...[...seen].map(([value, label]) => ({ value, label }))];
+  });
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.statusFilter(), this.sponsorFilter(), this.beneficiaryFilter()?.id ?? null, this.overdueOnly()], { firstPage: 1, total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.statusFilter(), this.sponsorFilter(), this.beneficiaryFilter()?.id ?? null, this.memberFilter(), this.overdueOnly()], { firstPage: 1, total: (): number => this.totalCount() });
   protected readonly page = this.paging.page;
   protected readonly pageSize = this.paging.pageSize;
 
@@ -114,6 +130,7 @@ export class SponsorshipsPage {
     if (this.statusFilter()) params['status'] = this.statusFilter();
     if (this.sponsorFilter()) params['sponsorId'] = this.sponsorFilter()!;
     if (this.beneficiaryFilter()) params['beneficiaryId'] = this.beneficiaryFilter()!.id;
+    if (this.beneficiaryFilter() && this.memberFilter()) params['memberId'] = this.memberFilter();
     if (this.overdueOnly()) params['overdueOnly'] = true;
     return { url: '/api/finance/sponsorships', params };
   });
@@ -156,6 +173,7 @@ export class SponsorshipsPage {
 
   protected setBeneficiary(row: { readonly id: string; readonly fullNameAr: string } | null): void {
     this.beneficiaryFilter.set(row ? { id: row.id, label: row.fullNameAr } : null);
+    this.memberFilter.set('');
   }
 
   protected setOverdueOnly(event: Event): void {
@@ -174,7 +192,13 @@ export class SponsorshipsPage {
       case 'sponsor':
         return row.sponsorNameAr;
       case 'beneficiary':
-        return row.beneficiaryNameAr;
+        return [
+          row.beneficiaryNumber ? `أسرة ${row.beneficiaryNumber}` : null,
+          row.beneficiaryNameAr,
+          row.member ? `${row.member.fullNameAr} (${row.member.relationAr})` : null,
+        ]
+          .filter(Boolean)
+          .join(' — ');
       case 'amount':
         return money(row.amount);
       case 'preset':
@@ -198,6 +222,7 @@ export class SponsorshipsPage {
   protected readonly createInitial = signal<SponsorshipFormValue>(emptyForm());
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+  protected readonly createErrorCode = signal<string | null>(null);
 
   protected toggleCreate(): void {
     if (this.showCreate()) {
@@ -213,6 +238,7 @@ export class SponsorshipsPage {
     if (!this.canManage()) return;
     this.creating.set(true);
     this.createError.set(null);
+    this.createErrorCode.set(null);
     try {
       const { id } = await firstValueFrom(this.api.create(request));
       this.toast.show('أُنشئت الكفالة مسودة. فعّلها لتوليد جدول الشهور.', 'success');
@@ -221,6 +247,7 @@ export class SponsorshipsPage {
       this.drawer.open(id);
     } catch (error: unknown) {
       this.createError.set(sponsorshipErrorMessage(error, this.errorDisplay));
+      this.createErrorCode.set(errorCode(error));
     } finally {
       this.creating.set(false);
     }
@@ -248,5 +275,7 @@ function emptyForm(): SponsorshipFormValue {
     endDate: '',
     purpose: '',
     notes: '',
+    memberId: null,
+    memberLabel: null,
   };
 }

@@ -6,26 +6,41 @@
  * `BeneficiarySummary` is the same shape `data/reference`'s `MasterDataApiService` already reads —
  * reused from there, per the `data -> data/reference` boundary carve-out.
  */
-export type { BeneficiarySummary, CaseTypeRef, PriorityRef } from '@data/reference/models/master-data.model';
+export type {
+  BeneficiarySummary,
+  CaseTypeRef,
+  FamilyHeadRef,
+  IncomeStatusRef,
+  MatchedMemberRef,
+  MergedIntoRef,
+  PriorityRef,
+} from '@data/reference/models/master-data.model';
+import type { FamilyMemberInput } from './family-member.model';
 
-export interface CreateBeneficiaryCommand {
+/** FAM-W1: the family-level fields (`UpdateBeneficiaryCommand` minus its id) — `PUT /api/beneficiaries/{id}`. Members have
+ * their own routes; status changes only through `setActive`. */
+export interface UpdateBeneficiaryRequest {
   readonly fullNameAr: string;
-  readonly nationalId?: string | null;
-  readonly dateOfBirth?: string | null;
-  readonly phone?: string | null;
+  readonly phone: string | null;
   readonly socialStatusId: string;
+  readonly declaredHouseholdSize: number | null;
+  readonly address: string | null;
+  readonly notes: string | null;
   /** BS-A2: 1..10 distinct case types; a new one must be active (409 `CaseType.Inactive`), one already held may stay. */
   readonly caseTypeIds: readonly string[];
   /** BS-A2: optional; same active rule (409 `Priority.Inactive`). */
-  readonly priorityId?: string | null;
-  readonly householdSize?: number | null;
-  readonly address?: string | null;
-  readonly notes?: string | null;
+  readonly priorityId: string | null;
+  readonly incomeStatusId: string | null;
+  readonly monthlyIncome: number | null;
+  readonly incomeSources: string | null;
 }
 
-/** PUT `/api/beneficiaries/{id}` — identical field set to create; status changes only through
- * `setActive`, never through this body. */
-export type UpdateBeneficiaryRequest = CreateBeneficiaryCommand;
+/** FAM-W1 (`CreateBeneficiaryCommand`): a family is created WITH its head (required) and up to 30 other members, one
+ * transaction. */
+export interface CreateBeneficiaryCommand extends UpdateBeneficiaryRequest {
+  readonly head: FamilyMemberInput;
+  readonly members: readonly FamilyMemberInput[];
+}
 
 export interface SocialStatusSummary {
   readonly id: string;
@@ -89,13 +104,22 @@ export interface UpdatePriorityRequest extends CreatePriorityCommand {
   readonly isActive: boolean;
 }
 
-/** BS-A2: the list's query (`GET /api/beneficiaries`): `caseTypeId` matches any of a beneficiary's case types. */
+/** The list's query (`GET /api/beneficiaries`): `caseTypeId` matches any of a family's case types; FAM-A2 adds income,
+ * orphans, disabled (403 without `Members.Health` — never sent then), education (any active member) and merged-into;
+ * `page` is 0-based (no page = the whole list). */
 export interface BeneficiaryListQuery {
   readonly includeInactive?: boolean;
   readonly searchText?: string;
   readonly caseTypeId?: string;
   readonly priorityId?: string;
-  readonly sort?: 'priorityRank';
+  readonly sort?: 'priorityRank' | 'membersCount';
+  readonly incomeStatusId?: string;
+  readonly hasOrphans?: boolean;
+  readonly hasDisabledMember?: boolean;
+  readonly educationStatusId?: string;
+  readonly mergedIntoId?: string;
+  readonly page?: number;
+  readonly pageSize?: number;
 }
 
 /** BS-A3: `GET /api/beneficiaries/{id}/attachments` (`Inventory.Beneficiaries.Attachments.View`), newest first, ≤ 50 —
@@ -125,4 +149,18 @@ export interface BeneficiaryUsage {
   readonly kindAr: string;
   readonly count: number;
   readonly cancelled: number;
+}
+
+/**
+ * FAM-W1: the four family lookups — `/api/{education,work,health,income}-statuses` (admin, `Settings.View` /
+ * `Settings.Update`, rename + activate on the same body, never a delete) and their role-safe pickers
+ * `/api/beneficiaries/lookups/{…}-statuses` (`Inventory.Beneficiaries.View`). One shape for all four
+ * (`EducationStatusSummary` … `IncomeStatusLookupItem`).
+ */
+export type FamilyLookupKind = 'education' | 'work' | 'health' | 'income';
+
+export interface FamilyLookupItem {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
 }

@@ -126,7 +126,7 @@ export class InventoryReportsPage {
     ...[...this.referenceStore.products().values()].map((p) => ({ value: p.id, label: p.nameAr })),
   ]);
   private readonly beneficiaryOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'اختر مستفيدًا' },
+    { value: '', label: 'اختر أسرة' },
     ...[...this.referenceStore.beneficiaries().values()].map((b) => ({ value: b.id, label: b.fullNameAr })),
   ]);
 

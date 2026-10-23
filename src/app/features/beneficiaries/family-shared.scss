@@ -1,0 +1,163 @@
+// FAM-W: the small classes the family screens share (component-scoped elsewhere in this repo, so each family
+// component lists this file in its styleUrl). Tokens only.
+.inline-error {
+  margin: var(--s1) 0 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.field-warning {
+  margin: var(--s1) 0 0;
+  font-size: 13px;
+  color: var(--warning);
+}
+
+.field-hint,
+.muted {
+  margin: var(--s1) 0 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chip-link {
+  color: var(--accent);
+  text-decoration: underline;
+  margin-inline-start: var(--s2);
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s5);
+}
+
+.note {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--subsurface);
+  font-size: 13px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s2) var(--s5);
+  margin: 0;
+  font-size: 14px;
+
+  dt {
+    color: var(--text-3);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.rel-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+
+  th,
+  td {
+    padding: var(--s2) var(--s3);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    background: var(--th-bg);
+    color: var(--th-fg);
+    font-weight: 600;
+  }
+}
+
+.member-block {
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: var(--s4);
+  margin-bottom: var(--s4);
+}
+
+.member-block__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s3);
+}
+
+section {
+  margin-top: var(--s4);
+}
+
+.members-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  flex-wrap: wrap;
+  margin-bottom: var(--s4);
+}
+
+.chip-text {
+  margin-inline-start: var(--s2);
+  font-family: var(--font-num);
+}
+
+.cell-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  justify-content: flex-end;
+}
+
+.merged-banner {
+  margin: var(--s4) 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warning-bd);
+  border-radius: var(--r-sm);
+  background: var(--warning-bg);
+  font-size: 14px;
+
+  a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+}
+
+.step-title {
+  margin: var(--s5) 0 var(--s2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pick-list {
+  display: grid;
+  gap: var(--s2);
+}
+
+.blockers {
+  margin: var(--s2) 0;
+  padding-inline-start: var(--s5);
+  font-size: 14px;
+
+  li + li {
+    margin-top: var(--s1);
+  }
+}

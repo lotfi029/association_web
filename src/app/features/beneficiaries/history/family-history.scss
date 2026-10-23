@@ -1,0 +1,33 @@
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--s3);
+}
+
+.timeline__item {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.timeline__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.timeline__line,
+.timeline__reason {
+  margin: var(--s1) 0 0;
+  font-size: 14px;
+}
+
+.timeline__reason {
+  color: var(--text-2);
+}

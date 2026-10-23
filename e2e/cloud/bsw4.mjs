@@ -1,8 +1,8 @@
 // BS-W4 live proof (delete a beneficiary, BS-A4 — BR-007 exception #1), against the API in data/reference/bs-baseline.ts
 // (7f2cadd):
-// 1. Admin on an ACTIVE beneficiary: no «حذف المستفيد»; InventoryManager on an INACTIVE one: none either (no
+// 1. Admin on an ACTIVE beneficiary: no «حذف الأسرة»; InventoryManager on an INACTIVE one: none either (no
 //    Inventory.Beneficiaries.Delete);
-// 2. an inactive KPROOF beneficiary whose only link is a cancelled sponsorship: «حذف المستفيد» → the confirm dialog →
+// 2. an inactive KPROOF beneficiary whose only link is a cancelled sponsorship: «حذف الأسرة» → the confirm dialog →
 //    «حذف» → 409 Beneficiary.InUse; the drawer shows the server's sentence and «المالية — كفالات: 1 (منها 1 ملغاة)», equal
 //    to psql; the row stays;
 // 3. an inactive, unlinked KPROOF beneficiary with an attachment: «رجوع» first (no DELETE), then «حذف» → 204, the page goes
@@ -10,6 +10,7 @@
 //    `deleteSnapshot` (the attachment's title, the case type's name);
 // 4. a finance link to a deleted beneficiary reads its own Arabic text, not «خارج صناديقك» (checked through the API code).
 // Test data: KPROOF- names only; the only delete is the approved one, of this proof's own beneficiary.
+import { familyHead } from './famlib.mjs';
 import { execFileSync } from 'node:child_process';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
@@ -53,6 +54,7 @@ const newBeneficiary = async (label) =>
     socialStatusId: statuses.find((s) => s.isActive).id,
     caseTypeIds: [caseTypes[0].id],
     notes: 'KPROOF BS-W4',
+    head: familyHead(`KPROOF-رب ${label} ${tag}`),
   })).id;
 const deactivate = (id) => api('PUT', `/api/beneficiaries/${id}/active`, { isActive: false });
 const active = await newBeneficiary('نشط');
@@ -91,13 +93,13 @@ try {
   await visit(ad.page, `/beneficiaries/${active}`);
   await ad.page.getByTestId('beneficiary-profile').waitFor();
   await ad.page.getByRole('button', { name: 'تعديل', exact: true }).waitFor();
-  proof.check('Admin, an ACTIVE beneficiary: no «حذف المستفيد»', (await deleteButton(ad.page).count()) === 0, 'buttons: ' + (await ad.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
+  proof.check('Admin, an ACTIVE beneficiary: no «حذف الأسرة»', (await deleteButton(ad.page).count()) === 0, 'buttons: ' + (await ad.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
   await proof.step(ad, 'active beneficiary');
 
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, `/beneficiaries/${free}`);
   await im.page.getByRole('button', { name: 'تفعيل' }).waitFor();
-  proof.check('InventoryManager, an INACTIVE beneficiary: no «حذف المستفيد» (no Inventory.Beneficiaries.Delete)', (await deleteButton(im.page).count()) === 0, (await im.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
+  proof.check('InventoryManager, an INACTIVE beneficiary: no «حذف الأسرة» (no Inventory.Beneficiaries.Delete)', (await deleteButton(im.page).count()) === 0, (await im.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
   await proof.step(im, 'inactive, no delete permission');
   await im.context.close();
 
@@ -105,11 +107,11 @@ try {
   await visit(ad.page, `/beneficiaries/${linked}`);
   await deleteButton(ad.page).waitFor();
   await deleteButton(ad.page).click();
-  const dialog = ad.page.getByRole('dialog', { name: 'حذف المستفيد' });
+  const dialog = ad.page.getByRole('dialog', { name: 'حذف الأسرة' });
   await dialog.waitFor();
   const [inUse] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/beneficiaries/${linked}`)),
-    dialog.getByRole('button', { name: 'حذف المستفيد' }).click(),
+    dialog.getByRole('button', { name: 'حذف الأسرة' }).click(),
   ]);
   const body = await inUse.json();
   const panel = ad.page.getByTestId('ben-delete-error');
@@ -138,12 +140,12 @@ try {
   const desc = plainText(await dialog.locator('p').innerText());
   await dialog.getByRole('button', { name: 'رجوع' }).click();
   await dialog.waitFor({ state: 'detached' });
-  proof.check('«رجوع» keeps the beneficiary: no DELETE, focus back on «حذف المستفيد»', deletes.length === 0 && (await deleteButton(ad.page).evaluate((el) => el.contains(document.activeElement))), `«${desc}»`);
+  proof.check('«رجوع» keeps the beneficiary: no DELETE, focus back on «حذف الأسرة»', deletes.length === 0 && (await deleteButton(ad.page).evaluate((el) => el.contains(document.activeElement))), `«${desc}»`);
   await deleteButton(ad.page).click();
   await dialog.waitFor();
   const [gone] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/beneficiaries/${free}`)),
-    dialog.getByRole('button', { name: 'حذف المستفيد' }).click(),
+    dialog.getByRole('button', { name: 'حذف الأسرة' }).click(),
   ]);
   await ad.page.waitForURL((u) => u.pathname === '/beneficiaries', { timeout: 10000 });
   const rows = psql(
@@ -153,7 +155,7 @@ try {
     `select action, old_values -> 'deleteSnapshot' ->> 'fullNameAr', old_values -> 'deleteSnapshot' -> 'attachments' -> 0 ->> 'title', old_values -> 'deleteSnapshot' -> 'caseTypesAr' ->> 0 from shared.audit_logs where entity_name = 'Beneficiary' and entity_id = '${free}' and action = 3`,
   );
   proof.check(
-    '«حذف المستفيد» → DELETE 204 → /beneficiaries; psql: beneficiary 0, case types 0, attachments 0; audit Delete row with deleteSnapshot',
+    '«حذف الأسرة» → DELETE 204 → /beneficiaries; psql: beneficiary 0, case types 0, attachments 0; audit Delete row with deleteSnapshot',
     gone.status() === 204 && rows === '0|0|0' && audit.startsWith('3|') && audit.includes(`KPROOF-مرفق للحذف ${tag}`) && audit.includes(caseTypes[0].nameAr),
     `${gone.status()}; psql ${rows}; audit ${audit}`,
   );

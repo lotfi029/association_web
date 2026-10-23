@@ -33,7 +33,7 @@ import { DistributionDrawer } from '../drawer/distribution-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'distributionNumber', label: 'الرقم' },
-  { key: 'beneficiary', label: 'المستفيد' },
+  { key: 'beneficiary', label: 'الأسرة' },
   { key: 'warehouse', label: 'المخزن' },
   { key: 'source', label: 'المصدر' },
   { key: 'distributionDate', label: 'التاريخ' },
@@ -192,7 +192,7 @@ export class DistributionsListPage {
     const beneficiaryId = f.beneficiaryId || this.beneficiaryOptions()[0]?.value;
     const warehouseId = f.warehouseId || this.warehouseOptions()[0]?.value;
     if (!beneficiaryId || !warehouseId || !f.distributionDate) {
-      this.createError.set('المستفيد والمخزن وتاريخ الصرف حقول مطلوبة.');
+      this.createError.set('الأسرة والمخزن وتاريخ الصرف حقول مطلوبة.');
       return;
     }
     if (f.source === 'Supplier' && !f.supplierId) {

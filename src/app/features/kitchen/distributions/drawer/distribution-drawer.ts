@@ -214,7 +214,7 @@ export class DistributionDrawer {
       return;
     }
     if (d.mode === 'Beneficiaries' && !f.beneficiaryId) {
-      this.lineError.set('اختر مستفيدًا لهذا السطر.');
+      this.lineError.set('اختر أسرة لهذا السطر.');
       return;
     }
     this.addingLine.set(true);

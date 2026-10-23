@@ -1,6 +1,7 @@
 // Linux cloud container only. UIA-W live-proof data, idempotent: enough KPROOF-UIA rows that the paged lists have more
 // than one page (a fresh cloud database has none). Creates only, never deletes (BR-007). UTF-8 JSON from node.
 //   node e2e/cloud/uia-seed.mjs
+import { familyHead } from './famlib.mjs';
 import { api, must } from './api.mjs';
 import { log } from './login.mjs';
 
@@ -23,6 +24,7 @@ for (let i = bens.length + 1; i <= 45; i++) {
     socialStatusId: statusId,
     caseTypeIds: [caseTypeId],
     notes: TAG,
+    head: familyHead(`${TAG} رب ${String(i).padStart(2, '0')}`),
   });
 }
 log(`beneficiaries: ${Math.max(45, bens.length)} ${TAG}`);

@@ -194,10 +194,10 @@ export const IA_GROUPS: readonly IaGroup[] = [
         actionsLabel: 'مستند جديد',
         actions: [
           { id: 'receipt', label: 'إذن استلام', detail: 'تبرع أو توريد يدخل المخزن', tab: 'receipts', permission: 'Inventory.Receipts.Create' },
-          { id: 'distribution', label: 'صرف لمستفيد', detail: 'أصناف تخرج لمستفيد', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
+          { id: 'distribution', label: 'صرف لأسرة', detail: 'أصناف تخرج لأسرة', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
           { id: 'transfer', label: 'تحويل', detail: 'نقل أصناف بين مخزنين', tab: 'transfers', permission: 'Inventory.Transfers.Create' },
           { id: 'adjustment', label: 'تسوية', detail: 'تصحيح الرصيد بعد الجرد', tab: 'adjustments', permission: 'Inventory.Adjustments.Create' },
-          { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من مستفيد أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
+          { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من أسرة أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
         ],
         tabs: [
           // D8 (DA-1): «الكل» — the union list, every kind the caller may read (its own list's permission each).
@@ -208,7 +208,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
             'warehouse',
           ),
           tab('receipts', 'الاستلام', ['Inventory.Receipts.View'], 'warehouse', { badgeKeys: ['dRcv'] }),
-          tab('distributions', 'الصرف للمستفيدين', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
+          tab('distributions', 'الصرف للأسر', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
           tab('transfers', 'التحويلات', ['Inventory.Transfers.View'], 'warehouse', { badgeKeys: ['dTrf'] }),
           tab('adjustments', 'التسويات', ['Inventory.Adjustments.View'], 'warehouse', { badgeKeys: ['dAdj'] }),
           tab('returns', 'المرتجعات', ['Inventory.Returns.View'], 'warehouse'),
@@ -259,17 +259,17 @@ export const IA_GROUPS: readonly IaGroup[] = [
   },
   {
     id: 'bensup',
-    label: 'المستفيدون والموردون',
+    label: 'الأسر والموردون',
     icon: 'heart',
     pages: [
       {
         id: 'bens',
-        label: 'المستفيدون',
+        label: 'الأسر',
         icon: 'handHeart',
         path: '/beneficiaries',
         tabParam: 'tab',
         // BS-W1: «الاحتياجات» removed with the API's Needs (BS-A1); /beneficiaries/needs redirects to the list.
-        tabs: [tab('list', 'المستفيدون', ['Inventory.Beneficiaries.View'], null)],
+        tabs: [tab('list', 'الأسر', ['Inventory.Beneficiaries.View'], null)],
       },
       {
         id: 'sups',
@@ -544,7 +544,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
           tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null, { group: 'المخزون' }),
           tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),
-          tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null, { group: 'المستفيدون' }),
+          tab('ben-lookups', 'البيانات الأساسية للأسر', ['Settings.View'], null, { group: 'الأسر' }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, { group: 'الحسابات' }),
           tab('asset-categories', 'فئات الأصول', ['Finance.Assets.View'], null, { group: 'الحسابات' }),
@@ -608,4 +608,17 @@ export function resolveTab(page: IaPage, requested: string | null, has: (p: stri
   const allowed = page.tabs.filter((t) => tabAllowed(t, has));
   const wanted = requested ?? (opensRecord ? (page.drawerTab ?? null) : null);
   return allowed.find((t) => t.id === wanted) ?? allowed[0] ?? null;
+}
+
+/**
+ * FAM-W1 (review V3): the one rule for a link into another screen or module — shown only when the caller can open its
+ * target page (and, with `tab`, that tab). Otherwise the caller renders the same words as plain text. Never decided
+ * case by case.
+ */
+export function canOpen(path: string, has: (p: string) => boolean, tab: string | null = null): boolean {
+  const page = pageForPath(path.split('?')[0]);
+  if (!page) return false;
+  if (tab === null) return pageAllowed(page, has);
+  const t = page.tabs.find((x) => x.id === tab);
+  return !!t && tabAllowed(t, has);
 }

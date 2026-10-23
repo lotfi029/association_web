@@ -6,9 +6,12 @@
 //    the drawer shows no need column, no need select, no entitlement-override field;
 // 4. the inventory dashboard and settings load with no 404 (Proof.step: 0 × 403, 0 × 5xx, no GUID, no foreign date).
 // The Storekeeper / InventoryManager nav sweep is `node e2e/cloud/w12.mjs Storekeeper InventoryManager`, run beside this.
+import { familyHead } from './famlib.mjs';
 import { launch, latinWords, log, login, Proof, visit } from './login.mjs';
 import * as catalogModule from '../../src/app/core/permissions/permissions.ts';
-import { BS_BASELINE } from '../../src/app/data/reference/bs-baseline.ts';
+import { FAM_BASELINE } from '../../src/app/data/reference/fam-baseline.ts';
+// FAM-W1: the API target moved to the families commit (catalog 203); the BS checks below still hold there.
+const BS_BASELINE = { catalog: FAM_BASELINE.catalog };
 
 const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
 const proof = new Proof('bsw1');
@@ -58,6 +61,7 @@ const { id: beneficiaryId } = await api('POST', '/api/beneficiaries', {
   socialStatusId: statuses.find((s) => s.isActive).id,
   caseTypeIds: [caseTypes.find((c) => c.isActive).id],
   notes: 'KPROOF BS-W1',
+  head: familyHead(`KPROOF-رب ${tag}`),
 });
 const mine = await api('GET', '/api/inventory/warehouses?kind=Main');
 const wh = mine.find((w) => w.code === 'KPROOF-MAIN') ?? mine[0];
@@ -97,7 +101,7 @@ try {
   await visit(im.page, `/beneficiaries/${beneficiaryId}`);
   await im.page.locator('.ams-drawer--page [role="tab"]').first().waitFor({ timeout: 10000 });
   const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
-  proof.check('the beneficiary profile has no «الاحتياجات» tab', !tabs.includes('الاحتياجات') && tabs[0] === 'البيانات', tabs.join(' | '));
+  proof.check('the beneficiary profile has no «الاحتياجات» tab', !tabs.includes('الاحتياجات') && tabs[0] === 'البيانات العامة', tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');
   await im.context.close();
   // The settings page needs Settings.View (Admin); the dashboard is read as Admin too (every tile's permission).

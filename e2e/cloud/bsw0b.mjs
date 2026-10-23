@@ -65,7 +65,8 @@ try {
   await s.page.getByRole('button', { name: '+ إضافة' }).first().click();
   await vis(s.page.getByLabel('الاسم بالعربية')).fill(`KPROOF-حالة ${tag}`);
   await write('social status create', '/api/social-statuses', () => vis(s.page.getByRole('button', { name: 'حفظ' })).click());
-  await s.page.getByRole('button', { name: '+ إضافة' }).last().click();
+  // FAM-W1 added four family lookup cards after «أنواع الحالات»: its own «+ إضافة», not the page's last one.
+  await s.page.locator('ams-card', { hasText: 'أنواع الحالات' }).getByRole('button', { name: '+ إضافة' }).click();
   await vis(s.page.getByLabel('الاسم بالعربية')).fill(`KPROOF-نوع ${tag}`);
   await write('case type create', '/api/case-types', () => vis(s.page.getByRole('button', { name: 'حفظ' })).click());
   await arabicOnly('beneficiary lookups');

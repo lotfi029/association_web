@@ -18,6 +18,7 @@
 // 8b C-2: B has a form open; A signs out and signs in as another employee → B shows the notice and sends nothing: 0 B
 //    requests (Playwright), and 0 API "Request starting" lines in a quiet window after A settles (AMS_API_LOG).
 
+import { familyHead } from './famlib.mjs';
 import { ROLES, WEB_URL, Proof, launch, log, login, signInOnPage } from './login.mjs';
 import { must } from './api.mjs';
 import { brokenAccessToken, employeeIdOf, sleep, sql1, storedTokens, writeTokens } from './crlib.mjs';
@@ -148,7 +149,7 @@ try {
     const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
     const cases = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
     const name = `KPROOF-${tag}+سين`;
-    await must('Admin', 'POST', '/api/beneficiaries', { fullNameAr: name, socialStatusId: statuses[0].id, caseTypeId: cases[0].id });
+    await must('Admin', 'POST', '/api/beneficiaries', { fullNameAr: name, socialStatusId: statuses[0].id, caseTypeIds: [cases[0].id], head: familyHead(`KPROOF-رب ${tag}`) });
     const page = admin.page;
     await page.goto(`${WEB_URL}/home`);
     await page.waitForLoadState('networkidle');

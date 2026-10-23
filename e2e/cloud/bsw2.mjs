@@ -45,6 +45,11 @@ let caseTypes = await api('GET', '/api/case-types?includeInactive=true');
 const extras = caseTypes.filter((c) => c.nameAr.startsWith('KPROOF-نوع BS2-'));
 for (const c of extras.filter((x) => !x.isActive)) await api('PUT', `/api/case-types/${c.id}`, { nameAr: c.nameAr, isActive: true });
 for (let i = extras.length + 1; i <= 8; i++) await api('POST', '/api/case-types', { nameAr: `KPROOF-نوع BS2-${i}` });
+// FAM-W1: a fresh cloud database has no seeded (real) case types — top the KPROOF ones up until 11 are active.
+{
+  const active = (await api('GET', '/api/case-types?includeInactive=true')).filter((c) => c.isActive).length;
+  for (let i = 9; i <= 8 + Math.max(0, 11 - active); i++) await api('POST', '/api/case-types', { nameAr: `KPROOF-نوع BS2-${i}` });
+}
 caseTypes = (await api('GET', '/api/case-types?includeInactive=true')).filter((c) => c.isActive);
 const realTypes = caseTypes.filter((c) => !c.nameAr.startsWith('KPROOF-'));
 log(`active case types: ${caseTypes.length} (${realTypes.map((c) => c.nameAr).join('، ')} + KPROOF)`);
@@ -62,15 +67,17 @@ try {
     if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/beneficiaries') posts.push(req.postData() ?? '');
   });
   await visit(im.page, '/beneficiaries');
-  await im.page.getByRole('button', { name: 'تسجيل مستفيد' }).click();
+  // FAM-W1: «تسجيل أسرة» is a stepper; step 1 is the family (case types, priority), step 2 its head.
+  await im.page.getByRole('button', { name: 'تسجيل أسرة' }).click();
   const group = im.page.getByRole('group', { name: 'نوع الحالة (من 1 إلى 10)' });
   await group.waitFor();
-  await im.page.getByLabel('الاسم بالعربية').fill(`KPROOF-مستفيد ${tag}`);
-  const statusSelect = im.page.getByLabel('الحالة الاجتماعية', { exact: true });
+  const step1 = im.page.getByTestId('family-info-form');
+  await step1.getByLabel('اسم الأسرة').fill(`KPROOF-أسرة ${tag}`);
+  const statusSelect = step1.getByLabel('الحالة الاجتماعية', { exact: true });
   const firstStatus = (await statusSelect.locator('option:not([disabled])').allInnerTexts())[0];
   await statusSelect.selectOption({ label: firstStatus });
-  await im.page.getByLabel('الأولوية (اختياري)').selectOption({ label: 'عالية' });
-  await im.page.getByRole('button', { name: 'حفظ' }).click();
+  await step1.getByLabel('الأولوية', { exact: true }).selectOption({ label: 'عالية' });
+  await im.page.getByTestId('create-next').click();
   const zeroError = await group.getByRole('alert').innerText().catch(() => '');
   proof.check('0 case types: refused client-side, Arabic error, no POST', posts.length === 0 && zeroError.includes('اختر خيارًا واحدًا على الأقل'), `«${zeroError}», POSTs ${posts.length}`);
 
@@ -88,12 +95,18 @@ try {
   const picked = [realTypes[0], realTypes[1]].filter(Boolean);
   const pickedLabels = (await group.locator('label').filter({ has: im.page.locator('input:checked') }).allInnerTexts()).map((t) => t.trim());
   await proof.step(im, 'create form, 2 case types');
-  const words = await latinWords(im.page, 'ams-card', { allow: ['KPROOF', tag] });
+  const words = await latinWords(im.page, '.ams-drawer', { allow: ['KPROOF', tag] });
   proof.check('create form: Arabic only', words.length === 0, words.join(', ') || 'none');
 
+  await im.page.getByTestId('create-next').click();
+  const headForm = im.page.getByTestId('member-form-head');
+  await headForm.getByLabel('الاسم', { exact: true }).fill(`KPROOF-رب ${tag}`);
+  await headForm.getByLabel('النوع', { exact: true }).selectOption({ label: 'ذكر' });
+  await im.page.getByTestId('create-next').click();
+  await im.page.getByTestId('create-next').click();
   const [res] = await Promise.all([
     im.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/beneficiaries'),
-    im.page.getByRole('button', { name: 'حفظ' }).click(),
+    im.page.getByTestId('create-save').click(),
   ]);
   const body = JSON.parse(res.request().postData() ?? '{}');
   beneficiaryId = (await res.json()).id;
@@ -109,9 +122,9 @@ try {
   void picked;
 
   // --- 2. filters and sort = the API -----------------------------------------------------------------------------------
-  // A new beneficiary opens its drawer (`?open=`): close it before using the toolbar.
-  await im.page.keyboard.press('Escape');
-  await im.page.locator('.ams-scrim').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  // FAM-W1: a new family opens its profile — back to the list for the toolbar.
+  await im.page.waitForURL((u) => u.pathname === `/beneficiaries/${beneficiaryId}`, { timeout: 10000 }).catch(() => {});
+  await visit(im.page, '/beneficiaries');
   // Each toolbar change is read only after the list's own GET (with that parameter) answered and the table re-rendered.
   const listAfter = async (action, param) => {
     const [r] = await Promise.all([
@@ -127,16 +140,16 @@ try {
   const prioSelect = im.page.locator('select[aria-label="الأولوية"]');
   const filterType = caseTypes.find((c) => c.id === body.caseTypeIds[0]);
   const byType = await listAfter(() => typeSelect.selectOption({ label: filterType.nameAr }), `caseTypeId=${filterType.id}`);
-  const apiByType = ids(await api('GET', `/api/beneficiaries?includeInactive=false&caseTypeId=${filterType.id}`));
+  const apiByType = ids(await api('GET', `/api/beneficiaries?includeInactive=false&caseTypeId=${filterType.id}&page=0&pageSize=50`));
   proof.check(`filter «نوع الحالة» = «${filterType.nameAr}»: UI rows = API rows, same order, the new one in`, JSON.stringify(byType) === JSON.stringify(apiByType) && byType.length > 0, `UI ${byType.length} [${byType.slice(0, 5).join(', ')}…] API ${apiByType.length}`);
   await listAfter(() => typeSelect.selectOption({ label: 'كل الأنواع' }), 'includeInactive=false');
   const byPrio = await listAfter(() => prioSelect.selectOption({ label: 'عالية' }), `priorityId=${high.id}`);
-  const apiByPrio = ids(await api('GET', `/api/beneficiaries?includeInactive=false&priorityId=${high.id}`));
-  const pills = (await im.page.locator('tr.ams-table-row td:nth-child(3)').allInnerTexts()).map((t) => t.trim());
+  const apiByPrio = ids(await api('GET', `/api/beneficiaries?includeInactive=false&priorityId=${high.id}&page=0&pageSize=50`));
+  const pills = (await im.page.locator('tr.ams-table-row td:nth-child(7)').allInnerTexts()).map((t) => t.trim());
   proof.check('filter «الأولوية» = «عالية»: UI rows = API rows, every pill «عالية»', JSON.stringify(byPrio) === JSON.stringify(apiByPrio) && byPrio.length > 0 && pills.every((t) => t === 'عالية'), `UI ${byPrio.length} API ${apiByPrio.length}; pills ${[...new Set(pills)].join(',')}`);
   await listAfter(() => prioSelect.selectOption({ label: 'كل الأولويات' }), 'includeInactive=false');
-  const sorted = await listAfter(() => im.page.getByLabel('ترتيب حسب الأولوية').check(), 'sort=priorityRank');
-  const apiSorted = await api('GET', '/api/beneficiaries?includeInactive=false&sort=priorityRank');
+  const sorted = await listAfter(() => im.page.locator('select[aria-label="الترتيب"]').selectOption({ value: 'priorityRank' }), 'sort=priorityRank');
+  const apiSorted = await api('GET', '/api/beneficiaries?includeInactive=false&sort=priorityRank&page=0&pageSize=50');
   const ranks = apiSorted.map((b) => b.priority?.rank ?? Infinity);
   proof.check('«ترتيب حسب الأولوية» (sort=priorityRank): UI order = API order, ranks ascending, no priority last', JSON.stringify(sorted) === JSON.stringify(ids(apiSorted)) && ranks.every((r, i) => i === 0 || ranks[i - 1] <= r), `UI ${sorted.length} rows, first ${sorted.slice(0, 3).join(', ')}; ranks ${[...new Set(ranks)].join(' → ')}`);
   await proof.step(im, 'list filtered + sorted');
@@ -152,7 +165,7 @@ try {
   const card = ad.page.getByTestId('priorities-card');
   await card.waitFor();
   const seeded = (await card.getByTestId('priority-row').allInnerTexts()).map((t) => plainText(t).replace(/\s+/g, ' ').trim());
-  proof.check('settings: «أولويات المستفيدين» lists the priorities by rank', seeded.length >= 3 && seeded[0].startsWith('1 عالية'), seeded.slice(0, 3).join(' | '));
+  proof.check('settings: «أولويات الأسر» lists the priorities by rank', seeded.length >= 3 && seeded[0].startsWith('1 عالية'), seeded.slice(0, 3).join(' | '));
   await card.getByRole('button', { name: '+ إضافة أولوية' }).click();
   const form = card.getByTestId('priority-form');
   await form.getByLabel('الاسم بالعربية').fill(`KPROOF-أولوية ${tag}`);
@@ -180,9 +193,10 @@ try {
   // set it on the beneficiary (API), then deactivate it on the card
   const ben = await api('GET', `/api/beneficiaries/${beneficiaryId}`);
   await api('PUT', `/api/beneficiaries/${beneficiaryId}`, {
-    fullNameAr: ben.fullNameAr, nationalId: ben.nationalId, phone: ben.phone, socialStatusId: ben.socialStatusId,
-    caseTypeIds: ben.caseTypes.map((c) => c.id), priorityId: newPriority, householdSize: ben.householdSize,
-    address: ben.address, dateOfBirth: ben.dateOfBirth, notes: ben.notes,
+    fullNameAr: ben.fullNameAr, phone: ben.phone, socialStatusId: ben.socialStatusId,
+    caseTypeIds: ben.caseTypes.map((c) => c.id), priorityId: newPriority, declaredHouseholdSize: ben.declaredHouseholdSize,
+    address: ben.address, notes: ben.notes, incomeStatusId: ben.incomeStatus?.id ?? null, monthlyIncome: ben.monthlyIncome,
+    incomeSources: ben.incomeSources,
   });
   const row = card.getByTestId('priority-row').filter({ hasText: `KPROOF-أولوية ${tag}` });
   await Promise.all([
@@ -200,7 +214,7 @@ try {
   const drawerTypes = plainText(await ad.page.getByTestId('ben-case-types').innerText()).trim();
   proof.check('a deactivated priority is still shown on the beneficiary holding it (header pill + details), case types by name', (await pill.innerText()).trim() === `KPROOF-أولوية ${tag}` && drawerPrio.includes(`KPROOF-أولوية ${tag}`) && sentNames.every((n) => drawerTypes.includes(n)), `pill «${await pill.innerText()}», details «${drawerPrio}», case types «${drawerTypes}»`);
   await ad.page.getByRole('button', { name: 'تعديل', exact: true }).click();
-  const editPrio = ad.page.getByLabel('الأولوية (اختياري)');
+  const editPrio = ad.page.getByTestId('family-info-form').getByLabel('الأولوية', { exact: true });
   const held = await editPrio.locator('option:checked').innerText();
   const [put] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/beneficiaries/${beneficiaryId}`),

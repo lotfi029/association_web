@@ -122,8 +122,8 @@ try {
   // ─── 3b. a distribution with a source ─────────────────────────────────────────────────────────────────────────────
   await visit(s.page, '/inventory/documents?tab=distributions&new=1');
   await s.page.locator('#app-shell-warehouse-scope').selectOption(f.ids.main).catch(() => {});
-  await s.page.getByLabel('المستفيد').waitFor({ timeout: 10000 });
-  await optionByPrefix(s.page.getByLabel('المستفيد'), benName);
+  await s.page.getByLabel('الأسرة').waitFor({ timeout: 10000 });
+  await optionByPrefix(s.page.getByLabel('الأسرة'), benName);
   await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });
   await s.page.waitForResponse((r) => r.url().includes('/distributions/sources'));
   await s.page.locator('.source-group').getByLabel('مورد / متبرع').check();

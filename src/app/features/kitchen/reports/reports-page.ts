@@ -23,7 +23,7 @@ import { KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-
 
 const MODE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الأنواع' },
-  { value: 'Beneficiaries', label: 'مستفيدون' },
+  { value: 'Beneficiaries', label: 'أسر' },
   { value: 'Bulk', label: 'جماعي' },
 ];
 
@@ -83,7 +83,7 @@ export class KitchenReportsPage {
     ...[...this.referenceStore.meals().values()].map((m) => ({ value: m.id, label: m.nameAr })),
   ]);
   private readonly beneficiaryOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل المستفيدين' },
+    { value: '', label: 'كل الأسر' },
     ...[...this.referenceStore.beneficiaries().values()].map((b) => ({ value: b.id, label: b.fullNameAr })),
   ]);
 

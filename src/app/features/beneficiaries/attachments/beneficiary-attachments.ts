@@ -1,6 +1,20 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { HttpClient, HttpErrorResponse, HttpEventType, httpResource } from '@angular/common/http';
-import { Component, DestroyRef, Directive, ElementRef, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Directive,
+  ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
@@ -32,7 +46,12 @@ import { BlobUrlCache, FetchQueue, fileKind, fileSize } from './thumb-loader';
 const THUMBS_IN_FLIGHT = 4;
 const CACHED_URLS = ATTACHMENT_LIMIT;
 
-const KIND_LABEL: Readonly<Record<ReturnType<typeof fileKind>, string>> = { pdf: 'PDF', word: 'وورد', excel: 'إكسل', other: 'ملف' };
+const KIND_LABEL: Readonly<Record<ReturnType<typeof fileKind>, string>> = {
+  pdf: 'PDF',
+  word: 'وورد',
+  excel: 'إكسل',
+  other: 'ملف',
+};
 
 /** Emits whether its element is on screen (IntersectionObserver; clipped by a scrolling drawer too). Without the API
  * (jsdom) it reports visible once. */
@@ -46,7 +65,9 @@ export class InView {
       afterNextRender(() => this.appInView.emit(true));
       return;
     }
-    const observer = new IntersectionObserver((entries) => this.appInView.emit(entries.some((e) => e.isIntersecting)));
+    const observer = new IntersectionObserver((entries) =>
+      this.appInView.emit(entries.some((e) => e.isIntersecting)),
+    );
     afterNextRender(() => observer.observe(el));
     inject(DestroyRef).onDestroy(() => observer.disconnect());
   }
@@ -72,7 +93,16 @@ export class InView {
  */
 @Component({
   selector: 'app-beneficiary-attachments',
-  imports: [CdkTrapFocus, AmsButton, AmsConfirmDialog, AmsDate, AmsField, AmsFileDrop, AmsIcon, InView],
+  imports: [
+    CdkTrapFocus,
+    AmsButton,
+    AmsConfirmDialog,
+    AmsDate,
+    AmsField,
+    AmsFileDrop,
+    AmsIcon,
+    InView,
+  ],
   templateUrl: './beneficiary-attachments.html',
   styleUrl: './beneficiary-attachments.scss',
 })
@@ -84,23 +114,33 @@ export class BeneficiaryAttachments {
   private readonly permissions = inject(PermissionService);
 
   readonly beneficiaryId = input.required<string>();
+  /** FAM-W2: a merged family is read-only — its attachments are shown, never added or removed. */
+  readonly readOnly = input(false);
 
   protected readonly limit = ATTACHMENT_LIMIT;
   protected readonly maxMb = ATTACHMENT_MAX_MB;
   protected readonly titleMax = ATTACHMENT_TITLE_MAX;
   protected readonly extensions = ATTACHMENT_EXTENSIONS;
-  protected readonly canManage = computed(() => this.permissions.has(BeneficiariesPermissions.Attachments.Manage));
+  protected readonly canManage = computed(
+    () => this.permissions.has(BeneficiariesPermissions.Attachments.Manage) && !this.readOnly(),
+  );
   protected readonly fileSize = fileSize;
   protected readonly kindLabel = (name: string) => KIND_LABEL[fileKind(name)];
   protected readonly kindClass = (name: string) => `att-kind--${fileKind(name)}`;
 
-  protected readonly list = httpResource<readonly BeneficiaryAttachmentItem[]>(() => `/api/beneficiaries/${this.beneficiaryId()}/attachments`);
+  protected readonly list = httpResource<readonly BeneficiaryAttachmentItem[]>(
+    () => `/api/beneficiaries/${this.beneficiaryId()}/attachments`,
+  );
   protected readonly items = computed(() => (this.list.hasValue() ? this.list.value() : []));
   protected readonly images = computed(() => this.items().filter((a) => a.isImage));
   protected readonly files = computed(() => this.items().filter((a) => !a.isImage));
   protected readonly loadError = computed(() => {
     const e = this.list.error();
-    return e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : e ? 'تعذّر تحميل المرفقات.' : null;
+    return e instanceof HttpErrorResponse
+      ? this.errorDisplay.messageFor(e)
+      : e
+        ? 'تعذّر تحميل المرفقات.'
+        : null;
   });
 
   // ─── thumbnails ───────────────────────────────────────────────────────────────────────────
@@ -126,7 +166,8 @@ export class BeneficiaryAttachments {
         else this.cache.retain(ids);
         this.loadedFor = id;
         const keep = new Set(ids);
-        for (const set of [this.visible, this.requested]) for (const x of [...set]) if (!keep.has(x)) set.delete(x);
+        for (const set of [this.visible, this.requested])
+          for (const x of [...set]) if (!keep.has(x)) set.delete(x);
         this.urls.set(new Map([...this.urls()].filter(([k]) => this.cache.has(k))));
         // N2: every reload gives a failed thumbnail one fresh try (the tiles still on screen are asked again below).
         if (this.failed().size) {
@@ -159,14 +200,16 @@ export class BeneficiaryAttachments {
       .run(() => firstValueFrom(this.api.content(beneficiaryId, id)))
       .then((blob) => {
         this.requested.delete(id);
-        if (this.beneficiaryId() !== beneficiaryId || !this.items().some((a) => a.id === id)) return;
+        if (this.beneficiaryId() !== beneficiaryId || !this.items().some((a) => a.id === id))
+          return;
         const url = this.cache.put(id, blob);
         this.urls.set(new Map(this.urls()).set(id, url));
       })
       .catch(() => {
         this.requested.delete(id);
         // A stopped queue (destroyed) or another beneficiary: nothing to show.
-        if (this.beneficiaryId() !== beneficiaryId || !this.items().some((a) => a.id === id)) return;
+        if (this.beneficiaryId() !== beneficiaryId || !this.items().some((a) => a.id === id))
+          return;
         this.failed.set(new Set(this.failed()).add(id));
       });
   }
@@ -194,7 +237,10 @@ export class BeneficiaryAttachments {
   protected readonly lightboxUrl = signal<string | null>(null);
   protected readonly lightboxError = signal<string | null>(null);
   protected readonly lightboxTitleId = 'att-lightbox-title';
-  private readonly lightboxOverlay = useOverlay(() => this.lightboxIndex() !== null, 'attachment-lightbox');
+  private readonly lightboxOverlay = useOverlay(
+    () => this.lightboxIndex() !== null,
+    'attachment-lightbox',
+  );
 
   protected openLightbox(index: number): void {
     this.lightboxIndex.set(index);
@@ -246,7 +292,8 @@ export class BeneficiaryAttachments {
     } catch (error: unknown) {
       // The content route is read as a blob: its ProblemDetails arrives as a Blob (C-2: show the API's own text).
       const readable = await withParsedBlobError(error);
-      if (this.lightboxItem()?.id === item.id) this.lightboxError.set(attachmentErrorText(readable, this.errorDisplay));
+      if (this.lightboxItem()?.id === item.id)
+        this.lightboxError.set(attachmentErrorText(readable, this.errorDisplay));
     }
   }
 
@@ -256,9 +303,14 @@ export class BeneficiaryAttachments {
   protected async download(item: BeneficiaryAttachmentItem): Promise<void> {
     this.downloadingId.set(item.id);
     try {
-      await downloadFile(this.http, this.api.contentUrl(this.beneficiaryId(), item.id), { fallbackName: item.originalName });
+      await downloadFile(this.http, this.api.contentUrl(this.beneficiaryId(), item.id), {
+        fallbackName: item.originalName,
+      });
     } catch (error: unknown) {
-      this.toast.show(attachmentErrorText(await withParsedBlobError(error), this.errorDisplay), 'danger');
+      this.toast.show(
+        attachmentErrorText(await withParsedBlobError(error), this.errorDisplay),
+        'danger',
+      );
     } finally {
       this.downloadingId.set(null);
     }
@@ -278,7 +330,8 @@ export class BeneficiaryAttachments {
     if (!this.triedUpload()) return null;
     const t = this.title().trim();
     if (!t) return 'عنوان المرفق مطلوب.';
-    if (t.length > ATTACHMENT_TITLE_MAX) return `عنوان المرفق لا يزيد على ${ATTACHMENT_TITLE_MAX} حرفًا.`;
+    if (t.length > ATTACHMENT_TITLE_MAX)
+      return `عنوان المرفق لا يزيد على ${ATTACHMENT_TITLE_MAX} حرفًا.`;
     return null;
   });
 
@@ -300,7 +353,8 @@ export class BeneficiaryAttachments {
       await new Promise<void>((resolve, reject) => {
         this.api.upload(this.beneficiaryId(), file, title).subscribe({
           next: (event) => {
-            if (event.type === HttpEventType.UploadProgress && event.total) this.progress.set(Math.round((100 * event.loaded) / event.total));
+            if (event.type === HttpEventType.UploadProgress && event.total)
+              this.progress.set(Math.round((100 * event.loaded) / event.total));
           },
           error: reject,
           complete: resolve,
@@ -347,4 +401,3 @@ export class BeneficiaryAttachments {
     }
   }
 }
-

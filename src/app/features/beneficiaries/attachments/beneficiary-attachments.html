@@ -6,7 +6,7 @@
   @if (canManage()) {
     <div class="att__upload" [class.att__upload--busy]="uploading()" data-testid="att-upload">
       @if (full()) {
-        <p class="att__note">بلغ المستفيد الحد الأقصى من المرفقات ({{ limit }}). احذف مرفقًا قبل رفع آخر.</p>
+        <p class="att__note">بلغت الأسرة الحد الأقصى من المرفقات ({{ limit }}). احذف مرفقًا قبل رفع آخر.</p>
       } @else {
         <ams-field
           label="عنوان المرفق"

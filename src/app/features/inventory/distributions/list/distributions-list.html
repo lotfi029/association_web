@@ -1,6 +1,6 @@
 <div class="pagehead">
   <div>
-    <h1>الصرف للمستفيدين</h1>
+    <h1>الصرف للأسر</h1>
     <p>اختر المخزن ثم المصدر (مورد / متبرع، أو مخزون الجمعية، أو أي مصدر) — البنود تُخصَّص بالأقدم انتهاءً أولًا من دفعات هذا المصدر فقط. كل بند يُربط اختياريًا باحتياج؛ التأكيد يتحقق من الاستحقاق ومن إثبات الاستلام.</p>
   </div>
   @if (permissions.has(InventoryPermissions.Distributions.Create)) {
@@ -16,7 +16,7 @@
   <ams-card heading="صرف جديد">
     <div class="formgrid">
       <ams-field
-        label="المستفيد"
+        label="الأسرة"
         kind="select"
         [options]="beneficiaryOptions()"
         [value]="createForm().beneficiaryId"

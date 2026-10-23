@@ -19,7 +19,7 @@ const has = (perms: PermissionService) => (p: string) => perms.has(p);
 /** The draft counts of «مسودات بانتظار التأكيد» — one row per document kind, linking to its tab. */
 const DRAFTS: readonly { key: string; tab: string; label: string }[] = [
   { key: 'dRcv', tab: 'receipts', label: 'أذون استلام' },
-  { key: 'dDst', tab: 'distributions', label: 'أذون صرف للمستفيدين' },
+  { key: 'dDst', tab: 'distributions', label: 'أذون صرف للأسر' },
   { key: 'dTrf', tab: 'transfers', label: 'تحويلات' },
   { key: 'dAdj', tab: 'adjustments', label: 'تسويات' },
 ];

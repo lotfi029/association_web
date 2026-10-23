@@ -103,6 +103,7 @@ export class FamilyMembersTab {
   protected readonly memberLookups = useMemberLookups();
 
   readonly family = input.required<BeneficiarySummary>();
+  private readonly familyId = computed(() => this.family().id);
   /** A member change moves the family's head / counts / badges — the host reloads it. */
   readonly changed = output<void>();
 
@@ -175,8 +176,9 @@ export class FamilyMembersTab {
     STATUS_VARIANT[m.status] ?? 'neutral';
 
   constructor() {
+    // E3: only a DIFFERENT family resets the dialogs — a reload of the same one keeps them and what was typed.
     effect(() => {
-      this.family();
+      this.familyId();
       this.closeEditor();
       this.closeStatus();
       this.headOpen.set(false);

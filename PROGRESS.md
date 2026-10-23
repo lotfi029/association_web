@@ -9219,3 +9219,132 @@ Merge and deploy together with API PR #34. Before deploying:
 3. deploy the API, then the web;
 4. run a smoke test per role (the walkthrough above).
 FAM-A6 can follow in a later pair of PRs.
+
+## FAM-W3a — code-review fixes E1–E7 (cloud, claude/relaxed-carson-6dc2pf)
+
+The review is `docs/FAM-W-CODE-REVIEW.md`. It was copied in this session from the text the owner pasted, because the
+file wasn't in `docs/`. The API is unchanged at `claude/relaxed-gates-rnwsiy` @ `48d1c31`, and no API file was
+touched.
+
+### Step 0 — the API lines that make E1 real
+`Beneficiaries.Application/Features/Restructure.cs`, `MoveFamilyMembersHandler`, a split's new family:
+- `:367` `Result check = await BeneficiaryClassification.CheckAsync(db, nf.CaseTypeIds, nf.PriorityId, null, null, ct);`
+- `:370` `check = await FamilyIncome.CheckAsync(db, nf.IncomeStatusId, null, ct);`
+
+There is no "held" set, so every value of a NEW family must be active. The social status is only checked for
+existence (`:362`), so an inactive social status isn't dropped. The refusals are `CaseType.Inactive`,
+`Priority.Inactive` and `IncomeStatus.Inactive`, all 409. None of this disagrees with the review.
+
+### Environment note
+The container restarted mid-session and its Postgres came back **empty** (0 families, 0 users). I ran the repo's own
+`scripts/cloud-seed-users.sh` and `scripts/cloud-kproof-data.sh` (API repo, unchanged). The API seeds no social
+statuses or case types, so a minimal KPROOF set was added through the API (two social statuses, three case types, one
+income status). All the counts below are from this reseeded database.
+
+### E1 + D4 — the split's «بيانات الأسرة الجديدة» step (High)
+- **`family/family-info-model.ts`** (pure, new spec `family-info-model.spec.ts`, 6 cases):
+  - `splitPrefill(source, newHeadName)`: the source's phone, address, social status, case types, priority, income status,
+    monthly income and income sources; the name is the new head's; declared size and notes are empty.
+  - `dropInactive(draft, rows)` → `{draft, dropped}`: it removes every inactive case type, an inactive priority and an
+    inactive income status, and returns their names. A value the rows don't know is kept (the server decides).
+  - `familyInfoDiff(draft, source)`: the labels of the fields that differ.
+- **`family/family-info-lookups.ts`**, new: `useFamilyInfoLookups()`, the four pickers `FamilyInfoForm` already read.
+  - The form now uses it, with no behaviour change.
+  - The wizard uses it too, to judge "active" from the same rows.
+  - Known cost: these four small lookups are requested twice when the expanded form is open.
+- **`restructure/move-wizard.ts` / `.html`:** once «أسرة جديدة» and its head are chosen, a «بيانات الأسرة الجديدة» step
+  appears, using the shared `FamilyInfoForm` / `FamilyInfoDraft`.
+  - **Prefill:** `dropInactive(splitPrefill(...))`, built once the pickers are in. If the head changes later, only the
+    name is refreshed, and only while it is still the automatic one.
+  - **Collapsed by default:** a summary («name · social status · أنواع الحالة: N · address · phone») plus «تعديل البيانات».
+  - **Expanded instead when:** something was dropped (with the note «تم استبعاد قيم غير مفعّلة: …»); no case type is
+    left; `familyInfoErrors` isn't empty; or the server refused a field. Once opened that way, it stays open while the
+    user fixes it.
+  - **`valid()`** also requires `familyInfoErrors(newInfo())` to be empty.
+  - **At confirm:** `newFamily: { ...toFamilyRequest(newInfo()), headMemberId }`. Nothing is copied from `family()` any
+    more.
+  - **Review summary:** «يختلف عن الأسرة الأصلية: …».
+  - **A refusal of the new family's own fields** (`CaseType.Inactive` / `Priority.Inactive` / `IncomeStatus.Inactive`, or
+    a `…NotFound`) opens the step and shows the server's sentence there, not in the general error box. Everything typed
+    stays.
+
+### E2 — explicit relations when joining another head (Medium)
+- **`restructure/relation-prefill.ts`:**
+  - `RelationDraft` (`relation: FamilyRelation | ''`).
+  - `prefillKeep()` returns `''` for every member.
+  - `sameRelation()`: the old relation; the old head → «أخرى» with its text still to type.
+  - `relationRowComplete()` refuses `''`.
+  - `toRelationInputs()` is the only mapping to the request, and it throws on `''`.
+  - `relationDraftText()` is the summary wording.
+  - `prefillRelations()` (head change, split) is unchanged.
+- **`restructure/relations-table.ts`:** rows are `RelationDraft`. With `[choose]`, each row shows «كان: {relationAr} لرب
+  الأسرة السابق» and a «نفس الصلة» button (`same-relation-{memberId}`).
+- **The merge and the move to an existing family:**
+  - `[choose]="true"`;
+  - «مراجعة» is disabled until every row is complete;
+  - «اختر صلة القرابة لكل فرد» shows as a hint, and as an error after `tried()`.
+- **The head dialog and the split** keep their prefill. Every wizard sends only `toRelationInputs(...)`.
+- **`relation-prefill.spec.ts`** is updated: `prefillKeep` → `''`, never complete, never sent; «نفس الصلة» (Son → Son,
+  Other keeps its text, Head → Other with an empty text); `toRelationInputs` trims the text.
+
+### E3 – E7
+- **E3** `members/members-tab.ts`: `private readonly familyId = computed(() => this.family().id)`; the reset effect
+  tracks `familyId()`.
+- **E4** new `restructure/blocker-routes.ts` (`BLOCKER_PAGE`, `blockerPage(code)`), imported by `blocker-list.ts`. Its
+  check is **`restructure/blocker-routes.spec.ts`, not `core/nav/ia.spec.ts`**, because the lint boundaries forbid
+  `core` from importing a feature, specs included. For each entry the spec checks that:
+  - `pageForPath(path)` isn't null;
+  - the page has the tab;
+  - `canOpen(path, () => true, tab)` is true.
+  All five entries pass, so no route needed fixing.
+- **E5** no whole-file formatting this session. Only the lines changed were written, by hand; the W1–W3 reformatting
+  is kept.
+- **E6** `data/beneficiaries/beneficiaries-api.service.ts`: `Inventory.Beneficiaries.Create` goes back above
+  `create()`, the FAM-W1 comment above `page()`, and View above `get()`. No code changes.
+- **E7** `e2e/cloud/famlib.mjs`: a module counter; the default seed is `Date.now() * 100 + (calls++ % 100)`. The ids
+  are still century 3, month 01–12, day 01–28 and 14 digits. An explicit seed behaves as before.
+
+### Proofs (real /login, API :5280)
+**famw2: 62 steps, 0 failures.** New and changed steps:
+- 2a1. E1: «بيانات الأسرة الجديدة» is collapsed when nothing was dropped (summary + «تعديل البيانات», no form).
+- 3a1. E2: moving to an existing family, the head's row starts unset and «مراجعة» is disabled.
+- 4b0. E2: every merge row starts unset, «مراجعة» is disabled, and «اختر صلة القرابة لكل فرد» is shown.
+- 4b1. E2: «نفس الصلة» sets «ابن»; with every row chosen, «مراجعة» opens.
+- 4b. POST /merge → 204. Sent `Brother, Son, Granddaughter`; the target stores `Brother, Son, Granddaughter`.
+- 5a. E2: a move to an existing family starts with both rows unset and «مراجعة» disabled.
+- 5b. POST /members/move → 200. The receiving family stores `Grandson`, and `Daughter` (via «نفس الصلة»).
+- 6a. E1: a KPROOF case type the source holds is deactivated. The step opens expanded with «تم استبعاد قيم غير مفعّلة:
+  KPROOF-FAMW3a نوع أ …».
+- 6b. The summary reads «يختلف عن الأسرة الأصلية: الاسم، الهاتف، العنوان، أنواع الحالة».
+- 6c. 200. The new family has only active case types («KPROOF أيتام»), «KPROOF عنوان جديد» and 0111222333. The source
+  keeps «KPROOF عنوان قديم», 0123456789 and its own case type.
+- 6d. E1 on the server path: the case type is deactivated between «مراجعة» and «تأكيد». The result is 409
+  `CaseType.Inactive`; the step is open with «نوع الحالة غير مفعّل.» (the server's sentence), the typed address is
+  kept, and there is no general error.
+- Both KPROOF case types are reactivated in a `finally`.
+
+**famw1: 67 steps, 0 failures.** New step E3: a reload of the same family (`GET /beneficiaries/{id}` → 200, through the
+profile page's own `detail.reload()`) keeps «إضافة فرد» open with the typed name. **Before the fix** (reset effect on
+`family()`), the same scratch check gave `reload 200 editor open false`; **after**, `reload 200 editor open true KPROOF
+E3`.
+
+**Specs:** `ng test` 72 files / 519 tests pass. New or changed: `family-info-model.spec.ts` (6),
+`blocker-routes.spec.ts` (6), `relation-prefill.spec.ts` (E2 cases).
+
+**Re-run:**
+| Suite | Result |
+|---|---|
+| famw3 | 30 / 0 |
+| bsw1 | 15 / 0 |
+| bsw2 | 22 / 0 |
+| w12 (every role: 403 / visible GUID / Latin sweep) | 698 / 0 |
+
+**Gates:** `ng lint` clean · production build clean (initial 530.89 kB, the pre-existing budget warning) · hex / date /
+nameen / secret gates pass.
+
+**CI on PR #21:** the `release` workflow runs on this push. Its result is reported with the session (this commit cannot contain its own CI result). The previous head `d39fb5d` was green (`release` success, `deploy` skipped).
+
+### Still open
+- **D1–D3 wait for API FAM-A6** (the Finance-gated members lookup): the sponsorship member picker for Finance roles,
+  «أسرة BEN_x — …» in sponsorship rows, and the API's own label for the family-members catalog entity.
+- **FAM-W4 is now D1–D3 only.** D4 (the split's new-family step) is done here as part of E1.

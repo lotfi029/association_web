@@ -51,21 +51,36 @@
             [value]="newHeadId()"
             (valueChange)="pickNewHead($any($event) ?? '')"
           />
-          <ams-field
-            label="اسم الأسرة الجديدة"
-            [value]="newName()"
-            (valueChange)="newName.set($any($event))"
-          />
         </div>
-        <p class="muted">
-          تُنسخ بقية بيانات الأسرة (الهاتف، العنوان، الحالة الاجتماعية، أنواع الحالة، الأولوية،
-          الدخل) من هذه الأسرة، ويمكن تعديلها بعد الفصل.
-        </p>
-        @if (tried() && (!newHeadId() || !newName().trim())) {
-          <p class="inline-error">اختر رب الأسرة الجديدة واكتب اسمها.</p>
+        @if (tried() && !newHeadId()) {
+          <p class="inline-error">اختر رب الأسرة الجديدة.</p>
         }
       }
     </section>
+
+    @if (targetKind() === 'new' && newHeadId()) {
+      <section data-testid="move-new-family">
+        <h3 class="step-title">بيانات الأسرة الجديدة</h3>
+        @if (!infoReady()) {
+          <p class="muted">جارٍ التحميل…</p>
+        } @else {
+          @if (dropped().length) {
+            <p class="field-warning" data-testid="move-dropped">تم استبعاد قيم غير مفعّلة: {{ dropped().join('، ') }}</p>
+          }
+          @if (stepError(); as e) {
+            <p class="inline-error" role="alert" data-testid="move-new-family-error">{{ e }}</p>
+          }
+          @if (infoExpanded()) {
+            <app-family-info-form testId="move-new-family-form" [(draft)]="newInfo" [showErrors]="tried() || dropped().length > 0" />
+          } @else {
+            <p data-testid="move-new-family-summary">
+              {{ infoSummary() }}
+              <ams-button variant="ghost" size="sm" (click)="infoOpen.set(true)" data-testid="move-new-family-edit">تعديل البيانات</ams-button>
+            </p>
+          }
+        }
+      </section>
+    }
 
     @if (moved().length) {
       <section>
@@ -76,7 +91,11 @@
           [(rows)]="relations"
           [labels]="labels()"
           [showErrors]="tried()"
+          [choose]="targetKind() === 'existing'"
         />
+        @if (targetKind() === 'existing' && !movedRelationsComplete()) {
+          <p [class]="tried() ? 'inline-error' : 'muted'" data-testid="move-relations-hint">اختر صلة القرابة لكل فرد</p>
+        }
       </section>
     }
 
@@ -127,9 +146,15 @@
               أسرة <span dir="ltr">{{ existingTarget()?.beneficiaryNumber }}</span> —
               {{ existingTarget()?.fullNameAr }}
             } @else {
-              أسرة جديدة «{{ newName() }}» — رب الأسرة {{ nameOf(newHeadId()) }}
+              أسرة جديدة «{{ newInfo().fullNameAr }}» — رب الأسرة {{ nameOf(newHeadId()) }}
             }
           </dd>
+          @if (targetKind() === 'new') {
+            <dt>بيانات الأسرة الجديدة</dt>
+            <dd data-testid="move-diff">
+              {{ infoDiff().length ? 'يختلف عن الأسرة الأصلية: ' + infoDiff().join('، ') : 'لا يختلف شيء عن الأسرة الأصلية' }}
+            </dd>
+          }
           @for (r of relations(); track r.memberId) {
             <dt>{{ labels()[r.memberId]?.name }}</dt>
             <dd>{{ relationText(r) }}</dd>
@@ -155,7 +180,7 @@
       @if (!reviewing()) {
         <ams-button
           variant="primary"
-          [disabled]="everyone()"
+          [disabled]="everyone() || (targetKind() === 'existing' && !movedRelationsComplete())"
           (click)="review()"
           data-testid="move-review"
           >مراجعة</ams-button

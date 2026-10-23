@@ -24,16 +24,16 @@ const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-s
 const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
 const statusId = statuses.find((s) => s.isActive).id;
 const caseTypeId = caseTypes.find((c) => c.isActive).id;
-const family = async (name, head, members = []) =>
+const family = async (name, head, members = [], { caseTypeIds = [caseTypeId], address = null, phone = null } = {}) =>
   (
     await must('Admin', 'POST', '/api/beneficiaries', {
       fullNameAr: name,
-      phone: null,
+      phone,
       socialStatusId: statusId,
       declaredHouseholdSize: null,
-      address: null,
+      address,
       notes: 'KPROOF FAM-W2',
-      caseTypeIds: [caseTypeId],
+      caseTypeIds,
       priorityId: null,
       incomeStatusId: null,
       monthlyIncome: null,
@@ -196,6 +196,12 @@ try {
     .first()
     .inputValue();
   proof.check('2a. split prefill: the daughter becomes «أخت» of the son', sis === 'Sister', sis);
+  await mw.getByTestId('move-new-family-summary').waitFor({ timeout: 10000 });
+  proof.check(
+    '2a1. E1: «بيانات الأسرة الجديدة» is collapsed (nothing dropped): a summary and «تعديل البيانات», no form',
+    (await mw.getByTestId('move-new-family-form').count()) === 0 && (await mw.getByTestId('move-new-family-edit').count()) === 1,
+    plainText(await mw.getByTestId('move-new-family-summary').innerText()).replace(/\s+/g, ' '),
+  );
   await mw.getByLabel('السبب', { exact: true }).fill('KPROOF استقلال الابن');
   await mw.getByTestId('move-review').click();
   await mw.getByTestId('move-summary').waitFor();
@@ -260,6 +266,14 @@ try {
   await im.page.waitForTimeout(500);
   await mw2.locator(`label[data-member-id="${headS.id}"] input`).check();
   await mw2.getByLabel('نوع النقل').selectOption('existing');
+  // E2: a move to an EXISTING family starts with the relation unset — chosen here so «مراجعة» can open.
+  proof.check(
+    '3a1. E2: moving to an existing family, the head\'s row starts unset and «مراجعة» is disabled',
+    (await mw2.getByTestId('move-relations').locator(`tr[data-member-id="${headS.id}"] select`).first().inputValue()) === '' &&
+      (await mw2.getByTestId('move-review').locator('button').isDisabled()),
+    '',
+  );
+  await mw2.getByTestId('move-relations').locator(`tr[data-member-id="${headS.id}"] select`).first().selectOption('Sister');
   await mw2.getByLabel('السبب', { exact: true }).fill('KPROOF نقل رب الأسرة');
   let sent = false;
   im.page.on('request', (r) => {
@@ -333,19 +347,27 @@ try {
     .getByRole('option', { name: new RegExp(`${TAG} أسرة الهدف`) })
     .first()
     .click();
-  // The moving head has no known relation to the target's head: «أخرى» is the starting guess, the user picks one.
-  const mHead = (await membersOf(ids.m)).find((m) => m.isHead);
-  const headRel = gw
-    .getByTestId('merge-relations')
-    .locator(`tr[data-member-id="${mHead.id}"] select`)
-    .first();
-  proof.check(
-    '4b0. merge prefill: the moving head starts as «أخرى» (to choose), the children keep their relation',
-    (await headRel.inputValue()) === 'Other',
-    await headRel.inputValue(),
-  );
-  await headRel.selectOption('Brother');
+  // E2: nothing is known about how they relate to the target's head — every row starts unset and is chosen.
+  const mMembers = (await membersOf(ids.m)).filter((m) => m.status === 'Active');
+  const mHead = mMembers.find((m) => m.isHead);
+  const mSon = mMembers.find((m) => m.relation === 'Son');
+  const mDau = mMembers.find((m) => m.relation === 'Daughter');
+  const relSel = (m) => gw.getByTestId('merge-relations').locator(`tr[data-member-id="${m.id}"] select`).first();
   await gw.getByLabel('السبب', { exact: true }).fill('KPROOF دمج أسرتين');
+  const unset = await Promise.all(mMembers.map((m) => relSel(m).inputValue()));
+  proof.check(
+    '4b0. E2: every merge row starts unset, «مراجعة» disabled, «اختر صلة القرابة لكل فرد» shown',
+    unset.every((v) => v === '') && (await gw.getByTestId('merge-review').locator('button').isDisabled()) && (await gw.getByTestId('merge-relations-hint').count()) === 1,
+    unset.join(','),
+  );
+  await gw.getByTestId(`same-relation-${mSon.id}`).click();
+  await relSel(mHead).selectOption('Brother');
+  await relSel(mDau).selectOption('Granddaughter');
+  proof.check(
+    '4b1. E2: «نفس الصلة» sets the old relation («ابن»); with every row chosen «مراجعة» opens',
+    (await relSel(mSon).inputValue()) === 'Son' && !(await gw.getByTestId('merge-review').locator('button').isDisabled()),
+    await relSel(mSon).inputValue(),
+  );
   await gw.getByTestId('merge-review').click();
   await gw.getByTestId('merge-summary').waitFor();
   await proof.step(im, 'merge summary');
@@ -357,10 +379,14 @@ try {
     gw.getByTestId('merge-confirm').click(),
   ]);
   await im.page.waitForURL((u) => u.pathname === `/beneficiaries/${ids.t}`, { timeout: 10000 });
+  const sentRel = Object.fromEntries((JSON.parse(gr.request().postData() ?? '{}').relations ?? []).map((x) => [x.memberId, x.relation]));
+  const tRel = Object.fromEntries((await membersOf(ids.t)).map((x) => [x.id, x.relation]));
   proof.check(
-    '4b. after the cancel: «لا شيء يمنع الدمج», POST /merge → 204, the target opens',
-    gr.status() === 204,
-    `${gr.status()}`,
+    '4b. after the cancel: «لا شيء يمنع الدمج», POST /merge → 204, the target opens; the target\'s members carry exactly the chosen relations',
+    gr.status() === 204 &&
+      sentRel[mHead.id] === 'Brother' && sentRel[mSon.id] === 'Son' && sentRel[mDau.id] === 'Granddaughter' &&
+      tRel[mHead.id] === 'Brother' && tRel[mSon.id] === 'Son' && tRel[mDau.id] === 'Granddaughter',
+    `${gr.status()} sent ${JSON.stringify(Object.values(sentRel))} stored ${[tRel[mHead.id], tRel[mSon.id], tRel[mDau.id]].join(',')}`,
   );
   await im.page.locator('[role="tab"]', { hasText: 'سجل الأسرة' }).click();
   await im.page.getByTestId('merged-families').waitFor({ timeout: 10000 });
@@ -392,6 +418,124 @@ try {
     infoBtns.join(','),
   );
   await proof.step(im, 'merged source read-only');
+
+  // ─── 5. E2b: a move to an EXISTING family — rows unset, chosen, stored as chosen ─────────────────────────────────
+  ids.x = await family(`${TAG} أسرة تنقل`, familyHead(`${TAG} رب س`), kids());
+  ids.y = await family(`${TAG} أسرة تستقبل`, familyHead(`${TAG} رب ص`));
+  const xm = (await membersOf(ids.x)).filter((m) => !m.isHead);
+  const xSon = xm.find((m) => m.relation === 'Son');
+  const xDau = xm.find((m) => m.relation === 'Daughter');
+  await openMembers(im, ids.x);
+  await im.page.getByTestId(`member-move-${xSon.memberNumber}`).click();
+  const mw3 = im.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
+  await im.page.waitForTimeout(500);
+  await mw3.locator(`label[data-member-id="${xDau.id}"] input`).check();
+  await mw3.getByLabel('نوع النقل').selectOption('existing');
+  await mw3.getByTestId('family-target-picker').getByRole('combobox').fill(`${TAG} أسرة تستقبل`);
+  await im.page.getByRole('option', { name: new RegExp(`${TAG} أسرة تستقبل`) }).first().click();
+  await mw3.getByLabel('السبب', { exact: true }).fill('KPROOF انتقال الأبناء');
+  const relSel3 = (m) => mw3.getByTestId('move-relations').locator(`tr[data-member-id="${m.id}"] select`).first();
+  proof.check(
+    '5a. E2: a move to an existing family — both rows unset, «مراجعة» disabled',
+    (await relSel3(xSon).inputValue()) === '' && (await relSel3(xDau).inputValue()) === '' && (await mw3.getByTestId('move-review').locator('button').isDisabled()),
+    '',
+  );
+  await mw3.getByTestId(`same-relation-${xDau.id}`).click();
+  await relSel3(xSon).selectOption('Grandson');
+  await mw3.getByTestId('move-review').click();
+  await mw3.getByTestId('move-summary').waitFor();
+  const [mr3] = await Promise.all([
+    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${ids.x}/members/move`)),
+    mw3.getByTestId('move-confirm').click(),
+  ]);
+  const yRel = Object.fromEntries((await membersOf(ids.y)).map((x) => [x.id, x.relation]));
+  proof.check(
+    '5b. E2: POST /members/move → 200; the receiving family stores exactly the chosen relations (حفيد، ابنة via «نفس الصلة»)',
+    mr3.status() === 200 && yRel[xSon.id] === 'Grandson' && yRel[xDau.id] === 'Daughter',
+    `${mr3.status()} ${yRel[xSon.id]},${yRel[xDau.id]}`,
+  );
+  await proof.step(im, 'move to existing with chosen relations');
+
+  // ─── 6. E1: a split whose source holds a case type deactivated since ────────────────────────────────────────────
+  const ad = await login(browser, 'Admin');
+  const ctA = (await must('Admin', 'POST', '/api/case-types', { nameAr: `KPROOF-FAMW3a نوع أ ${tag}` })).id;
+  const ctB = (await must('Admin', 'POST', '/api/case-types', { nameAr: `KPROOF-FAMW3a نوع ب ${tag}` })).id;
+  const setCt = (id, n, isActive) => must('Admin', 'PUT', `/api/case-types/${id}`, { nameAr: `KPROOF-FAMW3a نوع ${n} ${tag}`, isActive });
+  try {
+    ids.e1 = await family(`${TAG} أسرة غير مفعّل`, familyHead(`${TAG} رب ع`), kids(), { caseTypeIds: [ctA], address: 'KPROOF عنوان قديم', phone: '0123456789' });
+    await setCt(ctA, 'أ', false);
+    const e1Son = (await membersOf(ids.e1)).find((m) => m.relation === 'Son');
+    await openMembers(ad, ids.e1);
+    await ad.page.getByTestId(`member-move-${e1Son.memberNumber}`).click();
+    const w = ad.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
+    await w.getByLabel('رب الأسرة الجديدة', { exact: true }).selectOption(e1Son.id);
+    await w.getByTestId('move-dropped').waitFor({ timeout: 10000 });
+    const note = plainText(await w.getByTestId('move-dropped').innerText());
+    const form = w.getByTestId('move-new-family-form');
+    proof.check(
+      '6a. E1: the step opens expanded with «تم استبعاد قيم غير مفعّلة» naming the deactivated case type',
+      note.includes('تم استبعاد قيم غير مفعّلة') && note.includes(`نوع أ ${tag}`) && (await form.count()) === 1,
+      note,
+    );
+    await form.getByRole('group', { name: 'نوع الحالة (من 1 إلى 10)' }).locator('input[type="checkbox"]:not([disabled])').first().check();
+    await form.getByLabel('العنوان').fill('KPROOF عنوان جديد');
+    await form.getByLabel('الهاتف').fill('0111222333');
+    await w.getByLabel('السبب', { exact: true }).fill('KPROOF فصل بقيمة غير مفعّلة');
+    await w.getByTestId('move-review').click();
+    const diff = plainText(await w.getByTestId('move-diff').innerText());
+    proof.check('6b. E1: the summary lists what differs: العنوان، الهاتف، أنواع الحالة', ['العنوان', 'الهاتف', 'أنواع الحالة'].every((x) => diff.includes(x)), diff);
+    await proof.step(ad, 'split with a dropped case type');
+    const [r6] = await Promise.all([
+      ad.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${ids.e1}/members/move`)),
+      w.getByTestId('move-confirm').click(),
+    ]);
+    const body6 = JSON.parse(r6.request().postData() ?? '{}').target?.newFamily ?? {};
+    const res6 = await r6.json().catch(() => ({}));
+    const allCts = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types?includeInactive=true');
+    const nf = res6.targetFamilyId ? await must('Admin', 'GET', `/api/beneficiaries/${res6.targetFamilyId}`) : {};
+    const src = await must('Admin', 'GET', `/api/beneficiaries/${ids.e1}`);
+    const activeIds = new Set(allCts.filter((c) => c.isActive).map((c) => c.id));
+    proof.check(
+      '6c. E1: the split succeeds — the new family has only active case types and the new address and phone; the source is unchanged',
+      r6.status() === 200 && !body6.caseTypeIds.includes(ctA) && nf.caseTypes.length > 0 && nf.caseTypes.every((c) => activeIds.has(c.id)) &&
+        nf.address === 'KPROOF عنوان جديد' && nf.phone === '0111222333' &&
+        src.address === 'KPROOF عنوان قديم' && src.phone === '0123456789' && src.caseTypes.map((c) => c.id).join() === ctA,
+      `${r6.status()} new ${nf.caseTypes?.map((c) => c.nameAr).join('|')} «${nf.address}» ${nf.phone}; source «${src.address}» ${src.phone}`,
+    );
+
+    // E1, the server path: nothing dropped at open, the case type deactivated between «مراجعة» and «تأكيد».
+    ids.e2 = await family(`${TAG} أسرة سباق`, familyHead(`${TAG} رب ق`), kids(), { caseTypeIds: [ctB] });
+    const e2Son = (await membersOf(ids.e2)).find((m) => m.relation === 'Son');
+    await openMembers(ad, ids.e2);
+    await ad.page.getByTestId(`member-move-${e2Son.memberNumber}`).click();
+    const w2 = ad.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
+    await w2.getByLabel('رب الأسرة الجديدة', { exact: true }).selectOption(e2Son.id);
+    await w2.getByTestId('move-new-family-edit').click();
+    const form2 = w2.getByTestId('move-new-family-form');
+    await form2.getByLabel('العنوان').fill('KPROOF عنوان مكتوب');
+    await w2.getByLabel('السبب', { exact: true }).fill('KPROOF سباق إلغاء التفعيل');
+    await w2.getByTestId('move-review').click();
+    await w2.getByTestId('move-summary').waitFor();
+    await setCt(ctB, 'ب', false);
+    const [r7] = await Promise.all([
+      ad.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${ids.e2}/members/move`)),
+      w2.getByTestId('move-confirm').click(),
+    ]);
+    const b7 = await r7.json().catch(() => ({}));
+    const stepErr = w2.getByTestId('move-new-family-error');
+    await stepErr.waitFor({ timeout: 10000 });
+    const se = plainText(await stepErr.innerText());
+    proof.check(
+      '6d. E1: deactivated between «مراجعة» and «تأكيد» → 409 CaseType.Inactive; the step is open with the server\'s sentence, the typed address kept, no general error',
+      r7.status() === 409 && b7.title === 'CaseType.Inactive' && se === plainText(b7.detail ?? '') && (await form2.getByLabel('العنوان').inputValue()) === 'KPROOF عنوان مكتوب' && (await w2.getByTestId('move-error').count()) === 0,
+      `${r7.status()} ${b7.title} «${se}»`,
+    );
+    await proof.step(ad, 'split refused, step shows the sentence');
+    await ad.page.keyboard.press('Escape');
+  } finally {
+    await setCt(ctA, 'أ', true);
+    await setCt(ctB, 'ب', true);
+  }
 
   // ─── layout and accessibility (390/768/1100/1440, axe 0 serious) ─────────────────────────────────────────────────
   const lay = await login(browser, 'Admin');

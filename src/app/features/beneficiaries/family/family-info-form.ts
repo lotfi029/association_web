@@ -1,9 +1,7 @@
-import { Component, computed, inject, input, model } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
-import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
+import { Component, computed, input, model } from '@angular/core';
 import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { useFamilyInfoLookups } from './family-info-lookups';
 import { CASE_TYPES_MAX, CASE_TYPES_MIN, type FamilyInfoDraft, type FamilyInfoField, familyInfoErrors } from './family-info-model';
 
 /** What the family already holds — an inactive lookup it holds stays pickable (marked), a new pick must be active (BS-A2). */
@@ -75,8 +73,7 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
   styleUrl: '../family-shared.scss',
 })
 export class FamilyInfoForm {
-  private readonly lookupsApi = inject(BeneficiaryLookupsApiService);
-  private readonly familyLookups = inject(FamilyLookupsApiService);
+  private readonly lookups = useFamilyInfoLookups();
 
   readonly draft = model.required<FamilyInfoDraft>();
   readonly held = input<FamilyInfoHeld>(NOTHING_HELD);
@@ -86,10 +83,10 @@ export class FamilyInfoForm {
   protected readonly caseTypesMin = CASE_TYPES_MIN;
   protected readonly caseTypesMax = CASE_TYPES_MAX;
 
-  private readonly socialStatuses = rxResource({ stream: () => this.lookupsApi.socialStatusLookups(true) });
-  private readonly caseTypes = rxResource({ stream: () => this.lookupsApi.caseTypeLookups(true) });
-  private readonly priorities = rxResource({ stream: () => this.lookupsApi.priorityLookups(true) });
-  private readonly incomes = rxResource({ stream: () => this.familyLookups.picker('income', true) });
+  private readonly socialStatuses = this.lookups.socialStatuses;
+  private readonly caseTypes = this.lookups.caseTypes;
+  private readonly priorities = this.lookups.priorities;
+  private readonly incomes = this.lookups.incomes;
 
   protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() => {
     const held = this.held().socialStatusId;
@@ -118,9 +115,7 @@ export class FamilyInfoForm {
   });
 
   /** The form renders once its pickers are in, so a held value is never shown as «بدون» while they load. */
-  protected readonly ready = computed(
-    () => this.socialStatuses.hasValue() && this.caseTypes.hasValue() && this.priorities.hasValue() && this.incomes.hasValue(),
-  );
+  protected readonly ready = this.lookups.ready;
 
   private readonly errors = computed(() => (this.showErrors() ? familyInfoErrors(this.draft()) : {}));
 

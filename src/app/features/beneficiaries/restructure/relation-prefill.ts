@@ -1,4 +1,4 @@
-import type { FamilyRelation, MemberGender } from '@data/beneficiaries/models/family-member.model';
+import { RELATION_LABELS, type FamilyRelation, type MemberGender } from '@data/beneficiaries/models/family-member.model';
 import type { RelationInput } from '@data/beneficiaries/models/family-restructure.model';
 
 /** One active member as the prefill sees it: their relation to the CURRENT head (`Head` for the head). */
@@ -74,19 +74,41 @@ function keep(m: PrefillMember): RelationInput {
   };
 }
 
-/**
- * FAM-W2: members joining ANOTHER family's head (a move to an existing family, a merge): nothing is known about how they
- * relate to that head, so each keeps their old relation as the starting guess (the moving head → «أخرى»).
- */
-export function prefillKeep(members: readonly PrefillMember[]): readonly RelationInput[] {
-  return members.map((m) =>
-    m.relation === 'Head'
-      ? { memberId: m.id, relation: 'Other' as FamilyRelation, relationOther: null }
-      : keep(m),
-  );
+/** FAM-W3a (E2): a row as the user edits it — `''` = not chosen yet. Only `toRelationInputs` turns it into a request. */
+export interface RelationDraft {
+  readonly memberId: string;
+  readonly relation: FamilyRelation | '';
+  readonly relationOther: string | null;
 }
 
-/** A relation row is complete when it is not `Head` and «أخرى» has its text (the API's own shape rule). */
-export function relationRowComplete(r: RelationInput): boolean {
-  return r.relation !== 'Head' && (r.relation !== 'Other' || !!r.relationOther?.trim());
+/**
+ * FAM-W3a (E2): members joining ANOTHER family's head (a move to an existing family, a merge). Nothing is known about how
+ * they relate to that head, so every row starts unset and the user chooses each one (or presses «نفس الصلة»).
+ */
+export function prefillKeep(members: readonly PrefillMember[]): readonly RelationDraft[] {
+  return members.map((m) => ({ memberId: m.id, relation: '', relationOther: null }));
+}
+
+/** «نفس الصلة»: the member's old relation, kept as is (the old head → «أخرى», its text still to be typed). */
+export function sameRelation(m: Pick<PrefillMember, 'id' | 'relation' | 'relationOther'>): RelationDraft {
+  return m.relation === 'Head' ? { memberId: m.id, relation: 'Other', relationOther: null } : keep({ ...m, gender: null });
+}
+
+/** A relation row is complete when it is chosen, not `Head`, and «أخرى» has its text (the API's own shape rule). */
+export function relationRowComplete(r: RelationDraft): boolean {
+  return r.relation !== '' && r.relation !== 'Head' && (r.relation !== 'Other' || !!r.relationOther?.trim());
+}
+
+/** The request rows — called only once every row is complete; a `''` never reaches the API. */
+export function toRelationInputs(rows: readonly RelationDraft[]): readonly RelationInput[] {
+  return rows.map((r) => {
+    if (r.relation === '') throw new Error(`relation not chosen for ${r.memberId}`);
+    return { memberId: r.memberId, relation: r.relation, relationOther: r.relation === 'Other' ? (r.relationOther?.trim() ?? null) : null };
+  });
+}
+
+/** The summary's wording of a row: «أخرى» shows its own text. */
+export function relationDraftText(r: RelationDraft): string {
+  if (r.relation === '') return '—';
+  return r.relation === 'Other' ? (r.relationOther?.trim() || 'أخرى') : RELATION_LABELS[r.relation];
 }

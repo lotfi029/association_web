@@ -26,7 +26,10 @@ export function member(fullNameAr, relation, { gender = 'Male', nationalId = nul
 }
 
 /** A well-formed Egyptian national id (century 3, a real date, governorate 01) unique enough per call. */
-export function freshNationalId(seed = Date.now()) {
+let calls = 0;
+
+/** FAM-W3a (E7): the default seed carries a call counter, so two calls in the same millisecond never collide. */
+export function freshNationalId(seed = Date.now() * 100 + (calls++ % 100)) {
   const s = String(seed);
   const month = String(1 + (Number(s.slice(-4)) % 12)).padStart(2, '0');
   const day = String(1 + (Number(s.slice(-6, -4)) % 28)).padStart(2, '0');

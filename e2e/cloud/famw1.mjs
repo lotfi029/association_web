@@ -317,6 +317,28 @@ try {
   proof.check('9c. Accountant expense: «صرف لأسرة» finds the family', true);
   await proof.step(acc, 'payee picker');
 
+  // ─── E3 (FAM-W3a): a reload of the SAME family keeps an open dialog and what was typed ─────────────────────────────
+  {
+    const e3 = await login(browser, 'InventoryManager');
+    await visit(e3.page, `/beneficiaries/${familyA}`);
+    await e3.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
+    await e3.page.getByTestId('members-table').waitFor();
+    await e3.page.getByTestId('member-add').click();
+    const ed = e3.page.getByTestId('member-editor');
+    await ed.getByLabel('الاسم', { exact: true }).fill(`${TAG} اسم لم يُحفظ`);
+    // The host reloads the family (as after another tab's change): the dev build's `ng` global reaches the profile page's
+    // own `detail` resource — the same reload its `(saved)` handler runs.
+    const [reloaded] = await Promise.all([
+      e3.page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/api/beneficiaries/${familyA}`),
+      e3.page.evaluate(() => window.ng.getComponent(document.querySelector('app-beneficiary-profile-page')).detail.reload()),
+    ]);
+    await e3.page.waitForTimeout(500);
+    const still = (await ed.count()) === 1 && (await ed.getByLabel('الاسم', { exact: true }).inputValue()) === `${TAG} اسم لم يُحفظ`;
+    proof.check('E3. a reload of the same family (GET /beneficiaries/{id} → 200) keeps «إضافة فرد» open with the typed name', reloaded.status() === 200 && still, `${reloaded.status()} open ${still}`);
+    await proof.step(e3, 'editor survives a family reload');
+    await e3.page.keyboard.press('Escape');
+  }
+
   // ─── layout and accessibility on the touched pages (390/768/1100/1440, axe 0 serious) ─────────────────────────────
   const lay = await login(browser, 'Admin');
   await visit(lay.page, '/beneficiaries');

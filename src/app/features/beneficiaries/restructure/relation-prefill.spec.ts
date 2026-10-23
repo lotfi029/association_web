@@ -3,6 +3,8 @@ import {
   prefillKeep,
   prefillRelations,
   relationRowComplete,
+  sameRelation,
+  toRelationInputs,
   type PrefillMember,
 } from './relation-prefill';
 
@@ -74,10 +76,22 @@ describe('relation prefill (FAM-W2)', () => {
     expect(prefillRelations(family, 'nobody')).toEqual([]);
   });
 
-  it('members joining another head keep their relation; a moving head starts as «أخرى»', () => {
-    expect(prefillKeep([m('h', 'Head'), m('s', 'Son')])).toEqual([
-      { memberId: 'h', relation: 'Other', relationOther: null },
-      { memberId: 's', relation: 'Son', relationOther: null },
+  it('E2: members joining another head start unset — never complete, never sent', () => {
+    const rows = prefillKeep([m('h', 'Head'), m('s', 'Son')]);
+    expect(rows).toEqual([
+      { memberId: 'h', relation: '', relationOther: null },
+      { memberId: 's', relation: '', relationOther: null },
     ]);
+    expect(rows.some(relationRowComplete)).toBe(false);
+    expect(() => toRelationInputs(rows)).toThrow();
+  });
+
+  it('E2: «نفس الصلة» gives the old relation; the old head becomes «أخرى» with its text to type', () => {
+    expect(sameRelation(m('s', 'Son'))).toEqual({ memberId: 's', relation: 'Son', relationOther: null });
+    expect(sameRelation(m('o', 'Other', 'Male', 'ابن عم'))).toEqual({ memberId: 'o', relation: 'Other', relationOther: 'ابن عم' });
+    const head = sameRelation(m('h', 'Head'));
+    expect(head).toEqual({ memberId: 'h', relation: 'Other', relationOther: null });
+    expect(relationRowComplete(head)).toBe(false);
+    expect(toRelationInputs([{ ...head, relationOther: ' زوج الابنة ' }])).toEqual([{ memberId: 'h', relation: 'Other', relationOther: 'زوج الابنة' }]);
   });
 });

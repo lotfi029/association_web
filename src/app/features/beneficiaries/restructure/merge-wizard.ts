@@ -14,29 +14,22 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { FamilyRestructureApiService } from '@data/beneficiaries/family-restructure-api.service';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
-import {
-  RELATION_LABELS,
-  type FamilyMemberDto,
-} from '@data/beneficiaries/models/family-member.model';
-import type {
-  FamilyReasonKind,
-  RelationInput,
-  RestructureBlocker,
-} from '@data/beneficiaries/models/family-restructure.model';
+import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
+import type { FamilyReasonKind, RestructureBlocker } from '@data/beneficiaries/models/family-restructure.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { restructureBlockers } from '../family-errors';
 import { BlockerList } from './blocker-list';
 import { FamilyTargetPicker } from './family-target-picker';
 import { ReasonFields, reasonTextValid } from './reason-fields';
-import { prefillKeep, relationRowComplete } from './relation-prefill';
+import { prefillKeep, relationDraftText, relationRowComplete, toRelationInputs, type RelationDraft } from './relation-prefill';
 import { RelationsTable, type RelationRowLabel } from './relations-table';
 
 /**
  * FAM-W2 (plan §4.5) «دمج في أسرة أخرى»: the blockers first (`GET /restructure-blockers` — an open loan, a pending payee,
  * a draft distribution / return / meal line; «دمج» stays disabled while any exist, each linked where the caller may open
  * it, V3), then the target family (server search), every active member's relation to the target's head (each keeps their
- * own as the starting guess), the reason, a summary and the confirm. A 409 `blockers[]` (something appeared meanwhile)
+ * own as the starting guess — E2: every row starts unset and is chosen, or set by «نفس الصلة»), the reason, a summary and the confirm. A 409 `blockers[]` (something appeared meanwhile)
  * replaces the list. On success the host opens the target. This family then stays read-only, «مدمجة في …».
  */
 @Component({
@@ -60,7 +53,11 @@ export class MergeWizard {
   protected readonly blockersError = signal<string | null>(null);
   protected readonly blocked = computed(() => (this.blockers()?.length ?? 1) > 0);
   protected readonly target = signal<BeneficiarySummary | null>(null);
-  protected readonly relations = signal<readonly RelationInput[]>([]);
+  protected readonly relations = signal<readonly RelationDraft[]>([]);
+  /** E2: «مراجعة» stays disabled until every member's relation is chosen. */
+  protected readonly relationsComplete = computed(
+    () => this.relations().length === this.active().length && this.relations().every(relationRowComplete),
+  );
   protected readonly reasonKind = signal<FamilyReasonKind>('Other');
   protected readonly reasonText = signal('');
   protected readonly tried = signal(false);
@@ -72,7 +69,7 @@ export class MergeWizard {
     Object.fromEntries(
       this.active().map((m) => [
         m.id,
-        { name: m.fullNameAr, number: m.memberNumber, before: m.relationAr },
+        { name: m.fullNameAr, number: m.memberNumber, before: m.relationAr, relation: m.relation, relationOther: m.relationOther },
       ]),
     ),
   );
@@ -124,8 +121,7 @@ export class MergeWizard {
       !this.blocked() &&
       !!this.target() &&
       reasonTextValid(this.reasonText()) &&
-      this.relations().length === this.active().length &&
-      this.relations().every(relationRowComplete),
+      this.relationsComplete(),
   );
 
   protected review(): void {
@@ -142,10 +138,7 @@ export class MergeWizard {
       await firstValueFrom(
         this.api.merge(this.family().id, {
           intoFamilyId: target.id,
-          relations: this.relations().map((r) => ({
-            ...r,
-            relationOther: r.relation === 'Other' ? (r.relationOther?.trim() ?? null) : null,
-          })),
+          relations: toRelationInputs(this.relations()),
           reasonKind: this.reasonKind(),
           reasonText: this.reasonText().trim(),
         }),
@@ -164,7 +157,5 @@ export class MergeWizard {
     }
   }
 
-  protected relationText(r: RelationInput): string {
-    return r.relation === 'Other' ? (r.relationOther ?? 'أخرى') : RELATION_LABELS[r.relation];
-  }
+  protected readonly relationText = relationDraftText;
 }

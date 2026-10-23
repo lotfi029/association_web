@@ -14,31 +14,49 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { FamilyRestructureApiService } from '@data/beneficiaries/family-restructure-api.service';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
-import {
-  RELATION_LABELS,
-  type FamilyMemberDto,
-} from '@data/beneficiaries/models/family-member.model';
-import type {
-  FamilyReasonKind,
-  MoveResult,
-  RelationInput,
-} from '@data/beneficiaries/models/family-restructure.model';
+import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
+import type { FamilyReasonKind, MoveResult } from '@data/beneficiaries/models/family-restructure.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { liveUsages } from '../family-errors';
+import { familyErrorCode, liveUsages } from '../family-errors';
+import { FamilyInfoForm } from '../family/family-info-form';
+import { useFamilyInfoLookups } from '../family/family-info-lookups';
+import {
+  dropInactive,
+  emptyFamilyInfo,
+  familyInfoDiff,
+  familyInfoErrors,
+  splitPrefill,
+  toFamilyRequest,
+  type FamilyInfoDraft,
+} from '../family/family-info-model';
 import { LiveUsageList } from '../members/live-usage-list';
 import { FamilyTargetPicker } from './family-target-picker';
 import { ReasonFields, reasonTextValid } from './reason-fields';
 import {
   prefillKeep,
   prefillRelations,
+  relationDraftText,
   relationRowComplete,
+  toRelationInputs,
   type PrefillMember,
+  type RelationDraft,
 } from './relation-prefill';
 import { RelationsTable, type RelationRowLabel } from './relations-table';
 
 export type MoveTargetKind = 'new' | 'existing';
+
+/** E1: the refusals that concern the new family's own fields — shown in its step, which then opens. */
+const NEW_FAMILY_CODES: ReadonlySet<string> = new Set([
+  'CaseType.Inactive',
+  'Priority.Inactive',
+  'IncomeStatus.Inactive',
+  'Beneficiary.CaseTypeNotFound',
+  'Beneficiary.PriorityNotFound',
+  'Beneficiary.IncomeStatusNotFound',
+  'Beneficiary.SocialStatusNotFound',
+]);
 
 const asPrefill = (m: FamilyMemberDto): PrefillMember => ({
   id: m.id,
@@ -49,7 +67,7 @@ const asPrefill = (m: FamilyMemberDto): PrefillMember => ({
 
 /**
  * FAM-W2 (plan §4.4) «فصل / نقل أفراد»: choose the members, the target (a NEW family — a split, its head among the moved
- * members, its general fields copied from this family — or an EXISTING active family found by the server's search), each
+ * members, with its own «بيانات الأسرة الجديدة» step — FAM-W3a E1/D4 — or an EXISTING active family found by the server's search), each
  * moved member's relation to the target's head, and — when the current head moves — this family's new head and every
  * remaining member's relation to them. Then the reason, a summary and the confirm. Everything moving is the API's
  * 409 `Family.HeadMoveNeedsReplacement` / `MemberHasOpenLoan` etc.; the screen only says «استخدم الدمج» when nobody would
@@ -61,6 +79,7 @@ const asPrefill = (m: FamilyMemberDto): PrefillMember => ({
     AmsButton,
     AmsDrawer,
     AmsField,
+    FamilyInfoForm,
     FamilyTargetPicker,
     LiveUsageList,
     ReasonFields,
@@ -98,18 +117,44 @@ export class MoveWizard {
     { value: 'existing', label: 'أسرة قائمة' },
   ];
   protected readonly existingTarget = signal<BeneficiarySummary | null>(null);
-  protected readonly newName = signal('');
   protected readonly newHeadId = signal('');
+
+  // ─── E1 + D4: the new family's own fields ────────────────────────────────────────────────────────────
+  private readonly lookups = useFamilyInfoLookups();
+  protected readonly newInfo = signal<FamilyInfoDraft>(emptyFamilyInfo());
+  /** The new head the prefill was built for ('' = not built yet — the pickers may still be loading). */
+  private readonly prefilledFor = signal('');
+  /** The name the prefill wrote; a later head change renames only if the user kept it. */
+  private readonly autoName = signal('');
+  protected readonly dropped = signal<readonly string[]>([]);
+  protected readonly infoOpen = signal(false);
+  protected readonly stepError = signal<string | null>(null);
+  protected readonly infoErrors = computed(() => familyInfoErrors(this.newInfo()));
+  protected readonly infoReady = computed(() => this.targetKind() === 'new' && !!this.newHeadId() && !!this.prefilledFor());
+  /** Collapsed unless something was dropped, no case type is left, a field is invalid, or the server refused one. */
+  protected readonly infoExpanded = computed(
+    () => this.infoOpen() || this.dropped().length > 0 || Object.keys(this.infoErrors()).length > 0 || !!this.stepError(),
+  );
+  protected readonly infoSummary = computed(() => {
+    const d = this.newInfo();
+    const status = this.lookups.socialStatuses.value()?.find((x) => x.id === d.socialStatusId)?.nameAr ?? '—';
+    return [d.fullNameAr || '—', status, `أنواع الحالة: ${d.caseTypeIds.length}`, d.address || null, d.phone || null].filter(Boolean).join(' · ');
+  });
+  protected readonly infoDiff = computed(() => familyInfoDiff(this.newInfo(), this.family()));
   protected readonly newHeadOptions = computed<readonly FieldOption[]>(() =>
     this.moved().map((m) => ({ value: m.id, label: `${m.fullNameAr} (${m.relationAr})` })),
   );
 
-  protected readonly relations = signal<readonly RelationInput[]>([]);
+  protected readonly relations = signal<readonly RelationDraft[]>([]);
+  /** E2: a move to an EXISTING family — «مراجعة» stays disabled until every moved member's relation is chosen. */
+  protected readonly movedRelationsComplete = computed(
+    () => this.relations().length === this.moved().length && this.relations().every(relationRowComplete),
+  );
   protected readonly sourceNewHeadId = signal('');
   protected readonly sourceHeadOptions = computed<readonly FieldOption[]>(() =>
     this.staying().map((m) => ({ value: m.id, label: `${m.fullNameAr} (${m.relationAr})` })),
   );
-  protected readonly sourceRelations = signal<readonly RelationInput[]>([]);
+  protected readonly sourceRelations = signal<readonly RelationDraft[]>([]);
 
   protected readonly reasonKind = signal<FamilyReasonKind>('Marriage');
   protected readonly reasonText = signal('');
@@ -124,7 +169,7 @@ export class MoveWizard {
     Object.fromEntries(
       this.active().map((m) => [
         m.id,
-        { name: m.fullNameAr, number: m.memberNumber, before: m.relationAr },
+        { name: m.fullNameAr, number: m.memberNumber, before: m.relationAr, relation: m.relation, relationOther: m.relationOther },
       ]),
     ),
   );
@@ -141,8 +186,13 @@ export class MoveWizard {
         this.selected.set(new Set(pre && this.active().some((m) => m.id === pre) ? [pre] : []));
         this.targetKind.set('new');
         this.existingTarget.set(null);
-        this.newName.set('');
         this.newHeadId.set('');
+        this.newInfo.set(emptyFamilyInfo());
+        this.prefilledFor.set('');
+        this.autoName.set('');
+        this.dropped.set([]);
+        this.infoOpen.set(false);
+        this.stepError.set(null);
         this.reasonKind.set('Marriage');
         this.reasonText.set('');
         this.tried.set(false);
@@ -150,6 +200,30 @@ export class MoveWizard {
         this.error.set(null);
         this.lastError.set(null);
         this.refill();
+      });
+    });
+    // E1: once the step opens on its own (a dropped value, an invalid field, a refusal) it stays open while it is fixed.
+    effect(() => {
+      if (this.infoExpanded() && this.infoReady()) untracked(() => this.infoOpen.set(true));
+    });
+    // E1: the new family's fields are built once a head is chosen AND the pickers are in (to know what is active).
+    effect(() => {
+      const head = this.newHeadId();
+      const rows = this.lookups.rows();
+      if (!this.open() || this.targetKind() !== 'new' || !head || !rows) return;
+      untracked(() => {
+        const name = this.moved().find((m) => m.id === head)?.fullNameAr ?? '';
+        if (!this.prefilledFor()) {
+          const { draft, dropped } = dropInactive(splitPrefill(this.family(), name), rows);
+          this.newInfo.set(draft);
+          this.dropped.set(dropped);
+          this.autoName.set(name);
+          this.prefilledFor.set(head);
+        } else if (this.prefilledFor() !== head) {
+          if (this.newInfo().fullNameAr === this.autoName()) this.newInfo.set({ ...this.newInfo(), fullNameAr: name });
+          this.autoName.set(name);
+          this.prefilledFor.set(head);
+        }
       });
     });
   }
@@ -181,8 +255,6 @@ export class MoveWizard {
 
   protected pickNewHead(id: string): void {
     this.newHeadId.set(id);
-    const name = this.moved().find((m) => m.id === id)?.fullNameAr;
-    if (name && !this.newName().trim()) this.newName.set(name);
     this.refill();
   }
 
@@ -224,7 +296,7 @@ export class MoveWizard {
     if (this.moved().length === 0 || this.everyone()) return false;
     if (!reasonTextValid(this.reasonText())) return false;
     if (this.targetKind() === 'existing' && !this.existingTarget()) return false;
-    if (this.targetKind() === 'new' && (!this.newHeadId() || !this.newName().trim())) return false;
+    if (this.targetKind() === 'new' && (!this.infoReady() || Object.keys(this.infoErrors()).length > 0)) return false;
     const expected = this.targetKind() === 'new' ? this.moved().length - 1 : this.moved().length;
     if (this.relations().length !== expected || !this.relations().every(relationRowComplete))
       return false;
@@ -241,6 +313,7 @@ export class MoveWizard {
 
   protected review(): void {
     this.tried.set(true);
+    this.stepError.set(null);
     if (this.valid()) this.reviewing.set(true);
   }
 
@@ -250,11 +323,6 @@ export class MoveWizard {
     this.busy.set(true);
     this.error.set(null);
     this.lastError.set(null);
-    const clean = (rows: readonly RelationInput[]) =>
-      rows.map((r) => ({
-        ...r,
-        relationOther: r.relation === 'Other' ? (r.relationOther?.trim() ?? null) : null,
-      }));
     try {
       const result = await firstValueFrom(
         this.api.moveMembers(f.id, {
@@ -264,24 +332,11 @@ export class MoveWizard {
               ? { existingFamilyId: this.existingTarget()!.id, newFamily: null }
               : {
                   existingFamilyId: null,
-                  newFamily: {
-                    fullNameAr: this.newName().trim(),
-                    phone: f.phone,
-                    socialStatusId: f.socialStatusId,
-                    declaredHouseholdSize: null,
-                    address: f.address,
-                    notes: null,
-                    caseTypeIds: f.caseTypes.map((c) => c.id),
-                    priorityId: f.priority?.id ?? null,
-                    incomeStatusId: f.incomeStatus?.id ?? null,
-                    monthlyIncome: f.monthlyIncome,
-                    incomeSources: f.incomeSources,
-                    headMemberId: this.newHeadId(),
-                  },
+                  newFamily: { ...toFamilyRequest(this.newInfo()), headMemberId: this.newHeadId() },
                 },
-          relations: clean(this.relations()),
+          relations: toRelationInputs(this.relations()),
           sourceNewHeadId: this.headMoves() ? this.sourceNewHeadId() : null,
-          sourceRelations: this.headMoves() ? clean(this.sourceRelations()) : null,
+          sourceRelations: this.headMoves() ? toRelationInputs(this.sourceRelations()) : null,
           reasonKind: this.reasonKind(),
           reasonText: this.reasonText().trim(),
         }),
@@ -290,18 +345,20 @@ export class MoveWizard {
       this.done.emit(result);
     } catch (error: unknown) {
       this.reviewing.set(false);
+      const message = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
+      // E1: a refusal of the new family's own fields opens its step and is shown there.
+      if (this.targetKind() === 'new' && NEW_FAMILY_CODES.has(familyErrorCode(error) ?? '')) {
+        this.stepError.set(message);
+        return;
+      }
       this.lastError.set(error);
-      this.error.set(
-        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
-      );
+      this.error.set(message);
     } finally {
       this.busy.set(false);
     }
   }
 
-  protected relationText(r: RelationInput): string {
-    return r.relation === 'Other' ? (r.relationOther ?? 'أخرى') : RELATION_LABELS[r.relation];
-  }
+  protected readonly relationText = relationDraftText;
 
   protected nameOf(id: string): string {
     return this.active().find((m) => m.id === id)?.fullNameAr ?? '—';

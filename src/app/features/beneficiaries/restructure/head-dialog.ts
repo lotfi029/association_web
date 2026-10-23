@@ -22,7 +22,6 @@ import {
   OLD_HEAD_STATUS_LABELS,
   type FamilyReasonKind,
   type OldHeadStatus,
-  type RelationInput,
 } from '@data/beneficiaries/models/family-restructure.model';
 import { RELATION_LABELS } from '@data/beneficiaries/models/family-member.model';
 import { todayCairo } from '@util/date';
@@ -32,7 +31,7 @@ import { AmsField, type FieldOption } from '@ui/field/field';
 import { liveUsages } from '../family-errors';
 import { LiveUsageList } from '../members/live-usage-list';
 import { ReasonFields, reasonTextValid } from './reason-fields';
-import { prefillRelations, relationRowComplete } from './relation-prefill';
+import { prefillRelations, relationDraftText, relationRowComplete, toRelationInputs, type RelationDraft } from './relation-prefill';
 import { RelationsTable, type RelationRowLabel } from './relations-table';
 
 /** A new head under this age gets a confirmation (the API allows it; the screen only asks). */
@@ -84,7 +83,7 @@ export class HeadDialog {
   protected readonly statusDate = signal('');
   protected readonly reasonKind = signal<FamilyReasonKind>('Death');
   protected readonly reasonText = signal('');
-  protected readonly relations = signal<readonly RelationInput[]>([]);
+  protected readonly relations = signal<readonly RelationDraft[]>([]);
   protected readonly updateName = signal(true);
   protected readonly tried = signal(false);
   protected readonly reviewing = signal(false);
@@ -178,10 +177,7 @@ export class HeadDialog {
           oldHeadStatus: this.outcome(),
           reasonKind: this.reasonKind(),
           reasonText: this.reasonText().trim(),
-          relations: this.relations().map((r) => ({
-            ...r,
-            relationOther: r.relation === 'Other' ? (r.relationOther?.trim() ?? null) : null,
-          })),
+          relations: toRelationInputs(this.relations()),
           updateFamilyName: this.updateName(),
           statusDate: this.outcome() === 'StaysMember' ? null : this.statusDate() || null,
         }),
@@ -199,7 +195,5 @@ export class HeadDialog {
     }
   }
 
-  protected relationText(r: RelationInput): string {
-    return r.relation === 'Other' ? (r.relationOther ?? 'أخرى') : RELATION_LABELS[r.relation];
-  }
+  protected readonly relationText = relationDraftText;
 }

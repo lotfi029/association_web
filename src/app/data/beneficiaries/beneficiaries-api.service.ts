@@ -37,7 +37,6 @@ export class BeneficiariesApiService {
     return this.http.get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params });
   }
 
-  /** `Inventory.Beneficiaries.Create`. */
   /** FAM-W1: one page of the list (`page` 0-based) and the filtered total from `X-Total-Count`. */
   page(query: BeneficiaryListQuery): Observable<{ items: readonly BeneficiarySummary[]; totalCount: number }> {
     return this.http
@@ -50,6 +49,7 @@ export class BeneficiariesApiService {
     return this.http.get<BeneficiarySummary>(`/api/beneficiaries/${id}`);
   }
 
+  /** `Inventory.Beneficiaries.Create`. */
   create(command: CreateBeneficiaryCommand) {
     return this.http.post<{ id: string }>('/api/beneficiaries', command);
   }

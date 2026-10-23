@@ -3,15 +3,7 @@ import { RouterLink } from '@angular/router';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { RestructureBlocker } from '@data/beneficiaries/models/family-restructure.model';
-
-/** Where each blocker is resolved — the page and its tab (V3: a link only when the caller may open it). */
-const BLOCKER_PAGE: Readonly<Record<string, { readonly path: string; readonly tab: string }>> = {
-  openLoan: { path: '/finance/loans', tab: 'loans' },
-  pendingPayee: { path: '/finance/transactions', tab: 'register' },
-  draftDistribution: { path: '/inventory/documents', tab: 'distributions' },
-  draftReturn: { path: '/inventory/documents', tab: 'returns' },
-  draftMealLine: { path: '/kitchen/meals', tab: 'distributions' },
-};
+import { blockerPage } from './blocker-routes';
 
 /**
  * FAM-W2: what stops a merge (`GET /restructure-blockers`, or the 409's `blockers[]`) — each row the API's own module and
@@ -40,7 +32,7 @@ export class BlockerList {
 
   protected readonly rows = computed(() =>
     this.blockers().map((b) => {
-      const page = BLOCKER_PAGE[b.code];
+      const page = blockerPage(b.code);
       const link =
         page && canOpen(page.path, (p) => this.permissions.has(p), page.tab) ? page : null;
       return { ...b, link };

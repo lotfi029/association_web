@@ -37,7 +37,11 @@
           [(rows)]="relations"
           [labels]="labels()"
           [showErrors]="tried()"
+          [choose]="true"
         />
+        @if (!relationsComplete()) {
+          <p [class]="tried() ? 'inline-error' : 'muted'" data-testid="merge-relations-hint">اختر صلة القرابة لكل فرد</p>
+        }
       </section>
 
       <section>
@@ -76,7 +80,7 @@
       @if (!reviewing()) {
         <ams-button
           variant="primary"
-          [disabled]="blocked()"
+          [disabled]="blocked() || !relationsComplete()"
           (click)="review()"
           data-testid="merge-review"
           >مراجعة</ams-button

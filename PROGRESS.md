@@ -8586,3 +8586,137 @@ one table); ⑥ partly — the shared metrics slot exists and finance uses it; i
 (listed above), tiles for them need an API session; ⑦ fixed (descriptions and «يحتاج اختيار» / «يُفتح من سجله» on the
 cards; favourites and recents out of scope by decision); ⑧ already gone (pre-flight 4); ⑨ fixed («تطبيق» and the
 «اختر … لعرض التقرير.» state).
+
+## FAM-W0 — families pre-flight (cloud, claude/relaxed-carson-6dc2pf)
+
+No feature code; this section only. The contract is association_api `claude/relaxed-gates-rnwsiy` @ `48d1c31`
+(draft PR lotfi029/association_api#34), checked out read-only as a worktree at `../ams-fam`.
+
+### 1. Base
+- `git branch --show-current` → `claude/relaxed-carson-6dc2pf` (this session's designated branch; the prompt's
+  `claude/relaxed-gates-rnwsiy` is the API's branch). `git log -1` → `df3793e Merge pull request #20 …` = `origin/master`.
+- **UIA-W has landed** (UIA-P `38868c6`, UIA-S `48e16c4`, UIA-R `96c12b0`, merged by #20). FAM-W uses `ui/pager`,
+  `ams-paged-table`, `PagingQuery`/`clientPage`, the reports catalog and `ams-report-shell` — nothing re-implemented.
+
+### 2. Sources — where they are, and where the source differs from the prompt
+- `FAMILIES-PLAN.md`, `FAM-API-IMPLEMENTATION-REVIEW.md`, `BENEFICIARY-TO-FAMILY-OPTIONS.md`, `FAMILIES-PROMPT.md` live in
+  the **API repo's** `docs/` (on the families branch), not in this repo's `docs/`. `FAM-A5-REVIEW.md` **does not exist**;
+  the A5 round is the review's F1–F8, recorded in API PROGRESS `## FAM-A5`. The resx is
+  `src/BuildingBlocks.Web/Localization/ErrorMessages.resx`. The sibling path is `../association_api` (the prompt's
+  `../accosiation_api` is a typo).
+- Read from source and matching the prompt's §1: `BeneficiarySummary` (order: …, `caseTypes`, `priority`, `head`,
+  `membersCount`, `incomeStatus`, `monthlyIncome`, `incomeSources`, `mergedInto`, `hasOrphans`, `hasDisabledMember`,
+  `matchedMember`), `FamilyMemberInput`/`FamilyMemberDto`, `RelationInput`, `NewFamilyInput`, `MoveTargetInput`,
+  `MoveResult`, `FamilyEventDto`, `FamilyRestructureBlocker`, the 4 admin lookups + 4 pickers, the routes and gates
+  (members GET View / POST, PUT, status Update / DELETE **Delete**; head, move, merge, blockers **Restructure**; events
+  **View**), `SponsorshipMemberRef`, `SponsorshipHistoryItem`, `memberId` on create/update/list.
+- **Differences / precisions the source adds (source wins, none changes a decision):**
+  1. **The list is optionally paged, 0-based** (RV6 `OptionalPaging`): no `page` → the whole list; `page` (0-based) +
+     `pageSize` (default 50, max 500) → one page and `X-Total-Count`. The current list loads everything and pages on
+     the client (UIA-W rule for lists the API answers whole); W1 switches it to server paging (`PagingQuery`,
+     `firstPage: 0`, the 1→0 step in `params()`), since the filters, sort and member search are all server-side.
+  2. **Health fields are `JsonIgnore(WhenWritingNull)`**: observed live, the Admin's member came back with
+     `hasDisability:false` and **no** `healthStatus`/`healthNotes` keys (they were null). So key absence ≠ no
+     permission — the web gates every health field/column/filter on `Inventory.Beneficiaries.Members.Health`, never on
+     whether the key is present. Same for `hasDisabledMember` on the family.
+  3. `matchedMember` is also `WhenWritingNull` (absent, not null, when no member matched).
+  4. The head's relation is forced to «رب الأسرة» server-side whatever is sent (`Head` is fine to send).
+  5. `MemberStatusRequest` is `{status, date?, reason?, reasonKind?}`; reason 3..500 is validated server-side.
+  6. Reason kinds (FamilyEnums.cs): `Death, Divorce, Marriage, Travel, Disability, DataCorrection, Other`
+     (Arabic: وفاة · طلاق / انفصال · زواج · سفر · عجز · تصحيح بيانات · أخرى). Event kinds: `HeadChanged, MembersMovedOut,
+     MembersMovedIn, Split, MergedInto, MergedFrom, MemberStatusChanged` (`kindAr` comes from the API).
+  7. **Two `BeneficiarySummary` models exist in this repo** (`data/reference/models/master-data.model.ts:108` for the
+     reference store/pickers, `data/beneficiaries/models/beneficiary.model.ts` for the screens). W1 updates both to the
+     source shape (or makes one re-export the other).
+
+### 3. Live API (cloud, this container)
+`scripts/cloud-setup.sh` in the worktree. Docker Hub answered 429, so Postgres is the apt 16 cluster on :5544 (the
+script's fallback). The first run stopped at migrations («Run "dotnet tool restore"» — the repo's local `dotnet-ef`);
+after `dotnet tool restore` the re-run applied all seven contexts and reported «API healthy on http://localhost:5280».
+Then `cloud-seed-users.sh` + `cloud-kproof-data.sh` (exit 0). Observed:
+- `GET /api/permissions/catalog` → **203**, including `Inventory.Beneficiaries.Members.Health` and
+  `Inventory.Beneficiaries.Restructure`.
+- The fresh DB had 0 families, so one was created through the API (`KPROOF-FAMW0 أسرة تجربة`, head + an orphan
+  daughter, body built in node): `POST 201`. `GET /api/beneficiaries?includeInactive=true&page=0&pageSize=5` → 200,
+  `X-Total-Count 1`, keys `id,beneficiaryNumber,fullNameAr,phone,socialStatusId,declaredHouseholdSize,address,notes,
+  isActive,registeredOn,caseTypes,priority,head,membersCount,incomeStatus,monthlyIncome,incomeSources,mergedInto,
+  hasOrphans,hasDisabledMember`; `nationalId`/`dateOfBirth`/`householdSize` **absent**; `head`
+  `{"memberNumber":"BEN_FAM_000001","fullNameAr":"KPROOF-FAMW0 رب","nationalId":null,…}`, `membersCount 2`,
+  `hasOrphans true`.
+- `GET /members` keys: `id,familyId,memberNumber,fullNameAr,relation,relationAr,relationOther,isHead,gender,nationalId,
+  nationalIdValid,dateOfBirth,age,phone,isOrphan,educationStatus,educationDetail,workStatus,occupation,hasDisability,
+  status,statusAr,statusDate,statusReason,notes`.
+
+### 4a. `nationalId` / `dateOfBirth` / `householdSize` on a beneficiary (W1 removes or renames every one)
+| File | Lines |
+|---|---|
+| `data/reference/models/master-data.model.ts` | 111, 112, 115 |
+| `data/beneficiaries/models/beneficiary.model.ts` | 13, 14, 21 |
+| `features/beneficiaries/drawer/beneficiary-drawer.html` | 13, 15, 31, 68, 98–99, 106–107 |
+| `features/beneficiaries/drawer/beneficiary-drawer.ts` | 47, 52, 54, 143, 148, 150, 164, 169, 171, 198, 203, 205–207 |
+| `features/beneficiaries/list/beneficiaries-list.html` | 19, 49–50, 57–58 |
+| `features/beneficiaries/list/beneficiaries-list.ts` | 35, 42, 48, 50, 60, 65, 67, 184–185, 232, 237, 239 |
+| `features/beneficiaries/profile/beneficiary-profile-page.ts` | 54 |
+| `e2e/cloud/bsw2.mjs` | 183–185 (PUT body) |
+
+Not beneficiary (left): employees (`features/employees/**`, `e2e/cloud/d3.mjs:73-76`, `cr2.mjs:40`, `ld1.mjs:86`) and
+loan borrowers (`features/finance/loans/**`, `data/finance/models/loan*.ts`, `cr3`, `r2w*`, `r2wfu*`, `r2lib`, `ld1:191`)
+— a borrower is a person with its own national ID, not a family. `uia-seed.mjs:54` is a borrower body too.
+
+### 4b. «مستفيد / المستفيدون / مستفيدين» — 160 lines in 63 source files (specs excluded), classified
+**Rename (a family is meant):**
+| Area | File:line → proposed |
+|---|---|
+| Nav / IA | `core/nav/ia.ts:262` «المستفيدون والموردون» → «الأسر والموردون»; `:267`, `:272` «المستفيدون» → «الأسر»; `:547` «البيانات الأساسية للمستفيدين» → «… للأسر», group «المستفيدون» → «الأسر»; `:197` «صرف لمستفيد / أصناف تخرج لمستفيد» → «صرف لأسرة / … لأسرة»; `:200` «من مستفيد» → «من أسرة»; `:211` tab «الصرف للمستفيدين» → «الصرف للأسر» |
+| Quick actions / search / home | `core/nav/quick-actions.ts:21` «تسجيل مستفيد» → «تسجيل أسرة»; `layout/search/search-dialog.ts:26,28` «موظف أو مستفيد أو مستند» → «موظف أو أسرة أو مستند» (the API's group label is already «الأسر»); `features/home/home-page.ts:40` «أذون صرف للمستفيدين مسودة» → «… للأسر …» |
+| Permission catalog labels | `util/enum-labels.ts:34` `Inventory.Beneficiaries` «المستفيدون» → «الأسر»; `:36` «مرفقات المستفيدين» → «مرفقات الأسر»; `:39` «الصرف للمستفيدين» → «الصرف للأسر» |
+| Beneficiaries module | `list/beneficiaries-list.html:3,9,16`, `.ts:93,246`; `drawer/beneficiary-drawer.html:10,49,61,169–171`, `.ts:234,248,267`; `drawer/beneficiary-sponsorships.ts:57`; `profile/…page.html:2`, `.ts:16`; `lookups/…page.html:3,84,85`, `.ts:36`; `attachments/…html:9`; `beneficiary-errors.ts:16` («رقم المستفيد» → «رقم الأسرة», «تسجيل مستفيد» → «تسجيل أسرة», «حذف المستفيد» → «حذف الأسرة», «ملف المستفيد» → «ملف الأسرة», «أولويات المستفيدين» → «أولويات الأسر», …) |
+| Inventory | `distributions/list/distributions-list.html:3,19`, `.ts:36,195`; `distributions/drawer/distribution-drawer.html:9,45`; `returns/list/returns-list.html:4,27,61`, `.ts:39,91,201` («من مستفيد» → «من أسرة»); `reports/report-registry.ts:235,243,248,257,258,261`; `reports/reports-page.ts:129`; `dashboard/inventory-dashboard-page.ts:22`, `.html:32`; `documents/inventory-document-page.ts:34`; `settings/inventory-settings-page.ts:43`; `kitchen-store/kitchen-store-page.html:11` |
+| Kitchen meal lines | `kitchen/distributions/drawer/distribution-drawer.html:26,70,106`, `.ts:217`; `distributions/list/…html:4`, `.ts:35,93` (mode `Beneficiaries` «مستفيدون» → «أسر»); `reports/report-registry.ts:171,175,187`; `reports/reports-page.ts:26,86`; `reports-season/season-report-page.html:91,93,365` |
+| Finance — payee / sponsorships | `transactions/transaction-labels.ts:44` (`PayeeBeneficiaryId` only); `transactions/transaction-form.html:71,72`; `shared/finance-errors.ts:10,11`; `sponsorships/sponsorship-form.ts:62,243`; `finance-beneficiary-picker.ts:18,19,34`; `sponsorships-page.ts:37`, `.html:5,54`; `sponsorship-drawer.html:51,247`; `dashboard/sponsorship-dashboard.html:59,71,149,155`; `reports/finance-report-registry.ts:159,264,540,546,550,590,605,660,666,674,682,696,709,711,716,756`; `reports/finance-reports-page.ts:105,342`; `suppliers/drawer/supplier-sponsorships.ts:48` |
+
+**Leave (not a family):**
+- **Loan borrowers** (القرض الحسن: a `Borrower` is an individual with a national ID, the sheet's own «المستفيدين»
+  column): every hit in `features/finance/loans/**` (wizard, drawer, list, dashboard, setup, collections, collect-dialog,
+  pending, fund summary, `loan-errors.ts:16`), `data/finance/loan-readiness.store.ts:17`, `ia.ts:441,442,448`,
+  `home-page.ts:55`, `enum-labels.ts:319` (position place «قروض لدى المستفيدين»), and `finance-report-registry.ts:855,
+  864,923,933,961` (outstanding with borrowers).
+- **Generic payee** (accounting «المستفيد من الصرف»): `transaction-labels.ts:43,45`, `transaction-form.html:64`,
+  `transaction-drawer.ts:176`.
+- **Kitchen extra reason** `enum-labels.ts:334` `MoreBeneficiaries` «زيادة المستفيدين» (people served by a meal; twin of
+  the API's `KitchenCsvLabels` — the both-repos rule).
+
+**Specs and e2e that assert these words** (W1 updates them with the labels): specs
+`layout/hub/report-catalog.spec.ts`, `features/beneficiaries/beneficiary-errors.spec.ts`,
+`features/finance/shared/finance-errors.spec.ts`; e2e selectors `d4.mjs:125-126`, `w2.mjs:56,142`
+(`getByLabel('المستفيد')`), `bsw2.mjs:65,155`, `bsw3.mjs:300`, `bsw4.mjs:94-112`, `d5.mjs:68`, `d8.mjs:162-166`,
+`bsw5b.mjs:226`.
+
+### 4c. Beneficiary creators to send a real `head` in W1
+| Creator | Note |
+|---|---|
+| `e2e/cloud/bsw1.mjs:56` | API POST |
+| `e2e/cloud/bsw3.mjs:88` | API POST |
+| `e2e/cloud/bsw4.mjs:51` | API POST |
+| `e2e/cloud/uia-seed.mjs:21` | API POST (25 families) |
+| `e2e/cloud/cr1.mjs:151` | API POST, **already stale** (`caseTypeId`, no `caseTypeIds`) |
+| `e2e/cloud/bsw2.mjs:65-112` | the UI create form (asserts the POST body); `:183-185` the PUT body |
+
+No other web creator: the remaining fixtures (`w2`, `d4`, `d5`, …) read `f.ids.beneficiary` from the API's kproof data,
+whose creator (`scripts/kproof/lib.mjs:219`) FAM-A2 already moved to `head: familyHead(…)`.
+
+### 5. Placement (decided)
+- `data/beneficiaries/`: `beneficiaries-api.service.ts` (list params + paging), new `family-members-api.service.ts`,
+  `family-restructure-api.service.ts`, `family-lookups-api.service.ts` (4 admin lookups + 4 pickers);
+  models in `data/beneficiaries/models/` (`family-member.model.ts`, `family-restructure.model.ts`,
+  `family-lookups.model.ts`). `permissions.ts` gains `Members.Health` and `Restructure`. Sponsorship `member` /
+  `history` in `data/finance/models/` beside the sponsorship model.
+- `features/beneficiaries/members/` — the members tab, `member-form/` (the one shared member form), the member drawer,
+  the status dialog; `features/beneficiaries/create/` — the 3-step create stepper; `features/beneficiaries/restructure/`
+  — head dialog, move/split wizard, merge wizard, relation-prefill rules (pure, spec'd); `features/beneficiaries/history/`
+  — «سجل الأسرة» timeline and its pure event-summary builder (spec'd).
+- Settings: the 4 lookups in the existing `features/beneficiaries/lookups/` page (the `ben-lookups` tab), built like the
+  social-status / case-type cards.
+
+### Gate
+Docs only: `git diff --stat` = `PROGRESS.md`. No build needed for this commit. The API stays running on :5280 for W1.

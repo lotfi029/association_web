@@ -1,6 +1,6 @@
 <div class="pagehead">
   <div>
-    <h1>البيانات الأساسية للمستفيدين</h1>
+    <h1>البيانات الأساسية للأسر</h1>
     <p>قوائم مرجعية يديرها صاحب صلاحية الإعدادات.</p>
   </div>
 </div>
@@ -81,8 +81,8 @@
   </ams-card>
 </div>
 
-<ams-card heading="أولويات المستفيدين" [subheading]="priorityItems().length + ''" data-testid="priorities-card">
-  <p class="card-note">تظهر الأولوية لونًا بجانب اسم المستفيد، ويرتّب «ترتيب حسب الأولوية» القائمة من الترتيب 1 فما بعده. لا تُحذف الأولوية؛ يُلغى تفعيلها.</p>
+<ams-card heading="أولويات الأسر" [subheading]="priorityItems().length + ''" data-testid="priorities-card">
+  <p class="card-note">تظهر الأولوية لونًا بجانب اسم الأسرة، ويرتّب «ترتيب حسب الأولوية» القائمة من الترتيب 1 فما بعده. لا تُحذف الأولوية؛ يُلغى تفعيلها.</p>
   <div class="rows">
     @for (p of priorityItems(); track p.id) {
       <div class="row" data-testid="priority-row">
@@ -144,3 +144,12 @@
     }
   }
 </ams-card>
+
+<div class="half family-lookups">
+  <app-family-lookup-card kind="education" heading="الحالات التعليمية" />
+  <app-family-lookup-card kind="work" heading="حالات العمل" />
+</div>
+<div class="half family-lookups">
+  <app-family-lookup-card kind="health" heading="الحالات الصحية" />
+  <app-family-lookup-card kind="income" heading="حالات الدخل" />
+</div>

@@ -1,113 +1,88 @@
 <div class="pagehead">
   <div>
-    <h1>المستفيدون</h1>
-    <p>الرقم يُولَّد تلقائيًا. البحث بالاسم أو الرقم أو الرقم القومي.</p>
+    <h1>الأسر</h1>
+    <p>الأسرة هي وحدة المساعدة: رقمها يُولَّد تلقائيًا، ولها رب أسرة وأفراد.</p>
   </div>
-  @if (permissions.has(BeneficiariesPermissions.Beneficiaries.Create)) {
+  @if (canCreate()) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
-        {{ showCreateForm() ? 'إغلاق' : 'تسجيل مستفيد' }}
-      </ams-button>
+      <ams-button variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">تسجيل أسرة</ams-button>
     </div>
   }
 </div>
-
-@if (showCreateForm()) {
-  <ams-card heading="تسجيل مستفيد">
-    <div class="formgrid">
-      <ams-field label="الاسم بالعربية" [value]="createForm().fullNameAr" (valueChange)="updateCreateField('fullNameAr', $any($event))" />
-      <ams-field label="الرقم القومي (اختياري)" [value]="createForm().nationalId" (valueChange)="updateCreateField('nationalId', $any($event))" />
-      <ams-field label="الهاتف (اختياري)" [value]="createForm().phone" (valueChange)="updateCreateField('phone', $any($event))" />
-      <ams-field
-        label="الحالة الاجتماعية"
-        kind="select"
-        [options]="socialStatusOptions()"
-        [value]="createForm().socialStatusId"
-        (valueChange)="updateCreateField('socialStatusId', $any($event) ?? '')"
-      />
-      <ams-field
-        label="الأولوية (اختياري)"
-        kind="select"
-        [optional]="true"
-        [options]="priorityOptions()"
-        [value]="createForm().priorityId"
-        (valueChange)="updateCreateField('priorityId', $any($event) ?? '')"
-      />
-      <ams-check-list
-        class="span-all"
-        label="نوع الحالة (من 1 إلى 10)"
-        [options]="caseTypeOptions()"
-        [min]="caseTypesMin"
-        [max]="caseTypesMax"
-        [showErrors]="triedCreate()"
-        [value]="createForm().caseTypeIds"
-        (valueChange)="updateCreateField('caseTypeIds', $event)"
-      />
-      <ams-field
-        label="أفراد الأسرة (اختياري)"
-        kind="number"
-        [value]="createForm().householdSize"
-        (valueChange)="updateCreateField('householdSize', $any($event))"
-      />
-      <ams-field label="العنوان (اختياري)" [value]="createForm().address" (valueChange)="updateCreateField('address', $any($event))" />
-      <ams-field
-        label="تاريخ الميلاد (اختياري)"
-        kind="date"
-        startView="year"
-        [value]="createForm().dateOfBirth"
-        (valueChange)="updateCreateField('dateOfBirth', $any($event))"
-      />
-      <ams-field label="ملاحظات (اختياري)" kind="textarea" [value]="createForm().notes" (valueChange)="updateCreateField('notes', $any($event))" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
 
 <ams-card [flush]="true">
   <div class="toolbar">
     <input
       class="ams-field searchbox"
-      placeholder="بحث…"
+      aria-label="بحث"
+      placeholder="ابحث بالاسم أو رقم الأسرة أو اسم/رقم أي فرد أو رقمه القومي"
       [value]="searchText()"
       (input)="searchText.set($any($event.target).value)"
+      data-testid="family-search"
     />
-    <ams-field
-      class="filter"
-      aria-label="نوع الحالة"
-      kind="select"
-      [options]="caseTypeFilterOptions()"
-      [value]="caseTypeFilter()"
-      (valueChange)="caseTypeFilter.set($any($event) ?? '')"
-    />
-    <ams-field
-      class="filter"
-      aria-label="الأولوية"
-      kind="select"
-      [options]="priorityFilterOptions()"
-      [value]="priorityFilter()"
-      (valueChange)="priorityFilter.set($any($event) ?? '')"
-    />
+    <ams-field class="filter" aria-label="نوع الحالة" kind="select" [options]="caseTypeFilterOptions()" [value]="caseTypeFilter()" (valueChange)="caseTypeFilter.set($any($event) ?? '')" />
+    <ams-field class="filter" aria-label="الأولوية" kind="select" [options]="priorityFilterOptions()" [value]="priorityFilter()" (valueChange)="priorityFilter.set($any($event) ?? '')" />
+    <ams-field class="filter" aria-label="حالة الدخل" kind="select" [options]="incomeFilterOptions()" [value]="incomeFilter()" (valueChange)="incomeFilter.set($any($event) ?? '')" />
+    <ams-field class="filter" aria-label="الحالة التعليمية" kind="select" [options]="educationFilterOptions()" [value]="educationFilter()" (valueChange)="educationFilter.set($any($event) ?? '')" />
+    <ams-field class="filter" aria-label="الترتيب" kind="select" [options]="sortOptions" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" />
     <label class="checkbox-row">
-      <input type="checkbox" [checked]="sortByPriority()" (change)="sortByPriority.set($any($event.target).checked)" />
-      ترتيب حسب الأولوية
+      <input type="checkbox" [checked]="orphansOnly()" (change)="orphansOnly.set($any($event.target).checked)" data-testid="filter-orphans" />
+      فيها أيتام
     </label>
+    @if (canHealth()) {
+      <label class="checkbox-row">
+        <input type="checkbox" [checked]="disabledOnly()" (change)="disabledOnly.set($any($event.target).checked)" data-testid="filter-disabled" />
+        فيها فرد ذو إعاقة
+      </label>
+    }
     <label class="checkbox-row">
       <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
-      عرض غير النشطين
+      عرض غير النشطة
     </label>
   </div>
-  @if (beneficiaries.isLoading()) {
+  @if (families.isLoading() && !families.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (items().length === 0) {
     <ams-empty message="لا نتائج." />
   } @else {
-    <ams-paged-table [columns]="columns" [rows]="pageRows().rows" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="pageRows().totalCount" (pageChanged)="paging.changed($event)" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openProfile($event.id)">
+    <ams-paged-table
+      [columns]="columns"
+      [rows]="items()"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      (rowClicked)="openProfile($event.id)"
+    >
+      <ng-template amsCellTemplate="fullNameAr" let-row>
+        {{ row.fullNameAr }}
+        <span class="badges">
+          @if (row.hasOrphans) {
+            <ams-pill variant="info">أيتام</ams-pill>
+          }
+          @if (canHealth() && row.hasDisabledMember) {
+            <ams-pill variant="warning">إعاقة</ams-pill>
+          }
+          @if (row.mergedInto) {
+            <ams-pill variant="archived">مدمجة</ams-pill>
+          }
+        </span>
+        @if (row.matchedMember; as m) {
+          <div class="matched" data-testid="family-matched">تطابق: {{ m.fullNameAr }} (<span dir="ltr">{{ m.number }}</span>)</div>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="head" let-row>
+        @if (row.head; as h) {
+          {{ h.fullNameAr }}
+          @if (h.nationalId) {
+            <div class="sub" dir="ltr">{{ h.nationalId }}</div>
+          }
+        } @else {
+          —
+        }
+      </ng-template>
       <ng-template amsCellTemplate="priority" let-row>
         @if (row.priority; as p) {
           <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
@@ -116,10 +91,11 @@
         }
       </ng-template>
       <ng-template amsCellTemplate="isActive" let-row>
-        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
       </ng-template>
     </ams-paged-table>
   }
 </ams-card>
 
-<app-beneficiary-drawer [beneficiaryId]="drawer.id()" [beneficiary]="openBeneficiary()" (closed)="drawer.close()" (saved)="onBeneficiarySaved()" />
+<app-family-create [open]="createOpen()" (closed)="createOpen.set(false)" (created)="onCreated($event)" />
+<app-beneficiary-drawer [beneficiaryId]="drawer.id()" [beneficiary]="openFamily.value() ?? null" (closed)="drawer.close()" (saved)="onFamilySaved()" />

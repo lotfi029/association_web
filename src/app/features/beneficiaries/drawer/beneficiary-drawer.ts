@@ -2,21 +2,15 @@ import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { canOpen } from '@core/nav/ia';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
-import type {
-  BeneficiarySummary,
-  CaseTypeLookupItem,
-  PriorityLookupItem,
-  SocialStatusLookupItem,
-  BeneficiaryUsage,
-  UpdateBeneficiaryRequest,
-} from '@data/beneficiaries/models/beneficiary.model';
+import type { BeneficiarySummary, BeneficiaryUsage, SocialStatusLookupItem } from '@data/beneficiaries/models/beneficiary.model';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
 import type { DistributionSummary } from '@data/inventory/models/distribution.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -24,43 +18,33 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
-import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
-import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
-import { CASE_TYPES_MAX, CASE_TYPES_MIN, caseTypeNames } from '../list/beneficiaries-list';
+import { caseTypeNames } from '../family/case-type-names';
+import { FamilyInfoForm } from '../family/family-info-form';
+import { familyInfoErrors, familyInfoOf, toFamilyRequest, emptyFamilyInfo, type FamilyInfoDraft } from '../family/family-info-model';
+import { FamilyMembersTab } from '../members/members-tab';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
 import { beneficiaryUsages, usageText } from '../beneficiary-errors';
 import { BeneficiarySponsorships } from './beneficiary-sponsorships';
 
-const TABS: readonly DrawerTab[] = [
-  { id: 'info', label: 'البيانات' },
-  { id: 'dst', label: 'ما صُرف له' },
-];
+const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات العامة' };
+/** FAM-W1: «أفراد الأسرة» — `Inventory.Beneficiaries.View` (the drawer's own gate). */
+const MEMBERS_TAB: DrawerTab = { id: 'members', label: 'أفراد الأسرة' };
+/** FAM-W1: the existing reads — the family's distributions, and its meal lines through the kitchen report. */
+const DST_TAB: DrawerTab = { id: 'dst', label: 'التوزيعات والوجبات' };
 /** BS-W3: «المرفقات» — only with `Inventory.Beneficiaries.Attachments.View`. */
 const ATTACHMENTS_TAB: DrawerTab = { id: 'att', label: 'المرفقات' };
 /** W10: «الكفالات» — only with `Finance.Sponsorships.View` (prototype v3.5 `ben` drawer). */
 const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
 
-interface InfoFormModel {
-  fullNameAr: string;
-  nationalId: string;
-  phone: string;
-  socialStatusId: string;
-  caseTypeIds: readonly string[];
-  priorityId: string;
-  householdSize: number | null;
-  address: string;
-  dateOfBirth: string;
-  notes: string;
-}
 
-/** M2 — the beneficiary drawer (prototype `ben` kind): «البيانات», «ما صُرف له» and, with `Finance.Sponsorships.View`,
- * «الكفالات». BS-W1: the needs tab is gone with the API's Needs (BS-A1). BS-W3: «المرفقات» with
- * `Inventory.Beneficiaries.Attachments.View`. */
+/** M2 — the family drawer (prototype `ben` kind; rendered inline as the family profile, D5). FAM-W1 (plan §7):
+ * «البيانات العامة» (family fields and income), «أفراد الأسرة», «الكفالات» (`Finance.Sponsorships.View`), «التوزيعات
+ * والوجبات», «المرفقات» (`Inventory.Beneficiaries.Attachments.View`). A merged family offers no activation. */
 @Component({
   selector: 'app-beneficiary-drawer',
-  imports: [AmsDate, AmsButton, AmsConfirmDialog, BeneficiaryAttachments, AmsCheckList, AmsDrawer, AmsField, AmsPill, BeneficiarySponsorships],
+  imports: [AmsDate, AmsButton, AmsConfirmDialog, BeneficiaryAttachments, AmsDrawer, AmsPill, BeneficiarySponsorships, FamilyInfoForm, FamilyMembersTab, RouterLink],
   templateUrl: './beneficiary-drawer.html',
   styleUrl: './beneficiary-drawer.scss',
 })
@@ -84,46 +68,23 @@ export class BeneficiaryDrawer {
   protected readonly canSeeSponsorships = computed(() => this.permissions.has(FinancePermissions.Sponsorships.View));
   protected readonly canSeeAttachments = computed(() => this.permissions.has(BeneficiariesPermissions.Attachments.View));
   protected readonly tabs = computed<readonly DrawerTab[]>(() => [
-    TABS[0],
-    ...(this.canSeeAttachments() ? [ATTACHMENTS_TAB] : []),
-    ...TABS.slice(1),
+    INFO_TAB,
+    MEMBERS_TAB,
     ...(this.canSeeSponsorships() ? [SPONSORSHIPS_TAB] : []),
+    DST_TAB,
+    ...(this.canSeeAttachments() ? [ATTACHMENTS_TAB] : []),
   ]);
+  /** V3: the meal lines are a kitchen report — a link only when the caller may open it. */
+  protected readonly canOpenMealReport = computed(() => canOpen('/reports', (p) => this.permissions.has(p), 'kitchen'));
+  protected readonly merged = computed(() => this.beneficiary()?.mergedInto ?? null);
   protected readonly activeTabId = signal('info');
 
   /** M9 F5/R7 (B1.2-2): the role-safe lookups — see `BeneficiariesListPage`'s identical comment. */
   protected readonly socialStatuses = rxResource<readonly SocialStatusLookupItem[], void>({
     stream: () => this.lookupsApi.socialStatusLookups(true),
   });
-  protected readonly caseTypes = rxResource<readonly CaseTypeLookupItem[], void>({
-    stream: () => this.lookupsApi.caseTypeLookups(true),
-  });
-  protected readonly priorities = rxResource<readonly PriorityLookupItem[], void>({
-    stream: () => this.lookupsApi.priorityLookups(true),
-  });
   protected readonly priorityVariant = priorityVariant;
   protected readonly caseTypeNames = caseTypeNames;
-  protected readonly caseTypesMin = CASE_TYPES_MIN;
-  protected readonly caseTypesMax = CASE_TYPES_MAX;
-  protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() =>
-    (this.socialStatuses.value() ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
-  );
-  /** BS-A2 (A2.3): active case types, plus the ones this beneficiary already holds even if since deactivated (they may
-   * stay; a new pick must be active). A held inactive one is marked and can be unticked, never re-ticked once removed. */
-  protected readonly caseTypeOptions = computed<readonly CheckListOption[]>(() => {
-    const held = new Set((this.beneficiary()?.caseTypes ?? []).map((c) => c.id));
-    return (this.caseTypes.value() ?? [])
-      .filter((c) => c.isActive || held.has(c.id))
-      .map((c) => ({ value: c.id, label: c.isActive ? c.nameAr : `${c.nameAr} (غير مفعّل)`, disabled: !c.isActive }));
-  });
-  /** Same rule for the priority: active ones by rank, plus the held one when it was deactivated. */
-  protected readonly priorityOptions = computed<readonly FieldOption[]>(() => {
-    const heldId = this.beneficiary()?.priority?.id;
-    return [...(this.priorities.value() ?? [])]
-      .filter((p) => p.isActive || p.id === heldId)
-      .sort((a, b) => a.rank - b.rank)
-      .map((p) => ({ value: p.id, label: p.isActive ? p.nameAr : `${p.nameAr} (غير مفعّلة)` }));
-  });
   protected socialStatusName(id: string): string {
     return this.socialStatuses.value()?.find((s) => s.id === id)?.nameAr ?? '—';
   }
@@ -138,18 +99,7 @@ export class BeneficiaryDrawer {
 
   // ─── info tab ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({
-    fullNameAr: '',
-    nationalId: '',
-    phone: '',
-    socialStatusId: '',
-    caseTypeIds: [],
-    priorityId: '',
-    householdSize: null,
-    address: '',
-    dateOfBirth: '',
-    notes: '',
-  });
+  protected readonly infoForm = signal<FamilyInfoDraft>(emptyFamilyInfo());
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly triedSave = signal(false);
@@ -159,61 +109,34 @@ export class BeneficiaryDrawer {
   protected startEditInfo(): void {
     const d = this.beneficiary();
     if (!d) return;
-    this.infoForm.set({
-      fullNameAr: d.fullNameAr,
-      nationalId: d.nationalId ?? '',
-      phone: d.phone ?? '',
-      socialStatusId: d.socialStatusId,
-      caseTypeIds: d.caseTypes.map((c) => c.id),
-      priorityId: d.priority?.id ?? '',
-      householdSize: d.householdSize,
-      address: d.address ?? '',
-      dateOfBirth: d.dateOfBirth ?? '',
-      notes: d.notes ?? '',
-    });
+    this.infoForm.set(familyInfoOf(d));
     this.infoError.set(null);
     this.triedSave.set(false);
     this.editingInfo.set(true);
   }
 
-  protected updateInfoField<K extends keyof InfoFormModel>(key: K, value: InfoFormModel[K]): void {
-    this.infoForm.set({ ...this.infoForm(), [key]: value });
-  }
+  protected readonly held = computed(() => {
+    const d = this.beneficiary();
+    return {
+      caseTypeIds: d?.caseTypes.map((c) => c.id) ?? [],
+      priorityId: d?.priority?.id ?? null,
+      incomeStatusId: d?.incomeStatus?.id ?? null,
+      socialStatusId: d?.socialStatusId ?? null,
+    };
+  });
 
   protected async saveInfo(): Promise<void> {
     const id = this.beneficiaryId();
     if (!id) return;
-    const f = this.infoForm();
     this.triedSave.set(true);
-    if (!f.fullNameAr.trim() || !f.socialStatusId || f.caseTypeIds.length < CASE_TYPES_MIN) {
-      this.infoError.set('الاسم بالعربية والحالة الاجتماعية ونوع حالة واحد على الأقل حقول مطلوبة.');
-      return;
-    }
-    if (f.caseTypeIds.length > CASE_TYPES_MAX) {
-      this.infoError.set(`أنواع الحالة ${CASE_TYPES_MAX} على الأكثر.`);
-      return;
-    }
-    const request: UpdateBeneficiaryRequest = {
-      fullNameAr: f.fullNameAr.trim(),
-      nationalId: f.nationalId.trim() || null,
-      phone: f.phone.trim() || null,
-      socialStatusId: f.socialStatusId,
-      caseTypeIds: f.caseTypeIds,
-      priorityId: f.priorityId || null,
-      householdSize: f.householdSize,
-      address: f.address.trim() || null,
-      // M9 F4/R5: the server sets `DateOfBirth = dateOfBirth` unconditionally on every update
-      // (Beneficiary.cs), so omitting this field silently wiped it on every edit.
-      dateOfBirth: f.dateOfBirth || null,
-      notes: f.notes.trim() || null,
-    };
+    if (Object.keys(familyInfoErrors(this.infoForm())).length) return;
     this.savingInfo.set(true);
     this.infoError.set(null);
     try {
-      await firstValueFrom(this.api.update(id, request));
+      await firstValueFrom(this.api.update(id, toFamilyRequest(this.infoForm())));
       this.toast.show('تم الحفظ.', 'success');
       this.editingInfo.set(false);
-      // M9 F17/F22: invalidate `ReferenceStore`'s cache so the beneficiary's own name/status
+      // M9 F17/F22: invalidate `ReferenceStore`'s cache so the family's own name/status
       // changes are visible everywhere else that reads it this session.
       this.referenceStore.invalidateAll();
       this.saved.emit();
@@ -231,7 +154,7 @@ export class BeneficiaryDrawer {
     this.togglingActive.set(true);
     try {
       await firstValueFrom(this.api.setActive(id, !d.isActive));
-      this.toast.show(d.isActive ? 'تم إيقاف المستفيد.' : 'تم تفعيل المستفيد.', 'success');
+      this.toast.show(d.isActive ? 'تم إيقاف الأسرة.' : 'تم تفعيل الأسرة.', 'success');
       this.referenceStore.invalidateAll();
       this.saved.emit();
     } catch (error: unknown) {
@@ -245,7 +168,7 @@ export class BeneficiaryDrawer {
   private readonly router = inject(Router);
   private readonly deleteDialog = viewChild.required(AmsConfirmDialog);
   protected readonly usageText = usageText;
-  /** «حذف المستفيد» exists only for an INACTIVE beneficiary and a holder of `Inventory.Beneficiaries.Delete` (Admin). */
+  /** «حذف الأسرة» exists only for an INACTIVE beneficiary and a holder of `Inventory.Beneficiaries.Delete` (Admin). */
   protected readonly canDelete = computed(() => {
     const d = this.beneficiary();
     return !!d && !d.isActive && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Delete);
@@ -264,7 +187,7 @@ export class BeneficiaryDrawer {
     try {
       await firstValueFrom(this.api.delete(id));
       this.deleteDialog().close();
-      this.toast.show('تم حذف المستفيد.', 'success');
+      this.toast.show('تم حذف الأسرة.', 'success');
       this.referenceStore.invalidateAll();
       this.saved.emit();
       void this.router.navigate(['/beneficiaries']);

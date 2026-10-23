@@ -15,8 +15,8 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
   template: `
     <ams-entity-picker
       [label]="label()"
-      hint="ابحث بالاسم أو رقم المستفيد"
-      placeholder="ابحث عن مستفيد…"
+      hint="ابحث بالاسم أو رقم الأسرة"
+      placeholder="ابحث عن أسرة…"
       [options]="options()"
       [loading]="searching()"
       [value]="value()"
@@ -31,7 +31,7 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 export class FinanceBeneficiaryPicker {
   private readonly lookups = inject(FinanceLookupsApiService);
 
-  readonly label = input('المستفيد');
+  readonly label = input('الأسرة');
   readonly value = input<string | null>(null);
   readonly selectedLabel = input<string | null>(null);
   readonly disabled = input(false);

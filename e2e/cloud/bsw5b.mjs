@@ -223,7 +223,7 @@ try {
   await csvCheck(ad.page, 'R-S1');
   await visit(ad.page, `/reports?m=finance&r=rs3&${range}`);
   await ad.page.locator('[data-report-view="rs3"]').waitFor();
-  const rs3Total = await text(ad.page.locator('ams-metric', { hasText: 'إجمالي المصروف للمستفيدين' }));
+  const rs3Total = await text(ad.page.locator('ams-metric', { hasText: 'إجمالي المصروف للأسر' }));
   proof.check('R-S3: total = paidOutInRange = SQL', amount(rs3Total) === api.paidOutInRange && api.paidOutInRange === rp, `UI «${rs3Total}», API ${api.paidOutInRange}, SQL ${rp}`);
   await proof.step(ad, 'R-S3');
   await csvCheck(ad.page, 'R-S3');

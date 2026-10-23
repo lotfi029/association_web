@@ -1,6 +1,6 @@
 // D5 live proof (design v2: Beneficiaries + Suppliers — docs/DESIGN-V2-PLAN.md §2 D5), through the real /login; KPROOF data
 // through the UI (UTF-8) or the API (Node fetch, UTF-8).
-//   1. Beneficiaries — a row opens «ملف المستفيد» /beneficiaries/:id (header + every drawer tab inline); `?open=` keeps
+//   1. Beneficiaries — a row opens «ملف الأسرة» /beneficiaries/:id (header + every drawer tab inline); `?open=` keeps
 //      the drawer; an old `/beneficiaries/needs` URL lands on the list (BS-W1: Needs removed with the API's BS-A1).
 //   2. (BS-W1: the need lifecycle proof is gone with Needs.)
 //   3. The sponsorship card («الكفالات», Finance, gated): a role holding Finance.Sponsorships.View + the beneficiaries
@@ -65,7 +65,7 @@ try {
   const head = im.page.locator('[data-testid="beneficiary-profile"]');
   await head.waitFor({ timeout: 10000 });
   const headText = (await head.innerText()).replace(/\s+/g, ' ');
-  proof.check('InventoryManager: a row opens «ملف المستفيد» with name, status, number', headText.includes(benName) && headText.includes('نشط') && /BEN_/.test(headText), headText);
+  proof.check('InventoryManager: a row opens «ملف الأسرة» with name, status, number', headText.includes(benName) && headText.includes('نشط') && /BEN_/.test(headText), headText);
   const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
   proof.check('Profile: the drawer tabs inline', tabs.slice(0, 3).join('|') === 'البيانات|المرفقات|ما صُرف له', tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');

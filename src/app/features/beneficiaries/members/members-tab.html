@@ -1,0 +1,138 @@
+<div class="members-head">
+  <p class="muted">
+    المسجَّلون {{ family().membersCount }} من {{ family().declaredHouseholdSize ?? '—' }} معلن. الوفاة وترك الأسرة حالة بتاريخ وسبب؛ لا يُحذف الفرد إلا إذا أُدخل خطأً.
+  </p>
+  @if (canUpdate() && !merged()) {
+    <ams-button variant="primary" size="sm" (click)="openAdd()" data-testid="member-add">إضافة فرد</ams-button>
+  }
+</div>
+
+@if (members.isLoading() && !members.hasValue()) {
+  <div class="muted">جارٍ التحميل…</div>
+} @else if (rows().length === 0) {
+  <ams-empty message="لا أفراد مسجَّلون." />
+} @else {
+  <ams-table [columns]="columns()" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [interactiveRows]="false" [customizable]="false" label="أفراد الأسرة" data-testid="members-table">
+    <ng-template amsCellTemplate="name" let-row>
+      {{ row.fullNameAr }}
+      @if (row.isHead) {
+        <ams-pill variant="accent">رب الأسرة</ams-pill>
+      }
+      @if (row.nationalId) {
+        <div class="muted" dir="ltr">{{ row.nationalId }}</div>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="orphan" let-row>
+      @if (row.isOrphan) {
+        <ams-pill variant="info">يتيم</ams-pill>
+      } @else {
+        —
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="status" let-row>
+      <ams-pill [variant]="statusVariant(row)">{{ row.statusAr }}</ams-pill>
+    </ng-template>
+    <ng-template amsCellTemplate="actions" let-row>
+      <div class="cell-actions">
+        @if (canUpdate()) {
+          <ams-button variant="ghost" size="sm" (click)="openEdit(row)" [attr.data-testid]="'member-edit-' + row.memberNumber">تعديل</ams-button>
+          @if (!row.isHead && row.status === 'Active') {
+            <ams-button variant="ghost" size="sm" (click)="openStatus(row)" [attr.data-testid]="'member-status-' + row.memberNumber">تسجيل وفاة / ترك الأسرة</ams-button>
+          }
+          @if (!row.isHead && row.status !== 'Active' && !merged()) {
+            <ams-button variant="ghost" size="sm" (click)="openStatus(row)" [attr.data-testid]="'member-reactivate-' + row.memberNumber">إعادة لنشط</ams-button>
+          }
+        }
+        @if (canDelete() && !row.isHead) {
+          <ams-button variant="danger" size="sm" [disabled]="deleting()" (click)="deleteMember(row)" [attr.data-testid]="'member-delete-' + row.memberNumber">حذف</ams-button>
+        }
+      </div>
+    </ng-template>
+  </ams-table>
+}
+
+@if (deleteError(); as msg) {
+  <div class="note" role="alert" data-testid="member-delete-error">
+    <p class="inline-error">{{ msg }}</p>
+    @if (deleteUsages().length) {
+      <ul>
+        @for (u of deleteUsages(); track u.moduleAr + u.kindAr) {
+          <li><b>{{ u.moduleAr }}</b> — {{ usageText(u) }}</li>
+        }
+      </ul>
+    }
+  </div>
+}
+
+<ams-drawer [open]="editorOpen()" [title]="editing() ? 'تعديل بيانات فرد' : 'إضافة فرد'" (closed)="closeEditor()">
+  @if (editorOpen()) {
+    <app-member-form
+      testId="member-editor"
+      [(draft)]="draft"
+      [rules]="editorRules()"
+      [canHealth]="canHealth()"
+      [lookups]="memberLookups.lookups()"
+      [showErrors]="editorTried()"
+      [serverErrors]="editorNidError() ? { nationalId: editorNidError()! } : {}"
+      [conflict]="editorConflict()"
+    />
+    @if (editorError(); as e) {
+      <p class="inline-error" role="alert" data-testid="member-editor-error">{{ e }}</p>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" [disabled]="editorBusy()" (click)="saveMember()" data-testid="member-save">حفظ</ams-button>
+      <ams-button variant="ghost" (click)="closeEditor()">إلغاء</ams-button>
+    </div>
+  }
+</ams-drawer>
+
+<ams-drawer [open]="statusOpen()" title="حالة الفرد" (closed)="closeStatus()">
+  @if (statusMember(); as m) {
+    <p>
+      <b>{{ m.fullNameAr }}</b> (<span dir="ltr">{{ m.memberNumber }}</span>) — {{ m.relationAr }} — الحالة الآن: {{ m.statusAr }}
+    </p>
+    <div class="formgrid" data-testid="member-status-form">
+      <ams-field label="الحالة الجديدة" kind="select" [options]="statusOptions()" [value]="statusTarget()" (valueChange)="setStatusTarget($any($event))" />
+      <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="statusDate()" (valueChange)="statusDate.set($any($event) ?? '')" />
+      <ams-field label="نوع السبب" kind="select" [options]="reasonOptions" [value]="statusReasonKind()" (valueChange)="statusReasonKind.set($any($event))" />
+      <div>
+        <ams-field label="السبب" kind="textarea" [hint]="'من ' + reasonMin + ' إلى ' + reasonMax + ' حرف'" [value]="statusReason()" (valueChange)="statusReason.set($any($event))" />
+        @if (reasonError(); as e) {
+          <p class="inline-error">{{ e }}</p>
+        }
+      </div>
+    </div>
+    <dl class="summary">
+      <dt>سيُسجَّل</dt>
+      <dd>{{ m.fullNameAr }}: {{ statusTarget() === 'Deceased' ? 'متوفى' : statusTarget() === 'Left' ? 'ترك الأسرة' : 'نشط' }}</dd>
+    </dl>
+    @if (statusError(); as e) {
+      <div class="note" role="alert" data-testid="member-status-error">
+        <p class="inline-error">{{ e }}</p>
+        @for (u of statusLive(); track u.kindAr) {
+          <p>
+            {{ u.moduleAr }} — {{ u.kindAr }}:
+            @for (n of liveNumbers(u); track n.number) {
+              @if (n.id) {
+                <a class="chip-link" [routerLink]="['/finance/sponsorships']" [queryParams]="{ tab: 'sponsorships', open: n.id }" dir="ltr">{{ n.number }}</a>
+              } @else {
+                <span class="chip-text" dir="ltr">{{ n.number }}</span>
+              }
+            }
+          </p>
+        }
+      </div>
+    }
+    <div class="form-actions">
+      <ams-button variant="primary" [disabled]="statusBusy()" (click)="saveStatus()" data-testid="member-status-save">تأكيد</ams-button>
+      <ams-button variant="ghost" (click)="closeStatus()">إلغاء</ams-button>
+    </div>
+  }
+</ams-drawer>
+
+<ams-confirm-dialog
+  title="حذف فرد"
+  [description]="'سيُحذف «' + (deleteTarget()?.fullNameAr ?? '') + '» نهائيًا — للفرد المُدخل خطأً فقط. الوفاة أو ترك الأسرة تُسجَّل حالة بدلًا من الحذف.'"
+  confirmLabel="حذف الفرد"
+  [busy]="deleting()"
+/>

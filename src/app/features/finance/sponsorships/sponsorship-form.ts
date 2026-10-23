@@ -59,7 +59,7 @@ const MAX_AMOUNT = 100_000_000;
         (valueChange)="pickSponsor($event)"
       />
       <app-finance-beneficiary-picker
-        label="المستفيد"
+        label="الأسرة"
         [value]="form().beneficiaryId"
         [selectedLabel]="form().beneficiaryLabel"
         (picked)="pickBeneficiary($event)"
@@ -240,7 +240,7 @@ export class SponsorshipForm {
 }
 
 function validate(f: SponsorshipFormValue): string | null {
-  if (!f.sponsorId || !f.beneficiaryId) return 'اختر الكافل والمستفيد.';
+  if (!f.sponsorId || !f.beneficiaryId) return 'اختر الكافل والأسرة.';
   if (!isMoney(f.amount, false)) return 'المبلغ لكل فترة أكبر من صفر، بمنزلتين عشريتين على الأكثر.';
   if (f.amount > MAX_AMOUNT) return 'المبلغ لكل فترة لا يتجاوز 100,000,000.';
   if (f.preset === 'Custom') {

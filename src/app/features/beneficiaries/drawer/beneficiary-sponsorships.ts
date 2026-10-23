@@ -54,7 +54,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="bs-empty">لا كفالات لهذا المستفيد.</td>
+                <td colspan="6" class="bs-empty">لا كفالات لهذه الأسرة.</td>
               </tr>
             }
           </tbody>

@@ -4,16 +4,20 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
+import { canOpen } from '@core/nav/ia';
+import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import { AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
-import { caseTypeNames } from '../list/beneficiaries-list';
+import { caseTypeNames } from '../family/case-type-names';
 
 /**
- * D5 (design v2, artboard Beneficiary; plan §1.2 `/beneficiaries/:id`): «ملف المستفيد» — the breadcrumb, initials, name,
+ * FAM-W1 (plan §7): «ملف الأسرة» — «أسرة BEN_x», the family name, the head, the active pill and, for a merged family, the
+ * banner «مدمجة في BEN_x» (a link when the caller may open it — V3). Below, every tab of the family drawer inline.
+ * D5 (design v2, artboard Beneficiary; plan §1.2 `/beneficiaries/:id`): the breadcrumb, initials, name,
  * status and household · case types (BS-A2: the row's own names) · social status · number · registration date, then every tab of today's
  * beneficiary drawer inline (`amsDrawerPage`): البيانات (edit, activate), ما صُرف له, and الكفالات (Finance's sponsorship card, only with `Finance.Sponsorships.View`, fund-scoped).
  * A beneficiary the API refuses reads «غير موجود أو خارج نطاقك».
@@ -22,7 +26,7 @@ import { caseTypeNames } from '../list/beneficiaries-list';
   selector: 'app-beneficiary-profile-page',
   imports: [RouterLink, AmsDrawerPage, AmsIcon, AmsPill, BeneficiaryDrawer],
   templateUrl: './beneficiary-profile-page.html',
-  styleUrl: '../../employees/profile/employee-profile-page.scss',
+  styleUrls: ['../../employees/profile/employee-profile-page.scss', '../family-shared.scss'],
 })
 export class BeneficiaryProfilePage {
   private readonly route = inject(ActivatedRoute);
@@ -51,10 +55,10 @@ export class BeneficiaryProfilePage {
     const b = this.beneficiary();
     if (!b) return '';
     return [
-      b.householdSize ? `أسرة من ${b.householdSize} أفراد` : '',
+      `الأفراد ${b.membersCount} من ${b.declaredHouseholdSize ?? '—'} معلن`,
       caseTypeNames(b),
       this.socialStatuses.value()?.find((s) => s.id === b.socialStatusId)?.nameAr ?? '',
-      `مسجّل منذ ${formatDateOnly(b.registeredOn)}`,
+      `مسجّلة منذ ${formatDateOnly(b.registeredOn)}`,
     ]
       .filter(Boolean)
       .join(' · ');
@@ -63,6 +67,10 @@ export class BeneficiaryProfilePage {
     const e = this.detail.error() as { status?: number } | undefined;
     return !!e && (e.status === 404 || e.status === 403);
   });
+
+  private readonly permissions = inject(PermissionService);
+  /** V3: the «مدمجة في» link only when the caller may open a family. */
+  protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.permissions.has(p)));
 
   protected back(): void {
     void this.router.navigateByUrl('/beneficiaries');

@@ -32,7 +32,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة' },
 ];
 
-const MODE_LABELS: Record<MealDistributionMode, string> = { Bulk: 'جماعي', Beneficiaries: 'مستفيدون' };
+const MODE_LABELS: Record<MealDistributionMode, string> = { Bulk: 'جماعي', Beneficiaries: 'أسر' };
 export function distributionModeLabel(mode: string): string {
   return MODE_LABELS[mode as MealDistributionMode] ?? mode;
 }
@@ -90,7 +90,7 @@ export class DistributionsListPage {
       .map((k) => ({ value: k.id, label: k.nameAr })),
   );
   protected readonly modeOptions: readonly FieldOption[] = [
-    { value: 'Beneficiaries', label: 'مستفيدون' },
+    { value: 'Beneficiaries', label: 'أسر' },
     { value: 'Bulk', label: 'جماعي' },
   ];
 

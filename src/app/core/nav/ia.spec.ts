@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as catalogModule from '@core/permissions/permissions';
-import { IA_GROUPS, IA_PAGES, REPORT_CATEGORY_ICON, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
+import { IA_GROUPS, IA_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
 import { QUICK_ACTIONS } from './quick-actions';
 
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
@@ -46,6 +46,14 @@ describe('IA (D1)', () => {
     expect(page('kprod').tabs.filter((t) => tabAllowed(t, fm)).map((t) => t.id)).toEqual(['extras']);
     expect(resolveTab(page('kprod'), null, fm)?.id).toBe('extras');
     expect(pageForPath('/kitchen/extras/abc')?.id).toBe('kprod');
+  });
+
+  it('FAM-W1 (V3): canOpen decides a cross-module link by the target page / tab', () => {
+    const storekeeper = holder('Inventory.Beneficiaries.View');
+    expect(canOpen('/beneficiaries/abc', storekeeper)).toBe(true);
+    expect(canOpen('/finance/sponsorships', storekeeper)).toBe(false);
+    expect(canOpen('/finance/sponsorships?tab=sponsorships&open=x', holder('Finance.Sponsorships.View'), 'sponsorships')).toBe(true);
+    expect(canOpen('/no-such-page', storekeeper)).toBe(false);
   });
 
   it('shows a page when any of its tabs is allowed, and only those tabs', () => {
@@ -111,7 +119,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(201); // BS-W1: the API catalog at ben-sponsor-changes 7f2cadd
+    expect(catalog.size).toBe(203); // FAM-W1: the API catalog at families 48d1c31
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });

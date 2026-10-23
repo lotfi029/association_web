@@ -34,7 +34,7 @@ import { periodText, periodicityLabel, round2, sponsorshipStatusPill } from './s
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
   { key: 'sponsor', label: 'الكافل' },
-  { key: 'beneficiary', label: 'المستفيد' },
+  { key: 'beneficiary', label: 'الأسرة' },
   { key: 'amount', label: 'المبلغ / الفترة', numeric: true },
   { key: 'preset', label: 'الدورية' },
   { key: 'period', label: 'الفترة' },

@@ -156,7 +156,7 @@ export const AGING_BUCKET_LABELS: Readonly<Record<string, string>> = {
 export const GROUP_BY_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
   { value: 'sponsorship', label: 'لكل كفالة' },
   { value: 'sponsor', label: 'لكل كافل' },
-  { value: 'beneficiary', label: 'لكل مستفيد' },
+  { value: 'beneficiary', label: 'لكل أسرة' },
 ];
 
 const MOVEMENT_COLUMNS: readonly FinanceReportColumn[] = [
@@ -261,7 +261,7 @@ const MONTHLY_COLUMNS: readonly FinanceReportColumn[] = [
   { key: 'collected', label: 'المحصّل عن الشهر', numeric: true },
   { key: 'remaining', label: 'المتبقي', numeric: true },
   { key: 'unpaid', label: 'غير المسدد حتى اليوم', numeric: true },
-  { key: 'paidOut', label: 'المصروف للمستفيدين', numeric: true },
+  { key: 'paidOut', label: 'المصروف للأسر', numeric: true },
   { key: 'cash', label: 'المقبوض فعليًا في الشهر', numeric: true },
 ];
 function monthlyRow(m: MonthlySponsorshipRow, label: string): Record<string, string> {
@@ -537,17 +537,17 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'spn',
     path: 'sponsorships',
     label: 'تقرير الكفالات',
-    description: 'المتوقع والمستحق والمحصَّل والمتبقي والمتأخر ونسبة التحصيل — لكل كفالة أو كافل أو مستفيد.',
+    description: 'المتوقع والمستحق والمحصَّل والمتبقي والمتأخر ونسبة التحصيل — لكل كفالة أو كافل أو أسرة.',
     requires: [],
     filters: [
       { param: 'groupBy', label: 'التجميع', kind: 'groupBy', defaultValue: 'sponsorship' },
       { param: 'status', label: 'حالة الكفالة', kind: 'sponsorshipStatus' },
       { param: 'sponsorId', label: 'الكافل', kind: 'sponsor' },
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' },
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' },
     ],
     view: (data) => {
       const r = data as SponsorshipReport;
-      const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'المستفيد' : 'الكفالة';
+      const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'الأسرة' : 'الكفالة';
       return {
         metrics: [
           { label: 'المحصَّل', value: money(r.total.received), detail: `من ${money(r.total.dueToDate)} مستحق حتى اليوم` },
@@ -587,7 +587,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'rs1',
     path: 'sponsorships/monthly',
     label: 'ملخص الكفالات الشهري',
-    description: 'لكل شهر: المطلوب والمحصّل عنه والمتبقي، وغير المسدد حتى اليوم، والمصروف للمستفيدين والمقبوض فعليًا.',
+    description: 'لكل شهر: المطلوب والمحصّل عنه والمتبقي، وغير المسدد حتى اليوم، والمصروف للأسر والمقبوض فعليًا.',
     requires: ['from', 'to'],
     filters: [
       { param: 'from', label: 'من تاريخ', kind: 'date', required: true, defaultValue: 'yearStart' },
@@ -602,7 +602,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
           { label: 'المطلوب', value: money(t.required), detail: period(r.range.from, r.range.to) },
           { label: 'المحصّل عن الشهور', value: money(t.collectedForMonth) },
           { label: 'غير المسدد حتى اليوم', value: money(t.unpaidNow) },
-          { label: 'المصروف للمستفيدين', value: money(t.paidOut) },
+          { label: 'المصروف للأسر', value: money(t.paidOut) },
           { label: 'المقبوض فعليًا', value: money(t.cashReceived) },
         ],
         tables: [
@@ -657,13 +657,13 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'rs3',
     path: 'sponsorships/paid-out',
     label: 'مصروفات الكفالات',
-    description: 'ما صُرف للمستفيدين المكفولين في فترة، والعكس سطرًا سالبًا بتاريخه، مجمّعًا لكل شهر ولكل مستفيد.',
+    description: 'ما صُرف للأسر المكفولة في فترة، والعكس سطرًا سالبًا بتاريخه، مجمّعًا لكل شهر ولكل أسرة.',
     requires: ['from', 'to'],
     filters: [
       { param: 'from', label: 'من تاريخ', kind: 'date', required: true, defaultValue: 'yearStart' },
       TO,
       FUND_OPTIONAL,
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' },
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' },
     ],
     paged: true,
     pageParam: SPONSOR_REPORT_PAGING,
@@ -671,7 +671,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     view: (data): FinanceReportView => {
       const r = data as SponsorshipPaidOutReport;
       return {
-        metrics: [{ label: 'إجمالي المصروف للمستفيدين', value: money(r.total), detail: period(r.range.from, r.range.to) }],
+        metrics: [{ label: 'إجمالي المصروف للأسر', value: money(r.total), detail: period(r.range.from, r.range.to) }],
         tables: [
           {
             title: 'المستندات',
@@ -679,7 +679,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'date', label: 'التاريخ' },
               { key: 'number', label: 'المستند' },
               { key: 'kind', label: 'النوع' },
-              { key: 'beneficiary', label: 'المستفيد' },
+              { key: 'beneficiary', label: 'الأسرة' },
               { key: 'category', label: 'البند' },
               { key: 'account', label: 'الحساب' },
               { key: 'amount', label: 'المبلغ', numeric: true },
@@ -693,7 +693,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               account: text(x.accountNameAr),
               amount: money(x.amount),
             })),
-            empty: 'لا مصروفات للمستفيدين المكفولين في الفترة.',
+            empty: 'لا مصروفات للأسر المكفولة في الفترة.',
           },
           {
             title: 'لكل شهر',
@@ -706,14 +706,14 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             empty: 'لا شهور.',
           },
           {
-            title: 'لكل مستفيد',
+            title: 'لكل أسرة',
             columns: [
-              { key: 'beneficiary', label: 'المستفيد' },
+              { key: 'beneficiary', label: 'الأسرة' },
               { key: 'amount', label: 'المبلغ', numeric: true },
             ],
             rows: r.byBeneficiary.map((b) => ({ beneficiary: b.beneficiaryNameAr, amount: money(b.amount) })),
             footer: { beneficiary: 'الإجمالي', amount: money(r.total) },
-            empty: 'لا مستفيدين.',
+            empty: 'لا أسر.',
           },
         ],
       };
@@ -753,7 +753,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'number', label: 'الكفالة' },
               { key: 'sponsor', label: 'الكافل' },
               { key: 'phone', label: 'هاتف الكافل', numeric: true },
-              { key: 'beneficiary', label: 'المستفيد' },
+              { key: 'beneficiary', label: 'الأسرة' },
               { key: 'seq', label: 'القسط', numeric: true },
               { key: 'due', label: 'تاريخ الاستحقاق' },
               { key: 'grace', label: 'أيام المهلة', numeric: true },

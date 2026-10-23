@@ -232,7 +232,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
   {
     key: 'distributions',
     label: 'التوزيعات',
-    description: 'كل صرف لمستفيد، حسب المخزن.',
+    description: 'كل صرف لأسرة، حسب المخزن.',
     requires: [],
     filters: [
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
@@ -240,12 +240,12 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
       { param: 'productId', label: 'الصنف', kind: 'product' },
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' },
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' },
     ],
     columns: [
       { key: 'number', label: 'الرقم', value: (r: DistributionReportRow) => r.distributionNumber },
       { key: 'warehouse', label: 'المخزن', value: (r: DistributionReportRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'beneficiary', label: 'المستفيد', value: (r: DistributionReportRow, c) => beneficiaryName(c, r.beneficiaryId) },
+      { key: 'beneficiary', label: 'الأسرة', value: (r: DistributionReportRow, c) => beneficiaryName(c, r.beneficiaryId) },
       { key: 'date', label: 'التاريخ', value: (r: DistributionReportRow) => formatDateOnly(r.distributionDate) },
       { key: 'product', label: 'الصنف', value: (r: DistributionReportRow, c) => productName(c, r.productId) },
       { key: 'quantity', label: 'الكمية', value: (r: DistributionReportRow) => number(r.quantity), csvValue: (r: DistributionReportRow) => r.quantity },
@@ -254,11 +254,11 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
   },
   {
     key: 'beneficiary-assistance',
-    label: 'مساعدات مستفيد',
-    description: 'كل ما صُرف لمستفيد واحد — المستفيد حقل مطلوب.',
+    label: 'مساعدات أسرة',
+    description: 'كل ما صُرف لأسرة واحدة — الأسرة حقل مطلوب.',
     requires: ['beneficiaryId'],
     filters: [
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary', required: true },
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary', required: true },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },

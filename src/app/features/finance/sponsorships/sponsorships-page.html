@@ -2,7 +2,7 @@
   <div>
     <h1>الكفالات</h1>
     <p>
-      كفالة بين متبرع (من سجل الموردين والمتبرعين) ومستفيد: مبلغ كل فترة، وجدول استحقاقات يُولَّد عند التفعيل. كل دفعة تُسجَّل
+      كفالة بين متبرع (من سجل الموردين والمتبرعين) وأسرة: مبلغ كل فترة، وجدول استحقاقات يُولَّد عند التفعيل. كل دفعة تُسجَّل
       إيرادًا بانتظار الاعتماد وتُوزَّع على الأقساط الأقدم عند اعتمادها.
     </p>
   </div>
@@ -51,7 +51,7 @@
       (valueChange)="setSponsor($event)"
     />
     <app-finance-beneficiary-picker
-      label="المستفيد"
+      label="الأسرة"
       [value]="beneficiaryFilter()?.id ?? null"
       [selectedLabel]="beneficiaryFilter()?.label ?? null"
       (picked)="setBeneficiary($event)"

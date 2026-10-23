@@ -3,7 +3,7 @@
 //   1. Search (DA-2) — HR: Ctrl K opens the dialog; an employee number finds the employee (the «الموظفون» group = the API),
 //      no documents group; Enter opens /employees/:id. The Storekeeper: the topbar field; a receipt number in its scope →
 //      the «المستندات» group (kind receipt), no employees group; the hit opens the InvDoc page; Escape closes. The
-//      InventoryManager finds the fixture beneficiary under «المستفيدون» and opens «ملف المستفيد».
+//      InventoryManager finds the fixture beneficiary under «الأسر» and opens «ملف الأسرة».
 //   2. Activity (DA-3) — Home «آخر النشاط» = `GET /api/activity` for the role; its links stay in the role's modules:
 //      the Storekeeper's inventory only, HR's `/leaves` only, the FinanceManager's finance only; the Cook's panel is
 //      whatever its sources allow (the API's answer).
@@ -159,11 +159,11 @@ try {
     const hit = dlg.locator('[data-kind="beneficiary"]', { hasText: benName }).first();
     const found = await hit.waitFor({ timeout: 10000 }).then(() => true, () => false);
     const api = await lib.api('GET', `/api/search?q=${encodeURIComponent(benName)}`, f.tokens.im);
-    proof.check(`InventoryManager: «${benName}» is found under «المستفيدون»`, found && api.groups.some((g) => g.key === 'beneficiaries' && g.items.some((i) => i.id === f.ids.beneficiary)), groupsOf(api));
+    proof.check(`InventoryManager: «${benName}» is found under «الأسر»`, found && api.groups.some((g) => g.key === 'beneficiaries' && g.items.some((i) => i.id === f.ids.beneficiary)), groupsOf(api));
     await hit.click();
     const toProfile = await s.page.waitForURL(new RegExp(`/beneficiaries/${f.ids.beneficiary}$`), { timeout: 10000 }).then(() => true, () => false);
     const rendered = toProfile && (await s.page.locator('[data-testid="beneficiary-profile"]').waitFor({ timeout: 10000 }).then(() => true, () => false));
-    proof.check('InventoryManager: the hit opens «ملف المستفيد»', rendered, s.page.url());
+    proof.check('InventoryManager: the hit opens «ملف الأسرة»', rendered, s.page.url());
     await proof.step(s, 'search › beneficiary');
     await s.context.close();
   }

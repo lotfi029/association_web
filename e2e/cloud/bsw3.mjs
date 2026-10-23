@@ -11,6 +11,7 @@
 // 5. the Storekeeper (View only) sees the list and no upload or remove, with 0 × 403.
 // Test data: KPROOF- names; files generated here (UTF-8 names), Arabic typed by Playwright; the only deletes are the
 // approved attachment removes on this proof's own KPROOF beneficiary.
+import { familyHead } from './famlib.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -90,6 +91,7 @@ const { id: beneficiaryId } = await api('POST', '/api/beneficiaries', {
   socialStatusId: statuses.find((s) => s.isActive).id,
   caseTypeIds: [caseTypes.find((c) => c.isActive).id],
   notes: 'KPROOF BS-W3',
+  head: familyHead(`KPROOF-رب مرفقات ${tag}`),
 });
 const attachmentCount = () => Number(psql(`select count(*) from ben."BeneficiaryAttachments" where "BeneficiaryId" = '${beneficiaryId}'`));
 
@@ -297,7 +299,7 @@ try {
   const loaded = await lazy.page.locator('.att__thumb img').count();
   proof.check('scrolling down loads the rest (still ≤ 4 in flight, each fetched once)', loaded === total && peak <= 4 && new Set(fetched).size === fetched.length && fetched.length === total, `loaded ${loaded}/${total}, fetches ${fetched.length}, peak ${peak}`);
   await proof.step(lazy, 'thumbnails lazy-loaded');
-  await lazy.page.getByRole('link', { name: 'المستفيدون' }).first().click();
+  await lazy.page.getByRole('link', { name: 'الأسر' }).first().click();
   await lazy.page.waitForURL((u) => u.pathname === '/beneficiaries');
   await lazy.page.waitForTimeout(300);
   const blobs = await lazy.page.evaluate(() => ({ created: window.__blobs.created.length, revoked: window.__blobs.revoked.length, open: window.__blobs.created.filter((u) => !window.__blobs.revoked.includes(u)).length }));

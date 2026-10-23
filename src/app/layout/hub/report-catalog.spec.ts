@@ -11,7 +11,7 @@ const SECTIONS: readonly CatalogSection[] = [
     icon: 'package',
     cards: [
       { id: 'current-stock', label: 'المخزون الحالي', description: 'كل دفعة برصيد موجب.', needsChoice: false, path: '/reports', query: { m: 'inventory', r: 'current-stock' }, external: false },
-      { id: 'beneficiary-assistance', label: 'مساعدات مستفيد', description: 'حسب الأصناف.', needsChoice: true, path: '/reports', query: { m: 'inventory', r: 'beneficiary-assistance' }, external: false },
+      { id: 'beneficiary-assistance', label: 'مساعدات أسرة', description: 'حسب الأصناف.', needsChoice: true, path: '/reports', query: { m: 'inventory', r: 'beneficiary-assistance' }, external: false },
     ],
   },
   {

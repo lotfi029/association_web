@@ -29,7 +29,7 @@
       [tone]="d.batchesExpiringSoon > 0 ? 'danger' : 'neutral'"
       [caption]="d.batchesExpiringSoon > 0 ? 'اصرفها أولًا' : 'لا دفعات قريبة الانتهاء'"
     />
-    <ams-stat-card label="صرف للمستفيدين هذا الشهر" [value]="num(d.distributionsThisMonth)" [caption]="'لـ ' + num(d.beneficiariesServedThisMonth) + ' مستفيدين'" />
+    <ams-stat-card label="صرف للأسر هذا الشهر" [value]="num(d.distributionsThisMonth)" [caption]="'لـ ' + num(d.beneficiariesServedThisMonth) + ' أسر'" />
   </div>
 
   <div class="ov-grid">

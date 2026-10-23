@@ -6,7 +6,7 @@
 
     @if (!editingHeader()) {
       <dl class="deflist">
-        <dt>المستفيد</dt>
+        <dt>الأسرة</dt>
         <dd>{{ beneficiaryName(d.beneficiaryId) }}</dd>
         <dt>المخزن</dt>
         <dd>{{ referenceStore.warehouses().get(d.warehouseId)?.nameAr ?? '—' }}</dd>
@@ -42,7 +42,7 @@
     } @else {
       <div class="formgrid">
         <ams-field
-          label="المستفيد"
+          label="الأسرة"
           kind="select"
           [options]="beneficiaryOptions()"
           [value]="headerForm().beneficiaryId"

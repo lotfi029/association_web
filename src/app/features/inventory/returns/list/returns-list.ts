@@ -36,7 +36,7 @@ const COLUMNS: readonly TableColumn[] = [
 ];
 
 const DIRECTION_LABELS: Record<ReturnDirection, string> = {
-  FromBeneficiary: 'من مستفيد',
+  FromBeneficiary: 'من أسرة',
   ToSupplier: 'إلى مورد',
 };
 
@@ -88,7 +88,7 @@ export class ReturnsListPage {
   protected readonly paging = new PagingQuery(() => [this.scopeStore.selectedWarehouseId()], { ready: () => this.scopeStore.warehouseScopeLoaded(), total: (): number => this.items().length });
   protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
   protected readonly directionOptions: readonly FieldOption[] = [
-    { value: 'FromBeneficiary', label: 'من مستفيد' },
+    { value: 'FromBeneficiary', label: 'من أسرة' },
     { value: 'ToSupplier', label: 'إلى مورد' },
   ];
   protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() =>
@@ -198,7 +198,7 @@ export class ReturnsListPage {
       return;
     }
     if (f.direction === 'FromBeneficiary' && !f.beneficiaryId) {
-      this.createError.set('المستفيد مطلوب لمرتجع من مستفيد.');
+      this.createError.set('الأسرة مطلوبة لمرتجع من أسرة.');
       return;
     }
     if (f.direction === 'ToSupplier' && !f.supplierId) {

@@ -104,15 +104,45 @@ export interface PriorityRef {
   readonly colorToken: string;
 }
 
+/** FAM-W1: the family's active head (`FamilyHeadRef`). */
+export interface FamilyHeadRef {
+  readonly memberId: string;
+  readonly memberNumber: string;
+  readonly fullNameAr: string;
+  readonly nationalId: string | null;
+}
+
+/** FAM-W1: `IncomeStatusRef`. */
+export interface IncomeStatusRef {
+  readonly id: string;
+  readonly nameAr: string;
+}
+
+/** FAM-W1: the family this one was merged into (`MergedIntoRef`, «مدمجة في BEN_x»). */
+export interface MergedIntoRef {
+  readonly id: string;
+  readonly number: string;
+}
+
+/** FAM-W1: the member a list search matched (`MatchedMemberRef`). */
+export interface MatchedMemberRef {
+  readonly id: string;
+  readonly number: string;
+  readonly fullNameAr: string;
+}
+
+/**
+ * The family («أسرة» — the beneficiary row, same id and `BEN_` number). FAM-W1 (API FAM-A2, coupled release):
+ * `nationalId`/`dateOfBirth` are gone (they are the members'; `head` carries the head's national id) and
+ * `householdSize` is `declaredHouseholdSize` (registered = `membersCount`, active members).
+ */
 export interface BeneficiarySummary {
   readonly id: string;
   readonly beneficiaryNumber: string;
   readonly fullNameAr: string;
-  readonly nationalId: string | null;
-  readonly dateOfBirth: string | null;
   readonly phone: string | null;
   readonly socialStatusId: string;
-  readonly householdSize: number | null;
+  readonly declaredHouseholdSize: number | null;
   readonly address: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
@@ -121,4 +151,16 @@ export interface BeneficiarySummary {
   readonly caseTypes: readonly CaseTypeRef[];
   /** BS-A2: `null` for a beneficiary with no priority (every pre-BS row — never guessed). */
   readonly priority: PriorityRef | null;
+  readonly head: FamilyHeadRef | null;
+  readonly membersCount: number;
+  readonly incomeStatus: IncomeStatusRef | null;
+  readonly monthlyIncome: number | null;
+  readonly incomeSources: string | null;
+  readonly mergedInto: MergedIntoRef | null;
+  readonly hasOrphans: boolean;
+  /** Health data: present only for a holder of `Inventory.Beneficiaries.Members.Health` (the API omits a null). Gate
+   * on the permission, never on the key. */
+  readonly hasDisabledMember?: boolean | null;
+  /** Only on a list search that matched a member rather than the family itself. */
+  readonly matchedMember?: MatchedMemberRef | null;
 }

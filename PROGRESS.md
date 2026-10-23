@@ -8720,3 +8720,321 @@ whose creator (`scripts/kproof/lib.mjs:219`) FAM-A2 already moved to `head: fami
 
 ### Gate
 Docs only: `git diff --stat` = `PROGRESS.md`. No build needed for this commit. The API stays running on :5280 for W1.
+
+## FAM-W1 — contracts, labels, settings, list, create, profile with members (cloud, claude/relaxed-carson-6dc2pf)
+
+Against API `claude/relaxed-gates-rnwsiy` @ `48d1c31` (worktree `../ams-fam`, running on :5280), with the review
+corrections V1–V5 (`docs/FAM-W-PLAN-REVIEW.md`, copied in). **V1 was checked first because it decides W3, and it
+blocks W3 — see the end of this section.**
+
+### What changed
+- **Data layer** (`data/beneficiaries/`):
+  - **`BeneficiarySummary` follows the source.** There is one model, in `data/reference/models/master-data.model.ts`;
+    the beneficiaries model re-exports it, so W0 §2.7's "two models" was wrong. Changes:
+    - `nationalId` and `dateOfBirth` are gone;
+    - `householdSize` → `declaredHouseholdSize`;
+    - added: `head`, `membersCount`, `incomeStatus`, `monthlyIncome`, `incomeSources`, `mergedInto`, `hasOrphans`,
+      `hasDisabledMember?`, `matchedMember?`.
+  - **Create and update bodies** follow `CreateBeneficiaryCommand` / `UpdateBeneficiaryCommand`. The list query gains
+    the FAM filters and `page`/`pageSize`.
+  - **New models:**
+    - `models/family-member.model.ts`: the relation, gender and status unions, with the API's own Arabic words;
+    - `models/family-restructure.model.ts`: W2's bodies, events, blockers and reason kinds;
+    - the lookup item type.
+  - **Services:** new `family-members-api.service.ts`, `family-restructure-api.service.ts` and
+    `family-lookups-api.service.ts`. `beneficiaries-api.service.ts` gains `page()` (reads `X-Total-Count`) and `get()`.
+  - **`data/reference/fam-baseline.ts`:** the API commit, its new routes, catalog 203, and 0-based paging.
+- **Permissions:**
+  - added `BeneficiariesPermissions.Beneficiaries.Restructure` and `.Members.Health` (catalog 203; specs moved 201 →
+    203);
+  - a new catalog entity, `Inventory.FamilyMembers`, labelled «أفراد الأسرة» (58 entities).
+- **`canOpen(path, has, tab?)`** (`core/nav/ia.ts`, V3) is the one rule for a cross-module link: the target page or tab
+  must be allowed, otherwise the text is plain. It is used by «فتح أسرة», «مدمجة في», the members tab's `SPN_` links and
+  the meal-report link.
+- **One member form** (`features/beneficiaries/members/member-form/`): a controlled component plus a pure model,
+  `member-form-model.ts` (rules, request body, repeated-ID locator).
+  - Gender is required on add; «أخرى» needs its text; the head's relation is fixed.
+  - Health fields are rendered **and sent** only with `Members.Health`.
+  - National ID: the API's normalisation is ported to `util/national-id.ts` (`normalizeNationalId`,
+    `memberNationalIdWarning`), for display and error placement only.
+- **One family-info form** (`features/beneficiaries/family/`): family fields plus income. It serves create step 1 and
+  the «البيانات العامة» edit (and, in W2, a split's new family). It renders only once its pickers have loaded (see the
+  first bug below).
+- **List** (`/beneficiaries`):
+  - Server-paged (`PagingQuery`, `firstPage: 0`, total from `X-Total-Count` — quoted below).
+  - Columns: number · family · head (name + national ID, `dir=ltr`) · «مسجَّل / معلن» · social status · case types ·
+    priority · income · active.
+  - Badges: «أيتام»; «إعاقة» (Health only); «مدمجة».
+  - Filters: case type, priority, income, education, «فيها أيتام», inactive; «فيها فرد ذو إعاقة» is rendered and sent
+    only with Health.
+  - Sort: number, priority or members.
+  - The search hint, and «تطابق: …» under a row whose member matched.
+  - The `?open=` drawer reads `GET /{id}`, so the page no longer loads every family.
+- **Create** (`features/beneficiaries/create/family-create`): a 3-step stepper plus a review, in a drawer. `?new=1`
+  still opens it.
+  - **409 `FamilyMember.NationalIdTaken`** goes under the field it is about. To find that field
+    (`members/nid-conflict.ts`), the screen runs the server's own member search on each typed ID until one returns the
+    member in `existingMember`; the same search gives the other family's id for «فتح أسرة». The stepper jumps to that
+    step, and nothing typed is cleared.
+  - **400 `NationalIdRepeated`** goes under every repeated field.
+  - **Other 400s** show their Arabic validation messages.
+- **Profile** (`/beneficiaries/:id`):
+  - Header: «أسرة BEN_x — name», the head, «نشطة / غير نشطة», and the «مدمجة في BEN_x» banner (a link per V3).
+  - Tabs:
+    - البيانات العامة;
+    - أفراد الأسرة;
+    - الكفالات (Finance.Sponsorships.View);
+    - التوزيعات والوجبات: the distribution history, plus a link to the kitchen meal-distribution report filtered to
+      the family, when allowed;
+    - المرفقات.
+  - «تفعيل» is hidden on a merged family. «سجل الأسرة» lands in W2.
+- **Members tab** (`members/members-tab`):
+  - Table: number · name + national ID · relation · gender · age · education · work · health (Health only) · يتيم ·
+    status pill. Rows keep the API's order (active, head, orphans).
+  - Row actions:
+    - «تعديل» (Update; the head's relation is locked);
+    - «تسجيل وفاة / ترك الأسرة» and «إعادة لنشط» (Update; never the head; reactivation never on a merged family), in a
+      drawer with status, date, reason kind, a 3..500 reason and a summary line;
+    - «حذف» (Delete only, never the head): `ams-confirm-dialog`, and a 409 `InUse` shows the usages.
+  - «إضافة فرد» (Update; not on a merged family).
+  - **409 `HasLiveSponsorship`:** the server's sentence (which already includes the hint), plus each `SPN_` number.
+    A number is a link only with `Finance.Sponsorships.View`; the ids come from
+    `GET /api/finance/beneficiaries/{id}/sponsorships`, a call made only with that permission (V2). Otherwise the
+    number is plain text.
+- **Settings:** four cards — الحالات التعليمية · حالات العمل · الحالات الصحية · حالات الدخل. One component,
+  `lookups/family-lookup-card.ts`: list, add, rename, activate/deactivate, never delete. The page's rows now wrap (see
+  the bugs).
+- **Labels sweep:** 88 replacements, all from W0 §4b's "rename" list and none from its "leave" list. The beneficiaries
+  screens' own strings were rewritten along with those screens. Per file (old → new, count):
+
+| File | Change |
+|---|---|
+| `core/nav/ia.ts` | «label: 'صرف لمستفيد', detail: 'أصناف تخرج لمستفيد'» → «label: 'صرف لأسرة', detail: 'أصناف تخرج لأسرة'» (1) |
+| `core/nav/ia.ts` | «detail: 'أصناف تعود من مستفيد أو إلى مورد'» → «detail: 'أصناف تعود من أسرة أو إلى مورد'» (1) |
+| `core/nav/ia.ts` | «tab('distributions', 'الصرف للمستفيدين',» → «tab('distributions', 'الصرف للأسر',» (1) |
+| `core/nav/ia.ts` | «label: 'المستفيدون والموردون',» → «label: 'الأسر والموردون',» (1) |
+| `core/nav/ia.ts` | «label: 'المستفيدون',» → «label: 'الأسر',» (1) |
+| `core/nav/ia.ts` | «tabs: [tab('list', 'المستفيدون', ['Inventory.Beneficiaries.View'], null)],» → «tabs: [tab('list', 'الأسر', ['Inventory.Beneficiaries.View'], null)],» (1) |
+| `core/nav/ia.ts` | «tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null, { group: 'المستفيدون' }),» → «tab('ben-lookups', 'البيانات الأساسية للأسر', ['Settings.View'], null, { group: 'الأسر' }),» (1) |
+| `core/nav/quick-actions.ts` | «label: 'تسجيل مستفيد'» → «label: 'تسجيل أسرة'» (1) |
+| `layout/search/search-dialog.ts` | «aria-label="ابحث عن موظف أو مستفيد أو مستند"» → «aria-label="ابحث عن موظف أو أسرة أو مستند"» (1) |
+| `layout/search/search-dialog.ts` | «<span>ابحث عن موظف أو مستفيد أو مستند…</span>» → «<span>ابحث عن موظف أو أسرة أو مستند…</span>» (1) |
+| `features/home/home-page.ts` | «title: 'أذون صرف للمستفيدين مسودة'» → «title: 'أذون صرف للأسر مسودة'» (1) |
+| `features/inventory/distributions/list/distributions-list.html` | «<h1>الصرف للمستفيدين</h1>» → «<h1>الصرف للأسر</h1>» (1) |
+| `features/inventory/distributions/list/distributions-list.html` | «label="المستفيد"» → «label="الأسرة"» (1) |
+| `features/inventory/distributions/list/distributions-list.ts` | «{ key: 'beneficiary', label: 'المستفيد' }» → «{ key: 'beneficiary', label: 'الأسرة' }» (1) |
+| `features/inventory/distributions/list/distributions-list.ts` | «'المستفيد والمخزن وتاريخ الصرف حقول مطلوبة.'» → «'الأسرة والمخزن وتاريخ الصرف حقول مطلوبة.'» (1) |
+| `features/inventory/distributions/drawer/distribution-drawer.html` | «<dt>المستفيد</dt>» → «<dt>الأسرة</dt>» (1) |
+| `features/inventory/distributions/drawer/distribution-drawer.html` | «label="المستفيد"» → «label="الأسرة"» (1) |
+| `features/inventory/returns/list/returns-list.html` | «<p>مرتجع من مستفيد يزيد الرصيد؛» → «<p>مرتجع من أسرة يزيد الرصيد؛» (1) |
+| `features/inventory/returns/list/returns-list.html` | «label="المستفيد"» → «label="الأسرة"» (1) |
+| `features/inventory/returns/list/returns-list.html` | «لهذا المستفيد بعد» → «لهذه الأسرة بعد» (1) |
+| `features/inventory/returns/list/returns-list.ts` | «FromBeneficiary: 'من مستفيد'» → «FromBeneficiary: 'من أسرة'» (1) |
+| `features/inventory/returns/list/returns-list.ts` | «{ value: 'FromBeneficiary', label: 'من مستفيد' }» → «{ value: 'FromBeneficiary', label: 'من أسرة' }» (1) |
+| `features/inventory/returns/list/returns-list.ts` | «'المستفيد مطلوب لمرتجع من مستفيد.'» → «'الأسرة مطلوبة لمرتجع من أسرة.'» (1) |
+| `features/inventory/reports/report-registry.ts` | «description: 'كل صرف لمستفيد، حسب المخزن.'» → «description: 'كل صرف لأسرة، حسب المخزن.'» (1) |
+| `features/inventory/reports/report-registry.ts` | «{ param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' }» → «{ param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' }» (1) |
+| `features/inventory/reports/report-registry.ts` | «{ key: 'beneficiary', label: 'المستفيد', value:» → «{ key: 'beneficiary', label: 'الأسرة', value:» (1) |
+| `features/inventory/reports/report-registry.ts` | «label: 'مساعدات مستفيد',» → «label: 'مساعدات أسرة',» (1) |
+| `features/inventory/reports/report-registry.ts` | «description: 'كل ما صُرف لمستفيد واحد — المستفيد حقل مطلوب.'» → «description: 'كل ما صُرف لأسرة واحدة — الأسرة حقل مطلوب.'» (1) |
+| `features/inventory/reports/report-registry.ts` | «{ param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary', required: true }» → «{ param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary', required: true }» (1) |
+| `features/inventory/reports/reports-page.ts` | «{ value: '', label: 'اختر مستفيدًا' }» → «{ value: '', label: 'اختر أسرة' }» (1) |
+| `features/inventory/dashboard/inventory-dashboard-page.ts` | «label: 'أذون صرف للمستفيدين'» → «label: 'أذون صرف للأسر'» (1) |
+| `features/inventory/dashboard/inventory-dashboard-page.html` | «label="صرف للمستفيدين هذا الشهر"» → «label="صرف للأسر هذا الشهر"» (1) |
+| `features/inventory/dashboard/inventory-dashboard-page.html` | «+ ' مستفيدين'» → «+ ' أسر'» (1) |
+| `features/inventory/documents/inventory-document-page.ts` | «label: 'إذن صرف لمستفيد'» → «label: 'إذن صرف لأسرة'» (1) |
+| `features/inventory/settings/inventory-settings-page.ts` | «'يمنع تأكيد الصرف للمستفيد قبل رفع إثبات الاستلام.'» → «'يمنع تأكيد الصرف للأسرة قبل رفع إثبات الاستلام.'» (1) |
+| `features/kitchen-store/kitchen-store-page.html` | «(لا تظهر في الأرصدة والصرف للمستفيدين)» → «(لا تظهر في الأرصدة والصرف للأسر)» (1) |
+| `features/kitchen/distributions/drawer/distribution-drawer.html` | «<th>المستفيد</th>» → «<th>الأسرة</th>» (2) |
+| `features/kitchen/distributions/drawer/distribution-drawer.html` | «label="المستفيد"» → «label="الأسرة"» (1) |
+| `features/kitchen/distributions/drawer/distribution-drawer.ts` | «'اختر مستفيدًا لهذا السطر.'» → «'اختر أسرة لهذا السطر.'» (1) |
+| `features/kitchen/distributions/list/distributions-list.html` | «صرف وجبات جاهزة لمستفيدين محددين» → «صرف وجبات جاهزة لأسر محددة» (1) |
+| `features/kitchen/distributions/list/distributions-list.ts` | «Beneficiaries: 'مستفيدون' }» → «Beneficiaries: 'أسر' }» (1) |
+| `features/kitchen/distributions/list/distributions-list.ts` | «{ value: 'Beneficiaries', label: 'مستفيدون' }» → «{ value: 'Beneficiaries', label: 'أسر' }» (1) |
+| `features/kitchen/reports/report-registry.ts` | «'كل سطر صرف وجبات — جماعي أو لمستفيد محدد.'» → «'كل سطر صرف وجبات — جماعي أو لأسرة محددة.'» (1) |
+| `features/kitchen/reports/report-registry.ts` | «{ param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' }» → «{ param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' }» (1) |
+| `features/kitchen/reports/report-registry.ts` | «{ key: 'beneficiary', label: 'المستفيد', value:» → «{ key: 'beneficiary', label: 'الأسرة', value:» (1) |
+| `features/kitchen/reports/reports-page.ts` | «{ value: 'Beneficiaries', label: 'مستفيدون' }» → «{ value: 'Beneficiaries', label: 'أسر' }» (1) |
+| `features/kitchen/reports/reports-page.ts` | «{ value: '', label: 'كل المستفيدين' }» → «{ value: '', label: 'كل الأسر' }» (1) |
+| `features/kitchen/reports-season/season-report-page.html` | «label="حصص للمستفيدين"» → «label="حصص للأسر"» (1) |
+| `features/kitchen/reports-season/season-report-page.html` | «+ ' مستفيد'"» → «+ ' أسرة'"» (1) |
+| `features/kitchen/reports-season/season-report-page.html` | «<ams-metric label="مستفيدون"» → «<ams-metric label="أسر"» (1) |
+| `features/finance/transactions/transaction-labels.ts` | «PayeeBeneficiaryId: 'المستفيد',» → «PayeeBeneficiaryId: 'الأسرة',» (1) |
+| `features/finance/transactions/transaction-form.html` | «label="صرف لمستفيد (اختياري)"» → «label="صرف لأسرة (اختياري)"» (1) |
+| `features/finance/transactions/transaction-form.html` | «placeholder="ابحث باسم المستفيد أو رقمه…"» → «placeholder="ابحث باسم الأسرة أو رقمها…"» (1) |
+| `features/finance/shared/finance-errors.ts` | «'المستفيد غير نشط — فعّله من «المستفيدون» أو اختر مستفيدًا آخر.'» → «'الأسرة غير نشطة — فعّلها من «الأسر» أو اختر أسرة أخرى.'» (1) |
+| `features/finance/shared/finance-errors.ts` | «'المستفيد لم يعد موجودًا (ربما حُذف) — اختر مستفيدًا آخر.'» → «'الأسرة لم تعد موجودة (ربما حُذفت) — اختر أسرة أخرى.'» (1) |
+| `features/finance/sponsorships/sponsorship-form.ts` | «label="المستفيد"» → «label="الأسرة"» (1) |
+| `features/finance/sponsorships/sponsorship-form.ts` | «'اختر الكافل والمستفيد.'» → «'اختر الكافل والأسرة.'» (1) |
+| `features/finance/sponsorships/finance-beneficiary-picker.ts` | «hint="ابحث بالاسم أو رقم المستفيد"» → «hint="ابحث بالاسم أو رقم الأسرة"» (1) |
+| `features/finance/sponsorships/finance-beneficiary-picker.ts` | «placeholder="ابحث عن مستفيد…"» → «placeholder="ابحث عن أسرة…"» (1) |
+| `features/finance/sponsorships/finance-beneficiary-picker.ts` | «readonly label = input('المستفيد');» → «readonly label = input('الأسرة');» (1) |
+| `features/finance/sponsorships/sponsorships-page.ts` | «{ key: 'beneficiary', label: 'المستفيد' }» → «{ key: 'beneficiary', label: 'الأسرة' }» (1) |
+| `features/finance/sponsorships/sponsorships-page.html` | «(من سجل الموردين والمتبرعين) ومستفيد:» → «(من سجل الموردين والمتبرعين) وأسرة:» (1) |
+| `features/finance/sponsorships/sponsorships-page.html` | «label="المستفيد"» → «label="الأسرة"» (1) |
+| `features/finance/sponsorships/sponsorship-drawer.html` | «<dt>المستفيد</dt>» → «<dt>الأسرة</dt>» (1) |
+| `features/finance/sponsorships/sponsorship-drawer.html` | «الصرف للمستفيد يتم يدويًا» → «الصرف للأسرة يتم يدويًا» (1) |
+| `features/finance/sponsorships/dashboard/sponsorship-dashboard.html` | «<span class="sd-fig__label">المصروف للمستفيدين</span>» → «<span class="sd-fig__label">المصروف للأسر</span>» (1) |
+| `features/finance/sponsorships/dashboard/sponsorship-dashboard.html` | «<span class="sd-fig__label">إجمالي المصروف للمستفيدين</span>» → «<span class="sd-fig__label">إجمالي المصروف للأسر</span>» (1) |
+| `features/finance/sponsorships/dashboard/sponsorship-dashboard.html` | «حتى يصرفه المسؤول للمستفيد.» → «حتى يصرفه المسؤول للأسرة.» (1) |
+| `features/finance/sponsorships/dashboard/sponsorship-dashboard.html` | «<span>ما صُرف للمستفيدين في فترة</span>» → «<span>ما صُرف للأسر في فترة</span>» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «{ value: 'beneficiary', label: 'لكل مستفيد' }» → «{ value: 'beneficiary', label: 'لكل أسرة' }» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «{ key: 'paidOut', label: 'المصروف للمستفيدين', numeric: true }» → «{ key: 'paidOut', label: 'المصروف للأسر', numeric: true }» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «لكل كفالة أو كافل أو مستفيد.'» → «لكل كفالة أو كافل أو أسرة.'» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «{ param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' }» → «{ param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' }» (2) |
+| `features/finance/reports/finance-report-registry.ts` | «r.groupBy === 'beneficiary' ? 'المستفيد' : 'الكفالة'» → «r.groupBy === 'beneficiary' ? 'الأسرة' : 'الكفالة'» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «والمصروف للمستفيدين والمقبوض فعليًا.'» → «والمصروف للأسر والمقبوض فعليًا.'» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «{ label: 'المصروف للمستفيدين', value: money(t.paidOut) }» → «{ label: 'المصروف للأسر', value: money(t.paidOut) }» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «'ما صُرف للمستفيدين المكفولين في فترة، والعكس سطرًا سالبًا بتاريخه، مجمّعًا لكل شهر ولكل مستفيد.'» → «'ما صُرف للأسر المكفولة في فترة، والعكس سطرًا سالبًا بتاريخه، مجمّعًا لكل شهر ولكل أسرة.'» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «{ label: 'إجمالي المصروف للمستفيدين',» → «{ label: 'إجمالي المصروف للأسر',» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «{ key: 'beneficiary', label: 'المستفيد' }» → «{ key: 'beneficiary', label: 'الأسرة' }» (3) |
+| `features/finance/reports/finance-report-registry.ts` | «empty: 'لا مصروفات للمستفيدين المكفولين في الفترة.'» → «empty: 'لا مصروفات للأسر المكفولة في الفترة.'» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «title: 'لكل مستفيد',» → «title: 'لكل أسرة',» (1) |
+| `features/finance/reports/finance-report-registry.ts` | «empty: 'لا مستفيدين.'» → «empty: 'لا أسر.'» (1) |
+| `features/finance/reports/finance-reports-page.ts` | «placeholder="ابحث عن مستفيد…"» → «placeholder="ابحث عن أسرة…"» (1) |
+| `features/finance/reports/finance-reports-page.ts` | «'كل المستفيدين')» → «'كل الأسر')» (1) |
+| `features/suppliers/drawer/supplier-sponsorships.ts` | «<th>المستفيد</th>» → «<th>الأسرة</th>» (1) |
+| `features/beneficiaries/drawer/beneficiary-sponsorships.ts` | «لا كفالات لهذا المستفيد.» → «لا كفالات لهذه الأسرة.» (1) |
+| `features/beneficiaries/beneficiary-errors.ts` | «'المرفق أو المستفيد غير موجود.'» → «'المرفق أو الأسرة غير موجود.'» (1) |
+| `features/beneficiaries/attachments/beneficiary-attachments.html` | «بلغ المستفيد الحد الأقصى من المرفقات» → «بلغت الأسرة الحد الأقصى من المرفقات» (1) |
+
+  Specs that follow the words: `finance-errors.spec.ts`, `report-catalog.spec.ts`.
+- **e2e:**
+  - Every creator now sends a real `head` (`e2e/cloud/famlib.mjs`: `familyHead` / `member` / `freshNationalId`):
+    `bsw1.mjs:56`, `bsw3.mjs:88`, `bsw4.mjs:51`, `uia-seed.mjs:21`, `cr1.mjs:151` (which also moves `caseTypeId` →
+    `caseTypeIds`).
+  - `bsw2` drives the stepper, sends the new PUT body, and tops its KPROOF case types up to 11 active (a fresh database
+    has no seeded ones).
+  - `bsw1` checks catalog 203 (`FAM_BASELINE`) and the tab «البيانات العامة».
+  - Label selectors moved in `d4` and `w2` (`getByLabel('الأسرة')`), `bsw3` («الأسر»), `bsw4` («حذف الأسرة») and
+    `bsw5b` («إجمالي المصروف للأسر»); titles in `d5`/`d8`.
+  - New `e2e/cloud/famw1.mjs`.
+
+### Bugs found by the gate and fixed
+- **The edit form showed «بدون» for a held inactive priority** (`bsw2`, «unchanged save keeps the held inactive
+  priority»). The shared family-info form loads its pickers when it opens, and the field was read before they arrived.
+  The form now renders only once its four pickers are in.
+- **`/settings?s=ben-lookups` overflowed at 390px (465/390).** The cause was the priority rows' actions (pre-existing,
+  three rows), and the new cards would add more. Rows and their actions now wrap.
+
+### Environment notes (cloud container)
+- The Angular CLI needs Node ≥ 22.22.3; the image has 22.22.0, so Node 24 went into `~/.node`
+  (`cloud-setup-web.sh`'s own step).
+- Playwright wants headless shell 1194 and the image has 1243. A symlinked `chromium_headless_shell-1194` layout under
+  `/opt/pw-browsers` points at it (container only, nothing in the repo).
+- `cloud-setup-web.sh` itself was not run, because it would switch `../association_api`'s branch. The API runs from
+  `../ams-fam`.
+
+### Live proofs (`node e2e/cloud/famw1.mjs`, real /login, `AMS_API_DIR=../ams-fam`): **65 steps, 0 failures**
+Every page step had zero 403s, zero visible GUIDs and zero foreign date formats (`Proof.step`'s checks).
+- ok — create stepper: Arabic only — none
+- ok — 1. POST /api/beneficiaries → 201 with head + 3 members, no nationalId/dateOfBirth/householdSize on the family, no health keys without asking — 201 members Wife,Son,Daughter
+- ok — 1. the list row: «4 / 5», «أيتام», the head and his national id — BEN_0044 KPROOF-FAMW 5VTVU أسرة أ أيتام KPROOF-FAMW 5VTVU رب 30507260135370 4 / 5 KPROOF-FAMW0 حالة KPROOF-FAMW0 نوع — — نشطة
+- ok — 2. as typed: 409 inline under the national id — «ابن», BEN_0044, the head, «فتح أسرة» → family A; values kept — 409 «هذا الرقم القومي مسجَّل بالفعل لـ «KPROOF-FAMW 5VTVU ابن» (ابن) في أسرة BEN_0044 — رب الأسرة: KPROOF-FAMW 5VTVU رب. لنقله إلى هذه الأسرة استخدم «نقل أفراد». فتح أسرة BEN_0044» href /beneficiaries/01a16982-c122-7494-acba-c08a77d8f33d
+- ok — 2. Arabic digits: 409 inline under the national id — «ابن», BEN_0044, the head, «فتح أسرة» → family A; values kept — 409 «هذا الرقم القومي مسجَّل بالفعل لـ «KPROOF-FAMW 5VTVU ابن» (ابن) في أسرة BEN_0044 — رب الأسرة: KPROOF-FAMW 5VTVU رب. لنقله إلى هذه الأسرة استخدم «نقل أفراد». فتح أسرة BEN_0044» href /beneficiaries/01a16982-c122-7494-acba-c08a77d8f33d
+- ok — 2. dashes: 409 inline under the national id — «ابن», BEN_0044, the head, «فتح أسرة» → family A; values kept — 409 «هذا الرقم القومي مسجَّل بالفعل لـ «KPROOF-FAMW 5VTVU ابن» (ابن) في أسرة BEN_0044 — رب الأسرة: KPROOF-FAMW 5VTVU رب. لنقله إلى هذه الأسرة استخدم «نقل أفراد». فتح أسرة BEN_0044» href /beneficiaries/01a16982-c122-7494-acba-c08a77d8f33d
+- ok — 3. a malformed national id: the warning, then 201 with nationalIdValid false — «الرقم القومي غير مطابق للصيغة — سيُحفظ كما هو» 201 valid=false
+- ok — 4. search by the son's national id → family A with «تطابق: … ابن (BEN_FAM_…)» — «تطابق: KPROOF-FAMW 5VTVU ابن (BEN_FAM_000069)»
+- ok — 5a. InventoryManager (Members.Health) sees the «الصحة» column — الرقم الاسم صلة القرابة النوع العمر التعليم العمل الصحة يتيم الحالة إجراءات 
+- ok — 6a. InventoryManager: 409 lists the SPN_ number as plain text (no Finance.Sponsorships.View — V2) and the hint; no Finance call — «هذا الفرد مذكور في كفالات قائمة (كفالات نشطة: 1 (SPN_000006))؛ علّق أو أنهِ أو ألغِ الكفالة، أو احذف الفرد منها إن كانت مسودة.  المالية — كفالات نشطة: SPN_000006»
+- ok — 6b. Admin (Finance.Sponsorships.View): the SPN_ number links to the sponsorship — /finance/sponsorships?tab=sponsorships&open=01a16982-de46-78a4-8849-a6764f9dcf24
+- ok — 6c. after cancelling the sponsorship: 204 and the pill «متوفى» — BEN_FAM_000069 KPROOF-FAMW 5VTVU ابن 30508260135371 ابن ذكر 21 — — — — متوفى تعديل إعادة لنشط
+- ok — 7a. InventoryManager (no Inventory.Beneficiaries.Delete): no «حذف» on any member — 0
+- ok — 7b. Admin deletes the mistaken member (confirm names it) → 204, gone — 204 gone=true
+- ok — 8. a deactivated education status: gone from the add picker, still on the wife who holds it (marked) — add [12] held «KPROOF-FAMW 5VTVU دبلوم فني متقدم (غير مفعّل)»
+- ok — 5b. Storekeeper (no Members.Health): no «إعاقة» filter/badge, no «الصحة» column, never sent hasDisabledMember, never read the health picker — filter 0 badges 0 head «الرقم الاسم صلة القرابة النوع العمر التعليم العمل يتيم الحالة إجراءات » sent false picker false
+- ok — 9a. Storekeeper distribution form: «الأسرة» lists the new family — 14 options
+- ok — 9b. Cook meal line: «الأسرة» finds the family — KPROOF-مطبخ
+- ok — 9c. Accountant expense: «صرف لأسرة» finds the family — 
+- ok — sweep famw1-list @390 — scrollWidth 390/390, table true
+- ok — sweep famw1-list @768 — scrollWidth 768/768, table true
+- ok — sweep famw1-list @1100 — scrollWidth 1100/1100, table true
+- ok — sweep famw1-list @1440 — scrollWidth 1440/1440, table true
+- ok — axe family list (Admin) — 0 serious
+- ok — sweep famw1-create @390 — scrollWidth 390/390, drawer true
+- ok — sweep famw1-create @768 — scrollWidth 768/768, drawer true
+- ok — sweep famw1-create @1100 — scrollWidth 1100/1100, drawer true
+- ok — sweep famw1-create @1440 — scrollWidth 1440/1440, drawer true
+- ok — axe create stepper (Admin) — 0 serious
+- ok — sweep famw1-members @390 — scrollWidth 390/390, table true
+- ok — sweep famw1-members @768 — scrollWidth 768/768, table true
+- ok — sweep famw1-members @1100 — scrollWidth 1100/1100, table true
+- ok — sweep famw1-members @1440 — scrollWidth 1440/1440, table true
+- ok — axe members tab (Admin) — 0 serious
+- ok — sweep famw1-member-drawer @390 — scrollWidth 390/390, drawer true
+- ok — sweep famw1-member-drawer @768 — scrollWidth 768/768, drawer true
+- ok — sweep famw1-member-drawer @1100 — scrollWidth 1100/1100, drawer true
+- ok — sweep famw1-member-drawer @1440 — scrollWidth 1440/1440, drawer true
+- ok — axe member drawer (Admin) — 0 serious
+- ok — sweep famw1-lookups @390 — scrollWidth 390/390
+- ok — sweep famw1-lookups @768 — scrollWidth 768/768
+- ok — sweep famw1-lookups @1100 — scrollWidth 1100/1100
+- ok — sweep famw1-lookups @1440 — scrollWidth 1440/1440
+- ok — axe settings lookups (Admin) — 0 serious
+- ok — settings lookups: Arabic only — none
+- **`X-Total-Count`, quoted:** InventoryManager,
+  `GET /api/beneficiaries?includeInactive=false&page=0&pageSize=50` → `200 X-Total-Count=19 rows=19`.
+
+**Older suites re-run after the changes:** `bsw1` 15/0, `bsw2` 22/0, `bsw3` 26/0, `bsw4` 12/0.
+
+### Gates
+- `ng lint`: clean.
+- `ng build --configuration production`: clean apart from the known warnings:
+  - the unused `AssetsCards` import;
+  - the two component-style budgets;
+  - the initial bundle at **530.90 kB** (UIA-R recorded 530.68 kB; this session added 0.22 kB for `canOpen` and the
+    permission and label entries).
+- `ng test`: **68 files, 495 tests passed.** New specs: the member-form model, national-ID normalisation and warning,
+  and `canOpen`.
+- hex / date / NameEn / secret gates: 0.
+
+### Decisions taken where the plan was silent
+- **Up to 29 extra members in the stepper** (30 people with the head). The API accepts 30 others; the screen keeps the
+  prompt's 29.
+- **The national-ID warning is client-side and loose:** 14 digits, century 2 or 3, a real month and day. The server's
+  `nationalIdValid` is the answer after saving, and the warning never blocks.
+- **`NationalIdTaken` placement uses the server's member search** (`searchText` = each typed ID) to find the member
+  named in `existingMember`. That is the server's own rule, never a client uniqueness check. If the lookup fails, only
+  the placement is lost: the sentence still shows, at the top.
+- **The tab order puts «الكفالات» before «التوزيعات والوجبات»** (the prompt's order). The meal side of that tab is a link to
+  the kitchen meal-distribution report filtered to the family (gated by `canOpen`), because no per-family meal read
+  exists.
+- **The live-sponsorship hint is the server's own sentence** (`detail` already ends with it); the screen adds only the
+  `SPN_` list.
+- **Permission labels from the API still say «مستفيد»** (the `labelAr` of `Inventory.Beneficiaries.*`, e.g. «عرض
+  المستفيدين», «مرفقات المستفيد»). They are not renamed web-only (review note); recorded for an API label update.
+- **The status form is an `ams-drawer`**, not the reason dialog, because it needs status, date, reason kind and reason
+  together.
+
+### V4: callers that still load every family (recorded, not refactored; none was touched beyond its label)
+`ReferenceStore.beneficiaries()` / `activeBeneficiaries()` (`data/reference/reference-store.ts:336`) is the whole list,
+now with the head and member subqueries on every row. It feeds:
+- **the inventory distribution and return create selects:** `distributions-list.ts:93`, `returns-list.ts:95`,
+  `distribution-drawer.ts:87`;
+- **the inventory and kitchen report family filters:** `inventory/reports/reports-page.ts:130`,
+  `kitchen/reports/reports-page.ts:87`;
+- **name resolution:** `distribution-drawer.ts:180`, `distributions-list.ts:110`, `return-drawer.ts:63`, both report
+  registries, and the kitchen meal drawer.
+
+The family list itself and its drawer no longer load the whole list.
+
+### V1 — checked before W3 (it blocks W3)
+**Which sponsorship roles can read families** (roles holding `Finance.Sponsorships.Manage`, checked for
+`Inventory.Beneficiaries.View` with psql on `hr."AspNetRoleClaims"`):
+
+| Role | Sponsorships.Manage | Beneficiaries.View |
+|---|---|---|
+| Accountant | yes | **no** |
+| FinanceManager | yes | **no** |
+| Admin | yes | yes |
+
+**No Finance-gated members lookup exists.** `FinanceLookupAndSettingEndpoints.cs` offers `/lookups/beneficiaries`, not
+members.
+
+So the W3 member select (`GET /api/beneficiaries/{id}/members`, gated View) would return 403 for the Accountant and
+the FinanceManager. **Per V1/V5, the run stops before W3: API FAM-A6 is needed** —
+`GET /api/finance/lookups/beneficiaries/{familyId}/members`, gated on the sponsorship permissions, returning active
+members only as `{id, number, fullNameAr, relationAr, isOrphan}`, with no health data.
+
+### Disagreements with the API source
+None beyond W0 §2 (all recorded there). The only correction is to W0 §2.7: there is one model, not two.

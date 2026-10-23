@@ -53,7 +53,7 @@ try {
   await s.page.locator('#app-shell-warehouse-scope').selectOption(W);
   await s.page.waitForLoadState('networkidle');
   await s.page.getByRole('button', { name: 'صرف جديد' }).click();
-  await selectByPrefix(s.page.getByLabel('المستفيد'), benName);
+  await selectByPrefix(s.page.getByLabel('الأسرة'), benName);
   await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });
   await s.page.waitForResponse((r) => r.url().includes('/distributions/sources'));
   // D2 run: the radios render a tick after the response — wait for the option (≤ 5 s) before reading them.
@@ -139,7 +139,7 @@ try {
   // ─── source Any behaves as before (FEFO: A first) ─────────────────────────────────────────────────
   await visit(s.page, '/inventory/distributions');
   await s.page.getByRole('button', { name: 'صرف جديد' }).click();
-  await selectByPrefix(s.page.getByLabel('المستفيد'), benName);
+  await selectByPrefix(s.page.getByLabel('الأسرة'), benName);
   await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });
   await Promise.all([s.page.waitForURL(/open=/), s.page.getByRole('button', { name: 'حفظ' }).first().click()]);
   const dst2 = new URL(s.page.url()).searchParams.get('open');

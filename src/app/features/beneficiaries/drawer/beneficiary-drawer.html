@@ -7,12 +7,21 @@
         <div class="tab-info">
           @if (!editingInfo()) {
             <dl class="deflist">
-              <dt>رقم المستفيد</dt>
-              <dd>{{ d.beneficiaryNumber }}</dd>
-              <dt>الرقم القومي</dt>
-              <dd dir="ltr">{{ d.nationalId || '—' }}</dd>
-              <dt>تاريخ الميلاد</dt>
-              <dd><ams-date [value]="d.dateOfBirth" /></dd>
+              <dt>رقم الأسرة</dt>
+              <dd dir="ltr">{{ d.beneficiaryNumber }}</dd>
+              <dt>رب الأسرة</dt>
+              <dd data-testid="ben-head">
+                @if (d.head; as h) {
+                  {{ h.fullNameAr }} · <span dir="ltr">{{ h.memberNumber }}</span>
+                  @if (h.nationalId) {
+                    · <span dir="ltr">{{ h.nationalId }}</span>
+                  }
+                } @else {
+                  —
+                }
+              </dd>
+              <dt>الأفراد (المسجَّلون / المعلن)</dt>
+              <dd data-testid="ben-members-count">{{ d.membersCount }} / {{ d.declaredHouseholdSize ?? '—' }}</dd>
               <dt>الهاتف</dt>
               <dd dir="ltr">{{ d.phone || '—' }}</dd>
               <dt>الحالة الاجتماعية</dt>
@@ -27,26 +36,32 @@
                   —
                 }
               </dd>
-              <dt>أفراد الأسرة</dt>
-              <dd>{{ d.householdSize === null ? '—' : d.householdSize }}</dd>
+              <dt>حالة الدخل</dt>
+              <dd>{{ d.incomeStatus?.nameAr ?? '—' }}</dd>
+              <dt>الدخل الشهري</dt>
+              <dd>{{ d.monthlyIncome === null ? '—' : d.monthlyIncome + ' جنيه' }}</dd>
+              <dt>مصادر الدخل</dt>
+              <dd>{{ d.incomeSources || '—' }}</dd>
               <dt>العنوان</dt>
               <dd>{{ d.address || '—' }}</dd>
+              <dt>ملاحظات</dt>
+              <dd>{{ d.notes || '—' }}</dd>
               <dt>تاريخ التسجيل</dt>
               <dd><ams-date [value]="d.registeredOn" /></dd>
               <dt>الحالة</dt>
-              <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+              <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill></dd>
             </dl>
             <div class="form-actions">
               @if (permissions.has(BeneficiariesPermissions.Beneficiaries.Update)) {
                 <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
               }
-              @if (permissions.has(BeneficiariesPermissions.Beneficiaries.ChangeStatus)) {
+              @if (permissions.has(BeneficiariesPermissions.Beneficiaries.ChangeStatus) && !merged()) {
                 <ams-button variant="ghost" size="sm" [disabled]="togglingActive()" (click)="toggleActive()">
                   {{ d.isActive ? 'إيقاف' : 'تفعيل' }}
                 </ams-button>
               }
               @if (canDelete()) {
-                <ams-button variant="danger" size="sm" [disabled]="deleting()" (click)="deleteBeneficiary()" data-testid="ben-delete">حذف المستفيد</ams-button>
+                <ams-button variant="danger" size="sm" [disabled]="deleting()" (click)="deleteBeneficiary()" data-testid="ben-delete">حذف الأسرة</ams-button>
               }
             </div>
             @if (deleteError(); as msg) {
@@ -58,56 +73,12 @@
                       <li><b>{{ u.moduleAr }}</b> — {{ usageText(u) }}</li>
                     }
                   </ul>
-                  <p class="delete-refused__hint">المستفيد المرتبط بسجلات لا يُحذف؛ يبقى غير نشط.</p>
+                  <p class="delete-refused__hint">الأسرة المرتبطة بسجلات لا تُحذف؛ تبقى غير نشطة.</p>
                 }
               </div>
             }
           } @else {
-            <div class="formgrid">
-              <ams-field label="الاسم بالعربية" [value]="infoForm().fullNameAr" (valueChange)="updateInfoField('fullNameAr', $any($event))" />
-              <ams-field label="الرقم القومي" [value]="infoForm().nationalId" (valueChange)="updateInfoField('nationalId', $any($event))" />
-              <ams-field label="الهاتف" [value]="infoForm().phone" (valueChange)="updateInfoField('phone', $any($event))" />
-              <ams-field
-                label="الحالة الاجتماعية"
-                kind="select"
-                [options]="socialStatusOptions()"
-                [value]="infoForm().socialStatusId"
-                (valueChange)="updateInfoField('socialStatusId', $any($event) ?? '')"
-              />
-              <ams-field
-                label="الأولوية (اختياري)"
-                kind="select"
-                [optional]="true"
-                [options]="priorityOptions()"
-                [value]="infoForm().priorityId"
-                (valueChange)="updateInfoField('priorityId', $any($event) ?? '')"
-              />
-              <ams-check-list
-                class="span-all"
-                label="نوع الحالة (من 1 إلى 10)"
-                [options]="caseTypeOptions()"
-                [min]="caseTypesMin"
-                [max]="caseTypesMax"
-                [showErrors]="triedSave()"
-                [value]="infoForm().caseTypeIds"
-                (valueChange)="updateInfoField('caseTypeIds', $event)"
-              />
-              <ams-field
-                label="أفراد الأسرة"
-                kind="number"
-                [value]="infoForm().householdSize"
-                (valueChange)="updateInfoField('householdSize', $any($event))"
-              />
-              <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="updateInfoField('address', $any($event))" />
-              <ams-field
-                label="تاريخ الميلاد"
-                kind="date"
-                startView="year"
-                [value]="infoForm().dateOfBirth"
-                (valueChange)="updateInfoField('dateOfBirth', $any($event))"
-              />
-              <ams-field label="ملاحظات" [value]="infoForm().notes" (valueChange)="updateInfoField('notes', $any($event))" />
-            </div>
+            <app-family-info-form [(draft)]="infoForm" [held]="held()" [showErrors]="triedSave()" />
             @if (infoError(); as msg) {
               <p class="inline-error">{{ msg }}</p>
             }
@@ -119,6 +90,9 @@
         </div>
       }
 
+      @case ('members') {
+        <app-family-members-tab [family]="d" (changed)="saved.emit()" />
+      }
       @case ('att') {
         @if (canSeeAttachments() && beneficiaryId(); as id) {
           <app-beneficiary-attachments [beneficiaryId]="id" />
@@ -145,13 +119,18 @@
                       </div>
                     </div>
                   } @empty {
-                    <p class="empty-note">لم يُصرف له بعد.</p>
+                    <p class="empty-note">لم يُصرف للأسرة بعد.</p>
                   }
                 </div>
               }
             }
           } @else {
             <p class="empty-note">لا تملك صلاحية عرض سجل الصرف.</p>
+          }
+          @if (canOpenMealReport()) {
+            <p class="empty-note">
+              الوجبات: <a routerLink="/reports" [queryParams]="{ m: 'kitchen', r: 'meal-distributions', 'f.beneficiaryId': d.id }" data-testid="ben-meals-link">تقرير صرف الوجبات لهذه الأسرة</a>
+            </p>
           }
         </div>
       }
@@ -166,8 +145,8 @@
 </ams-drawer>
 
 <ams-confirm-dialog
-  title="حذف المستفيد"
-  [description]="'سيُحذف «' + (beneficiary()?.fullNameAr ?? '') + '» نهائيًا مع أنواع حالته ومرفقاته، ولا يمكن استرجاعه. يُحذف المستفيد غير النشط غير المرتبط بأي سجل فقط.'"
-  confirmLabel="حذف المستفيد"
+  title="حذف الأسرة"
+  [description]="'ستُحذف «' + (beneficiary()?.fullNameAr ?? '') + '» نهائيًا مع أفرادها وأنواع حالتها ومرفقاتها، ولا يمكن استرجاعها. تُحذف الأسرة غير النشطة غير المرتبطة بأي سجل فقط.'"
+  confirmLabel="حذف الأسرة"
   [busy]="deleting()"
 />

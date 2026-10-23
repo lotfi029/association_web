@@ -41,7 +41,7 @@ const AUDIT_COLUMN: Readonly<Record<string, string>> = {
   SourceSupplierId: 'المصدر',
   SourceText: 'المصدر',
   PayeeSupplierId: 'المستفيد',
-  PayeeBeneficiaryId: 'المستفيد',
+  PayeeBeneficiaryId: 'الأسرة',
   PayeeText: 'المستفيد',
   Reference: 'المرجع',
   Notes: 'الملاحظات',

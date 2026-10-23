@@ -51,8 +51,16 @@
               <dt>الأسرة</dt>
               <dd>
                 @if (canOpenFamily()) {
-                  <a [routerLink]="['/beneficiaries', d.beneficiaryId]">{{ d.beneficiaryNameAr }}</a>
+                  <a [routerLink]="['/beneficiaries', d.beneficiaryId]">
+                    @if (d.beneficiaryNumber) {
+                      أسرة <span dir="ltr">{{ d.beneficiaryNumber }}</span> —
+                    }
+                    {{ d.beneficiaryNameAr }}</a
+                  >
                 } @else {
+                  @if (d.beneficiaryNumber) {
+                    أسرة <span dir="ltr">{{ d.beneficiaryNumber }}</span> —
+                  }
                   {{ d.beneficiaryNameAr }}
                 }
               </dd>

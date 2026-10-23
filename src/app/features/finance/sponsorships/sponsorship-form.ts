@@ -3,8 +3,8 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions } from '@core/permissions/permissions';
-import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.service';
+import { FinancePermissions } from '@core/permissions/permissions';
+import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { IntervalUnit, SponsorshipPreset, SponsorshipRequest } from '@data/finance/models/sponsorship.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
@@ -73,24 +73,18 @@ const MAX_AMOUNT = 100_000_000;
         (picked)="pickBeneficiary($event)"
       />
       <div data-testid="sponsorship-member">
-        @if (canPickMember()) {
-          <ams-field
-            label="الفرد المكفول (اختياري)"
-            kind="select"
-            [optional]="true"
-            emptyLabel="الأسرة كلها"
-            [disabled]="!form().beneficiaryId"
-            [options]="memberOptions()"
-            [value]="form().memberId ?? ''"
-            (valueChange)="pickMember($any($event) || null)"
-          />
-          @if (!form().beneficiaryId) {
-            <p class="hint">اختر الأسرة أولًا.</p>
-          }
-        } @else {
-          <span class="spn-end__label">الفرد المكفول</span>
-          <span>{{ form().memberLabel ?? 'الأسرة كلها' }}</span>
-          <p class="hint">اختيار فرد بعينه يحتاج صلاحية عرض الأسر.</p>
+        <ams-field
+          label="الفرد المكفول (اختياري)"
+          kind="select"
+          [optional]="true"
+          emptyLabel="الأسرة كلها"
+          [disabled]="!form().beneficiaryId"
+          [options]="memberOptions()"
+          [value]="form().memberId ?? ''"
+          (valueChange)="pickMember($any($event) || null)"
+        />
+        @if (!form().beneficiaryId) {
+          <p class="hint">اختر الأسرة أولًا.</p>
         }
         @if (memberError(); as e) {
           <p class="inline-error" data-testid="sponsorship-member-error">{{ e }}</p>
@@ -187,20 +181,27 @@ export class SponsorshipForm {
 
   // ─── FAM-W3: the sponsored member ───────────────────────────────────────────────────────────
   private readonly permissions = inject(PermissionService);
-  private readonly membersApi = inject(FamilyMembersApiService);
-  /** The family's members are an `Inventory.Beneficiaries.View` read; without it the member is shown, never chosen, and
-   * nothing is called (V1 — FAM-A6, a Finance-gated members lookup, is still missing on the API). */
-  protected readonly canPickMember = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.View));
+  private readonly lookups = inject(FinanceLookupsApiService);
+  /** FAM-W4 (D1): the family's active members come from Finance's own lookup (API FAM-A6), gated like this form itself
+   * (`Finance.Sponsorships.Manage`) — so the Accountant and the FinanceManager choose a member too. */
+  private readonly canPickMember = computed(() =>
+    this.permissions.has(FinancePermissions.Sponsorships.Manage),
+  );
   private readonly members = rxResource({
     params: () => (this.canPickMember() ? this.form().beneficiaryId : null),
-    stream: ({ params }) => (params ? this.membersApi.list(params) : of([])),
+    stream: ({ params }) => (params ? this.lookups.familyMembers(params) : of([])),
   });
-  /** Active members, orphans first; a held member no longer active stays listed (the server then decides). */
+  /** The lookup's own order (active only, orphans first, then by number); a held member it no longer lists stays as its
+   * label (the server then decides). */
   protected readonly memberOptions = computed<readonly FieldOption[]>(() => {
-    const rows = (this.members.hasValue() ? this.members.value() : []).filter((m) => m.status === 'Active').sort((a, b) => Number(b.isOrphan) - Number(a.isOrphan));
-    const options = rows.map((m) => ({ value: m.id, label: `${m.fullNameAr} (${m.relationAr})${m.isOrphan ? ' — يتيم' : ''}` }));
+    const rows = this.members.hasValue() ? this.members.value() : [];
+    const options = rows.map((m) => ({
+      value: m.id,
+      label: `${m.fullNameAr} (${m.relationAr})${m.isOrphan ? ' — يتيم' : ''}`,
+    }));
     const f = this.form();
-    if (f.memberId && !options.some((o) => o.value === f.memberId)) options.unshift({ value: f.memberId, label: f.memberLabel ?? '—' });
+    if (f.memberId && !options.some((o) => o.value === f.memberId))
+      options.unshift({ value: f.memberId, label: f.memberLabel ?? '—' });
     return options;
   });
 

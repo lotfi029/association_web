@@ -9348,3 +9348,86 @@ nameen / secret gates pass.
 - **D1–D3 wait for API FAM-A6** (the Finance-gated members lookup): the sponsorship member picker for Finance roles,
   «أسرة BEN_x — …» in sponsorship rows, and the API's own label for the family-members catalog entity.
 - **FAM-W4 is now D1–D3 only.** D4 (the split's new-family step) is done here as part of E1.
+
+## FAM-W4 — D1–D3 on the web, against API FAM-A6 (cloud, claude/relaxed-carson-6dc2pf)
+
+API: association_api `claude/relaxed-gates-rnwsiy` @ **`c08a0a6`** (FAM-A6, draft PR #34). No API file was touched.
+
+The shapes used were read from that commit (the endpoint, the records, the commit message), and the source agrees with the FAM-A6
+summary:
+- **D1:** `GET /api/finance/lookups/beneficiaries/{familyId}/members` is gated on `Finance.Sponsorships.Manage` only. It
+  returns `[{id, number, fullNameAr, relationAr, isOrphan}]`: active members only, orphans first, no health data. An
+  unknown family gives 404 `Finance.BeneficiaryNotFound`; an inactive or merged family gives `[]`.
+- **D2:** `beneficiaryNumber` is appended to `SponsorshipSummary` (after `member`) and to `SponsorshipDetail` (last).
+- **D3:** only the seven family permissions' `labelAr` changed («عرض الأسر», «إضافة أسرة», «عرض مرفقات الأسرة» …). The
+  API still sends no entity heading; the owner keeps those in the web.
+
+### D1 — every Finance role can choose a member
+- `data/finance/models/finance-lookup.model.ts`: added `FinanceFamilyMemberLookupItem`.
+- `data/finance/finance-lookups-api.service.ts`: added `familyMembers(familyId)`.
+- `features/finance/sponsorships/sponsorship-form.ts`:
+  - **Removed:** the `Beneficiaries.View` branch, the read-only fallback and its hint (the W3 degradation), and the
+    `FamilyMembersApiService` / `BeneficiariesPermissions` imports.
+  - **The members read** is the Finance lookup, requested when the caller holds `Finance.Sponsorships.Manage` (the
+    form's own gate).
+  - **The select** is always shown, with «اختر الأسرة أولًا.» before a family is picked.
+  - **The options** keep the lookup's own order; each label is «الاسم (الصلة)», plus « — يتيم» for an orphan.
+  - **On edit**, a held member the lookup no longer lists is kept as its stored label, so the server decides.
+
+### D2 — «أسرة BEN_x — …» in the list and the drawer
+- `data/finance/models/sponsorship.model.ts`:
+  - `SponsorshipSummary.beneficiaryNumber: string`;
+  - `SponsorshipDetail.beneficiaryNumber?: string | null`.
+- `sponsorships-page.html` / `.ts`: the beneficiary cell (and its sort/search text) reads «أسرة <ltr>BEN_x</ltr> — family
+  name — member (relation)», followed by the «يتيم» pill.
+- `sponsorship-drawer.html`: «الأسرة» shows «أسرة BEN_x — name». It is a link when the caller can open the family, and plain
+  text otherwise.
+
+### D3 — permission labels
+The web shows each permission's `labelAr` exactly as the API sends it, and has no per-permission override, so the API's
+new wording appears with no code change. The entity headings («الأسر», «مرفقات الأسر», «أفراد الأسرة») were already set
+in FAM-W1 in `util/enum-labels.ts`; only a stale comment there was updated.
+
+`data/reference/fam-baseline.ts` now names `c08a0a6` and the new route.
+
+### Proofs (`e2e/cloud/famw3.mjs`, rewritten section 3)
+- **3a**, for the Accountant and the FinanceManager each:
+  - creates a sponsorship and picks the orphan daughter;
+  - calls `/api/finance/lookups/beneficiaries/{id}/members` only, never `/api/beneficiaries/{id}/members`;
+  - gets 0 × 403.
+- **3b:** the list row and the drawer read «أسرة BEN_x — KPROOF… أسرة أ — KPROOF… ابنة يتيمة (ابنة)» with «يتيم».
+- **3c:** as Admin, /roles → InventoryManager → «الصلاحيات» shows «عرض الأسر», «إضافة أسرة» and «عرض مرفقات الأسرة», and
+  no «مستفيد» wording.
+- **Cleanup:** the two new sponsorships are cancelled, never deleted (BR-007).
+
+The first run gave 36 steps with 2 failures, both 3b: the bundle ng serve served was from before the template edits.
+After a clean ng serve rebuild the run gave **36 / 0**.
+The drawer link markup was then laid out the way prettier lays it out (my lines only), and famw3 was run again: **36 / 0**.
+
+**Re-runs:**
+
+| Suite | Result |
+|---|---|
+| famw1 | 67 / 0 |
+| famw2 | 62 / 0 |
+| famw3 | 36 / 0 |
+| bsw1 | 15 / 0 |
+| bsw2 | 22 / 0 |
+| w12 (every role: 403 / visible GUID / Latin sweep) | 698 / 0 |
+
+**Gates:**
+- `ng lint`: clean.
+- `ng test`: 72 files, 519 tests, all pass.
+- Production build: clean. Initial 530.89 kB, with the budget warning that was already there.
+- hex / date / nameen gates: pass.
+- Prettier: only the lines changed here were formatted. The files that were already unformatted at HEAD stay as they
+  were (E5).
+
+**Environment:** the worker restarted before the run. The services were brought back with the same bring-up as FAM-W3a
+(the repo's seed scripts plus the minimal KPROOF lookups).
+
+### Release
+API PR #34 (including FAM-A6 `c08a0a6`) and web PR #21 are one coupled release: merge and deploy them together, API
+first, in the order from `docs/FAM-W-CODE-REVIEW.md` § Release order.
+
+Nothing is left open on the web side. PR #21 stays a draft.

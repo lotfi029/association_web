@@ -3,8 +3,8 @@
 //   1. Admin (Inventory.Beneficiaries.View): the create form's «الفرد المكفول» lists the family's active members, the
 //      orphan first with «يتيم»; choosing another family clears it; POST carries memberId; the detail shows the member.
 //   2. The list shows «الأسرة — الفرد (صلة)» + «يتيم»; a family filter offers «الفرد المكفول», which sends ?memberId=.
-//   3. Accountant (no Beneficiaries.View — FAM-A6 still missing, V1): the form shows «الأسرة كلها» and the note, never
-//      calls the family's member list (zero 403), sends memberId null.
+//   3. FAM-W4: the Accountant and the FinanceManager choose the orphan through Finance's own lookup (API FAM-A6) — 0 × 403 —
+//      and read «أسرة BEN_x — … (ابنة) يتيم» in the list and the drawer; the role screen shows the API's family labels.
 //   4. A Draft naming a member who left → «حفظ» → 409 `Sponsorship.MemberInactive`, INLINE under the member field.
 //   5. A sponsored son split into a new family → the detail's «سجل الأسرة / النقل» says it moved, both families named.
 //   6. The family's «الكفالات» tab names the member; the global search shows the matched member in its detail line.
@@ -195,33 +195,103 @@ try {
   );
   await proof.step(ad, 'list filtered by member');
 
-  // ─── 3. Accountant: no family read, no member choice ─────────────────────────────────────────────────────────────
-  const acc = await login(browser, 'Accountant');
-  await visit(acc.page, '/finance/sponsorships?tab=sponsorships');
-  await acc.page.getByRole('button', { name: 'كفالة جديدة' }).click();
-  const af = acc.page.locator('[data-testid="sponsorship-form"]');
-  await pick(af.locator('ams-supplier-lookup-picker'), donor.nameAr);
-  await pick(af.locator('app-finance-beneficiary-picker'), `${TAG} أسرة أ`);
-  const am = await text(af.getByTestId('sponsorship-member'));
-  await field(af, 'المبلغ لكل فترة').locator('input').fill('100');
-  await fillDate(field(af, 'تبدأ من'), today);
-  const [ar] = await Promise.all([
-    res(acc.page, 'POST', '/api/finance/sponsorships'),
-    acc.page.getByRole('button', { name: 'إنشاء الكفالة' }).click(),
-  ]);
-  const ab = JSON.parse(ar.request().postData() ?? '{}');
-  ids.spn3 = (await ar.json()).id;
-  const membersCalls = acc.net.filter((n) => /\/api\/beneficiaries\/[^/]+\/members/.test(n.path));
-  proof.check(
-    '3. Accountant: «الأسرة كلها» + «يحتاج صلاحية عرض الأسر», no member-list call, POST memberId null',
-    am.includes('الأسرة كلها') &&
-      am.includes('صلاحية عرض الأسر') &&
-      membersCalls.length === 0 &&
-      ar.status() === 201 &&
-      ab.memberId === null,
-    `«${am}» calls ${membersCalls.length}`,
-  );
-  await proof.step(acc, 'accountant create without member choice');
+  // ─── 3. FAM-W4 (D1/D2): the Finance roles choose a member through Finance's own lookup (API FAM-A6) ───────────────
+  for (const role of ['Accountant', 'FinanceManager']) {
+    const fs = await login(browser, role);
+    await visit(fs.page, '/finance/sponsorships?tab=sponsorships');
+    await fs.page.getByRole('button', { name: 'كفالة جديدة' }).click();
+    const ff = fs.page.locator('[data-testid="sponsorship-form"]');
+    await pick(ff.locator('ams-supplier-lookup-picker'), donor.nameAr);
+    await pick(ff.locator('app-finance-beneficiary-picker'), `${TAG} أسرة أ`);
+    const sel = ff.getByTestId('sponsorship-member').locator('select');
+    await sel
+      .locator(`option[value="${daughter.id}"]`)
+      .waitFor({ state: 'attached', timeout: 10000 });
+    const fopts = await sel.locator('option').allInnerTexts();
+    await sel.selectOption(daughter.id);
+    await field(ff, 'المبلغ لكل فترة').locator('input').fill('100');
+    await fillDate(field(ff, 'تبدأ من'), today);
+    const [fr] = await Promise.all([
+      res(fs.page, 'POST', '/api/finance/sponsorships'),
+      fs.page.getByRole('button', { name: 'إنشاء الكفالة' }).click(),
+    ]);
+    const fb = JSON.parse(fr.request().postData() ?? '{}');
+    const sid = (await fr.json()).id;
+    ids[`spn3${role}`] = sid;
+    const lookupCalls = fs.net.filter((n) =>
+      n.path.startsWith(`/api/finance/lookups/beneficiaries/${ids.f}/members`),
+    );
+    const familyCalls = fs.net.filter((n) => /^\/api\/beneficiaries\/[^/]+\/members/.test(n.path));
+    const forbidden = fs.net.filter((n) => n.status === 403);
+    proof.check(
+      `3a. ${role}: «الفرد المكفول» from GET /finance/lookups/beneficiaries/{id}/members (200), the orphan first with «يتيم»; POST memberId = the orphan → 201; no /api/beneficiaries call; 0 × 403`,
+      lookupCalls.length > 0 &&
+        lookupCalls.every((n) => n.status === 200) &&
+        fopts[1]?.includes('ابنة يتيمة') &&
+        fopts[1]?.includes('يتيم') &&
+        fr.status() === 201 &&
+        fb.memberId === daughter.id &&
+        familyCalls.length === 0 &&
+        forbidden.length === 0,
+      `${fopts.join(' | ')}; lookup ${lookupCalls.length}, family calls ${familyCalls.length}, 403 ${forbidden.length}`,
+    );
+    const number = (await must('Admin', 'GET', `/api/beneficiaries/${ids.f}`)).beneficiaryNumber;
+    const drawerFamily = await text(
+      fs.page.locator('.ams-drawer').first().locator('.deflist dd').nth(1),
+    );
+    const drawerMember = await text(
+      fs.page.locator('.ams-drawer').first().getByTestId('sponsorship-member'),
+    );
+    await visit(fs.page, '/finance/sponsorships?tab=sponsorships');
+    await pick(
+      fs.page.getByTestId('sponsorship-filters').locator('app-finance-beneficiary-picker'),
+      `${TAG} أسرة أ`,
+    );
+    await fs.page.waitForTimeout(800);
+    const row =
+      (await fs.page.locator('tr.ams-table-row').allInnerTexts())
+        .map((t) => plainText(t).replace(/\s+/g, ' '))
+        .find((t) => t.includes('ابنة يتيمة')) ?? '';
+    proof.check(
+      `3b. ${role}: the list and the drawer read «أسرة ${number} — … — … (ابنة)» with «يتيم» (D2, API beneficiaryNumber)`,
+      row.includes(`أسرة ${number} — ${TAG} أسرة أ — ${TAG} ابنة يتيمة (ابنة)`) &&
+        row.includes('يتيم') &&
+        drawerFamily.includes(`أسرة ${number} — ${TAG} أسرة أ`) &&
+        drawerMember.includes('ابنة يتيمة') &&
+        drawerMember.includes('يتيم'),
+      `row «${row}» drawer «${drawerFamily}» / «${drawerMember}»`,
+    );
+    await proof.step(fs, `${role} names a member`);
+  }
+
+  // ─── 3c. D3: the permission labels come from the API (FAM-A6 says «الأسرة») ─────────────────────────────────────────
+  {
+    const im = (await must('Admin', 'GET', '/api/roles')).find(
+      (r) => r.name === 'InventoryManager',
+    );
+    await visit(ad.page, '/roles');
+    await ad.page
+      .getByText(im.nameAr ?? im.name, { exact: true })
+      .first()
+      .click();
+    await ad.page.getByRole('tab', { name: 'الصلاحيات' }).first().click();
+    const tp = ad.page.locator('.tab-permissions').first();
+    await tp
+      .getByText('عرض الأسر', { exact: true })
+      .first()
+      .waitFor({ timeout: 10000 })
+      .catch(() => {});
+    const t = plainText(await tp.innerText());
+    proof.check(
+      "3c. D3: the role's permissions show the API's family labels («عرض الأسر»، «إضافة أسرة»، «عرض مرفقات الأسرة») and no «المستفيدين / المستفيد» for families",
+      ['عرض الأسر', 'إضافة أسرة', 'عرض مرفقات الأسرة'].every((x) => t.includes(x)) &&
+        !/عرض المستفيدين|إضافة مستفيد|مرفقات المستفيد/.test(t),
+      ['عرض الأسر', 'إضافة أسرة', 'عرض مرفقات الأسرة']
+        .map((x) => `${x}:${t.includes(x)}`)
+        .join(' '),
+    );
+    await proof.step(ad, 'role permissions with family labels');
+  }
 
   // ─── 4. inline Sponsorship.MemberInactive ────────────────────────────────────────────────────────────────────────
   ids.h = await family(`${TAG} أسرة ج`, familyHead(`${TAG} رب ج`), [member(`${TAG} مغادر`, 'Son')]);
@@ -371,7 +441,7 @@ try {
 } finally {
   await browser.close();
   // Tidy: the proof's Draft / Active sponsorships cancelled (a status, never a delete).
-  for (const k of ['spn1', 'spn2', 'spn3', 'spn4', 'spn5'])
+  for (const k of ['spn1', 'spn2', 'spn3Accountant', 'spn3FinanceManager', 'spn4', 'spn5'])
     if (ids[k])
       await api('Admin', 'POST', `/api/finance/sponsorships/${ids[k]}/cancel`, {
         reason: 'KPROOF FAM-W3 نهاية الإثبات',

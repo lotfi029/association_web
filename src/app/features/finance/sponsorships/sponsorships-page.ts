@@ -192,7 +192,13 @@ export class SponsorshipsPage {
       case 'sponsor':
         return row.sponsorNameAr;
       case 'beneficiary':
-        return row.member ? `${row.beneficiaryNameAr} — ${row.member.fullNameAr} (${row.member.relationAr})` : row.beneficiaryNameAr;
+        return [
+          row.beneficiaryNumber ? `أسرة ${row.beneficiaryNumber}` : null,
+          row.beneficiaryNameAr,
+          row.member ? `${row.member.fullNameAr} (${row.member.relationAr})` : null,
+        ]
+          .filter(Boolean)
+          .join(' — ');
       case 'amount':
         return money(row.amount);
       case 'preset':

@@ -87,6 +87,9 @@
       (rowClicked)="openPage($event.id)"
     >
       <ng-template amsCellTemplate="beneficiary" let-row>
+        @if (row.beneficiaryNumber) {
+          أسرة <span dir="ltr">{{ row.beneficiaryNumber }}</span> —
+        }
         {{ row.beneficiaryNameAr }}
         @if (row.member; as m) {
           <span class="spn-member">— {{ m.fullNameAr }} ({{ m.relationAr }})</span>

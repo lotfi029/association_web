@@ -32,7 +32,8 @@ export const ENUM_LABELS = {
     'Inventory.Adjustments': 'التسويات',
     'Inventory.Batches': 'الدفعات',
     'Inventory.Beneficiaries': 'الأسر',
-    // BS-W1: the API's BS-A3 entity of `Inventory.Beneficiaries.Attachments.*` (its catalog says «مرفقات المستفيد»).
+    // BS-W1: the API's BS-A3 entity of `Inventory.Beneficiaries.Attachments.*`. The API sends no entity heading; since
+    // FAM-A6 its per-permission labels say «الأسرة» too («عرض مرفقات الأسرة»), and these headings stay the web's.
     'Inventory.BeneficiaryAttachments': 'مرفقات الأسر',
     // FAM-W1: the API's FAM-A2 entity of `Inventory.Beneficiaries.Members.Health`.
     'Inventory.FamilyMembers': 'أفراد الأسرة',

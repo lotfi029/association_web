@@ -84,6 +84,8 @@ export interface SponsorshipSummary {
   readonly isOpenEnded: boolean;
   /** FAM-A3: the sponsored member, or null = the whole family. */
   readonly member: SponsorshipMemberRef | null;
+  /** FAM-A6: the family's `BEN_` number ('' when the family can't be read). */
+  readonly beneficiaryNumber: string;
 }
 
 /** FAM-A3 `SponsorshipMemberRef` — the sponsored member of the family. */
@@ -141,6 +143,8 @@ export interface SponsorshipDetail {
   readonly member: SponsorshipMemberRef | null;
   /** FAM-A4: the family moves this sponsorship went through; absent before FAM-A4. */
   readonly history?: readonly SponsorshipHistoryItem[] | null;
+  /** FAM-A6: the family's `BEN_` number (last field). */
+  readonly beneficiaryNumber?: string | null;
 }
 
 /**

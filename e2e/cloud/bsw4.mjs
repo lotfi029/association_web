@@ -56,7 +56,8 @@ const newBeneficiary = async (label) =>
     notes: 'KPROOF BS-W4',
     head: familyHead(`KPROOF-رب ${label} ${tag}`),
   })).id;
-const deactivate = (id) => api('PUT', `/api/beneficiaries/${id}/active`, { isActive: false });
+// FC A1: the family's state is a status (`POST /api/families/{id}/status`), no longer the FAM `/active` toggle.
+const deactivate = (id) => api('POST', `/api/families/${id}/status`, { status: 'Inactive', reason: 'KPROOF BS-W4 غير نشطة' });
 const active = await newBeneficiary('نشط');
 const linked = await newBeneficiary('مكفول');
 const free = await newBeneficiary('للحذف');
@@ -98,7 +99,7 @@ try {
 
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, `/families/${free}`);
-  await im.page.getByRole('button', { name: 'تفعيل' }).waitFor();
+  await im.page.getByTestId('family-status-open').waitFor(); // FC W1: «تغيير حالة الأسرة» replaced «تفعيل»
   proof.check('InventoryManager, an INACTIVE beneficiary: no «حذف الأسرة» (no Inventory.Beneficiaries.Delete)', (await deleteButton(im.page).count()) === 0, (await im.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
   await proof.step(im, 'inactive, no delete permission');
   await im.context.close();
@@ -117,7 +118,7 @@ try {
   const panel = ad.page.getByTestId('ben-delete-error');
   await panel.waitFor();
   const panelText = plainText(await panel.innerText()).replace(/\s+/g, ' ');
-  const sqlCount = psql(`select count(*), count(*) filter (where "Status" = 5) from fin."Sponsorships" where "BeneficiaryId" = '${linked}'`);
+  const sqlCount = psql(`select count(*), count(*) filter (where "Status" = 5) from fin."Sponsorships" where "FamilyId" = '${linked}'`);
   const [count, cancelled] = sqlCount.split('|').map(Number);
   proof.check(
     '409 Beneficiary.InUse: the server sentence + «المالية — كفالات: 1 (منها 1 ملغاة)» = psql; the dialog closed, the row stays',
@@ -152,7 +153,7 @@ try {
     `select (select count(*) from ben."Families" where "Id" = '${free}'), (select count(*) from ben."FamilyCaseTypes" where "FamilyId" = '${free}'), (select count(*) from ben."Attachments" where "FamilyId" = '${free}')`,
   );
   const audit = psql(
-    `select action, old_values -> 'deleteSnapshot' ->> 'fullNameAr', old_values -> 'deleteSnapshot' -> 'attachments' -> 0 ->> 'title', old_values -> 'deleteSnapshot' -> 'caseTypesAr' ->> 0 from shared.audit_logs where entity_name = 'Beneficiary' and entity_id = '${free}' and action = 3`,
+    `select action, old_values -> 'deleteSnapshot' ->> 'fullNameAr', old_values -> 'deleteSnapshot' -> 'attachments' -> 0 ->> 'title', old_values -> 'deleteSnapshot' -> 'caseTypesAr' ->> 0 from shared.audit_logs where entity_name in ('Family', 'Beneficiary') and entity_id = '${free}' and action = 3`,
   );
   proof.check(
     '«حذف الأسرة» → DELETE 204 → /beneficiaries; psql: beneficiary 0, case types 0, attachments 0; audit Delete row with deleteSnapshot',

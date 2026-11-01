@@ -9560,3 +9560,55 @@ API restarted from that build before the e2e.
     and the API's stored totals; housing (Apartment / Rented / 3 rooms → «شقة», «إيجار») and research («تستحق») saved and
     read back; every tab: zero GUIDs, Arabic only, axe 0 serious; the 390/768/1100/1440 sweep.
   - **fcw0 40/0** (+1: no governorate → refused), **famw1 67/0, bsw2 22/0, famw2 62/0, famw3 36/0.**
+
+## W3 — families: needs, waiting list, families list, health on screen (cloud, claude/zen-tesla-fhzde4)
+
+Families run, phase W3, against API `claude/zen-tesla-fhzde4` @ `66d05db` (A5 + the ERD rule 6 totals fix, below); the API
+restarted from that build before the e2e.
+
+### What changed
+- **«الاحتياجات» tab** (`needs/needs-tab.ts`): one card per need — `NED_` number, root, «الأسرة» or the person, the status
+  derived from its lines, priority, «بيانات صحية» on a sensitive root, «منذ», the one-time and monthly cost, open / total
+  lines; the lines table (item path, description, quantity × unit, total, frequency, status pill + its reason, «الحالة» /
+  «تعديل» / «حذف»); the need's documents («تنزيل», «حذف», «+ مستند»); «+ بند» on a card presets its root and person.
+  `?section=needs` opens the tab (the waiting list's line rows).
+- **One need drawer** (`needs/need-drawer.ts`, stacked `ams-drawer`) for: add (root → «لمن» from the root's rules — only
+  the people the minimum age and the eligible social statuses allow, the others listed «مستبعَد n: الاسم — السبب» → item
+  by path → quantity, unit and unit cost prefilled from the item → frequency, dates, place, priority, status
+  «مفتوح» / «انتظار», notes; the toast says «أُنشئ الاحتياج NED_x» or «أُضيف البند إلى الاحتياج المفتوح NED_x»); edit
+  (root and person fixed); the status change (a reason for «انتظار» / «ملغى»; with «انتظار» the prompt «نقل المستفيد … /
+  نقل الأسرة إلى قائمة الانتظار», never pre-ticked); a document (`ams-file-drop`, the family attachments' 9 extensions and
+  10 MB, type, optional line, date, title, note → multipart). Every refusal shows the server's sentence inline.
+- **«قائمة الانتظار»** — a tab of «الأسر والمستفيدون» (`/families?tab=waiting`, IA rule: no new top-level route) with the
+  bell badge `waiting` (`GET /api/waiting-list/counts`, total; invalidated by any write under `/api/families`,
+  `/api/need-lines`, `/api/needs`): three kinds (أسر · مستفيدون · بنود احتياج, each with its count), search, server-paged
+  (0-based, `X-Total-Count`), days waited, the reason; a row opens the family.
+- **Families list:** the waiting counts as three stat cards (links to the tab); new filters — family status, governorate,
+  need root, researcher opinion, «لها احتياجات مفتوحة», «لها بنود في الانتظار», «هوية ناقصة»; columns «صافي الدخل»,
+  «احتياجات مفتوحة».
+- **«سجل التغييرات»** under «سجل الأسرة» (`history/family-audit-trail.ts`): the audit trail (`GET /history`, F2 names)
+  as when / who / what (Arabic entity and action names, a changed-field count — column names are code, never shown); a
+  sensitive need's row is only «بيانات صحية مخفية» (F4).
+- **«الدخل والمصروفات»** (W2 tab): a summary — net (red below zero), per person, active members — and a Deceased / Left
+  person's line struck through with «لا تُحتسب (غادر)» (ERD rule 6).
+- **API fix found here** (`66d05db`): the stored totals counted a Left / Deceased person's lines and needs; ERD rule 6
+  excludes them. Fixed in `FamilyTotalsService`, proof `fc2 2.8` (8/8).
+- e2e fixes for the rename that the W1 run missed: `bsw4` / `bsw5b` SQL used `fin."Sponsorships"."BeneficiaryId"` and
+  `"PayeeBeneficiaryId"` (now `FamilyId` / `PayeeFamilyId`).
+
+### Gates (observed)
+- `ng lint`: pass. `ng test`: **529/529** (+ the need-view specs: status pills, items by path, the eligibility reasons).
+  `ng build --configuration production`: pass. Its budget warnings are pre-existing: the initial bundle was 21.02 kB over
+  at W2 and is 24.05 kB over now (+3 kB: the waiting badge source and the menu-button extension); `report-shell.scss` and
+  `app-sidebar.scss` unchanged. hex / date / nameen gates: 0.
+- e2e against API `66d05db` (restarted), ng serve :4200:
+  - **fcw2 (new): 47 steps, 0 failures** — a family root line (2 × 500 = 1,000.00, no person asked), the card; «+ بند»
+    presets the root and the second line joins the same need (`created=false`, the toast names it); «زواج» lists the
+    ineligible people with the reason; the line → «انتظار» without a reason is refused client-side, with one and «نقل
+    الأسرة» → 204, the line pill «انتظار», the family «Waiting» (API); a need document uploaded and listed; the waiting
+    list (family under «أسر», the line with its reason under «بنود احتياج», the bell); a line row opens the family on
+    «الاحتياجات»; «لها بنود في الانتظار» sends `hasWaitingLines=true`. **Health (F4):** Admin adds a medical line and
+    document through the API; the Storekeeper (View + Attachments.View, no Health) sees no medical card, no medical
+    document in «المرفقات» (the ordinary one is listed), and «سجل التغييرات» shows «بيانات صحية مخفية» with no medical
+    text; the InventoryManager (Health) sees the medical card. Zero GUIDs, Arabic only, axe 0 serious, the sweep.
+  - **fcw1: 46 steps, 0 failures** (+ the Left son's 300 struck through «لا تُحتسب», net still 1,099.50).

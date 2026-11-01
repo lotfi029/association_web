@@ -9,6 +9,7 @@ import type { FamilyEvent } from '@data/beneficiaries/models/family-restructure.
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { eventSummary } from './event-summary';
+import { FamilyAuditTrail } from './family-audit-trail';
 
 /** «أسر مدمجة» shows up to this many; more reads «و N أخرى» (a merge target rarely has more). */
 export const MERGED_SHOWN = 50;
@@ -21,7 +22,7 @@ export const MERGED_SHOWN = 50;
  */
 @Component({
   selector: 'app-family-history',
-  imports: [AmsDate, AmsEmpty, RouterLink],
+  imports: [AmsDate, AmsEmpty, FamilyAuditTrail, RouterLink],
   templateUrl: './family-history.html',
   styleUrls: ['../family-shared.scss', './family-history.scss'],
 })

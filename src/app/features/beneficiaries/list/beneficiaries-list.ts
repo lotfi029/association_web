@@ -2,6 +2,7 @@ import { HttpParams, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { money } from '@core/format/format';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
@@ -10,7 +11,11 @@ import { openOnNewParam } from '@core/router/new-param';
 import { beneficiaryListParams } from '@data/beneficiaries/beneficiaries-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
-import type { BeneficiaryListQuery, BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
+import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
+import { FAMILY_STATUS_LABELS, type BeneficiaryListQuery, type BeneficiarySummary, type FamilyStatus } from '@data/beneficiaries/models/beneficiary.model';
+import { RESEARCHER_OPINIONS } from '@data/beneficiaries/models/case-data.model';
+import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { AmsStatCard } from '@ui/stat-card/stat-card';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
@@ -34,6 +39,9 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'caseType', label: 'نوع الحالة' },
   { key: 'priority', label: 'الأولوية' },
   { key: 'income', label: 'حالة الدخل' },
+  // FC W3: the stored totals (F8).
+  { key: 'net', label: 'صافي الدخل', numeric: true },
+  { key: 'openNeeds', label: 'احتياجات مفتوحة', numeric: true },
   { key: 'isActive', label: 'الحالة' },
 ];
 
@@ -47,13 +55,15 @@ type SortKey = '' | 'priorityRank' | 'membersCount';
  */
 @Component({
   selector: 'app-beneficiaries-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, BeneficiaryDrawer, FamilyCreate],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsStatCard, AmsCellTemplateDirective, BeneficiaryDrawer, FamilyCreate],
   templateUrl: './beneficiaries-list.html',
   styleUrl: './beneficiaries-list.scss',
 })
 export class BeneficiariesListPage {
   private readonly lookupsApi = inject(BeneficiaryLookupsApiService);
   private readonly familyLookups = inject(FamilyLookupsApiService);
+  private readonly caseApi = inject(CaseDataApiService);
+  private readonly needsApi = inject(NeedsApiService);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly toast = inject(ToastBus);
   private readonly router = inject(Router);
@@ -79,6 +89,14 @@ export class BeneficiariesListPage {
   protected readonly orphansOnly = signal(false);
   protected readonly disabledOnly = signal(false);
   protected readonly sort = signal<SortKey>('');
+  // FC W3: the case-study filters.
+  protected readonly statusFilter = signal('');
+  protected readonly governorateFilter = signal('');
+  protected readonly needRootFilter = signal('');
+  protected readonly opinionFilter = signal('');
+  protected readonly openNeedsOnly = signal(false);
+  protected readonly waitingLinesOnly = signal(false);
+  protected readonly missingIdentityOnly = signal(false);
 
   private readonly query = computed<BeneficiaryListQuery>(() => ({
     includeInactive: this.includeInactive(),
@@ -91,6 +109,13 @@ export class BeneficiariesListPage {
     // Health data (plan §6): only ever sent by a holder of Members.Health — a 403 otherwise.
     hasDisabledMember: (this.canHealth() && this.disabledOnly()) || undefined,
     sort: this.sort() || undefined,
+    status: (this.statusFilter() || undefined) as FamilyStatus | undefined,
+    governorateId: this.governorateFilter() || undefined,
+    needRootId: this.needRootFilter() || undefined,
+    researcherOpinion: this.opinionFilter() || undefined,
+    hasOpenNeeds: this.openNeedsOnly() || undefined,
+    hasWaitingLines: this.waitingLinesOnly() || undefined,
+    missingIdentity: this.missingIdentityOnly() || undefined,
   }));
 
   protected readonly paging = new PagingQuery(() => this.query(), { firstPage: 0, total: (): number => this.total() });
@@ -122,6 +147,26 @@ export class BeneficiariesListPage {
   );
   protected readonly incomeFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل حالات الدخل', this.incomes.value() ?? []));
   protected readonly educationFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل حالات التعليم', this.educations.value() ?? []));
+  private readonly governorates = rxResource({ stream: () => this.caseApi.picker('governorates') });
+  private readonly needRoots = rxResource({ stream: () => this.needsApi.pickerTree() });
+  private readonly waitingCounts = rxResource({ stream: () => this.needsApi.waitingCounts() });
+  protected readonly waiting = computed(() => this.waitingCounts.value() ?? null);
+  protected readonly statusFilterOptions: readonly FieldOption[] = [
+    { value: '', label: 'كل الحالات' },
+    ...(Object.entries(FAMILY_STATUS_LABELS) as [FamilyStatus, string][]).map(([value, label]) => ({ value, label })),
+  ];
+  protected readonly governorateFilterOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل المحافظات' },
+    ...(this.governorates.value() ?? []).map((g) => ({ value: g.id, label: g.nameAr })),
+  ]);
+  protected readonly needRootFilterOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل الاحتياجات' },
+    ...(this.needRoots.value() ?? []).map((r) => ({ value: r.id, label: r.nameAr })),
+  ]);
+  protected readonly opinionFilterOptions: readonly FieldOption[] = [
+    { value: '', label: 'كل آراء الباحث' },
+    ...RESEARCHER_OPINIONS.map(([value, label]) => ({ value, label })),
+  ];
   protected readonly sortOptions: readonly FieldOption[] = [
     { value: '', label: 'الترتيب: الرقم' },
     { value: 'priorityRank', label: 'الترتيب: الأولوية' },
@@ -151,6 +196,10 @@ export class BeneficiariesListPage {
         return row.priority?.nameAr ?? '—';
       case 'income':
         return row.incomeStatus?.nameAr ?? '—';
+      case 'net':
+        return row.totals ? money(row.totals.netIncome) : '—';
+      case 'openNeeds':
+        return row.totals ? String(row.totals.openNeedsCount) : '—';
       case 'isActive':
         return row.statusAr;
       default:

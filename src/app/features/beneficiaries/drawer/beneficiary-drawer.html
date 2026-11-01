@@ -156,6 +156,9 @@
       @case ('members') {
         <app-family-members-tab [family]="d" (changed)="saved.emit()" />
       }
+      @case ('needs') {
+        <app-family-needs-tab [family]="d" [readOnly]="!!merged()" (changed)="saved.emit()" />
+      }
       @case ('money') {
         <app-family-money-tab [family]="d" [readOnly]="!!merged()" (changed)="saved.emit()" />
       }

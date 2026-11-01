@@ -89,3 +89,35 @@
     grid-template-columns: 1fr;
   }
 }
+
+.money-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  align-items: baseline;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--subsurface);
+  font-size: var(--fs-body);
+}
+
+.negative {
+  color: var(--danger);
+}
+
+tr.excluded td {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+tr.excluded .excluded-note {
+  text-decoration: none;
+}
+
+.excluded-note {
+  display: inline-block;
+  margin-inline-start: var(--s2);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}

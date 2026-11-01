@@ -30,6 +30,8 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   // extra's PO (the receipts row above) reaches Kitchen through the outbox (late keys below).
   [/^\/api\/kitchen\/extras(\/|$)/, ['xtrPend', 'xtrAct']],
   [/^\/api\/leaves(\/|$)/, ['leave']],
+  // FC W3: a family / person status, waiting on or off, a need line's status or delete move «قائمة الانتظار».
+  [/^\/api\/(families|need-lines|needs)(\/|$)/, ['waiting']],
   // W11: approving / rejecting / cancelling / reversing a sponsorship payment also moves `fOver`.
   [/^\/api\/finance\/(transactions|incomes|expenses|transfers)(\/|$)/, ['fAppr', 'fRev', 'fOver', 'lnAppr']],
   [/^\/api\/finance\/sponsorships(\/|$)/, ['fOver', 'fAppr']],

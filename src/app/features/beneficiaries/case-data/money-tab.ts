@@ -42,6 +42,11 @@ const FAMILY = 'الأسرة';
   selector: 'app-family-money-tab',
   imports: [AmsButton, AmsCard, AmsField],
   template: `
+    <div class="money-summary" data-testid="money-summary">
+      <span>صافي الدخل: <b class="num" [class.negative]="family().totals.netIncome < 0" data-testid="money-net">{{ fmt(family().totals.netIncome) }}</b></span>
+      <span>نصيب الفرد: <b class="num" [class.negative]="(family().totals.incomePerCapita ?? 0) < 0" data-testid="money-per-capita">{{ family().totals.incomePerCapita === null ? '—' : fmt(family().totals.incomePerCapita) }}</b></span>
+      <span class="muted">(الأفراد النشطون {{ family().totals.membersCount }} — بنود المتوفَّين والمغادرين لا تُحتسب)</span>
+    </div>
     @for (kind of kinds; track kind) {
       <ams-card [heading]="kind === 'incomes' ? 'الدخل الشهري' : 'المصروفات الشهرية'" [attr.data-testid]="'money-' + kind">
         @if (editing() !== kind) {
@@ -51,11 +56,16 @@ const FAMILY = 'الأسرة';
               <thead><tr><th>النوع</th><th>مرتبط ببند احتياج</th><th>المبلغ</th><th>ملاحظة</th></tr></thead>
               <tbody>
                 @for (l of group.lines; track l.id) {
-                  <tr [attr.data-testid]="'money-line-' + l.id">
+                  <tr [attr.data-testid]="'money-line-' + l.id" [class.excluded]="excluded(l)">
                     <td>{{ l.typeAr }}</td>
                     <td>{{ l.isRestricted ? 'مرتبط ببند طبي مخفي' : (l.needLineAr ?? '—') }}</td>
                     <td class="num">{{ fmt(l.amount) }}</td>
-                    <td>{{ l.isRestricted ? '—' : (l.note ?? '—') }}</td>
+                    <td>
+                      {{ l.isRestricted ? '—' : (l.note ?? '—') }}
+                      @if (excluded(l)) {
+                        <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
+                      }
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -157,6 +167,17 @@ export class FamilyMoneyTab {
   }
 
   protected readonly liveTotal = computed(() => this.rows().reduce((sum, r) => sum + (r.amount ?? 0), 0));
+
+  /** ERD rule 6: a Deceased or Left person's lines are kept but never counted. */
+  private readonly inactive = computed(() => new Map((this.people.value() ?? []).filter((p) => p.status !== 'Active').map((p) => [p.id, p.statusAr])));
+
+  protected excluded(l: MoneyLine): boolean {
+    return !!l.beneficiaryId && this.inactive().has(l.beneficiaryId);
+  }
+
+  protected statusOf(l: MoneyLine): string {
+    return (l.beneficiaryId && this.inactive().get(l.beneficiaryId)) || '';
+  }
 
   protected fmt(value: number | null): string {
     return money(value);

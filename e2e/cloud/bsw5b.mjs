@@ -121,8 +121,8 @@ try {
   const sqlTotals = (where) => sql1(`select
       coalesce(sum(case when t."Type" = 1 and t."SponsorshipId" is not null then t."Amount"
                         when t."Type" = 5 and o."Type" = 1 and o."SponsorshipId" is not null then -t."Amount" else 0 end), 0) || ' ' ||
-      coalesce(sum(case when t."Type" = 2 and t."PayeeBeneficiaryId" in (select "BeneficiaryId" from fin."Sponsorships" where "Status" <> 1) then t."Amount"
-                        when t."Type" = 5 and o."Type" = 2 and o."PayeeBeneficiaryId" in (select "BeneficiaryId" from fin."Sponsorships" where "Status" <> 1) then -t."Amount" else 0 end), 0)
+      coalesce(sum(case when t."Type" = 2 and t."PayeeFamilyId" in (select "FamilyId" from fin."Sponsorships" where "Status" <> 1) then t."Amount"
+                        when t."Type" = 5 and o."Type" = 2 and o."PayeeFamilyId" in (select "FamilyId" from fin."Sponsorships" where "Status" <> 1) then -t."Amount" else 0 end), 0)
       from fin."FinancialTransactions" t left join fin."FinancialTransactions" o on o."Id" = t."ReversesTransactionId"
       where t."Status" = 3 ${where}`).split(' ').map(Number);
   const [rc, rp] = sqlTotals(`and t."Date" between '${api.range.from}' and '${api.range.to}'`);

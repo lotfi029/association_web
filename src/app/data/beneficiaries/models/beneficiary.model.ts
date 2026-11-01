@@ -144,6 +144,12 @@ export interface BeneficiaryListQuery {
   /** FC A1 */
   readonly status?: FamilyStatus;
   readonly missingIdentity?: boolean;
+  /** FC W3 (A3 list filters). */
+  readonly governorateId?: string;
+  readonly needRootId?: string;
+  readonly hasOpenNeeds?: boolean;
+  readonly hasWaitingLines?: boolean;
+  readonly researcherOpinion?: string;
   readonly page?: number;
   readonly pageSize?: number;
 }

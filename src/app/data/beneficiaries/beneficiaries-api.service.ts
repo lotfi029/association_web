@@ -18,6 +18,11 @@ export function beneficiaryListParams(q: BeneficiaryListQuery): Record<string, s
   if (q.mergedIntoId) params['mergedIntoId'] = q.mergedIntoId;
   if (q.status) params['status'] = q.status;
   if (q.missingIdentity !== undefined) params['missingIdentity'] = q.missingIdentity;
+  if (q.governorateId) params['governorateId'] = q.governorateId;
+  if (q.needRootId) params['needRootId'] = q.needRootId;
+  if (q.hasOpenNeeds) params['hasOpenNeeds'] = true;
+  if (q.hasWaitingLines) params['hasWaitingLines'] = true;
+  if (q.researcherOpinion) params['researcherOpinion'] = q.researcherOpinion;
   if (q.page != null) params['page'] = q.page;
   if (q.pageSize != null) params['pageSize'] = q.pageSize;
   return params;

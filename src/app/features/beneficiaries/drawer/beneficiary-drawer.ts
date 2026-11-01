@@ -8,10 +8,11 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { canOpen } from '@core/nav/ia';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -56,6 +57,7 @@ import { beneficiaryUsages, usageText } from '../beneficiary-errors';
 import { BeneficiarySponsorships } from './beneficiary-sponsorships';
 import { FamilyHousingTab } from '../case-data/housing-tab';
 import { FamilyMoneyTab } from '../case-data/money-tab';
+import { FamilyNeedsTab } from '../needs/needs-tab';
 import { FamilyResearchTab } from '../case-data/research-tab';
 import { FamilyStats } from '../case-data/family-stats';
 
@@ -68,6 +70,8 @@ const DST_TAB: DrawerTab = { id: 'dst', label: 'التوزيعات والوجب�
 const HISTORY_TAB: DrawerTab = { id: 'hist', label: 'سجل الأسرة' };
 const ATTACHMENTS_TAB: DrawerTab = { id: 'att', label: 'المرفقات' };
 /** FC W2 (plan §5): the case study — income and expenses, housing, the researcher's and reviewer's opinion. */
+/** FC W3: the family's needs, lines and documents. */
+const NEEDS_TAB: DrawerTab = { id: 'needs', label: 'الاحتياجات' };
 const MONEY_TAB: DrawerTab = { id: 'money', label: 'الدخل والمصروفات' };
 const HOUSING_TAB: DrawerTab = { id: 'housing', label: 'السكن' };
 const RESEARCH_TAB: DrawerTab = { id: 'research', label: 'رأي الباحث والمراجع' };
@@ -92,6 +96,7 @@ const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
     FamilyHistory,
     FamilyMembersTab,
     FamilyMoneyTab,
+    FamilyNeedsTab,
     FamilyHousingTab,
     FamilyResearchTab,
     FamilyStats,
@@ -126,6 +131,7 @@ export class BeneficiaryDrawer {
   protected readonly tabs = computed<readonly DrawerTab[]>(() => [
     INFO_TAB,
     MEMBERS_TAB,
+    NEEDS_TAB,
     MONEY_TAB,
     HOUSING_TAB,
     RESEARCH_TAB,
@@ -162,9 +168,14 @@ export class BeneficiaryDrawer {
   protected socialStatusName(id: string): string {
     return this.socialStatuses.value()?.find((s) => s.id === id)?.nameAr ?? '—';
   }
+  /** FC W3: `?section=<tab id>` opens a tab (the waiting list's need-line rows open «الاحتياجات»). */
+  private readonly route = inject(ActivatedRoute, { optional: true });
+
   constructor() {
     effect(() => {
-      this.familyId();
+      const id = this.familyId();
+      const section = this.route?.snapshot.queryParamMap.get('section');
+      if (id && section && untracked(() => this.tabs()).some((t) => t.id === section)) untracked(() => this.activeTabId.set(section));
       this.distributionsHistory.set(null);
       this.deleteError.set(null);
       this.deleteUsages.set([]);

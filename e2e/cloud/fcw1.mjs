@@ -9,7 +9,7 @@
 //      والمراجع» save and read back. Zero visible GUIDs; Arabic only; axe; the sweep.
 // Test data: KPROOF-FCW1-prefixed; nothing is deleted (BR-007).
 import { must } from './api.mjs';
-import { familyHead } from './famlib.mjs';
+import { familyHead, member } from './famlib.mjs';
 import { latinWords, launch, log, login, Proof, visibleGuids, visit } from './login.mjs';
 
 const proof = new Proof('fcw1');
@@ -153,6 +153,22 @@ try {
   await im.page.locator('[role="tab"]', { hasText: 'البيانات العامة' }).first().click();
   await im.page.getByTestId('stat-net').filter({ hasText: '1,099.50' }).waitFor({ timeout: 10000 });
   proof.check('the stat card shows the stored net', true);
+
+  // ERD rule 6: a Left person's line is kept, greyed «لا تُحتسب», and out of the totals.
+  const son = (await must('Admin', 'POST', `/api/families/${familyId}/beneficiaries`, member(`${TAG} ابن`, 'Son'))).id;
+  const fam1 = await must('Admin', 'GET', `/api/families/${familyId}/incomes`);
+  await must('Admin', 'PUT', `/api/families/${familyId}/incomes`, {
+    lines: [...fam1.lines.map((l) => ({ id: l.id, beneficiaryId: l.beneficiaryId, typeId: l.typeId, needLineId: l.needLineId, amount: l.amount, note: l.note })),
+      { id: null, beneficiaryId: son, typeId: incomeTypes[1].id, needLineId: null, amount: 300, note: null }],
+  });
+  await must('Admin', 'POST', `/api/families/${familyId}/beneficiaries/${son}/status`, { status: 'Left', date: null, reason: 'KPROOF غادر', reasonKind: 'Other' });
+  await visit(im.page, `/families/${familyId}`);
+  await im.page.locator('[role="tab"]', { hasText: 'الدخل والمصروفات' }).first().click();
+  const greyed = im.page.locator('[data-testid^="money-excluded-"]').first();
+  await greyed.waitFor({ timeout: 10000 });
+  proof.check('the Left son\'s line: «لا تُحتسب»', ((await greyed.textContent()) ?? '').includes('لا تُحتسب'));
+  proof.check('net still 1,099.50 (his 300 not counted)', ((await im.page.getByTestId('money-net').textContent()) ?? '').includes('1,099.50'), await im.page.getByTestId('money-net').textContent());
+  await proof.step(im, 'money with an excluded line');
 
   // housing
   await im.page.locator('[role="tab"]', { hasText: 'السكن' }).first().click();

@@ -44,4 +44,34 @@ describe('AmsMenuButton (D4)', () => {
     expect(el.querySelector('button')).toBeNull();
     expect(el.querySelector('a')?.getAttribute('data-action-id')).toBe('only');
   });
+
+  it('FC W4: a command item (no path) is a button that emits `selected` and closes the menu', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AmsMenuButton);
+    fixture.componentRef.setInput('label', 'تصدير');
+    fixture.componentRef.setInput('items', [
+      { id: 'pdf', label: 'ملف', path: null, query: null },
+      { id: 'docx', label: 'وورد', path: null, query: null },
+    ]);
+    const chosen: string[] = [];
+    fixture.componentInstance.selected.subscribe((id) => chosen.push(id));
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    el.querySelector<HTMLButtonElement>('.ams-menu-button__btn')!.click();
+    fixture.detectChanges();
+    const items = el.querySelectorAll<HTMLButtonElement>('.ams-menu-button__pop button');
+    expect(items.length).toBe(2);
+    items[1].click();
+    fixture.detectChanges();
+    expect(chosen).toEqual(['docx']);
+    expect(el.querySelector<HTMLElement>('.ams-menu-button__pop')!.hidden).toBe(true);
+  });
+
+  it('FC W4: a single command item still opens the menu (never a link)', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AmsMenuButton);
+    fixture.componentRef.setInput('items', [{ id: 'blank', label: 'فارغة', path: null, query: null }]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a')).toBeNull();
+  });
 });

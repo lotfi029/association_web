@@ -3,11 +3,12 @@
     <h1>الأسر</h1>
     <p>الأسرة هي وحدة المساعدة: رقمها يُولَّد تلقائيًا، ولها رب أسرة وأفراد.</p>
   </div>
-  @if (canCreate()) {
-    <div class="pagehead__actions">
+  <div class="pagehead__actions">
+    <app-family-export />
+    @if (canCreate()) {
       <ams-button variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">تسجيل أسرة</ams-button>
-    </div>
-  }
+    }
+  </div>
 </div>
 
 @if (waiting(); as w) {

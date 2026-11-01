@@ -1,11 +1,11 @@
 // BS-W0 live proof (dates): against the API in data/reference/bs-baseline.ts (ben-sponsor-changes @ 7f2cadd).
-// 1. the route proof: every BS route answers (non-404), every removed Needs route is 404, the catalog is 201;
+// 1. the route proof: every BS route answers (non-404), every removed BS-era Needs route is 404 (FC A3 brings back GET /api/families/{id}/needs), the catalog matches FC_BASELINE;
 // 2. five date filters, typed as dd/mm/yyyy, reach the API as ISO (never dd/mm/yyyy), and the calendar picks a day;
 // 3. every step of this proof fails on a foreign date format on screen (Proof.step → foreignDates).
 // The Admin nav sweep for dates is `node e2e/cloud/w12.mjs Admin` (same Proof.step check), run beside this one.
 import { fillDate, launch, log, login, Proof, visit } from './login.mjs';
 import { BS_BASELINE } from '../../src/app/data/reference/bs-baseline.ts';
-import { FAM_BASELINE } from '../../src/app/data/reference/fam-baseline.ts';
+import { FC_BASELINE as FAM_BASELINE } from '../../src/app/data/reference/fc-baseline.ts';
 
 const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
 const proof = new Proof('bsw0');
@@ -34,7 +34,9 @@ for (const route of BS_BASELINE.routes) {
   const exists = r.status < 500 && (r.status !== 404 || (typeof r.data === 'object' && r.data !== null && !!r.data.title));
   proof.check(`route ${route}`, exists, `→ ${r.status}${r.status === 404 ? ` ${r.data?.title}` : ''}`);
 }
-for (const route of BS_BASELINE.removed) {
+// FC A3 (Needs v2) brings back a family's needs under a new contract; the BS-era Needs routes stay removed.
+const BACK_IN_FC = new Set(['GET /api/families/{id}/needs']);
+for (const route of BS_BASELINE.removed.filter((r) => !BACK_IN_FC.has(r))) {
   const [method, path] = route.split(' ');
   const r = await call(method, fill(path));
   proof.check(`removed ${route}`, r.status === 404 && !(r.data && r.data.title), `→ ${r.status} (bare)`);

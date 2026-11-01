@@ -1,7 +1,7 @@
 // BS-W1 live proof (Needs removed, catalog 201): against the API in data/reference/bs-baseline.ts (7f2cadd).
 // 1. The web's permission catalog (core/permissions/permissions.ts) is exactly the live GET /api/permissions/catalog:
 //    201 strings, no `labelEn` key, the per-module split quoted;
-// 2. the old /beneficiaries/needs URL lands on the beneficiary list; the profile shows no «الاحتياجات» tab;
+// 2. the old /beneficiaries/needs URL lands on the beneficiary list; the profile opens on «البيانات العامة» (FC W3 brings a new «الاحتياجات» tab);
 // 3. the Storekeeper confirms a KPROOF distribution from its drawer — the PUT carries no body and the API answers 204;
 //    the drawer shows no need column, no need select, no entitlement-override field;
 // 4. the inventory dashboard and settings load with no 404 (Proof.step: 0 × 403, 0 × 5xx, no GUID, no foreign date).
@@ -9,7 +9,7 @@
 import { familyHead } from './famlib.mjs';
 import { launch, latinWords, log, login, Proof, visit } from './login.mjs';
 import * as catalogModule from '../../src/app/core/permissions/permissions.ts';
-import { FAM_BASELINE } from '../../src/app/data/reference/fam-baseline.ts';
+import { FC_BASELINE as FAM_BASELINE } from '../../src/app/data/reference/fc-baseline.ts';
 // FAM-W1: the API target moved to the families commit (catalog 203); the BS checks below still hold there.
 const BS_BASELINE = { catalog: FAM_BASELINE.catalog };
 
@@ -101,7 +101,8 @@ try {
   await visit(im.page, `/families/${familyId}`);
   await im.page.locator('.ams-drawer--page [role="tab"]').first().waitFor({ timeout: 10000 });
   const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
-  proof.check('the beneficiary profile has no «الاحتياجات» tab', !tabs.includes('الاحتياجات') && tabs[0] === 'البيانات العامة', tabs.join(' | '));
+  // FC W3: «الاحتياجات» is back as Needs v2 (the tree, NED_ needs); the BS-era needs screen is still gone.
+  proof.check('the family opens on «البيانات العامة»; «الاحتياجات» is the FC W3 tab', tabs[0] === 'البيانات العامة' && tabs.includes('الاحتياجات'), tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');
   await im.context.close();
   // The settings page needs Settings.View (Admin); the dashboard is read as Admin too (every tile's permission).

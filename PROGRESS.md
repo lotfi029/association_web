@@ -9612,3 +9612,40 @@ restarted from that build before the e2e.
     document in «المرفقات» (the ordinary one is listed), and «سجل التغييرات» shows «بيانات صحية مخفية» with no medical
     text; the InventoryManager (Health) sees the medical card. Zero GUIDs, Arabic only, axe 0 serious, the sweep.
   - **fcw1: 46 steps, 0 failures** (+ the Left son's 300 struck through «لا تُحتسب», net still 1,099.50).
+
+## W4 — families: «تصدير» (cloud, claude/zen-tesla-fhzde4)
+
+Families run, phase W4, against API `claude/zen-tesla-fhzde4` @ `66d05db` (the export endpoint is A4/A5's); the API
+restarted from that build before the e2e. The baseline of RELEASE 2 is `data/reference/fc-baseline.ts` (the A5 route
+table, catalog 204).
+
+### What changed
+- **`core/permissions/permissions.ts`:** + `Inventory.Beneficiaries.Export` (catalog **204**, rule R2; `ia.spec` checks 204).
+- **`ui/menu-button`** grows command items: an item with `path: null` is a `<button>` that emits `selected(id)` and closes
+  the menu (`icon`, `variant="secondary"`, `testId` inputs); link items unchanged. One single command item still opens the
+  menu. Spec +2.
+- **`features/beneficiaries/export/family-export.ts`** — the one «تصدير» menu: on the family page (info tab actions) the
+  dossier «بي دي إف» / «وورد», «اختيار الأقسام…», the filled case-study form «بي دي إف» / «وورد» (`Export`), and the blank
+  form (`View`); on the families list the blank form only. «اختيار الأقسام…» is a stacked drawer: the ten sections
+  (`ams-check-list`, at least one), section 5 «الاحتياجات الطبية» only with `Members.Health`, the format; `sections=` is
+  sent only when not every visible section is chosen. Every file is the server's (`downloadFile`, the Arabic name from
+  `filename*`); a refusal (the 20/min export limit included) is the server's sentence. The format names are written in
+  Arabic («بي دي إف», «وورد») so the screens stay Arabic-only. There was no web print view of the form to remove.
+- `bsw0` / `bsw1` read the catalog from `FC_BASELINE`; `bsw0` no longer expects `GET /api/families/{id}/needs` to be 404
+  (FC A3 brings it back) and `bsw1` expects the new «الاحتياجات» tab (Needs v2), not its absence.
+
+### Gates (observed)
+- `ng lint`: pass. `ng test`: **531/531**. `ng build --configuration production`: pass (budget warnings as in W3,
+  pre-existing). hex / date / nameen gates: 0.
+- **exw1 (new): 28 steps, 0 failures** — catalog 204 with Export; every GET route of `FC_BASELINE` answers. InventoryManager
+  (Export + Health): the menu lists 7 commands; downloads (name, size): `ملف-أسرة-BEN_0853.pdf` 53,656 B (`%PDF`,
+  `Cache-Control: no-store`, `X-Export-Number: EXP-2026-…`), `ملف-أسرة-BEN_0853.docx` 67,134 B (zip), the sections drawer
+  (ten sections, none chosen → refused client-side; 1 + 3 as Word → `sections=1,3`), `استمارة-بحث-حالة-BEN_0853.pdf`
+  63,722 B. Storekeeper (View, no Export): the menu offers only the blank form —
+  `استمارة-بحث-حالة-فارغة.pdf` 63,615 B — zero 403. **Export without Health:** a per-user `Export` grant to the
+  Storekeeper (reset afterwards): nine sections, no «الاحتياجات الطبية», and `pdftotext` of the downloaded dossier has no
+  medical section. The list's blank form as Word, 68,325 B. Arabic only, axe 0 serious, the sweep.
+- **The web regression after W3 + W4** (API `66d05db`, restarted): fcw0 40/0, fcw1 46/0, fcw2 47/0, exw1 28/0,
+  famw1 67/0, famw2 62/0, famw3 36/0, bsw1 15/0, bsw2 22/0, bsw3 26/0, bsw4 12/0, bsw5a 23/0, bsw5b 31/0;
+  **w12 778 steps, 0 × 403, 0 GUIDs, 3 failures** — the known PO_000007 stored proof text (RUN-STATE PRE-EXISTING);
+  **bsw0 1 failure** — the calendar dialog on `/finance/transactions`, pre-existing since DF-W1 (recorded at FAM-W4).

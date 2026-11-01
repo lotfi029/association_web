@@ -90,6 +90,7 @@
               </div>
             }
             <div class="form-actions">
+              <app-family-export [familyId]="d.id" />
               @if (permissions.has(BeneficiariesPermissions.Beneficiaries.Update) && !merged()) {
                 <ams-button variant="secondary" size="sm" (click)="startEditInfo()"
                   >تعديل</ams-button

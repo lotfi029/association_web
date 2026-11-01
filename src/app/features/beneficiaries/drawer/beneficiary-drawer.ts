@@ -60,6 +60,7 @@ import { FamilyMoneyTab } from '../case-data/money-tab';
 import { FamilyNeedsTab } from '../needs/needs-tab';
 import { FamilyResearchTab } from '../case-data/research-tab';
 import { FamilyStats } from '../case-data/family-stats';
+import { FamilyExport } from '../export/family-export';
 
 const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات العامة' };
 /** FAM-W1: «أفراد الأسرة» — `Inventory.Beneficiaries.View` (the drawer's own gate). */
@@ -100,6 +101,7 @@ const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
     FamilyHousingTab,
     FamilyResearchTab,
     FamilyStats,
+    FamilyExport,
     RouterLink,
   ],
   templateUrl: './beneficiary-drawer.html',

@@ -27,6 +27,7 @@ import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { FamilyCreate } from '../create/family-create';
+import { FamilyExport } from '../export/family-export';
 import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
 import { caseTypeNames } from '../family/case-type-names';
 
@@ -55,7 +56,7 @@ type SortKey = '' | 'priorityRank' | 'membersCount';
  */
 @Component({
   selector: 'app-beneficiaries-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsStatCard, AmsCellTemplateDirective, BeneficiaryDrawer, FamilyCreate],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsStatCard, AmsCellTemplateDirective, BeneficiaryDrawer, FamilyCreate, FamilyExport],
   templateUrl: './beneficiaries-list.html',
   styleUrl: './beneficiaries-list.scss',
 })

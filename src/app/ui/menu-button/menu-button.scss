@@ -25,6 +25,18 @@
   }
 }
 
+// FC W4: a command menu («تصدير») in the secondary look.
+.ams-menu-button__btn--secondary {
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--accent-bd);
+  box-shadow: none;
+
+  &:hover {
+    background: var(--accent-bg);
+  }
+}
+
 .ams-menu-button__pop {
   position: absolute;
   inset-inline-end: 0;
@@ -45,6 +57,13 @@
 }
 
 .ams-menu-button__item {
+  // FC W4: a command item is a <button> — the link's look, no native chrome.
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 2px;

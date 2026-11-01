@@ -1,0 +1,4 @@
+d39fb5d (origin/claude/relaxed-carson-6dc2pf) FAM-W3: sponsorships name a member, displays, close-out
+f45b199 FAM-W2: family restructure — head change, move/split, merge, history, merged read-only
+f8767db FAM-W1: families — contracts, labels, settings, list, create, profile with members
+f566c8c FAM-W0: families pre-flight (PROGRESS only)

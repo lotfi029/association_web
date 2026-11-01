@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>القائمة الجانبية والترقيم — بدائل التصميم</title>
+<style>
+:root{
+  --bg:#f5f3ee;--subsurface:#f7f5f0;--surface:#fff;--border:#e7e3da;--border-card:#ece8df;--hover:#f8f6f1;--border-2:#d6d1c6;--muted:#f0ede6;
+  --text:#1c2422;--text-2:#5e6966;--text-3:#646d69;--text-4:#9aa39f;
+  --accent:#0e7c86;--accent-h:#0b626b;--accent-bg:#e6f4f3;--accent-bd:#b5deda;--accent-fg:#0b626b;--heading:#0b3f52;--gold:#f2c14e;--on-gold:#3b2b00;
+  --success:#15803d;--success-bg:#f0fdf4;--warning:#b45309;--warning-bg:#fffbeb;--danger:#b91c1c;--danger-bg:#fef2f2;
+  --th-bg:#f1f7f6;--th-fg:#0b626b;--th-bd:#dcebe9;--row-hover:#f3f9f8;
+  --side-bg:#0b3f52;--side-fg:#eaf2f3;--side-muted:#a7c3ca;--side-hover:rgba(255,255,255,.1);--side-line:rgba(255,255,255,.12);--side-head:rgba(0,0,0,.12);
+  --shadow-card:0 1px 2px rgba(28,36,34,.04),0 4px 16px rgba(28,36,34,.05);--shadow-pop:0 4px 6px -1px rgba(17,24,39,.08),0 2px 4px -2px rgba(17,24,39,.06);--shadow-modal:0 20px 25px -5px rgba(17,24,39,.12),0 8px 10px -6px rgba(17,24,39,.08);
+  --r-card:14px;--r-btn:8px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e6df;font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;color:var(--text);font-size:14px}
+button{font:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+svg.i.s{width:16px;height:16px}
+/* switcher */
+.switch{position:sticky;top:0;z-index:50;background:var(--heading);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.switch h1{margin:0;font-size:16px;margin-inline-end:auto}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:rgba(255,255,255,.1);padding:4px;border-radius:10px}
+.seg button{border:0;background:transparent;color:#dcebe9;padding:6px 11px;border-radius:7px;font-size:13px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--heading);font-weight:700}
+.wrap{max-width:1320px;margin:16px auto 40px;padding:0 16px;display:flex;flex-direction:column;gap:16px}
+.box{background:var(--surface);border:1px solid var(--border-card);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.note{padding:14px 18px}
+.note h2{margin:0 0 6px;font-size:16px;color:var(--heading)}
+.note p{margin:0 0 8px;color:var(--text-2);line-height:1.7}
+.note .pc{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note ul{margin:0;padding-inline-start:18px;line-height:1.8;font-size:13px}
+.pro li::marker{color:var(--success)} .con li::marker{color:var(--danger)}
+@media(max-width:700px){.note .pc{grid-template-columns:1fr}}
+.hidden{display:none!important}
+/* ---------- app frame ---------- */
+.frame{display:flex;height:720px;background:var(--bg);border-radius:16px;overflow:hidden;border:1px solid var(--border-2);box-shadow:0 10px 30px rgba(0,0,0,.08);position:relative}
+.frame.mobile{width:390px;margin:0 auto;height:760px;flex-direction:column}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{height:56px;flex:none;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--text-2);font-size:13px}
+.topbar .sp{flex:1}
+.page{padding:20px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.page h2{margin:0;font-size:20px;color:var(--heading)}
+.skel{background:var(--surface);border:1px solid var(--border-card);border-radius:var(--r-card);padding:16px;display:flex;flex-direction:column;gap:10px}
+.skel i{display:block;height:12px;border-radius:6px;background:var(--muted)}
+.iconbtn{width:36px;height:36px;border-radius:8px;border:1px solid var(--border-2);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;color:var(--text-2)}
+/* sidebar common */
+.sb{background:var(--side-bg);color:var(--side-fg);display:flex;flex-direction:column;flex:none;width:256px;transition:width .18s;position:relative;z-index:5}
+.brand{height:72px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--side-head);border-bottom:1px solid var(--side-line);flex:none}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#0e7c86,#f2c14e);flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
+.brand b{display:block;font-size:15px} .brand span{font-size:11px;color:var(--side-muted)}
+.scroll{flex:1;overflow:auto;padding:10px}
+.cap{font-size:11px;color:var(--side-muted);padding:10px 10px 4px;font-weight:700}
+.it{display:flex;align-items:center;gap:10px;height:40px;padding:0 10px;border-radius:9px;color:var(--side-fg);font-size:13.5px;cursor:pointer;white-space:nowrap;position:relative}
+.it:hover{background:var(--side-hover)}
+.it.on{background:#fff;color:var(--heading);font-weight:700}
+.it.mod-open{color:var(--gold);font-weight:700}
+.it .chev{margin-inline-start:auto;opacity:.7;transition:transform .15s}
+.it.mod-open .chev{transform:rotate(-90deg)}
+.sub{padding-inline-start:14px;display:flex;flex-direction:column;gap:2px;margin:2px 0 6px}
+.sub .it{height:36px;font-size:13px;color:var(--side-muted)}
+.sub .it.on{color:var(--heading)}
+.badge{margin-inline-start:auto;background:var(--gold);color:var(--on-gold);font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;line-height:18px}
+.sep{height:1px;background:var(--side-line);margin:8px 6px}
+.user{flex:none;border-top:1px solid var(--side-line);padding:12px;display:flex;align-items:center;gap:10px}
+.av{width:34px;height:34px;border-radius:50%;background:var(--gold);color:var(--on-gold);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.user b{display:block;font-size:13px} .user span{font-size:11px;color:var(--side-muted)}
+.user .out{margin-inline-start:auto;color:var(--side-muted)}
+.ann{position:absolute;background:var(--gold);color:var(--on-gold);font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;box-shadow:var(--shadow-pop);z-index:9}
+/* S0 rail state of current */
+.sb.rail{width:72px}
+.sb.rail .lbl,.sb.rail .brand-t,.sb.rail .cap,.sb.rail .chev,.sb.rail .user-t,.sb.rail .badge,.sb.rail .out{display:none}
+.sb.rail .it{justify-content:center;padding:0}
+.sb.rail .sub{padding:0}
+.sb.rail .brand{justify-content:center;padding:0}
+.sb.rail .user{justify-content:center}
+.sb .dot{display:none}
+.sb.rail .it .dot{display:block;position:absolute;top:6px;inset-inline-start:14px;width:8px;height:8px;border-radius:50%;background:var(--gold)}
+/* S1 collapsible + flyout */
+.collapse-btn{position:absolute;top:84px;inset-inline-end:-12px;width:24px;height:24px;border-radius:50%;background:#fff;border:1px solid var(--border-2);color:var(--heading);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow-pop);z-index:8;font-size:12px}
+.fly{position:absolute;inset-inline-start:76px;top:0;width:230px;background:var(--surface);color:var(--text);border:1px solid var(--border-card);border-radius:12px;box-shadow:var(--shadow-modal);padding:8px;z-index:20}
+.fly h4{margin:4px 8px 6px;font-size:13px;color:var(--heading)}
+.fly .fi{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border-radius:8px;font-size:13px;cursor:pointer}
+.fly .fi:hover{background:var(--hover)}
+.fly .fi.on{background:var(--accent-bg);color:var(--accent-fg);font-weight:700}
+.fly .fi .badge{margin-inline-start:auto}
+.quick{margin:8px 10px 2px;height:36px;border-radius:9px;background:rgba(255,255,255,.08);border:1px solid var(--side-line);display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--side-muted);font-size:12.5px}
+.quick .k{margin-inline-start:auto;font-size:10.5px;border:1px solid var(--side-line);border-radius:4px;padding:0 4px}
+.sb.rail .quick{justify-content:center;padding:0;margin:8px}
+.sb.rail .quick span{display:none}
+.pin{color:var(--gold);font-size:12px;margin-inline-start:auto}
+/* S2 dual pane */
+.mrail{width:72px;flex:none;background:var(--side-bg);color:var(--side-fg);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px}
+.mrail .logo{margin-bottom:10px}
+.mi{width:56px;padding:8px 0 6px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--side-muted);cursor:pointer;position:relative;text-align:center;line-height:1.2}
+.mi:hover{background:var(--side-hover)}
+.mi.on{background:rgba(255,255,255,.14);color:#fff;font-weight:700}
+.mi.on::before{content:"";position:absolute;inset-inline-start:-8px;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--gold)}
+.mi .b{position:absolute;top:2px;inset-inline-end:6px;width:8px;height:8px;border-radius:50%;background:var(--gold)}
+.mrail .grow{flex:1}
+.pane{width:228px;flex:none;background:var(--surface);border-inline-start:1px solid var(--border);display:flex;flex-direction:column}
+.pane h3{margin:0;padding:18px 16px 4px;font-size:16px;color:var(--heading)}
+.pane p{margin:0 16px 10px;font-size:12px;color:var(--text-2)}
+.pane .grp{font-size:11px;color:var(--text-3);font-weight:700;padding:12px 16px 4px}
+.pi{display:flex;align-items:center;gap:9px;height:38px;margin:0 8px;padding:0 10px;border-radius:9px;font-size:13.5px;cursor:pointer;color:var(--text)}
+.pi:hover{background:var(--hover)}
+.pi.on{background:var(--accent-bg);color:var(--accent-fg);font-weight:700}
+.pi .badge{margin-inline-start:auto}
+.pane .foot{margin-top:auto;padding:10px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--text-2);display:flex;justify-content:space-between}
+/* S3 light flat */
+.sbl{width:248px;flex:none;background:var(--surface);border-inline-start:1px solid var(--border);display:flex;flex-direction:column}
+.sbl .brand{background:transparent;border-bottom:1px solid var(--border)}
+.sbl .brand b{color:var(--heading)} .sbl .brand span{color:var(--text-2)}
+.sbl .scroll{padding:8px 10px}
+.sbl .sect{font-size:11px;color:var(--text-3);font-weight:700;padding:12px 8px 4px;display:flex;justify-content:space-between}
+.sbl .li{display:flex;align-items:center;gap:9px;height:34px;padding:0 8px;border-radius:8px;font-size:13px;cursor:pointer;color:var(--text)}
+.sbl .li:hover{background:var(--hover)}
+.sbl .li.on{background:var(--accent-bg);color:var(--accent-fg);font-weight:700;box-shadow:inset -3px 0 0 var(--accent)}
+.sbl .li svg{color:var(--text-3)} .sbl .li.on svg{color:var(--accent)}
+.sbl .li .badge{margin-inline-start:auto}
+.sbl .search{margin:10px 10px 0;height:36px;border:1px solid var(--border-2);border-radius:9px;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--text-4);font-size:12.5px}
+.sbl .user{border-top:1px solid var(--border)} .sbl .user span,.sbl .user .out{color:var(--text-2)}
+/* S4 mobile */
+.mtop{height:56px;flex:none;background:var(--side-bg);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px}
+.mtop .logo{width:32px;height:32px;border-radius:9px}
+.mtop b{font-size:15px}
+.mtop .sp{flex:1}
+.bnav{height:64px;flex:none;background:var(--surface);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:4px}
+.bn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;color:var(--text-3);position:relative;cursor:pointer}
+.bn.on{color:var(--accent);font-weight:700}
+.bn.on::before{content:"";position:absolute;top:0;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+.bn .b{position:absolute;top:8px;inset-inline-end:calc(50% - 16px);background:var(--gold);color:var(--on-gold);font-size:10px;font-weight:700;border-radius:999px;padding:0 5px;line-height:15px}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:var(--shadow-modal);padding:8px 14px 76px;z-index:30;max-height:72%;overflow:auto}
+.sheet .grab{width:40px;height:4px;border-radius:4px;background:var(--border-2);margin:4px auto 10px}
+.sheet h4{margin:10px 2px 6px;font-size:12px;color:var(--text-3)}
+.sheet .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sheet .tile{border:1px solid var(--border-card);border-radius:12px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;text-align:center;color:var(--text);position:relative}
+.sheet .tile svg{color:var(--accent)}
+.sheet .tile .badge{position:absolute;top:6px;inset-inline-end:6px}
+.scrim{position:absolute;inset:0;background:rgba(17,24,39,.35);z-index:25}
+/* ---------- pager section ---------- */
+.ptable{width:100%;border-collapse:collapse;font-size:13px}
+.ptable th{background:var(--th-bg);color:var(--th-fg);text-align:start;padding:10px 14px;border-bottom:1px solid var(--th-bd);font-weight:600;white-space:nowrap}
+.ptable td{padding:10px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+.ptable td.n,.ptable th.n{text-align:end;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+.pbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--border);font-size:13px;color:var(--text-2)}
+.pbar .sp{flex:1}
+.sel{height:32px;border:1px solid var(--border-2);border-radius:8px;background:var(--surface);padding:0 8px;font:inherit;font-size:13px;color:var(--text)}
+.pb{min-width:32px;height:32px;padding:0 8px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--text);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-variant-numeric:tabular-nums}
+.pb:hover:not(:disabled){background:var(--hover);border-color:var(--border)}
+.pb.on{background:var(--accent);color:#fff;font-weight:700}
+.pb:disabled{color:var(--text-4);cursor:not-allowed}
+.pb.out{border-color:var(--border-2);background:var(--surface)}
+.dots{color:var(--text-4);padding:0 2px}
+.jump{display:flex;align-items:center;gap:6px}
+.jump input{width:52px;height:32px;border:1px solid var(--border-2);border-radius:8px;text-align:center;font:inherit;font-size:13px}
+.oldbtn{height:32px;padding:0 12px;border:1px solid var(--border-2);background:var(--surface);border-radius:8px;font-size:13px}
+.more{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px;border-top:1px solid var(--border)}
+.more .meter{width:180px;height:4px;border-radius:4px;background:var(--muted);overflow:hidden}
+.more .meter i{display:block;height:100%;width:16%;background:var(--accent)}
+.morebtn{height:38px;padding:0 20px;border-radius:999px;border:1px solid var(--accent-bd);background:var(--accent-bg);color:var(--accent-fg);font-weight:700;font-size:13px}
+.sticky{position:sticky;bottom:0;background:var(--surface);box-shadow:0 -6px 16px rgba(28,36,34,.06)}
+.selbar{display:flex;align-items:center;gap:10px;background:var(--heading);color:#fff;border-radius:10px;padding:6px 12px;font-size:13px}
+.selbar button{height:28px;border-radius:7px;border:0;padding:0 10px;font-size:12.5px}
+.cmp{display:grid;grid-template-columns:1fr;gap:12px}
+.lbl2{font-size:12px;font-weight:700;color:var(--text-3);padding:12px 14px 0}
+.pcol{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.pcol{grid-template-columns:1fr}}
+.phone{width:390px;max-width:100%;margin:0 auto}
+.mrow{padding:12px 14px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:13px}
+.mrow b{color:var(--heading)} .mrow span{color:var(--text-2);font-size:12px}
+.where{width:100%;border-collapse:collapse;font-size:13px}
+.where th,.where td{padding:8px 12px;border-bottom:1px solid var(--border);text-align:start;vertical-align:top}
+.where th{background:var(--th-bg);color:var(--th-fg)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px}
+.tag.ok{background:var(--success-bg);color:var(--success)} .tag.w{background:var(--warning-bg);color:var(--warning)} .tag.d{background:var(--danger-bg);color:var(--danger)} .tag.m{background:var(--muted);color:var(--text-2)}
+</style>
+</head>
+<body>
+<div class="switch">
+  <h1>القائمة الجانبية والترقيم — بدائل</h1>
+  <div class="seg" id="area"><button data-a="nav" aria-pressed="true">القائمة الجانبية</button><button data-a="pg" aria-pressed="false">الترقيم</button></div>
+  <div class="seg" id="navopts"></div>
+  <div class="seg" id="widths"></div>
+</div>
+<div class="wrap">
+  <div class="box note" id="note"></div>
+  <div id="stage"></div>
+</div>
+
+<script>
+/* ---- icons (stroke paths, lucide-like) ---- */
+const P={
+house:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M21.5 20c-.4-2.3-1.6-4-3.5-4.9"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',building:'<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
+shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',package:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',dashboard:'<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/>',
+file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',clipboard:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',box:'<path d="M4 7h16v13H4z"/><path d="M3 4h18v3H3zM10 11h4"/>',
+heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z"/>',truck:'<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',chef:'<path d="M7 14a4 4 0 01-1-7.8A5 5 0 0117 5a4 4 0 011 9v6H7z"/><path d="M7 17h11"/>',
+flame:'<path d="M12 21c4 0 7-2.7 7-6.5 0-4-3.5-6-4-10-2.5 2-3.5 4-3.5 6-1-1-1.5-2-1.5-3C7 9.5 5 12 5 14.5 5 18.3 8 21 12 21z"/>',utensils:'<path d="M6 3v8a2 2 0 002 2v8M10 3v8M18 3c-2 1-3 4-3 7h3v11"/>',salad:'<path d="M3 12h18a9 9 0 01-18 0z"/><path d="M8 12c0-3 2-5 4-6M13 12c.5-2 2-4 5-4"/>',
+store:'<path d="M3 9l2-5h14l2 5v2a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0z"/><path d="M5 13v8h14v-8"/>',book:'<path d="M4 4h7a3 3 0 013 3v14a3 3 0 00-3-3H4zM20 4h-6"/><path d="M20 4v14h-6"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+wallet:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/>',repeat:'<path d="M17 2l4 4-4 4"/><path d="M3 12V9a3 3 0 013-3h15M7 22l-4-4 4-4"/><path d="M21 12v3a3 3 0 01-3 3H3"/>',coins:'<circle cx="9" cy="9" r="6"/><path d="M15.5 9.5A6 6 0 1114.5 21"/>',
+monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',banknote:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',handheart:'<path d="M12 12s-4-2.4-4-5.3A2.2 2.2 0 0112 5.5a2.2 2.2 0 014 1.2c0 2.9-4 5.3-4 5.3z"/><path d="M2 15h4l4 2h5a2 2 0 010 4H8"/><path d="M15 17l5-3a2 2 0 012 3l-6 4"/>',
+landmark:'<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-6 10 6z"/>',chart:'<path d="M4 20V4M4 20h16"/><rect x="7" y="11" width="3" height="6"/><rect x="12" y="7" width="3" height="10"/><rect x="17" y="13" width="3" height="4"/>',
+logout:'<path d="M9 21H5V3h4M15 17l5-5-5-5M20 12H9"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',chev:'<path d="M15 6l-6 6 6 6"/>',chevR:'<path d="M9 6l6 6-6 6"/>',menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>',
+grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',star:'<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.3L12 17.5 6.5 20.4l1-6.3L3 9.7l6.2-.9z"/>',plus:'<path d="M12 5v14M5 12h14"/>',
+firsts:'<path d="M13 6l6 6-6 6M6 6l6 6-6 6"/>',lasts:'<path d="M11 6l-6 6 6 6M18 6l-6 6 6 6"/>'
+};
+const I=(n,c='i')=>`<svg class="${c}" viewBox="0 0 24 24">${P[n]||''}</svg>`;
+
+/* ---- IA from core/nav/ia.ts. `ic` = today's icon, `nic` = proposed unique icon ---- */
+const HOME={id:'home',l:'الرئيسية',ic:'house',badge:9};
+const MODS=[
+ {id:'hr',l:'الموارد البشرية',ic:'users',pages:[{l:'الموظفون',ic:'users',nic:'user'},{l:'الإجازات والأذونات',ic:'calendar',badge:3},{l:'الأقسام',ic:'building'},{l:'الأدوار والصلاحيات',ic:'shield'}]},
+ {id:'inv',l:'المخزون',ic:'package',pages:[{l:'نظرة عامة',ic:'dashboard'},{l:'المستندات',ic:'file',badge:4},{l:'طلبات المطابخ',ic:'clipboard',badge:2},{l:'الأرصدة والحركات',ic:'layers'},{l:'الأصناف',ic:'box'}]},
+ {id:'bs',l:'المستفيدون والموردون',ic:'heart',pages:[{l:'المستفيدون',ic:'heart',nic:'handheart'},{l:'الموردون والمتبرعون',ic:'truck'}]},
+ {id:'kit',l:'المطبخ',ic:'chef',pages:[{l:'اليوم',ic:'dashboard',on:true},{l:'الإنتاج',ic:'flame',badge:1},{l:'الوجبات الجاهزة والصرف',ic:'utensils',nic:'salad'},{l:'المواد',ic:'box',nic:'package'},{l:'مخزن المطبخ والشراء',ic:'building',nic:'store'},{l:'الوجبات والوصفات',ic:'utensils',nic:'book'},{l:'المطابخ والطاقم والمواسم',ic:'settings',nic:'chef'}]},
+ {id:'fin',l:'الحسابات',ic:'wallet',pages:[{l:'نظرة عامة',ic:'dashboard'},{l:'الحركات والاعتمادات',ic:'repeat',badge:5},{l:'القرض الحسن',ic:'coins'},{l:'الأصول الثابتة',ic:'box',nic:'monitor'},{l:'الرواتب',ic:'users',nic:'banknote'},{l:'الكفالات',ic:'heart',nic:'handheart'},{l:'الخزائن والبنوك',ic:'landmark'}]},
+];
+const ROOTS=[{l:'التقارير',ic:'chart'},{l:'الإعدادات',ic:'settings'}];
+const ACTIVE_MOD='kit';
+const modBadge=m=>m.pages.reduce((a,p)=>a+(p.badge||0),0);
+
+let area='nav', nav='S0', w='1440', pg='P0', flyMod='inv', sheetOpen=true, open={kit:true};
+
+const NAV_NOTES={
+S0:['الحالي','قائمة داكنة 256px، خمس مجموعات قابلة للطي (المفتوحة تلقائيًا هي النشطة)، ثم التقارير والإعدادات. بين 900 و1199px تصبح شريط أيقونات 72px، وتحت 900px درجًا من الشريط العلوي.',
+ ['مطابقة للوحة Sidebar في v2','الشارات الذهبية واضحة'],
+ ['① المستخدم لا يستطيع طيّها على الشاشة الكبيرة — الطي يحدث حسب العرض فقط','② وضع الأيقونات: الصفحات الفرعية تظهر أيقونات بلا أسماء ولا تلميح منبثق، والأيقونات مكررة (box ×3، dashboard ×3، heart ×3، users ×3، utensils ×2، building ×2) — لا يمكن التمييز','③ في وضع الأيقونات تختفي الشارات','④ لا بحث ولا وصول سريع لصفحة مستخدمة كثيرًا','⑤ على الجوال: درج كامل لكل انتقال']],
+S1:['A · الحالية + طي يدوي + قوائم منبثقة (أقل مخاطرة)','نفس القائمة، مع زر طي يحفظه المستخدم، وفي وضع الأيقونات يمرّ المؤشر أو يضغط على أيقونة الوحدة فتظهر قائمة منبثقة بأسماء الصفحات وشاراتها. أيقونات فريدة لكل صفحة، ونقطة ذهبية على الوحدة التي فيها عمل معلّق، و«انتقال سريع» Ctrl+K.',
+ ['يحل ①②③④ بتعديل app-sidebar فقط','نفس الهوية الداكنة','مساحة أكبر للجداول عند الطي'],
+ ['القائمة المنبثقة تحتاج عناية في لوحة المفاتيح وقارئ الشاشة']],
+S2:['B · شريط وحدات + لوحة صفحات (مستويان)','شريط داكن 72px بالوحدات دائمًا (أيقونة + اسم قصير)، ولوحة فاتحة 228px تعرض صفحات الوحدة النشطة فقط مع شاراتها، وتُطوى.',
+ ['أوضح بنية: «أين أنا؟» من نظرة','لا أكورديون — نقرة واحدة للوحدة ونقرة للصفحة','مناسب لو زادت الوحدات (الوقف، التبرعات…)'],
+ ['أعرض من الحالي عند الفتح (300px)','تغيير أكبر في shell وفي اختبارات e2e (data-mod-id)']],
+S3:['C · قائمة فاتحة مسطّحة مع المفضّلة','قائمة بيضاء، كل الأقسام مفتوحة دائمًا بعناوين صغيرة (لا أكورديون)، صفوف 34px، بحث أعلاها، وقسم «المثبّتة» يختاره المستخدم.',
+ ['معظم الأدوار ترى وحدة أو اثنتين فقط — قائمة مسطّحة تكفيهم','أخف بصريًا وأقرب لنظم ERP الحديثة'],
+ ['للمدير (كل الوحدات) القائمة طويلة','يبتعد عن الهوية الداكنة في v2']],
+S4:['D · الجوال: شريط سفلي + لوحة «المزيد»','تحت 900px: شريط سفلي بخمسة عناصر (الرئيسية، وحدة المستخدم الأساسية، المهام، التقارير، المزيد). «المزيد» يفتح لوحة سفلية بمربعات لكل الصفحات المسموحة. يُدمج مع A أو B أو C.',
+ ['انتقال بإصبع واحد بلا درج','الشارات ظاهرة دائمًا','مناسب لأمين المخزن والطبّاخ على الهاتف'],
+ ['يحتاج تحديد «الوحدة الأساسية» لكل دور']],
+};
+const PG_NOTES={
+P0:['الحالي — ٤ أنماط مختلفة + قوائم بلا ترقيم','',
+ ['ams-paged-table جيد: عدد الصفوف، «عرض x–y من n»، أسهم'],
+ ['① نمط مكرر في المالية (app-list-pager) — نسخة من شريط ams-paged-table','② ٩ صفحات بنمط «صفحة x من y» يبدأ من صفر وأزرار عادية، بلا اختيار عدد الصفوف','③ ٣ صفحات بنمط ثالث (ams-button، يبدأ من 1)','④ ٧ قوائم تجلب كل السجلات وتعرضها في جدول واحد بلا ترقيم (المستفيدون، الموردون، الأصناف، الاستلامات، المرتجعات، أوامر الإنتاج، أوامر الشراء)','⑤ لا انتقال لصفحة محددة، ولا أول/آخر، والصفحة لا تُحفظ في الرابط في بعض الصفحات']],
+P1:['A · ترقيم مرقّم كامل (سطح المكتب)','عدد الصفوف + «عرض 41–60 من 248» + أول/سابق + أرقام بنقاط + تالي/آخر + «اذهب إلى». الصفحة وعدد الصفوف في الرابط.',
+ ['الأوضح للجداول الكبيرة (الحركات، المستندات)','قفز مباشر لصفحة'],['عريض — يحتاج نسخة مضغوطة للجوال']],
+P2:['B · مضغوط','«‹ ٣ من 13 ›» مع حقل رقم الصفحة. للجوال، والأدراج، والجداول الصغيرة داخل البطاقات.',
+ ['يتسع في 390px','مناسب داخل الأدراج (سجل الدفعة، أقساط القرض)'],['لا يُظهر عدد الصفوف']],
+P3:['C · «عرض المزيد»','زر يضيف 20 صفًا للقائمة الحالية مع شريط تقدّم «40 من 248». لقوائم البطاقات على الجوال، والنشاط الأخير، والتعليقات.',
+ ['طبيعي على الجوال','لا يفقد المستخدم موضعه'],['غير مناسب للطباعة أو الرجوع لصفحة محددة']],
+P4:['D · شريط سفلي ثابت مع التحديد','الترقيم يلتصق بأسفل الجدول ويبقى ظاهرًا أثناء التمرير، ويتحوّل لشريط إجراءات عند تحديد صفوف («3 محدد — اعتماد · تصدير»).',
+ ['لا تمرير لأسفل للوصول للترقيم','يخدم الاعتماد الجماعي (الحركات، المستندات)'],['أكثر تعقيدًا — فقط للجداول القابلة للتحديد']],
+};
+
+function mods(){
+  return MODS.map(m=>{
+    const isOpen=!!open[m.id], act=m.id===ACTIVE_MOD;
+    return `<div class="it ${isOpen?'mod-open':''}" data-tog="${m.id}">${I(m.ic)}${act&&nav==='S0'&&w==='1100'?'':''}<span class="lbl">${m.l}</span>${!isOpen&&modBadge(m)?`<span class="badge num">${modBadge(m)}</span>`:''}<span class="chev">${I('chev','i s')}</span>${modBadge(m)?'<span class="dot"></span>':''}</div>
+    ${isOpen?`<div class="sub">${m.pages.map(p=>`<div class="it ${p.on?'on':''}" title="${p.l}">${I(nav==='S0'?p.ic:(p.nic||p.ic),'i s')}<span class="lbl">${p.l}</span>${p.badge?`<span class="badge num">${p.badge}</span>`:''}</div>`).join('')}</div>`:''}`;
+  }).join('');
+}
+const brand=`<div class="brand"><div class="logo"></div><div class="brand-t"><b>رواد</b><span>للأعمال الخيرية</span></div></div>`;
+const user=(dark=true)=>`<div class="user"><div class="av">م ع</div><div class="user-t"><b>محمد علي</b><span>مدير المطبخ</span></div><span class="out">${I('logout')}</span></div>`;
+const pageBody=(t='المطبخ — اليوم')=>`<div class="page"><h2>${t}</h2>${[1,2,3].map(()=>`<div class="skel"><i style="width:40%"></i><i></i><i style="width:85%"></i><i style="width:60%"></i></div>`).join('')}</div>`;
+const topbar=(menu)=>`<div class="topbar">${menu?`<span class="iconbtn">${I('menu')}</span>`:''}<span>الأربعاء ٢٢ أكتوبر ٢٠٢٦</span><span class="sp"></span><span class="iconbtn">${I('bell')}</span></div>`;
+
+function navView(){
+  const mobile=w==='390';
+  if(nav==='S4'||(mobile&&nav!=='S0')) return mobileNav();
+  if(mobile) return `<div class="frame mobile"><div class="main">${topbar(true)}${pageBody()}</div>
+    <div class="scrim"></div><div class="sb" style="position:absolute;inset-block:0;inset-inline-start:0;width:280px;z-index:30;box-shadow:var(--shadow-modal)">${brand}<div class="scroll"><div class="it">${I('house')}<span class="lbl">الرئيسية</span><span class="badge">9</span></div><div class="sep"></div><div class="cap">الوحدات</div>${mods()}</div>${user()}</div>
+    <span class="ann" style="top:12px;inset-inline-start:290px">⑤</span></div>`;
+  const rail=w==='1100';
+  if(nav==='S0'){
+    return `<div class="frame"><div class="sb ${rail?'rail':''}">${brand}<div class="scroll"><div class="it" title="الرئيسية">${I('house')}<span class="lbl">الرئيسية</span><span class="badge num">9</span><span class="dot"></span></div><div class="sep"></div><div class="cap">الوحدات</div>${mods()}<div class="sep"></div>${ROOTS.map(r=>`<div class="it">${I(r.ic)}<span class="lbl">${r.l}</span></div>`).join('')}</div>${user()}
+    ${rail?`<span class="ann" style="top:330px;inset-inline-start:58px">②</span><span class="ann" style="top:130px;inset-inline-start:58px">③</span>`:`<span class="ann" style="top:20px;inset-inline-start:236px">①</span><span class="ann" style="top:96px;inset-inline-start:236px">④</span>`}</div>
+    <div class="main">${topbar()}${pageBody()}</div></div>`;
+  }
+  if(nav==='S1'){
+    const coll=rail||collapsed;
+    const fm=MODS.find(m=>m.id===flyMod);
+    const railMods=MODS.map(m=>`<div class="it ${m.id===flyMod?'':''}" data-fly="${m.id}" title="${m.l}" style="${m.id===ACTIVE_MOD?'background:rgba(255,255,255,.14)':''}">${I(m.ic)}<span class="lbl">${m.l}</span>${modBadge(m)?`<span class="badge num">${modBadge(m)}</span><span class="dot"></span>`:''}<span class="chev">${I('chev','i s')}</span></div>`).join('');
+    return `<div class="frame"><div class="sb ${coll?'rail':''}">${brand}
+      <button class="collapse-btn" id="collapse" title="${coll?'توسيع':'طي'} القائمة">${coll?'‹':'›'}</button>
+      <div class="quick">${I('search','i s')}<span>انتقال سريع…</span><span class="k">Ctrl K</span></div>
+      <div class="scroll"><div class="it">${I('house')}<span class="lbl">الرئيسية</span><span class="badge num">9</span><span class="dot"></span></div>
+      ${coll?'':`<div class="cap" style="display:flex;justify-content:space-between">المثبّتة <span style="font-weight:400">تعديل</span></div><div class="it">${I('flame','i s')}<span class="lbl">الإنتاج</span><span class="pin">★</span></div><div class="it">${I('repeat','i s')}<span class="lbl">الحركات والاعتمادات</span><span class="pin">★</span></div>`}
+      <div class="sep"></div><div class="cap">الوحدات</div>${coll?railMods:mods()}<div class="sep"></div>${ROOTS.map(r=>`<div class="it">${I(r.ic)}<span class="lbl">${r.l}</span></div>`).join('')}</div>${user()}
+      ${coll&&fm?`<div class="fly" style="top:${200+MODS.indexOf(fm)*40}px"><h4>${fm.l}</h4>${fm.pages.map(p=>`<div class="fi ${p.on?'on':''}">${I(p.nic||p.ic,'i s')}<span>${p.l}</span>${p.badge?`<span class="badge num">${p.badge}</span>`:''}</div>`).join('')}</div>`:''}
+    </div><div class="main">${topbar()}${pageBody()}</div></div>`;
+  }
+  if(nav==='S2'){
+    const m=MODS.find(x=>x.id===paneMod)||MODS[3];
+    const hidePane=rail&&!paneOpen;
+    return `<div class="frame"><div class="mrail"><div class="logo"></div>
+      <div class="mi">${I('house')}الرئيسية<span class="b"></span></div>
+      ${MODS.map(x=>`<div class="mi ${x.id===m.id?'on':''}" data-pane="${x.id}">${I(x.ic)}${x.l.split(' ')[0].replace('الموارد','الموارد')}${modBadge(x)?'<span class="b"></span>':''}</div>`).join('')}
+      <div class="grow"></div>${ROOTS.map(r=>`<div class="mi">${I(r.ic)}${r.l}</div>`).join('')}<div class="av" style="margin-top:8px">م ع</div></div>
+      ${hidePane?'':`<div class="pane"><h3>${m.l}</h3><p>${m.pages.length} صفحات</p>${m.pages.map(p=>`<div class="pi ${p.on?'on':''}">${I(p.nic||p.ic,'i s')}<span>${p.l}</span>${p.badge?`<span class="badge num">${p.badge}</span>`:''}</div>`).join('')}<div class="foot"><span>طي اللوحة</span><span>«</span></div></div>`}
+      <div class="main">${topbar()}${pageBody()}</div></div>`;
+  }
+  if(nav==='S3'){
+    return `<div class="frame"><div class="sbl" style="${rail?'width:220px':''}">${brand}<div class="search">${I('search','i s')} ابحث عن صفحة… <span style="margin-inline-start:auto;font-size:10.5px">Ctrl K</span></div>
+      <div class="scroll"><div class="li">${I('house','i s')}الرئيسية<span class="badge num">9</span></div>
+      <div class="sect"><span>المثبّتة</span><span style="font-weight:400">تعديل</span></div><div class="li">${I('flame','i s')}الإنتاج<span class="badge num">1</span></div><div class="li">${I('clipboard','i s')}طلبات المطابخ<span class="badge num">2</span></div>
+      ${MODS.map(x=>`<div class="sect"><span>${x.l}</span></div>${x.pages.map(p=>`<div class="li ${p.on?'on':''}">${I(p.nic||p.ic,'i s')}${p.l}${p.badge?`<span class="badge num">${p.badge}</span>`:''}</div>`).join('')}`).join('')}
+      <div class="sect"></div>${ROOTS.map(r=>`<div class="li">${I(r.ic,'i s')}${r.l}</div>`).join('')}</div>
+      <div class="user"><div class="av">م ع</div><div class="user-t"><b>محمد علي</b><span>مدير المطبخ</span></div><span class="out">${I('logout')}</span></div></div>
+      <div class="main">${topbar()}${pageBody()}</div></div>`;
+  }
+}
+let collapsed=false, paneMod='kit', paneOpen=false;
+
+function mobileNav(){
+  const all=MODS.flatMap(m=>m.pages.map(p=>({...p,m:m.l})));
+  return `<div class="frame mobile"><div class="mtop"><div class="logo"></div><b>المطبخ — اليوم</b><span class="sp"></span>${I('search')}${I('bell')}</div>
+    <div class="main">${pageBody('اليوم')}</div>
+    ${sheetOpen?`<div class="scrim" id="scrim"></div><div class="sheet"><div class="grab"></div>${MODS.map(m=>`<h4>${m.l}</h4><div class="grid">${m.pages.map(p=>`<div class="tile">${I(p.nic||p.ic)}${p.l}${p.badge?`<span class="badge num">${p.badge}</span>`:''}</div>`).join('')}</div>`).join('')}<h4>عام</h4><div class="grid">${ROOTS.map(r=>`<div class="tile">${I(r.ic)}${r.l}</div>`).join('')}<div class="tile">${I('logout')}خروج</div></div></div>`:''}
+    <div class="bnav" style="position:relative;z-index:40">
+      <div class="bn">${I('house')}الرئيسية<span class="b">9</span></div>
+      <div class="bn on">${I('chef')}المطبخ</div>
+      <div class="bn">${I('flame')}الإنتاج<span class="b">1</span></div>
+      <div class="bn">${I('chart')}التقارير</div>
+      <div class="bn" id="moreBtn">${I('grid')}المزيد</div>
+    </div></div>`;
+}
+
+/* ---------- pagination ---------- */
+const ROWS=[['RCV-2410-041','استلام','المخزن الرئيسي','مؤسسة الخير','12,400.00','معتمد'],['DST-2410-118','صرف','مخزن فرع شبرا','أسرة أحمد سعيد','860.00','معتمد'],['TRF-2410-022','تحويل','المخزن الرئيسي → التبريد','—','3,150.00','مسودة'],['ADJ-2410-007','تسوية','المخزن الرئيسي','—','-240.00','معتمد'],['KIS-2410-063','صرف لمطبخ','مخزن التبريد','مطبخ المقر','5,720.00','بانتظار الاستلام']];
+const table=(sel=false,checked=[])=>`<div class="tw"><table class="ptable"><thead><tr>${sel?'<th style="width:36px"><input type="checkbox"></th>':''}<th>الرقم</th><th>النوع</th><th>المخزن</th><th>الطرف</th><th class="n">القيمة (ج.م)</th><th>الحالة</th></tr></thead><tbody>${ROWS.map((r,i)=>`<tr>${sel?`<td><input type="checkbox" ${checked.includes(i)?'checked':''}></td>`:''}<td class="num">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td class="n">${r[4]}</td><td>${r[5]}</td></tr>`).join('')}</tbody></table></div>`;
+const cards=()=>`<div>${ROWS.map(r=>`<div class="mrow"><b class="num">${r[0]}</b><b class="num">${r[4]}</b><span>${r[1]} · ${r[2]}</span><span>${r[5]}</span></div>`).join('')}</div>`;
+let cur=3;
+function full(){
+  const tot=13, s=n=>`<button class="pb ${n===cur?'on':''}" data-p="${n}" ${n===cur?'aria-current="page"':''}>${n}</button>`;
+  let nums=[1];
+  for(let n=Math.max(2,cur-1);n<=Math.min(tot-1,cur+1);n++) nums.push(n);
+  nums.push(tot);
+  let html='',prev=0; for(const n of nums){ if(n-prev>1) html+='<span class="dots">…</span>'; html+=s(n); prev=n; }
+  return `<div class="pbar"><label class="row" style="display:flex;gap:6px;align-items:center">عدد الصفوف <select class="sel"><option>20</option><option>50</option><option>100</option></select></label>
+  <span>عرض <b class="num">${((cur-1)*20+1)}–${Math.min(248,cur*20)}</b> من <b class="num">248</b></span><span class="sp"></span>
+  <button class="pb" data-p="1" title="الأولى" ${cur===1?'disabled':''}>${I('firsts','i s')}</button><button class="pb" data-p="${cur-1}" title="السابقة" ${cur===1?'disabled':''}>${I('chevR','i s')}</button>
+  ${html}
+  <button class="pb" data-p="${cur+1}" title="التالية" ${cur===tot?'disabled':''}>${I('chev','i s')}</button><button class="pb" data-p="${tot}" title="الأخيرة" ${cur===tot?'disabled':''}>${I('lasts','i s')}</button>
+  <span class="jump">اذهب إلى <input value="${cur}" class="num"></span></div>`;
+}
+const compact=()=>`<div class="pbar" style="justify-content:space-between"><span class="num">41–60 من 248</span><div style="display:flex;gap:6px;align-items:center"><button class="pb out" data-p="${cur-1}">${I('chevR','i s')}</button><span class="jump"><input value="${cur}" class="num" style="width:44px"> من 13</span><button class="pb out" data-p="${cur+1}">${I('chev','i s')}</button></div></div>`;
+const loadMore=()=>`<div class="more"><span class="muted" style="color:var(--text-2);font-size:12.5px">عرض <b class="num">40</b> من <b class="num">248</b></span><div class="meter"><i></i></div><button class="morebtn">عرض 20 أخرى</button></div>`;
+
+function pgView(){
+  const mobile=w==='390';
+  if(pg==='P0'){
+    return `<div class="cmp">
+    <div class="box"><div class="lbl2">ams-paged-table — ١٨ صفحة (المستندات، التحويلات، طلبات المطبخ، القروض، القيود…)</div>${table()}<div class="pbar"><label>عدد الصفوف <select class="sel"><option>20</option></select></label><span class="sp">عرض 41–60 من 248</span><button class="pb">${I('chev','i s')}</button><span class="num">3 / 13</span><button class="pb">${I('chevR','i s')}</button></div></div>
+    <div class="box"><div class="lbl2">app-list-pager — نسخة مكررة في المالية (الحركات، الاعتمادات) ①</div><div class="pbar"><label>عدد الصفوف <select class="sel"><option>20</option></select></label><span class="sp">عرض 41–60 من 248</span><button class="oldbtn" style="border:0;background:none">السابق</button><span class="num">3 / 13</span><button class="oldbtn" style="border:0;background:none">التالي</button></div></div>
+    <div class="box"><div class="lbl2">.pagination يبدأ من صفر — ٩ صفحات (الموظفون، الدفعات، الأرصدة، الحركات، طلبات المطابخ، دفعات الوجبات، تقارير المخزون والمطبخ…) ②</div><div class="pbar"><span class="sp">صفحة 3 من 13 — 248 صف</span><button class="oldbtn">السابق</button><button class="oldbtn">التالي</button></div></div>
+    <div class="box"><div class="lbl2">.pager بـ ams-button — ٣ صفحات (التسويات البنكية، التقارير المالية، الإجازات) ③</div><div class="pbar"><span class="sp">صفحة 3 من 13 · 248 طلب</span><button class="oldbtn">السابق</button><button class="oldbtn">التالي</button></div></div>
+    <div class="box"><div class="lbl2">بلا ترقيم — ٧ قوائم تعرض كل السجلات ④</div><div class="pbar" style="color:var(--danger)">المستفيدون (840 صفًا في جدول واحد)، الموردون، الأصناف، الاستلامات، المرتجعات، أوامر الإنتاج، أوامر الشراء</div></div>
+    </div>`;
+  }
+  const body=mobile?cards():table(pg==='P4',pg==='P4'?[0,2,4]:[]);
+  let bar='';
+  if(pg==='P1') bar=mobile?compact():full();
+  if(pg==='P2') bar=compact();
+  if(pg==='P3') bar=loadMore();
+  if(pg==='P4') bar=`<div class="sticky">${pg==='P4'?`<div style="padding:8px 14px 0"><div class="selbar"><b class="num">3 محدد</b><span style="flex:1"></span><button style="background:var(--gold);color:var(--on-gold)">اعتماد</button><button>تصدير</button><button style="background:transparent;color:#fff">إلغاء التحديد</button></div></div>`:''}${mobile?compact():full()}</div>`;
+  const where=`<div class="box" style="padding:0"><div class="lbl2" style="padding-bottom:8px">أين يُستخدم كل نمط (التوصية)</div><table class="where"><thead><tr><th>النمط</th><th>الصفحات</th></tr></thead><tbody>
+    <tr><td><span class="tag ok">A مرقّم</span></td><td>كل الجداول الرئيسية على سطح المكتب: المستندات، الحركات والاعتمادات، القيود، القروض والتحصيلات، الكفالات، الموظفون، الأرصدة والدفعات والحركات، طلبات المطابخ، كل قوائم المطبخ، التقارير، الإجازات، التسويات البنكية + القوائم السبع التي بلا ترقيم اليوم</td></tr>
+    <tr><td><span class="tag m">B مضغوط</span></td><td>نفس الجداول تحت 768px تلقائيًا، والجداول داخل الأدراج والصفحات التفصيلية (سجل الدفعة، أقساط القرض، حركات الحساب، مساعدات المستفيد)</td></tr>
+    <tr><td><span class="tag w">C المزيد</span></td><td>بطاقات الجوال للقوائم الطويلة، «آخر النشاط» في الرئيسية، سجل المستند (history)، التعليقات</td></tr>
+    <tr><td><span class="tag d">D ثابت + تحديد</span></td><td>الجداول القابلة للتحديد فقط: الاعتمادات المالية، المستندات (اعتماد/تصدير جماعي)</td></tr>
+    <tr><td><span class="tag m">بلا ترقيم</span></td><td>قوائم الإعداد الصغيرة: المخازن، الفئات والوحدات، الصناديق، الحسابات، البنود، المطابخ، المواسم، القوائم المرجعية</td></tr>
+  </tbody></table></div>`;
+  return `<div class="cmp"><div class="box ${mobile?'phone':''}" style="overflow:${pg==='P4'?'visible':'hidden'}">${body}${bar}</div>${where}</div>`;
+}
+
+/* ---------- controls ---------- */
+function controls(){
+  const o=area==='nav'?[['S0','الحالي'],['S1','A · طي + منبثقة'],['S2','B · مستويان'],['S3','C · فاتحة مسطّحة'],['S4','D · جوال سفلي']]:[['P0','الحالي'],['P1','A · مرقّم'],['P2','B · مضغوط'],['P3','C · المزيد'],['P4','D · ثابت + تحديد']];
+  const v=area==='nav'?nav:pg;
+  document.getElementById('navopts').innerHTML=o.map(([k,l])=>`<button data-o="${k}" aria-pressed="${k===v}">${l}</button>`).join('');
+  const ws=area==='nav'?[['1440','1440'],['1100','1100 (أيقونات)'],['390','390 جوال']]:[['1440','سطح المكتب'],['390','جوال']];
+  if(area==='pg'&&w==='1100') w='1440';
+  document.getElementById('widths').innerHTML=ws.map(([k,l])=>`<button data-w="${k}" aria-pressed="${k===w}">${l}</button>`).join('');
+}
+function render(){
+  controls();
+  const [h,p,pro,con]=(area==='nav'?NAV_NOTES[nav]:PG_NOTES[pg]);
+  document.getElementById('note').innerHTML=`<h2>${h}</h2>${p?`<p>${p}</p>`:''}<div class="pc"><ul class="pro">${pro.map(x=>`<li>${x}</li>`).join('')}</ul><ul class="con">${con.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+  document.getElementById('stage').innerHTML=area==='nav'?navView():pgView();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a],[data-o],[data-w],[data-tog],[data-fly],[data-pane],[data-p],#collapse,#moreBtn,#scrim');
+  if(!t) return;
+  if(t.dataset.a){area=t.dataset.a;document.querySelectorAll('#area button').forEach(b=>b.setAttribute('aria-pressed',b===t));}
+  else if(t.dataset.o){ if(area==='nav') nav=t.dataset.o; else pg=t.dataset.o; }
+  else if(t.dataset.w){w=t.dataset.w}
+  else if(t.dataset.tog){open[t.dataset.tog]=!open[t.dataset.tog]}
+  else if(t.dataset.fly){flyMod=flyMod===t.dataset.fly?null:t.dataset.fly}
+  else if(t.dataset.pane){if(paneMod===t.dataset.pane) paneOpen=!paneOpen; else {paneMod=t.dataset.pane;paneOpen=true}}
+  else if(t.dataset.p){const n=+t.dataset.p;if(n>=1&&n<=13)cur=n}
+  else if(t.id==='collapse'){collapsed=!collapsed}
+  else if(t.id==='moreBtn'){sheetOpen=!sheetOpen}
+  else if(t.id==='scrim'){sheetOpen=false}
+  render();
+});
+document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-fly]');if(t&&flyMod!==t.dataset.fly){flyMod=t.dataset.fly;render()}});
+render();
+</script>
+</body>
+</html>

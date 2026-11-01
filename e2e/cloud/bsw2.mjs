@@ -11,7 +11,7 @@
 // proof needs for the 11-box check are deactivated at the end (and reactivated by the next run).
 import { execFileSync } from 'node:child_process';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
-import { freshNationalId } from './famlib.mjs';
+import { freshNationalId, pickGovernorate } from './famlib.mjs';
 
 const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
 const EN_KEY = /"(nameEn|NameEn|fullNameEn|firstNameEn|lastNameEn|labelEn)"\s*:/;
@@ -96,6 +96,7 @@ try {
   const words = await latinWords(im.page, '.ams-drawer', { allow: ['KPROOF', tag] });
   proof.check('create form: Arabic only', words.length === 0, words.join(', ') || 'none');
 
+  await pickGovernorate(im.page);
   const headForm = im.page.getByTestId('member-form-head');
   await headForm.getByLabel('الاسم', { exact: true }).fill(`KPROOF-رب ${tag}`);
   await headForm.getByLabel('الرقم القومي').fill(freshNationalId());

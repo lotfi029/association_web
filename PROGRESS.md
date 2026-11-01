@@ -9521,3 +9521,42 @@ Families run (`FAMILY-MODULE-ONE-SESSION-PROMPT.md`, review F1–F12), phase W1,
     a malformed national id is refused (D-6), not warned.
   - **w12: 766 steps, 3 failures**, all on one purchase-order drawer whose stored cancel reason is proof text
     («RV3 legit», «discard, draft» — written by the rv3 runner, not KPROOF-prefixed): stored data, not this change.
+
+## W2 — families: Settings (case lookups, needs tree), address, income and expenses, housing, research, stat cards (cloud, claude/zen-tesla-fhzde4)
+
+Families run, phase W2, against API `claude/zen-tesla-fhzde4` @ `7f00945` (A5; the A2/A3 case-data and needs routes).
+API restarted from that build before the e2e.
+
+### What changed
+- **Data layer** (`data/beneficiaries`): `case-data.model.ts` + `case-data-api.service.ts` (the six case lookups —
+  admin `Settings.View`/`Update` and the role-safe picker `/api/families/lookups/case/{kind}` — money, housing,
+  research), `need.model.ts` + `needs-api.service.ts` (the tree, needs, lines, documents, the waiting list — W3 uses the
+  rest). `BeneficiarySummary` gains `standardAddress`, `benefitsFromFoodBank`, `hasRationCard`, `totals`,
+  `researcherOpinion(Ar)`; the update body gains the address ids and the two flags.
+- **Address block** (`case-data/address-block.ts`, ERD rule 4): governorate → centre → village (each filtered by its
+  parent; a change clears the levels below; a held inactive value stays shown) + the detail line. One component, used by
+  the registration form (governorate required, D6: «اختر المحافظة.») and the family edit (optional).
+- **Family drawer:** stat cards on «البيانات العامة» (`ui/stat-card`, the stored totals — F8: the server recomputes them);
+  the address as «محافظة › مركز › قرية — التفاصيل»; «يستفيد من بنك الطعام», «لديه بطاقة تموين», «رأي الباحث». Three new
+  tabs: **«الدخل والمصروفات»** (grouped by person / «الأسرة», a line can be «مرتبط ببند احتياج», live total while
+  editing, the list replaced on save — a medical-linked line without Health reads «مرتبط ببند طبي مخفي» and is kept as
+  stored), **«السكن»** (the eight choices in Arabic + floors / rooms / notes), **«رأي الباحث والمراجع»** (information only).
+  A merged family is read-only in all three.
+- **Settings «البيانات الأساسية للأسر»:** «بيانات دراسة الحالة» — six `CaseLookupCard`s (centres by governorate, villages
+  by centre, a governorate's national-id code), add / rename / activate, never delete; **«شجرة الاحتياجات»** — expand /
+  fold, add a root («لمن», the minimum age, the eligible social statuses, «احتياج صحي» only with Members.Health) or a
+  child (≤ 3 levels; it shows «يرث قواعد الجذر (…)»), edit, activate / deactivate; never a delete or a move.
+- **e2e:** `famlib.mjs` `pickGovernorate()`; fcw0 / famw1 / bsw2 pick one (registration requires it now); fcw0 proves
+  the refusal without one; fcw0's waiting step uses `beneficiaryNumber` (the person's number).
+
+### Gates (observed)
+- `ng lint`: pass. `ng test`: **522/522** (+2: the governorate rule, the address chain never sent broken).
+  `ng build`: pass (the one NG8113 warning in `finance/assets` is pre-existing). hex / date / nameen gates: 0.
+- e2e against the A5 API (restarted), ng serve :4200:
+  - **fcw1 (new): 43 steps, 0 failures** — the six lookup cards and the tree; a KPROOF centre added under a governorate
+    (POST 201, parent sent), renamed (204), deactivated and activated (no delete); a KPROOF root (target Family) and a
+    child (no root rules sent; «يرث قواعد الجذر»); a family: stat cards, address saved (PUT 204) and shown as the chain,
+    income 1,500 (live total before save; PUT 200 with totals) and expense 400.50 → net 1,099.50 equal in the stat card
+    and the API's stored totals; housing (Apartment / Rented / 3 rooms → «شقة», «إيجار») and research («تستحق») saved and
+    read back; every tab: zero GUIDs, Arabic only, axe 0 serious; the 390/768/1100/1440 sweep.
+  - **fcw0 40/0** (+1: no governorate → refused), **famw1 67/0, bsw2 22/0, famw2 62/0, famw3 36/0.**

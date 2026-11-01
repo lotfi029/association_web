@@ -54,6 +54,10 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
 import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
 import { beneficiaryUsages, usageText } from '../beneficiary-errors';
 import { BeneficiarySponsorships } from './beneficiary-sponsorships';
+import { FamilyHousingTab } from '../case-data/housing-tab';
+import { FamilyMoneyTab } from '../case-data/money-tab';
+import { FamilyResearchTab } from '../case-data/research-tab';
+import { FamilyStats } from '../case-data/family-stats';
 
 const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات العامة' };
 /** FAM-W1: «أفراد الأسرة» — `Inventory.Beneficiaries.View` (the drawer's own gate). */
@@ -63,6 +67,10 @@ const DST_TAB: DrawerTab = { id: 'dst', label: 'التوزيعات والوجب�
 /** BS-W3: «المرفقات» — only with `Inventory.Beneficiaries.Attachments.View`. */
 const HISTORY_TAB: DrawerTab = { id: 'hist', label: 'سجل الأسرة' };
 const ATTACHMENTS_TAB: DrawerTab = { id: 'att', label: 'المرفقات' };
+/** FC W2 (plan §5): the case study — income and expenses, housing, the researcher's and reviewer's opinion. */
+const MONEY_TAB: DrawerTab = { id: 'money', label: 'الدخل والمصروفات' };
+const HOUSING_TAB: DrawerTab = { id: 'housing', label: 'السكن' };
+const RESEARCH_TAB: DrawerTab = { id: 'research', label: 'رأي الباحث والمراجع' };
 /** W10: «الكفالات» — only with `Finance.Sponsorships.View` (prototype v3.5 `ben` drawer). */
 const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
 
@@ -83,6 +91,10 @@ const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
     FamilyInfoForm,
     FamilyHistory,
     FamilyMembersTab,
+    FamilyMoneyTab,
+    FamilyHousingTab,
+    FamilyResearchTab,
+    FamilyStats,
     RouterLink,
   ],
   templateUrl: './beneficiary-drawer.html',
@@ -114,6 +126,9 @@ export class BeneficiaryDrawer {
   protected readonly tabs = computed<readonly DrawerTab[]>(() => [
     INFO_TAB,
     MEMBERS_TAB,
+    MONEY_TAB,
+    HOUSING_TAB,
+    RESEARCH_TAB,
     ...(this.canSeeSponsorships() ? [SPONSORSHIPS_TAB] : []),
     DST_TAB,
     ...(this.canSeeAttachments() ? [ATTACHMENTS_TAB] : []),
@@ -132,6 +147,18 @@ export class BeneficiaryDrawer {
   });
   protected readonly priorityVariant = priorityVariant;
   protected readonly caseTypeNames = caseTypeNames;
+  /** FC W2: «المحافظة › المركز › القرية — التفاصيل» (the free text alone for a family saved before the address chain). */
+  protected addressText(d: BeneficiarySummary): string {
+    const a = d.standardAddress;
+    const chain = [a?.governorateAr, a?.centerAr, a?.villageAr].filter((x): x is string => !!x).join(' › ');
+    const detail = a?.detail ?? d.address;
+    return [chain, detail].filter((x) => !!x).join(' — ') || '—';
+  }
+
+  protected yesNo(v: boolean | null): string {
+    return v === null ? '—' : v ? 'نعم' : 'لا';
+  }
+
   protected socialStatusName(id: string): string {
     return this.socialStatuses.value()?.find((s) => s.id === id)?.nameAr ?? '—';
   }
@@ -161,6 +188,15 @@ export class BeneficiaryDrawer {
     this.editingInfo.set(true);
   }
 
+  /** FC W2: the address the family holds (its inactive values stay shown in the edit). */
+  protected readonly heldAddress = computed(() => {
+    const a = this.beneficiary()?.standardAddress;
+    return a ? { governorateId: a.governorateId ?? '', centerId: a.centerId ?? '', villageId: a.villageId ?? '', detail: a.detail ?? '' } : null;
+  });
+  protected readonly heldAddressNames = computed(() => {
+    const a = this.beneficiary()?.standardAddress;
+    return a ? { governorate: a.governorateAr, center: a.centerAr, village: a.villageAr } : null;
+  });
   protected readonly held = computed(() => {
     const d = this.beneficiary();
     return {

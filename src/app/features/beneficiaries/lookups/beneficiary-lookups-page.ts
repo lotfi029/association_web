@@ -12,7 +12,9 @@ import type {
   SocialStatusSummary,
 } from '@data/beneficiaries/models/beneficiary.model';
 import { ToastBus } from '@util/toast-bus';
+import { CaseLookupCard } from './case-lookup-card';
 import { FamilyLookupCard } from './family-lookup-card';
+import { NeedTreeCard } from './need-tree-card';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -40,7 +42,7 @@ export const PRIORITY_RANK_MAX = 1000;
  * own component here since `features/beneficiaries` may not import `features/inventory`. */
 @Component({
   selector: 'app-beneficiary-lookups-page',
-  imports: [AmsButton, AmsCard, AmsField, AmsPill, FamilyLookupCard],
+  imports: [AmsButton, AmsCard, AmsField, AmsPill, CaseLookupCard, FamilyLookupCard, NeedTreeCard],
   templateUrl: './beneficiary-lookups-page.html',
   styleUrl: './beneficiary-lookups-page.scss',
 })

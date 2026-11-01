@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
-import { dropInactive, familyInfoDiff, familyInfoErrors, splitPrefill, type FamilyInfoLookupRows } from './family-info-model';
+import { dropInactive, emptyFamilyInfo, familyInfoDiff, familyInfoErrors, splitPrefill, toFamilyRequest, type FamilyInfoLookupRows } from './family-info-model';
 
 const source = {
   id: 'f',
@@ -69,5 +69,22 @@ describe('FAM-W3a E1: a split\'s new family', () => {
     const d = { ...splitPrefill(source, 'أسرة أحمد'), address: 'الجيزة', phone: ' 0100 ', caseTypeIds: ['c2', 'c1'] };
     expect(familyInfoDiff(d, source)).toEqual(['العنوان']);
     expect(familyInfoDiff(splitPrefill(source, 'محمود'), source)).toEqual(['الاسم']);
+  });
+});
+
+describe('FC W2: the standard address', () => {
+  const base = { ...emptyFamilyInfo(), nameAr: 'أسرة', caseTypeIds: ['c1'] };
+
+  it('requires a governorate only on registration (D6)', () => {
+    expect(familyInfoErrors(base, true).governorateId).toBe('اختر المحافظة.');
+    expect(familyInfoErrors(base).governorateId).toBeUndefined();
+    expect(familyInfoErrors({ ...base, governorateId: 'g' }, true).governorateId).toBeUndefined();
+  });
+
+  it('never sends a centre without its governorate, nor a village without its centre', () => {
+    const r = toFamilyRequest({ ...base, governorateId: '', centerId: 'c', villageId: 'v' });
+    expect([r.governorateId, r.centerId, r.villageId]).toEqual([null, null, null]);
+    const r2 = toFamilyRequest({ ...base, governorateId: 'g', centerId: '', villageId: 'v' });
+    expect([r2.governorateId, r2.centerId, r2.villageId]).toEqual(['g', null, null]);
   });
 });

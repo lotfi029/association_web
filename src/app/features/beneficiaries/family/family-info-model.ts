@@ -17,6 +17,12 @@ export interface FamilyInfoDraft {
   readonly incomeStatusId: string;
   readonly monthlyIncome: number | null;
   readonly incomeSources: string;
+  /** FC W2: the standard address (D6: the governorate is required on registration) and the two case flags. */
+  readonly governorateId: string;
+  readonly centerId: string;
+  readonly villageId: string;
+  readonly benefitsFromFoodBank: boolean | null;
+  readonly hasRationCard: boolean | null;
 }
 
 export type FamilyInfoField = keyof FamilyInfoDraft;
@@ -33,6 +39,11 @@ export function emptyFamilyInfo(): FamilyInfoDraft {
     incomeStatusId: '',
     monthlyIncome: null,
     incomeSources: '',
+    governorateId: '',
+    centerId: '',
+    villageId: '',
+    benefitsFromFoodBank: null,
+    hasRationCard: null,
   };
 }
 
@@ -48,13 +59,19 @@ export function familyInfoOf(b: BeneficiarySummary): FamilyInfoDraft {
     incomeStatusId: b.incomeStatus?.id ?? '',
     monthlyIncome: b.monthlyIncome,
     incomeSources: b.incomeSources ?? '',
+    governorateId: b.standardAddress?.governorateId ?? '',
+    centerId: b.standardAddress?.centerId ?? '',
+    villageId: b.standardAddress?.villageId ?? '',
+    benefitsFromFoodBank: b.benefitsFromFoodBank ?? null,
+    hasRationCard: b.hasRationCard ?? null,
   };
 }
 
 /** The input-shape checks the API's validator also makes; everything else is the server's. */
-export function familyInfoErrors(d: FamilyInfoDraft): Partial<Record<FamilyInfoField, string>> {
+export function familyInfoErrors(d: FamilyInfoDraft, requireGovernorate = false): Partial<Record<FamilyInfoField, string>> {
   const errors: Partial<Record<FamilyInfoField, string>> = {};
   if (!d.nameAr.trim()) errors.nameAr = 'اسم الأسرة مطلوب.';
+  if (requireGovernorate && !d.governorateId) errors.governorateId = 'اختر المحافظة.';
   if (d.caseTypeIds.length < CASE_TYPES_MIN) errors.caseTypeIds = 'اختر نوع حالة واحدًا على الأقل.';
   else if (d.caseTypeIds.length > CASE_TYPES_MAX) errors.caseTypeIds = `أنواع الحالة ${CASE_TYPES_MAX} على الأكثر.`;
   if (d.declaredHouseholdSize !== null && (!Number.isInteger(d.declaredHouseholdSize) || d.declaredHouseholdSize < 0)) {
@@ -80,6 +97,11 @@ export function toFamilyRequest(d: FamilyInfoDraft): UpdateBeneficiaryRequest {
     incomeStatusId: d.incomeStatusId || null,
     monthlyIncome: d.monthlyIncome,
     incomeSources: blank(d.incomeSources),
+    governorateId: d.governorateId || null,
+    centerId: d.governorateId && d.centerId ? d.centerId : null,
+    villageId: d.governorateId && d.centerId && d.villageId ? d.villageId : null,
+    benefitsFromFoodBank: d.benefitsFromFoodBank,
+    hasRationCard: d.hasRationCard,
   };
 }
 

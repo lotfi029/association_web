@@ -41,3 +41,10 @@ export function freshNationalId(seed = Date.now() * 100 + (calls++ % 100), gende
 
 /** FC A1: a fresh national id for a female (the gender is derived from it). */
 export const freshFemaleNationalId = () => freshNationalId(undefined, 'Female');
+
+/** FC W2: the registration form requires a governorate (D6) - pick the first active one. */
+export async function pickGovernorate(scope) {
+  const select = scope.getByTestId('address-governorate').locator('select');
+  await select.locator('option').nth(1).waitFor({ state: 'attached', timeout: 10000 });
+  await select.selectOption({ index: 1 });
+}

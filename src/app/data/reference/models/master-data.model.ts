@@ -176,4 +176,37 @@ export interface BeneficiarySummary {
   readonly hasDisabledMember?: boolean | null;
   /** Only on a list search that matched a member rather than the family itself. */
   readonly matchedBeneficiary?: MatchedBeneficiaryRef | null;
+  /** FC A2: the standard address (ids, names, the detail line). */
+  readonly standardAddress: FamilyAddressRef;
+  readonly benefitsFromFoodBank: boolean | null;
+  readonly hasRationCard: boolean | null;
+  /** FC A2 (F8): the stored totals, recomputed by the server on every change to their source rows. */
+  readonly totals: FamilyTotals;
+  readonly researcherOpinion: string | null;
+  readonly researcherOpinionAr: string | null;
+}
+
+/** FC A2: a family's standard address. */
+export interface FamilyAddressRef {
+  readonly governorateId: string | null;
+  readonly governorateAr: string | null;
+  readonly centerId: string | null;
+  readonly centerAr: string | null;
+  readonly villageId: string | null;
+  readonly villageAr: string | null;
+  readonly detail: string | null;
+}
+
+/** FC A2 (F8): the family's stored totals. `incomePerCapita` = net ÷ active people (null with none). */
+export interface FamilyTotals {
+  readonly membersCount: number;
+  readonly totalIncome: number;
+  readonly totalExpenses: number;
+  readonly netIncome: number;
+  readonly incomePerCapita: number | null;
+  readonly totalNeedsCount: number;
+  readonly openNeedsCount: number;
+  readonly waitingLinesCount: number;
+  readonly openNeedsOneTimeCost: number;
+  readonly openNeedsMonthlyCost: number;
 }

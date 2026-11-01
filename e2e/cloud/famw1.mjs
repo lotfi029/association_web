@@ -18,7 +18,7 @@
 // Every page step: zero 403, zero visible GUIDs. Test data is KPROOF-FAMW-prefixed; nothing is deleted except the
 // one mistaken member (BR-007 exception, Admin).
 import { api, must } from './api.mjs';
-import { familyHead, freshFemaleNationalId, freshNationalId, member } from './famlib.mjs';
+import { familyHead, freshFemaleNationalId, freshNationalId, member, pickGovernorate } from './famlib.mjs';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
 const proof = new Proof('famw1');
@@ -70,6 +70,7 @@ try {
     if (p.nid) await f.getByLabel('الرقم القومي').fill(p.nid);
     if (p.orphan) await f.getByLabel('يتيم').check();
   }
+  await pickGovernorate(im.page);
   await proof.step(im, 'create form filled');
   const words = await latinWords(im.page, '.ams-drawer', { allow: ['KPROOF', 'FAMW', tag] });
   proof.check('create stepper: Arabic only', words.length === 0, words.join(', ') || 'none');

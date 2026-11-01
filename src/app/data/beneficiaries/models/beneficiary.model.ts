@@ -35,6 +35,12 @@ export interface UpdateBeneficiaryRequest {
   readonly incomeStatusId: string | null;
   readonly monthlyIncome: number | null;
   readonly incomeSources: string | null;
+  /** FC A2: the standard address (D6: the governorate is required on create) and the two case flags. */
+  readonly governorateId: string | null;
+  readonly centerId: string | null;
+  readonly villageId: string | null;
+  readonly benefitsFromFoodBank: boolean | null;
+  readonly hasRationCard: boolean | null;
 }
 
 /** FC A1 (ERD rule 1): `POST /api/families {family, head, beneficiaries}` - the family and its head (and up to 30 other

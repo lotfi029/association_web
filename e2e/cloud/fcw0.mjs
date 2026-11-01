@@ -12,6 +12,7 @@
 // Test data: KPROOF-FCW0-prefixed; nothing is deleted.
 import { must } from './api.mjs';
 import { launch, log, login, Proof, visit } from './login.mjs';
+import { pickGovernorate } from './famlib.mjs';
 
 const proof = new Proof('fcw0');
 const tag = Date.now().toString(36).slice(-5).toUpperCase();
@@ -52,6 +53,8 @@ try {
   await form.getByTestId('create-save').click();
   const blocked = await head.getByTestId('nid-error').waitFor({ timeout: 5000 }).then(() => true, () => false);
   proof.check('save blocked while the id is invalid', blocked);
+  const govError = await form.getByTestId('address-block').getByText('اختر المحافظة.').isVisible().catch(() => false);
+  proof.check('FC W2: save blocked without a governorate (D6), Arabic error', govError);
   await head.getByTestId('member-nid').locator('input').fill(headNid);
   const derived = (await head.getByTestId('nid-derived').textContent()) ?? '';
   log(`derived: ${derived}`);
@@ -59,6 +62,7 @@ try {
   await proof.sweep(im, 'fcw0-register', { drawer: '.ams-drawer' });
   await proof.axe(im, 'registration form');
   await im.page.setViewportSize({ width: 1440, height: 900 });
+  await pickGovernorate(im.page);
   const created = im.page.waitForResponse((r) => r.url().endsWith('/api/families') && r.request().method() === 'POST');
   await form.getByTestId('create-save').click();
   const res = await created;
@@ -75,6 +79,7 @@ try {
   await form.getByTestId('family-info-form').getByRole('group', { name: 'نوع الحالة (من 1 إلى 10)' }).locator('input[type="checkbox"]').first().check();
   await head.getByLabel('الاسم', { exact: true }).fill(`${TAG} رب مكرر`);
   await head.getByTestId('member-nid').locator('input').fill(headNid);
+  await pickGovernorate(form);
   await form.getByTestId('create-save').click();
   const conflict = head.getByTestId('nid-conflict');
   await conflict.waitFor({ timeout: 10000 });
@@ -97,13 +102,13 @@ try {
   const people = await must('Admin', 'GET', `/api/families/${familyId}/beneficiaries`);
   const son = people.find((p) => p.fullNameAr === `${TAG} ابن`);
   proof.check('son added', !!son, people.map((p) => p.fullNameAr).join(' | '));
-  await im.page.getByTestId(`member-wait-${son.familyNumber}`).click();
+  await im.page.getByTestId(`member-wait-${son.beneficiaryNumber}`).click();
   await im.page.locator('.ams-reason-dialog textarea').fill('لا يتوفر جهاز حاليًا');
   await im.page.locator('.ams-reason-dialog').getByRole('button', { name: 'نقل إلى الانتظار' }).click();
-  await im.page.getByTestId(`member-waiting-${son.familyNumber}`).waitFor();
+  await im.page.getByTestId(`member-waiting-${son.beneficiaryNumber}`).waitFor();
   proof.check('waiting pill', true);
-  await im.page.getByTestId(`member-unwait-${son.familyNumber}`).click();
-  await im.page.getByTestId(`member-waiting-${son.familyNumber}`).waitFor({ state: 'detached' });
+  await im.page.getByTestId(`member-unwait-${son.beneficiaryNumber}`).click();
+  await im.page.getByTestId(`member-waiting-${son.beneficiaryNumber}`).waitFor({ state: 'detached' });
   proof.check('waiting cleared', true);
   await proof.sweep(im, 'fcw0-family', { table: true });
   await proof.axe(im, 'family page');

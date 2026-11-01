@@ -1,4 +1,5 @@
 import { Component, computed, input, model } from '@angular/core';
+import { AddressBlock, type AddressDraft } from '../case-data/address-block';
 import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { useFamilyInfoLookups } from './family-info-lookups';
@@ -19,7 +20,7 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
  */
 @Component({
   selector: 'app-family-info-form',
-  imports: [AmsCheckList, AmsField],
+  imports: [AddressBlock, AmsCheckList, AmsField],
   template: `
     @if (!ready()) {
       <p class="muted">جارٍ التحميل…</p>
@@ -50,7 +51,11 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
           <p class="inline-error">{{ e }}</p>
         }
       </div>
-      <ams-field label="العنوان" [optional]="true" [value]="draft().address" (valueChange)="set('address', $any($event))" />
+      <div class="span-all">
+        <app-address-block [value]="address()" (valueChange)="setAddress($event)" [required]="requireGovernorate()" [showErrors]="showErrors()" [held]="heldAddress()" [heldNames]="heldAddressNames()" />
+      </div>
+      <ams-field label="بنك الطعام" kind="select" [optional]="true" [options]="yesNoFoodBank" [value]="yesNo(draft().benefitsFromFoodBank)" (valueChange)="set('benefitsFromFoodBank', fromYesNo($any($event)))" data-testid="family-foodbank" />
+      <ams-field label="بطاقة التموين" kind="select" [optional]="true" [options]="yesNoRation" [value]="yesNo(draft().hasRationCard)" (valueChange)="set('hasRationCard', fromYesNo($any($event)))" data-testid="family-rationcard" />
       <ams-field label="حالة الدخل" kind="select" [optional]="true" [options]="incomeOptions()" [value]="draft().incomeStatusId" (valueChange)="set('incomeStatusId', $any($event) ?? '')" />
       <div>
         <ams-field label="الدخل الشهري (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().monthlyIncome" (valueChange)="set('monthlyIncome', $any($event))" />
@@ -72,6 +77,29 @@ export class FamilyInfoForm {
   readonly held = input<FamilyInfoHeld>(NOTHING_HELD);
   readonly showErrors = input(false);
   readonly testId = input('family-info-form');
+  /** FC W2 (D6): registration requires the governorate; an edit does not. */
+  readonly requireGovernorate = input(false);
+  /** FC W2: the address the family holds, and its names (an inactive held value stays shown). */
+  readonly heldAddress = input<AddressDraft | null>(null);
+  readonly heldAddressNames = input<{ readonly governorate?: string | null; readonly center?: string | null; readonly village?: string | null } | null>(null);
+
+  protected readonly address = computed<AddressDraft>(() => {
+    const d = this.draft();
+    return { governorateId: d.governorateId, centerId: d.centerId, villageId: d.villageId, detail: d.address };
+  });
+
+  protected setAddress(a: AddressDraft): void {
+    this.draft.set({ ...this.draft(), governorateId: a.governorateId, centerId: a.centerId, villageId: a.villageId, address: a.detail });
+  }
+
+  protected readonly yesNoFoodBank: readonly FieldOption[] = [{ value: 'yes', label: 'تستفيد' }, { value: 'no', label: 'لا تستفيد' }];
+  protected readonly yesNoRation: readonly FieldOption[] = [{ value: 'yes', label: 'لديها' }, { value: 'no', label: 'ليس لديها' }];
+  protected yesNo(v: boolean | null): string {
+    return v === null ? '' : v ? 'yes' : 'no';
+  }
+  protected fromYesNo(v: string | null): boolean | null {
+    return v === 'yes' ? true : v === 'no' ? false : null;
+  }
 
   protected readonly caseTypesMin = CASE_TYPES_MIN;
   protected readonly caseTypesMax = CASE_TYPES_MAX;
@@ -103,7 +131,7 @@ export class FamilyInfoForm {
   /** The form renders once its pickers are in, so a held value is never shown as «بدون» while they load. */
   protected readonly ready = this.lookups.ready;
 
-  private readonly errors = computed(() => (this.showErrors() ? familyInfoErrors(this.draft()) : {}));
+  private readonly errors = computed(() => (this.showErrors() ? familyInfoErrors(this.draft(), this.requireGovernorate()) : {}));
 
   protected error(field: FamilyInfoField): string | null {
     return this.errors()[field] ?? null;

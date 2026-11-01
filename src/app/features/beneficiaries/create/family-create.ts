@@ -100,7 +100,7 @@ export class FamilyCreate {
   }
 
   private valid(): boolean {
-    return Object.keys(familyInfoErrors(this.family())).length === 0
+    return Object.keys(familyInfoErrors(this.family(), true)).length === 0
       && !hasMemberErrors(this.head(), HEAD_RULES)
       && this.members().every((m) => !hasMemberErrors(m, MEMBER_RULES));
   }

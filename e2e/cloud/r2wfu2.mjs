@@ -43,7 +43,7 @@ try {
         phone: '01000000000',
         centerId: world.center,
         villageId: world.village,
-        beneficiaryId: null,
+        familyId: null,
         notes: 'KPROOF',
       },
       productId: world.product,

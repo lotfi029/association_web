@@ -12,7 +12,7 @@
               [attr.aria-label]="m.fullNameAr"
             />
             {{ m.fullNameAr }} — {{ m.relationAr }}
-            <span class="muted" dir="ltr">{{ m.memberNumber }}</span>
+            <span class="muted" dir="ltr">{{ m.beneficiaryNumber }}</span>
           </label>
         }
       </div>
@@ -143,10 +143,10 @@
           <dt>إلى</dt>
           <dd>
             @if (targetKind() === 'existing') {
-              أسرة <span dir="ltr">{{ existingTarget()?.beneficiaryNumber }}</span> —
-              {{ existingTarget()?.fullNameAr }}
+              أسرة <span dir="ltr">{{ existingTarget()?.familyNumber }}</span> —
+              {{ existingTarget()?.nameAr }}
             } @else {
-              أسرة جديدة «{{ newInfo().fullNameAr }}» — رب الأسرة {{ nameOf(newHeadId()) }}
+              أسرة جديدة «{{ newInfo().nameAr }}» — رب الأسرة {{ nameOf(newHeadId()) }}
             }
           </dd>
           @if (targetKind() === 'new') {
@@ -155,8 +155,8 @@
               {{ infoDiff().length ? 'يختلف عن الأسرة الأصلية: ' + infoDiff().join('، ') : 'لا يختلف شيء عن الأسرة الأصلية' }}
             </dd>
           }
-          @for (r of relations(); track r.memberId) {
-            <dt>{{ labels()[r.memberId]?.name }}</dt>
+          @for (r of relations(); track r.beneficiaryId) {
+            <dt>{{ labels()[r.beneficiaryId]?.name }}</dt>
             <dd>{{ relationText(r) }}</dd>
           }
           @if (headMoves()) {

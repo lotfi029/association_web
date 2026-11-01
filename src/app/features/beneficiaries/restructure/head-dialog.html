@@ -70,9 +70,9 @@
           <dt>رب الأسرة الحالي</dt>
           <dd>{{ oldHead()?.fullNameAr ?? '—' }} — {{ outcomeLabels[outcome()] }}</dd>
           <dt>اسم الأسرة</dt>
-          <dd>{{ updateName() ? h.fullNameAr : family().fullNameAr }}</dd>
-          @for (r of relations(); track r.memberId) {
-            <dt>{{ labels()[r.memberId]?.name }}</dt>
+          <dd>{{ updateName() ? h.fullNameAr : family().nameAr }}</dd>
+          @for (r of relations(); track r.beneficiaryId) {
+            <dt>{{ labels()[r.beneficiaryId]?.name }}</dt>
             <dd>{{ relationText(r) }}</dd>
           }
         </dl>

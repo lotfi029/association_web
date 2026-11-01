@@ -17,7 +17,7 @@ import { caseTypeNames } from '../family/case-type-names';
 /**
  * FAM-W1 (plan §7): «ملف الأسرة» — «أسرة BEN_x», the family name, the head, the active pill and, for a merged family, the
  * banner «مدمجة في BEN_x» (a link when the caller may open it — V3). Below, every tab of the family drawer inline.
- * D5 (design v2, artboard Beneficiary; plan §1.2 `/beneficiaries/:id`): the breadcrumb, initials, name,
+ * D5 (design v2, artboard Beneficiary; plan §1.2 `/families/:id`): the breadcrumb, initials, name,
  * status and household · case types (BS-A2: the row's own names) · social status · number · registration date, then every tab of today's
  * beneficiary drawer inline (`amsDrawerPage`): البيانات (edit, activate), ما صُرف له, and الكفالات (Finance's sponsorship card, only with `Finance.Sponsorships.View`, fund-scoped).
  * A beneficiary the API refuses reads «غير موجود أو خارج نطاقك».
@@ -36,7 +36,7 @@ export class BeneficiaryProfilePage {
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
   protected readonly detail = httpResource<BeneficiarySummary>(() => {
     const id = this.id();
-    return id ? `/api/beneficiaries/${id}` : undefined;
+    return id ? `/api/families/${id}` : undefined;
   });
   /** The role-safe lookups the drawer itself reads (M9 F5/R7). */
   private readonly socialStatuses = rxResource({ stream: () => this.lookups.socialStatusLookups(true) });
@@ -44,11 +44,11 @@ export class BeneficiaryProfilePage {
   protected readonly priorityVariant = priorityVariant;
   protected readonly beneficiary = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
   protected readonly initials = computed(() =>
-    (this.beneficiary()?.fullNameAr ?? '')
+    (this.beneficiary()?.nameAr ?? '')
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
-      .map((w) => w.charAt(0))
+      .map((w: string) => w.charAt(0))
       .join(' '),
   );
   protected readonly meta = computed(() => {
@@ -57,7 +57,8 @@ export class BeneficiaryProfilePage {
     return [
       `الأفراد ${b.membersCount} من ${b.declaredHouseholdSize ?? '—'} معلن`,
       caseTypeNames(b),
-      this.socialStatuses.value()?.find((s) => s.id === b.socialStatusId)?.nameAr ?? '',
+      b.statusAr,
+      b.head?.socialStatusAr ?? '',
       `مسجّلة منذ ${formatDateOnly(b.registeredOn)}`,
     ]
       .filter(Boolean)
@@ -70,9 +71,9 @@ export class BeneficiaryProfilePage {
 
   private readonly permissions = inject(PermissionService);
   /** V3: the «مدمجة في» link only when the caller may open a family. */
-  protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.permissions.has(p)));
+  protected readonly canOpenFamily = computed(() => canOpen('/families', (p) => this.permissions.has(p)));
 
   protected back(): void {
-    void this.router.navigateByUrl('/beneficiaries');
+    void this.router.navigateByUrl('/families');
   }
 }

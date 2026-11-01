@@ -2,9 +2,11 @@ import type {
   FamilyMemberDto,
   FamilyMemberInput,
   FamilyRelation,
+  IdType,
   MemberGender,
 } from '@data/beneficiaries/models/family-member.model';
-import { normalizeNationalId } from '@util/national-id';
+import { todayCairo } from '@util/date';
+import { normalizeNationalId, parseNationalId } from '@util/national-id';
 
 /**
  * FAM-W1. The one member form's editable state — every value a string or a flag, exactly as typed, so an error never
@@ -13,6 +15,10 @@ import { normalizeNationalId } from '@util/national-id';
  */
 export interface MemberDraft {
   readonly fullNameAr: string;
+  /** FC A1 (E1, rule 3) */
+  readonly idType: IdType;
+  readonly nickname: string;
+  readonly socialStatusId: string;
   readonly relation: FamilyRelation | '';
   readonly relationOther: string;
   readonly gender: MemberGender | '';
@@ -43,6 +49,9 @@ export type MemberField = keyof MemberDraft;
 export function emptyMember(head = false): MemberDraft {
   return {
     fullNameAr: '',
+    idType: 'NationalId',
+    nickname: '',
+    socialStatusId: '',
     relation: head ? 'Head' : '',
     relationOther: '',
     gender: '',
@@ -65,6 +74,9 @@ export function emptyMember(head = false): MemberDraft {
 export function memberDraftOf(m: FamilyMemberDto): MemberDraft {
   return {
     fullNameAr: m.fullNameAr,
+    idType: m.idType,
+    nickname: m.nickname ?? '',
+    socialStatusId: m.socialStatus?.id ?? '',
     relation: m.relation,
     relationOther: m.relationOther ?? '',
     gender: m.gender ?? '',
@@ -95,7 +107,18 @@ export function memberErrors(d: MemberDraft, rules: MemberRules): Partial<Record
     else if (d.relation === 'Head') errors.relation = 'لا تُختار «رب الأسرة» هنا.';
     else if (d.relation === 'Other' && !d.relationOther.trim()) errors.relationOther = 'اكتب صلة القرابة عند اختيار «أخرى».';
   }
-  if (rules.mode === 'add' && !d.gender) errors.gender = 'النوع مطلوب.';
+  // FC A1 (ERD rule 3): the same identity rule as the API's IdentityRules.
+  if (!d.nationalId.trim()) {
+    errors.nationalId = 'رقم الهوية مطلوب.';
+  } else if (d.idType === 'NationalId') {
+    const parsed = parseNationalId(d.nationalId, todayCairo());
+    if (parsed.error) errors.nationalId = `الرقم القومي غير صحيح: ${parsed.error}.`;
+  } else {
+    if (!d.dateOfBirth) errors.dateOfBirth = 'تاريخ الميلاد مطلوب لجواز السفر أو بطاقة اللاجئ.';
+    else if (d.dateOfBirth > todayCairo()) errors.dateOfBirth = 'تاريخ الميلاد في المستقبل.';
+    if (!d.gender) errors.gender = 'النوع مطلوب لجواز السفر أو بطاقة اللاجئ.';
+  }
+  void rules.mode;
   return errors;
 }
 
@@ -113,11 +136,15 @@ export function toMemberInput(d: MemberDraft, rules: MemberRules, canHealth: boo
   const relation: FamilyRelation = rules.head ? 'Head' : (d.relation || 'Other');
   const base: FamilyMemberInput = {
     fullNameAr: d.fullNameAr.trim(),
+    idType: d.idType,
+    nickname: blank(d.nickname),
+    socialStatusId: d.socialStatusId || null,
     relation,
     relationOther: relation === 'Other' ? blank(d.relationOther) : null,
-    gender: d.gender || null,
+    // FC A1: a national id derives the date of birth and gender (the API ignores sent values) - send them only for 2/3.
+    gender: d.idType === 'NationalId' ? null : d.gender || null,
     nationalId: blank(d.nationalId),
-    dateOfBirth: d.dateOfBirth || null,
+    dateOfBirth: d.idType === 'NationalId' ? null : d.dateOfBirth || null,
     phone: blank(d.phone),
     isOrphan: d.isOrphan,
     educationStatusId: d.educationStatusId || null,

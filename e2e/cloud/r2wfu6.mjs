@@ -49,7 +49,7 @@ try {
         phone: null,
         centerId: world.center,
         villageId: world.village,
-        beneficiaryId: null,
+        familyId: null,
         notes: 'KPROOF',
       },
       productId: world.product,

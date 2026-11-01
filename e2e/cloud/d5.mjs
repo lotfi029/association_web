@@ -34,7 +34,7 @@ try {
   const f = await chain();
   const admin = f.tokens.admin;
   const ben = f.ids.beneficiary;
-  const benName = lib.sql1(`select "FullNameAr" from ben."Beneficiaries" where "Id"='${ben}'`);
+  const benName = lib.sql1(`select "NameAr" from ben."Families" where "Id"='${ben}'`);
   const vendorName = lib.sql1(`select "NameAr" from sup."Suppliers" where "Id"='${f.ids.vendor}'`);
   const whName = lib.sql1(`select "NameAr" from inv."Warehouses" where "Id"='${f.ids.main}'`);
   const product = await f.product('D5');
@@ -46,7 +46,7 @@ try {
   const ff = await fin.financeFixture(f, { scoped: true });
   const acc = ff.tokens.accountant;
   const spn = (await lib.api('POST', '/api/finance/sponsorships', acc, {
-    sponsorSupplierId: f.ids.donor, beneficiaryId: ben, fundId: null, categoryId: null, amount: 250, preset: 'Monthly', intervalUnit: null,
+    sponsorSupplierId: f.ids.donor, familyId: ben, fundId: null, categoryId: null, amount: 250, preset: 'Monthly', intervalUnit: null,
     intervalCount: null, startDate: lib.today(), endDate: lib.dayOffset(180), purpose: `KPROOF-D5 كفالة ${f.tag}`, notes: null,
   }, [201])).id;
   await lib.api('POST', `/api/finance/sponsorships/${spn}/activate`, acc, undefined, [204]);
@@ -55,7 +55,7 @@ try {
 
   // ─── 1 + 2. InventoryManager: profile + need lifecycle ───────────────────────────────────────────────────────────
   const im = await login(browser, 'InventoryManager');
-  await visit(im.page, '/beneficiaries');
+  await visit(im.page, '/families');
   const search = im.page.locator('input[type="search"], input[placeholder*="بحث"]').first();
   if (await search.count()) await search.fill(benName);
   const row = im.page.locator('tr.ams-table-row', { hasText: benName }).first();
@@ -74,13 +74,13 @@ try {
   await shoot(im, 'd5-beneficiary-profile');
 
   // old deep links
-  await visit(im.page, `/beneficiaries/list?open=${ben}`);
+  await visit(im.page, `/families/list?open=${ben}`);
   proof.check('`/beneficiaries/list?open=` still opens the drawer', await im.page.locator('.ams-scrim .ams-drawer').waitFor({ timeout: 10000 }).then(() => true, () => false));
   await im.page.keyboard.press('Escape');
   await visit(im.page, '/beneficiaries/needs');
-  proof.check('`/beneficiaries/needs` lands on the beneficiary list (BS-W1)', new URL(im.page.url()).pathname === '/beneficiaries' && (await im.page.locator('.hub').getAttribute('data-tab-id')) === 'list');
+  proof.check('`/beneficiaries/needs` lands on the beneficiary list (BS-W1)', new URL(im.page.url()).pathname === '/families' && (await im.page.locator('.hub').getAttribute('data-tab-id')) === 'list');
   await proof.step(im, 'old beneficiary URLs');
-  await visit(im.page, '/beneficiaries');
+  await visit(im.page, '/families');
   await shoot(im, 'd5-beneficiaries', { table: true });
 
   // ─── 3. the sponsorship card ──────────────────────────────────────────────────────────────────────────────────────
@@ -94,7 +94,7 @@ try {
       await s.context.close();
       continue;
     }
-    await visit(s.page, `/beneficiaries/${ben}`);
+    await visit(s.page, `/families/${ben}`);
     await tab(s.page, 'الكفالات').click();
     const table = s.page.locator('[data-testid="beneficiary-sponsorships"]');
     await table.waitFor({ timeout: 15000 });
@@ -108,7 +108,7 @@ try {
   proof.check('a role holding both permissions sees the sponsorship card', !!cardRole, cardRole ?? 'none');
   const imClaims = await tokenClaims(im.page);
   if (!imClaims.permissions.includes('Finance.Sponsorships.View')) {
-    await visit(im.page, `/beneficiaries/${ben}`);
+    await visit(im.page, `/families/${ben}`);
     const t = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((x) => x.trim());
     proof.check('InventoryManager (no Finance.Sponsorships.View): no «الكفالات» tab', !t.includes('الكفالات'), t.join(' | '));
   }

@@ -4,10 +4,9 @@ import { dropInactive, familyInfoDiff, familyInfoErrors, splitPrefill, type Fami
 
 const source = {
   id: 'f',
-  beneficiaryNumber: 'BEN_0001',
-  fullNameAr: 'أسرة أحمد',
+  familyNumber: 'BEN_0001',
+  nameAr: 'أسرة أحمد',
   phone: '0100',
-  socialStatusId: 'ss',
   declaredHouseholdSize: 6,
   address: 'القاهرة',
   notes: 'ملاحظة',
@@ -39,7 +38,7 @@ const rows = (inactive: readonly string[]): FamilyInfoLookupRows => ({
 describe('FAM-W3a E1: a split\'s new family', () => {
   it('prefills from the source, named after the new head, declared size and notes empty', () => {
     const d = splitPrefill(source, 'محمود');
-    expect(d).toMatchObject({ fullNameAr: 'محمود', phone: '0100', address: 'القاهرة', socialStatusId: 'ss', caseTypeIds: ['c1', 'c2'], priorityId: 'p1', incomeStatusId: 'i1', monthlyIncome: 500, incomeSources: 'معاش', declaredHouseholdSize: null, notes: '' });
+    expect(d).toMatchObject({ nameAr: 'محمود', phone: '0100', address: 'القاهرة', caseTypeIds: ['c1', 'c2'], priorityId: 'p1', incomeStatusId: 'i1', monthlyIncome: 500, incomeSources: 'معاش', declaredHouseholdSize: null, notes: '' });
   });
 
   it('drops nothing when everything is active', () => {

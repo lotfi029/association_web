@@ -1,9 +1,9 @@
 <ams-drawer
-  [open]="beneficiaryId() !== null"
-  [title]="beneficiary()?.fullNameAr ?? ''"
+  [open]="familyId() !== null"
+  [title]="beneficiary()?.nameAr ?? ''"
   [tabs]="tabs()"
   [(activeTabId)]="activeTabId"
-  [pageLink]="beneficiaryId() ? '/beneficiaries/' + beneficiaryId() : null"
+  [pageLink]="familyId() ? '/families/' + familyId() : null"
   (closed)="onClose()"
 >
   @if (!beneficiary()) {
@@ -15,11 +15,11 @@
           @if (!editingInfo()) {
             <dl class="deflist">
               <dt>رقم الأسرة</dt>
-              <dd dir="ltr">{{ d.beneficiaryNumber }}</dd>
+              <dd dir="ltr">{{ d.familyNumber }}</dd>
               <dt>رب الأسرة</dt>
               <dd data-testid="ben-head">
                 @if (d.head; as h) {
-                  {{ h.fullNameAr }} · <span dir="ltr">{{ h.memberNumber }}</span>
+                  {{ h.fullNameAr }} · <span dir="ltr">{{ h.beneficiaryNumber }}</span>
                   @if (h.nationalId) {
                     · <span dir="ltr">{{ h.nationalId }}</span>
                   }
@@ -33,8 +33,10 @@
               </dd>
               <dt>الهاتف</dt>
               <dd dir="ltr">{{ d.phone || '—' }}</dd>
-              <dt>الحالة الاجتماعية</dt>
-              <dd>{{ socialStatusName(d.socialStatusId) }}</dd>
+              <dt>حالة الأسرة</dt>
+              <dd data-testid="ben-family-status">{{ d.statusAr }}{{ d.statusReason ? ' — ' + d.statusReason : '' }}</dd>
+              <dt>الحالة الاجتماعية لرب الأسرة</dt>
+              <dd>{{ d.head?.socialStatusAr || '—' }}</dd>
               <dt>نوع الحالة</dt>
               <dd data-testid="ben-case-types">{{ caseTypeNames(d) }}</dd>
               <dt>الأولوية</dt>
@@ -59,11 +61,27 @@
               <dd><ams-date [value]="d.registeredOn" /></dd>
               <dt>الحالة</dt>
               <dd>
-                <ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{
-                  d.isActive ? 'نشطة' : 'غير نشطة'
-                }}</ams-pill>
+                <ams-pill [variant]="statusVariant(d.status)" data-testid="ben-status-pill">{{ d.statusAr }}</ams-pill>
+                @if (d.statusSince) {
+                  <span class="muted"> منذ <ams-date [value]="d.statusSince" /></span>
+                }
               </dd>
             </dl>
+            @if (statusEditing()) {
+              <div class="status-panel" data-testid="family-status-panel">
+                <ams-field label="الحالة الجديدة" kind="select" [options]="statusOptions" [value]="statusDraft()" (valueChange)="statusDraft.set($any($event) ?? 'Active')" />
+                @if (statusDraft() !== 'Active') {
+                  <ams-field label="السبب" kind="textarea" [value]="statusReason()" (valueChange)="statusReason.set($any($event) ?? '')" />
+                }
+                @if (statusError(); as e) {
+                  <p class="inline-error" role="alert">{{ e }}</p>
+                }
+                <div class="form-actions">
+                  <ams-button variant="primary" size="sm" [disabled]="togglingActive()" (click)="saveStatus()" data-testid="family-status-save">حفظ الحالة</ams-button>
+                  <ams-button variant="ghost" size="sm" (click)="statusEditing.set(false)">إلغاء</ams-button>
+                </div>
+              </div>
+            }
             <div class="form-actions">
               @if (permissions.has(BeneficiariesPermissions.Beneficiaries.Update) && !merged()) {
                 <ams-button variant="secondary" size="sm" (click)="startEditInfo()"
@@ -77,9 +95,10 @@
                   variant="ghost"
                   size="sm"
                   [disabled]="togglingActive()"
-                  (click)="toggleActive()"
+                  (click)="startStatus()"
+                  data-testid="family-status-open"
                 >
-                  {{ d.isActive ? 'إيقاف' : 'تفعيل' }}
+                  تغيير حالة الأسرة
                 </ams-button>
               }
               @if (canDelete() && !merged()) {
@@ -134,8 +153,8 @@
         <app-family-history [familyId]="d.id" />
       }
       @case ('att') {
-        @if (canSeeAttachments() && beneficiaryId(); as id) {
-          <app-beneficiary-attachments [beneficiaryId]="id" [readOnly]="!!merged()" />
+        @if (canSeeAttachments() && familyId(); as id) {
+          <app-beneficiary-attachments [familyId]="id" [readOnly]="!!merged()" />
         }
       }
       @case ('dst') {
@@ -179,7 +198,7 @@
               الوجبات:
               <a
                 routerLink="/reports"
-                [queryParams]="{ m: 'kitchen', r: 'meal-distributions', 'f.beneficiaryId': d.id }"
+                [queryParams]="{ m: 'kitchen', r: 'meal-distributions', 'f.familyId': d.id }"
                 data-testid="ben-meals-link"
                 >تقرير صرف الوجبات لهذه الأسرة</a
               >
@@ -190,7 +209,7 @@
 
       @case ('fin') {
         @if (canSeeSponsorships()) {
-          <app-beneficiary-sponsorships [beneficiaryId]="d.id" />
+          <app-beneficiary-sponsorships [familyId]="d.id" />
         }
       }
     }
@@ -201,7 +220,7 @@
   title="حذف الأسرة"
   [description]="
     'ستُحذف «' +
-    (beneficiary()?.fullNameAr ?? '') +
+    (beneficiary()?.nameAr ?? '') +
     '» نهائيًا مع أفرادها وأنواع حالتها ومرفقاتها، ولا يمكن استرجاعها. تُحذف الأسرة غير النشطة غير المرتبطة بأي سجل فقط.'
   "
   confirmLabel="حذف الأسرة"

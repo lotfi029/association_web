@@ -8,7 +8,7 @@ import { ATTACHMENT_LIMIT, type BeneficiaryAttachmentItem } from '@data/benefici
 import { BeneficiaryAttachments } from './beneficiary-attachments';
 
 const BEN = 'b-1';
-const LIST_URL = `/api/beneficiaries/${BEN}/attachments`;
+const LIST_URL = `/api/families/${BEN}/attachments`;
 const isContent = (url: string) => url.startsWith(`${LIST_URL}/`) && url.endsWith('/content');
 
 function image(i: number): BeneficiaryAttachmentItem {
@@ -73,7 +73,7 @@ describe('BeneficiaryAttachments thumbnails (BS-W7)', () => {
   async function mount(items: readonly BeneficiaryAttachmentItem[]) {
     const fixture = TestBed.createComponent(BeneficiaryAttachments);
     document.body.append(fixture.nativeElement);
-    fixture.componentRef.setInput('beneficiaryId', BEN);
+    fixture.componentRef.setInput('familyId', BEN);
     await settle(fixture);
     http.expectOne(LIST_URL).flush(items);
     await settle(fixture);

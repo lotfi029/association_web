@@ -58,7 +58,7 @@ try {
   const box = await fin.createAccount(fm, { nameAr: `KPROOF-FU1 خزينة الكفالات ${tag}`, fundId: fin.FUND.general(), opening: 0 });
   let n = 0;
   const create = async (amount, start, end) => (await lib.api('POST', '/api/finance/sponsorships', acc, {
-    sponsorSupplierId: sponsor, beneficiaryId: f.ids.beneficiary, fundId: null, categoryId: null, amount, preset: 'Monthly', intervalUnit: null,
+    sponsorSupplierId: sponsor, familyId: f.ids.beneficiary, fundId: null, categoryId: null, amount, preset: 'Monthly', intervalUnit: null,
     intervalCount: null, startDate: start, endDate: end, purpose: `KPROOF FU1 ${tag}-${++n}`, notes: null }, [201])).id;
   const activate = (id) => lib.api('POST', `/api/finance/sponsorships/${id}/activate`, acc, undefined, [204]);
   const s1 = await create(100, lib.dayOffset(-70), lib.dayOffset(60));

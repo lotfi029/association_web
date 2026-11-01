@@ -55,8 +55,8 @@ describe('event summary (FAM-W2)', () => {
     const lines = eventSummary({
       kind: 'MemberStatusChanged',
       payload: {
-        memberId: 'm',
-        memberNumber: 'BEN_FAM_000005',
+        beneficiaryId: 'm',
+        beneficiaryNumber: 'BEN_FAM_000005',
         fullNameAr: 'خالد',
         from: 'Active',
         to: 'Left',

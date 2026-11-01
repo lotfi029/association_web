@@ -24,7 +24,7 @@ export interface MealDistributionLineDetail {
   readonly id: string;
   readonly mealId: string;
   readonly qty: number;
-  readonly beneficiaryId: string | null;
+  readonly familyId: string | null;
   /** KS-A2 (P2): the sponsor(s) of the batches this line was allocated from. */
   readonly sponsorNameAr?: string | null;
 }
@@ -52,9 +52,9 @@ export interface MealDistributionAllocationItem {
   readonly qty: number;
 }
 
-/** `beneficiaryId` is required in Beneficiaries mode and forbidden in Bulk mode. */
+/** `familyId` is required in Beneficiaries mode and forbidden in Bulk mode. */
 export interface AddMealDistributionLineRequest {
   readonly mealId: string;
   readonly qty: number;
-  readonly beneficiaryId?: string | null;
+  readonly familyId?: string | null;
 }

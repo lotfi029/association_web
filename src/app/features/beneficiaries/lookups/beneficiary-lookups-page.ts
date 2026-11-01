@@ -33,7 +33,7 @@ interface PriorityFormModel {
 const EMPTY_PRIORITY: PriorityFormModel = { nameAr: '', rank: null, colorToken: 'warning' };
 export const PRIORITY_RANK_MAX = 1000;
 
-/** M2 — `/beneficiaries/lookups` (prototype `vBLookups`): two half-cards, social statuses and case
+/** M2 — `/families/lookups` (prototype `vBLookups`): two half-cards, social statuses and case
  * types; BS-W2 adds a third, «أولويات الأسر» (BS-A2: name, rank 1..1000 unique, a colour token; deactivated, never
  * deleted). Both are Guid-id lookups with `isActive` on the same `PUT` body (no separate
  * activate/deactivate route) — structurally the same shape as M1's Categories/Units page, but its

@@ -126,7 +126,7 @@ export class SponsorshipDrawer {
   protected readonly activeTabId = signal('info');
   protected readonly busy = signal(false);
   /** FAM-W3 (V3): a family name is a link only when the caller may open the families page. */
-  protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.permissions.has(p)));
+  protected readonly canOpenFamily = computed(() => canOpen('/families', (p) => this.permissions.has(p)));
   protected readonly error = signal<string | null>(null);
   protected readonly errorCode = signal<string | null>(null);
   protected readonly reasonDialog = viewChild.required(AmsReasonDialog);
@@ -215,8 +215,8 @@ export class SponsorshipDrawer {
     return {
       sponsorId: d.sponsorSupplierId,
       sponsorLabel: d.sponsorNameAr,
-      beneficiaryId: d.beneficiaryId,
-      beneficiaryLabel: d.beneficiaryNameAr,
+      familyId: d.familyId,
+      beneficiaryLabel: d.familyNameAr,
       fundId: d.fundId,
       categoryId: d.categoryId,
       amount: d.amount,
@@ -227,7 +227,7 @@ export class SponsorshipDrawer {
       endDate: d.endDate ?? '',
       purpose: d.purpose ?? '',
       notes: d.notes ?? '',
-      memberId: d.member?.id ?? null,
+      beneficiaryId: d.member?.id ?? null,
       memberLabel: d.member ? `${d.member.fullNameAr} (${d.member.relationAr})` : null,
     };
   });

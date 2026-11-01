@@ -23,11 +23,14 @@ import {
 } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
-import type {
-  BeneficiarySummary,
-  BeneficiaryUsage,
-  SocialStatusLookupItem,
+import {
+  FAMILY_STATUS_LABELS,
+  type BeneficiarySummary,
+  type BeneficiaryUsage,
+  type FamilyStatus,
+  type SocialStatusLookupItem,
 } from '@data/beneficiaries/models/beneficiary.model';
+import { AmsField, type FieldOption } from '@ui/field/field';
 import { DistributionsApiService } from '@data/inventory/distributions-api.service';
 import type { DistributionSummary } from '@data/inventory/models/distribution.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -35,7 +38,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
-import { AmsPill, priorityVariant } from '@ui/pill/pill';
+import { AmsPill, priorityVariant, type PillVariant } from '@ui/pill/pill';
 import { caseTypeNames } from '../family/case-type-names';
 import { FamilyInfoForm } from '../family/family-info-form';
 import {
@@ -70,6 +73,7 @@ const SPONSORSHIPS_TAB: DrawerTab = { id: 'fin', label: 'الكفالات' };
   selector: 'app-beneficiary-drawer',
   imports: [
     AmsDate,
+    AmsField,
     AmsButton,
     AmsConfirmDialog,
     BeneficiaryAttachments,
@@ -96,7 +100,7 @@ export class BeneficiaryDrawer {
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly docStatusPill = docStatusPill;
 
-  readonly beneficiaryId = input.required<string | null>();
+  readonly familyId = input.required<string | null>();
   readonly beneficiary = input.required<BeneficiarySummary | null>();
   readonly closed = output<void>();
   readonly saved = output<void>();
@@ -133,7 +137,7 @@ export class BeneficiaryDrawer {
   }
   constructor() {
     effect(() => {
-      this.beneficiaryId();
+      this.familyId();
       this.distributionsHistory.set(null);
       this.deleteError.set(null);
       this.deleteUsages.set([]);
@@ -163,12 +167,11 @@ export class BeneficiaryDrawer {
       caseTypeIds: d?.caseTypes.map((c) => c.id) ?? [],
       priorityId: d?.priority?.id ?? null,
       incomeStatusId: d?.incomeStatus?.id ?? null,
-      socialStatusId: d?.socialStatusId ?? null,
     };
   });
 
   protected async saveInfo(): Promise<void> {
-    const id = this.beneficiaryId();
+    const id = this.familyId();
     if (!id) return;
     this.triedSave.set(true);
     if (Object.keys(familyInfoErrors(this.infoForm())).length) return;
@@ -191,8 +194,53 @@ export class BeneficiaryDrawer {
     }
   }
 
+  // ─── FC W1 (ERD rule 12): «تغيير حالة الأسرة» — Active · Waiting · Suspended · Inactive, a reason for all but Active ───
+  protected readonly statusEditing = signal(false);
+  protected readonly statusDraft = signal<FamilyStatus>('Active');
+  protected readonly statusReason = signal('');
+  protected readonly statusError = signal<string | null>(null);
+  protected readonly statusOptions: readonly FieldOption[] = (['Active', 'Waiting', 'Suspended', 'Inactive'] as const).map((s) => ({
+    value: s,
+    label: FAMILY_STATUS_LABELS[s],
+  }));
+
+  protected statusVariant(status: FamilyStatus): PillVariant {
+    return status === 'Active' ? 'success' : status === 'Waiting' ? 'warning' : status === 'Suspended' ? 'danger' : 'archived';
+  }
+
+  protected startStatus(): void {
+    const d = this.beneficiary();
+    this.statusDraft.set(d?.status ?? 'Active');
+    this.statusReason.set('');
+    this.statusError.set(null);
+    this.statusEditing.set(true);
+  }
+
+  protected async saveStatus(): Promise<void> {
+    const id = this.familyId();
+    if (!id) return;
+    const status = this.statusDraft();
+    const reason = this.statusReason().trim();
+    if (status !== 'Active' && reason.length < 3) {
+      this.statusError.set('اكتب سبب تغيير حالة الأسرة (3 أحرف على الأقل).');
+      return;
+    }
+    this.togglingActive.set(true);
+    try {
+      await firstValueFrom(this.api.setStatus(id, { status, reason: status === 'Active' ? null : reason }));
+      this.toast.show('تم تغيير حالة الأسرة.', 'success');
+      this.statusEditing.set(false);
+      this.referenceStore.invalidateAll();
+      this.saved.emit();
+    } catch (error: unknown) {
+      this.statusError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.togglingActive.set(false);
+    }
+  }
+
   protected async toggleActive(): Promise<void> {
-    const id = this.beneficiaryId();
+    const id = this.familyId();
     const d = this.beneficiary();
     if (!id || !d) return;
     this.togglingActive.set(true);
@@ -227,7 +275,7 @@ export class BeneficiaryDrawer {
   protected readonly deleteUsages = signal<readonly BeneficiaryUsage[]>([]);
 
   protected async deleteBeneficiary(): Promise<void> {
-    const id = this.beneficiaryId();
+    const id = this.familyId();
     if (!id || !this.canDelete()) return;
     this.deleteError.set(null);
     this.deleteUsages.set([]);
@@ -239,7 +287,7 @@ export class BeneficiaryDrawer {
       this.toast.show('تم حذف الأسرة.', 'success');
       this.referenceStore.invalidateAll();
       this.saved.emit();
-      void this.router.navigate(['/beneficiaries']);
+      void this.router.navigate(['/families']);
     } catch (error: unknown) {
       this.deleteDialog().close();
       // 409 `Beneficiary.InUse`: the server's sentence plus its rows; 409 `Beneficiary.Active`: its own text.
@@ -263,7 +311,7 @@ export class BeneficiaryDrawer {
   protected readonly loadingDistributions = signal(false);
 
   protected loadDistributions(): void {
-    const id = this.beneficiaryId();
+    const id = this.familyId();
     if (!id || this.distributionsHistory() !== null) return;
     this.loadingDistributions.set(true);
     firstValueFrom(this.distributionsApi.byBeneficiary(id)).then(

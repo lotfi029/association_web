@@ -18,22 +18,22 @@ export class FamilyRestructureApiService {
   private readonly http = inject(HttpClient);
 
   changeHead(familyId: string, request: ChangeHeadRequest) {
-    return this.http.post<void>(`/api/beneficiaries/${familyId}/head`, request);
+    return this.http.post<void>(`/api/families/${familyId}/head`, request);
   }
 
   moveMembers(familyId: string, request: MoveMembersRequest) {
-    return this.http.post<MoveResult>(`/api/beneficiaries/${familyId}/members/move`, request);
+    return this.http.post<MoveResult>(`/api/families/${familyId}/members/move`, request);
   }
 
   merge(familyId: string, request: MergeRequest) {
-    return this.http.post<void>(`/api/beneficiaries/${familyId}/merge`, request);
+    return this.http.post<void>(`/api/families/${familyId}/merge`, request);
   }
 
   blockers(familyId: string) {
-    return this.http.get<readonly RestructureBlocker[]>(`/api/beneficiaries/${familyId}/restructure-blockers`);
+    return this.http.get<readonly RestructureBlocker[]>(`/api/families/${familyId}/restructure-blockers`);
   }
 
   events(familyId: string) {
-    return this.http.get<readonly FamilyEvent[]>(`/api/beneficiaries/${familyId}/events`);
+    return this.http.get<readonly FamilyEvent[]>(`/api/families/${familyId}/events`);
   }
 }

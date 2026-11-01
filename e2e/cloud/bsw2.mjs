@@ -1,7 +1,7 @@
 // BS-W2 live proof (priority and case types, BS-A2), against the API in data/reference/bs-baseline.ts (7f2cadd):
 // 1. InventoryManager registers a KPROOF beneficiary through «تسجيل مستفيد»: 0 case types → refused client-side (no POST);
 //    the 11th box is disabled at 10; with 2 case types + «عالية» the POST carries `caseTypeIds` (2) + `priorityId`, no `*En`,
-//    and psql ben."BeneficiaryCaseTypes" holds exactly those two rows;
+//    and psql ben."FamilyCaseTypes" holds exactly those two rows;
 // 2. the list's case-type filter, priority filter and «ترتيب حسب الأولوية» show the API's own rows in the API's own order;
 // 3. Admin, settings «أولويات المستفيدين»: a rank already taken → the server's 409 text; a new KPROOF priority is added,
 //    set on the beneficiary, then deactivated — the profile still shows it, and an unchanged save («تعديل» → «حفظ») sends
@@ -11,6 +11,7 @@
 // proof needs for the 11-box check are deactivated at the end (and reactivated by the next run).
 import { execFileSync } from 'node:child_process';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
+import { freshNationalId } from './famlib.mjs';
 
 const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
 const EN_KEY = /"(nameEn|NameEn|fullNameEn|firstNameEn|lastNameEn|labelEn)"\s*:/;
@@ -38,7 +39,7 @@ const psql = (sql) =>
     encoding: 'utf8',
   }).trim();
 const tag = `BS2${Date.now().toString(36).slice(-4).toUpperCase()}`;
-const ids = (rows) => rows.map((b) => b.beneficiaryNumber);
+const ids = (rows) => rows.map((b) => b.familyNumber);
 
 // --- data: at least 11 active case types (8 KPROOF ones, reused across runs) -------------------------------------------------
 let caseTypes = await api('GET', '/api/case-types?includeInactive=true');
@@ -57,27 +58,24 @@ const priorities = await api('GET', '/api/beneficiary-priorities?includeInactive
 const high = priorities.find((p) => p.nameAr === 'عالية' && p.isActive);
 
 const browser = await launch();
-let beneficiaryId = null;
+let familyId = null;
 let newPriority = null;
 try {
   // --- 1. register through the UI ---------------------------------------------------------------------------------------
   const im = await login(browser, 'InventoryManager');
   const posts = [];
   im.page.on('request', (req) => {
-    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/beneficiaries') posts.push(req.postData() ?? '');
+    if (req.method() === 'POST' && new URL(req.url()).pathname === '/api/families') posts.push(req.postData() ?? '');
   });
-  await visit(im.page, '/beneficiaries');
+  await visit(im.page, '/families');
   // FAM-W1: «تسجيل أسرة» is a stepper; step 1 is the family (case types, priority), step 2 its head.
   await im.page.getByRole('button', { name: 'تسجيل أسرة' }).click();
   const group = im.page.getByRole('group', { name: 'نوع الحالة (من 1 إلى 10)' });
   await group.waitFor();
   const step1 = im.page.getByTestId('family-info-form');
   await step1.getByLabel('اسم الأسرة').fill(`KPROOF-أسرة ${tag}`);
-  const statusSelect = step1.getByLabel('الحالة الاجتماعية', { exact: true });
-  const firstStatus = (await statusSelect.locator('option:not([disabled])').allInnerTexts())[0];
-  await statusSelect.selectOption({ label: firstStatus });
   await step1.getByLabel('الأولوية', { exact: true }).selectOption({ label: 'عالية' });
-  await im.page.getByTestId('create-next').click();
+  await im.page.getByTestId('create-save').click(); // FC W1: one form - the save validates every part
   const zeroError = await group.getByRole('alert').innerText().catch(() => '');
   proof.check('0 case types: refused client-side, Arabic error, no POST', posts.length === 0 && zeroError.includes('اختر خيارًا واحدًا على الأقل'), `«${zeroError}», POSTs ${posts.length}`);
 
@@ -98,37 +96,34 @@ try {
   const words = await latinWords(im.page, '.ams-drawer', { allow: ['KPROOF', tag] });
   proof.check('create form: Arabic only', words.length === 0, words.join(', ') || 'none');
 
-  await im.page.getByTestId('create-next').click();
   const headForm = im.page.getByTestId('member-form-head');
   await headForm.getByLabel('الاسم', { exact: true }).fill(`KPROOF-رب ${tag}`);
-  await headForm.getByLabel('النوع', { exact: true }).selectOption({ label: 'ذكر' });
-  await im.page.getByTestId('create-next').click();
-  await im.page.getByTestId('create-next').click();
+  await headForm.getByLabel('الرقم القومي').fill(freshNationalId());
   const [res] = await Promise.all([
-    im.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/beneficiaries'),
+    im.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/families'),
     im.page.getByTestId('create-save').click(),
   ]);
-  const body = JSON.parse(res.request().postData() ?? '{}');
-  beneficiaryId = (await res.json()).id;
+  const body = JSON.parse(res.request().postData() ?? '{}').family ?? {};
+  familyId = (await res.json()).id;
   proof.check(
     'POST /api/beneficiaries → 201, caseTypeIds = the 2 ticked, priorityId = «عالية», no caseTypeId / *En key',
     res.status() === 201 && body.caseTypeIds?.length === 2 && body.priorityId === high.id && !('caseTypeId' in body) && !EN_KEY.test(res.request().postData() ?? ''),
     `${res.status()} ticked [${pickedLabels.join('، ')}] caseTypeIds ${JSON.stringify(body.caseTypeIds)} priorityId ${body.priorityId === high.id ? '= عالية' : body.priorityId}`,
   );
-  const rows = psql(`select ct."NameAr" from ben."BeneficiaryCaseTypes" bct join ben."CaseTypes" ct on ct."Id" = bct."CaseTypeId" where bct."BeneficiaryId" = '${beneficiaryId}' order by ct."NameAr"`).split('\n');
-  const prio = psql(`select p."NameAr" from ben."Beneficiaries" b join ben."BeneficiaryPriorities" p on p."Id" = b."PriorityId" where b."Id" = '${beneficiaryId}'`);
+  const rows = psql(`select ct."NameAr" from ben."FamilyCaseTypes" bct join ben."CaseTypes" ct on ct."Id" = bct."CaseTypeId" where bct."FamilyId" = '${familyId}' order by ct."NameAr"`).split('\n');
+  const prio = psql(`select p."NameAr" from ben."Families" b join ben."BeneficiaryPriorities" p on p."Id" = b."PriorityId" where b."Id" = '${familyId}'`);
   const sentNames = caseTypes.filter((c) => body.caseTypeIds.includes(c.id)).map((c) => c.nameAr).sort();
-  proof.check('psql ben."BeneficiaryCaseTypes" = the 2 sent, priority «عالية»', JSON.stringify(rows) === JSON.stringify(sentNames.sort((a, b) => a.localeCompare(b))) || (rows.length === 2 && rows.every((r) => sentNames.includes(r))), `psql [${rows.join('، ')}], priority ${prio}`);
+  proof.check('psql ben."FamilyCaseTypes" = the 2 sent, priority «عالية»', JSON.stringify(rows) === JSON.stringify(sentNames.sort((a, b) => a.localeCompare(b))) || (rows.length === 2 && rows.every((r) => sentNames.includes(r))), `psql [${rows.join('، ')}], priority ${prio}`);
   void picked;
 
   // --- 2. filters and sort = the API -----------------------------------------------------------------------------------
   // FAM-W1: a new family opens its profile — back to the list for the toolbar.
-  await im.page.waitForURL((u) => u.pathname === `/beneficiaries/${beneficiaryId}`, { timeout: 10000 }).catch(() => {});
-  await visit(im.page, '/beneficiaries');
+  await im.page.waitForURL((u) => u.pathname === `/families/${familyId}`, { timeout: 10000 }).catch(() => {});
+  await visit(im.page, '/families');
   // Each toolbar change is read only after the list's own GET (with that parameter) answered and the table re-rendered.
   const listAfter = async (action, param) => {
     const [r] = await Promise.all([
-      im.page.waitForResponse((x) => x.request().method() === 'GET' && new URL(x.url()).pathname === '/api/beneficiaries' && x.url().includes(param)),
+      im.page.waitForResponse((x) => x.request().method() === 'GET' && new URL(x.url()).pathname === '/api/families' && x.url().includes(param)),
       action(),
     ]);
     const rows = await r.json();
@@ -140,16 +135,16 @@ try {
   const prioSelect = im.page.locator('select[aria-label="الأولوية"]');
   const filterType = caseTypes.find((c) => c.id === body.caseTypeIds[0]);
   const byType = await listAfter(() => typeSelect.selectOption({ label: filterType.nameAr }), `caseTypeId=${filterType.id}`);
-  const apiByType = ids(await api('GET', `/api/beneficiaries?includeInactive=false&caseTypeId=${filterType.id}&page=0&pageSize=50`));
+  const apiByType = ids(await api('GET', `/api/families?includeInactive=false&caseTypeId=${filterType.id}&page=0&pageSize=50`));
   proof.check(`filter «نوع الحالة» = «${filterType.nameAr}»: UI rows = API rows, same order, the new one in`, JSON.stringify(byType) === JSON.stringify(apiByType) && byType.length > 0, `UI ${byType.length} [${byType.slice(0, 5).join(', ')}…] API ${apiByType.length}`);
   await listAfter(() => typeSelect.selectOption({ label: 'كل الأنواع' }), 'includeInactive=false');
   const byPrio = await listAfter(() => prioSelect.selectOption({ label: 'عالية' }), `priorityId=${high.id}`);
-  const apiByPrio = ids(await api('GET', `/api/beneficiaries?includeInactive=false&priorityId=${high.id}&page=0&pageSize=50`));
+  const apiByPrio = ids(await api('GET', `/api/families?includeInactive=false&priorityId=${high.id}&page=0&pageSize=50`));
   const pills = (await im.page.locator('tr.ams-table-row td:nth-child(7)').allInnerTexts()).map((t) => t.trim());
   proof.check('filter «الأولوية» = «عالية»: UI rows = API rows, every pill «عالية»', JSON.stringify(byPrio) === JSON.stringify(apiByPrio) && byPrio.length > 0 && pills.every((t) => t === 'عالية'), `UI ${byPrio.length} API ${apiByPrio.length}; pills ${[...new Set(pills)].join(',')}`);
   await listAfter(() => prioSelect.selectOption({ label: 'كل الأولويات' }), 'includeInactive=false');
   const sorted = await listAfter(() => im.page.locator('select[aria-label="الترتيب"]').selectOption({ value: 'priorityRank' }), 'sort=priorityRank');
-  const apiSorted = await api('GET', '/api/beneficiaries?includeInactive=false&sort=priorityRank&page=0&pageSize=50');
+  const apiSorted = await api('GET', '/api/families?includeInactive=false&sort=priorityRank&page=0&pageSize=50');
   const ranks = apiSorted.map((b) => b.priority?.rank ?? Infinity);
   proof.check('«ترتيب حسب الأولوية» (sort=priorityRank): UI order = API order, ranks ascending, no priority last', JSON.stringify(sorted) === JSON.stringify(ids(apiSorted)) && ranks.every((r, i) => i === 0 || ranks[i - 1] <= r), `UI ${sorted.length} rows, first ${sorted.slice(0, 3).join(', ')}; ranks ${[...new Set(ranks)].join(' → ')}`);
   await proof.step(im, 'list filtered + sorted');
@@ -159,7 +154,7 @@ try {
   const ad = await login(browser, 'Admin');
   const puts = [];
   ad.page.on('request', (req) => {
-    if (req.method() === 'PUT' && new URL(req.url()).pathname === `/api/beneficiaries/${beneficiaryId}`) puts.push(req.postData() ?? '');
+    if (req.method() === 'PUT' && new URL(req.url()).pathname === `/api/families/${familyId}`) puts.push(req.postData() ?? '');
   });
   await visit(ad.page, '/settings?s=ben-lookups');
   const card = ad.page.getByTestId('priorities-card');
@@ -191,8 +186,8 @@ try {
   await proof.step(ad, 'priority added');
 
   // set it on the beneficiary (API), then deactivate it on the card
-  const ben = await api('GET', `/api/beneficiaries/${beneficiaryId}`);
-  await api('PUT', `/api/beneficiaries/${beneficiaryId}`, {
+  const ben = await api('GET', `/api/beneficiaries/${familyId}`);
+  await api('PUT', `/api/beneficiaries/${familyId}`, {
     fullNameAr: ben.fullNameAr, phone: ben.phone, socialStatusId: ben.socialStatusId,
     caseTypeIds: ben.caseTypes.map((c) => c.id), priorityId: newPriority, declaredHouseholdSize: ben.declaredHouseholdSize,
     address: ben.address, notes: ben.notes, incomeStatusId: ben.incomeStatus?.id ?? null, monthlyIncome: ben.monthlyIncome,
@@ -207,7 +202,7 @@ try {
   const rowText = plainText(await row.innerText());
   proof.check('deactivate: the row reads «غير نشط», no delete button, psql IsActive = f', rowText.includes('غير نشط') && (await row.getByRole('button', { name: /حذف/ }).count()) === 0 && psql(`select "IsActive" from ben."BeneficiaryPriorities" where "Id" = '${newPriority}'`) === 'f', rowText.replace(/\s+/g, ' '));
 
-  await visit(ad.page, `/beneficiaries/${beneficiaryId}`);
+  await visit(ad.page, `/families/${familyId}`);
   const pill = ad.page.getByTestId('profile-priority');
   await pill.waitFor();
   const drawerPrio = plainText(await ad.page.getByTestId('ben-priority').innerText()).trim();
@@ -217,7 +212,7 @@ try {
   const editPrio = ad.page.getByTestId('family-info-form').getByLabel('الأولوية', { exact: true });
   const held = await editPrio.locator('option:checked').innerText();
   const [put] = await Promise.all([
-    ad.page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/beneficiaries/${beneficiaryId}`),
+    ad.page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/families/${familyId}`),
     ad.page.getByRole('button', { name: 'حفظ', exact: true }).click(),
   ]);
   const putBody = JSON.parse(puts.at(-1) ?? '{}');
@@ -235,7 +230,7 @@ try {
   const skCards = await sk.page.getByTestId('priorities-card').count();
   proof.check('Storekeeper: no priorities card (no Settings.View)', skCards === 0, new URL(sk.page.url()).pathname + new URL(sk.page.url()).search);
   await proof.step(sk, 'settings refused', { allow403: false });
-  await visit(sk.page, '/beneficiaries');
+  await visit(sk.page, '/families');
   await sk.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
   const heads = (await sk.page.locator('thead th').allInnerTexts()).map((t) => t.trim());
   proof.check('Storekeeper list: «الأولوية» and «نوع الحالة» columns, no «+ إضافة أولوية»', heads.includes('الأولوية') && heads.includes('نوع الحالة') && (await sk.page.getByRole('button', { name: '+ إضافة أولوية' }).count()) === 0, heads.join(' | '));
@@ -249,6 +244,6 @@ try {
   for (const c of (await api('GET', '/api/case-types?includeInactive=true')).filter((x) => x.nameAr.startsWith('KPROOF-نوع BS2-') && x.isActive)) {
     await api('PUT', `/api/case-types/${c.id}`, { nameAr: c.nameAr, isActive: false });
   }
-  log(`tag ${tag}, beneficiary ${beneficiaryId}, priority ${newPriority}`);
+  log(`tag ${tag}, beneficiary ${familyId}, priority ${newPriority}`);
   proof.finish();
 }

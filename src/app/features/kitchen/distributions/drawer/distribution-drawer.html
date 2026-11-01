@@ -37,7 +37,7 @@
           <tr>
             <td>{{ mealName(line.mealId) }}</td>
             @if (d.mode === 'Beneficiaries') {
-              <td>{{ beneficiaryName(line.beneficiaryId) }}</td>
+              <td>{{ beneficiaryName(line.familyId) }}</td>
             }
             <td>{{ line.sponsorNameAr || '—' }}</td>
             <td class="num">{{ line.qty }}</td>
@@ -107,7 +107,7 @@
                 hint="ابحث بالاسم أو الرقم"
                 [options]="beneficiaryOptions()"
                 [loading]="beneficiarySearching()"
-                [value]="lineForm().beneficiaryId"
+                [value]="lineForm().familyId"
                 [selectedLabel]="beneficiaryLabel()"
                 (valueChange)="onBeneficiaryPicked($any($event))"
                 (cleared)="onBeneficiaryPicked(null)"

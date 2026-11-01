@@ -9431,3 +9431,93 @@ API PR #34 (including FAM-A6 `c08a0a6`) and web PR #21 are one coupled release: 
 first, in the order from `docs/FAM-W-CODE-REVIEW.md` § Release order.
 
 Nothing is left open on the web side. PR #21 stays a draft.
+
+
+## W1 — families rename on the web, one-form registration, identity, statuses (cloud, claude/zen-tesla-fhzde4)
+
+Families run (`FAMILY-MODULE-ONE-SESSION-PROMPT.md`, review F1–F12), phase W1, against the API A1 build only (API
+`claude/zen-tesla-fhzde4` @ `809361e` = A1 `6c4bf2c` + the `beneficiaryNumber` key in the NationalIdTaken extension).
+**RELEASE-1** = API `809361e` + this commit.
+
+### What changed
+- **The rename, on the wire** (one script, every `src/` and `e2e/cloud/` file): `beneficiaryId → familyId`,
+  `memberId → beneficiaryId`, `beneficiaryNumber → familyNumber`, `memberNumber → beneficiaryNumber`,
+  `beneficiaryNameAr → familyNameAr`, `payeeBeneficiaryId → payeeFamilyId`, `matchedMember → matchedBeneficiary`,
+  `nationalIdValid → identityComplete`; URLs `/api/beneficiaries → /api/families`, `…/members → …/beneficiaries`
+  (`members/move` kept), `/api/finance/families/…`, `by-family`. Internal TS folder and class names keep the FAM-era
+  «beneficiaries» naming (RUN-STATE D-7); everything a user sees and every route is «families».
+- **Routes:** the page is `/families` (`ia.ts`), `/families/:id` the detail; `/beneficiaries`, `/beneficiaries/list`,
+  `/beneficiaries/needs` → `/families` (`legacy-map.ts`), `/beneficiaries/:id` → `/families/:id` (a router redirect in
+  `app.pages.ts`, since it isn't an IA page).
+- **Registration (ERD rule 1):** `family-create` is ONE form (no stepper): the family part, the head part, optional other
+  people, one «تسجيل الأسرة» → `POST /api/families {family, head, beneficiaries}`. The family name is `nameAr`; the social
+  status moved to the person (S1).
+- **Identity (`util/national-id.ts`):** ID type (رقم قومي · جواز سفر · بطاقة لاجئ); a national id shows «تاريخ الميلاد …
+  — السن … — النوع …» as typed, an invalid one names the failing part and blocks the save; date of birth and gender are
+  typed only for a passport / refugee card. A duplicate is the server's inline sentence under the field (with its
+  «فتح أسرة» link — the API now sends `beneficiaryNumber` in the extension).
+- **Statuses:** the family drawer's «تغيير حالة الأسرة» (Active · Waiting · Suspended · Inactive, a reason for all but
+  Active) and the status pill; the members tab's «قائمة انتظار» on/off per person (`ams-reason-dialog`), nickname,
+  age · gender, social status, «الهوية: ناقصة».
+- **Pickers:** Finance, Kitchen and Inventory family pickers read `isSuspended` and say «أسرة … — موقوفة (تنبيه)»
+  (allowed, warned).
+- `e2e/cloud/login.mjs` `launch()` honours `AMS_CHROMIUM_PATH` (this cloud's pre-installed Chromium).
+
+### Label changes (old → new, file:line; generated from the diff)
+
+| Where | Old | New |
+|---|---|---|
+| `src/app/core/nav/ia.ts:267` | الأسر | الأسر والمستفيدون |
+| `src/app/core/router/legacy-map.ts:50` | — | الأسرة · المستفيد) |
+| `src/app/data/beneficiaries/models/beneficiary.model.ts:45` | — | نشطة · قائمة انتظار · موقوفة · غير نشطة |
+| `src/app/data/beneficiaries/models/family-member.model.ts:69` | — | رقم قومي · جواز سفر · بطاقة لاجئ |
+| `src/app/data/finance/models/finance-lookup.model.ts:36` | — | موقوفة» |
+| `src/app/data/kitchen/kitchen-lookups-api.service.ts:9` | — | موقوفة» |
+| `src/app/data/reference/models/reference.model.ts:87` | — | موقوفة» |
+| `src/app/data/reference/reference-store.ts:66` | — | موقوفة» |
+| `src/app/features/beneficiaries/create/family-create.html:1` | تسجيل أسرة · خطوات تسجيل الأسرة | تسجيل أسرة جديدة |
+| `src/app/features/beneficiaries/create/family-create.html:6` | رب الأسرة هو أول فرد مسجَّل؛ يمكن تغييره لاحقًا من «تغيير رب الأسرة» | رب الأسرة هو أول مستفيد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير رب الأسرة» · بقية المستفيدين (اختياري) · أضفهم الآن أو لاحقًا من ملف الأسرة ({{ members( |
+| `src/app/features/beneficiaries/create/family-create.html:46` | أفراد الأسرة · اختياري · أضف بقية أفراد الأسرة الآن أو لاحقًا من ملف الأسرة ({{ members().length }} من {{ maxMembers }}) | — |
+| `src/app/features/beneficiaries/create/family-create.html:48` | مراجعة وحفظ · اسم الأسرة · رب الأسرة · عدد الأفراد المسجَّلين · العدد المعلن · الأفراد · الاسم · صلة القرابة · الرقم الق | إضافة مستفيد |
+| `src/app/features/beneficiaries/create/family-create.html:52` | السابق · التالي · حفظ | تسجيل الأسرة |
+| `src/app/features/beneficiaries/create/family-create.ts:27` | بيانات الأسرة · رب الأسرة · أفراد الأسرة · مراجعة وحفظ | — |
+| `src/app/features/beneficiaries/create/family-create.ts:36` | تسجيل أسرة» | تسجيل أسرة جديدة» |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.html:36` | الحالة الاجتماعية | حالة الأسرة · الحالة الاجتماعية لرب الأسرة |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.html:64` | نشطة · غير نشطة | منذ |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.html:70` | — | الحالة الجديدة · السبب · حفظ الحالة · إلغاء |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.html:101` | إيقاف · تفعيل | تغيير حالة الأسرة |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.ts:197` | — | تغيير حالة الأسرة» · اكتب سبب تغيير حالة الأسرة (3 أحرف على الأقل) · تم تغيير حالة الأسرة · حدث خطأ |
+| `src/app/features/beneficiaries/family/family-info-form.ts:34` | الحالة الاجتماعية | — |
+| `src/app/features/beneficiaries/family/family-info-form.ts:82` | غير مفعّلة) | — |
+| `src/app/features/beneficiaries/family/family-info-model.ts:57` | اختر الحالة الاجتماعية | — |
+| `src/app/features/beneficiaries/family/family-info-model.ts:136` | الحالة الاجتماعية | — |
+| `src/app/features/beneficiaries/list/beneficiaries-list.ts:155` | نشطة · غير نشطة | — |
+| `src/app/features/beneficiaries/members/member-form/member-form-model.ts:110` | النوع مطلوب | رقم الهوية مطلوب · الرقم القومي غير صحيح · تاريخ الميلاد مطلوب لجواز السفر أو بطاقة اللاجئ · تاريخ الميلاد في المستقبل · النوع مطلوب لجواز السفر أو بطاقة اللاجئ |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:62` | — | اسم الشهرة · نوع الهوية |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:66` | النوع | الرقم القومي · رقم الهوية · رقمًا · تُقبل الأرقام العربية |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:71` | الرقم القومي · أرقام فقط · تُقبل الأرقام العربية | — |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:80` | تاريخ الميلاد · سيُحسب تاريخ الميلاد من الرقم القومي | الرقم القومي غير صحيح · تاريخ الميلاد {{ dob(p.dateOfBirth) · السن · النوع |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:89` | — | تاريخ الميلاد · النوع · الحالة الاجتماعية |
+| `src/app/features/beneficiaries/members/members-tab.html:69` | — | قائمة انتظار · رب الأسرة · ناقصة |
+| `src/app/features/beneficiaries/members/members-tab.html:118` | — | إزالة من الانتظار · نقل إلى قائمة الانتظار |
+| `src/app/features/beneficiaries/members/members-tab.html:309` | — | نقل المستفيد إلى قائمة الانتظار · سبب الانتظار · نقل إلى الانتظار |
+| `src/app/features/beneficiaries/members/members-tab.ts:138` | — | الحالة الاجتماعية · الهوية |
+| `src/app/features/beneficiaries/members/members-tab.ts:160` | — | سنة · ناقصة |
+| `src/app/features/beneficiaries/members/members-tab.ts:225` | — | أُضيف المستفيد إلى قائمة الانتظار · أُزيل المستفيد من قائمة الانتظار · حدث خطأ |
+| `src/app/features/beneficiaries/restructure/move-wizard.html:149` | أسرة جديدة «{{ newInfo().fullNameAr }}» | أسرة جديدة «{{ newInfo().nameAr }}» |
+| `src/app/features/finance/sponsorships/finance-beneficiary-picker.ts:43` | — | أسرة · موقوفة (تنبيه) |
+| `src/app/features/inventory/distributions/drawer/distribution-drawer.ts:87` | — | أسرة · موقوفة (تنبيه) |
+| `src/app/features/kitchen/distributions/drawer/distribution-drawer.ts:179` | — | أسرة · موقوفة (تنبيه) |
+| `src/app/util/national-id.ts:45` | — | يجب أن يتكون من 14 رقمًا · الرقم الأول (القرن) يجب أن يكون 2 أو · تاريخ الميلاد داخل الرقم غير صحيح · تاريخ الميلاد داخل الرقم في المستقبل · كود المحافظة داخل ا |
+
+### Gates (observed)
+- `ng lint`: pass. `ng test`: **520/520**. `ng build --configuration production`: pass (the `report-shell.scss` budget
+  warning is pre-existing). hex / date / nameen gates: 0.
+- e2e against the A1 API (restarted from the latest build), ng serve :4200:
+  - **fcw0 (new): 39 steps, 0 failures** — one form, live identity line, invalid id blocks the save, duplicate id inline,
+    waiting on/off, family status Suspended, the three old links, the list for Admin / InventoryManager / Storekeeper
+    with axe and the 390/768/1440 sweep.
+  - **famw1 67/0, famw2 62/0, famw3 36/0, bsw1 15/0, bsw2 22/0** — adapted to the new routes, bodies and the A1 rule that
+    a malformed national id is refused (D-6), not warned.
+  - **w12: 766 steps, 3 failures**, all on one purchase-order drawer whose stored cancel reason is proof text
+    («RV3 legit», «discard, draft» — written by the rv3 runner, not KPROOF-prefixed): stored data, not this change.

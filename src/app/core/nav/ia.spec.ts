@@ -50,7 +50,7 @@ describe('IA (D1)', () => {
 
   it('FAM-W1 (V3): canOpen decides a cross-module link by the target page / tab', () => {
     const storekeeper = holder('Inventory.Beneficiaries.View');
-    expect(canOpen('/beneficiaries/abc', storekeeper)).toBe(true);
+    expect(canOpen('/families/abc', storekeeper)).toBe(true);
     expect(canOpen('/finance/sponsorships', storekeeper)).toBe(false);
     expect(canOpen('/finance/sponsorships?tab=sponsorships&open=x', holder('Finance.Sponsorships.View'), 'sponsorships')).toBe(true);
     expect(canOpen('/no-such-page', storekeeper)).toBe(false);

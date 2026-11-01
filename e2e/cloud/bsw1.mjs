@@ -56,7 +56,7 @@ proof.check('catalog: the three BS permissions are in, Needs/OverrideEntitlement
 // --- KPROOF data: a beneficiary (caseTypeIds, BS-A2) and a Draft distribution with one FEFO line in the Storekeeper's store
 const statuses = await api('GET', '/api/beneficiaries/lookups/social-statuses');
 const caseTypes = await api('GET', '/api/beneficiaries/lookups/case-types');
-const { id: beneficiaryId } = await api('POST', '/api/beneficiaries', {
+const { id: familyId } = await api('POST', '/api/beneficiaries', {
   fullNameAr: `KPROOF-مستفيد ${tag}`,
   socialStatusId: statuses.find((s) => s.isActive).id,
   caseTypeIds: [caseTypes.find((c) => c.isActive).id],
@@ -80,7 +80,7 @@ await api('POST', `/api/inventory/receipts/${receiptId}/items`, { productId: pro
 await api('PUT', `/api/inventory/receipts/${receiptId}/confirm`, {});
 const row = { productId: product.id };
 const { id: distributionId } = await api('POST', '/api/inventory/distributions', {
-  beneficiaryId,
+  familyId,
   warehouseId: wh.id,
   distributionDate: today,
   notes: `KPROOF BS-W1 ${tag}`,
@@ -88,7 +88,7 @@ const { id: distributionId } = await api('POST', '/api/inventory/distributions',
   supplierId: null,
 });
 await api('POST', `/api/inventory/distributions/${distributionId}/items`, { productId: row.productId, quantity: 1 });
-log(`data: beneficiary ${beneficiaryId}, distribution ${distributionId} in ${wh.code}`);
+log(`data: beneficiary ${familyId}, distribution ${distributionId} in ${wh.code}`);
 
 const browser = await launch();
 try {
@@ -96,9 +96,9 @@ try {
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, '/beneficiaries/needs');
   const landed = new URL(im.page.url());
-  proof.check('`/beneficiaries/needs` lands on the beneficiary list', landed.pathname === '/beneficiaries' && !landed.searchParams.has('tab'), landed.pathname + landed.search);
+  proof.check('`/beneficiaries/needs` lands on the beneficiary list', landed.pathname === '/families' && !landed.searchParams.has('tab'), landed.pathname + landed.search);
   await proof.step(im, 'old needs URL');
-  await visit(im.page, `/beneficiaries/${beneficiaryId}`);
+  await visit(im.page, `/families/${familyId}`);
   await im.page.locator('.ams-drawer--page [role="tab"]').first().waitFor({ timeout: 10000 });
   const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
   proof.check('the beneficiary profile has no «الاحتياجات» tab', !tabs.includes('الاحتياجات') && tabs[0] === 'البيانات العامة', tabs.join(' | '));

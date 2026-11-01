@@ -46,7 +46,7 @@ export interface MealDistributionReportRow {
   readonly mode: string;
   readonly mealId: string;
   readonly qty: number;
-  readonly beneficiaryId: string | null;
+  readonly familyId: string | null;
 }
 
 export interface MaterialWasteReportRow {

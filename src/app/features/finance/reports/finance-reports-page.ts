@@ -382,7 +382,7 @@ export class FinanceReportsPage {
       : undefined;
   });
   private readonly beneficiarySelected = httpResource<readonly FinanceBeneficiaryLookupItem[]>(() => {
-    const id = this.query.applied()['beneficiaryId'];
+    const id = this.query.applied()['familyId'];
     return id && this.hasKind('beneficiary') && this.lookupsAllowed() ? { url: '/api/finance/lookups/beneficiaries', params: { ids: id } } : undefined;
   });
   protected readonly beneficiaryOptions = computed<readonly EntityPickerOption[]>(() =>

@@ -43,7 +43,7 @@ export class FamilyTargetPicker {
   );
 
   protected label(f: BeneficiarySummary): string {
-    return `${f.fullNameAr} — ${f.beneficiaryNumber} — رب الأسرة: ${f.head?.fullNameAr ?? '—'}`;
+    return `${f.nameAr} — ${f.familyNumber} — رب الأسرة: ${f.head?.fullNameAr ?? '—'}`;
   }
 
   protected async search(text: string): Promise<void> {

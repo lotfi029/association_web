@@ -6,6 +6,8 @@ export interface BeneficiaryLookupItem {
   readonly number: string;
   readonly fullNameAr: string;
   readonly isActive: boolean;
+  /** FC A1: the family is «موقوفة» - still allowed; the picker warns. */
+  readonly isSuspended?: boolean;
 }
 
 /** `GET /api/kitchen/lookups/products` (M7 server-side, B1) — `ProductLookupItem`'s own shape,

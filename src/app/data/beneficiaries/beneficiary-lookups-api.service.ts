@@ -56,11 +56,11 @@ export class BeneficiaryLookupsApiService {
    * registration/edit screen, never by the admin lookup-management screen (which keeps reading the
    * `Settings.View`-gated routes above so it still sees `isActive` the same way). */
   socialStatusLookups(includeInactive = false) {
-    return this.http.get<readonly SocialStatusLookupItem[]>('/api/beneficiaries/lookups/social-statuses', { params: { includeInactive } });
+    return this.http.get<readonly SocialStatusLookupItem[]>('/api/families/lookups/social-statuses', { params: { includeInactive } });
   }
 
   caseTypeLookups(includeInactive = false) {
-    return this.http.get<readonly CaseTypeLookupItem[]>('/api/beneficiaries/lookups/case-types', { params: { includeInactive } });
+    return this.http.get<readonly CaseTypeLookupItem[]>('/api/families/lookups/case-types', { params: { includeInactive } });
   }
 
   /** BS-A2: the priority list (`Settings.View`, admin — the settings card). */
@@ -80,6 +80,6 @@ export class BeneficiaryLookupsApiService {
 
   /** BS-A2: the role-safe picker echo (`Inventory.Beneficiaries.View`), for the beneficiary form and filters. */
   priorityLookups(includeInactive = false) {
-    return this.http.get<readonly PriorityLookupItem[]>('/api/beneficiaries/lookups/priorities', { params: { includeInactive } });
+    return this.http.get<readonly PriorityLookupItem[]>('/api/families/lookups/priorities', { params: { includeInactive } });
   }
 }

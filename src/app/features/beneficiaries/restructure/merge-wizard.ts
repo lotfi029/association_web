@@ -69,7 +69,7 @@ export class MergeWizard {
     Object.fromEntries(
       this.active().map((m) => [
         m.id,
-        { name: m.fullNameAr, number: m.memberNumber, before: m.relationAr, relation: m.relation, relationOther: m.relationOther },
+        { name: m.fullNameAr, number: m.beneficiaryNumber, before: m.relationAr, relation: m.relation, relationOther: m.relationOther },
       ]),
     ),
   );

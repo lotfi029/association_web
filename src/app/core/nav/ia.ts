@@ -264,9 +264,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
     pages: [
       {
         id: 'bens',
-        label: 'الأسر',
+        label: 'الأسر والمستفيدون',
         icon: 'handHeart',
-        path: '/beneficiaries',
+        path: '/families',
         tabParam: 'tab',
         // BS-W1: «الاحتياجات» removed with the API's Needs (BS-A1); /beneficiaries/needs redirects to the list.
         tabs: [tab('list', 'الأسر', ['Inventory.Beneficiaries.View'], null)],

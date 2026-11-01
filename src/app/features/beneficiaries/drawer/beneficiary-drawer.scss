@@ -117,3 +117,14 @@
     color: var(--text-2);
   }
 }
+
+/* FC W1: «تغيير حالة الأسرة» */
+.status-panel {
+  display: grid;
+  gap: var(--s3);
+  margin-block: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}

@@ -9,13 +9,12 @@ export interface FamilyInfoHeld {
   readonly caseTypeIds: readonly string[];
   readonly priorityId: string | null;
   readonly incomeStatusId: string | null;
-  readonly socialStatusId: string | null;
 }
 
-const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, incomeStatusId: null, socialStatusId: null };
+const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, incomeStatusId: null };
 
 /**
- * FAM-W1. The family-level fields — general information and income (plan O7), one form for create step 1, the
+ * FAM-W1. The family-level fields (FC A1: the social status is personal now - it is on the person form) — general information and income (plan O7), one form for create step 1, the
  * «البيانات العامة» edit and (W2) a split's new family. Reads the role-safe pickers (`Inventory.Beneficiaries.View`).
  */
 @Component({
@@ -27,18 +26,12 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
     } @else {
     <div class="formgrid" [attr.data-testid]="testId()">
       <div>
-        <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم رب الأسرة" [value]="draft().fullNameAr" (valueChange)="set('fullNameAr', $any($event))" />
-        @if (error('fullNameAr'); as e) {
+        <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم رب الأسرة" [value]="draft().nameAr" (valueChange)="set('nameAr', $any($event))" />
+        @if (error('nameAr'); as e) {
           <p class="inline-error">{{ e }}</p>
         }
       </div>
       <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
-      <div>
-        <ams-field label="الحالة الاجتماعية" kind="select" [options]="socialStatusOptions()" [value]="draft().socialStatusId" (valueChange)="set('socialStatusId', $any($event) ?? '')" />
-        @if (error('socialStatusId'); as e) {
-          <p class="inline-error">{{ e }}</p>
-        }
-      </div>
       <ams-field label="الأولوية" kind="select" [optional]="true" [options]="priorityOptions()" [value]="draft().priorityId" (valueChange)="set('priorityId', $any($event) ?? '')" />
       <div class="span-all">
         <ams-check-list
@@ -83,17 +76,10 @@ export class FamilyInfoForm {
   protected readonly caseTypesMin = CASE_TYPES_MIN;
   protected readonly caseTypesMax = CASE_TYPES_MAX;
 
-  private readonly socialStatuses = this.lookups.socialStatuses;
   private readonly caseTypes = this.lookups.caseTypes;
   private readonly priorities = this.lookups.priorities;
   private readonly incomes = this.lookups.incomes;
 
-  protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() => {
-    const held = this.held().socialStatusId;
-    return (this.socialStatuses.value() ?? [])
-      .filter((s) => s.isActive || s.id === held)
-      .map((s) => ({ value: s.id, label: s.isActive ? s.nameAr : `${s.nameAr} (غير مفعّلة)` }));
-  });
   protected readonly caseTypeOptions = computed<readonly CheckListOption[]>(() => {
     const held = new Set(this.held().caseTypeIds);
     return (this.caseTypes.value() ?? [])

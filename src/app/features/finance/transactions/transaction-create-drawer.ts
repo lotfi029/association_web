@@ -155,7 +155,7 @@ export class TransactionCreateDrawer {
                 categoryId: settlesEntryId ? NO_CATEGORY : (f.categoryId ?? ''),
                 paymentMethod: method,
                 payeeSupplierId: settlesEntryId ? null : f.supplierId,
-                payeeBeneficiaryId: settlesEntryId ? null : f.beneficiaryId,
+                payeeFamilyId: settlesEntryId ? null : f.familyId,
                 payeeText: settlesEntryId ? null : f.partyText.trim() || null,
                 reference,
                 notes,

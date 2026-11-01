@@ -166,13 +166,13 @@ export class KitchenReportsPage {
   /** W12: a caller without the whole product / beneficiary / employee lists (e.g. Cook) gets the names of the rows on
    * screen through the ReferenceStore's `?ids=` lookups — never a raw id in a cell. */
   private readonly resolveRowNames = effect(() => {
-    const ids = { productId: new Set<string>(), beneficiaryId: new Set<string>(), employeeId: new Set<string>() };
+    const ids = { productId: new Set<string>(), familyId: new Set<string>(), employeeId: new Set<string>() };
     for (const row of this.items()) {
       const r = row as Record<string, unknown>;
       for (const key of Object.keys(ids) as (keyof typeof ids)[]) if (typeof r[key] === 'string') ids[key].add(r[key]);
     }
     if (ids.productId.size) this.referenceStore.resolveProducts([...ids.productId]);
-    if (ids.beneficiaryId.size) this.referenceStore.resolveBeneficiaries([...ids.beneficiaryId]);
+    if (ids.familyId.size) this.referenceStore.resolveBeneficiaries([...ids.familyId]);
     if (ids.employeeId.size) this.referenceStore.resolveEmployeeNames([...ids.employeeId]);
   });
 

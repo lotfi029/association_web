@@ -68,7 +68,7 @@ export class HeadDialog {
   protected readonly candidateOptions = computed<readonly FieldOption[]>(() =>
     this.candidates().map((m) => ({
       value: m.id,
-      label: `${m.fullNameAr} (${m.relationAr})${m.age !== null ? ` — ${m.age} سنة` : ''}`,
+      label: `${m.fullNameAr} (${m.relationAr})${m.ageYears !== null ? ` — ${m.ageYears} سنة` : ''}`,
     })),
   );
   protected readonly outcomeOptions: readonly FieldOption[] = (
@@ -95,14 +95,14 @@ export class HeadDialog {
     () => this.candidates().find((m) => m.id === this.newHeadId()) ?? null,
   );
   protected readonly minor = computed(() => {
-    const age = this.newHead()?.age;
+    const age = this.newHead()?.ageYears;
     return age !== null && age !== undefined && age < ADULT_AGE;
   });
   protected readonly labels = computed<Readonly<Record<string, RelationRowLabel>>>(() =>
     Object.fromEntries(
       this.active().map((m) => [
         m.id,
-        { name: m.fullNameAr, number: m.memberNumber, before: m.relationAr },
+        { name: m.fullNameAr, number: m.beneficiaryNumber, before: m.relationAr },
       ]),
     ),
   );

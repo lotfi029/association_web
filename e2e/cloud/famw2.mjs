@@ -50,7 +50,7 @@ const kids = () => [
 ];
 
 const openMembers = async (s, id, { table = true } = {}) => {
-  await visit(s.page, `/beneficiaries/${id}`);
+  await visit(s.page, `/families/${id}`);
   await s.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
   if (table) await s.page.getByTestId('members-table').waitFor();
   else await s.page.waitForTimeout(800);
@@ -104,7 +104,7 @@ try {
   const [hr] = await Promise.all([
     im.page.waitForResponse(
       (r) =>
-        r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${ids.h}/head`),
+        r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.h}/head`),
     ),
     hd.getByTestId('head-confirm').click(),
   ]);
@@ -168,7 +168,7 @@ try {
   const spn = (
     await must('Admin', 'POST', '/api/finance/sponsorships', {
       sponsorSupplierId: donor.id,
-      beneficiaryId: ids.s,
+      familyId: ids.s,
       fundId: null,
       categoryId: null,
       amount: 300,
@@ -179,12 +179,12 @@ try {
       endDate: null,
       purpose: `${TAG} كفالة الابن`,
       notes: null,
-      memberId: son.id,
+      beneficiaryId: son.id,
     })
   ).id;
   await must('Admin', 'POST', `/api/finance/sponsorships/${spn}/activate`);
   await openMembers(im, ids.s);
-  await im.page.getByTestId(`member-move-${son.memberNumber}`).click();
+  await im.page.getByTestId(`member-move-${son.beneficiaryNumber}`).click();
   const mw = im.page
     .getByTestId('move-wizard')
     .locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
@@ -210,7 +210,7 @@ try {
     im.page.waitForResponse(
       (r) =>
         r.request().method() === 'POST' &&
-        r.url().endsWith(`/api/beneficiaries/${ids.s}/members/move`),
+        r.url().endsWith(`/api/families/${ids.s}/members/move`),
     ),
     mw.getByTestId('move-confirm').click(),
   ]);
@@ -220,12 +220,12 @@ try {
   await link.waitFor({ timeout: 10000 });
   proof.check(
     '2b. POST /members/move → 200 with the new family; «فتح الأسرة» links it',
-    mr.status() === 200 && (await link.getAttribute('href')) === `/beneficiaries/${ids.split}`,
+    mr.status() === 200 && (await link.getAttribute('href')) === `/families/${ids.split}`,
     `${mr.status()} ${moveRes.targetFamilyNumber}`,
   );
   let followed = null;
   for (let i = 0; i < 30 && followed !== ids.split; i++) {
-    followed = (await must('Admin', 'GET', `/api/finance/sponsorships/${spn}`)).beneficiaryId;
+    followed = (await must('Admin', 'GET', `/api/finance/sponsorships/${spn}`)).familyId;
     if (followed !== ids.split) await new Promise((r) => setTimeout(r, 1000));
   }
   proof.check(
@@ -294,9 +294,9 @@ try {
   await proof.step(im, 'head move needs replacement');
   await im.page.keyboard.press('Escape');
   const apiRes = await api('Admin', 'POST', `/api/beneficiaries/${ids.h}/members/move`, {
-    memberIds: [headS.id],
+    beneficiaryIds: [headS.id],
     target: { existingFamilyId: ids.s, newFamily: null },
-    relations: [{ memberId: headS.id, relation: 'Brother', relationOther: null }],
+    relations: [{ beneficiaryId: headS.id, relation: 'Brother', relationOther: null }],
     sourceNewHeadId: null,
     sourceRelations: null,
     reasonKind: 'Other',
@@ -315,7 +315,7 @@ try {
   const wh = (await must('Admin', 'GET', '/api/inventory/warehouses/mine')).warehouses[0];
   const dst = (
     await must('Admin', 'POST', '/api/inventory/distributions', {
-      beneficiaryId: ids.m,
+      familyId: ids.m,
       warehouseId: wh.id,
       distributionDate: today,
       notes: `${TAG}`,
@@ -374,12 +374,12 @@ try {
   const [gr] = await Promise.all([
     im.page.waitForResponse(
       (r) =>
-        r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${ids.m}/merge`),
+        r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.m}/merge`),
     ),
     gw.getByTestId('merge-confirm').click(),
   ]);
-  await im.page.waitForURL((u) => u.pathname === `/beneficiaries/${ids.t}`, { timeout: 10000 });
-  const sentRel = Object.fromEntries((JSON.parse(gr.request().postData() ?? '{}').relations ?? []).map((x) => [x.memberId, x.relation]));
+  await im.page.waitForURL((u) => u.pathname === `/families/${ids.t}`, { timeout: 10000 });
+  const sentRel = Object.fromEntries((JSON.parse(gr.request().postData() ?? '{}').relations ?? []).map((x) => [x.beneficiaryId, x.relation]));
   const tRel = Object.fromEntries((await membersOf(ids.t)).map((x) => [x.id, x.relation]));
   proof.check(
     '4b. after the cancel: «لا شيء يمنع الدمج», POST /merge → 204, the target opens; the target\'s members carry exactly the chosen relations',
@@ -426,7 +426,7 @@ try {
   const xSon = xm.find((m) => m.relation === 'Son');
   const xDau = xm.find((m) => m.relation === 'Daughter');
   await openMembers(im, ids.x);
-  await im.page.getByTestId(`member-move-${xSon.memberNumber}`).click();
+  await im.page.getByTestId(`member-move-${xSon.beneficiaryNumber}`).click();
   const mw3 = im.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
   await im.page.waitForTimeout(500);
   await mw3.locator(`label[data-member-id="${xDau.id}"] input`).check();
@@ -445,7 +445,7 @@ try {
   await mw3.getByTestId('move-review').click();
   await mw3.getByTestId('move-summary').waitFor();
   const [mr3] = await Promise.all([
-    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${ids.x}/members/move`)),
+    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.x}/members/move`)),
     mw3.getByTestId('move-confirm').click(),
   ]);
   const yRel = Object.fromEntries((await membersOf(ids.y)).map((x) => [x.id, x.relation]));
@@ -466,12 +466,13 @@ try {
     await setCt(ctA, 'أ', false);
     const e1Son = (await membersOf(ids.e1)).find((m) => m.relation === 'Son');
     await openMembers(ad, ids.e1);
-    await ad.page.getByTestId(`member-move-${e1Son.memberNumber}`).click();
+    await ad.page.getByTestId(`member-move-${e1Son.beneficiaryNumber}`).click();
     const w = ad.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
     await w.getByLabel('رب الأسرة الجديدة', { exact: true }).selectOption(e1Son.id);
     await w.getByTestId('move-dropped').waitFor({ timeout: 10000 });
     const note = plainText(await w.getByTestId('move-dropped').innerText());
     const form = w.getByTestId('move-new-family-form');
+    await form.waitFor({ timeout: 10000 }).catch(() => {});
     proof.check(
       '6a. E1: the step opens expanded with «تم استبعاد قيم غير مفعّلة» naming the deactivated case type',
       note.includes('تم استبعاد قيم غير مفعّلة') && note.includes(`نوع أ ${tag}`) && (await form.count()) === 1,
@@ -486,7 +487,7 @@ try {
     proof.check('6b. E1: the summary lists what differs: العنوان، الهاتف، أنواع الحالة', ['العنوان', 'الهاتف', 'أنواع الحالة'].every((x) => diff.includes(x)), diff);
     await proof.step(ad, 'split with a dropped case type');
     const [r6] = await Promise.all([
-      ad.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${ids.e1}/members/move`)),
+      ad.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.e1}/members/move`)),
       w.getByTestId('move-confirm').click(),
     ]);
     const body6 = JSON.parse(r6.request().postData() ?? '{}').target?.newFamily ?? {};
@@ -507,7 +508,7 @@ try {
     ids.e2 = await family(`${TAG} أسرة سباق`, familyHead(`${TAG} رب ق`), kids(), { caseTypeIds: [ctB] });
     const e2Son = (await membersOf(ids.e2)).find((m) => m.relation === 'Son');
     await openMembers(ad, ids.e2);
-    await ad.page.getByTestId(`member-move-${e2Son.memberNumber}`).click();
+    await ad.page.getByTestId(`member-move-${e2Son.beneficiaryNumber}`).click();
     const w2 = ad.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
     await w2.getByLabel('رب الأسرة الجديدة', { exact: true }).selectOption(e2Son.id);
     await w2.getByTestId('move-new-family-edit').click();
@@ -518,7 +519,7 @@ try {
     await w2.getByTestId('move-summary').waitFor();
     await setCt(ctB, 'ب', false);
     const [r7] = await Promise.all([
-      ad.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${ids.e2}/members/move`)),
+      ad.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.e2}/members/move`)),
       w2.getByTestId('move-confirm').click(),
     ]);
     const b7 = await r7.json().catch(() => ({}));

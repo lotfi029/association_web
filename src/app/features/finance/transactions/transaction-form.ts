@@ -31,7 +31,7 @@ export interface TransactionFormValue {
   paymentMethod: string | null;
   supplierId: string | null;
   supplierLabel: string | null;
-  beneficiaryId: string | null;
+  familyId: string | null;
   beneficiaryLabel: string | null;
   partyText: string;
   reference: string;
@@ -51,7 +51,7 @@ export function emptyTransactionForm(): TransactionFormValue {
     paymentMethod: null,
     supplierId: null,
     supplierLabel: null,
-    beneficiaryId: null,
+    familyId: null,
     beneficiaryLabel: null,
     partyText: '',
     reference: '',
@@ -242,6 +242,6 @@ export class TransactionForm {
   }
   protected setBeneficiary(id: string | null): void {
     const label = id ? (this.beneficiaryOptions().find((o) => o.id === id)?.label ?? null) : null;
-    this.value.update((f) => ({ ...f, beneficiaryId: id, beneficiaryLabel: label }));
+    this.value.update((f) => ({ ...f, familyId: id, beneficiaryLabel: label }));
   }
 }

@@ -69,7 +69,7 @@
             <ams-pill variant="archived">مدمجة</ams-pill>
           }
         </span>
-        @if (row.matchedMember; as m) {
+        @if (row.matchedBeneficiary; as m) {
           <div class="matched" data-testid="family-matched">تطابق: {{ m.fullNameAr }} (<span dir="ltr">{{ m.number }}</span>)</div>
         }
       </ng-template>
@@ -98,4 +98,4 @@
 </ams-card>
 
 <app-family-create [open]="createOpen()" (closed)="createOpen.set(false)" (created)="onCreated($event)" />
-<app-beneficiary-drawer [beneficiaryId]="drawer.id()" [beneficiary]="openFamily.value() ?? null" (closed)="drawer.close()" (saved)="onFamilySaved()" />
+<app-beneficiary-drawer [familyId]="drawer.id()" [beneficiary]="openFamily.value() ?? null" (closed)="drawer.close()" (saved)="onFamilySaved()" />

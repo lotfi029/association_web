@@ -161,3 +161,15 @@ section {
     margin-top: var(--s1);
   }
 }
+
+/* FC W1: the one-form registration's parts */
+.create-part {
+  padding-block: var(--s4);
+  border-block-end: 1px solid var(--border);
+}
+
+.create-part__title {
+  margin: 0 0 var(--s3);
+  font-size: var(--fs-card);
+  color: var(--heading);
+}

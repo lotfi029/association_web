@@ -47,9 +47,11 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // Suppliers & beneficiaries
   { from: '/suppliers/list', to: '/suppliers' },
   { from: '/suppliers/catalogue', to: '/suppliers', query: { tab: 'catalogue' } },
-  { from: '/beneficiaries/list', to: '/beneficiaries' },
-  // BS-W1: Needs are gone (API BS-A1); the old URL lands on the beneficiary list.
-  { from: '/beneficiaries/needs', to: '/beneficiaries', query: {} },
+  // FC W1: the families page is /families now (a family = الأسرة, a person = المستفيد); every old URL still lands.
+  { from: '/beneficiaries', to: '/families' },
+  { from: '/beneficiaries/list', to: '/families' },
+  // BS-W1: Needs are gone (API BS-A1); the old URL lands on the family list.
+  { from: '/beneficiaries/needs', to: '/families', query: {} },
   { from: '/beneficiaries/lookups', to: '/settings', query: { s: 'ben-lookups' } },
 
   // Kitchen

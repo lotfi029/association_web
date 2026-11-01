@@ -7,9 +7,8 @@ export const CASE_TYPES_MAX = 10;
 
 /** FAM-W1: the family-level fields as typed (create step 1, the «البيانات العامة» edit, a split's new family). */
 export interface FamilyInfoDraft {
-  readonly fullNameAr: string;
+  readonly nameAr: string;
   readonly phone: string;
-  readonly socialStatusId: string;
   readonly declaredHouseholdSize: number | null;
   readonly address: string;
   readonly notes: string;
@@ -24,9 +23,8 @@ export type FamilyInfoField = keyof FamilyInfoDraft;
 
 export function emptyFamilyInfo(): FamilyInfoDraft {
   return {
-    fullNameAr: '',
+    nameAr: '',
     phone: '',
-    socialStatusId: '',
     declaredHouseholdSize: null,
     address: '',
     notes: '',
@@ -40,9 +38,8 @@ export function emptyFamilyInfo(): FamilyInfoDraft {
 
 export function familyInfoOf(b: BeneficiarySummary): FamilyInfoDraft {
   return {
-    fullNameAr: b.fullNameAr,
+    nameAr: b.nameAr,
     phone: b.phone ?? '',
-    socialStatusId: b.socialStatusId,
     declaredHouseholdSize: b.declaredHouseholdSize,
     address: b.address ?? '',
     notes: b.notes ?? '',
@@ -57,8 +54,7 @@ export function familyInfoOf(b: BeneficiarySummary): FamilyInfoDraft {
 /** The input-shape checks the API's validator also makes; everything else is the server's. */
 export function familyInfoErrors(d: FamilyInfoDraft): Partial<Record<FamilyInfoField, string>> {
   const errors: Partial<Record<FamilyInfoField, string>> = {};
-  if (!d.fullNameAr.trim()) errors.fullNameAr = 'اسم الأسرة مطلوب.';
-  if (!d.socialStatusId) errors.socialStatusId = 'اختر الحالة الاجتماعية.';
+  if (!d.nameAr.trim()) errors.nameAr = 'اسم الأسرة مطلوب.';
   if (d.caseTypeIds.length < CASE_TYPES_MIN) errors.caseTypeIds = 'اختر نوع حالة واحدًا على الأقل.';
   else if (d.caseTypeIds.length > CASE_TYPES_MAX) errors.caseTypeIds = `أنواع الحالة ${CASE_TYPES_MAX} على الأكثر.`;
   if (d.declaredHouseholdSize !== null && (!Number.isInteger(d.declaredHouseholdSize) || d.declaredHouseholdSize < 0)) {
@@ -74,9 +70,8 @@ const blank = (v: string): string | null => (v.trim() === '' ? null : v.trim());
 
 export function toFamilyRequest(d: FamilyInfoDraft): UpdateBeneficiaryRequest {
   return {
-    fullNameAr: d.fullNameAr.trim(),
+    nameAr: d.nameAr.trim(),
     phone: blank(d.phone),
-    socialStatusId: d.socialStatusId,
     declaredHouseholdSize: d.declaredHouseholdSize,
     address: blank(d.address),
     notes: blank(d.notes),
@@ -105,7 +100,7 @@ export interface FamilyInfoLookupRows {
 
 /** The new family's starting values: the source's own, named after the new head; declared size and notes start empty. */
 export function splitPrefill(source: BeneficiarySummary, newHeadName: string): FamilyInfoDraft {
-  return { ...familyInfoOf(source), fullNameAr: newHeadName, declaredHouseholdSize: null, notes: '' };
+  return { ...familyInfoOf(source), nameAr: newHeadName, declaredHouseholdSize: null, notes: '' };
 }
 
 /**
@@ -136,10 +131,9 @@ export function dropInactive(d: FamilyInfoDraft, rows: FamilyInfoLookupRows): { 
 }
 
 const DIFF_LABELS: readonly [FamilyInfoField, string][] = [
-  ['fullNameAr', 'الاسم'],
+  ['nameAr', 'الاسم'],
   ['phone', 'الهاتف'],
   ['address', 'العنوان'],
-  ['socialStatusId', 'الحالة الاجتماعية'],
   ['caseTypeIds', 'أنواع الحالة'],
   ['priorityId', 'الأولوية'],
   ['incomeStatusId', 'حالة الدخل'],

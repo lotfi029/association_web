@@ -25,7 +25,7 @@ export const REASON_TEXT_MAX = 500;
 
 /** `RelationInput` — a member's relation to the (new) head; never `Head`; `Other` needs `relationOther`. */
 export interface RelationInput {
-  readonly memberId: string;
+  readonly beneficiaryId: string;
   readonly relation: FamilyRelation;
   readonly relationOther: string | null;
 }
@@ -38,7 +38,7 @@ export const OLD_HEAD_STATUS_LABELS: Readonly<Record<OldHeadStatus, string>> = {
   Left: 'ترك الأسرة',
 };
 
-/** `POST /api/beneficiaries/{familyId}/head` → 204. `relations` covers EVERY other active member (the old head
+/** `POST /api/families/{familyId}/head` → 204. `relations` covers EVERY other active member (the old head
  * included), relative to the new head — a missing row is 400 `Family.RelationsIncomplete`. */
 export interface ChangeHeadRequest {
   readonly newHeadMemberId: string;
@@ -52,9 +52,9 @@ export interface ChangeHeadRequest {
 
 /** `NewFamilyInput` — the general fields of the family a split creates; `headMemberId` is one of the moved members. */
 export interface NewFamilyInput {
-  readonly fullNameAr: string;
+  /** FC A1: the new family's name; the social status is personal (it stays on each moved person). */
+  readonly nameAr: string;
   readonly phone: string | null;
-  readonly socialStatusId: string;
   readonly declaredHouseholdSize: number | null;
   readonly address: string | null;
   readonly notes: string | null;
@@ -75,7 +75,7 @@ export interface MoveTarget {
 /** `POST /{familyId}/members/move` → `MoveResult`. `relations`: every moved member except a split's new head;
  * moving the source's head needs `sourceNewHeadId` + `sourceRelations` for every member who stays. */
 export interface MoveMembersRequest {
-  readonly memberIds: readonly string[];
+  readonly beneficiaryIds: readonly string[];
   readonly target: MoveTarget;
   readonly relations: readonly RelationInput[];
   readonly sourceNewHeadId: string | null;

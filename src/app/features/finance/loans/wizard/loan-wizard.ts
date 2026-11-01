@@ -315,7 +315,7 @@ export class LoanWizard {
               phone: this.newPhone().trim() || null,
               centerId: this.newCenter()!,
               villageId: this.newVillage()!,
-              beneficiaryId: null,
+              familyId: null,
               notes: this.newNotes().trim() || null,
             },
         productId: product.id,

@@ -295,9 +295,11 @@ export function detailRoutes(): Route[] {
       loadComponent: () => import('@features/employees/profile/employee-profile-page').then((m) => m.EmployeeProfilePage),
       data: { overrides: LOADERS['emps']['permissions'] },
     },
+    // FC W1: an old /beneficiaries/<guid> link (a family's page) lands on /families/<guid> (legacy-map holds IA pages only).
+    { path: 'beneficiaries/:id', redirectTo: 'families/:id', pathMatch: 'full' },
     // D5 (Beneficiary): the profile, guarded like the beneficiaries list.
     {
-      matcher: idMatcher('beneficiaries'),
+      matcher: idMatcher('families'),
       canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
       loadComponent: () => import('@features/beneficiaries/profile/beneficiary-profile-page').then((m) => m.BeneficiaryProfilePage),
     },

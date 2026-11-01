@@ -32,7 +32,7 @@ try {
   const ff = await fin.financeFixture(f, { scoped: true });
   const acc = ff.tokens.accountant;
   const spn = (await lib.api('POST', '/api/finance/sponsorships', acc, {
-    sponsorSupplierId: f.ids.donor, beneficiaryId: f.ids.beneficiary, fundId: null, categoryId: null, amount: 300, preset: 'Monthly', intervalUnit: null,
+    sponsorSupplierId: f.ids.donor, familyId: f.ids.beneficiary, fundId: null, categoryId: null, amount: 300, preset: 'Monthly', intervalUnit: null,
     intervalCount: null, startDate: lib.today(), endDate: lib.dayOffset(150), purpose: `KPROOF-D7 كفالة ${f.tag}`, notes: null,
   }, [201])).id;
   await lib.api('POST', `/api/finance/sponsorships/${spn}/activate`, acc, undefined, [204]);

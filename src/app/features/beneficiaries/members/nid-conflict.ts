@@ -19,7 +19,7 @@ export async function locateNationalIdConflict(
     if (!id) continue;
     try {
       const { items } = await firstValueFrom(api.page({ includeInactive: true, searchText: id, page: 0, pageSize: 10 }));
-      const hit = items.find((f) => f.beneficiaryNumber === existing.familyNumber && f.matchedMember?.number === existing.memberNumber);
+      const hit = items.find((f) => f.familyNumber === existing.familyNumber && f.matchedBeneficiary?.number === existing.beneficiaryNumber);
       if (hit) return { index, familyId: hit.id };
     } catch {
       // A failed lookup only loses the placement; the sentence is still shown.

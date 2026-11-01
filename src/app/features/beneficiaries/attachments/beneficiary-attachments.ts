@@ -113,7 +113,7 @@ export class BeneficiaryAttachments {
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
 
-  readonly beneficiaryId = input.required<string>();
+  readonly familyId = input.required<string>();
   /** FAM-W2: a merged family is read-only — its attachments are shown, never added or removed. */
   readonly readOnly = input(false);
 
@@ -129,7 +129,7 @@ export class BeneficiaryAttachments {
   protected readonly kindClass = (name: string) => `att-kind--${fileKind(name)}`;
 
   protected readonly list = httpResource<readonly BeneficiaryAttachmentItem[]>(
-    () => `/api/beneficiaries/${this.beneficiaryId()}/attachments`,
+    () => `/api/families/${this.familyId()}/attachments`,
   );
   protected readonly items = computed(() => (this.list.hasValue() ? this.list.value() : []));
   protected readonly images = computed(() => this.items().filter((a) => a.isImage));
@@ -157,7 +157,7 @@ export class BeneficiaryAttachments {
   constructor() {
     // A reload (upload, remove) keeps the URLs of rows still there and revokes the rest; another beneficiary drops all.
     effect(() => {
-      const id = this.beneficiaryId();
+      const id = this.familyId();
       if (!this.list.hasValue()) return;
       const ids = this.list.value().map((a) => a.id);
       // Only the id and the list are tracked; `urls` is written here, so it is read untracked (no self-loop).
@@ -195,12 +195,12 @@ export class BeneficiaryAttachments {
   private requestThumb(id: string): void {
     if (this.cache.has(id) || this.requested.has(id) || this.failed().has(id)) return;
     this.requested.add(id);
-    const beneficiaryId = this.beneficiaryId();
+    const familyId = this.familyId();
     this.queue
-      .run(() => firstValueFrom(this.api.content(beneficiaryId, id)))
+      .run(() => firstValueFrom(this.api.content(familyId, id)))
       .then((blob) => {
         this.requested.delete(id);
-        if (this.beneficiaryId() !== beneficiaryId || !this.items().some((a) => a.id === id))
+        if (this.familyId() !== familyId || !this.items().some((a) => a.id === id))
           return;
         const url = this.cache.put(id, blob);
         this.urls.set(new Map(this.urls()).set(id, url));
@@ -208,7 +208,7 @@ export class BeneficiaryAttachments {
       .catch(() => {
         this.requested.delete(id);
         // A stopped queue (destroyed) or another beneficiary: nothing to show.
-        if (this.beneficiaryId() !== beneficiaryId || !this.items().some((a) => a.id === id))
+        if (this.familyId() !== familyId || !this.items().some((a) => a.id === id))
           return;
         this.failed.set(new Set(this.failed()).add(id));
       });
@@ -284,7 +284,7 @@ export class BeneficiaryAttachments {
     }
     this.lightboxUrl.set(null);
     try {
-      const blob = await firstValueFrom(this.api.content(this.beneficiaryId(), item.id));
+      const blob = await firstValueFrom(this.api.content(this.familyId(), item.id));
       const url = this.cache.put(item.id, blob);
       this.urls.set(new Map(this.urls()).set(item.id, url));
       this.clearFailed(item.id);
@@ -303,7 +303,7 @@ export class BeneficiaryAttachments {
   protected async download(item: BeneficiaryAttachmentItem): Promise<void> {
     this.downloadingId.set(item.id);
     try {
-      await downloadFile(this.http, this.api.contentUrl(this.beneficiaryId(), item.id), {
+      await downloadFile(this.http, this.api.contentUrl(this.familyId(), item.id), {
         fallbackName: item.originalName,
       });
     } catch (error: unknown) {
@@ -351,7 +351,7 @@ export class BeneficiaryAttachments {
     this.uploadError.set(null);
     try {
       await new Promise<void>((resolve, reject) => {
-        this.api.upload(this.beneficiaryId(), file, title).subscribe({
+        this.api.upload(this.familyId(), file, title).subscribe({
           next: (event) => {
             if (event.type === HttpEventType.UploadProgress && event.total)
               this.progress.set(Math.round((100 * event.loaded) / event.total));
@@ -388,7 +388,7 @@ export class BeneficiaryAttachments {
     }
     this.removeBusy.set(true);
     try {
-      await firstValueFrom(this.api.remove(this.beneficiaryId(), item.id));
+      await firstValueFrom(this.api.remove(this.familyId(), item.id));
       if (this.lightboxItem()?.id === item.id) this.closeLightbox();
       this.toast.show('تم حذف المرفق.', 'success');
       this.list.reload();

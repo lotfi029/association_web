@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { totalCount } from '@util/server-paging';
 import { map, type Observable } from 'rxjs';
-import type { BeneficiaryListQuery, BeneficiarySummary, CreateBeneficiaryCommand, UpdateBeneficiaryRequest } from './models/beneficiary.model';
+import type { BeneficiaryListQuery, BeneficiarySummary, CreateBeneficiaryCommand, FamilyStatusRequest, UpdateBeneficiaryRequest } from './models/beneficiary.model';
 
 /** FAM-W1: the list's query string — only the filters that are set (a `false` boolean filter is "any", never sent). */
 export function beneficiaryListParams(q: BeneficiaryListQuery): Record<string, string | number | boolean> {
@@ -16,13 +16,15 @@ export function beneficiaryListParams(q: BeneficiaryListQuery): Record<string, s
   if (q.hasDisabledMember) params['hasDisabledMember'] = true;
   if (q.educationStatusId) params['educationStatusId'] = q.educationStatusId;
   if (q.mergedIntoId) params['mergedIntoId'] = q.mergedIntoId;
+  if (q.status) params['status'] = q.status;
+  if (q.missingIdentity !== undefined) params['missingIdentity'] = q.missingIdentity;
   if (q.page != null) params['page'] = q.page;
   if (q.pageSize != null) params['pageSize'] = q.pageSize;
   return params;
 }
 
 /**
- * M2. `/api/beneficiaries` — read verbatim from
+ * M2. `/api/families` — read verbatim from
  * `Beneficiaries.Contracts/Beneficiaries/BeneficiaryContracts.cs` and
  * `Beneficiaries.Infrastructure/Endpoints/BeneficiaryEndpoints.cs`.
  */
@@ -34,40 +36,46 @@ export class BeneficiariesApiService {
   list(includeInactive = false, searchText?: string) {
     const params: Record<string, string | boolean> = { includeInactive };
     if (searchText) params['searchText'] = searchText;
-    return this.http.get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params });
+    return this.http.get<readonly BeneficiarySummary[]>('/api/families', { params });
   }
 
   /** FAM-W1: one page of the list (`page` 0-based) and the filtered total from `X-Total-Count`. */
   page(query: BeneficiaryListQuery): Observable<{ items: readonly BeneficiarySummary[]; totalCount: number }> {
     return this.http
-      .get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params: beneficiaryListParams(query), observe: 'response' })
+      .get<readonly BeneficiarySummary[]>('/api/families', { params: beneficiaryListParams(query), observe: 'response' })
       .pipe(map((res) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, res.body?.length ?? 0) })));
   }
 
   /** `Inventory.Beneficiaries.View`. */
   get(id: string) {
-    return this.http.get<BeneficiarySummary>(`/api/beneficiaries/${id}`);
+    return this.http.get<BeneficiarySummary>(`/api/families/${id}`);
   }
 
   /** `Inventory.Beneficiaries.Create`. */
   create(command: CreateBeneficiaryCommand) {
-    return this.http.post<{ id: string }>('/api/beneficiaries', command);
+    return this.http.post<{ id: string }>('/api/families', command);
   }
 
   /** `Inventory.Beneficiaries.Update`. */
   update(id: string, request: UpdateBeneficiaryRequest) {
-    return this.http.put<void>(`/api/beneficiaries/${id}`, request);
+    return this.http.put<void>(`/api/families/${id}`, request);
+  }
+
+  /** FC A1 (rule 12) — `Inventory.Beneficiaries.ChangeStatus`: Active · Waiting · Suspended · Inactive, a reason for all
+   * but Active. */
+  setStatus(id: string, request: FamilyStatusRequest) {
+    return this.http.post<void>(`/api/families/${id}/status`, request);
   }
 
   /** `Inventory.Beneficiaries.ChangeStatus`. */
   setActive(id: string, isActive: boolean) {
-    return this.http.put<void>(`/api/beneficiaries/${id}/active`, { isActive });
+    return this.http.put<void>(`/api/families/${id}/active`, { isActive });
   }
 
   /** BS-A4 — `Inventory.Beneficiaries.Delete` (Admin only), BR-007 exception #1: an INACTIVE beneficiary nothing links to
    * is deleted with its case-type links and attachments (204). 409 `Beneficiary.Active` while active; 409
    * `Beneficiary.InUse` with the usage list (its `detail` and a top-level `usages` array, see `beneficiaryUsages`). */
   delete(id: string) {
-    return this.http.delete<void>(`/api/beneficiaries/${id}`);
+    return this.http.delete<void>(`/api/families/${id}`);
   }
 }

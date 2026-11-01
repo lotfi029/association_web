@@ -19,8 +19,8 @@
         label="الأسرة"
         kind="select"
         [options]="beneficiaryOptions()"
-        [value]="createForm().beneficiaryId"
-        (valueChange)="updateCreateField('beneficiaryId', $any($event) ?? '')"
+        [value]="createForm().familyId"
+        (valueChange)="updateCreateField('familyId', $any($event) ?? '')"
       />
       <ams-field
         label="المخزن"

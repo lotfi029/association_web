@@ -2,7 +2,7 @@
  * M4. Wire shapes for `/api/inventory/returns`, read verbatim from
  * `Inventory.Contracts/Returns/ReturnContracts.cs` and
  * `Inventory.Infrastructure/Endpoints/ReturnEndpoints.cs`. `FromBeneficiary` increases stock;
- * `ToSupplier` decreases it — exactly one of `beneficiaryId`/`supplierId` is set, matching the
+ * `ToSupplier` decreases it — exactly one of `familyId`/`supplierId` is set, matching the
  * direction (`Return.PartyMismatch` otherwise).
  */
 export type ReturnDirection = 'FromBeneficiary' | 'ToSupplier';
@@ -19,7 +19,7 @@ export interface ReturnSummary {
   readonly id: string;
   readonly returnNumber: string;
   readonly direction: ReturnDirection;
-  readonly beneficiaryId: string | null;
+  readonly familyId: string | null;
   readonly supplierId: string | null;
   readonly warehouseId: string;
   readonly returnDate: string;
@@ -39,7 +39,7 @@ export interface ReturnDetail extends ReturnSummary {
 
 export interface CreateReturnCommand {
   readonly direction: ReturnDirection;
-  readonly beneficiaryId?: string | null;
+  readonly familyId?: string | null;
   readonly supplierId?: string | null;
   readonly warehouseId: string;
   readonly returnDate: string;

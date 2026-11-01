@@ -16,7 +16,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
 };
 
 /**
- * W10 (prototype v3.5 `finBenSection`): the beneficiary drawer's «الكفالات» tab — `GET /api/finance/beneficiaries/{id}/sponsorships`
+ * W10 (prototype v3.5 `finBenSection`): the beneficiary drawer's «الكفالات» tab — `GET /api/finance/families/{id}/sponsorships`
  * (`Finance.Sponsorships.View`; the drawer renders the tab only then, so never a 403). The API returns the sponsorships in
  * the caller's funds only. A row opens the sponsorship on the finance screen (`/finance/sponsorships?tab=sponsorships&open=`, same gate).
  * Lives in this feature (a feature may not import another) and reads `data/finance` directly.
@@ -90,9 +90,9 @@ export class BeneficiarySponsorships {
   protected readonly money = money;
   protected readonly enumLabel = enumLabel;
 
-  readonly beneficiaryId = input.required<string>();
+  readonly familyId = input.required<string>();
 
-  protected readonly list = httpResource<readonly SponsorshipSummary[]>(() => `/api/finance/beneficiaries/${this.beneficiaryId()}/sponsorships`);
+  protected readonly list = httpResource<readonly SponsorshipSummary[]>(() => `/api/finance/families/${this.familyId()}/sponsorships`);
   protected readonly rows = computed(() => (this.list.hasValue() ? this.list.value() : []));
   protected readonly loadError = computed(() => {
     const error = this.list.error();

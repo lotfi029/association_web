@@ -1,104 +1,55 @@
-<ams-drawer [open]="open()" title="تسجيل أسرة" (closed)="close()">
-  <ams-stepper label="خطوات تسجيل الأسرة" [steps]="steps()" />
-
+<ams-drawer [open]="open()" title="تسجيل أسرة جديدة" (closed)="close()">
   @if (error(); as e) {
     <p class="inline-error" role="alert" data-testid="family-create-error">{{ e }}</p>
   }
 
-  @switch (step()) {
-    @case (0) {
-      <section aria-label="بيانات الأسرة" data-testid="create-step-family">
-        <app-family-info-form [(draft)]="family" [showErrors]="triedStep(0)" />
-      </section>
-    }
-    @case (1) {
-      <section aria-label="رب الأسرة" data-testid="create-step-head">
-        <p class="muted">رب الأسرة هو أول فرد مسجَّل؛ يمكن تغييره لاحقًا من «تغيير رب الأسرة».</p>
+  <section class="create-part" aria-labelledby="create-part-family" data-testid="create-step-family">
+    <h3 id="create-part-family" class="create-part__title">بيانات الأسرة</h3>
+    <app-family-info-form [(draft)]="family" [showErrors]="tried()" />
+  </section>
+
+  <section class="create-part" aria-labelledby="create-part-head" data-testid="create-step-head">
+    <h3 id="create-part-head" class="create-part__title">رب الأسرة</h3>
+    <p class="muted">رب الأسرة هو أول مستفيد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير رب الأسرة».</p>
+    <app-member-form
+      testId="member-form-head"
+      [(draft)]="head"
+      [rules]="headRules"
+      [canHealth]="memberLookups.canHealth()"
+      [lookups]="memberLookups.lookups()"
+      [showErrors]="tried()"
+      [serverErrors]="serverFor(-1)"
+      [conflict]="conflictFor(-1)"
+    />
+  </section>
+
+  <section class="create-part" aria-labelledby="create-part-members" data-testid="create-step-members">
+    <h3 id="create-part-members" class="create-part__title">بقية المستفيدين (اختياري)</h3>
+    <p class="muted">أضفهم الآن أو لاحقًا من ملف الأسرة ({{ members().length }} من {{ maxMembers }}).</p>
+    @for (m of members(); track $index; let i = $index) {
+      <div class="member-block" [attr.data-testid]="'create-member-' + i">
+        <div class="member-block__head">
+          <b>مستفيد {{ i + 1 }}</b>
+          <ams-button variant="ghost" size="sm" (click)="removeMember(i)">إزالة</ams-button>
+        </div>
         <app-member-form
-          testId="member-form-head"
-          [(draft)]="head"
-          [rules]="headRules"
+          [testId]="'member-form-' + i"
+          [draft]="m"
+          (draftChange)="setMember(i, $event)"
+          [rules]="memberRules"
           [canHealth]="memberLookups.canHealth()"
           [lookups]="memberLookups.lookups()"
-          [showErrors]="triedStep(1)"
-          [serverErrors]="serverFor(-1)"
-          [conflict]="conflictFor(-1)"
+          [showErrors]="tried()"
+          [serverErrors]="serverFor(i)"
+          [conflict]="conflictFor(i)"
         />
-      </section>
+      </div>
     }
-    @case (2) {
-      <section aria-label="أفراد الأسرة" data-testid="create-step-members">
-        <p class="muted">اختياري — أضف بقية أفراد الأسرة الآن أو لاحقًا من ملف الأسرة ({{ members().length }} من {{ maxMembers }}).</p>
-        @for (m of members(); track $index; let i = $index) {
-          <div class="member-block" [attr.data-testid]="'create-member-' + i">
-            <div class="member-block__head">
-              <b>فرد {{ i + 1 }}</b>
-              <ams-button variant="ghost" size="sm" (click)="removeMember(i)">إزالة</ams-button>
-            </div>
-            <app-member-form
-              [testId]="'member-form-' + i"
-              [draft]="m"
-              (draftChange)="setMember(i, $event)"
-              [rules]="memberRules"
-              [canHealth]="memberLookups.canHealth()"
-              [lookups]="memberLookups.lookups()"
-              [showErrors]="triedStep(2)"
-              [serverErrors]="serverFor(i)"
-              [conflict]="conflictFor(i)"
-            />
-          </div>
-        }
-        <ams-button variant="secondary" size="sm" [disabled]="members().length >= maxMembers" (click)="addMember()" data-testid="create-add-member">إضافة فرد</ams-button>
-      </section>
-    }
-    @case (3) {
-      <section aria-label="مراجعة وحفظ" data-testid="create-step-review">
-        <dl class="summary">
-          <dt>اسم الأسرة</dt>
-          <dd>{{ family().fullNameAr }}</dd>
-          <dt>رب الأسرة</dt>
-          <dd>{{ memberName(head()) }} — {{ head().gender ? genderLabels[head().gender || 'Male'] : '—' }}</dd>
-          <dt>عدد الأفراد المسجَّلين</dt>
-          <dd>{{ members().length + 1 }}</dd>
-          <dt>العدد المعلن</dt>
-          <dd>{{ family().declaredHouseholdSize ?? '—' }}</dd>
-        </dl>
-        @if (members().length) {
-          <div class="table-wrap">
-            <table class="rel-table">
-              <caption class="sr-only">الأفراد</caption>
-              <thead>
-                <tr>
-                  <th scope="col">الاسم</th>
-                  <th scope="col">صلة القرابة</th>
-                  <th scope="col">الرقم القومي</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (m of members(); track $index) {
-                  <tr>
-                    <td>{{ memberName(m) }}{{ m.isOrphan ? ' (يتيم)' : '' }}</td>
-                    <td>{{ m.relation === 'Other' ? m.relationOther : m.relation ? relationLabels[m.relation] : '—' }}</td>
-                    <td dir="ltr">{{ m.nationalId || '—' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </section>
-    }
-  }
+    <ams-button variant="secondary" size="sm" [disabled]="members().length >= maxMembers" (click)="addMember()" data-testid="create-add-member">إضافة مستفيد</ams-button>
+  </section>
 
   <div class="form-actions">
-    @if (step() > 0) {
-      <ams-button variant="ghost" (click)="back()">السابق</ams-button>
-    }
-    @if (step() < 3) {
-      <ams-button variant="primary" (click)="next()" data-testid="create-next">التالي</ams-button>
-    } @else {
-      <ams-button variant="primary" [disabled]="busy()" (click)="save()" data-testid="create-save">حفظ</ams-button>
-    }
+    <ams-button variant="primary" [disabled]="busy()" (click)="save()" data-testid="create-save">تسجيل الأسرة</ams-button>
     <ams-button variant="ghost" (click)="close()">إلغاء</ams-button>
   </div>
 </ams-drawer>

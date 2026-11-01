@@ -21,7 +21,7 @@ import { FinanceBeneficiaryPicker } from './finance-beneficiary-picker';
 export interface SponsorshipFormValue {
   sponsorId: string | null;
   sponsorLabel: string | null;
-  beneficiaryId: string | null;
+  familyId: string | null;
   beneficiaryLabel: string | null;
   fundId: string;
   categoryId: string;
@@ -35,7 +35,7 @@ export interface SponsorshipFormValue {
   purpose: string;
   notes: string;
   /** FAM-W3: the sponsored member, or null = the whole family; the label is the member's own name (never an id). */
-  memberId: string | null;
+  beneficiaryId: string | null;
   memberLabel: string | null;
 }
 
@@ -68,7 +68,7 @@ const MAX_AMOUNT = 100_000_000;
       />
       <app-finance-beneficiary-picker
         label="الأسرة"
-        [value]="form().beneficiaryId"
+        [value]="form().familyId"
         [selectedLabel]="form().beneficiaryLabel"
         (picked)="pickBeneficiary($event)"
       />
@@ -78,12 +78,12 @@ const MAX_AMOUNT = 100_000_000;
           kind="select"
           [optional]="true"
           emptyLabel="الأسرة كلها"
-          [disabled]="!form().beneficiaryId"
+          [disabled]="!form().familyId"
           [options]="memberOptions()"
-          [value]="form().memberId ?? ''"
+          [value]="form().beneficiaryId ?? ''"
           (valueChange)="pickMember($any($event) || null)"
         />
-        @if (!form().beneficiaryId) {
+        @if (!form().familyId) {
           <p class="hint">اختر الأسرة أولًا.</p>
         }
         @if (memberError(); as e) {
@@ -160,7 +160,7 @@ export class SponsorshipForm {
   protected readonly form = signal<SponsorshipFormValue>({
     sponsorId: null,
     sponsorLabel: null,
-    beneficiaryId: null,
+    familyId: null,
     beneficiaryLabel: null,
     fundId: '',
     categoryId: '',
@@ -172,7 +172,7 @@ export class SponsorshipForm {
     endDate: '',
     purpose: '',
     notes: '',
-    memberId: null,
+    beneficiaryId: null,
     memberLabel: null,
   });
   private readonly localError = signal<string | null>(null);
@@ -188,7 +188,7 @@ export class SponsorshipForm {
     this.permissions.has(FinancePermissions.Sponsorships.Manage),
   );
   private readonly members = rxResource({
-    params: () => (this.canPickMember() ? this.form().beneficiaryId : null),
+    params: () => (this.canPickMember() ? this.form().familyId : null),
     stream: ({ params }) => (params ? this.lookups.familyMembers(params) : of([])),
   });
   /** The lookup's own order (active only, orphans first, then by number); a held member it no longer lists stays as its
@@ -200,14 +200,14 @@ export class SponsorshipForm {
       label: `${m.fullNameAr} (${m.relationAr})${m.isOrphan ? ' — يتيم' : ''}`,
     }));
     const f = this.form();
-    if (f.memberId && !options.some((o) => o.value === f.memberId))
-      options.unshift({ value: f.memberId, label: f.memberLabel ?? '—' });
+    if (f.beneficiaryId && !options.some((o) => o.value === f.beneficiaryId))
+      options.unshift({ value: f.beneficiaryId, label: f.memberLabel ?? '—' });
     return options;
   });
 
   protected pickMember(id: string | null): void {
     const label = id ? (this.memberOptions().find((o) => o.value === id)?.label ?? null) : null;
-    this.form.update((f) => ({ ...f, memberId: id, memberLabel: label }));
+    this.form.update((f) => ({ ...f, beneficiaryId: id, memberLabel: label }));
   }
 
   constructor() {
@@ -273,7 +273,7 @@ export class SponsorshipForm {
   protected pickBeneficiary(row: { readonly id: string; readonly fullNameAr: string } | null): void {
     // A new family clears the member: the member belongs to the family chosen before.
     this.form.update((f) =>
-      f.beneficiaryId === (row?.id ?? null) ? f : { ...f, beneficiaryId: row?.id ?? null, beneficiaryLabel: row?.fullNameAr ?? null, memberId: null, memberLabel: null },
+      f.familyId === (row?.id ?? null) ? f : { ...f, familyId: row?.id ?? null, beneficiaryLabel: row?.fullNameAr ?? null, beneficiaryId: null, memberLabel: null },
     );
   }
 
@@ -285,11 +285,11 @@ export class SponsorshipForm {
     const f = this.form();
     const error = validate(f);
     this.localError.set(error);
-    if (error || !f.sponsorId || !f.beneficiaryId || f.amount === null) return;
+    if (error || !f.sponsorId || !f.familyId || f.amount === null) return;
     const custom = f.preset === 'Custom';
     this.submitted.emit({
       sponsorSupplierId: f.sponsorId,
-      beneficiaryId: f.beneficiaryId,
+      familyId: f.familyId,
       fundId: f.fundId || null,
       categoryId: f.categoryId || null,
       amount: f.amount,
@@ -300,13 +300,13 @@ export class SponsorshipForm {
       endDate: f.endDate || null,
       purpose: f.purpose.trim() || null,
       notes: f.notes.trim() || null,
-      memberId: f.memberId,
+      beneficiaryId: f.beneficiaryId,
     });
   }
 }
 
 function validate(f: SponsorshipFormValue): string | null {
-  if (!f.sponsorId || !f.beneficiaryId) return 'اختر الكافل والأسرة.';
+  if (!f.sponsorId || !f.familyId) return 'اختر الكافل والأسرة.';
   if (!isMoney(f.amount, false)) return 'المبلغ لكل فترة أكبر من صفر، بمنزلتين عشريتين على الأكثر.';
   if (f.amount > MAX_AMOUNT) return 'المبلغ لكل فترة لا يتجاوز 100,000,000.';
   if (f.preset === 'Custom') {

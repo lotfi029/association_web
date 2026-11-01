@@ -56,7 +56,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
             @for (s of rows(); track s.id) {
               <tr>
                 <td><a class="ss-link" routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }">{{ s.number }}</a></td>
-                <td>{{ s.beneficiaryNameAr }}</td>
+                <td>{{ s.familyNameAr }}</td>
                 <td class="num">{{ money(s.amount) }} / {{ enumLabel('sponsorshipPreset', s.preset) }}</td>
                 <td class="num">{{ money(s.totals.received) }}</td>
                 <td class="num">{{ s.totals.overdue > 0 ? money(s.totals.overdue) : '—' }}</td>

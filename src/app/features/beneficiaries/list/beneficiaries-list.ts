@@ -26,7 +26,7 @@ import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
 import { caseTypeNames } from '../family/case-type-names';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'beneficiaryNumber', label: 'الرقم' },
+  { key: 'familyNumber', label: 'الرقم' },
   { key: 'fullNameAr', label: 'اسم الأسرة' },
   { key: 'head', label: 'رب الأسرة' },
   { key: 'members', label: 'الأفراد (مسجَّل / معلن)' },
@@ -40,7 +40,7 @@ const COLUMNS: readonly TableColumn[] = [
 type SortKey = '' | 'priorityRank' | 'membersCount';
 
 /**
- * M2 — `/beneficiaries/list` (prototype `vBens`); FAM-W1 (plan §7): «الأسر». The family is the beneficiary row (same
+ * M2 — `/families/list` (prototype `vBens`); FAM-W1 (plan §7): «الأسر». The family is the beneficiary row (same
  * id, `BEN_` number). Server-paged (`page` 0-based, `X-Total-Count`); the search also matches a member's name,
  * `BEN_FAM_` number or national id, and a member match shows «تطابق: …» under its row. The «إعاقة» filter and badge
  * exist only with `Members.Health` (the filter is a 403 without it — never sent).
@@ -67,7 +67,7 @@ export class BeneficiariesListPage {
 
   /** D5: a row opens «ملف الأسرة»; `?open=<id>` deep links keep the drawer. */
   protected openProfile(id: string): void {
-    void this.router.navigate(['/beneficiaries', id]);
+    void this.router.navigate(['/families', id]);
   }
 
   protected readonly includeInactive = signal(false);
@@ -95,7 +95,7 @@ export class BeneficiariesListPage {
 
   protected readonly paging = new PagingQuery(() => this.query(), { firstPage: 0, total: (): number => this.total() });
   protected readonly families = httpResource<readonly BeneficiarySummary[]>(() => ({
-    url: '/api/beneficiaries',
+    url: '/api/families',
     params: new HttpParams({ fromObject: { ...beneficiaryListParams(this.query()), ...this.paging.params() } }),
   }));
   protected readonly items = computed(() => this.families.value() ?? []);
@@ -104,7 +104,7 @@ export class BeneficiariesListPage {
   /** The drawer's family (`?open=`) is read by id — never the whole list. */
   protected readonly openFamily = httpResource<BeneficiarySummary>(() => {
     const id = this.drawer.id();
-    return id ? `/api/beneficiaries/${id}` : undefined;
+    return id ? `/api/families/${id}` : undefined;
   });
 
   protected readonly socialStatuses = rxResource({ stream: () => this.lookupsApi.socialStatusLookups(true) });
@@ -135,16 +135,16 @@ export class BeneficiariesListPage {
   protected readonly rowId = (row: BeneficiarySummary) => row.id;
   protected readonly cellText = (row: BeneficiarySummary, key: string): string => {
     switch (key) {
-      case 'beneficiaryNumber':
-        return row.beneficiaryNumber;
+      case 'familyNumber':
+        return row.familyNumber;
       case 'fullNameAr':
-        return row.fullNameAr;
+        return row.nameAr;
       case 'head':
         return row.head ? row.head.fullNameAr : '—';
       case 'members':
         return `${row.membersCount} / ${row.declaredHouseholdSize ?? '—'}`;
       case 'socialStatus':
-        return this.socialStatusName(row.socialStatusId);
+        return row.head?.socialStatusAr ?? '—';
       case 'caseType':
         return caseTypeNames(row);
       case 'priority':
@@ -152,7 +152,7 @@ export class BeneficiariesListPage {
       case 'income':
         return row.incomeStatus?.nameAr ?? '—';
       case 'isActive':
-        return row.isActive ? 'نشطة' : 'غير نشطة';
+        return row.statusAr;
       default:
         return '';
     }
@@ -170,7 +170,7 @@ export class BeneficiariesListPage {
     this.toast.show('تم تسجيل الأسرة.', 'success');
     this.families.reload();
     this.referenceStore.invalidateAll();
-    void this.router.navigate(['/beneficiaries', id]);
+    void this.router.navigate(['/families', id]);
   }
 
   protected onFamilySaved(): void {

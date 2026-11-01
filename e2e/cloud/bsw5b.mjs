@@ -48,7 +48,7 @@ try {
   }, [201]);
   const accountId = await fin.createAccount(fm, { nameAr: `KPROOF-خزينة لوحة ${tag}`, fundId: GEN, opening: 100 });
   const { id: spn } = await lib.api('POST', '/api/finance/sponsorships', admin, {
-    sponsorSupplierId: donor, beneficiaryId: f.ids.beneficiary, fundId: GEN, categoryId: null, amount: 90000, preset: 'Monthly', intervalUnit: null,
+    sponsorSupplierId: donor, familyId: f.ids.beneficiary, fundId: GEN, categoryId: null, amount: 90000, preset: 'Monthly', intervalUnit: null,
     intervalCount: null, startDate: addMonths(monthStart, -2), endDate: null, purpose: `KPROOF BS5b ${tag}`, notes: null,
   }, [201]);
   await lib.api('POST', `/api/finance/sponsorships/${spn}/activate`, admin, undefined, [204]);

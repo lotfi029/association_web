@@ -198,7 +198,7 @@ export interface SponsorshipReportRow {
   readonly isOpenEnded?: boolean;
 }
 
-/** `GET /reports/sponsorships?groupBy=sponsorship|sponsor|beneficiary&status&sponsorId&beneficiaryId`. */
+/** `GET /reports/sponsorships?groupBy=sponsorship|sponsor|beneficiary&status&sponsorId&familyId`. */
 export interface SponsorshipReport {
   readonly groupBy: string;
   readonly total: SponsorshipReportRow;
@@ -209,7 +209,7 @@ export interface OverdueInstallmentRow {
   readonly sponsorshipId: string;
   readonly sponsorshipNumber: string;
   readonly sponsorNameAr: string;
-  readonly beneficiaryNameAr: string;
+  readonly familyNameAr: string;
   readonly seqNo: number;
   readonly dueDate: string;
   readonly graceDays: number;
@@ -307,19 +307,19 @@ export interface SponsorshipPaidOutRow {
   readonly date: string;
   readonly number: string;
   readonly isReversal: boolean;
-  readonly beneficiaryId: string;
-  readonly beneficiaryNameAr: string;
+  readonly familyId: string;
+  readonly familyNameAr: string;
   readonly amount: number;
   readonly categoryNameAr: string | null;
   readonly accountNameAr: string | null;
 }
 
-/** R-S3 `GET /reports/sponsorships/paid-out?from&to&fundId&beneficiaryId&page&pageSize` (0-based, X-Total-Count); the
+/** R-S3 `GET /reports/sponsorships/paid-out?from&to&fundId&familyId&page&pageSize` (0-based, X-Total-Count); the
  * totals cover the whole filter. */
 export interface SponsorshipPaidOutReport {
   readonly range: { readonly from: string; readonly to: string };
   readonly total: number;
   readonly byMonth: readonly { readonly monthStart: string; readonly amount: number }[];
-  readonly byBeneficiary: readonly { readonly beneficiaryId: string; readonly beneficiaryNameAr: string; readonly amount: number }[];
+  readonly byBeneficiary: readonly { readonly familyId: string; readonly familyNameAr: string; readonly amount: number }[];
   readonly rows: readonly SponsorshipPaidOutRow[];
 }

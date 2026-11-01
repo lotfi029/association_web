@@ -14,7 +14,7 @@ import type {
 } from './models/sponsorship.model';
 
 /**
- * W10. `/api/finance/sponsorships`, `/beneficiaries/{id}/sponsorships`, `/sponsors/{supplierId}/sponsorships|settings` —
+ * W10. `/api/finance/sponsorships`, `/families/{id}/sponsorships`, `/sponsors/{supplierId}/sponsorships|settings` —
  * `Finance.Infrastructure/Endpoints/SponsorshipEndpoints.cs`. Reads `Finance.Sponsorships.View`; writes and the sponsor
  * settings (GET too) `…Manage`; payments `…RecordPayment`. A payment's approval is the ordinary
  * `POST /api/finance/transactions/{id}/approve` (W9's screens). Callers gate before calling (never a 403).
@@ -69,8 +69,8 @@ export class SponsorshipsApiService {
     return this.http.post<{ id: string }>(`/api/finance/sponsorships/${id}/payments`, request);
   }
 
-  byBeneficiary(beneficiaryId: string) {
-    return this.http.get<readonly SponsorshipSummary[]>(`/api/finance/beneficiaries/${beneficiaryId}/sponsorships`);
+  byBeneficiary(familyId: string) {
+    return this.http.get<readonly SponsorshipSummary[]>(`/api/finance/families/${familyId}/sponsorships`);
   }
 
   bySponsor(supplierId: string) {
@@ -91,8 +91,8 @@ function listParams(query: SponsorshipListQuery): HttpParams {
   let params = new HttpParams();
   if (query.status) params = params.set('status', query.status);
   if (query.sponsorId) params = params.set('sponsorId', query.sponsorId);
+  if (query.familyId) params = params.set('familyId', query.familyId);
   if (query.beneficiaryId) params = params.set('beneficiaryId', query.beneficiaryId);
-  if (query.memberId) params = params.set('memberId', query.memberId);
   if (query.overdueOnly) params = params.set('overdueOnly', true);
   if (query.page) params = params.set('page', query.page);
   if (query.size) params = params.set('size', query.size);

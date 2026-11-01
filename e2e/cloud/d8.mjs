@@ -150,7 +150,7 @@ try {
   // ─── 1c. search a beneficiary as the InventoryManager (Inventory.Beneficiaries.View) ───────────────────────────────
   {
     const s = await login(browser, 'InventoryManager');
-    const benName = lib.sql1(`select "FullNameAr" from ben."Beneficiaries" where "Id"='${f.ids.beneficiary}'`);
+    const benName = lib.sql1(`select "NameAr" from ben."Families" where "Id"='${f.ids.beneficiary}'`);
     await visit(s.page, '/home');
     await s.page.keyboard.press('Control+k');
     const dlg = s.page.locator('[data-testid="search-dialog"]');

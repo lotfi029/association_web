@@ -28,7 +28,7 @@ export function existingMember(error: unknown): ExistingMemberRef | null {
   if (!m || typeof m !== 'object') return null;
   const s = (k: string) => (typeof m[k] === 'string' ? (m[k] as string) : '');
   return {
-    memberNumber: s('memberNumber'),
+    beneficiaryNumber: s('beneficiaryNumber'),
     memberName: s('memberName'),
     relationAr: s('relationAr'),
     familyNumber: s('familyNumber'),

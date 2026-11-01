@@ -86,14 +86,14 @@ const asFile = (path) => ({ name: basename(path), mimeType: MIME[path.split('.')
 // --- data: a KPROOF beneficiary ---------------------------------------------------------------------------------------------
 const statuses = await api('GET', '/api/beneficiaries/lookups/social-statuses');
 const caseTypes = await api('GET', '/api/beneficiaries/lookups/case-types');
-const { id: beneficiaryId } = await api('POST', '/api/beneficiaries', {
+const { id: familyId } = await api('POST', '/api/beneficiaries', {
   fullNameAr: `KPROOF-مستفيد مرفقات ${tag}`,
   socialStatusId: statuses.find((s) => s.isActive).id,
   caseTypeIds: [caseTypes.find((c) => c.isActive).id],
   notes: 'KPROOF BS-W3',
   head: familyHead(`KPROOF-رب مرفقات ${tag}`),
 });
-const attachmentCount = () => Number(psql(`select count(*) from ben."BeneficiaryAttachments" where "BeneficiaryId" = '${beneficiaryId}'`));
+const attachmentCount = () => Number(psql(`select count(*) from ben."Attachments" where "FamilyId" = '${familyId}'`));
 
 const browser = await launch();
 try {
@@ -101,9 +101,9 @@ try {
   const im = await login(browser, 'InventoryManager');
   const posts = [];
   im.page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().includes(`/api/beneficiaries/${beneficiaryId}/attachments`)) posts.push(r.url());
+    if (r.method() === 'POST' && r.url().includes(`/api/families/${familyId}/attachments`)) posts.push(r.url());
   });
-  await visit(im.page, `/beneficiaries/${beneficiaryId}`);
+  await visit(im.page, `/families/${familyId}`);
   await im.page.getByRole('tab', { name: 'المرفقات' }).click();
   const tab = im.page.getByTestId('beneficiary-attachments');
   await tab.waitFor();
@@ -120,7 +120,7 @@ try {
   await fileInput.setInputFiles(asFile(files.png));
   const busy = { texts: new Set(), samples: 0, titleDisabled: false, dropDisabled: false, buttonDisabled: false };
   const [pngRes] = await Promise.all([
-    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${beneficiaryId}/attachments`), { timeout: 60000 }),
+    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${familyId}/attachments`), { timeout: 60000 }),
     (async () => {
       await uploadButton.click();
       for (let i = 0; i < 12; i++) {
@@ -153,7 +153,7 @@ try {
   await titleInput.fill(`KPROOF-شهادة الميلاد ${tag}`);
   await fileInput.setInputFiles(asFile(files.pdf));
   const [pdfRes] = await Promise.all([
-    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${beneficiaryId}/attachments`)),
+    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${familyId}/attachments`)),
     uploadButton.click(),
   ]);
   await im.page.waitForLoadState('networkidle');
@@ -183,7 +183,7 @@ try {
   await lightbox.waitFor({ state: 'detached' });
   await im.page.waitForTimeout(200);
   const backOnThumb = await thumbButton.evaluate((el) => document.activeElement === el);
-  const stillOnProfile = new URL(im.page.url()).pathname === `/beneficiaries/${beneficiaryId}`;
+  const stillOnProfile = new URL(im.page.url()).pathname === `/families/${familyId}`;
   proof.check('Escape closes the lightbox only (the page stays), focus back on its thumbnail', backOnThumb && stillOnProfile, `focus on thumb ${backOnThumb}, page ${new URL(im.page.url()).pathname}`);
   const words = await latinWords(im.page, '[data-testid="beneficiary-attachments"]', { allow: [tag] });
   proof.check('attachments tab: Arabic only (file names and the type badges are data / dir=ltr)', words.length === 0, words.join(', ') || 'none');
@@ -198,7 +198,7 @@ try {
   await titleInput.fill(`KPROOF-مزيف ${tag}`);
   await fileInput.setInputFiles(asFile(files.fake));
   const [fakeRes] = await Promise.all([
-    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/beneficiaries/${beneficiaryId}/attachments`)),
+    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${familyId}/attachments`)),
     uploadButton.click(),
   ]);
   const fakeBody = await fakeRes.json();
@@ -211,7 +211,7 @@ try {
   im.page.on('request', (r) => {
     if (r.method() === 'DELETE') deletes.push(r.url());
   });
-  const pdfId = psql(`select "Id" from ben."BeneficiaryAttachments" where "BeneficiaryId" = '${beneficiaryId}' and "Title" = 'KPROOF-شهادة الميلاد ${tag}'`);
+  const pdfId = psql(`select "Id" from ben."Attachments" where "FamilyId" = '${familyId}' and "Title" = 'KPROOF-شهادة الميلاد ${tag}'`);
   await fileRow.getByRole('button', { name: /^حذف/ }).click();
   const dialog = im.page.getByRole('dialog', { name: 'حذف المرفق' });
   await dialog.waitFor();
@@ -227,7 +227,7 @@ try {
   ]);
   await dialog.waitFor({ state: 'detached' });
   await fileRow.waitFor({ state: 'detached' });
-  const gone = psql(`select count(*) from ben."BeneficiaryAttachments" where "Id" = '${pdfId}'`);
+  const gone = psql(`select count(*) from ben."Attachments" where "Id" = '${pdfId}'`);
   proof.check('«حذف» → DELETE 204, the row leaves the list and psql (BR-007 exception #2)', del.status() === 204 && gone === '0' && del.url().endsWith(pdfId), `${del.status()}, psql rows for it: ${gone}, total ${attachmentCount()}`);
   await proof.step(im, 'attachment removed');
   await im.context.close();
@@ -237,7 +237,7 @@ try {
     const form = new FormData();
     form.append('title', `KPROOF-صورة ${i} ${tag}`);
     form.append('file', new Blob([png(48, 36, [(i * 20) % 255, 90, 160])], { type: 'image/png' }), `صورة ${i}.png`);
-    await api('POST', `/api/beneficiaries/${beneficiaryId}/attachments`, form);
+    await api('POST', `/api/beneficiaries/${familyId}/attachments`, form);
   }
   const lazy = await login(browser, 'InventoryManager', { viewport: { width: 1280, height: 480 } });
   await lazy.context.addInitScript(() => {
@@ -267,7 +267,7 @@ try {
     await route.continue();
     inFlight--;
   });
-  await lazy.page.goto(new URL(`/beneficiaries/${beneficiaryId}`, process.env.AMS_WEB_URL ?? 'http://localhost:4200').toString());
+  await lazy.page.goto(new URL(`/families/${familyId}`, process.env.AMS_WEB_URL ?? 'http://localhost:4200').toString());
   await lazy.page.getByRole('tab', { name: 'المرفقات' }).click();
   const grid = lazy.page.getByTestId('att-images');
   await grid.waitFor();
@@ -300,7 +300,7 @@ try {
   proof.check('scrolling down loads the rest (still ≤ 4 in flight, each fetched once)', loaded === total && peak <= 4 && new Set(fetched).size === fetched.length && fetched.length === total, `loaded ${loaded}/${total}, fetches ${fetched.length}, peak ${peak}`);
   await proof.step(lazy, 'thumbnails lazy-loaded');
   await lazy.page.getByRole('link', { name: 'الأسر' }).first().click();
-  await lazy.page.waitForURL((u) => u.pathname === '/beneficiaries');
+  await lazy.page.waitForURL((u) => u.pathname === '/families');
   await lazy.page.waitForTimeout(300);
   const blobs = await lazy.page.evaluate(() => ({ created: window.__blobs.created.length, revoked: window.__blobs.revoked.length, open: window.__blobs.created.filter((u) => !window.__blobs.revoked.includes(u)).length }));
   proof.check('leaving the page revokes every object URL it created (W-R3)', blobs.created >= total && blobs.revoked === blobs.created && blobs.open === 0, JSON.stringify(blobs));
@@ -309,19 +309,19 @@ try {
   // --- 4b. BS-W7 (C-2): a thumbnail whose request fails → «تعذّر التحميل», not retried; the lightbox retries ----------------
   // The failure is the API's own 404 ProblemDetails (a content read of an id that doesn't exist), replayed by page.route for
   // one real image: the tile's request and the lightbox's first try fail; the next try reaches the API and loads.
-  const missing = await fetch(`${API_URL}/api/beneficiaries/${beneficiaryId}/attachments/00000000-0000-0000-0000-000000000001/content`, { headers: { Authorization: `Bearer ${token}` } });
+  const missing = await fetch(`${API_URL}/api/beneficiaries/${familyId}/attachments/00000000-0000-0000-0000-000000000001/content`, { headers: { Authorization: `Bearer ${token}` } });
   const missingBody = await missing.text();
   const missingType = missing.headers.get('content-type') ?? 'application/problem+json';
   const missingDetail = JSON.parse(missingBody).detail;
   const fail = await login(browser, 'InventoryManager');
-  const target = psql(`select "Id" from ben."BeneficiaryAttachments" where "BeneficiaryId" = '${beneficiaryId}' and "ContentType" like 'image/%' order by "UploadedAtUtc" limit 1`);
+  const target = psql(`select "Id" from ben."Attachments" where "FamilyId" = '${familyId}' and "ContentType" like 'image/%' order by "UploadedAtUtc" limit 1`);
   let targetHits = 0;
   await fail.page.route(`**/attachments/${target}/content`, async (route) => {
     targetHits++;
     if (targetHits <= 2) await route.fulfill({ status: missing.status, contentType: missingType, body: missingBody });
     else await route.continue();
   });
-  await visit(fail.page, `/beneficiaries/${beneficiaryId}`);
+  await visit(fail.page, `/families/${familyId}`);
   await fail.page.getByRole('tab', { name: 'المرفقات' }).click();
   const tile = fail.page.locator(`.att__thumb[data-att-id="${target}"]`);
   await tile.scrollIntoViewIfNeeded();
@@ -348,7 +348,7 @@ try {
 
   // --- 5. the Storekeeper: View only -------------------------------------------------------------------------------------
   const sk = await login(browser, 'Storekeeper');
-  await visit(sk.page, `/beneficiaries/${beneficiaryId}`);
+  await visit(sk.page, `/families/${familyId}`);
   await sk.page.getByRole('tab', { name: 'المرفقات' }).click();
   await sk.page.getByTestId('att-images').waitFor();
   const skUpload = await sk.page.getByTestId('att-upload').count();
@@ -361,6 +361,6 @@ try {
   proof.fail(`aborted: ${error?.stack ?? error}`);
 } finally {
   await browser.close();
-  log(`tag ${tag}, beneficiary ${beneficiaryId}`);
+  log(`tag ${tag}, beneficiary ${familyId}`);
   proof.finish();
 }

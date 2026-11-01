@@ -31,13 +31,13 @@ export class FamilyHistory {
   readonly familyId = input.required<string>();
 
   protected readonly events = httpResource<readonly FamilyEvent[]>(
-    () => `/api/beneficiaries/${this.familyId()}/events`,
+    () => `/api/families/${this.familyId()}/events`,
   );
   protected readonly rows = computed(() =>
     (this.events.value() ?? []).map((e) => ({ event: e, lines: eventSummary(e) })),
   );
   protected readonly canOpenFamily = computed(() =>
-    canOpen('/beneficiaries', (p) => this.permissions.has(p)),
+    canOpen('/families', (p) => this.permissions.has(p)),
   );
 
   protected readonly merged = rxResource({

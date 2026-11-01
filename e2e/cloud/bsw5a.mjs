@@ -150,7 +150,7 @@ try {
   // --- 3. late months and a pending payment ---------------------------------------------------------------------------------
   const lateStart = firstOfLastMonth(today);
   const { id: lateId } = await lib.api('POST', '/api/finance/sponsorships', fm, {
-    sponsorSupplierId: f.ids.donor, beneficiaryId: f.ids.beneficiary, fundId: GEN, categoryId: null, amount: 500, preset: 'Monthly',
+    sponsorSupplierId: f.ids.donor, familyId: f.ids.beneficiary, fundId: GEN, categoryId: null, amount: 500, preset: 'Monthly',
     intervalUnit: null, intervalCount: null, startDate: lateStart, endDate: null, purpose: `KPROOF BS5 متأخر ${tag}`, notes: null,
   }, [201]);
   await lib.api('POST', `/api/finance/sponsorships/${lateId}/activate`, fm, {}, [204]);
@@ -186,7 +186,7 @@ try {
   // --- 4. Amend → open-ended; sponsor settings {graceDays} -----------------------------------------------------------------
   const closedEnd = monthsLater(today, 4);
   const { id: closedId } = await lib.api('POST', '/api/finance/sponsorships', fm, {
-    sponsorSupplierId: f.ids.donor, beneficiaryId: f.ids.beneficiary, fundId: GEN, categoryId: null, amount: 400, preset: 'Monthly',
+    sponsorSupplierId: f.ids.donor, familyId: f.ids.beneficiary, fundId: GEN, categoryId: null, amount: 400, preset: 'Monthly',
     intervalUnit: null, intervalCount: null, startDate: today, endDate: closedEnd, purpose: `KPROOF BS5 محددة ${tag}`, notes: null,
   }, [201]);
   await lib.api('POST', `/api/finance/sponsorships/${closedId}/activate`, fm, {}, [204]);

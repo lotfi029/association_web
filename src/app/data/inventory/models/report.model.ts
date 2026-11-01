@@ -66,7 +66,7 @@ export interface DistributionReportRow {
   readonly distributionId: string;
   readonly distributionNumber: string;
   readonly warehouseId: string;
-  readonly beneficiaryId: string;
+  readonly familyId: string;
   readonly distributionDate: string;
   readonly productId: string;
   readonly quantity: number;

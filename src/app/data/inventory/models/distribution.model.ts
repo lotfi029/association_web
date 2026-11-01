@@ -13,7 +13,7 @@ export type DistributionSource = 'Any' | 'Supplier' | 'Association';
 export interface DistributionSummary {
   readonly id: string;
   readonly distributionNumber: string;
-  readonly beneficiaryId: string;
+  readonly familyId: string;
   readonly warehouseId: string;
   readonly distributionDate: string;
   readonly status: DistributionStatus;
@@ -45,7 +45,7 @@ export interface DistributionDetail extends DistributionSummary {
 }
 
 export interface CreateDistributionCommand {
-  readonly beneficiaryId: string;
+  readonly familyId: string;
   readonly warehouseId: string;
   readonly distributionDate: string;
   readonly notes?: string | null;

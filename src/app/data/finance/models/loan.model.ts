@@ -136,7 +136,7 @@ export interface NewBorrowerInput {
   readonly phone: string | null;
   readonly centerId: string;
   readonly villageId: string;
-  readonly beneficiaryId: string | null;
+  readonly familyId: string | null;
   readonly notes: string | null;
 }
 

@@ -32,7 +32,15 @@ export type IaIcon =
   | 'repeat'
   | 'landmark'
   | 'chartColumn'
-  | 'handCoins';
+  | 'handCoins'
+  // UIA-S (plan §S.4): one icon per page inside a module.
+  | 'user'
+  | 'handHeart'
+  | 'salad'
+  | 'store'
+  | 'bookOpen'
+  | 'monitor'
+  | 'banknote';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
 export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
@@ -78,11 +86,15 @@ export interface IaPage {
   readonly tabParam: 'tab' | 's' | 'm';
   /** Always linked with its tab param (the bare path is an old URL of another screen — see `legacy-map.ts`). */
   readonly requiresTab?: boolean;
-  /** D2 (artboards Reports / Settings): the tabs as a two-pane side list instead of a tab strip. */
-  readonly layout?: 'side';
+  /** D2 (artboards Reports / Settings): the tabs as a two-pane side list instead of a tab strip; UIA-R: `catalog` — the
+   * Reports catalog with no `r`, the report full width with it. */
+  readonly layout?: 'side' | 'catalog';
   /** D4: «جديد» actions of the page header (several → a menu). */
   readonly actionsLabel?: string;
   readonly actions?: readonly IaAction[];
+  /** BS-W6: the tab a URL with no tab but `?open=` / `?new=` lands on (the tab that hosts the drawer) — so a link from
+   * before a dashboard tab was put first keeps opening its record. */
+  readonly drawerTab?: string;
   readonly tabs: readonly IaTab[];
 }
 
@@ -121,7 +133,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'emps',
         label: 'الموظفون',
-        icon: 'users',
+        icon: 'user',
         path: '/employees',
         tabParam: 'tab',
         tabs: [
@@ -182,10 +194,10 @@ export const IA_GROUPS: readonly IaGroup[] = [
         actionsLabel: 'مستند جديد',
         actions: [
           { id: 'receipt', label: 'إذن استلام', detail: 'تبرع أو توريد يدخل المخزن', tab: 'receipts', permission: 'Inventory.Receipts.Create' },
-          { id: 'distribution', label: 'صرف لمستفيد', detail: 'أصناف تخرج لمستفيد', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
+          { id: 'distribution', label: 'صرف لأسرة', detail: 'أصناف تخرج لأسرة', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
           { id: 'transfer', label: 'تحويل', detail: 'نقل أصناف بين مخزنين', tab: 'transfers', permission: 'Inventory.Transfers.Create' },
           { id: 'adjustment', label: 'تسوية', detail: 'تصحيح الرصيد بعد الجرد', tab: 'adjustments', permission: 'Inventory.Adjustments.Create' },
-          { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من مستفيد أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
+          { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من أسرة أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
         ],
         tabs: [
           // D8 (DA-1): «الكل» — the union list, every kind the caller may read (its own list's permission each).
@@ -196,7 +208,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
             'warehouse',
           ),
           tab('receipts', 'الاستلام', ['Inventory.Receipts.View'], 'warehouse', { badgeKeys: ['dRcv'] }),
-          tab('distributions', 'الصرف للمستفيدين', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
+          tab('distributions', 'الصرف للأسر', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
           tab('transfers', 'التحويلات', ['Inventory.Transfers.View'], 'warehouse', { badgeKeys: ['dTrf'] }),
           tab('adjustments', 'التسويات', ['Inventory.Adjustments.View'], 'warehouse', { badgeKeys: ['dAdj'] }),
           tab('returns', 'المرتجعات', ['Inventory.Returns.View'], 'warehouse'),
@@ -247,19 +259,17 @@ export const IA_GROUPS: readonly IaGroup[] = [
   },
   {
     id: 'bensup',
-    label: 'المستفيدون والموردون',
+    label: 'الأسر والموردون',
     icon: 'heart',
     pages: [
       {
         id: 'bens',
-        label: 'المستفيدون',
-        icon: 'heart',
+        label: 'الأسر',
+        icon: 'handHeart',
         path: '/beneficiaries',
         tabParam: 'tab',
-        tabs: [
-          tab('list', 'المستفيدون', ['Inventory.Beneficiaries.View'], null),
-          tab('needs', 'الاحتياجات', ['Inventory.Needs.View'], null),
-        ],
+        // BS-W1: «الاحتياجات» removed with the API's Needs (BS-A1); /beneficiaries/needs redirects to the list.
+        tabs: [tab('list', 'الأسر', ['Inventory.Beneficiaries.View'], null)],
       },
       {
         id: 'sups',
@@ -317,7 +327,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'kmeals',
         label: 'الوجبات الجاهزة والصرف',
-        icon: 'utensils',
+        icon: 'salad',
         path: '/kitchen/meals',
         tabParam: 'tab',
         requiresTab: true,
@@ -331,7 +341,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'kmat',
         label: 'المواد',
         title: 'مواد المطبخ',
-        icon: 'box',
+        icon: 'package',
         path: '/kitchen/materials',
         tabParam: 'tab',
         actionsLabel: 'جديد',
@@ -350,7 +360,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'kstore',
         label: 'مخزن المطبخ والشراء',
         title: 'مخزن المطبخ',
-        icon: 'building',
+        icon: 'store',
         path: '/kitchen/store',
         tabParam: 'tab',
         tabs: [
@@ -361,7 +371,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'krecipes',
         label: 'الوجبات والوصفات',
-        icon: 'utensils',
+        icon: 'bookOpen',
         path: '/kitchen/recipes',
         tabParam: 'tab',
         tabs: [tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], 'kitchen')],
@@ -369,7 +379,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'ksetup',
         label: 'المطابخ والطاقم والمواسم',
-        icon: 'settings',
+        icon: 'chef',
         path: '/kitchen/setup',
         ownsPaths: ['/kitchen/seasons'], // the R2 season report
         tabParam: 'tab',
@@ -450,7 +460,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // R2W7 (G7-B): cards per category + drawer, the register, and the monthly depreciation.
         id: 'fasset',
         label: 'الأصول الثابتة',
-        icon: 'box',
+        icon: 'monitor',
         path: '/finance/assets',
         tabParam: 'tab',
         actions: [{ id: 'asset', label: 'أصل', detail: 'تسجيل أصل ثابت', tab: 'assets', permission: 'Finance.Assets.Manage' }],
@@ -465,7 +475,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // spans funds and the API scopes it by FundAccess.
         id: 'fpay',
         label: 'الرواتب',
-        icon: 'users',
+        icon: 'banknote',
         path: '/finance/payroll',
         tabParam: 'tab',
         actions: [{ id: 'payroll', label: 'مسير جديد', detail: 'مسير شهر', tab: 'months', permission: 'Finance.Payroll.Post' }],
@@ -474,10 +484,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         id: 'fspn',
         label: 'الكفالات',
-        icon: 'heart',
+        icon: 'handHeart',
         path: '/finance/sponsorships',
         tabParam: 'tab',
-        tabs: [tab('sponsorships', 'الكفالات', ['Finance.Sponsorships.View'], 'fund', { badgeKeys: ['fOver'] })],
+        drawerTab: 'sponsorships',
+        // BS-W5b (BS-A9 D2–D6, Main.dc.html): «لوحة الكفالات» first, then the list.
+        tabs: [
+          tab('dashboard', 'لوحة الكفالات', ['Finance.Sponsorships.View'], 'fund'),
+          tab('sponsorships', 'الكفالات', ['Finance.Sponsorships.View'], 'fund', { badgeKeys: ['fOver'] }),
+        ],
       },
       {
         id: 'facc',
@@ -504,7 +519,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/reports',
         subtitle: 'كل تقارير المخزون والمطبخ والحسابات في مكان واحد.',
         tabParam: 'm',
-        layout: 'side',
+        layout: 'catalog',
         tabs: [
           tab('inventory', 'المخزون', ['Inventory.Reports.View'], 'warehouse'),
           tab('kitchen', 'المطبخ', ['Kitchen.Reports.View'], 'kitchen'),
@@ -529,7 +544,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
           tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null, { group: 'المخزون' }),
           tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),
-          tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null, { group: 'المستفيدون' }),
+          tab('ben-lookups', 'البيانات الأساسية للأسر', ['Settings.View'], null, { group: 'الأسر' }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, { group: 'الحسابات' }),
           tab('asset-categories', 'فئات الأصول', ['Finance.Assets.View'], null, { group: 'الحسابات' }),
@@ -542,6 +557,19 @@ export const IA_GROUPS: readonly IaGroup[] = [
 
 /** Every page in nav order (Home first). */
 export const IA_PAGES: readonly IaPage[] = [IA_HOME, ...IA_GROUPS.flatMap((g) => g.pages)];
+
+/** UIA-R: each report category's icon — the sidebar's icon for the same module, keyed by the Reports tab id. */
+export const REPORT_CATEGORY_ICON: Readonly<Record<string, IaIcon>> = {
+  inventory: 'package',
+  kitchen: 'chef',
+  finance: 'wallet',
+};
+
+/** UIA-R: a report category's name (its Reports tab label) and icon — the report view's breadcrumb and header. */
+export function reportCategory(tabId: string): { readonly id: string; readonly label: string; readonly icon: IaIcon } {
+  const tab = IA_PAGES.find((p) => p.id === 'reports')?.tabs.find((t) => t.id === tabId);
+  return { id: tabId, label: tab?.label ?? '', icon: REPORT_CATEGORY_ICON[tabId] ?? 'chartColumn' };
+}
 
 /** The link to a page for this caller: its path, plus the first visible tab when the page `requiresTab`. */
 export function pageLink(page: IaPage, has: (p: string) => boolean): { path: string; query: Record<string, string> | null } {
@@ -576,7 +604,21 @@ export function pageForPath(path: string): IaPage | null {
 }
 
 /** The tab a page shows for a requested tab id: that tab if allowed, else the first allowed one. */
-export function resolveTab(page: IaPage, requested: string | null, has: (p: string) => boolean): IaTab | null {
+export function resolveTab(page: IaPage, requested: string | null, has: (p: string) => boolean, opensRecord = false): IaTab | null {
   const allowed = page.tabs.filter((t) => tabAllowed(t, has));
-  return allowed.find((t) => t.id === requested) ?? allowed[0] ?? null;
+  const wanted = requested ?? (opensRecord ? (page.drawerTab ?? null) : null);
+  return allowed.find((t) => t.id === wanted) ?? allowed[0] ?? null;
+}
+
+/**
+ * FAM-W1 (review V3): the one rule for a link into another screen or module — shown only when the caller can open its
+ * target page (and, with `tab`, that tab). Otherwise the caller renders the same words as plain text. Never decided
+ * case by case.
+ */
+export function canOpen(path: string, has: (p: string) => boolean, tab: string | null = null): boolean {
+  const page = pageForPath(path.split('?')[0]);
+  if (!page) return false;
+  if (tab === null) return pageAllowed(page, has);
+  const t = page.tabs.find((x) => x.id === tab);
+  return !!t && tabAllowed(t, has);
 }

@@ -11,9 +11,16 @@
 export type SponsorshipStatus = 'Draft' | 'Active' | 'Suspended' | 'Completed' | 'Cancelled';
 export type SponsorshipPreset = 'Weekly' | 'Monthly' | 'Quarterly' | 'SemiAnnual' | 'Yearly' | 'Custom';
 export type IntervalUnit = 'Day' | 'Week' | 'Month' | 'Year';
-export type OverpaymentPolicy = 'Reject' | 'Credit';
 
-/** FR-34 — the same numbers everywhere. `credit` is «رصيد دائن»; `collectionRate` = received ÷ dueToDate, a percentage. */
+/**
+ * FR-34 — the same numbers everywhere, from the API's one calculator (BS-A9 P1, `SponsorshipTotalsCalculator.Compute`):
+ * - `expected`: every row of a closed-ended sponsorship, the started rows of an open-ended one; `dueToDate`: rows due by today;
+ * - `received`: every paid amount, the advance included; `paidToDate`: paid on the rows due by today;
+ * - `remaining`: Σ (expected − paid) over the counted rows; `collectionRate` = paidToDate ÷ dueToDate (never above 100);
+ * - `advance` «مدفوع مقدمًا»: paid on THIS sponsorship's rows that haven't started, whatever its status — not the
+ *   dashboard / R-S2 sponsor row's `advance` (Active sponsorships only, N2): never sum one into the other;
+ * - `credit`: pre-BS-A5 credit rows only (history; no new credit is ever created) — not shown.
+ */
 export interface SponsorshipTotals {
   readonly expected: number;
   readonly dueToDate: number;
@@ -24,9 +31,13 @@ export interface SponsorshipTotals {
   readonly overdueCount: number;
   readonly credit: number;
   readonly collectionRate: number;
+  readonly advance: number;
+  readonly paidToDate: number;
 }
 
-/** `state` Open/Suspended/Cancelled/Waived (stored); `paymentStatus` Paid/PartiallyPaid/Unpaid or the stored state (derived). */
+/** `state` Open/Suspended/Cancelled/Waived (stored); `paymentStatus` Paid/PartiallyPaid/Unpaid or the stored state (derived).
+ * `isOverdue` is the API's one late rule (BS-A9 D1: Open, started, `dueDate + grace <= today`, not fully paid) — the web
+ * never recomputes lateness. */
 export interface InstallmentItem {
   readonly id: string;
   readonly seqNo: number;
@@ -40,7 +51,8 @@ export interface InstallmentItem {
   readonly isOverdue: boolean;
 }
 
-/** A payment (an income carrying this sponsorship) and how its money was allocated. `status` is the transaction's. */
+/** A payment (an income carrying this sponsorship) and how its money was allocated. `status` is the transaction's. BS-A9:
+ * `amount − allocatedToInstallments` beyond the whole schedule is plain income; `credit` is pre-BS-A5 history only. */
 export interface SponsorshipPaymentItem {
   readonly transactionId: string;
   readonly number: string;
@@ -65,9 +77,39 @@ export interface SponsorshipSummary {
   readonly intervalUnit: IntervalUnit;
   readonly intervalCount: number;
   readonly startDate: string;
-  readonly endDate: string;
+  /** BS-A5: null = open-ended («مفتوحة المدة»). */
+  readonly endDate: string | null;
   readonly status: SponsorshipStatus;
   readonly totals: SponsorshipTotals;
+  readonly isOpenEnded: boolean;
+  /** FAM-A3: the sponsored member, or null = the whole family. */
+  readonly member: SponsorshipMemberRef | null;
+  /** FAM-A6: the family's `BEN_` number ('' when the family can't be read). */
+  readonly beneficiaryNumber: string;
+}
+
+/** FAM-A3 `SponsorshipMemberRef` — the sponsored member of the family. */
+export interface SponsorshipMemberRef {
+  readonly id: string;
+  readonly number: string;
+  readonly fullNameAr: string;
+  readonly relationAr: string;
+  readonly isOrphan: boolean;
+}
+
+/** FAM-A4 `SponsorshipHistoryItem` — the sponsorship followed a member (`MemberMoved`) or a merge (`FamilyMerged`):
+ * `Applied` moved it from one family to the other, `Skipped` left it (the `note` says why). */
+export interface SponsorshipHistoryItem {
+  readonly kind: 'MemberMoved' | 'FamilyMerged' | string;
+  readonly kindAr: string;
+  readonly outcome: 'Applied' | 'Skipped' | string;
+  readonly fromBeneficiaryId: string;
+  readonly fromNameAr: string;
+  readonly toBeneficiaryId: string;
+  readonly toNameAr: string;
+  readonly memberId: string | null;
+  readonly note: string | null;
+  readonly atUtc: string;
 }
 
 export interface SponsorshipDetail {
@@ -86,7 +128,7 @@ export interface SponsorshipDetail {
   readonly intervalUnit: IntervalUnit;
   readonly intervalCount: number;
   readonly startDate: string;
-  readonly endDate: string;
+  readonly endDate: string | null;
   readonly status: SponsorshipStatus;
   readonly purpose: string | null;
   readonly notes: string | null;
@@ -94,10 +136,15 @@ export interface SponsorshipDetail {
   readonly cancelReason: string | null;
   readonly completeReason: string | null;
   readonly graceDays: number;
-  readonly overpaymentPolicy: OverpaymentPolicy;
   readonly totals: SponsorshipTotals;
   readonly installments: readonly InstallmentItem[];
   readonly payments: readonly SponsorshipPaymentItem[];
+  readonly isOpenEnded: boolean;
+  readonly member: SponsorshipMemberRef | null;
+  /** FAM-A4: the family moves this sponsorship went through; absent before FAM-A4. */
+  readonly history?: readonly SponsorshipHistoryItem[] | null;
+  /** FAM-A6: the family's `BEN_` number (last field). */
+  readonly beneficiaryNumber?: string | null;
 }
 
 /**
@@ -128,6 +175,8 @@ export interface SponsorshipListQuery {
   readonly status?: string | null;
   readonly sponsorId?: string | null;
   readonly beneficiaryId?: string | null;
+  /** FAM-A3: one member's sponsorships (`?memberId=`). */
+  readonly memberId?: string | null;
   readonly overdueOnly?: boolean;
   readonly page?: number;
   readonly size?: number;
@@ -145,25 +194,33 @@ export interface SponsorshipRequest {
   readonly intervalUnit: IntervalUnit | null;
   readonly intervalCount: number | null;
   readonly startDate: string;
-  readonly endDate: string;
+  /** BS-A5: a new sponsorship is open-ended (null); a Draft that already has an end date resends it unchanged. */
+  readonly endDate: string | null;
   readonly purpose: string | null;
   readonly notes: string | null;
+  /** FAM-A3: an active member of the family, or null = the whole family (`Sponsorship.MemberNotInFamily` /
+   * `MemberInactive` otherwise). */
+  readonly memberId: string | null;
 }
 
-/** A new amount from `effectiveDate` (unpaid, unstarted installments only) and optionally a new end date. */
+/** BS-A5: a new amount from `effectiveDate` — the API re-prices only installments with nothing paid, so a month already
+ * paid in advance keeps its old price — and `makeOpenEnded: true` turns a closed-ended sponsorship open-ended (never back). */
 export interface AmendSponsorshipRequest {
   readonly amount: number;
   readonly effectiveDate: string;
-  readonly endDate: string | null;
+  readonly makeOpenEnded?: boolean;
 }
 
-/** `waiveRemaining` must be true when installments are unpaid or credit remains (409 `HasUnpaid` / `HasCredit`). */
+/** `waiveRemaining` must be true when installments are unpaid (409 `HasUnpaid`). */
 export interface CompleteSponsorshipRequest {
   readonly reason: string;
   readonly waiveRemaining: boolean;
 }
 
-/** A payment: an Income (PendingApproval) in the sponsorship's fund and category; allocated FIFO when approved. */
+/** A payment: an Income (PendingApproval) in the sponsorship's fund and category. At approval (never before — a pending
+ * payment does not clear a late month) it pays the oldest unpaid installments first, then the coming ones (an advance); an
+ * Active open-ended sponsorship grows up to 60 periods ahead to absorb it; the rest stays plain income. The money always
+ * stays in the account. A date after today → 400 `Finance.FutureDate`. */
 export interface RecordSponsorshipPaymentRequest {
   readonly amount: number;
   readonly date: string;
@@ -173,15 +230,72 @@ export interface RecordSponsorshipPaymentRequest {
   readonly notes: string | null;
 }
 
-/** O4: the sponsor's effective settings; `isDefault` when the sponsor has no row of its own (the global defaults apply). */
+/** O4: the sponsor's effective settings; `isDefault` when the sponsor has no row of its own (the global grace applies,
+ * 0 since BS-A9). BS-A5: the overpayment policy is gone. */
 export interface SponsorSettingsItem {
   readonly supplierId: string;
   readonly graceDays: number;
-  readonly overpaymentPolicy: OverpaymentPolicy;
   readonly isDefault: boolean;
 }
 
 export interface SponsorSettingsRequest {
   readonly graceDays: number;
-  readonly overpaymentPolicy: OverpaymentPolicy;
+}
+
+// ─── BS-A9: the sponsorship dashboard (`GET /api/finance/sponsorships/dashboard?from&to&fundId`) ─────────────────────
+
+export interface DateRange {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** D2: a month's money — paid out to sponsored beneficiaries and collected from sponsors (each reversal on its own date). */
+export interface MonthMoney {
+  readonly monthStart: string;
+  readonly monthEnd: string;
+  readonly paidOut: number;
+  readonly collected: number;
+}
+
+/** D3: the installments due in the current month (Open rows of Active / Suspended / Cancelled sponsorships, P3);
+ * `collected` includes what was paid in advance for this month; `sponsorships` / `sponsors` count those with a row due. */
+export interface CurrentMonthFigures {
+  readonly monthStart: string;
+  readonly monthEnd: string;
+  readonly required: number;
+  readonly collected: number;
+  readonly remaining: number;
+  readonly sponsorships: number;
+  readonly sponsors: number;
+}
+
+/** D6: one sponsor (the dashboard's first 20 owing ones, and every row of R-S2). `totalDue` = remaining this month + late
+ * earlier months. `advance` covers the sponsor's ACTIVE sponsorships only (N2) — never the sum of their detail screens.
+ * `email` only in R-S2. */
+export interface SponsorDueRow {
+  readonly sponsorSupplierId: string;
+  readonly sponsorNameAr: string;
+  readonly phone: string | null;
+  readonly sponsorships: number;
+  readonly requiredThisMonth: number;
+  readonly paidThisMonth: number;
+  readonly remainingThisMonth: number;
+  readonly lateEarlierMonths: number;
+  readonly totalDue: number;
+  readonly advance: number;
+  readonly lastPaymentDate: string | null;
+  readonly email?: string | null;
+}
+
+/** `from` / `to` default to 1 January → today; 400 `Finance.ReportRangeInvalid` (from > to) or `…RangeTooLong` (> 120
+ * months). `sponsors` = the first 20 OWING sponsors (`totalDue > 0`), `sponsorsTotal` = how many owe (Q1 (a)). */
+export interface SponsorshipDashboard {
+  readonly range: DateRange;
+  readonly paidOutInRange: number;
+  readonly collectedInRange: number;
+  readonly lastMonth: MonthMoney;
+  readonly currentMonth: CurrentMonthFigures;
+  readonly lateEarlierMonths: number;
+  readonly sponsors: readonly SponsorDueRow[];
+  readonly sponsorsTotal: number;
 }

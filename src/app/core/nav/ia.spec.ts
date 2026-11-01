@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as catalogModule from '@core/permissions/permissions';
-import { IA_GROUPS, IA_PAGES, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
+import { IA_GROUPS, IA_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
 import { QUICK_ACTIONS } from './quick-actions';
 
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
@@ -13,6 +13,16 @@ describe('IA (D1)', () => {
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
     expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
+  });
+
+  it('UIA-S: no two pages in one module share an icon (the module\'s own icon and «نظرة عامة»\'s dashboard exempt)', () => {
+    for (const group of IA_GROUPS.filter((g) => g.id)) {
+      const icons = group.pages.map((p) => p.icon).filter((icon) => icon !== group.icon && icon !== 'dashboard');
+      expect(new Set(icons).size, `${group.id}: ${icons.join(', ')}`).toBe(icons.length);
+    }
+    expect(page('emps').icon).toBe('user');
+    expect(page('kstore').icon).toBe('store');
+    expect(page('fpay').icon).toBe('banknote');
   });
 
   it('R2W0: the loan tabs are unscoped (R3), entries/assets carry the header fund, payroll does not (C3)', () => {
@@ -38,6 +48,14 @@ describe('IA (D1)', () => {
     expect(pageForPath('/kitchen/extras/abc')?.id).toBe('kprod');
   });
 
+  it('FAM-W1 (V3): canOpen decides a cross-module link by the target page / tab', () => {
+    const storekeeper = holder('Inventory.Beneficiaries.View');
+    expect(canOpen('/beneficiaries/abc', storekeeper)).toBe(true);
+    expect(canOpen('/finance/sponsorships', storekeeper)).toBe(false);
+    expect(canOpen('/finance/sponsorships?tab=sponsorships&open=x', holder('Finance.Sponsorships.View'), 'sponsorships')).toBe(true);
+    expect(canOpen('/no-such-page', storekeeper)).toBe(false);
+  });
+
   it('shows a page when any of its tabs is allowed, and only those tabs', () => {
     const storekeeper = holder('Inventory.Receipts.View', 'Inventory.Transfers.View');
     expect(pageAllowed(page('invdocs'), storekeeper)).toBe(true);
@@ -61,6 +79,13 @@ describe('IA (D1)', () => {
     expect(resolveTab(page('kmeals'), null, holder())).toBeNull();
   });
 
+  it('BS-W6: a record link with no tab lands on the page drawerTab, a bare link on the first tab', () => {
+    const viewer = holder('Finance.Sponsorships.View');
+    expect(resolveTab(page('fspn'), null, viewer)?.id).toBe('dashboard');
+    expect(resolveTab(page('fspn'), null, viewer, true)?.id).toBe('sponsorships');
+    expect(resolveTab(page('fspn'), 'dashboard', viewer, true)?.id).toBe('dashboard');
+  });
+
   it('links /kitchen/meals with its tab (the bare path is the old recipes URL)', () => {
     expect(pageLink(page('kmeals'), holder('Kitchen.MealWaste.View'))).toEqual({ path: '/kitchen/meals', query: { tab: 'waste' } });
     expect(pageLink(page('invdocs'), holder('Inventory.Receipts.View'))).toEqual({ path: '/inventory/documents', query: null });
@@ -80,8 +105,11 @@ describe('IA (D1)', () => {
 
 /** D2 (design v2): the side-list hubs and Home's quick actions. */
 describe('IA (D2)', () => {
-  it('lays out Reports and Settings as side lists; every Settings section sits under a module group (D-11)', () => {
-    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['reports', 'settings']);
+  it('lays out Settings as a side list and Reports as a catalog (UIA-R); every Settings section sits under a module group (D-11)', () => {
+    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['settings']);
+    expect(IA_PAGES.filter((p) => p.layout === 'catalog').map((p) => p.id)).toEqual(['reports']);
+    // UIA-R: each report category's icon is the sidebar icon of its module.
+    expect(page('reports').tabs.map((t) => REPORT_CATEGORY_ICON[t.id])).toEqual(['package', 'chef', 'wallet']);
     expect(page('settings').tabs.every((t) => !!t.group)).toBe(true);
     const accountant = holder('Finance.Funds.View', 'Finance.Categories.View');
     expect(page('settings').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds', 'categories']);
@@ -91,7 +119,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(204);
+    expect(catalog.size).toBe(203); // FAM-W1: the API catalog at families 48d1c31
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });

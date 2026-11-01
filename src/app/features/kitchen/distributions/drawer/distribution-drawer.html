@@ -8,7 +8,7 @@
       <dt>المطبخ</dt>
       <dd>{{ referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—' }}</dd>
       <dt>التاريخ</dt>
-      <dd>{{ d.date }}</dd>
+      <dd><ams-date [value]="d.date" /></dd>
       <dt>النوع</dt>
       <dd>{{ distributionModeLabel(d.mode) }}</dd>
       @if (d.mode === 'Bulk') {
@@ -23,7 +23,7 @@
         <tr>
           <th>الوجبة</th>
           @if (d.mode === 'Beneficiaries') {
-            <th>المستفيد</th>
+            <th>الأسرة</th>
           }
           <th>الراعي</th>
           <th class="num">الكمية</th>
@@ -67,7 +67,7 @@
             <tr>
               <th>الوجبة</th>
               @if (d.mode === 'Beneficiaries') {
-                <th>المستفيد</th>
+                <th>الأسرة</th>
               }
               <th>الدفعة</th>
               <th class="num">الكمية</th>
@@ -103,7 +103,7 @@
             <ams-field label="الكمية" kind="number" [step]="1" [minValue]="1" [value]="lineForm().qty" (valueChange)="updateLineField('qty', $any($event))" />
             @if (d.mode === 'Beneficiaries') {
               <ams-entity-picker
-                label="المستفيد"
+                label="الأسرة"
                 hint="ابحث بالاسم أو الرقم"
                 [options]="beneficiaryOptions()"
                 [loading]="beneficiarySearching()"

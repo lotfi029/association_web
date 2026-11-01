@@ -1,7 +1,7 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { todayCairo } from '@core/date/date';
+import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
@@ -26,13 +26,14 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { DistributionDrawer } from '../drawer/distribution-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'distributionNumber', label: 'الرقم' },
-  { key: 'beneficiary', label: 'المستفيد' },
+  { key: 'beneficiary', label: 'الأسرة' },
   { key: 'warehouse', label: 'المخزن' },
   { key: 'source', label: 'المصدر' },
   { key: 'distributionDate', label: 'التاريخ' },
@@ -80,7 +81,7 @@ export class DistributionsListPage {
   protected readonly docStatusPill = docStatusPill;
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header warehouse changes. */
-  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedWarehouseId());
+  protected readonly paging = new PagingQuery(() => this.scopeStore.selectedWarehouseId(), { ready: () => this.scopeStore.warehouseScopeLoaded(), total: (): number => this.total() });
   protected readonly distributions = httpResource<readonly DistributionSummary[]>(() => {
     const warehouseId = this.scopeStore.selectedWarehouseId();
     return { url: '/api/inventory/distributions', params: { ...(warehouseId ? { warehouseId } : {}), ...this.paging.params() } };
@@ -112,7 +113,7 @@ export class DistributionsListPage {
       case 'source':
         return distributionSourceLabel(row, (id) => this.referenceStore.suppliers().get(id)?.nameAr);
       case 'distributionDate':
-        return row.distributionDate;
+        return formatDateOnly(row.distributionDate);
       case 'proof':
         return row.hasProof ? 'مرفوع' : 'لا يوجد';
       case 'status':
@@ -191,7 +192,7 @@ export class DistributionsListPage {
     const beneficiaryId = f.beneficiaryId || this.beneficiaryOptions()[0]?.value;
     const warehouseId = f.warehouseId || this.warehouseOptions()[0]?.value;
     if (!beneficiaryId || !warehouseId || !f.distributionDate) {
-      this.createError.set('المستفيد والمخزن وتاريخ الصرف حقول مطلوبة.');
+      this.createError.set('الأسرة والمخزن وتاريخ الصرف حقول مطلوبة.');
       return;
     }
     if (f.source === 'Supplier' && !f.supplierId) {

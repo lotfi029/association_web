@@ -61,8 +61,9 @@ async function pagingCase(s, label, path, apiPath) {
   proof.check(`${label}: X-Total-Count present`, Number.isFinite(total), String(res.headers()['x-total-count']));
   const rows = (await res.json()).length;
   proof.check(`${label}: one page of rows`, rows === Math.min(50, total), `${rows} rows, total ${total}`);
-  if (total > 0) {
-    const summary = await text(s.page.locator('.ams-paged-table__summary'));
+  // UIA-P: the pager (ams-pager) is hidden while every row fits the smallest size (20).
+  if (total > 20) {
+    const summary = await text(s.page.locator('.ams-pager__summary'));
     proof.check(`${label}: pager summary = the header`, summary === `عرض 1–${Math.min(50, total)} من ${total}`, summary);
   }
   await proof.step(s, `${label}: page 1`, { expectUrl: path });
@@ -70,18 +71,20 @@ async function pagingCase(s, label, path, apiPath) {
     // the aria-label sits on the ams-button host, not on an inner element with that accessible name
     const [r2] = await Promise.all([
       s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('page=1')),
-      s.page.locator('.ams-paged-table__nav button[aria-label="الصفحة التالية"]').click(),
+      s.page.locator('.ams-pager__nav button[aria-label="الصفحة التالية"]').click(),
     ]);
-    const summary = await text(s.page.locator('.ams-paged-table__summary'));
+    const summary = await text(s.page.locator('.ams-pager__summary'));
     proof.check(`${label}: the next page asks page=1`, new URL(r2.url()).searchParams.get('pageSize') === '50', r2.url());
     proof.check(`${label}: page 2 summary`, summary === `عرض 51–${Math.min(100, total)} من ${total}`, summary);
   }
-  const [r3] = await Promise.all([
-    s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('pageSize=20')),
-    s.page.locator('.ams-paged-table__size select').selectOption('20'),
-  ]);
-  proof.check(`${label}: a size change asks page=0&pageSize=20`, new URL(r3.url()).searchParams.get('page') === '0', r3.url());
-  await proof.step(s, `${label}: size 20`, { expectUrl: path });
+  if (total > 20) {
+    const [r3] = await Promise.all([
+      s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('pageSize=20')),
+      s.page.locator('.ams-pager__size select').selectOption('20'),
+    ]);
+    proof.check(`${label}: a size change asks page=0&pageSize=20`, new URL(r3.url()).searchParams.get('page') === '0', r3.url());
+    await proof.step(s, `${label}: size 20`, { expectUrl: path });
+  }
   await latin(s, `${label} list`);
   return total;
 }
@@ -181,7 +184,7 @@ try {
   await s.page.locator('#app-shell-kitchen-scope').selectOption('all');
 
   // 7. reactivating a kitchen with no season
-  const kitchen = (await api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ بلا موسم ${f.tag}`, nameEn: null, location: null })).id;
+  const kitchen = (await api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ بلا موسم ${f.tag}`, location: null })).id;
   await api('PUT', `/api/kitchens/${kitchen}/active`, admin, { isActive: false }, [204]);
   await visit(s.page, `/kitchen/kitchens?open=${kitchen}`);
   const activate = s.page.getByRole('button', { name: 'تفعيل', exact: true });

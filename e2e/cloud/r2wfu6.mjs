@@ -85,7 +85,7 @@ try {
 
   const fm = await login(browser, FM);
   await visit(fm.page, '/reports?m=finance&r=position');
-  await fm.page.locator('.repbody table').first().waitFor({ timeout: 15000 });
+  await fm.page.locator('[data-report-view="position"] table').first().waitFor({ timeout: 15000 });
   const table = fm.page.locator('table').filter({ hasText: 'منها قروض قائمة عند البدء' }).first();
   await table.waitFor({ timeout: 15000 });
   const heads = await table.locator('thead th').allInnerTexts();
@@ -105,10 +105,12 @@ try {
   await proof.step(fm, 'reports › position (opening loans)');
 
   await visit(fm.page, '/reports?m=finance&r=loan-fund');
-  await fm.page.locator('.repbody table').first().waitFor({ timeout: 15000 });
+  await fm.page.locator('[data-report-view="loan-fund"] table').first().waitFor({ timeout: 15000 });
+  // UIA-R: the period is one chip — open it to read its two date fields.
+  await fm.page.click('[data-chip="from"] .rchip__main');
   const dates = await fm.page
-    .locator('[data-testid="report-filters"] input[type="date"]')
-    .evaluateAll((els) => els.map((e) => e.value));
+    .locator('[data-editor="from"] input[data-date]')
+    .evaluateAll((els) => els.map((e) => e.value.split('/').reverse().join('-')));
   const summary = await must(
     FM,
     'GET',

@@ -1,0 +1,101 @@
+// BS-W0 date field (design أ): the box is the global .ams-field; the calendar button sits at the inline start (right),
+// inside the box. The grid itself is ams-calendar's (calendar.scss).
+.ams-date {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  // The input is dir="ltr": its inline end is the right edge, where the button sits in this RTL layout.
+  &__text {
+    padding-inline-start: var(--s3);
+    padding-inline-end: 40px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__btn {
+    position: absolute;
+    inset-inline-start: 4px;
+    width: 32px;
+    height: 30px;
+    border: 0;
+    border-radius: var(--r-input);
+    background: transparent;
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--accent-bg);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  &__pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    inset-inline-start: 0;
+    z-index: 60;
+    width: 320px;
+    max-width: calc(100vw - 32px);
+    padding: var(--s3);
+    background: var(--surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-pop);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+  }
+
+  &__foot {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    padding-top: var(--s2);
+  }
+
+  &__link {
+    border: 0;
+    background: transparent;
+    border-radius: var(--r-input);
+    cursor: pointer;
+    font: inherit;
+    padding: 4px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+
+    &:hover:not(:disabled) {
+      background: var(--accent-bg);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+}
+
+// The field error line (ams-field styles it inside its own view only).
+.ams-fgroup__error {
+  font-size: 12px;
+  color: var(--danger);
+  line-height: 1.5;
+}

@@ -42,9 +42,9 @@ try {
   const f = await chain();
   const { admin } = f.tokens;
   const tag = f.tag;
-  const K = (await lib.api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ W6 ${tag}`, nameEn: null, location: null })).id;
+  const K = (await lib.api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ W6 ${tag}`, location: null })).id;
   for (const u of [f.users.km, f.users.cook]) await lib.api('POST', `/api/kitchens/${K}/staff`, admin, { employeeId: u.id });
-  const W = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W6-${tag}`, nameAr: `KPROOF-مخزن W6 ${tag}`, nameEn: null, warehouseType: 'Main', address: null, notes: 'KPROOF W6', kitchenId: K })).id;
+  const W = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W6-${tag}`, nameAr: `KPROOF-مخزن W6 ${tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF W6', kitchenId: K })).id;
   const km = await lib.userToken(admin, f.users.km);
   const kitchenName = `KPROOF-مطبخ W6 ${tag}`;
   const seasonName = `KPROOF-موسم W6 ${tag}`;
@@ -122,7 +122,7 @@ try {
   await lib.api('POST', `/api/inventory/receipts/${rc}/items`, km, { productId: D, quantity: 10, batchNumber: null, expiryDate: null, unitValue: null, notes: null });
   await lib.api('POST', `/api/inventory/receipts/${rc}/items`, km, { productId: E, quantity: 2, batchNumber: null, expiryDate: null, unitValue: 4, notes: null });
   await lib.api('PUT', `/api/inventory/receipts/${rc}/confirm`, km, undefined, [204]);
-  const M = (await lib.api('POST', '/api/meals', km, { nameAr: `KPROOF-وجبة W6 ${tag}`, nameEn: null, yieldServings: 10, shelfLifeHours: 48, sponsorSupplierId: f.ids.donor })).id;
+  const M = (await lib.api('POST', '/api/meals', km, { nameAr: `KPROOF-وجبة W6 ${tag}`, yieldServings: 10, shelfLifeHours: 48, sponsorSupplierId: f.ids.donor })).id;
   await lib.api('POST', `/api/meals/${M}/ingredients`, km, { productId: D, quantityPerYield: 1 });
   await lib.api('POST', `/api/meals/${M}/ingredients`, km, { productId: E, quantityPerYield: 0.4 });
   const P = (await lib.api('POST', '/api/production-plans', km, { kitchenId: K, planDate: lib.today() })).id;

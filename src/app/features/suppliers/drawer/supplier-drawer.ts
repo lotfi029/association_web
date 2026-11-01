@@ -18,6 +18,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { SupplierSponsorships } from './supplier-sponsorships';
+import { AmsDate } from '@ui/date/date';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
@@ -57,7 +58,7 @@ interface InfoFormModel {
  * duplicate-fetch-staleness lesson) rather than a second fetch here. */
 @Component({
   selector: 'app-supplier-drawer',
-  imports: [RouterLink, AmsButton, AmsDrawer, AmsField, AmsPill, SupplierSponsorships],
+  imports: [AmsDate, RouterLink, AmsButton, AmsDrawer, AmsField, AmsPill, SupplierSponsorships],
   templateUrl: './supplier-drawer.html',
   styleUrl: './supplier-drawer.scss',
 })
@@ -121,13 +122,10 @@ export class SupplierDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
-  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
-  private loadedNameEn: string | null = null;
 
   protected startEditInfo(): void {
     const d = this.supplier();
     if (!d) return;
-    this.loadedNameEn = d.nameEn ?? null;
     this.infoForm.set({
       nameAr: d.nameAr,
       supplierType: d.supplierType as SupplierType,
@@ -156,7 +154,6 @@ export class SupplierDrawer {
     }
     const request: UpdateSupplierRequest = {
       nameAr: f.nameAr.trim(),
-      nameEn: this.loadedNameEn,
       supplierType: f.supplierType,
       phone: f.phone.trim() || null,
       email: f.email.trim() || null,

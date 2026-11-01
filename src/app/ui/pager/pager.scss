@@ -1,0 +1,145 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.ams-pager__size,
+.ams-pager__jump {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  white-space: nowrap;
+
+  select,
+  input {
+    height: 32px;
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-input);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+    padding: 0 var(--s2);
+  }
+
+  input {
+    width: 64px;
+  }
+}
+
+.ams-pager__summary {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ams-pager__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.ams-pager__pages {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ams-pager__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--s2);
+  border: 1px solid transparent;
+  border-radius: var(--r-input);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    color: var(--text-3);
+    cursor: default;
+  }
+}
+
+.ams-pager__num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.ams-pager__num--current {
+  background: var(--accent);
+  color: var(--on-accent);
+
+  &:hover:not(:disabled) {
+    background: var(--accent-h);
+  }
+}
+
+.ams-pager__gap {
+  min-width: 20px;
+  text-align: center;
+  color: var(--text-3);
+}
+
+@include bp.bp-tablet {
+  .ams-pager__jump {
+    display: none;
+  }
+}
+
+@include bp.bp-phone {
+  .ams-pager {
+    justify-content: center;
+  }
+
+  .ams-pager__size,
+  .ams-pager__edge {
+    display: none;
+  }
+
+  .ams-pager__summary {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: center;
+  }
+
+  .ams-pager__nav,
+  .ams-pager__pages {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .ams-pager__btn {
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .ams-pager__gap {
+    min-width: 12px;
+  }
+}

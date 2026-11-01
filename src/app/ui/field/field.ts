@@ -1,7 +1,8 @@
 import { Component, computed, effect, input, model, signal } from '@angular/core';
 import type { ValidationError } from '@angular/forms/signals';
+import { AmsDateInput } from './date-input';
 
-export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'time' | 'textarea' | 'select';
+export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'month' | 'time' | 'textarea' | 'select';
 
 export interface FieldOption {
   /** `''` is the one reserved sentinel — selecting it emits `null` to the model, not the empty
@@ -15,11 +16,14 @@ export interface FieldOption {
  * contract (a `value` model signal, plus `errors`/`disabled`) so it binds directly with
  * `[formField]` — see G2's note that this has to be built in from the start, not retrofitted.
  *
- * `kind="date"`/`"time"` keep the model as a plain string (`YYYY-MM-DD` / `HH:mm:ss`) — per G3's
- * date rule, DateOnly/TimeOnly never round-trip through a JS `Date`.
+ * `kind="date"`/`"month"`/`"time"` keep the model as a plain string (`YYYY-MM-DD` / `YYYY-MM` / `HH:mm:ss`) — per
+ * G3's date rule, DateOnly/TimeOnly never round-trip through a JS `Date`. BS-W0: `date` and `month` render the one
+ * date field (`ams-date-input`: a `dd/mm/yyyy` mask plus a calendar, Latin digits); never the browser's date input.
+ * `minDate`/`maxDate` (ISO) bound it. `time` stays native, in `dir="ltr"`.
  */
 @Component({
   selector: 'ams-field',
+  imports: [AmsDateInput],
   template: `
     <div class="ams-fgroup">
       @if (label()) {
@@ -66,9 +70,23 @@ export interface FieldOption {
             <option [value]="opt.value" [selected]="opt.value === (value() ?? '')">{{ opt.label }}</option>
           }
         </select>
+      } @else if (kind() === 'date' || kind() === 'month') {
+        <ams-date-input
+          [mode]="kind() === 'month' ? 'month' : 'date'"
+          [inputId]="inputId"
+          [ariaLabel]="label() ? null : ariaLabel() || placeholder() || null"
+          [disabled]="disabled()"
+          [minDate]="minDate()"
+          [maxDate]="maxDate()"
+          [startView]="startView()"
+          [value]="$any(value()) ?? ''"
+          (valueChange)="value.set($any($event))"
+          (blurred)="touched.set(true)"
+        />
       } @else {
         <input
           class="ams-field"
+          [attr.dir]="kind() === 'time' ? 'ltr' : null"
           [id]="inputId"
           [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [type]="kind()"
@@ -119,6 +137,11 @@ export class AmsField<TValue extends string | number | null = string> {
   readonly emptyLabel = input<string | null>(null);
   readonly minValue = input<number | null>(null);
   readonly maxValue = input<number | null>(null);
+  /** BS-W0: `kind="date"`/`"month"` only — ISO bounds (not `min`/`max`: see `minValue`'s note on Signal Forms). */
+  readonly minDate = input<string | null>(null);
+  readonly maxDate = input<string | null>(null);
+  /** `kind="date"` only: `'year'` opens an empty field's calendar on the years (a birth date). */
+  readonly startView = input<'day' | 'year'>('day');
 
   // FormValueControl<TValue> contract — Signal Forms' [formField] binds directly to these.
   readonly value = model<TValue>('' as TValue);

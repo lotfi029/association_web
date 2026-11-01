@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import type {
   AddDistributionItemRequest,
   AvailableStockRow,
-  ConfirmDistributionRequest,
   DistributionSource,
   DistributionSourceItem,
   CreateDistributionCommand,
@@ -90,10 +89,9 @@ export class DistributionsApiService {
     return this.http.delete<void>(`/api/inventory/distributions/items/${itemId}`);
   }
 
-  /** `Inventory.Distributions.Confirm`. `entitlementOverrideReason` only matters when a line
-   * exceeds its Need's remaining entitlement — see this service's own module doc comment. */
-  confirm(id: string, request: ConfirmDistributionRequest = {}) {
-    return this.http.put<void>(`/api/inventory/distributions/${id}/confirm`, request);
+  /** `Inventory.Distributions.Confirm`. BS-W1: no body (the API's BS-A1 removed the entitlement override). */
+  confirm(id: string) {
+    return this.http.put<void>(`/api/inventory/distributions/${id}/confirm`, null);
   }
 
   /** `Inventory.Distributions.Cancel`. */

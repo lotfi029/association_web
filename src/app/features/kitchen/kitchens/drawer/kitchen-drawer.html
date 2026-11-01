@@ -65,7 +65,7 @@
                 <div class="row">
                   <div>
                     <b>{{ s.fullNameAr || '—' }}</b>
-                    <span class="meta">{{ s.employeeNumber }} — منذ {{ s.assignedOn }}</span>
+                    <span class="meta">{{ s.employeeNumber }} — منذ <ams-date [value]="s.assignedOn" /></span>
                   </div>
                   @if (permissions.has(KitchenPermissions.Kitchens.AssignStaff)) {
                     <ams-button class="end" variant="ghost" size="sm" [disabled]="removingEmployeeId() === s.employeeId" (click)="removeStaff(s.employeeId)">

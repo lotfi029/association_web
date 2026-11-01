@@ -9,6 +9,11 @@
   flex-wrap: wrap;
 }
 
+.ams-table-shell__toolbar--bare {
+  padding: 0;
+  border-bottom: 0;
+}
+
 .ams-table-shell__spacer {
   margin-inline-start: auto;
 }
@@ -116,6 +121,23 @@ th.num {
 
 td.num {
   font-family: var(--font-num);
+}
+
+// UIA-R: a report's totals row.
+tfoot td {
+  font-weight: 700;
+  background: var(--th-bg);
+  border-top: 1px solid var(--th-bd);
+}
+
+.ams-table-card--footer {
+  font-weight: 700;
+  background: var(--th-bg);
+  cursor: default;
+
+  &:hover {
+    background: var(--th-bg);
+  }
 }
 
 .ams-table-tick {

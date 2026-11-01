@@ -1,6 +1,25 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { BeneficiarySummary, CreateBeneficiaryCommand, UpdateBeneficiaryRequest } from './models/beneficiary.model';
+import { totalCount } from '@util/server-paging';
+import { map, type Observable } from 'rxjs';
+import type { BeneficiaryListQuery, BeneficiarySummary, CreateBeneficiaryCommand, UpdateBeneficiaryRequest } from './models/beneficiary.model';
+
+/** FAM-W1: the list's query string — only the filters that are set (a `false` boolean filter is "any", never sent). */
+export function beneficiaryListParams(q: BeneficiaryListQuery): Record<string, string | number | boolean> {
+  const params: Record<string, string | number | boolean> = { includeInactive: q.includeInactive ?? false };
+  if (q.searchText?.trim()) params['searchText'] = q.searchText.trim();
+  if (q.caseTypeId) params['caseTypeId'] = q.caseTypeId;
+  if (q.priorityId) params['priorityId'] = q.priorityId;
+  if (q.sort) params['sort'] = q.sort;
+  if (q.incomeStatusId) params['incomeStatusId'] = q.incomeStatusId;
+  if (q.hasOrphans) params['hasOrphans'] = true;
+  if (q.hasDisabledMember) params['hasDisabledMember'] = true;
+  if (q.educationStatusId) params['educationStatusId'] = q.educationStatusId;
+  if (q.mergedIntoId) params['mergedIntoId'] = q.mergedIntoId;
+  if (q.page != null) params['page'] = q.page;
+  if (q.pageSize != null) params['pageSize'] = q.pageSize;
+  return params;
+}
 
 /**
  * M2. `/api/beneficiaries` — read verbatim from
@@ -18,6 +37,18 @@ export class BeneficiariesApiService {
     return this.http.get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params });
   }
 
+  /** FAM-W1: one page of the list (`page` 0-based) and the filtered total from `X-Total-Count`. */
+  page(query: BeneficiaryListQuery): Observable<{ items: readonly BeneficiarySummary[]; totalCount: number }> {
+    return this.http
+      .get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params: beneficiaryListParams(query), observe: 'response' })
+      .pipe(map((res) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, res.body?.length ?? 0) })));
+  }
+
+  /** `Inventory.Beneficiaries.View`. */
+  get(id: string) {
+    return this.http.get<BeneficiarySummary>(`/api/beneficiaries/${id}`);
+  }
+
   /** `Inventory.Beneficiaries.Create`. */
   create(command: CreateBeneficiaryCommand) {
     return this.http.post<{ id: string }>('/api/beneficiaries', command);
@@ -31,5 +62,12 @@ export class BeneficiariesApiService {
   /** `Inventory.Beneficiaries.ChangeStatus`. */
   setActive(id: string, isActive: boolean) {
     return this.http.put<void>(`/api/beneficiaries/${id}/active`, { isActive });
+  }
+
+  /** BS-A4 — `Inventory.Beneficiaries.Delete` (Admin only), BR-007 exception #1: an INACTIVE beneficiary nothing links to
+   * is deleted with its case-type links and attachments (204). 409 `Beneficiary.Active` while active; 409
+   * `Beneficiary.InUse` with the usage list (its `detail` and a top-level `usages` array, see `beneficiaryUsages`). */
+  delete(id: string) {
+    return this.http.delete<void>(`/api/beneficiaries/${id}`);
   }
 }

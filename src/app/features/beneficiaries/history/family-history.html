@@ -1,0 +1,73 @@
+<section data-testid="family-history">
+  @if (events.isLoading() && !events.hasValue()) {
+    <p class="muted">جارٍ التحميل…</p>
+  } @else if (events.error()) {
+    <p class="inline-error" role="alert">تعذّر تحميل سجل الأسرة.</p>
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا تغييرات في تكوين الأسرة بعد." />
+  } @else {
+    <ol class="timeline">
+      @for (r of rows(); track r.event.id) {
+        <li class="timeline__item" [attr.data-kind]="r.event.kind" data-testid="history-event">
+          <div class="timeline__head">
+            <b>{{ r.event.kindAr }}</b>
+            <span class="muted"
+              ><ams-date [value]="r.event.atUtc" [time]="true" /> ·
+              {{ r.event.actorNameAr ?? 'النظام' }}</span
+            >
+          </div>
+          @for (line of r.lines; track $index) {
+            <p class="timeline__line">
+              @for (part of line; track $index) {
+                @switch (part.kind) {
+                  @case ('code') {
+                    <span dir="ltr">{{ part.text }}</span>
+                  }
+                  @case ('family') {
+                    @if (canOpenFamily()) {
+                      <a [routerLink]="['/beneficiaries', part.id]"
+                        >أسرة <span dir="ltr">{{ part.number }}</span
+                        >{{ part.nameAr ? ' — ' + part.nameAr : '' }}</a
+                      >
+                    } @else {
+                      أسرة <span dir="ltr">{{ part.number }}</span
+                      >{{ part.nameAr ? ' — ' + part.nameAr : '' }}
+                    }
+                  }
+                  @default {
+                    {{ part.text }}
+                  }
+                }
+              }
+            </p>
+          }
+          <p class="timeline__reason">السبب: {{ r.event.reasonAr }} — {{ r.event.reasonText }}</p>
+        </li>
+      }
+    </ol>
+  }
+</section>
+
+@if (merged.value(); as m) {
+  @if (m.totalCount > 0) {
+    <section data-testid="merged-families">
+      <h3 class="step-title">أسر مدمجة في هذه الأسرة</h3>
+      <ul class="blockers">
+        @for (f of m.items; track f.id) {
+          <li>
+            @if (canOpenFamily()) {
+              <a [routerLink]="['/beneficiaries', f.id]"
+                >أسرة <span dir="ltr">{{ f.beneficiaryNumber }}</span> — {{ f.fullNameAr }}</a
+              >
+            } @else {
+              أسرة <span dir="ltr">{{ f.beneficiaryNumber }}</span> — {{ f.fullNameAr }}
+            }
+          </li>
+        }
+      </ul>
+      @if (m.totalCount > m.items.length) {
+        <p class="muted">و{{ m.totalCount - m.items.length }} أخرى.</p>
+      }
+    </section>
+  }
+}

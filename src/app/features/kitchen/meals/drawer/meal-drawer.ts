@@ -100,13 +100,10 @@ export class MealDrawer {
     return this.referenceStore.suppliers().get(id)?.nameAr ?? null;
   });
 
-  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
-  private loadedNameEn: string | null = null;
 
   protected startEditInfo(): void {
     const d = this.detail.value();
     if (!d) return;
-    this.loadedNameEn = d.nameEn ?? null;
     this.infoForm.set({
       nameAr: d.nameAr,
       yieldServings: d.yieldServings,
@@ -138,7 +135,6 @@ export class MealDrawer {
     // KS-W2 W6: an unknown/inactive sponsor comes back as 400 `Meal.SponsorNotFound`, shown below via ErrorDisplay.
     const request: UpdateMealRequest = {
       nameAr: f.nameAr.trim(),
-      nameEn: this.loadedNameEn,
       yieldServings: f.yieldServings,
       shelfLifeHours: f.shelfLifeHours,
       sponsorSupplierId: f.sponsorSupplierId,

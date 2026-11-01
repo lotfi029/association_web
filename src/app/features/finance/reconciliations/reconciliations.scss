@@ -8,23 +8,6 @@
   gap: var(--s2);
 }
 
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  padding: var(--s3) var(--s4);
-  border-top: 1px solid var(--border);
-  font-size: 13px;
-  color: var(--text-2);
-
-  &__actions {
-    display: flex;
-    gap: var(--s2);
-  }
-}
-
 .statgrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

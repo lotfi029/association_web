@@ -9,11 +9,12 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import type { LoanCollectionPage, LoanCollectionRow } from '@data/finance/models/loan.model';
 import { enumLabel, enumOptions } from '@util/enum-labels';
-import { ServerPaging } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
@@ -36,7 +37,7 @@ const COLUMNS: readonly TableColumn[] = [
 /**
  * R2W-FU2 (A-3, tab «التحصيلات» on `floan`): the collections register — `GET /api/finance/loans/collections?from&to&
  * status&needsReview&centerId&villageId&search&page&pageSize` (`Finance.Loans.View`, the tab's own gate). The API pages
- * **from 1** (`ServerPaging` with `firstPage: 1`), `pageSize` ≤ 200, and writes `X-Total-Count` (= `totalCount`).
+ * **from 1** (`PagingQuery` with `firstPage: 1`), `pageSize` ≤ 200, and writes `X-Total-Count` (= `totalCount`).
  * Newest first (the server's order). Each row links to its document (`/finance/transactions?open=`, with Transactions.View)
  * and its loan page;
  * the check pill is `loanPaymentCheck` (`Ok` / `AmountDiffers`, R2-FIX-2 F-5); a reversed document reads «معكوس».
@@ -47,6 +48,7 @@ const COLUMNS: readonly TableColumn[] = [
     AmsButton,
     AmsCard,
     AmsEmpty,
+    AmsDateRange,
     AmsField,
     AmsPagedTable,
     AmsPill,
@@ -78,7 +80,7 @@ export class LoanCollectionsPage {
   private readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly paging = new ServerPaging(
+  protected readonly paging = new PagingQuery(
     () => [
       this.from(),
       this.to(),
@@ -88,7 +90,7 @@ export class LoanCollectionsPage {
       this.villageId(),
       this.search(),
     ],
-    { firstPage: 1 },
+    { firstPage: 1, total: (): number => this.total() },
   );
 
   protected readonly centerOptions = computed<readonly FieldOption[]>(() => [

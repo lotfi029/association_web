@@ -14,7 +14,8 @@ import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanListItem } from '@data/finance/models/loan.model';
 import type { LoanProductItem } from '@data/finance/models/loan-setup.model';
 import { enumOptions } from '@util/enum-labels';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -69,7 +70,7 @@ function storedColumns(): readonly string[] {
 
 /**
  * R2W2 (G1-B tab «المستفيدون والقروض», prototype `lnlist`): `GET /api/finance/loans?centerId&villageId&projectId&
- * productId&status&lifecycle&search&page&pageSize` (`Finance.Loans.View`), server paging (`ServerPaging`, 0-based,
+ * productId&status&lifecycle&search&page&pageSize` (`Finance.Loans.View`), server paging (`PagingQuery`, 0-based,
  * `X-Total-Count`). The village filter follows the center. CSV (`?format=csv`) needs `Finance.Reports.Export`.
  * A row opens the loan page (`/finance/loans/:id`, G5-B); `?open=<id>` opens its drawer here.
  * No access to the loan fund → the access message (R3) instead of an empty list.
@@ -114,7 +115,7 @@ export class LoansListPage {
   private readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly paging = new ServerPaging(() => [this.centerId(), this.villageId(), this.projectId(), this.productId(), this.status(), this.lifecycle(), this.search()]);
+  protected readonly paging = new PagingQuery(() => [this.centerId(), this.villageId(), this.projectId(), this.productId(), this.status(), this.lifecycle(), this.search()], { total: (): number => this.total() });
 
   private readonly products = httpResource<readonly LoanProductItem[]>(() => ({ url: '/api/finance/loans/products', params: { includeInactive: true } }));
   protected readonly centerOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'الكل' }, ...this.store.centers().map((c) => ({ value: c.id, label: c.nameAr }))]);

@@ -91,7 +91,7 @@ export class KitchensListPage {
       this.createError.set('الاسم بالعربية حقل مطلوب.');
       return;
     }
-    const command: CreateKitchenCommand = { nameAr: f.nameAr.trim(), nameEn: null, location: f.location.trim() || null };
+    const command: CreateKitchenCommand = { nameAr: f.nameAr.trim(), location: f.location.trim() || null };
     this.creating.set(true);
     this.createError.set(null);
     try {

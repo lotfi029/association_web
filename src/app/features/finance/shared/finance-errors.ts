@@ -4,9 +4,18 @@ import type { ErrorDisplayService } from '@core/errors/error-display.service';
 /** W8: fund scope is 404, never 403 (`Finance.*NotFound`) — an id outside the caller's funds reads as this, never a raw error. */
 export const NOT_IN_SCOPE = 'غير موجود أو خارج صناديقك';
 
+/** BS-W4 (BS-A4): a beneficiary link (payee, sponsored beneficiary, borrower) refused because the beneficiary was
+ * deactivated or deleted meanwhile — not a fund-scope 404, so it never reads «خارج صناديقك». */
+const BENEFICIARY_LINK_MESSAGES: Readonly<Record<string, string>> = {
+  'Finance.BeneficiaryInactive': 'الأسرة غير نشطة — فعّلها من «الأسر» أو اختر أسرة أخرى.',
+  'Finance.BeneficiaryNotFound': 'الأسرة لم تعد موجودة (ربما حُذفت) — اختر أسرة أخرى.',
+};
+
 /** The Arabic message of a failed finance call: «غير موجود أو خارج صناديقك» for a 404, else the server's Arabic `detail`. */
 export function financeErrorMessage(error: unknown, errorDisplay: ErrorDisplayService): string {
   if (error instanceof HttpErrorResponse) {
+    const code = problemCode(error);
+    if (code && BENEFICIARY_LINK_MESSAGES[code]) return BENEFICIARY_LINK_MESSAGES[code];
     return error.status === 404 ? NOT_IN_SCOPE : errorDisplay.messageFor(error);
   }
   return 'حدث خطأ.';

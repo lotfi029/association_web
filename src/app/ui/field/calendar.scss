@@ -1,0 +1,123 @@
+// Design د calendar grid (shared by ams-date-input and ams-date-range). The dialog box itself is the host's.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.ams-date__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.ams-date__title,
+.ams-date__nav,
+.ams-date__day,
+.ams-date__month {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  border-radius: var(--r-input);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--row-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+.ams-date__title {
+  height: 32px;
+  padding: 0 var(--s3);
+  font-weight: 700;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+
+  &:disabled {
+    cursor: default;
+    background: transparent;
+  }
+}
+
+.ams-date__nav {
+  width: 32px;
+  height: 32px;
+  border-color: var(--border);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ams-date__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ams-date__row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.ams-date__wd {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  padding-block: 4px;
+}
+
+.ams-date__day,
+.ams-date__month {
+  height: 38px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  &:disabled {
+    color: var(--text-4);
+    cursor: not-allowed;
+  }
+}
+
+.ams-date__months {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ams-date__day--out {
+  color: var(--text-3);
+}
+
+.ams-date__day--in {
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  border-radius: var(--r-sm);
+}
+
+.ams-date__day--today {
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.ams-date__day--sel {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-h);
+  }
+}

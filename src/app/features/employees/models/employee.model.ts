@@ -3,7 +3,6 @@ export interface EmployeeListItem {
   readonly id: string;
   readonly employeeNumber: string;
   readonly fullNameAr: string;
-  readonly fullNameEn: string | null;
   readonly departmentNameAr: string;
   readonly jobTitleNameAr: string;
   readonly employmentStatus: string;
@@ -21,7 +20,6 @@ export interface DepartmentSummary {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly managerId: string | null;
   readonly managerName: string | null;
   readonly isActive: boolean;
@@ -33,14 +31,12 @@ export interface DepartmentSummary {
 export interface JobTitleSummary {
   readonly id: number;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly isActive: boolean;
 }
 
 export interface ContractTypeSummary {
   readonly id: number;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly isActive: boolean;
 }
 
@@ -51,8 +47,6 @@ export interface ContractTypeSummary {
 export interface CreateEmployeeRequest {
   readonly firstNameAr: string;
   readonly lastNameAr: string;
-  readonly firstNameEn: string | null;
-  readonly lastNameEn: string | null;
   readonly nationalId: string;
   readonly jobTitleId: number;
   readonly departmentId: string;
@@ -90,8 +84,6 @@ export interface EmployeeDetail {
   readonly employeeNumber: string;
   readonly firstNameAr: string;
   readonly lastNameAr: string;
-  readonly firstNameEn: string | null;
-  readonly lastNameEn: string | null;
   readonly nationalId: string;
   readonly email: string | null;
   readonly phoneNumber: string | null;
@@ -118,8 +110,6 @@ export interface EmployeeDetail {
 export interface UpdateEmployeeRequest {
   readonly firstNameAr: string;
   readonly lastNameAr: string;
-  readonly firstNameEn: string | null;
-  readonly lastNameEn: string | null;
   readonly jobTitleId: number;
   readonly departmentId: string;
   readonly contractTypeId: number;

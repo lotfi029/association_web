@@ -25,7 +25,7 @@
             @if (extraText(r); as x) {
               <ams-pill variant="info" data-testid="request-extra-pill">{{ x }}</ams-pill>
             }
-            <span class="meta">{{ kitchenName(r.kitchenId) }} · مطلوب بحلول {{ r.neededBy }}</span>
+            <span class="meta">{{ kitchenName(r.kitchenId) }} · مطلوب بحلول <ams-date [value]="r.neededBy" /></span>
             <div class="lines">
               @for (line of r.lines; track line.productId) {
                 <span class="line">{{ productName(line.productId) }}: {{ line.issuedQty }} / {{ line.requestedQty }}</span>
@@ -47,15 +47,12 @@
         </div>
       }
     </div>
-    @if (totalCount() > pageSize) {
-      <div class="pagination">
-        <span>صفحة {{ page() + 1 }} من {{ pageCount() }} — {{ totalCount() }} طلب</span>
-        <div class="pagination__actions">
-          <button type="button" class="page-btn" [disabled]="page() === 0" (click)="prevPage()">السابق</button>
-          <button type="button" class="page-btn" [disabled]="page() + 1 >= pageCount()" (click)="nextPage()">التالي</button>
-        </div>
-      </div>
-    }
+    <ams-pager
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="totalCount()"
+      (pageChanged)="paging.changed($event)"
+    />
   }
 </ams-card>
 

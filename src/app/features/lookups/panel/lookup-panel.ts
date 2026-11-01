@@ -60,7 +60,7 @@ export class LookupPanel {
       this.createError.set('الاسم بالعربية مطلوب.');
       return;
     }
-    const body: CreateLookupBody = { nameAr: f.nameAr.trim(), nameEn: null };
+    const body: CreateLookupBody = { nameAr: f.nameAr.trim() };
     this.creating.set(true);
     this.createError.set(null);
     try {
@@ -100,7 +100,7 @@ export class LookupPanel {
     }
     // PUT carries IsActive too — there is no separate activate/deactivate route. Resend the
     // row's own current status unchanged; this form only edits the names.
-    const body: UpdateLookupBody = { nameAr: f.nameAr.trim(), nameEn: row.nameEn, isActive: row.isActive }; // D8/BR-007: stored English name kept, never shown
+    const body: UpdateLookupBody = { nameAr: f.nameAr.trim(), isActive: row.isActive };
     this.saving.set(true);
     this.editError.set(null);
     try {
@@ -120,7 +120,7 @@ export class LookupPanel {
 
   protected async toggleActive(row: LookupItem): Promise<void> {
     this.togglingId.set(row.id);
-    const body: UpdateLookupBody = { nameAr: row.nameAr, nameEn: row.nameEn, isActive: !row.isActive };
+    const body: UpdateLookupBody = { nameAr: row.nameAr, isActive: !row.isActive };
     try {
       await firstValueFrom(this.api.update(this.resource(), row.id, body));
       this.toast.show(row.isActive ? 'تم إلغاء التفعيل.' : 'تم التفعيل.', 'success');

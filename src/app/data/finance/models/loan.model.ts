@@ -119,7 +119,7 @@ export interface LoanListFilters {
   /** The stored lifecycle (LoanStatus). */
   readonly lifecycle?: string | null;
   readonly search?: string | null;
-  /** 0-based (`ServerPaging.params()`). */
+  /** 0-based (`PagingQuery.params()`). */
   readonly page?: number | null;
   readonly pageSize?: number | null;
 }

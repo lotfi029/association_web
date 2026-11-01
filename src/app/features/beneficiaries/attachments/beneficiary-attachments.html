@@ -1,0 +1,139 @@
+<section class="att" data-testid="beneficiary-attachments">
+  <div class="att__head">
+    <span class="att__count" data-testid="att-count"><span class="num" dir="ltr">{{ items().length }} / {{ limit }}</span> مرفقًا</span>
+  </div>
+
+  @if (canManage()) {
+    <div class="att__upload" [class.att__upload--busy]="uploading()" data-testid="att-upload">
+      @if (full()) {
+        <p class="att__note">بلغت الأسرة الحد الأقصى من المرفقات ({{ limit }}). احذف مرفقًا قبل رفع آخر.</p>
+      } @else {
+        <ams-field
+          label="عنوان المرفق"
+          [hint]="'حتى ' + titleMax + ' حرفًا'"
+          [disabled]="uploading()"
+          [value]="title()"
+          (valueChange)="title.set($any($event) ?? '')"
+        />
+        @if (titleError(); as msg) {
+          <span class="att__error" role="alert">{{ msg }}</span>
+        }
+        @for (k of [dropKey()]; track k) {
+          <ams-file-drop
+            label="اسحب ملفًا هنا أو اضغط للاختيار (صورة أو PDF أو وورد أو إكسل)"
+            [allowedExtensions]="extensions"
+            [maxMb]="maxMb"
+            [disabled]="uploading()"
+            (fileSelected)="chosen.set($event); uploadError.set(null)"
+            (cleared)="chosen.set(null)"
+          />
+        }
+        @if (uploadError(); as msg) {
+          <span class="att__error" role="alert" data-testid="att-upload-error">{{ msg }}</span>
+        }
+        <div class="att__actions">
+          <ams-button variant="primary" size="sm" [disabled]="uploading() || !chosen()" (click)="upload()">
+            @if (uploading()) {
+              جارٍ الرفع…@if (progress() !== null) { <span class="num" dir="ltr">{{ progress() }}%</span> }
+            } @else {
+              رفع المرفق
+            }
+          </ams-button>
+        </div>
+      }
+    </div>
+  }
+
+  @if (list.isLoading() && !list.hasValue()) {
+    <div class="att__loading">جارٍ التحميل…</div>
+  } @else if (loadError(); as msg) {
+    <p class="att__error" role="alert">{{ msg }}</p>
+  } @else if (items().length === 0) {
+    <p class="att__empty">لا توجد مرفقات.</p>
+  } @else {
+    @if (images().length) {
+      <h3 class="att__h">الصور</h3>
+      <ul class="att__grid" data-testid="att-images">
+        @for (img of images(); track img.id; let i = $index) {
+          <li class="att__card">
+            <button type="button" class="att__thumb" (appInView)="onInView(img.id, $event)" (click)="openLightbox(i)" [attr.aria-label]="'عرض الصورة: ' + img.title" [attr.data-att-id]="img.id">
+              @if (urls().get(img.id); as url) {
+                <img [src]="url" [alt]="img.title" />
+              } @else if (failed().has(img.id)) {
+                <span class="att__thumb-failed" data-testid="att-thumb-failed"><ams-icon name="alert" [size]="18" /> تعذّر التحميل</span>
+              } @else {
+                <span class="att__skeleton" aria-hidden="true"></span>
+              }
+            </button>
+            <div class="att__cap">
+              <b>{{ img.title }}</b>
+              <span class="att__meta">{{ img.uploadedByNameAr ?? '—' }} · <ams-date [value]="img.uploadedAtUtc" time /></span>
+            </div>
+            @if (canManage()) {
+              <ams-button variant="ghost" size="sm" (click)="remove(img)" [attr.aria-label]="'حذف ' + img.title">حذف</ams-button>
+            }
+          </li>
+        }
+      </ul>
+    }
+    @if (files().length) {
+      <h3 class="att__h">الملفات</h3>
+      <ul class="att__files" data-testid="att-files">
+        @for (f of files(); track f.id) {
+          <li class="att__file">
+            <span class="att-kind" [class]="'att-kind ' + kindClass(f.originalName)" dir="ltr">{{ kindLabel(f.originalName) }}</span>
+            <span class="att__file-text">
+              <b>{{ f.title }}</b>
+              <span class="att__meta"><bdi>{{ f.originalName }}</bdi> · <span dir="ltr" class="num">{{ fileSize(f.sizeBytes) }}</span> · {{ f.uploadedByNameAr ?? '—' }} · <ams-date [value]="f.uploadedAtUtc" time /></span>
+            </span>
+            <span class="att__file-actions">
+              <ams-button variant="secondary" size="sm" [disabled]="downloadingId() === f.id" (click)="download(f)" [attr.aria-label]="'تنزيل ' + f.title">
+                <ams-icon name="download" [size]="14" /> تنزيل
+              </ams-button>
+              @if (canManage()) {
+                <ams-button variant="ghost" size="sm" (click)="remove(f)" [attr.aria-label]="'حذف ' + f.title">حذف</ams-button>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>
+
+@if (lightboxItem(); as item) {
+  <div class="ams-scrim att-lightbox" role="dialog" aria-modal="true" [attr.aria-labelledby]="lightboxTitleId" (keydown)="onLightboxKey($event)" data-testid="att-lightbox">
+    <div class="att-lightbox__box" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+      <div class="att-lightbox__head">
+        <h2 [id]="lightboxTitleId">{{ item.title }}</h2>
+        <span class="num att__meta" dir="ltr">{{ (lightboxIndex() ?? 0) + 1 }} / {{ images().length }}</span>
+        <ams-button variant="ghost" size="sm" (click)="closeLightbox()" aria-label="إغلاق">
+          <ams-icon name="x" [size]="16" />
+        </ams-button>
+      </div>
+      <div class="att-lightbox__stage">
+        @if (lightboxUrl(); as url) {
+          <img [src]="url" [alt]="item.title" />
+        } @else if (lightboxError(); as msg) {
+          <p class="att__error" role="alert">{{ msg }}</p>
+        } @else {
+          <span class="att__skeleton att__skeleton--big" aria-hidden="true"></span>
+        }
+      </div>
+      <div class="att-lightbox__actions">
+        <ams-button variant="secondary" size="sm" [disabled]="images().length < 2" (click)="step(-1)">السابق</ams-button>
+        <ams-button variant="secondary" size="sm" [disabled]="images().length < 2" (click)="step(1)">التالي</ams-button>
+        <ams-button variant="secondary" size="sm" [disabled]="downloadingId() === item.id" (click)="download(item)">
+          <ams-icon name="download" [size]="14" /> تنزيل
+        </ams-button>
+      </div>
+    </div>
+  </div>
+}
+
+<ams-confirm-dialog
+  title="حذف المرفق"
+  [description]="removing() ? 'سيُحذف «' + removing()!.title + '» وملفه نهائيًا ولا يمكن استرجاعه.' : ''"
+  confirmLabel="حذف"
+  [busy]="removeBusy()"
+/>

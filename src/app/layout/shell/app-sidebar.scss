@@ -12,6 +12,7 @@
 }
 
 .sb {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -103,6 +104,10 @@
   color: var(--side-muted);
 }
 
+.sb__subitem--pin {
+  padding-inline: 10px;
+}
+
 .sb__item--active,
 .sb__subitem--active,
 .sb__item--active:hover,
@@ -116,11 +121,7 @@
   color: var(--gold);
   font-weight: 700;
 
-  .sb__subicon {
-  display: none;
-}
-
-.sb__chev {
+  .sb__chev {
     transform: rotate(-90deg);
   }
 }
@@ -131,10 +132,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.sb__subicon {
-  display: none;
 }
 
 .sb__chev {
@@ -227,11 +224,11 @@
   }
 }
 
-// D-5: < 1200 → an icon rail; < 900 → an off-canvas drawer opened from the topbar.
-@media (max-width: 1199px) and (min-width: 901px) {
-  :host {
-    width: var(--sidebar-rail);
-  }
+// UIA-S (plan §S.2): the rail look, in ONE mixin [W4], used by both of its triggers — the user's collapse choice
+// (`:host(.app-sidebar--rail)`, never in the drawer) and the forced 901–1199px range (D-5). Only modules' icons, home and
+// the root items show; a module's pages live in its flyout.
+@mixin rail-look {
+  width: var(--sidebar-rail);
 
   .sb__brand {
     padding: 0 var(--s3);
@@ -239,29 +236,65 @@
   }
 
   .sb__brand-text,
-  .sb__label,
   .sb__caption,
   .sb__chev,
   .sb__user-text,
-  .sb__item .sb__badge,
-  .sb__subitem .sb__badge {
+  .sb__scroll .sb__badge,
+  .sb__sub,
+  .sb__pins {
     display: none;
   }
 
-  .sb__item,
-  .sb__subitem {
-    justify-content: center;
-    padding: 0;
+  // The name stays the button's accessible name (no aria-label: `getByLabel` would then find nav items), shown by the
+  // tooltip or the flyout title instead.
+  .sb__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .sb__subicon {
-    display: inline-flex;
+  .sb__item {
+    justify-content: center;
+    padding: 0;
+    position: relative;
+  }
+
+  .sb__item--module-open {
+    color: var(--side-fg);
+    font-weight: 500;
+  }
+
+  .sb__item--module-active,
+  .sb__item--module-active:hover {
+    background: var(--side-hover);
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  .sb__dot {
+    display: block;
   }
 
   .sb__user {
     flex-direction: column;
     padding: var(--s3) var(--s2);
   }
+}
+
+@media (min-width: 901px) {
+  :host(.app-sidebar--rail) {
+    @include rail-look;
+  }
+}
+
+@media (max-width: 1199px) and (min-width: 901px) {
+  :host {
+    @include rail-look;
+  }
+
 }
 
 @include bp.bp-narrow {
@@ -279,3 +312,188 @@
     transform: none;
   }
 }
+
+// ─── UIA-S additions ────────────────────────────────────────────────────────────────────────────────────────────────
+
+// The collapse toggle: a 24px circle on the sidebar's inner edge, under the brand.
+.sb__collapse {
+  position: absolute;
+  top: 72px;
+  inset-inline-end: -12px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow-pop);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  // Below 1200 the rail is forced (901–1199) or the drawer is used (≤ 900): there is nothing to toggle.
+  @media (max-width: 1199px) {
+    display: none;
+  }
+}
+
+// A module with pending work, in the rail.
+.sb__dot {
+  display: none;
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--side-bg);
+}
+
+.sb__pins {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: var(--s2);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// An expanded page row: the link, and its pin toggle shown on hover / focus.
+.sb__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  .sb__subitem {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.sb__pin {
+  position: absolute;
+  inset-inline-end: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: var(--side-bg);
+  color: var(--side-muted);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--gold);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.sb__pin--on {
+  color: var(--gold);
+}
+
+.sb__row:hover .sb__pin,
+.sb__row:focus-within .sb__pin {
+  opacity: 1;
+}
+
+// The rail flyout: fixed beside the rail (content side), outside the scroll area so it is never clipped [V4].
+.sb__flyout {
+  position: fixed;
+  inset-inline-start: calc(var(--sidebar-rail) + var(--s2));
+  z-index: 80;
+  width: 240px;
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: var(--s2);
+  border-radius: var(--r-card);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sb__flyout-title {
+  padding: var(--s2) 10px var(--s2);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--text-3);
+}
+
+.sb__flyout-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: var(--r-btn);
+  color: var(--text);
+  text-decoration: none;
+  font-size: var(--fs-body);
+
+  &:hover,
+  &:focus-visible {
+    background: var(--hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+.sb__flyout-item--active,
+.sb__flyout-item--active:hover {
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+.sb__flyout-label {
+  flex: 1;
+  min-width: 0;
+}
+
+// The rail's styled tooltip for home and the root items (the native title alone was not enough, §S.3).
+.sb__tooltip {
+  position: fixed;
+  inset-inline-start: calc(var(--sidebar-rail) + var(--s2));
+  transform: translateY(-50%);
+  z-index: 80;
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r-btn);
+  background: var(--side-bg);
+  color: var(--side-fg);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+

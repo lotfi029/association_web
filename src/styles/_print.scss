@@ -60,4 +60,22 @@
   .ams-print section {
     break-inside: avoid;
   }
+
+  // UIA-R: an `ams-table` inside a printed report — the whole width on paper, no scroll region, no sticky head.
+  .ams-print .ams-tablewrap {
+    overflow: visible !important;
+  }
+
+  .ams-print table {
+    min-width: 0 !important;
+  }
+
+  .ams-print th {
+    position: static !important;
+    height: auto !important;
+  }
+
+  .ams-print td {
+    height: auto !important;
+  }
 }

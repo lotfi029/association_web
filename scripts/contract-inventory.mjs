@@ -1,6 +1,6 @@
 // W0 (docs/WEB-CHAIN-PLAN.md §3 W0.3): the API ↔ web contract inventory, written to docs/WEB-CHAIN-CONTRACTS.md.
 //
-//   node scripts/contract-inventory.mjs [--api ../accosiation_api] [--openapi http://localhost:5280/openapi/v1.json]
+//   node scripts/contract-inventory.mjs [--api ../association_api] [--openapi http://localhost:5280/openapi/v1.json]
 //
 // - Routes: the running API's OpenAPI document (every mapped method + path; `/health` and `/openapi` excluded).
 // - Permission and contract file: the endpoint source (`src/Modules/*/*.Infrastructure/Endpoints/*.cs`). Each
@@ -23,7 +23,7 @@ const arg = (name, dflt) => {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : dflt;
 };
-const API = resolve(arg('--api', join(WEB, '..', 'accosiation_api')));
+const API = resolve(arg('--api', join(WEB, '..', 'association_api')));
 const OPENAPI = arg('--openapi', 'http://localhost:5280/openapi/v1.json');
 const OUT = join(WEB, 'docs', 'WEB-CHAIN-CONTRACTS.md');
 

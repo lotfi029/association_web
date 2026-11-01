@@ -173,19 +173,21 @@ try {
 
   // ─── 6. reports ────────────────────────────────────────────────────────────────────────────────────────
   await visit(fm.page, '/reports?m=finance&r=position');
-  await fm.page.locator('.repbody table').first().waitFor({ timeout: 15000 });
+  await fm.page.locator('[data-report-view="position"] table').first().waitFor({ timeout: 15000 });
   const pos = await must(FM, 'GET', '/api/finance/reports/position');
-  const repText = await fm.page.locator('.repbody').innerText();
+  const repText = await fm.page.locator('[data-report-view="position"]').innerText();
   proof.check('«ما نملكه وما علينا»: every fund row and the totals = GET /reports/position', pos.funds.every((f) => repText.includes(f.fundNameAr)) && [pos.cash, pos.loans, pos.assets, pos.owedToUs, pos.weOwe, pos.net].every((v) => repText.includes(money(v).replace(' ج.م.', ''))), '');
   await proof.axe(fm, 'report position');
   await proof.sweep(fm, 'r2w8-position', { table: true });
   await proof.step(fm, 'reports › position');
   await visit(fm.page, '/reports?m=finance&r=loan-fund');
-  await fm.page.locator('.repbody table').first().waitFor({ timeout: 15000 });
-  const repInputs = await fm.page.locator('[data-testid="report-filters"] input[type="date"]').evaluateAll((els) => els.map((e) => e.value));
+  await fm.page.locator('[data-report-view="loan-fund"] table').first().waitFor({ timeout: 15000 });
+  // UIA-R: the period is one chip — open it to read its two date fields.
+  await fm.page.click('[data-chip="from"] .rchip__main');
+  const repInputs = await fm.page.locator('[data-editor="from"] input[data-date]').evaluateAll((els) => els.map((e) => e.value.split('/').reverse().join('-')));
   const fs = await must(FM, 'GET', `/api/finance/loans/fund-summary?from=${repInputs[0]}&to=${repInputs[1]}`);
   const identity = Math.round((fs.openingCash + fs.donations + fs.collections - fs.payouts + fs.otherIncome - fs.otherExpenses + fs.transfersAndAdjustments + fs.reversals) * 100) / 100;
-  const lfText = await fm.page.locator('.repbody').innerText();
+  const lfText = await fm.page.locator('[data-report-view="loan-fund"]').innerText();
   proof.check('«صندوق القرض الحسن» = /loans/fund-summary (opening, closing, outstanding)', [fs.openingCash, fs.closingCash, fs.outstandingWithBorrowers].every((v) => lfText.includes(money(v).replace(' ج.م.', ''))), repInputs.join(' → '));
   proof.check('… and the API\'s own identity holds: opening + in − out = closing', identity === fs.closingCash, `${identity} vs ${fs.closingCash}`);
   proof.check('… no CSV button (the endpoint has none)', (await fm.page.locator('[data-testid="report-csv"]').count()) === 0, '');

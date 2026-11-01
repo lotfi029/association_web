@@ -1,3 +1,5 @@
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
@@ -23,7 +25,8 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { ProductionDrawer } from '../drawer/production-drawer';
 import { wholeNumberError } from '@util/quantity';
@@ -60,7 +63,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-production-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsTable, MealRequestDrawer, ProductionDrawer, ReleaseDrawer],
+  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsPagedTable, MealRequestDrawer, ProductionDrawer, ReleaseDrawer],
   templateUrl: './production-list.html',
   styleUrl: './production-list.scss',
 })
@@ -95,6 +98,9 @@ export class ProductionListPage {
     const status = this.statusFilter();
     return status ? this.allOrders().filter((o) => o.status === status) : this.allOrders();
   });
+  /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
+  protected readonly paging = new PagingQuery(() => [this.scopeStore.selectedKitchenId(), this.statusFilter()], { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.items().length });
+  protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
   protected readonly metrics = computed(() => {
     const rows = this.allOrders();
     return {

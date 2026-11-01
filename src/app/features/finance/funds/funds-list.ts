@@ -34,7 +34,7 @@ const COLUMNS: readonly TableColumn[] = [
 
 /**
  * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, inactive included (`Finance.Funds.View`), «صندوق جديد»
- * (`…Manage`: code, name, notes — `nameEn: null`, the kind is set by the server) and the fund drawer (`?open=`).
+ * (`…Manage`: code, name, notes — the kind is set by the server) and the fund drawer (`?open=`).
  */
 @Component({
   selector: 'app-funds-list-page',
@@ -114,7 +114,7 @@ export class FundsListPage {
     this.creating.set(true);
     this.createError.set(null);
     try {
-      const { id } = await firstValueFrom(this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: null, notes: f.notes.trim() || null }));
+      const { id } = await firstValueFrom(this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), notes: f.notes.trim() || null }));
       this.toast.show('أُنشئ الصندوق.', 'success');
       this.showCreate.set(false);
       this.onChanged();

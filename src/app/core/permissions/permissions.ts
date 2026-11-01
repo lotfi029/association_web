@@ -1,8 +1,10 @@
 /**
- * The 204 permission strings the API checks (184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
+ * The 203 permission strings the API checks (184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
+ * Inventory.Needs.* −1 Inventory.Distributions.OverrideEntitlement +2 Beneficiaries.Attachments.* +1 Beneficiaries.Delete;
+ * FAM-W1: +2 Beneficiaries.Restructure / Members.Health) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
  * Beneficiaries/Kitchen, added in M0; W0 of the web chain added the 8 Inventory/Kitchen ones the API grew since
  * (`Inventory.PurchaseOrders.*`, `Kitchen.Store.*`, `Kitchen.Seasons.*`, `Kitchen.Costing.*`) and the 23
- * `FinancePermissions` — `GET /api/permissions/catalog` = 204 on the API target since FR-017 KX), mirrored symbol-for-symbol from the backend's own
+ * `FinancePermissions` — `GET /api/permissions/catalog` = 203 on the API target since FAM-A2), mirrored symbol-for-symbol from the backend's own
  * `*Permissions` classes — read verbatim, never retyped from memory:
  * - `HrPermissions`/`IdentityPermissions`/`SettingsPermissions`: `Hr.Contracts` (G3 entry).
  * - `InventoryPermissions`: `Inventory.Contracts/InventoryPermissions.cs` (55 constants).
@@ -10,7 +12,7 @@
  *   still declared with the `Inventory.` string prefix — split-sup-ben moved which C# class owns
  *   the constant, never the shipped string itself).
  * - `BeneficiariesPermissions`: `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs`
- *   (9 constants, same `Inventory.`-prefixed carry-over).
+ *   (9 constants since FAM, same `Inventory.`-prefixed carry-over).
  * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (53 constants since KX).
  * `Settings.View`/`Settings.Update` are reused as-is by Inventory's and Beneficiaries' own
  * `BorrowedSettingsPermissions` (contribution kinds, social statuses, case types) — the API's own
@@ -141,7 +143,6 @@ export const InventoryPermissions = {
     Update: 'Inventory.Distributions.Update',
     Confirm: 'Inventory.Distributions.Confirm',
     Cancel: 'Inventory.Distributions.Cancel',
-    OverrideEntitlement: 'Inventory.Distributions.OverrideEntitlement',
     AttachProof: 'Inventory.Distributions.AttachProof',
   },
   Returns: {
@@ -224,7 +225,8 @@ export const SuppliersPermissions = {
 
 /**
  * M0. Mirrored verbatim from
- * `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs` — 9 constants. Same
+ * `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs` — 9 constants (BS-W1: Needs out, attachments
+ * and delete in; FAM-W1: Restructure and Members.Health in). Same
  * split-sup-ben carry-over as `SuppliersPermissions`: moved out of `InventoryPermissions` in
  * Phase 4, strings unchanged, still prefixed `Inventory.`.
  */
@@ -234,13 +236,20 @@ export const BeneficiariesPermissions = {
     Create: 'Inventory.Beneficiaries.Create',
     Update: 'Inventory.Beneficiaries.Update',
     ChangeStatus: 'Inventory.Beneficiaries.ChangeStatus',
+    /** BS-A4: delete an inactive, unlinked beneficiary. Dangerous; Admin only. */
+    Delete: 'Inventory.Beneficiaries.Delete',
+    /** FAM-A2: change the head, move / split members, merge families (seeded with `Update`). */
+    Restructure: 'Inventory.Beneficiaries.Restructure',
   },
-  Needs: {
-    View: 'Inventory.Needs.View',
-    Create: 'Inventory.Needs.Create',
-    Update: 'Inventory.Needs.Update',
-    ChangeStatus: 'Inventory.Needs.ChangeStatus',
-    Cancel: 'Inventory.Needs.Cancel',
+  /** FAM-A2: a member's health data (status, disability, notes) and the family's «إعاقة» flag/filter — sensitive;
+   * without it every health field is hidden and never sent. */
+  Members: {
+    Health: 'Inventory.Beneficiaries.Members.Health',
+  },
+  /** BS-A3: a beneficiary's documents and photos (still the `Inventory.` prefix). */
+  Attachments: {
+    View: 'Inventory.Beneficiaries.Attachments.View',
+    Manage: 'Inventory.Beneficiaries.Attachments.Manage',
   },
 } as const;
 
@@ -438,8 +447,9 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. 204 total: 38
- * HR/Identity/Settings + 57 Inventory + 8 Suppliers + 9 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4). */
+/** Flattened union of every permission string, for the decoded-token type. 203 total: 38
+ * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 9 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;
+ * BS-W1: −6 Needs/OverrideEntitlement, +3 attachments/delete; FAM-W1: +2 Restructure/Members.Health). */
 export type Permission =
   | (typeof HrPermissions.Employees)[keyof typeof HrPermissions.Employees]
   | (typeof HrPermissions.Departments)[keyof typeof HrPermissions.Departments]

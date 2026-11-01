@@ -31,13 +31,17 @@ export const ENUM_LABELS = {
     'Settings.Settings': 'الإعدادات العامة',
     'Inventory.Adjustments': 'التسويات',
     'Inventory.Batches': 'الدفعات',
-    'Inventory.Beneficiaries': 'المستفيدون',
+    'Inventory.Beneficiaries': 'الأسر',
+    // BS-W1: the API's BS-A3 entity of `Inventory.Beneficiaries.Attachments.*`. The API sends no entity heading; since
+    // FAM-A6 its per-permission labels say «الأسرة» too («عرض مرفقات الأسرة»), and these headings stay the web's.
+    'Inventory.BeneficiaryAttachments': 'مرفقات الأسر',
+    // FAM-W1: the API's FAM-A2 entity of `Inventory.Beneficiaries.Members.Health`.
+    'Inventory.FamilyMembers': 'أفراد الأسرة',
     'Inventory.Categories': 'التصنيفات',
     'Inventory.Dashboard': 'لوحة المخزون',
-    'Inventory.Distributions': 'الصرف للمستفيدين',
+    'Inventory.Distributions': 'الصرف للأسر',
     'Inventory.KitchenIssues': 'الصرف للمطابخ',
     'Inventory.KitchenReturns': 'مرتجعات المطابخ',
-    'Inventory.Needs': 'الاحتياجات',
     'Inventory.Products': 'الأصناف',
     'Inventory.PurchaseOrders': 'أوامر الشراء',
     'Inventory.Receipts': 'الاستلام',
@@ -136,13 +140,6 @@ export const ENUM_LABELS = {
     Vendor: 'مورد',
     Government: 'جهة حكومية',
     Other: 'أخرى',
-  },
-  /** KS-W1 (D8): Beneficiaries `NeedFrequency` (a beneficiary need's `frequency`). */
-  needFrequency: {
-    OneTime: 'مرة واحدة',
-    Weekly: 'أسبوعي',
-    Monthly: 'شهري',
-    Quarterly: 'ربع سنوي',
   },
   /** KS-W1 (D8): the seeded roles' Latin `name` → Arabic. Used only when the API sends no `nameAr`
    * (see `roleLabel`); a custom role with no entry here shows its stored name. */
@@ -281,7 +278,6 @@ export const ENUM_LABELS = {
   installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
   /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */
   installmentPaymentStatus: { Paid: 'مدفوع', PartiallyPaid: 'مدفوع جزئيًا', Unpaid: 'غير مدفوع', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
-  overpaymentPolicy: { Reject: 'رفض الزيادة', Credit: 'رصيد دائن للكافل' },
   reconciliationKind: { CashCount: 'جرد نقدية', BankStatement: 'كشف حساب بنكي' },
   reconciliationStatus: { Draft: 'مسودة', PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمدة', Cancelled: 'ملغاة' },
   // ─── R2W0 Finance rev. 2 — copied verbatim from association_api `FinanceEnumLabels.cs:79-147` (the API wording wins) ─

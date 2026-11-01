@@ -1,126 +1,135 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpParams, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { firstValueFrom } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Router } from '@angular/router';
+import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
-import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
-import type { BeneficiarySummary, CreateBeneficiaryCommand } from '@data/beneficiaries/models/beneficiary.model';
+import { openOnNewParam } from '@core/router/new-param';
+import { beneficiaryListParams } from '@data/beneficiaries/beneficiaries-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
+import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
+import type { BeneficiaryListQuery, BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import type { CaseTypeLookupItem, SocialStatusLookupItem } from '@data/beneficiaries/models/beneficiary.model';
+import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsPill, priorityVariant } from '@ui/pill/pill';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { FamilyCreate } from '../create/family-create';
 import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
+import { caseTypeNames } from '../family/case-type-names';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'beneficiaryNumber', label: 'الرقم' },
-  { key: 'fullNameAr', label: 'الاسم' },
+  { key: 'fullNameAr', label: 'اسم الأسرة' },
+  { key: 'head', label: 'رب الأسرة' },
+  { key: 'members', label: 'الأفراد (مسجَّل / معلن)' },
   { key: 'socialStatus', label: 'الحالة الاجتماعية' },
   { key: 'caseType', label: 'نوع الحالة' },
-  { key: 'householdSize', label: '#أفراد الأسرة', numeric: true },
-  { key: 'registeredOn', label: 'التسجيل' },
+  { key: 'priority', label: 'الأولوية' },
+  { key: 'income', label: 'حالة الدخل' },
   { key: 'isActive', label: 'الحالة' },
 ];
 
-interface CreateFormModel {
-  fullNameAr: string;
-  nationalId: string;
-  phone: string;
-  socialStatusId: string;
-  caseTypeId: string;
-  householdSize: number | null;
-  address: string;
-  dateOfBirth: string;
-  notes: string;
-}
+type SortKey = '' | 'priorityRank' | 'membersCount';
 
-const EMPTY_FORM: CreateFormModel = {
-  fullNameAr: '',
-  nationalId: '',
-  phone: '',
-  socialStatusId: '',
-  caseTypeId: '',
-  householdSize: null,
-  address: '',
-  dateOfBirth: '',
-  notes: '',
-};
-
-/** M2 — `/beneficiaries/list` (prototype `vBens`). Names for `socialStatusId`/`caseTypeId` come
- * from `BeneficiaryLookupsApiService` directly (not `ReferenceStore`, which has no cache for these
- * two — they're specific to this module and small enough to fetch plainly here). */
+/**
+ * M2 — `/beneficiaries/list` (prototype `vBens`); FAM-W1 (plan §7): «الأسر». The family is the beneficiary row (same
+ * id, `BEN_` number). Server-paged (`page` 0-based, `X-Total-Count`); the search also matches a member's name,
+ * `BEN_FAM_` number or national id, and a member match shows «تطابق: …» under its row. The «إعاقة» filter and badge
+ * exist only with `Members.Health` (the filter is a 403 without it — never sent).
+ */
 @Component({
   selector: 'app-beneficiaries-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, BeneficiaryDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, BeneficiaryDrawer, FamilyCreate],
   templateUrl: './beneficiaries-list.html',
   styleUrl: './beneficiaries-list.scss',
 })
 export class BeneficiariesListPage {
-  private readonly api = inject(BeneficiariesApiService);
-  private readonly referenceStore = inject(ReferenceStore);
   private readonly lookupsApi = inject(BeneficiaryLookupsApiService);
-  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly familyLookups = inject(FamilyLookupsApiService);
+  private readonly referenceStore = inject(ReferenceStore);
   private readonly toast = inject(ToastBus);
+  private readonly router = inject(Router);
   protected readonly permissions = inject(PermissionService);
   protected readonly BeneficiariesPermissions = BeneficiariesPermissions;
   protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
-  private readonly router = inject(Router);
+  protected readonly priorityVariant = priorityVariant;
+  protected readonly canHealth = computed(() => this.permissions.has(BeneficiariesPermissions.Members.Health));
+  protected readonly canCreate = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Create));
 
-  /** D5 (artboard Beneficiaries → Beneficiary): a row opens «ملف المستفيد»; `?open=<id>` deep links keep the drawer. */
+  /** D5: a row opens «ملف الأسرة»; `?open=<id>` deep links keep the drawer. */
   protected openProfile(id: string): void {
     void this.router.navigate(['/beneficiaries', id]);
   }
 
   protected readonly includeInactive = signal(false);
   protected readonly searchText = signal('');
+  protected readonly caseTypeFilter = signal('');
+  protected readonly priorityFilter = signal('');
+  protected readonly incomeFilter = signal('');
+  protected readonly educationFilter = signal('');
+  protected readonly orphansOnly = signal(false);
+  protected readonly disabledOnly = signal(false);
+  protected readonly sort = signal<SortKey>('');
 
-  protected readonly beneficiaries = httpResource<readonly BeneficiarySummary[]>(() => ({
-    url: '/api/beneficiaries',
-    params: {
-      includeInactive: this.includeInactive(),
-      ...(this.searchText() ? { searchText: this.searchText() } : {}),
-    },
+  private readonly query = computed<BeneficiaryListQuery>(() => ({
+    includeInactive: this.includeInactive(),
+    searchText: this.searchText(),
+    caseTypeId: this.caseTypeFilter() || undefined,
+    priorityId: this.priorityFilter() || undefined,
+    incomeStatusId: this.incomeFilter() || undefined,
+    educationStatusId: this.educationFilter() || undefined,
+    hasOrphans: this.orphansOnly() || undefined,
+    // Health data (plan §6): only ever sent by a holder of Members.Health — a 403 otherwise.
+    hasDisabledMember: (this.canHealth() && this.disabledOnly()) || undefined,
+    sort: this.sort() || undefined,
   }));
-  protected readonly items = computed(() => this.beneficiaries.value() ?? []);
 
-  protected readonly allBeneficiaries = httpResource<readonly BeneficiarySummary[]>(() => '/api/beneficiaries?includeInactive=true');
-  protected readonly openBeneficiary = computed(() => (this.allBeneficiaries.value() ?? []).find((b) => b.id === this.drawer.id()) ?? null);
+  protected readonly paging = new PagingQuery(() => this.query(), { firstPage: 0, total: (): number => this.total() });
+  protected readonly families = httpResource<readonly BeneficiarySummary[]>(() => ({
+    url: '/api/beneficiaries',
+    params: new HttpParams({ fromObject: { ...beneficiaryListParams(this.query()), ...this.paging.params() } }),
+  }));
+  protected readonly items = computed(() => this.families.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.families.headers(), this.items().length));
 
-  /** M9 F5/R7 (B1.2-2): the role-safe lookups, not the `Settings.View`-gated admin routes — a
-   * Storekeeper/InventoryManager registering a beneficiary holds `Inventory.Beneficiaries.View`
-   * but not `Settings.View`, so the old routes 403'd and left both dropdowns empty. `rxResource`,
-   * not `httpResource`, since the loader is an arbitrary Observable-returning API-service call, not
-   * a plain URL string (`httpResource` can't take a Promise/Observable-returning function). */
-  protected readonly socialStatuses = rxResource<readonly SocialStatusLookupItem[], void>({
-    stream: () => this.lookupsApi.socialStatusLookups(true),
-  });
-  protected readonly caseTypes = rxResource<readonly CaseTypeLookupItem[], void>({
-    stream: () => this.lookupsApi.caseTypeLookups(true),
+  /** The drawer's family (`?open=`) is read by id — never the whole list. */
+  protected readonly openFamily = httpResource<BeneficiarySummary>(() => {
+    const id = this.drawer.id();
+    return id ? `/api/beneficiaries/${id}` : undefined;
   });
 
-  protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() =>
-    (this.socialStatuses.value() ?? []).filter((s) => s.isActive).map((s) => ({ value: s.id, label: s.nameAr })),
+  protected readonly socialStatuses = rxResource({ stream: () => this.lookupsApi.socialStatusLookups(true) });
+  private readonly caseTypes = rxResource({ stream: () => this.lookupsApi.caseTypeLookups(true) });
+  private readonly priorities = rxResource({ stream: () => this.lookupsApi.priorityLookups(true) });
+  private readonly incomes = rxResource({ stream: () => this.familyLookups.picker('income', true) });
+  private readonly educations = rxResource({ stream: () => this.familyLookups.picker('education', true) });
+
+  private static filterOptions(all: string, items: readonly { id: string; nameAr: string; isActive: boolean }[]): readonly FieldOption[] {
+    return [{ value: '', label: all }, ...items.map((i) => ({ value: i.id, label: i.isActive ? i.nameAr : `${i.nameAr} (غير مفعّل)` }))];
+  }
+  protected readonly caseTypeFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل الأنواع', this.caseTypes.value() ?? []));
+  protected readonly priorityFilterOptions = computed(() =>
+    BeneficiariesListPage.filterOptions('كل الأولويات', [...(this.priorities.value() ?? [])].sort((a, b) => a.rank - b.rank)),
   );
-  protected readonly caseTypeOptions = computed<readonly FieldOption[]>(() =>
-    (this.caseTypes.value() ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.nameAr })),
-  );
+  protected readonly incomeFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل حالات الدخل', this.incomes.value() ?? []));
+  protected readonly educationFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل حالات التعليم', this.educations.value() ?? []));
+  protected readonly sortOptions: readonly FieldOption[] = [
+    { value: '', label: 'الترتيب: الرقم' },
+    { value: 'priorityRank', label: 'الترتيب: الأولوية' },
+    { value: 'membersCount', label: 'الترتيب: عدد الأفراد' },
+  ];
 
   protected socialStatusName(id: string): string {
     return this.socialStatuses.value()?.find((s) => s.id === id)?.nameAr ?? '—';
-  }
-
-  protected caseTypeName(id: string): string {
-    return this.caseTypes.value()?.find((c) => c.id === id)?.nameAr ?? '—';
   }
 
   protected readonly rowId = (row: BeneficiarySummary) => row.id;
@@ -130,83 +139,44 @@ export class BeneficiariesListPage {
         return row.beneficiaryNumber;
       case 'fullNameAr':
         return row.fullNameAr;
+      case 'head':
+        return row.head ? row.head.fullNameAr : '—';
+      case 'members':
+        return `${row.membersCount} / ${row.declaredHouseholdSize ?? '—'}`;
       case 'socialStatus':
         return this.socialStatusName(row.socialStatusId);
       case 'caseType':
-        return this.caseTypeName(row.caseTypeId);
-      case 'householdSize':
-        return row.householdSize == null ? '—' : String(row.householdSize);
-      case 'registeredOn':
-        return row.registeredOn;
+        return caseTypeNames(row);
+      case 'priority':
+        return row.priority?.nameAr ?? '—';
+      case 'income':
+        return row.incomeStatus?.nameAr ?? '—';
       case 'isActive':
-        return row.isActive ? 'نشط' : 'غير نشط';
+        return row.isActive ? 'نشطة' : 'غير نشطة';
       default:
         return '';
     }
   };
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
-  protected readonly showCreateForm = signal(false);
-  protected readonly createForm = signal<CreateFormModel>(EMPTY_FORM);
-  protected readonly creating = signal(false);
-  protected readonly createError = signal<string | null>(null);
+  protected readonly createOpen = signal(false);
 
-  protected openCreateForm(): void {
-    this.createForm.set({
-      ...EMPTY_FORM,
-      socialStatusId: this.socialStatusOptions()[0]?.value ?? '',
-      caseTypeId: this.caseTypeOptions()[0]?.value ?? '',
-    });
-    this.createError.set(null);
-    this.showCreateForm.set(true);
+  constructor() {
+    openOnNewParam(() => this.canCreate(), () => true, () => this.createOpen.set(true));
   }
 
-  protected updateCreateField<K extends keyof CreateFormModel>(key: K, value: CreateFormModel[K]): void {
-    this.createForm.set({ ...this.createForm(), [key]: value });
+  protected onCreated(id: string): void {
+    this.createOpen.set(false);
+    this.toast.show('تم تسجيل الأسرة.', 'success');
+    this.families.reload();
+    this.referenceStore.invalidateAll();
+    void this.router.navigate(['/beneficiaries', id]);
   }
 
-  protected async submitCreate(): Promise<void> {
-    const f = this.createForm();
-    // Falls back to the live options' first value — same reasoning as `SupplierDrawer.submitLink`'s
-    // own doc comment (seeded once, when the form opens; the lookup fetch may still be in flight).
-    const socialStatusId = f.socialStatusId || this.socialStatusOptions()[0]?.value;
-    const caseTypeId = f.caseTypeId || this.caseTypeOptions()[0]?.value;
-    if (!f.fullNameAr.trim() || !socialStatusId || !caseTypeId) {
-      this.createError.set('الاسم بالعربية والحالة الاجتماعية ونوع الحالة حقول مطلوبة.');
-      return;
-    }
-    const command: CreateBeneficiaryCommand = {
-      fullNameAr: f.fullNameAr.trim(),
-      fullNameEn: null,
-      nationalId: f.nationalId.trim() || null,
-      phone: f.phone.trim() || null,
-      socialStatusId,
-      caseTypeId,
-      householdSize: f.householdSize,
-      address: f.address.trim() || null,
-      dateOfBirth: f.dateOfBirth || null,
-      notes: f.notes.trim() || null,
-    };
-    this.creating.set(true);
-    this.createError.set(null);
-    try {
-      const { id } = await firstValueFrom(this.api.create(command));
-      this.toast.show('تم تسجيل المستفيد.', 'success');
-      this.showCreateForm.set(false);
-      this.createForm.set(EMPTY_FORM);
-      this.beneficiaries.reload();
-      this.allBeneficiaries.reload();
-      this.referenceStore.invalidateAll();
-      this.drawer.open(id);
-    } catch (error: unknown) {
-      this.createError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.creating.set(false);
-    }
-  }
-
-  protected onBeneficiarySaved(): void {
-    this.beneficiaries.reload();
-    this.allBeneficiaries.reload();
+  protected onFamilySaved(): void {
+    this.families.reload();
+    this.openFamily.reload();
   }
 }
+
+export { caseTypeNames };

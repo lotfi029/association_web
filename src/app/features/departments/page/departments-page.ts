@@ -79,7 +79,7 @@ export class DepartmentsPage {
       this.createError.set('الرمز والاسم بالعربية مطلوبان.');
       return;
     }
-    const body: CreateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: null };
+    const body: CreateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim() };
     this.creating.set(true);
     this.createError.set(null);
     try {
@@ -103,12 +103,9 @@ export class DepartmentsPage {
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
 
-  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
-  private loadedNameEn: string | null = null;
 
   protected openEdit(dept: DepartmentSummary): void {
     this.editingId.set(dept.id);
-    this.loadedNameEn = dept.nameEn ?? null;
     this.editForm.set({ code: dept.code, nameAr: dept.nameAr });
     this.editError.set(null);
     // Editing and manager-assignment are two different inline panels on the same row — only one
@@ -128,7 +125,7 @@ export class DepartmentsPage {
       this.editError.set('الرمز والاسم بالعربية مطلوبان.');
       return;
     }
-    const body: UpdateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim(), nameEn: this.loadedNameEn };
+    const body: UpdateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim() };
     this.saving.set(true);
     this.editError.set(null);
     try {

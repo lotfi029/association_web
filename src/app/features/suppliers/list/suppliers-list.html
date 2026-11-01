@@ -51,14 +51,14 @@
   } @else if (items().length === 0) {
     <ams-empty message="لا يوجد موردون أو متبرعون." />
   } @else {
-    <ams-table [columns]="columns()" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-paged-table [columns]="columns()" [rows]="pageRows().rows" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="pageRows().totalCount" (pageChanged)="paging.changed($event)" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="supplierType" let-row>
         <ams-pill [variant]="typeVariant(row)">{{ cellText(row, 'supplierType') }}</ams-pill>
       </ng-template>
       <ng-template amsCellTemplate="isActive" let-row>
         <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
       </ng-template>
-    </ams-table>
+    </ams-paged-table>
   }
 </ams-card>
 

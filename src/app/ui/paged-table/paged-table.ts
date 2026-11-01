@@ -1,9 +1,6 @@
-import { Component, computed, contentChildren, input, model, output } from '@angular/core';
-import { AmsButton } from '@ui/button/button';
-import { AmsIcon } from '@ui/icon/icon';
+import { Component, contentChildren, input, model, output } from '@angular/core';
+import { AmsPager, PAGER_SIZE_OPTIONS } from '@ui/pager/pager';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
-
-const DEFAULT_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
 
 /**
  * M0. Server-paged wrapper around `ams-table` — plan §3.5's "Server paging (`page`, `pageSize`,
@@ -16,11 +13,11 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
  * The caller's `amsCellTemplate` directives are collected here (`contentChildren`) and handed to the wrapped
  * `ams-table` through `forwardedTemplates` — W12 fix: re-projecting them through `<ng-content>` doesn't work, since
  * `ams-table`'s own content query never sees templates declared in the wrapper's caller (custom cells rendered as
- * plain `cellText`).
+ * plain `cellText`). UIA-P: the bar under the table is `ams-pager`.
  */
 @Component({
   selector: 'ams-paged-table',
-  imports: [AmsTable, AmsButton, AmsIcon],
+  imports: [AmsTable, AmsPager],
   template: `
     <ams-table
       [columns]="columns()"
@@ -35,37 +32,14 @@ const DEFAULT_PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
       (rowClicked)="rowClicked.emit($event)"
     />
 
-    <div class="ams-paged-table__bar">
-      <label class="ams-paged-table__size">
-        عدد الصفوف
-        <select (change)="onPageSizeChange($event)">
-          @for (size of pageSizeOptions(); track size) {
-            <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
-          }
-        </select>
-      </label>
-
-      <span class="ams-paged-table__summary">{{ summary() }}</span>
-
-      <div class="ams-paged-table__nav">
-        <ams-button variant="ghost" size="sm" [icon]="true" [disabled]="page() <= 1" (click)="goTo(page() - 1)" aria-label="الصفحة السابقة">
-          <ams-icon name="chevronL" />
-        </ams-button>
-        <span class="ams-paged-table__page">{{ page() }} / {{ totalPages() }}</span>
-        <ams-button
-          variant="ghost"
-          size="sm"
-          [icon]="true"
-          [disabled]="page() >= totalPages()"
-          (click)="goTo(page() + 1)"
-          aria-label="الصفحة التالية"
-        >
-          <ams-icon name="chevronR" />
-        </ams-button>
-      </div>
-    </div>
+    <ams-pager
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [totalCount]="totalCount()"
+      [pageSizeOptions]="pageSizeOptions()"
+      (pageChanged)="pageChanged.emit($event)"
+    />
   `,
-  styleUrl: './paged-table.scss',
   host: { style: 'display: block' },
 })
 export class AmsPagedTable<T> {
@@ -83,27 +57,6 @@ export class AmsPagedTable<T> {
   readonly page = input.required<number>();
   readonly pageSize = input.required<number>();
   readonly totalCount = input.required<number>();
-  readonly pageSizeOptions = input<readonly number[]>(DEFAULT_PAGE_SIZE_OPTIONS);
+  readonly pageSizeOptions = input<readonly number[]>(PAGER_SIZE_OPTIONS);
   readonly pageChanged = output<{ readonly page: number; readonly pageSize: number }>();
-
-  protected readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / Math.max(1, this.pageSize()))));
-
-  protected readonly summary = computed(() => {
-    const total = this.totalCount();
-    if (total === 0) return 'لا توجد نتائج';
-    const start = (this.page() - 1) * this.pageSize() + 1;
-    const end = Math.min(total, this.page() * this.pageSize());
-    return `عرض ${start}–${end} من ${total}`;
-  });
-
-  protected goTo(page: number): void {
-    const clamped = Math.min(Math.max(1, page), this.totalPages());
-    if (clamped === this.page()) return;
-    this.pageChanged.emit({ page: clamped, pageSize: this.pageSize() });
-  }
-
-  protected onPageSizeChange(event: Event): void {
-    const size = Number((event.target as HTMLSelectElement).value);
-    this.pageChanged.emit({ page: 1, pageSize: size });
-  }
 }

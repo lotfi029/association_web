@@ -86,13 +86,10 @@ export class ProductDrawer {
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
 
-  /** D8/BR-007: the English name as loaded — never rendered, resent unchanged on update so the stored value is kept. */
-  private loadedNameEn: string | null = null;
 
   protected startEditInfo(): void {
     const d = this.detail();
     if (!d) return;
-    this.loadedNameEn = d.nameEn ?? null;
     this.infoForm.set({
       nameAr: d.nameAr,
       categoryId: d.categoryId,
@@ -123,7 +120,6 @@ export class ProductDrawer {
     }
     const request: UpdateProductRequest = {
       nameAr: f.nameAr.trim(),
-      nameEn: this.loadedNameEn,
       categoryId: f.categoryId,
       unitOfMeasureId: f.unitOfMeasureId,
       shelfLifeDays: f.shelfLifeDays,

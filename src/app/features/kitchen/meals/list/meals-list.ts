@@ -152,7 +152,6 @@ export class MealsListPage {
     }
     const command: CreateMealCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: null,
       yieldServings: f.yieldServings,
       shelfLifeHours: f.shelfLifeHours,
       sponsorSupplierId: f.sponsorSupplierId,

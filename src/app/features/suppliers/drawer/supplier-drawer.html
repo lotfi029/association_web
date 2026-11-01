@@ -146,7 +146,7 @@
                 <li>
                   <a [routerLink]="'/inventory/documents/receipt/' + r.id" [attr.data-receipt]="r.receiptNumber">
                     <b class="num" dir="ltr">{{ r.receiptNumber }}</b>
-                    <span>{{ referenceStore.warehouses().get(r.warehouseId)?.nameAr ?? '—' }} · <span class="num">{{ r.receiptDate }}</span></span>
+                    <span>{{ referenceStore.warehouses().get(r.warehouseId)?.nameAr ?? '—' }} · <ams-date [value]="r.receiptDate" /></span>
                     <ams-pill [variant]="statusPill(r.status).variant">{{ statusPill(r.status).label }}</ams-pill>
                   </a>
                 </li>

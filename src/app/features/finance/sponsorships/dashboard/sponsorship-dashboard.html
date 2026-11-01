@@ -1,0 +1,160 @@
+<div class="sd" data-testid="sponsorship-dashboard">
+  <div class="sd-head">
+    <p class="sd-today">
+      اليوم <ams-date [value]="today" />
+      @if (data(); as d) {
+        · الشهر الحالي <span class="num" dir="ltr">{{ formatDateRange(d.currentMonth.monthStart, d.currentMonth.monthEnd) }}</span>
+      }
+    </p>
+    <div class="sd-filters" data-testid="dashboard-filters">
+      <ams-date-range [from]="draft().from" [to]="draft().to" (fromChange)="setDraft('from', $event)" (toChange)="setDraft('to', $event)" />
+      <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="draft().fundId" (valueChange)="pickFund($any($event) ?? '')" data-testid="dashboard-fund" />
+      <ams-button variant="primary" size="sm" (click)="apply()">تطبيق</ams-button>
+    </div>
+    @if (formError(); as msg) {
+      <p class="inline-error" role="alert">{{ msg }}</p>
+    }
+  </div>
+
+  @if (dashboard.isLoading() && !dashboard.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (loadError(); as msg) {
+    <p class="note note--danger" role="alert" data-testid="dashboard-error">{{ msg }}</p>
+  } @else if (data(); as d) {
+    <section class="sd-row sd-row--wide" aria-label="الشهر الحالي">
+      <ams-card heading="المطلوب هذا الشهر" [subheading]="number(d.currentMonth.sponsorships) + ' كفالة · ' + number(d.currentMonth.sponsors) + ' كفلاء'" data-testid="tile-current">
+        <div class="sd-figures">
+          <div class="sd-fig">
+            <span class="sd-fig__label">المطلوب</span>
+            <span class="sd-fig__value" data-testid="current-required">{{ money(d.currentMonth.required) }}</span>
+          </div>
+          <div class="sd-fig">
+            <span class="sd-fig__label">المحصّل</span>
+            <span class="sd-fig__value sd-fig__value--accent" data-testid="current-collected">{{ money(d.currentMonth.collected) }}</span>
+          </div>
+          <div class="sd-fig">
+            <span class="sd-fig__label">المتبقي</span>
+            <span class="sd-fig__value" data-testid="current-remaining">{{ money(d.currentMonth.remaining) }}</span>
+          </div>
+        </div>
+        <div class="sd-bar" role="progressbar" aria-label="نسبة التحصيل من المطلوب" [attr.aria-valuenow]="barPercent()" aria-valuemin="0" aria-valuemax="100">
+          <i [style.width.%]="barPercent()"></i>
+        </div>
+        <p class="sd-caption">تم تحصيل <span class="num" dir="ltr">{{ collectedPercent() }}%</span> من المطلوب · يشمل ما دُفع مقدمًا لهذا الشهر</p>
+      </ams-card>
+
+      <ams-card heading="متأخرات الشهور السابقة" data-testid="tile-late">
+        <span class="sd-fig__value sd-fig__value--warn" data-testid="late-earlier">{{ money(d.lateEarlierMonths) }}</span>
+        <p class="sd-caption">متأخر = شهر بدأ ولم يُسدَّد</p>
+        @if (canReports()) {
+          <a class="sd-link" routerLink="/reports" [queryParams]="agingQuery()">عرض تقرير المتأخرات</a>
+        }
+      </ams-card>
+    </section>
+
+    <section class="sd-row" aria-label="الشهر الماضي والفترة">
+      <ams-card heading="الشهر الماضي" [subheading]="formatDateRange(d.lastMonth.monthStart, d.lastMonth.monthEnd)" data-testid="tile-last-month">
+        <div class="sd-figures sd-figures--two">
+          <div class="sd-fig">
+            <span class="sd-fig__label">المصروف للأسر</span>
+            <span class="sd-fig__value" data-testid="last-paid-out">{{ money(d.lastMonth.paidOut) }}</span>
+          </div>
+          <div class="sd-fig">
+            <span class="sd-fig__label">المحصّل من الكفلاء</span>
+            <span class="sd-fig__value" data-testid="last-collected">{{ money(d.lastMonth.collected) }}</span>
+          </div>
+        </div>
+      </ams-card>
+      <ams-card heading="الفترة المختارة" [subheading]="formatDateRange(d.range.from, d.range.to)" data-testid="tile-range">
+        <div class="sd-figures sd-figures--two">
+          <div class="sd-fig">
+            <span class="sd-fig__label">إجمالي المصروف للأسر</span>
+            <span class="sd-fig__value" data-testid="range-paid-out">{{ money(d.paidOutInRange) }}</span>
+          </div>
+          <div class="sd-fig">
+            <span class="sd-fig__label">إجمالي المحصّل من الكفلاء</span>
+            <span class="sd-fig__value" data-testid="range-collected">{{ money(d.collectedInRange) }}</span>
+          </div>
+        </div>
+      </ams-card>
+    </section>
+
+    <ams-card heading="الكفلاء – المطلوب هذا الشهر" subheading="مرتبة حسب إجمالي المستحق · أول 20 كفيلًا" [flush]="true" data-testid="sponsors-card">
+      @if (canReports()) {
+        <div amsCardActions>
+          <a class="sd-link" routerLink="/reports" [queryParams]="sponsorsDueQuery()" data-testid="sponsors-all">عرض الكل (تقرير المطلوب من الكفلاء)</a>
+        </div>
+      }
+      <div class="table-wrap" tabindex="0" role="region" aria-label="الكفلاء – المطلوب هذا الشهر">
+        <table class="lines sd-table" data-testid="sponsors-table">
+          <thead>
+            <tr>
+              <th>الكفيل</th>
+              <th>تواصل</th>
+              <th class="num">الكفالات</th>
+              <th class="num">المطلوب هذا الشهر</th>
+              <th class="num">المدفوع</th>
+              <th class="num">المتبقي</th>
+              <th class="num">متأخر سابق</th>
+              <th class="num">إجمالي المستحق</th>
+              <th class="num">مدفوع مقدمًا</th>
+              <th>آخر دفعة</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of d.sponsors; track r.sponsorSupplierId) {
+              <tr data-testid="sponsor-row">
+                <td>{{ r.sponsorNameAr }}</td>
+                <td class="sd-contact">
+                  @if (telHref(r.phone); as tel) {
+                    <a [href]="tel" data-testid="sponsor-call">اتصال</a>
+                  }
+                  @if (telHref(r.phone) && waHref(r.phone)) {
+                    ·
+                  }
+                  @if (waHref(r.phone); as wa) {
+                    <a [href]="wa" target="_blank" rel="noopener noreferrer" data-testid="sponsor-wa">واتساب</a>
+                  }
+                  @if (!telHref(r.phone) && !waHref(r.phone)) {
+                    —
+                  }
+                </td>
+                <td class="num">{{ number(r.sponsorships) }}</td>
+                <td class="num">{{ money(r.requiredThisMonth) }}</td>
+                <td class="num">{{ money(r.paidThisMonth) }}</td>
+                <td class="num">{{ money(r.remainingThisMonth) }}</td>
+                <td class="num">
+                  @if (r.lateEarlierMonths > 0) {
+                    <ams-pill variant="warning">{{ money(r.lateEarlierMonths) }}</ams-pill>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="num"><b>{{ money(r.totalDue) }}</b></td>
+                <td class="num">{{ r.advance > 0 ? money(r.advance) : '—' }}</td>
+                <td><ams-date [value]="r.lastPaymentDate" /></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="10" class="empty">لا كفلاء عليهم مستحقات.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="sd-shown" data-testid="sponsors-shown">
+        عرض <span class="num" dir="ltr">{{ number(d.sponsors.length) }}</span> من <span class="num" dir="ltr">{{ number(d.sponsorsTotal) }}</span> كفيل مستحق عليه
+      </p>
+    </ams-card>
+    <p class="hint">المبالغ بالجنيه المصري. الدفع مقدمًا يُحسب للشهور القادمة كحالة فقط؛ المبلغ يبقى في الخزينة حتى يصرفه المسؤول للأسرة.</p>
+
+    @if (canReports()) {
+      <section class="sd-reports" aria-label="التقارير">
+        <a class="sd-report" routerLink="/reports" [queryParams]="monthlyQuery()"><b>ملخص الكفالات الشهري</b><span>المطلوب والمحصّل والمصروف لكل شهر</span></a>
+        <a class="sd-report" routerLink="/reports" [queryParams]="sponsorsDueQuery()"><b>المطلوب من الكفلاء</b><span>كل الكفلاء لشهر تختاره</span></a>
+        <a class="sd-report" routerLink="/reports" [queryParams]="paidOutQuery()"><b>مصروفات الكفالات</b><span>ما صُرف للأسر في فترة</span></a>
+        <a class="sd-report" routerLink="/reports" [queryParams]="agingQuery()"><b>الكفالات المتأخرة</b><span>الشهور التي بدأت ولم تُسدَّد</span></a>
+      </section>
+    }
+  }
+</div>

@@ -97,7 +97,6 @@ export class CategoriesUnitsPage {
     }
     const command: CreateCategoryCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: null,
       parentCategoryId: f.parentCategoryId || null,
     };
     this.savingCategory.set(true);
@@ -148,7 +147,6 @@ export class CategoriesUnitsPage {
     }
     const command: CreateUnitOfMeasureCommand = {
       nameAr: f.nameAr.trim(),
-      nameEn: null,
       symbol: f.symbol.trim() || null,
       allowsFractions: f.allowsFractions,
     };

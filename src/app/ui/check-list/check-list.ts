@@ -1,0 +1,109 @@
+import { Component, computed, input, model, signal } from '@angular/core';
+
+export interface CheckListOption {
+  readonly value: string;
+  readonly label: string;
+  /** Shown but not checkable unless already checked (an inactive case type a beneficiary still holds). */
+  readonly disabled?: boolean;
+}
+
+let checkListIds = 0;
+
+/**
+ * BS-W2: a multi-select as a group of native checkboxes — keyboard-operable as is (Tab to each box, Space toggles), named
+ * by its legend. `min`/`max` bound the choice: at `max` the unchecked boxes are disabled; the Arabic error shows once the
+ * group was touched and the count is below `min`. A search box filters the options when there are more than `searchAt`.
+ * The model is the ids in the options' order.
+ */
+@Component({
+  selector: 'ams-check-list',
+  template: `
+    <fieldset class="ams-checks" [attr.aria-describedby]="hintId" [disabled]="disabled()">
+      <legend>{{ label() }}</legend>
+      @if (options().length > searchAt()) {
+        <input
+          class="ams-field ams-checks__search"
+          type="search"
+          [attr.aria-label]="'بحث في ' + label()"
+          placeholder="بحث…"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+        />
+      }
+      <div class="ams-checks__list">
+        @for (o of visible(); track o.value) {
+          <label class="ams-checks__row" [class.ams-checks__row--off]="isDisabled(o)">
+            <input
+              type="checkbox"
+              [checked]="isChecked(o.value)"
+              [disabled]="isDisabled(o)"
+              (change)="toggle(o.value, $any($event.target).checked)"
+              (blur)="touched.set(true)"
+            />
+            <span>{{ o.label }}</span>
+          </label>
+        } @empty {
+          <span class="ams-checks__empty">لا خيارات.</span>
+        }
+      </div>
+      <span class="ams-checks__hint" [id]="hintId">{{ hint() }}</span>
+      @if (errorText(); as msg) {
+        <span class="ams-fgroup__error" role="alert">{{ msg }}</span>
+      }
+    </fieldset>
+  `,
+  styleUrl: './check-list.scss',
+  host: { style: 'display: block' },
+})
+export class AmsCheckList {
+  readonly label = input.required<string>();
+  readonly options = input<readonly CheckListOption[]>([]);
+  readonly min = input(0);
+  readonly max = input(Number.POSITIVE_INFINITY);
+  readonly searchAt = input(8);
+  readonly disabled = input(false);
+  /** Show the error before any interaction (a submit was tried). */
+  readonly showErrors = input(false);
+  readonly value = model<readonly string[]>([]);
+
+  protected readonly hintId = `ams-checks-hint-${++checkListIds}`;
+  protected readonly query = signal('');
+  protected readonly touched = signal(false);
+
+  protected readonly visible = computed(() => {
+    const q = this.query().trim();
+    return q ? this.options().filter((o) => o.label.includes(q) || this.isChecked(o.value)) : this.options();
+  });
+
+  protected readonly hint = computed(() => {
+    const n = this.value().length;
+    const max = this.max();
+    return Number.isFinite(max) ? `المختار ${n} من ${max} كحد أقصى` : `المختار ${n}`;
+  });
+
+  readonly errorText = computed(() => {
+    if (!this.touched() && !this.showErrors()) return null;
+    const n = this.value().length;
+    if (n < this.min()) return this.min() === 1 ? 'اختر خيارًا واحدًا على الأقل.' : `اختر ${this.min()} على الأقل.`;
+    if (n > this.max()) return `الحد الأقصى ${this.max()}.`;
+    return null;
+  });
+
+  protected isChecked(value: string): boolean {
+    return this.value().includes(value);
+  }
+
+  protected isDisabled(o: CheckListOption): boolean {
+    if (this.isChecked(o.value)) return false;
+    return !!o.disabled || this.value().length >= this.max();
+  }
+
+  protected toggle(value: string, checked: boolean): void {
+    this.touched.set(true);
+    const set = new Set(this.value());
+    if (checked) set.add(value);
+    else set.delete(value);
+    const order = this.options().map((o) => o.value);
+    this.value.set([...set].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+  }
+}

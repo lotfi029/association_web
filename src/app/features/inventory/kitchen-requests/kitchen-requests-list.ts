@@ -1,3 +1,6 @@
+import { PagingQuery } from '@core/paging/paging-query';
+import { AmsPager } from '@ui/pager/pager';
+import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
@@ -32,7 +35,7 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
  */
 @Component({
   selector: 'app-kitchen-requests-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsReasonDialog],
+  imports: [AmsButton, AmsCard, AmsDate, AmsEmpty, AmsField, AmsPager, AmsPill, AmsReasonDialog],
   templateUrl: './kitchen-requests-list.html',
   styleUrl: './kitchen-requests-list.scss',
 })
@@ -59,31 +62,21 @@ export class KitchenRequestsListPage {
     ...[...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
   ]);
 
-  /** W1 (M9.5 G7): server paging (the page used to stop at the first 50). */
-  protected readonly pageSize = 50;
-  protected readonly page = signal(0);
+
+  /** UIA-P: 1-based in the URL (`page`, `pageSize`), 0-based on the wire; a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(() => [this.kitchenId()], { total: (): number => this.totalCount() });
 
   protected readonly requests = httpResource<OpenKitchenRequestPage>(() => {
-    const params = new URLSearchParams({ page: String(this.page()), pageSize: String(this.pageSize) });
+    const params = new URLSearchParams(this.paging.params());
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId());
     return `/api/inventory/kitchen-requests?${params.toString()}`;
   });
 
   protected readonly items = computed(() => this.requests.value()?.items ?? []);
   protected readonly totalCount = computed(() => this.requests.value()?.totalCount ?? 0);
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
-
-  protected nextPage(): void {
-    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
-  }
-
-  protected prevPage(): void {
-    if (this.page() > 0) this.page.update((p) => p - 1);
-  }
 
   protected onKitchenChange(value: string): void {
     this.kitchenId.set(value);
-    this.page.set(0);
   }
 
   protected productName(productId: string): string {

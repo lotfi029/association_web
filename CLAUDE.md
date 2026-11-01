@@ -48,7 +48,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   A role without a module's whole list (`Suppliers.View`, `Inventory.Products.View`, …) resolves through the
   lookups' `?ids=` (`resolveSuppliers` / `resolveProducts` / … — chunked ≤ 150: the API accepts 200, but 200 GUIDs pass Kestrel's 8 KB request line → 414); a page showing rows calls the
   matching `resolve*` for the ids it renders. Proofs fail on any visible GUID.
-- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**204** since FR-017 extras; 200 at Finance rev. 2); a new API
+- **R2 — one permission catalog.** `core/permissions/permissions.ts` mirrors the API catalog (**201** since BS — 204 at FR-017 extras, 200 at Finance rev. 2); a new API
   permission is added there before any screen gates on it, and every call is gated like its button (zero 403).
 - **R3 — Finance pickers and scope.** Employees for Finance come from `GET /api/finance/lookups/employees` (never
   `/api/employees`); fund-scoped lists pass the header fund (`data/reference/fund-scope.store.ts`), and a 404 on a
@@ -78,7 +78,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 - **The real reads (R2W-FU)**: `data/finance/r2-baseline.ts` records that API master (f8110ac) serves every A-1 … A-6, I-1,
   I-5 read — all true, no fallback read left. A future missing read is a flag set from the route list of the API commit
   you run against, never a guess. The contracts: `/loans/pending` (null sections, `canApprove`), `/loans/collections`
-  (**1-based** `page` — `ServerPaging` with `firstPage: 1`), the A-1 links on transaction rows, `POST /loans/opening` +
+  (**1-based** `page` — `PagingQuery` with `firstPage: 1`), the A-1 links on transaction rows, `POST /loans/opening` +
   `PUT /{id}/opening` (Loans.Setup — FinanceManager / Admin only), `/assets/purchase-candidates`, `/payroll/{id}/accounts`
   (Payroll.Post), the employee lookup with Assets.Manage (A-6), `openingLoans` in the two reports. A row the caller may
   not act on (`canApprove` false) reads «أنشأتها أنت — يعتمدها شخص آخر» with no buttons; the coverage wording is always the
@@ -143,3 +143,120 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 - **The web PR stays a draft until API PR #28 merges**; then move `data/kitchen/kx-baseline.ts` to the merge commit and
   re-run the KXW-0 route proof (W12/K6).
 
+## BS (web) — beneficiary and sponsorship changes (`ben-sponsor-changes-web`, BS-W0 … BS-W6)
+
+The contract is API `ben-sponsor-changes` (PR #30) @ `7f2cadd`, recorded in `data/reference/bs-baseline.ts` (routes, the
+removed routes, catalog 201). Coupled release: this web merges and deploys **together with API PR #30**
+(`deploy/BS-RELEASE-CHECKLIST.md`).
+
+- **One date formatter, one date field.**
+  - **The formatter is `util/date.ts`:**
+    - `formatDateOnly` gives dd/mm/yyyy and `formatInstantCairo` dd/mm/yyyy HH:mm Cairo, both bidi-isolated;
+    - `formatMonth` gives «أكتوبر 2026», from the one `MONTHS_AR`;
+    - Latin digits only;
+    - `core/date/date.ts` re-exports it.
+  - **Templates** use `<ams-date [value] [time]>`.
+  - **A date or month input is `ams-field kind="date" | "month"`:** a masked `dir="ltr"` text field with a calendar
+    dialog, ISO in and out, bounded by `minDate` / `maxDate`. Never a native date input.
+    - **The box is the global `.ams-field`** (`src/styles/_field.scss`), never a component-scoped rule:
+      `ams-date-input` renders its own `<input class="ams-field">`, which a rule in `field.scss` can't reach (DF-W1).
+    - **One calendar grid, `ui/field/calendar.ts` (`ams-calendar`):** Saturday first; the title climbs day → month →
+      year; `startView="year"` opens an empty birth date on the years.
+    - **A من/إلى filter pair is ONE `ams-date-range`** (`[(from)]`, `[(to)]`): two date boxes, one range calendar with
+      the shortcuts (`util/date` `datePresetRange`). Report registries keep two date filters; `util/date-filters`
+      `dateRangeRoles` pairs adjacent `from`/`to` or `fromDate`/`toDate` at render time. A start/end pair with its own
+      rules (a season, a leave, a loan) stays two `ams-field`s.
+  - **`scripts/date-gate.sh` (CI) fails on:** `| date`, a native date type, `toLocale*`, `Intl` outside `util/date`, a raw
+    `…Date / …On / …At…` interpolation or cell return, and an Arabic-Indic digit.
+- **No English names.** No `nameEn` / `fullNameEn` / `firstNameEn` / `lastNameEn` / `labelEn` in models, bodies or forms;
+  `scripts/nameen-gate.sh` (CI) fails on any.
+- **Needs are gone** (BS-A1). The `/beneficiaries/needs` redirect is kept, landing on the list. A distribution confirm
+  sends no body.
+- **Beneficiary case types and priority:**
+  - `caseTypes[]` (1..10, chosen with `ui/check-list`) and an optional `priority` (`priorityVariant(colorToken)` gives the
+    pill; an unknown token is neutral);
+  - an inactive case type or priority the beneficiary already holds stays selectable on edit; a new pick is active only;
+  - priorities are deactivated, never deleted.
+- **Attachments** (`features/beneficiaries/attachments`):
+  - thumbnails are authenticated blobs, fetched only on screen (`appInView`) and at most 4 in flight (`FetchQueue`);
+  - `BlobUrlCache` revokes every object URL on eviction, on a reload that dropped the row, and on destroy;
+  - **BS-W7 (C-1):** the cache is sized `ATTACHMENT_LIMIT` (one beneficiary never evicts its own thumbnails), and an
+    eviction only drops the URL — it never re-requests; a thumbnail back on screen is asked for by `onInView`;
+  - **BS-W7 (C-2):** a failed thumbnail is a «تعذّر التحميل» tile, still clickable, never retried from the queue; the
+    lightbox retries and shows the API's text (`core/http/blob-error.ts` `withParsedBlobError`: a `blob` request's
+    ProblemDetails arrives as a Blob); a list reload clears the failures, one fresh try per reload (N2);
+  - one upload at a time, checked client-side (9 extensions, 10 MB) before any request;
+  - every refusal shows the server's Arabic `detail`.
+- **The two BR-007 exceptions, and only these:**
+  - removing a beneficiary attachment;
+  - deleting an INACTIVE, unlinked beneficiary (`Inventory.Beneficiaries.Delete`, Admin).
+
+  Both go through `ui/confirm-dialog` (`ams-confirm-dialog`). A refused delete shows the server's sentence and its
+  `usages` («كفالات: 2 (منها 1 ملغاة)»).
+- **Sponsorships:**
+  - a new sponsorship has no end date (open-ended); Amend can make one open-ended, never the reverse;
+  - a payment has no ceiling — the API allocates it FIFO and then ahead;
+  - a coming month paid in part is «مدفوع جزئيًا مقدمًا» (`partAdvance`, accent; BS-W7 C-3) — web-only, the API has no
+    month-status label;
+  - **month statuses come from the API's own fields only** (`sponsorship-view.ts` `monthStatus`: `state`, the amounts,
+    `isOverdue`, `periodStart` vs today) — lateness is never computed in the web;
+  - sponsor settings are the grace only;
+  - **the two «مدفوع مقدمًا» figures are different** (N2): the detail's `totals.advance` covers one sponsorship, whatever
+    its status; the dashboard / R-S2 sponsor row's `advance` covers Active sponsorships only. Never sum one into the
+    other.
+- **«لوحة الكفالات»** is the first tab of «الكفالات». A link that opens a sponsorship by `?open=` names
+  `tab=sponsorships`. A tab-less `?open=` / `?new=` (an older link) still lands there through the page's `drawerTab`
+  (`ia.ts`, read by `resolveTab`). Every figure is the API's. The dashboard's fund filter follows the header fund until
+  the user picks a fund in the filter (BS-W7 C-4, `pickFund`, the select's own `valueChange` only). The table lists the first 20 owing sponsors with no footer; «عرض الكل»
+  opens R-S2.
+- **The reports hub:**
+  - a paged report declares `pageParam`: `DEFAULT_PAGING` `{1, 'size'}`, or `SPONSOR_REPORT_PAGING` `{0, 'pageSize'}`
+    for R-S2 / R-S3 / R-S4, whose total is read from `X-Total-Count`;
+  - every filter is read from, and written to, the query string, so a link can open a report pre-filled.
+- **Phone links:** `util/phone.ts` `telHref` / `waHref` normalise strictly (Egyptian mobiles for WhatsApp) or return null,
+  and the screen then shows «—».
+- **Proofs:** `e2e/cloud/bsw0.mjs` … `bsw5b.mjs`. The sweep helpers skip a text node that contains `KPROOF` (named
+  stored data). `e2e/cloud/login.mjs` `launch()` sets a UTF-8 locale, without which Chromium saves an Arabic download
+  name as «download».
+
+## UIA-W — pager, sidebar, Reports (`docs/UIA-W-PLAN-REVISED.md` v2; plan `docs/UI-REDESIGN-A-PLAN.md`)
+
+- **One pager: `ui/pager` (`ams-pager`)**, 1-based, also inside `ams-paged-table`. No list draws its own «السابق / التالي»
+  and no `.pagination` / `.pager` / `.page-btn` class exists anywhere outside it. It hides while every row fits the smallest size
+  (20); its breakpoints are the three mixins only (`bp-tablet` hides «اذهب إلى», `bp-phone` takes two rows).
+- **Page and size live in the URL** (`page`, `pageSize`, dropped at their defaults) through
+  `core/paging/paging-query.ts` `PagingQuery`: `reset` names the filters (a change goes back to page 1), `ready` holds
+  that back while a header scope is still loading, `total` brings a page past the end back to the last page,
+  `firstPage` is the wire base (the 1-based → 0-based step happens in `params()`, never in a component).
+- **A list the API answers whole** (beneficiaries, suppliers, products, receipts, returns, production orders, purchase
+  orders) pages on the client with `core/paging/client-page.ts` after its search and filters — server paging later.
+- **The sidebar has one rail look, `@mixin rail-look` (`layout/shell/app-sidebar.scss`), under two triggers:** the user's
+  collapse (`ams.sidebar.collapsed`, the `app-sidebar--rail` host class, ≥ 901px only) and the forced 901–1199px range.
+  `matchMedia` decides behaviour (flyout vs. accordion), never a style. The collapse button shows only ≥ 1200px.
+- **In the rail a module opens a flyout menu** (`role="menu"`, outside `.sb__scroll`, `position: fixed`, clamped to the
+  viewport; hover 120 ms / focus / Enter / Space; Escape through `useOverlay` returns focus to the module button). Its items
+  are `data-flyout-nav-id`, pins `data-pin-nav-id`: **`data-nav-id` / `data-mod-id` / `data-group-id` stay on exactly one
+  element each** (`[hidden]`, never `@if`), so `collectNav` works in both states.
+- **No nav control carries an `aria-label`** (only the `nav` and sign-out): a hidden label is `.sr-only` text, because
+  Playwright's `getByLabel('الموظف')` matches `aria-label`s by substring and would find «تثبيت الموظفون».
+- **Pins** (≤ 5, «المثبّتة», expanded list only): `ams.sidebar.pins.<employeeId>`, no id → nothing stored; a pin to a page
+  the role can't open is dropped on read and the stored list rewritten. All storage goes through `util/safe-storage.ts`.
+- **No two pages in one module share an icon** (`ia.spec.ts`; the module's own icon and `dashboard` exempt).
+- **Reports: `/reports` with no `r` is the catalog** (`layout/hub/report-catalog`, its own chunk; search folded by
+  `util/arabic-normalize.ts`, module chips in `?m=`, no favourites or recents); **with `r` the report is full width in
+  `ui/report-shell` (`ams-report-shell`)** — one `h1` (the hub's, `sr-only` there), the title an `h2`, the breadcrumb
+  back. Settings keeps the side list (`IaPage.layout: 'side'` vs `'catalog'`).
+- **One report shell, three adapters.** Each module's screen only maps its registry to `ReportViewModel`
+  (`ui/report-shell/report-view-model.ts`, types only — `ui` can't import `core`) and keeps its own fetch and CSV loop.
+  Never a second filter bar, pager, table or header in a report screen.
+- **Report filters live in the URL as `f.<param>`** (`core/report/report-query.ts` `ReportQuery`): an edit stays pending
+  («تغييرات غير مطبّقة») until «تطبيق», which writes every filter and goes back to page 1; a chip's ✕ applies at once;
+  nothing is fetched while a required filter is empty («اختر … لعرض التقرير.»). Finance's old bare names (`fundId`,
+  `from`, …) are mapped once with `replaceUrl` [V8]. A required select opens on «اختر …», never on its first option.
+- **`requires` is a static registry field** [W5] (the catalog's «يحتاج اختيار» reads it with no screen loaded); each
+  registry's spec checks it equals the filters marked required.
+- **Report tables are `ams-table`s in `ams-table-group`** (titles, a `footer` row — kept under an empty table too,
+  `customizable` off for several tables). Metrics come only from the API's totals, never a sum of one page's rows.
+- **Printing a report is `ams-print-page` + the one `styles/_print.scss`**: title, the applied filters and «طُبع في» on
+  paper; a paged report prints its current page with «صفحة x من y». `ams-table`'s card mode is `screen` only, so paper
+  keeps the table. R1 / plan / R2 prints are unchanged (pixel-compared).

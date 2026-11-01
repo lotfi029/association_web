@@ -72,17 +72,6 @@ export interface DistributionReportRow {
   readonly quantity: number;
 }
 
-export interface NeedsFulfilmentRow {
-  readonly needId: string;
-  readonly beneficiaryId: string;
-  readonly productId: string;
-  readonly periodStart: string;
-  readonly periodEnd: string | null;
-  readonly entitlement: number;
-  readonly issued: number;
-  readonly shortfall: number;
-}
-
 export interface BeneficiaryAssistanceRow {
   readonly distributionId: string;
   readonly distributionNumber: string;

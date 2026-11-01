@@ -88,9 +88,9 @@
             [detail]="number(r.summary.daysActive) + ' يوم تشغيل'"
           />
           <ams-metric
-            label="حصص للمستفيدين"
+            label="حصص للأسر"
             [value]="number(r.summary.servingsDistributedToBeneficiaries)"
-            [detail]="number(r.summary.uniqueBeneficiaries) + ' مستفيد'"
+            [detail]="number(r.summary.uniqueBeneficiaries) + ' أسرة'"
           />
           <ams-metric
             label="حصص جماعية"
@@ -362,7 +362,7 @@
             <ams-metric label="أوامر" [value]="number(s.meals.orders)" />
             <ams-metric label="حصص منتجة" [value]="number(s.meals.servingsProduced)" />
             <ams-metric label="حصص مصروفة" [value]="number(s.meals.servingsDistributed)" />
-            <ams-metric label="مستفيدون" [value]="number(s.meals.beneficiariesReached)" />
+            <ams-metric label="أسر" [value]="number(s.meals.beneficiariesReached)" />
             @if (s.meals.actualCost !== null) {
               <ams-metric
                 label="تكلفة فعلية"

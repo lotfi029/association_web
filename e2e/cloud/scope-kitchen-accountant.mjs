@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const API_DIR = resolve(process.env.AMS_API_DIR ?? join(HERE, '..', '..', '..', 'accosiation_api'));
+const API_DIR = resolve(process.env.AMS_API_DIR ?? join(HERE, '..', '..', '..', 'association_api'));
 const client = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'ams-client.mjs')).href);
 const { call, findEmployee, fail, log, login, loginAdmin, requireEnv, run } = client;
 

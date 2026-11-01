@@ -7,7 +7,6 @@ export interface MealSummary {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
-  readonly nameEn: string | null;
   readonly yieldServings: number;
   readonly shelfLifeHours: number;
   readonly isActive: boolean;
@@ -37,7 +36,6 @@ export interface FrequentExtraItem {
 
 export interface CreateMealCommand {
   readonly nameAr: string;
-  readonly nameEn?: string | null;
   readonly yieldServings: number;
   readonly shelfLifeHours: number;
   /** KS-A2 (P1): an existing, active supplier or donor; 400 `Meal.SponsorNotFound` otherwise. */

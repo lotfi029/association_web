@@ -1,4 +1,5 @@
 import { HttpClient } from '@angular/common/http';
+import { map } from 'rxjs';
 import { Injectable, inject } from '@angular/core';
 import { downloadFile } from '@core/http/download';
 
@@ -17,6 +18,19 @@ export class FinanceReportsApiService {
   /** `path` is the report's route segment (`fund-statement`, `register`, …). */
   get<T>(path: string, params: FinanceReportParams) {
     return this.http.get<T>(path.startsWith('/') ? path : `/api/finance/reports/${path}`, { params: { ...params } });
+  }
+
+  /** BS-W5b: the reply and its `X-Total-Count` (the BS-A9 sponsorship reports page server-side; null when absent). */
+  getWithTotal<T>(path: string, params: FinanceReportParams) {
+    return this.http
+      .get<T>(path.startsWith('/') ? path : `/api/finance/reports/${path}`, { params: { ...params }, observe: 'response' })
+      .pipe(
+        map((res) => {
+          const header = res.headers.get('X-Total-Count');
+          const total = header === null ? null : Number(header);
+          return { data: res.body as T, total: total !== null && Number.isFinite(total) ? total : null };
+        }),
+      );
   }
 
   /** Downloads the report as CSV (`?format=csv`). */

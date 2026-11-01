@@ -12,7 +12,6 @@ import type {
   DistributionReportRow,
   ExpiringStockRow,
   LowStockRow,
-  NeedsFulfilmentRow,
   ReportPage,
   StockMovementRow,
   SupplierCatalogueRow,
@@ -35,7 +34,6 @@ export type ReportFilterKind =
   | 'category'
   | 'product'
   | 'beneficiary'
-  | 'caseType'
   | 'date'
   | 'number'
   | 'checkbox'
@@ -78,6 +76,11 @@ export interface ReportDef {
   readonly key: string;
   readonly label: string;
   readonly description: string;
+  /** UIA-R [W5]: the params the report does not run without — static, so the catalog reads it with no screen loaded
+   * («يحتاج اختيار»); equals the filters marked `required` (checked in `report-registry.spec.ts`). */
+  readonly requires: readonly string[];
+  /** UIA-R: «طباعة» is offered (default true). */
+  readonly printable?: boolean;
   readonly filters: readonly ReportFilterDef[];
   readonly columns: readonly ReportColumnDef<unknown>[];
   fetch(api: InventoryReportsApiService, params: Record<string, unknown>): Observable<ReportPage<unknown> | BatchTraceReport>;
@@ -125,6 +128,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'current-stock',
     label: 'المخزون الحالي',
     description: 'كل دفعة برصيد موجب حاليًا، حسب المخزن.',
+    requires: [],
     filters: [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
@@ -147,6 +151,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'stock-movement',
     label: 'حركة المخزون',
     description: 'سجل كل حركة رصيد — استلام، صرف، تحويل، تسوية، مرتجع.',
+    requires: [],
     filters: [
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
@@ -169,6 +174,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'low-stock',
     label: 'أصناف تحت الحد الأدنى',
     description: 'رصيد كل مخزن أقل من الحد الأدنى المحدد للصنف.',
+    requires: [],
     filters: [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'categoryId', label: 'الفئة', kind: 'category' },
@@ -185,6 +191,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'expiring-stock',
     label: 'دفعات قاربت على الانتهاء',
     description: 'دفعات تنتهي صلاحيتها خلال عدد الأيام القادمة المحدد.',
+    requires: [],
     filters: [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
@@ -203,6 +210,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'supplier-history',
     label: 'سجل الموردين',
     description: 'كل استلام حسب المورد.',
+    requires: [],
     filters: [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
@@ -224,19 +232,20 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
   {
     key: 'distributions',
     label: 'التوزيعات',
-    description: 'كل صرف لمستفيد، حسب المخزن.',
+    description: 'كل صرف لأسرة، حسب المخزن.',
+    requires: [],
     filters: [
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
       { param: 'productId', label: 'الصنف', kind: 'product' },
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' },
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' },
     ],
     columns: [
       { key: 'number', label: 'الرقم', value: (r: DistributionReportRow) => r.distributionNumber },
       { key: 'warehouse', label: 'المخزن', value: (r: DistributionReportRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'beneficiary', label: 'المستفيد', value: (r: DistributionReportRow, c) => beneficiaryName(c, r.beneficiaryId) },
+      { key: 'beneficiary', label: 'الأسرة', value: (r: DistributionReportRow, c) => beneficiaryName(c, r.beneficiaryId) },
       { key: 'date', label: 'التاريخ', value: (r: DistributionReportRow) => formatDateOnly(r.distributionDate) },
       { key: 'product', label: 'الصنف', value: (r: DistributionReportRow, c) => productName(c, r.productId) },
       { key: 'quantity', label: 'الكمية', value: (r: DistributionReportRow) => number(r.quantity), csvValue: (r: DistributionReportRow) => r.quantity },
@@ -244,30 +253,12 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     fetch: (api, p) => api.distributions(p),
   },
   {
-    key: 'needs-fulfilment',
-    label: 'تلبية الاحتياجات',
-    description: 'استحقاق كل احتياج مقابل ما صُرف فعليًا، والفجوة المتبقية.',
-    filters: [
-      { param: 'evaluatedAt', label: 'كما في تاريخ', kind: 'date' },
-      { param: 'caseTypeId', label: 'نوع الحالة', kind: 'caseType' },
-      { param: 'productId', label: 'الصنف', kind: 'product' },
-    ],
-    columns: [
-      { key: 'beneficiary', label: 'المستفيد', value: (r: NeedsFulfilmentRow, c) => beneficiaryName(c, r.beneficiaryId) },
-      { key: 'product', label: 'الصنف', value: (r: NeedsFulfilmentRow, c) => productName(c, r.productId) },
-      { key: 'periodStart', label: 'بداية الفترة', value: (r: NeedsFulfilmentRow) => formatDateOnly(r.periodStart) },
-      { key: 'entitlement', label: 'الاستحقاق', value: (r: NeedsFulfilmentRow) => number(r.entitlement), csvValue: (r: NeedsFulfilmentRow) => r.entitlement },
-      { key: 'issued', label: 'المصروف', value: (r: NeedsFulfilmentRow) => number(r.issued), csvValue: (r: NeedsFulfilmentRow) => r.issued },
-      { key: 'shortfall', label: 'الفجوة', value: (r: NeedsFulfilmentRow) => number(r.shortfall), csvValue: (r: NeedsFulfilmentRow) => r.shortfall },
-    ],
-    fetch: (api, p) => api.needsFulfilment(p),
-  },
-  {
     key: 'beneficiary-assistance',
-    label: 'مساعدات مستفيد',
-    description: 'كل ما صُرف لمستفيد واحد — المستفيد حقل مطلوب.',
+    label: 'مساعدات أسرة',
+    description: 'كل ما صُرف لأسرة واحدة — الأسرة حقل مطلوب.',
+    requires: ['beneficiaryId'],
     filters: [
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary', required: true },
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary', required: true },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
@@ -286,6 +277,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'aid-value',
     label: 'قيمة المساعدات',
     description: 'إجمالي قيمة ما وُزِّع، مجمّعًا حسب الفئة.',
+    requires: [],
     filters: [
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
@@ -305,6 +297,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'adjustments',
     label: 'التسويات',
     description: 'كل تسوية جرد — الفرق الإجمالي وعدد البنود.',
+    requires: [],
     filters: [
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
@@ -327,6 +320,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'transfers',
     label: 'التحويلات',
     description: 'كل تحويل بين مخزنين.',
+    requires: [],
     filters: [
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
@@ -356,6 +350,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     // ProductId is also given, otherwise it 404s with Batch.NotFound. Both fields required here,
     // not independently — confirmed live, not assumed from the contract's own nullable shape.
     description: 'كل حركة مرّت بها دفعة واحدة، عبر كل المخازن — أدخل الصنف ورقم الدفعة معًا.',
+    requires: ['productId', 'batchNumber'],
     filters: [
       { param: 'productId', label: 'الصنف', kind: 'product', required: true },
       { param: 'batchNumber', label: 'رقم الدفعة', kind: 'text', required: true },
@@ -374,6 +369,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'supplier-catalogue',
     label: 'كتالوج الموردين',
     description: 'ربط كل مورد بأصنافه — الكود الخاص به والأفضلية.',
+    requires: [],
     filters: [
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
       { param: 'supplierType', label: 'نوع المورد', kind: 'supplierType' },

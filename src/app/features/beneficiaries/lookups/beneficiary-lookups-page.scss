@@ -5,6 +5,8 @@
 
 .row {
   display: flex;
+  // FAM-W1: a row's actions wrap under its name on a phone (390px overflowed by 75px with two buttons and a pill).
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s3);
   padding: var(--s3) 0;
@@ -17,6 +19,7 @@
   .end {
     margin-inline-start: auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
   }
@@ -47,4 +50,54 @@
 .form-actions {
   display: flex;
   gap: var(--s2);
+}
+
+.card-note {
+  margin: 0 0 var(--s3);
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.rank {
+  min-width: 28px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.tone {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.priority-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--s3);
+  align-items: end;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+
+  &__label {
+    font-size: 13px;
+    color: var(--text-2);
+  }
+}
+
+ams-card + ams-card,
+.half + ams-card {
+  display: block;
+  margin-top: var(--s4);
+}
+
+// FAM-W1: the four family lookups, two cards a row like the social-status / case-type pair.
+.family-lookups {
+  margin-top: var(--s5);
+}
+
+.rename {
+  flex: 1;
 }

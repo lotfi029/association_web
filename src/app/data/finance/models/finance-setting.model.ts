@@ -16,7 +16,6 @@ export interface FinanceSettingItem {
 export const FINANCE_SETTING_KEYS = {
   RequireDifferentApprover: 'Finance.RequireDifferentApprover',
   SponsorshipGraceDays: 'Finance.SponsorshipGraceDays',
-  SponsorshipOverpaymentPolicy: 'Finance.SponsorshipOverpaymentPolicy',
   AttachmentMaxMb: 'Finance.AttachmentMaxMb',
   AttachmentAllowedExtensions: 'Finance.AttachmentAllowedExtensions',
   CashDenominations: 'Finance.CashDenominations',

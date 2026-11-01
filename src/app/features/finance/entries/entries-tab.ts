@@ -14,12 +14,14 @@ import { EntriesApiService } from '@data/finance/entries-api.service';
 import type { EntryItem } from '@data/finance/models/entry.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
@@ -49,14 +51,14 @@ const HOW: readonly string[] = [
 
 /**
  * R2W6 (G6-A, prototype v3 `adj`) — tab «التسويات البسيطة» of `ftx`: `GET /api/finance/entries?template&status&fundId&
- * from&to&page&pageSize` (`Finance.Entries.View`; 0-based, `X-Total-Count` → `ServerPaging`), the header fund as
+ * from&to&page&pageSize` (`Finance.Entries.View`; 0-based, `X-Total-Count` → `PagingQuery`), the header fund as
  * `fundId` (C2). The strip «تنتظر الاعتماد» (`Entries.Approve`) lists the pending entries with «اعتماد» / «رفض».
  * «تسوية جديدة» (`Entries.Create` | `…Free`; `?new=1`) opens the form; `?forgive=<id>` opens E5 for that owed-to-us
  * amount (`…Free`); `?open=<id>` the entry's drawer. CSV with `Finance.Reports.Export`.
  */
 @Component({
   selector: 'app-entries-tab',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, EntryDrawer, EntryFormDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, EntryDrawer, EntryFormDrawer],
   templateUrl: './entries-tab.html',
   styleUrls: ['../shared/finance.scss', './entries.scss'],
 })
@@ -87,7 +89,7 @@ export class EntriesTab {
   protected readonly status = signal<string | null>(null);
   protected readonly from = signal('');
   protected readonly to = signal('');
-  protected readonly paging = new ServerPaging(() => [this.template(), this.status(), this.from(), this.to(), this.fundScope.fundIdParam()]);
+  protected readonly paging = new PagingQuery(() => [this.template(), this.status(), this.from(), this.to(), this.fundScope.fundIdParam()], { ready: () => this.fundScope.ready(), total: (): number => this.total() });
   protected readonly templateOptions: readonly FieldOption[] = [{ value: '', label: 'كل القوالب' }, ...enumOptions('entryTemplate')];
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('entryStatus')];
 

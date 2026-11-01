@@ -5,11 +5,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { IA_PAGES, IaPage, resolveTab, tabAllowed } from '@core/nav/ia';
+import { IA_PAGES, IaPage, REPORT_CATEGORY_ICON, resolveTab, tabAllowed } from '@core/nav/ia';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { HubSide, HubSideGroup, HubSideItem } from './hub-side';
+import type { CatalogSection } from './report-catalog';
 
 /** One entry of a side-list hub's tab (a report of a module's registry). */
 export interface HubSideEntry {
@@ -17,6 +18,10 @@ export interface HubSideEntry {
   readonly label: string;
   /** R2W8: the entry is listed only with one of these (a report gated beyond its tab, e.g. `Finance.Loans.View`). */
   readonly anyOf?: readonly string[];
+  /** UIA-R: the catalog card's line (the registry's description). */
+  readonly description?: string;
+  /** UIA-R [W5]: the registry's static `requires` — a card with any reads «يحتاج اختيار». */
+  readonly requires?: readonly string[];
 }
 
 /** R2W8: a side entry is listed when it names no permission or the caller holds one of its `anyOf`. */
@@ -61,7 +66,34 @@ export interface HubRouteData {
   imports: [NgComponentOutlet, AmsMenuButton, AmsPageHeader, AmsTabs, HubSide],
   template: `
     @if (page(); as p) {
-      @if (p.layout === 'side') {
+      @if (p.layout === 'catalog' && sideKey()) {
+        <!-- UIA-R: a report, full width. The one h1 is the page's (read by a screen reader; the breadcrumb shows it). -->
+        <div class="hub hub--report" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null">
+          <h1 class="sr-only">{{ p.title ?? p.label }}</h1>
+          <div class="hub__panel hub__panel--report">
+            @if (component(); as c) {
+              <ng-container *ngComponentOutlet="c" />
+            }
+          </div>
+        </div>
+      } @else if (p.layout === 'catalog') {
+        <!-- UIA-R: the Reports catalog (no \`r\`). data-side-ready is kept beside data-catalog-ready for older proofs. -->
+        <div
+          class="hub hub--catalog"
+          [attr.data-page-id]="p.id"
+          [attr.data-tab-id]="activeTab()?.id ?? null"
+          [attr.data-catalog-ready]="sideReady() && catalogComponent() ? '' : null"
+          [attr.data-side-ready]="sideReady() && catalogComponent() ? '' : null"
+        >
+          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
+          <div class="hub__panel hub__panel--catalog">
+            <!-- Its own chunk (the hub page is in the initial bundle), loaded like the report screens. -->
+            @if (catalogComponent(); as c) {
+              <ng-container *ngComponentOutlet="c; inputs: { sections: catalog(), module: requested() }" />
+            }
+          </div>
+        </div>
+      } @else if (p.layout === 'side') {
         <div class="hub hub--side" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null" [attr.data-side-ready]="sideReady() ? '' : null">
           <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
           <div class="hub__split">
@@ -119,15 +151,20 @@ export class HubPage {
   protected readonly page = signal<IaPage | null>(IA_PAGES.find((p) => p.id === this.data.pageId) ?? null);
   protected readonly multi = computed(() => (this.page()?.tabs.length ?? 0) > 1);
 
-  private readonly requested = toSignal(this.route.queryParamMap.pipe(map((q) => q.get(this.page()?.tabParam ?? 'tab'))), {
+  protected readonly requested = toSignal(this.route.queryParamMap.pipe(map((q) => q.get(this.page()?.tabParam ?? 'tab'))), {
     initialValue: this.route.snapshot.queryParamMap.get(this.page()?.tabParam ?? 'tab'),
+  });
+
+  /** BS-W6: a URL opening a record (`?open=` / `?new=`) with no tab lands on the page's `drawerTab`. */
+  private readonly opensRecord = toSignal(this.route.queryParamMap.pipe(map((q) => q.has('open') || q.has('new'))), {
+    initialValue: this.route.snapshot.queryParamMap.has('open') || this.route.snapshot.queryParamMap.has('new'),
   });
 
   private readonly has = (p: string) => this.permissions.has(p);
 
   protected readonly activeTab = computed(() => {
     const page = this.page();
-    return page ? resolveTab(page, this.requested(), this.has) : null;
+    return page ? resolveTab(page, this.requested(), this.has, this.opensRecord()) : null;
   });
 
   protected readonly tabItems = computed<readonly TabItem[]>(() =>
@@ -155,7 +192,7 @@ export class HubPage {
   // ─── D2: the side list (Reports / Settings) ────────────────────────────────────────────────────────────────────
 
   private readonly entries = signal<Readonly<Record<string, readonly HubSideEntry[]>>>({});
-  private readonly sideKey = toSignal(this.route.queryParamMap.pipe(map((q) => (this.data.sideParam ? q.get(this.data.sideParam) : null))), {
+  protected readonly sideKey = toSignal(this.route.queryParamMap.pipe(map((q) => (this.data.sideParam ? q.get(this.data.sideParam) : null))), {
     initialValue: this.data.sideParam ? this.route.snapshot.queryParamMap.get(this.data.sideParam) : null,
   });
 
@@ -191,6 +228,38 @@ export class HubPage {
     return groups;
   });
 
+  /** UIA-R: the catalog component, loaded on first need (kept out of the initial bundle). */
+  protected readonly catalogComponent = signal<Type<unknown> | null>(null);
+
+  /** UIA-R: the catalog — one section per allowed module, each entry gated exactly as the side list was
+   * (`sideEntryVisible`; a link with its `anyOf` / `allOf`). */
+  protected readonly catalog = computed<readonly CatalogSection[]>(() => {
+    const page = this.page();
+    const param = this.data.sideParam;
+    if (page?.layout !== 'catalog' || !param) return [];
+    const entries = this.entries();
+    return page.tabs
+      .filter((t) => tabAllowed(t, this.has))
+      .map((t) => {
+        const cards = (entries[t.id] ?? [])
+          .filter((e) => sideEntryVisible(e, this.has))
+          .map((e) => ({
+            id: e.key,
+            label: e.label,
+            description: e.description ?? '',
+            needsChoice: (e.requires?.length ?? 0) > 0,
+            path: page.path,
+            query: { [page.tabParam]: t.id, [param]: e.key },
+            external: false,
+          }));
+        for (const l of this.data.sideLinks?.[t.id] ?? []) {
+          if (!l.anyOf.some(this.has) || !(l.allOf ?? []).every(this.has)) continue;
+          cards.push({ id: l.id, label: l.label, description: l.hint, needsChoice: false, path: l.path, query: l.query ?? {}, external: true });
+        }
+        return { id: t.id, label: t.label, icon: REPORT_CATEGORY_ICON[t.id] ?? page.icon, cards };
+      });
+  });
+
   /** Every allowed tab's entries are in (the proofs read the list after this). */
   protected readonly sideReady = computed(() => {
     const page = this.page();
@@ -213,6 +282,7 @@ export class HubPage {
   }
 
   constructor() {
+    if (this.page()?.layout === 'catalog') void import('./report-catalog').then((m) => this.catalogComponent.set(m.ReportCatalog));
     for (const t of this.page()?.tabs ?? []) {
       const load = this.data.sideEntries?.[t.id];
       if (!load || !tabAllowed(t, this.has)) continue;
@@ -233,6 +303,8 @@ export class HubPage {
       if (requested !== null && requested !== tab.id) {
         this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: tab.id }, queryParamsHandling: 'merge', replaceUrl: true });
       }
+      // UIA-R: the catalog loads no report screen; one loads when a report (`r`) is opened.
+      if (page.layout === 'catalog' && !this.sideKey()) return;
       if (this.loadedFor === tab.id) return;
       this.loadedFor = tab.id;
       const loader = this.data.loaders[tab.id];

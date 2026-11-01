@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@core/date/date';
 import { openOnNewParam } from '@core/router/new-param';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -19,7 +20,8 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { extraPurposeText } from '@util/extra-purpose';
 import { RequestDrawer } from '../drawer/request-drawer';
@@ -63,7 +65,7 @@ export class RequestsListPage {
   protected readonly extraText = extraPurposeText;
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
-  protected readonly paging = new ServerPaging(() => this.scopeStore.selectedKitchenId());
+  protected readonly paging = new PagingQuery(() => this.scopeStore.selectedKitchenId(), { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.total() });
   protected readonly requests = httpResource<readonly MaterialRequestSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return { url: '/api/material-requests', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
@@ -88,7 +90,7 @@ export class RequestsListPage {
       case 'kitchen':
         return this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—';
       case 'neededBy':
-        return row.neededBy;
+        return formatDateOnly(row.neededBy);
       case 'status':
         return docStatusPill(row.status).label;
       default:

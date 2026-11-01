@@ -4,7 +4,6 @@ export interface PermissionCatalogEntry {
   readonly entity: string;
   readonly action: string;
   readonly labelAr: string;
-  readonly labelEn: string | null;
   readonly isDangerous: boolean;
   /** The prerequisite this permission requires (e.g. `Settings.Update`.impliedBy = `Settings.View`),
    * or `null`. A single link, not a list — the transitive chain is built by following it. */
@@ -53,8 +52,6 @@ export interface EmployeePickerEntry {
   readonly employeeNumber: string;
   readonly firstNameAr: string;
   readonly lastNameAr: string;
-  readonly firstNameEn: string | null;
-  readonly lastNameEn: string | null;
 }
 
 export interface ExpiringOverride {

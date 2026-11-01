@@ -1,8 +1,10 @@
+import { PagingQuery } from '@core/paging/paging-query';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, todayCairo } from '@core/date/date';
+import { firstValueFrom, of } from 'rxjs';
+import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -26,14 +28,14 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { safeValue } from '../shared/finance-errors';
 import { FinanceBeneficiaryPicker } from './finance-beneficiary-picker';
 import { SponsorshipDrawer } from './sponsorship-drawer';
-import { sponsorshipErrorMessage } from './sponsorship-errors';
+import { errorCode, sponsorshipErrorMessage } from './sponsorship-errors';
 import { SponsorshipForm, SponsorshipFormValue } from './sponsorship-form';
-import { periodicityLabel, round2, sponsorshipStatusPill } from './sponsorship-view';
+import { periodText, periodicityLabel, round2, sponsorshipStatusPill } from './sponsorship-view';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
   { key: 'sponsor', label: 'الكافل' },
-  { key: 'beneficiary', label: 'المستفيد' },
+  { key: 'beneficiary', label: 'الأسرة' },
   { key: 'amount', label: 'المبلغ / الفترة', numeric: true },
   { key: 'preset', label: 'الدورية' },
   { key: 'period', label: 'الفترة' },
@@ -93,9 +95,26 @@ export class SponsorshipsPage {
   protected readonly statusFilter = signal('');
   protected readonly sponsorFilter = signal<string | null>(null);
   protected readonly beneficiaryFilter = signal<{ readonly id: string; readonly label: string } | null>(null);
+  /** FAM-W3: one member's sponsorships (`?memberId=`), offered once a family is chosen. */
+  protected readonly memberFilter = signal('');
   protected readonly overdueOnly = signal(false);
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(50);
+  /** The members named by the chosen family's own sponsorships (`GET /finance/beneficiaries/{id}/sponsorships`, a Finance
+   * read) — never the family's member list, which needs `Inventory.Beneficiaries.View` (V1). */
+  private readonly familySponsorships = rxResource({
+    params: () => this.beneficiaryFilter()?.id ?? null,
+    stream: ({ params }) => (params ? this.api.byBeneficiary(params) : of([] as readonly SponsorshipSummary[])),
+  });
+  protected readonly memberOptions = computed<readonly FieldOption[]>(() => {
+    const seen = new Map<string, string>();
+    for (const r of this.familySponsorships.hasValue() ? this.familySponsorships.value() : []) {
+      if (r.member && !seen.has(r.member.id)) seen.set(r.member.id, `${r.member.fullNameAr} (${r.member.relationAr})${r.member.isOrphan ? ' — يتيم' : ''}`);
+    }
+    return [{ value: '', label: 'كل الأفراد' }, ...[...seen].map(([value, label]) => ({ value, label }))];
+  });
+  /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(() => [this.statusFilter(), this.sponsorFilter(), this.beneficiaryFilter()?.id ?? null, this.memberFilter(), this.overdueOnly()], { firstPage: 1, total: (): number => this.totalCount() });
+  protected readonly page = this.paging.page;
+  protected readonly pageSize = this.paging.pageSize;
 
   protected readonly sponsorFilterLabel = computed(() => {
     const id = this.sponsorFilter();
@@ -111,6 +130,7 @@ export class SponsorshipsPage {
     if (this.statusFilter()) params['status'] = this.statusFilter();
     if (this.sponsorFilter()) params['sponsorId'] = this.sponsorFilter()!;
     if (this.beneficiaryFilter()) params['beneficiaryId'] = this.beneficiaryFilter()!.id;
+    if (this.beneficiaryFilter() && this.memberFilter()) params['memberId'] = this.memberFilter();
     if (this.overdueOnly()) params['overdueOnly'] = true;
     return { url: '/api/finance/sponsorships', params };
   });
@@ -144,28 +164,24 @@ export class SponsorshipsPage {
 
   protected setStatus(value: string): void {
     this.statusFilter.set(value);
-    this.page.set(1);
   }
 
   protected setSponsor(id: string | null): void {
     this.sponsorFilter.set(id);
     if (id) this.referenceStore.resolveSuppliers([id]);
-    this.page.set(1);
   }
 
   protected setBeneficiary(row: { readonly id: string; readonly fullNameAr: string } | null): void {
     this.beneficiaryFilter.set(row ? { id: row.id, label: row.fullNameAr } : null);
-    this.page.set(1);
+    this.memberFilter.set('');
   }
 
   protected setOverdueOnly(event: Event): void {
     this.overdueOnly.set((event.target as HTMLInputElement).checked);
-    this.page.set(1);
   }
 
-  protected onPage(event: { readonly page: number; readonly pageSize: number }): void {
-    this.page.set(event.page);
-    this.pageSize.set(event.pageSize);
+  protected onPage(e: { readonly page: number; readonly pageSize: number }): void {
+    this.paging.changed(e);
   }
 
   protected readonly rowId = (row: SponsorshipSummary) => row.id;
@@ -176,13 +192,19 @@ export class SponsorshipsPage {
       case 'sponsor':
         return row.sponsorNameAr;
       case 'beneficiary':
-        return row.beneficiaryNameAr;
+        return [
+          row.beneficiaryNumber ? `أسرة ${row.beneficiaryNumber}` : null,
+          row.beneficiaryNameAr,
+          row.member ? `${row.member.fullNameAr} (${row.member.relationAr})` : null,
+        ]
+          .filter(Boolean)
+          .join(' — ');
       case 'amount':
         return money(row.amount);
       case 'preset':
         return periodicityLabel(row);
       case 'period':
-        return `${formatDateOnly(row.startDate)} — ${formatDateOnly(row.endDate)}`;
+        return periodText(row);
       case 'received':
         return money(row.totals.received);
       case 'overdue':
@@ -200,6 +222,7 @@ export class SponsorshipsPage {
   protected readonly createInitial = signal<SponsorshipFormValue>(emptyForm());
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
+  protected readonly createErrorCode = signal<string | null>(null);
 
   protected toggleCreate(): void {
     if (this.showCreate()) {
@@ -215,14 +238,16 @@ export class SponsorshipsPage {
     if (!this.canManage()) return;
     this.creating.set(true);
     this.createError.set(null);
+    this.createErrorCode.set(null);
     try {
       const { id } = await firstValueFrom(this.api.create(request));
-      this.toast.show('أُنشئت الكفالة مسودة. فعّلها لتوليد جدول الاستحقاقات.', 'success');
+      this.toast.show('أُنشئت الكفالة مسودة. فعّلها لتوليد جدول الشهور.', 'success');
       this.showCreate.set(false);
       this.list.reload();
       this.drawer.open(id);
     } catch (error: unknown) {
       this.createError.set(sponsorshipErrorMessage(error, this.errorDisplay));
+      this.createErrorCode.set(errorCode(error));
     } finally {
       this.creating.set(false);
     }
@@ -234,10 +259,7 @@ export class SponsorshipsPage {
 }
 
 function emptyForm(): SponsorshipFormValue {
-  const today = todayCairo();
-  const [y, m, d] = today.split('-').map(Number);
-  // A year from today, the day before (a 12-installment monthly sponsorship by default).
-  const end = new Date(Date.UTC(y + 1, m - 1, d - 1)).toISOString().slice(0, 10);
+  // BS-A5: open-ended by default — no end date; the schedule grows a year ahead.
   return {
     sponsorId: null,
     sponsorLabel: null,
@@ -249,9 +271,11 @@ function emptyForm(): SponsorshipFormValue {
     preset: 'Monthly',
     intervalUnit: 'Month',
     intervalCount: 1,
-    startDate: today,
-    endDate: end,
+    startDate: todayCairo(),
+    endDate: '',
     purpose: '',
     notes: '',
+    memberId: null,
+    memberLabel: null,
   };
 }

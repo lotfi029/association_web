@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>المرتجعات</h1>
-    <p>مرتجع من مستفيد يزيد الرصيد؛ مرتجع إلى مورد ينقصه.</p>
+    <p>مرتجع من أسرة يزيد الرصيد؛ مرتجع إلى مورد ينقصه.</p>
   </div>
   @if (permissions.has(InventoryPermissions.Returns.Create)) {
     <div class="pagehead__actions">
@@ -24,7 +24,7 @@
       />
       @if (createForm().direction === 'FromBeneficiary') {
         <ams-field
-          label="المستفيد"
+          label="الأسرة"
           kind="select"
           [options]="beneficiaryOptions()"
           [value]="createForm().beneficiaryId"
@@ -58,7 +58,7 @@
       <ams-field label="ملاحظات (اختياري)" [value]="createForm().notes" (valueChange)="updateCreateField('notes', $any($event))" />
     </div>
     @if (createForm().direction === 'FromBeneficiary' && sourceDistributionOptions().length === 0 && createForm().beneficiaryId) {
-      <p class="hint">لا توجد أذون صرف مؤكدة لهذا المستفيد بعد — بدون إذن مصدر، لن يمكن ربط بنود بالدفعات التي صُرفت فعليًا.</p>
+      <p class="hint">لا توجد أذون صرف مؤكدة لهذه الأسرة بعد — بدون إذن مصدر، لن يمكن ربط بنود بالدفعات التي صُرفت فعليًا.</p>
     }
     @if (createError(); as msg) {
       <p class="inline-error">{{ msg }}</p>
@@ -76,11 +76,11 @@
   } @else if (items().length === 0) {
     <ams-empty message="لا توجد مرتجعات." />
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-paged-table [columns]="columns" [rows]="pageRows().rows" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="pageRows().totalCount" (pageChanged)="paging.changed($event)" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
       </ng-template>
-    </ams-table>
+    </ams-paged-table>
   }
 </ams-card>
 

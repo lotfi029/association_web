@@ -1,11 +1,17 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { of } from 'rxjs';
+import { PermissionService } from '@core/permissions/permission.service';
+import { FinancePermissions } from '@core/permissions/permissions';
+import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { IntervalUnit, SponsorshipPreset, SponsorshipRequest } from '@data/finance/models/sponsorship.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumOptions } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
+import { AmsDate } from '@ui/date/date';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { isMoney, safeValue } from '../shared/finance-errors';
@@ -24,9 +30,13 @@ export interface SponsorshipFormValue {
   intervalUnit: IntervalUnit;
   intervalCount: number | null;
   startDate: string;
+  /** BS-A5: '' = open-ended (every new sponsorship). A Draft created with an end date keeps it, read-only, and resends it. */
   endDate: string;
   purpose: string;
   notes: string;
+  /** FAM-W3: the sponsored member, or null = the whole family; the label is the member's own name (never an id). */
+  memberId: string | null;
+  memberLabel: string | null;
 }
 
 const MAX_AMOUNT = 100_000_000;
@@ -37,12 +47,13 @@ const MAX_AMOUNT = 100_000_000;
  * offered, 409 `Sponsorship.SponsorNotDonor` otherwise), the beneficiary from the finance lookup. The fund select shows the
  * caller's active funds (`Finance.Funds.View`; hidden without it — the server then defaults to the General fund); the
  * category is an Income category of that fund, empty = the server's «كفالات». Client checks mirror the server's
- * validators (amount > 0, ≤ 100,000,000, 2 decimals; Custom needs a unit and 1–366; end ≥ start) so their Latin-bearing
- * messages never reach the screen.
+ * validators (amount > 0, ≤ 100,000,000, 2 decimals; Custom needs a unit and 1–366) so their Latin-bearing messages never
+ * reach the screen. BS-W5a (BS-A5): a sponsorship has no end date — it is open-ended and its schedule grows a year ahead;
+ * a Draft that already has one shows it read-only and sends it back unchanged.
  */
 @Component({
   selector: 'app-sponsorship-form',
-  imports: [AmsButton, AmsField, AmsSupplierLookupPicker, FinanceBeneficiaryPicker],
+  imports: [AmsButton, AmsDate, AmsField, AmsSupplierLookupPicker, FinanceBeneficiaryPicker],
   template: `
     <div class="formgrid" data-testid="sponsorship-form">
       <ams-supplier-lookup-picker
@@ -56,11 +67,29 @@ const MAX_AMOUNT = 100_000_000;
         (valueChange)="pickSponsor($event)"
       />
       <app-finance-beneficiary-picker
-        label="المستفيد"
+        label="الأسرة"
         [value]="form().beneficiaryId"
         [selectedLabel]="form().beneficiaryLabel"
         (picked)="pickBeneficiary($event)"
       />
+      <div data-testid="sponsorship-member">
+        <ams-field
+          label="الفرد المكفول (اختياري)"
+          kind="select"
+          [optional]="true"
+          emptyLabel="الأسرة كلها"
+          [disabled]="!form().beneficiaryId"
+          [options]="memberOptions()"
+          [value]="form().memberId ?? ''"
+          (valueChange)="pickMember($any($event) || null)"
+        />
+        @if (!form().beneficiaryId) {
+          <p class="hint">اختر الأسرة أولًا.</p>
+        }
+        @if (memberError(); as e) {
+          <p class="inline-error" data-testid="sponsorship-member-error">{{ e }}</p>
+        }
+      </div>
       <ams-field
         label="المبلغ لكل فترة"
         kind="number"
@@ -82,8 +111,15 @@ const MAX_AMOUNT = 100_000_000;
         />
         <ams-field label="الوحدة" kind="select" [options]="unitOptions" [value]="form().intervalUnit" (valueChange)="set('intervalUnit', $any($event))" />
       }
-      <ams-field label="من" kind="date" [value]="form().startDate" (valueChange)="set('startDate', $any($event) ?? '')" />
-      <ams-field label="إلى" kind="date" [value]="form().endDate" (valueChange)="set('endDate', $any($event) ?? '')" />
+      <ams-field label="تبدأ من" kind="date" [value]="form().startDate" (valueChange)="set('startDate', $any($event) ?? '')" />
+      <div class="spn-end" data-testid="sponsorship-end">
+        <span class="spn-end__label">المدة</span>
+        @if (form().endDate) {
+          <span>تنتهي في <ams-date [value]="form().endDate" /> (مسجّلة في المسودة)</span>
+        } @else {
+          <span>مفتوحة المدة — يُضاف شهر جديد تلقائيًا ليبقى الجدول سنة إلى الأمام</span>
+        }
+      </div>
       @if (fundScope.canRead()) {
         <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="form().fundId" (valueChange)="pickFund($any($event) ?? '')" />
       }
@@ -115,6 +151,8 @@ export class SponsorshipForm {
   readonly submitLabel = input('حفظ');
   readonly busy = input(false);
   readonly error = input<string | null>(null);
+  /** FAM-W3: the failed call's code — a `Sponsorship.Member*` refusal is shown under the member field, not below the form. */
+  readonly errorCode = input<string | null>(null);
   readonly cancellable = input(false);
   readonly submitted = output<SponsorshipRequest>();
   readonly cancelled = output<void>();
@@ -134,9 +172,43 @@ export class SponsorshipForm {
     endDate: '',
     purpose: '',
     notes: '',
+    memberId: null,
+    memberLabel: null,
   });
   private readonly localError = signal<string | null>(null);
-  protected readonly message = computed(() => this.localError() ?? this.error());
+  protected readonly memberError = computed(() => (this.errorCode()?.startsWith('Sponsorship.Member') ? this.error() : null));
+  protected readonly message = computed(() => this.localError() ?? (this.memberError() ? null : this.error()));
+
+  // ─── FAM-W3: the sponsored member ───────────────────────────────────────────────────────────
+  private readonly permissions = inject(PermissionService);
+  private readonly lookups = inject(FinanceLookupsApiService);
+  /** FAM-W4 (D1): the family's active members come from Finance's own lookup (API FAM-A6), gated like this form itself
+   * (`Finance.Sponsorships.Manage`) — so the Accountant and the FinanceManager choose a member too. */
+  private readonly canPickMember = computed(() =>
+    this.permissions.has(FinancePermissions.Sponsorships.Manage),
+  );
+  private readonly members = rxResource({
+    params: () => (this.canPickMember() ? this.form().beneficiaryId : null),
+    stream: ({ params }) => (params ? this.lookups.familyMembers(params) : of([])),
+  });
+  /** The lookup's own order (active only, orphans first, then by number); a held member it no longer lists stays as its
+   * label (the server then decides). */
+  protected readonly memberOptions = computed<readonly FieldOption[]>(() => {
+    const rows = this.members.hasValue() ? this.members.value() : [];
+    const options = rows.map((m) => ({
+      value: m.id,
+      label: `${m.fullNameAr} (${m.relationAr})${m.isOrphan ? ' — يتيم' : ''}`,
+    }));
+    const f = this.form();
+    if (f.memberId && !options.some((o) => o.value === f.memberId))
+      options.unshift({ value: f.memberId, label: f.memberLabel ?? '—' });
+    return options;
+  });
+
+  protected pickMember(id: string | null): void {
+    const label = id ? (this.memberOptions().find((o) => o.value === id)?.label ?? null) : null;
+    this.form.update((f) => ({ ...f, memberId: id, memberLabel: label }));
+  }
 
   constructor() {
     this.fundScope.ensureLoaded();
@@ -199,7 +271,10 @@ export class SponsorshipForm {
   }
 
   protected pickBeneficiary(row: { readonly id: string; readonly fullNameAr: string } | null): void {
-    this.form.update((f) => ({ ...f, beneficiaryId: row?.id ?? null, beneficiaryLabel: row?.fullNameAr ?? null }));
+    // A new family clears the member: the member belongs to the family chosen before.
+    this.form.update((f) =>
+      f.beneficiaryId === (row?.id ?? null) ? f : { ...f, beneficiaryId: row?.id ?? null, beneficiaryLabel: row?.fullNameAr ?? null, memberId: null, memberLabel: null },
+    );
   }
 
   protected pickFund(fundId: string): void {
@@ -222,23 +297,24 @@ export class SponsorshipForm {
       intervalUnit: custom ? f.intervalUnit : null,
       intervalCount: custom ? f.intervalCount : null,
       startDate: f.startDate,
-      endDate: f.endDate,
+      endDate: f.endDate || null,
       purpose: f.purpose.trim() || null,
       notes: f.notes.trim() || null,
+      memberId: f.memberId,
     });
   }
 }
 
 function validate(f: SponsorshipFormValue): string | null {
-  if (!f.sponsorId || !f.beneficiaryId) return 'اختر الكافل والمستفيد.';
+  if (!f.sponsorId || !f.beneficiaryId) return 'اختر الكافل والأسرة.';
   if (!isMoney(f.amount, false)) return 'المبلغ لكل فترة أكبر من صفر، بمنزلتين عشريتين على الأكثر.';
   if (f.amount > MAX_AMOUNT) return 'المبلغ لكل فترة لا يتجاوز 100,000,000.';
   if (f.preset === 'Custom') {
     const n = f.intervalCount;
     if (n === null || !Number.isInteger(n) || n < 1 || n > 366) return 'الدورة المخصصة تحتاج عددًا صحيحًا بين 1 و366 ووحدة.';
   }
-  if (!f.startDate || !f.endDate) return 'تاريخا البداية والنهاية مطلوبان.';
-  if (f.endDate < f.startDate) return 'تاريخ النهاية يجب أن يكون في تاريخ البداية أو بعده.';
+  if (!f.startDate) return 'تاريخ البداية مطلوب.';
+  if (f.endDate && f.endDate < f.startDate) return 'تاريخ النهاية يجب أن يكون في تاريخ البداية أو بعده.';
   if (f.purpose.trim().length > 500) return 'الغرض لا يتجاوز 500 حرف.';
   if (f.notes.trim().length > 1000) return 'الملاحظات لا تتجاوز 1000 حرف.';
   return null;

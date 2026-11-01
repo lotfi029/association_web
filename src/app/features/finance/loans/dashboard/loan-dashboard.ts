@@ -1,3 +1,4 @@
+import { monthNameAr } from '@core/date/date';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -38,7 +39,6 @@ const ANALYTICS: readonly TabItem[] = [
   { id: 'late', label: 'الأكثر تأخرًا' },
   { id: 'fund', label: 'صندوق القرض' },
 ];
-const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 /**
  * R2W5 (G2-B, prototype `lndash`): «لوحة القرض الحسن» — `GET /api/finance/loans/dashboard?centerId&villageId`
@@ -152,7 +152,7 @@ export class LoanDashboardPage {
   protected readonly months = computed(() => {
     const rows = this.d()?.last12Months ?? [];
     const max = Math.max(1, ...rows.map((m) => m.amount));
-    return rows.map((m) => ({ ...m, label: `${AR_MONTHS[m.month - 1]} ${m.year}`, height: Math.max(2, Math.round((m.amount / max) * 100)) }));
+    return rows.map((m) => ({ ...m, label: `${monthNameAr(m.month)} ${m.year}`, height: Math.max(2, Math.round((m.amount / max) * 100)) }));
   });
   protected readonly statuses = computed(() => {
     const counts = this.d()?.statusCounts ?? {};

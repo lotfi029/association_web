@@ -36,7 +36,7 @@ try {
   await lib.api('POST', `/api/inventory/adjustments/${adj}/items`, admin, { productId: Q, batchId: null, countedQuantity: 4 });
   await lib.api('PUT', `/api/inventory/adjustments/${adj}/confirm`, admin, undefined, [204]);
   // W2: VEN-B stock only (no association stock), kept by the Storekeeper
-  const W2 = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W2-${f.tag}`, nameAr: `KPROOF-مخزن مصدر ${f.tag}`, nameEn: null, warehouseType: 'Main', address: null, notes: 'KPROOF W2' })).id;
+  const W2 = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W2-${f.tag}`, nameAr: `KPROOF-مخزن مصدر ${f.tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF W2' })).id;
   await lib.api('POST', `/api/inventory/warehouses/${W2}/keepers`, admin, { employeeId: f.users.sk.id });
   await f.receipt(W2, [[P, 2, 11, `KPROOF-B2-${f.tag}`, lib.dayOffset(60)]], { supplierId: venB });
   const benName = (await lib.api('GET', '/api/beneficiaries?includeInactive=true', admin)).find((b) => b.id === f.ids.beneficiary)?.fullNameAr
@@ -53,7 +53,7 @@ try {
   await s.page.locator('#app-shell-warehouse-scope').selectOption(W);
   await s.page.waitForLoadState('networkidle');
   await s.page.getByRole('button', { name: 'صرف جديد' }).click();
-  await selectByPrefix(s.page.getByLabel('المستفيد'), benName);
+  await selectByPrefix(s.page.getByLabel('الأسرة'), benName);
   await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });
   await s.page.waitForResponse((r) => r.url().includes('/distributions/sources'));
   // D2 run: the radios render a tick after the response — wait for the option (≤ 5 s) before reading them.
@@ -139,7 +139,7 @@ try {
   // ─── source Any behaves as before (FEFO: A first) ─────────────────────────────────────────────────
   await visit(s.page, '/inventory/distributions');
   await s.page.getByRole('button', { name: 'صرف جديد' }).click();
-  await selectByPrefix(s.page.getByLabel('المستفيد'), benName);
+  await selectByPrefix(s.page.getByLabel('الأسرة'), benName);
   await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });
   await Promise.all([s.page.waitForURL(/open=/), s.page.getByRole('button', { name: 'حفظ' }).first().click()]);
   const dst2 = new URL(s.page.url()).searchParams.get('open');
@@ -175,7 +175,7 @@ try {
   // ─── a mismatched override: the Arabic 409 (API — the UI only offers the source's own batches) ────
   const dst3 = (await lib.api('POST', '/api/inventory/distributions', sk, { beneficiaryId: f.ids.beneficiary, warehouseId: W, distributionDate: lib.today(), notes: 'KPROOF W2', source: 'Supplier', supplierId: venB })).id;
   const batchA = batches.items.find((b) => b.batchNumber === `KPROOF-A-${f.tag}`).batchId;
-  const ov = await lib.request('POST', `/api/inventory/distributions/${dst3}/items`, { token: admin, body: { productId: P, quantity: 1, needId: null, overrideBatchId: batchA } });
+  const ov = await lib.request('POST', `/api/inventory/distributions/${dst3}/items`, { token: admin, body: { productId: P, quantity: 1, overrideBatchId: batchA } });
   proof.check('W2 an override batch from A under source B → 409 Distribution.OverrideBatchNotFromSource (Arabic detail)', ov.status === 409 && ov.data?.title === 'Distribution.OverrideBatchNotFromSource',
     `${ov.status} ${ov.data?.title} «${ov.data?.detail}»`);
   await s.context.close();

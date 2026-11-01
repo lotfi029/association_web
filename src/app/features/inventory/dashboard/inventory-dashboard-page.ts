@@ -19,7 +19,7 @@ const has = (perms: PermissionService) => (p: string) => perms.has(p);
 /** The draft counts of «مسودات بانتظار التأكيد» — one row per document kind, linking to its tab. */
 const DRAFTS: readonly { key: string; tab: string; label: string }[] = [
   { key: 'dRcv', tab: 'receipts', label: 'أذون استلام' },
-  { key: 'dDst', tab: 'distributions', label: 'أذون صرف للمستفيدين' },
+  { key: 'dDst', tab: 'distributions', label: 'أذون صرف للأسر' },
   { key: 'dTrf', tab: 'transfers', label: 'تحويلات' },
   { key: 'dAdj', tab: 'adjustments', label: 'تسويات' },
 ];
@@ -27,7 +27,7 @@ const CREATE_ICON: Readonly<Record<string, IconName>> = { receipt: 'download', d
 
 /**
  * D4 (design v2, artboard InvOverview) — «المخزون»: the M5 dashboard (`GET /api/inventory/dashboard`, the caller's kept
- * warehouses; `needsDueThisPeriod` org-wide) as four stat cards, «تحتاج انتباهك» (below-minimum, expiring, needs due —
+ * warehouses) as four stat cards, «تحتاج انتباهك» (below-minimum, expiring —
  * each linking to where it is handled), «مسودات بانتظار التأكيد» and «طلبات المطابخ المفتوحة» from the nav counts, and
  * «إنشاء مستند» — every block and link only with its permission.
  */
@@ -89,18 +89,6 @@ export class InventoryDashboardPage {
         tagTone: 'danger',
         link: reports ? '/reports' : this.tabOpen('stock', 'batches') ? '/inventory/stock' : null,
         linkQuery: reports ? { m: 'inventory', r: 'expiring-stock' } : { tab: 'batches' },
-        linkLabel: 'عرض',
-      });
-    if (d.needsDueThisPeriod > 0)
-      rows.push({
-        id: 'needs',
-        icon: 'heart',
-        title: `${number(d.needsDueThisPeriod)} احتياجات مستحقة هذه الفترة`,
-        meta: 'على مستوى الجمعية',
-        tag: 'احتياجات',
-        tagTone: 'info',
-        link: this.tabOpen('bens', 'needs') ? '/beneficiaries' : null,
-        linkQuery: { tab: 'needs' },
         linkLabel: 'عرض',
       });
     return rows;

@@ -1,0 +1,152 @@
+// BS-W0 live proof (dates): against the API in data/reference/bs-baseline.ts (ben-sponsor-changes @ 7f2cadd).
+// 1. the route proof: every BS route answers (non-404), every removed Needs route is 404, the catalog is 201;
+// 2. five date filters, typed as dd/mm/yyyy, reach the API as ISO (never dd/mm/yyyy), and the calendar picks a day;
+// 3. every step of this proof fails on a foreign date format on screen (Proof.step → foreignDates).
+// The Admin nav sweep for dates is `node e2e/cloud/w12.mjs Admin` (same Proof.step check), run beside this one.
+import { fillDate, launch, log, login, Proof, visit } from './login.mjs';
+import { BS_BASELINE } from '../../src/app/data/reference/bs-baseline.ts';
+import { FAM_BASELINE } from '../../src/app/data/reference/fam-baseline.ts';
+
+const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
+const proof = new Proof('bsw0');
+const token = await loginAdmin();
+const call = async (method, path) => {
+  const r = await fetch(API_URL + path, { method, headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } });
+  const text = await r.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = text;
+  }
+  return { status: r.status, data };
+};
+
+// --- 1. routes -----------------------------------------------------------------------------------------------------------
+const bens = await call('GET', '/api/beneficiaries');
+const benId = (Array.isArray(bens.data) ? bens.data : bens.data?.items ?? [])[0]?.id ?? '00000000-0000-0000-0000-000000000001';
+const fill = (route) => route.replace('{id}', benId);
+for (const route of BS_BASELINE.routes) {
+  const [method, path] = route.split(' ');
+  if (method !== 'GET') continue; // DELETE /api/beneficiaries/{id} is proved in BS-W4 (BR-007: never on a live row here)
+  const r = await call(method, fill(path));
+  // A missing route is a bare 404; a route that exists answers 404 only with its own ProblemDetails (an unknown id).
+  const exists = r.status < 500 && (r.status !== 404 || (typeof r.data === 'object' && r.data !== null && !!r.data.title));
+  proof.check(`route ${route}`, exists, `→ ${r.status}${r.status === 404 ? ` ${r.data?.title}` : ''}`);
+}
+for (const route of BS_BASELINE.removed) {
+  const [method, path] = route.split(' ');
+  const r = await call(method, fill(path));
+  proof.check(`removed ${route}`, r.status === 404 && !(r.data && r.data.title), `→ ${r.status} (bare)`);
+}
+const catalog = await call('GET', '/api/permissions/catalog');
+// FAM (API PR #34) adds Restructure and Members.Health on top of BS's 201.
+proof.check(`catalog = ${FAM_BASELINE.catalog}`, catalog.data.length === FAM_BASELINE.catalog, `${catalog.data.length} permissions`);
+
+// --- 2. date filters in the browser ---------------------------------------------------------------------------------------
+const PAGES = [
+  ['inventory documents', '/inventory/documents'],
+  ['transactions', '/finance/transactions?tab=register'],
+  ['entries', '/finance/transactions?tab=entries'],
+  ['report «الأرصدة»', '/reports?m=finance&r=balances'],
+  ['report «الإيرادات والمصروفات»', '/reports?m=finance&r=ie'],
+];
+const browser = await launch();
+try {
+  const s = await login(browser, 'Admin');
+  const sent = [];
+  s.page.on('request', (req) => {
+    if (new URL(req.url()).pathname.startsWith('/api/')) sent.push(decodeURIComponent(req.url()) + ' ' + (req.postData() ?? ''));
+  });
+  for (const [name, path] of PAGES) {
+    await visit(s.page, path);
+    // UIA-R: a report's date filter is in its chip's editor, applied with «تطبيق».
+    const report = path.startsWith('/reports');
+    if (report) {
+      await s.page.locator('[data-chip="asOf"] .rchip__main, [data-chip="from"] .rchip__main').first().click();
+      await s.page.locator('[data-editor] input[data-date]').first().waitFor();
+    }
+    const field = s.page.locator('input[data-date]:visible').first();
+    if (!(await field.count())) {
+      proof.fail(`${name}: no date field on ${path}`);
+      continue;
+    }
+    const from = sent.length;
+    await fillDate(field, '2026-09-01');
+    // A report's chip editor closes on «تطبيق», so its field is read before applying.
+    const typed = report ? await field.inputValue() : null;
+    if (report) await s.page.click('[data-testid="report-apply"]');
+    await s.page.waitForLoadState('networkidle');
+    await s.page.waitForTimeout(400);
+    const shown = typed ?? (await field.inputValue());
+    const calls = sent.slice(from);
+    const iso = calls.filter((c) => c.includes('2026-09-01'));
+    const dmy = calls.filter((c) => c.includes('01/09/2026'));
+    proof.check(`${name}: dd/mm/yyyy typed («${shown}») → ISO to the API`, shown === '01/09/2026' && iso.length > 0 && dmy.length === 0, `${iso.length} ISO call(s), ${dmy.length} dd/mm/yyyy; e.g. ${iso[0]?.slice(0, 140) ?? '-'}`);
+    await proof.step(s, `${name} filtered`);
+  }
+
+  // the calendar: a named dialog, Escape closes it (focus back on the button), a day click fills the field
+  await visit(s.page, PAGES[1][1]);
+  const wrap = s.page.locator('.ams-date').first();
+  await wrap.locator('.ams-date__btn').click();
+  const dialog = wrap.locator('[role="dialog"]');
+  await dialog.waitFor({ state: 'visible' });
+  await s.page.waitForTimeout(200);
+  const title = await dialog.getAttribute('aria-labelledby').then((id) => s.page.locator(`#${id}`).innerText());
+  const modal = await dialog.getAttribute('aria-modal');
+  await s.page.keyboard.press('Escape');
+  const closed = await dialog.waitFor({ state: 'detached', timeout: 3000 }).then(() => true, () => false);
+  const focusBack = await s.page.evaluate(() => document.activeElement?.classList.contains('ams-date__btn') ?? false);
+  proof.check('calendar: a named modal dialog; Escape closes it and focus returns to its button', modal === 'true' && !!title && closed && focusBack, `title «${title}», modal ${modal}, closed ${closed}, focus back ${focusBack}`);
+  await wrap.locator('.ams-date__btn').click();
+  await dialog.waitFor({ state: 'visible' });
+  await s.page.waitForTimeout(200);
+  const day = dialog.locator('button[data-iso]:not([disabled])').nth(10);
+  const iso = await day.getAttribute('data-iso');
+  await day.click();
+  await dialog.waitFor({ state: 'detached', timeout: 3000 });
+  await s.page.waitForLoadState('networkidle');
+  const value = await wrap.locator('input[data-date]').inputValue();
+  proof.check('calendar: a day click fills dd/mm/yyyy', value === `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`, `${iso} → «${value}»`);
+  // the keyboard: the text field opens nothing by itself; Alt+↓ opens the calendar, ← moves to the next day (RTL)
+  await wrap.locator('input[data-date]').focus();
+  await s.page.keyboard.press('Alt+ArrowDown');
+  await dialog.waitFor({ state: 'visible' });
+  await s.page.waitForTimeout(250);
+  const focused1 = await s.page.evaluate(() => document.activeElement?.getAttribute('data-iso'));
+  await s.page.keyboard.press('ArrowLeft');
+  await s.page.waitForTimeout(150);
+  const focused2 = await s.page.evaluate(() => document.activeElement?.getAttribute('data-iso'));
+  await s.page.keyboard.press('Escape');
+  proof.check('calendar: Alt+↓ opens on the value, ← is the next day', focused1 === iso && focused2 > focused1, `${focused1} → ${focused2}`);
+  await proof.step(s, 'calendar');
+
+  // W-R7: an <option> label with the isolate marks renders like the plain text (no boxes): a list-box select renders its
+  // options in the page, so their widths can be compared and the row screenshot (out/bsw0-option.png) looked at.
+  const widths = await s.page.evaluate(() => {
+    const sel = document.createElement('select');
+    sel.size = 2;
+    sel.style.cssText = 'position:fixed;top:0;left:0;z-index:9999;font-size:16px';
+    sel.innerHTML = '<option>ينتهي \u206617/10/2026\u2069</option><option>ينتهي 17/10/2026</option>';
+    sel.id = 'wr7';
+    document.body.append(sel);
+    const [a, b] = [...sel.options].map((o) => {
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = getComputedStyle(sel).font;
+      return c.measureText(o.text).width;
+    });
+    return { withIsolates: Math.round(a * 10) / 10, plain: Math.round(b * 10) / 10 };
+  });
+  await s.page.locator('#wr7').screenshot({ path: new URL('./out/bsw0-option.png', import.meta.url).pathname }).catch(() => {});
+  proof.check('W-R7: an option label with isolates measures the same as without (Chromium; no boxes)', widths.withIsolates === widths.plain, JSON.stringify(widths));
+  await s.page.evaluate(() => document.getElementById('wr7')?.remove());
+
+  await s.context.close();
+} catch (error) {
+  proof.fail(`aborted: ${error?.stack ?? error}`);
+} finally {
+  await browser.close();
+  log(`API ${API_URL}`);
+  proof.finish();
+}

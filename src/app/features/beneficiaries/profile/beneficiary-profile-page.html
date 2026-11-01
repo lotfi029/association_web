@@ -1,5 +1,5 @@
 <nav class="crumbs" aria-label="مسار التنقل">
-  <a routerLink="/beneficiaries">المستفيدون</a>
+  <a routerLink="/beneficiaries">الأسر</a>
   <ams-icon name="chevronL" [size]="14" />
 </nav>
 
@@ -11,14 +11,32 @@
       <span class="profile-head__avatar" aria-hidden="true">{{ initials() }}</span>
       <div class="profile-head__text">
         <div class="profile-head__title">
-          <h1>{{ b.fullNameAr }}</h1>
-          <ams-pill [variant]="b.isActive ? 'success' : 'archived'">{{ b.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+          <h1>أسرة <span dir="ltr">{{ b.beneficiaryNumber }}</span> — {{ b.fullNameAr }}</h1>
+          <ams-pill [variant]="b.isActive ? 'success' : 'archived'">{{ b.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
+          @if (b.priority; as p) {
+            <ams-pill [variant]="priorityVariant(p.colorToken)" data-testid="profile-priority">{{ p.nameAr }}</ams-pill>
+          }
         </div>
-        <p>
-          {{ meta() }} · <span class="num" dir="ltr">{{ b.beneficiaryNumber }}</span>
+        <p data-testid="profile-head-member">
+          رب الأسرة: {{ b.head?.fullNameAr ?? '—' }}
+          @if (b.head?.nationalId) {
+            · <span class="num" dir="ltr">{{ b.head?.nationalId }}</span>
+          }
         </p>
+        <p>{{ meta() }}</p>
       </div>
     </header>
+    @if (b.mergedInto; as m) {
+      <div class="merged-banner" role="note" data-testid="merged-banner">
+        هذه الأسرة مدمجة في
+        @if (canOpenFamily()) {
+          <a [routerLink]="['/beneficiaries', m.id]">أسرة <span dir="ltr">{{ m.number }}</span></a>
+        } @else {
+          أسرة <span dir="ltr">{{ m.number }}</span>
+        }
+        — تبقى سجلاتها كما هي، ولا تُضاف إليها بيانات جديدة.
+      </div>
+    }
   }
 
   <div amsDrawerPage>

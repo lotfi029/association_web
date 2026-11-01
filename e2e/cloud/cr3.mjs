@@ -79,21 +79,23 @@ try {
     await hr.page.goto(`${WEB_URL}/leaves`);
     await hr.page.waitForLoadState('networkidle');
     const total = Number(sql1('select count(*) from hr.leave_requests'));
-    const pager = hr.page.locator('[data-testid="leaves-pager"]');
+    // UIA-P: the leaves pager is ams-pager (its nav renders only when there is more than one page of 20).
+    const pager = hr.page.locator('[data-testid="leaves-pager"] nav');
+    const current = async () => ((await pager.count()) ? (await pager.locator('[aria-current="page"]').textContent()).trim() : '1');
     const hasPager = (await pager.count()) > 0;
     proof.check('WEBF-5: the leave list has a pager when there are more than 50', hasPager, `psql ${total} requests; pager ${hasPager}`);
     if (hasPager) {
       const firstPage = await hr.page.locator('.rows .row b').allTextContents();
       const [res] = await Promise.all([
         hr.page.waitForResponse((r) => r.url().includes('/api/leaves/requests?') && r.url().includes('page=1')),
-        pager.getByRole('button', { name: 'التالي' }).click(),
+        pager.getByRole('button', { name: 'الصفحة التالية' }).click(),
       ]);
       const body = await res.json();
-      proof.check('WEBF-5: page 2 is read (page=1 on the wire) and shown', body.items.length > 0 && (await pager.textContent()).includes('صفحة 2'), `${body.items.length} rows on page 2 of ${body.totalCount}; page 1 shown first`);
+      proof.check('WEBF-5: page 2 is read (page=1 on the wire) and shown', body.items.length > 0 && (await current()) === '2', `${body.items.length} rows on page 2 of ${body.totalCount}; page 1 shown first`);
       await hr.page.getByLabel('كل الحالات').selectOption({ index: 1 });
       await hr.page.waitForLoadState('networkidle');
-      const info = (await pager.count()) ? await pager.textContent() : 'no pager (one page)';
-      proof.check('WEBF-5: a filter change returns to page 1', !info.includes('صفحة 2'), info.trim());
+      const info = await current();
+      proof.check('WEBF-5: a filter change returns to page 1', info === '1', `current page ${info}`);
     }
     await hr.context.close();
   }

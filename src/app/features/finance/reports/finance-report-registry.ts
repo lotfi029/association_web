@@ -1,4 +1,4 @@
-import { formatDateOnly, formatInstantCairo } from '@core/date/date';
+import { formatDateOnly, formatInstantCairo, formatMonth, isolate } from '@core/date/date';
 import { money, number } from '@core/format/format';
 import type { LoanFundSummary } from '@data/finance/models/loan.model';
 import type { PositionReport } from '@data/finance/models/position.model';
@@ -14,10 +14,15 @@ import type {
   KitchenFinanceReport,
   MovementReport,
   OverdueAgingReport,
+  MonthlySponsorshipReport,
+  MonthlySponsorshipRow,
   RegisterPage,
+  SponsorsDueReport,
+  SponsorshipPaidOutReport,
   SponsorshipReport,
   SponsorshipReportRow,
 } from '@data/finance/models/finance-report.model';
+import type { SponsorDueRow } from '@data/finance/models/sponsorship.model';
 import { enumLabel } from '@util/enum-labels';
 
 /**
@@ -41,10 +46,13 @@ export type FinanceReportFilterKind =
   | 'sponsorshipStatus'
   | 'groupBy'
   | 'sponsor'
-  | 'beneficiary';
+  | 'beneficiary'
+  // BS-W5b: R-S2's month (`yyyy-MM`) and «من عليه مستحقات فقط» (onlyWithDue).
+  | 'month'
+  | 'dueOnly';
 
 /** A default the page fills in when the query string has no value: this month's first day, today, the header fund. */
-export type FinanceReportDefault = 'monthStart' | 'today' | 'headerFund' | 'sponsorship';
+export type FinanceReportDefault = 'monthStart' | 'today' | 'headerFund' | 'sponsorship' | 'yearStart' | 'currentMonth' | 'true';
 
 export interface FinanceReportFilterDef {
   readonly param: string;
@@ -97,12 +105,36 @@ export interface FinanceReportDef {
   readonly noCsv?: boolean;
   readonly label: string;
   readonly description: string;
+  /** UIA-R [W5]: the params the report does not run without — static, so the catalog reads it with no screen loaded;
+   * equals the filters marked `required` (checked in `finance-report-registry.spec.ts`). */
+  readonly requires: readonly string[];
+  /** UIA-R: «طباعة» is offered (default true). */
+  readonly printable?: boolean;
   readonly filters: readonly FinanceReportFilterDef[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
   readonly paged?: boolean;
+  /** BS-W5b (K2): how a paged report pages — `{ base: 1, size: 'size' }` by default (register); the BS-A9 sponsorship
+   * reports are 0-based with `pageSize` and give the total in `X-Total-Count` (their CSV ignores the page). */
+  readonly pageParam?: FinanceReportPaging;
   view(data: unknown, context?: FinanceReportContext): FinanceReportView;
-  /** Total rows of a paged reply. */
-  totalCount?(data: unknown): number;
+  /** Total rows of a paged reply; `headerTotal` is the reply's `X-Total-Count` (null when it sent none). */
+  totalCount?(data: unknown, headerTotal: number | null): number;
+}
+
+/** BS-W5b: a paged report's query parameters. */
+export interface FinanceReportPaging {
+  readonly base: 0 | 1;
+  readonly size: string;
+}
+
+export const DEFAULT_PAGING: FinanceReportPaging = { base: 1, size: 'size' };
+/** BS-A9 (K2): R-S2, R-S3, R-S4 — `page` 0-based, `pageSize`, `X-Total-Count`. */
+export const SPONSOR_REPORT_PAGING: FinanceReportPaging = { base: 0, size: 'pageSize' };
+
+/** The query parameters of one page (`page` is the 1-based page the URL shows). */
+export function pageParams(def: Pick<FinanceReportDef, 'pageParam'>, page: number, size: number): Record<string, number> {
+  const p = def.pageParam ?? DEFAULT_PAGING;
+  return { page: p.base === 0 ? page - 1 : page, [p.size]: size };
 }
 
 // ─── shared pieces ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -116,15 +148,15 @@ const FUND_OPTIONAL: FinanceReportFilterDef = { param: 'fundId', label: 'الص�
 
 /** The aging buckets the API sends (`1-30` / `31-60` / `61-90` / `90+`), in Arabic. */
 export const AGING_BUCKET_LABELS: Readonly<Record<string, string>> = {
-  '1-30': 'من يوم إلى ٣٠ يومًا',
-  '31-60': 'من ٣١ إلى ٦٠ يومًا',
-  '61-90': 'من ٦١ إلى ٩٠ يومًا',
-  '90+': 'أكثر من ٩٠ يومًا',
+  '1-30': 'من يوم إلى 30 يومًا',
+  '31-60': 'من 31 إلى 60 يومًا',
+  '61-90': 'من 61 إلى 90 يومًا',
+  '90+': 'أكثر من 90 يومًا',
 };
 export const GROUP_BY_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
   { value: 'sponsorship', label: 'لكل كفالة' },
   { value: 'sponsor', label: 'لكل كافل' },
-  { value: 'beneficiary', label: 'لكل مستفيد' },
+  { value: 'beneficiary', label: 'لكل أسرة' },
 ];
 
 const MOVEMENT_COLUMNS: readonly FinanceReportColumn[] = [
@@ -195,8 +227,11 @@ function sponsorshipRow(r: SponsorshipReportRow): Record<string, string> {
     remaining: money(r.remaining),
     overdue: money(r.overdue),
     overdueCount: number(r.overdueCount),
-    credit: r.credit ? money(r.credit) : '—',
     rate: `${number(r.collectionRate)}٪`,
+    // BS-A8 L6: groupBy=sponsorship rows carry their term (omitted for the other groupings and the total row).
+    start: r.startDate ? formatDateOnly(r.startDate) : '',
+    end: r.startDate ? (r.endDate ? formatDateOnly(r.endDate) : '—') : '',
+    open: r.isOpenEnded === undefined ? '' : r.isOpenEnded ? 'نعم' : 'لا',
   };
 }
 
@@ -219,13 +254,66 @@ function movementView(r: MovementReport): FinanceReportView {
   };
 }
 
-// ─── the ten reports ───────────────────────────────────────────────────────────────────────────────────────────────────
+// ─── BS-A9: the sponsorship reports' shared pieces ─────────────────────────────────────────────────────────────────────
+const MONTHLY_COLUMNS: readonly FinanceReportColumn[] = [
+  { key: 'month', label: 'الشهر' },
+  { key: 'required', label: 'المطلوب', numeric: true },
+  { key: 'collected', label: 'المحصّل عن الشهر', numeric: true },
+  { key: 'remaining', label: 'المتبقي', numeric: true },
+  { key: 'unpaid', label: 'غير المسدد حتى اليوم', numeric: true },
+  { key: 'paidOut', label: 'المصروف للأسر', numeric: true },
+  { key: 'cash', label: 'المقبوض فعليًا في الشهر', numeric: true },
+];
+function monthlyRow(m: MonthlySponsorshipRow, label: string): Record<string, string> {
+  return {
+    month: label,
+    required: money(m.required),
+    collected: money(m.collectedForMonth),
+    remaining: money(m.remaining),
+    unpaid: money(m.unpaidNow),
+    paidOut: money(m.paidOut),
+    cash: money(m.cashReceived),
+  };
+}
+
+/** The dashboard's sponsor columns (D6) plus R-S2's e-mail. */
+const SPONSOR_DUE_COLUMNS: readonly FinanceReportColumn[] = [
+  { key: 'name', label: 'الكفيل' },
+  { key: 'phone', label: 'الهاتف', numeric: true },
+  { key: 'email', label: 'البريد' },
+  { key: 'count', label: 'الكفالات', numeric: true },
+  { key: 'required', label: 'المطلوب هذا الشهر', numeric: true },
+  { key: 'paid', label: 'المدفوع', numeric: true },
+  { key: 'remaining', label: 'المتبقي', numeric: true },
+  { key: 'late', label: 'متأخر سابق', numeric: true },
+  { key: 'total', label: 'إجمالي المستحق', numeric: true },
+  { key: 'advance', label: 'مدفوع مقدمًا', numeric: true },
+  { key: 'last', label: 'آخر دفعة' },
+];
+export function sponsorDueRow(x: SponsorDueRow): Record<string, string> {
+  return {
+    name: x.sponsorNameAr,
+    phone: x.phone ? isolate(x.phone) : '—',
+    email: x.email ? isolate(x.email) : '—',
+    count: number(x.sponsorships),
+    required: money(x.requiredThisMonth),
+    paid: money(x.paidThisMonth),
+    remaining: money(x.remainingThisMonth),
+    late: money(x.lateEarlierMonths),
+    total: money(x.totalDue),
+    advance: money(x.advance),
+    last: x.lastPaymentDate ? formatDateOnly(x.lastPaymentDate) : '—',
+  };
+}
+
+// ─── the reports ───────────────────────────────────────────────────────────────────────────────────────────────────
 export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   {
     key: 'fund',
     path: 'fund-statement',
     label: 'كشف الصندوق',
-    description: 'رصيد أول الفترة والإيرادات والمصروفات والتحويلات والتسويات والعكس حتى رصيد آخر الفترة، مع حركة كل حساب.',
+    description: 'رصيد أول الفترة والإيرادات والمصروفات والتحويلات والتسويات والعكس حتى رصيد آخر الفترة، مع حركة كل حساب — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['fundId', 'from', 'to'],
     filters: [{ param: 'fundId', label: 'الصندوق', kind: 'fund', required: true, defaultValue: 'headerFund' }, FROM, TO],
     view: (data) => {
       const r = data as FundStatement;
@@ -271,7 +359,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'account',
     path: 'account-statement',
     label: 'كشف حساب',
-    description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة.',
+    description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['accountId', 'from', 'to'],
     filters: [{ param: 'accountId', label: 'الحساب', kind: 'account', required: true }, FROM, TO],
     paged: true,
     totalCount: (data) => (data as AccountStatement).totalCount,
@@ -317,7 +406,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'balances',
     path: 'balances',
     label: 'الأرصدة في تاريخ',
-    description: 'رصيد كل حساب في تاريخ محدد، مجمّعًا حسب الصندوق والنوع.',
+    description: 'رصيد كل حساب في تاريخ محدد، مجمّعًا حسب الصندوق والنوع — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }, FUND_OPTIONAL],
     view: (data) => {
       const r = data as BalancesReport;
@@ -353,7 +443,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'cash',
     path: 'cash-movement',
     label: 'حركة النقدية',
-    description: 'حركة الخزائن النقدية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها.',
+    description: 'حركة الخزائن النقدية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => movementView(data as MovementReport),
   },
@@ -361,7 +452,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'bank',
     path: 'bank-movement',
     label: 'حركة البنوك',
-    description: 'حركة الحسابات البنكية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها.',
+    description: 'حركة الحسابات البنكية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => movementView(data as MovementReport),
   },
@@ -369,7 +461,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'ie',
     path: 'income-expense',
     label: 'الإيرادات والمصروفات',
-    description: 'الإيرادات والمصروفات المعتمدة حسب البند والشهر، وما عُكس منها.',
+    description: 'الإيرادات والمصروفات المعتمدة حسب البند والشهر، وما عُكس منها — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['from', 'to'],
     filters: [
       FROM,
       TO,
@@ -416,7 +509,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'kitchen',
     path: 'kitchen',
     label: 'تقرير المطبخ المالي',
-    description: 'تمويل صندوق المطبخ ومصروفاته حسب البند والمطبخ والموسم، والمسودات الآلية المفتوحة.',
+    description: 'تمويل صندوق المطبخ ومصروفاته حسب البند والمطبخ والموسم، والمسودات الآلية المفتوحة — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: ['from', 'to'],
     filters: [FROM, TO, { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' }, { param: 'seasonId', label: 'الموسم', kind: 'season' }],
     view: (data) => {
       const r = data as KitchenFinanceReport;
@@ -443,16 +537,17 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'spn',
     path: 'sponsorships',
     label: 'تقرير الكفالات',
-    description: 'المتوقع والمستحق والمحصَّل والمتبقي والمتأخر ونسبة التحصيل — لكل كفالة أو كافل أو مستفيد.',
+    description: 'المتوقع والمستحق والمحصَّل والمتبقي والمتأخر ونسبة التحصيل — لكل كفالة أو كافل أو أسرة.',
+    requires: [],
     filters: [
       { param: 'groupBy', label: 'التجميع', kind: 'groupBy', defaultValue: 'sponsorship' },
       { param: 'status', label: 'حالة الكفالة', kind: 'sponsorshipStatus' },
       { param: 'sponsorId', label: 'الكافل', kind: 'sponsor' },
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' },
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' },
     ],
     view: (data) => {
       const r = data as SponsorshipReport;
-      const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'المستفيد' : 'الكفالة';
+      const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'الأسرة' : 'الكفالة';
       return {
         metrics: [
           { label: 'المحصَّل', value: money(r.total.received), detail: `من ${money(r.total.dueToDate)} مستحق حتى اليوم` },
@@ -470,8 +565,14 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'remaining', label: 'المتبقي', numeric: true },
               { key: 'overdue', label: 'المتأخر', numeric: true },
               { key: 'overdueCount', label: 'أقساط متأخرة', numeric: true },
-              { key: 'credit', label: 'رصيد دائن', numeric: true },
               { key: 'rate', label: 'نسبة التحصيل', numeric: true },
+              ...(r.groupBy === 'sponsorship'
+                ? [
+                    { key: 'start', label: 'تاريخ البدء' },
+                    { key: 'end', label: 'تاريخ الانتهاء' },
+                    { key: 'open', label: 'مفتوحة' },
+                  ]
+                : []),
             ],
             rows: r.rows.map(sponsorshipRow),
             footer: sponsorshipRow(r.total),
@@ -481,12 +582,154 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       };
     },
   },
+  // ─── BS-A9 (D5): the sponsorship reports R-S1 … R-S3 (R-S4 is «الكفالات المتأخرة» below) ─────────────────────────
+  {
+    key: 'rs1',
+    path: 'sponsorships/monthly',
+    label: 'ملخص الكفالات الشهري',
+    description: 'لكل شهر: المطلوب والمحصّل عنه والمتبقي، وغير المسدد حتى اليوم، والمصروف للأسر والمقبوض فعليًا.',
+    requires: ['from', 'to'],
+    filters: [
+      { param: 'from', label: 'من تاريخ', kind: 'date', required: true, defaultValue: 'yearStart' },
+      TO,
+      FUND_OPTIONAL,
+    ],
+    view: (data) => {
+      const r = data as MonthlySponsorshipReport;
+      const t = r.total;
+      return {
+        metrics: [
+          { label: 'المطلوب', value: money(t.required), detail: period(r.range.from, r.range.to) },
+          { label: 'المحصّل عن الشهور', value: money(t.collectedForMonth) },
+          { label: 'غير المسدد حتى اليوم', value: money(t.unpaidNow) },
+          { label: 'المصروف للأسر', value: money(t.paidOut) },
+          { label: 'المقبوض فعليًا', value: money(t.cashReceived) },
+        ],
+        tables: [
+          {
+            columns: MONTHLY_COLUMNS,
+            rows: r.rows.map((m) => monthlyRow(m, formatMonth(m.monthStart?.slice(0, 7)))),
+            footer: monthlyRow(t, 'الإجمالي'),
+            empty: 'لا شهور في الفترة.',
+          },
+        ],
+        notes: [r.note],
+      };
+    },
+  },
+  {
+    key: 'rs2',
+    path: 'sponsorships/sponsors-due',
+    label: 'المطلوب من الكفلاء',
+    description: 'كل الكفلاء لشهر تختاره: المطلوب والمدفوع والمتبقي، والمتأخر من الشهور السابقة، والمدفوع مقدمًا.',
+    requires: ['month'],
+    filters: [
+      { param: 'month', label: 'الشهر', kind: 'month', required: true, defaultValue: 'currentMonth' },
+      FUND_OPTIONAL,
+      { param: 'onlyWithDue', label: 'الكفلاء', kind: 'dueOnly', defaultValue: 'true' },
+    ],
+    paged: true,
+    pageParam: SPONSOR_REPORT_PAGING,
+    totalCount: (data, headerTotal) => headerTotal ?? (data as SponsorsDueReport).rows.length,
+    view: (data) => {
+      const r = data as SponsorsDueReport;
+      const t = r.total;
+      return {
+        metrics: [
+          { label: 'المطلوب هذا الشهر', value: money(t.requiredThisMonth), detail: `من ${formatDateOnly(r.monthStart)} إلى ${formatDateOnly(r.monthEnd)}` },
+          { label: 'المدفوع', value: money(t.paidThisMonth) },
+          { label: 'متأخرات الشهور السابقة', value: money(t.lateEarlierMonths) },
+          { label: 'إجمالي المستحق', value: money(t.totalDue), detail: `${number(t.sponsorships)} كفالة` },
+          { label: 'مدفوع مقدمًا', value: money(t.advance), detail: 'للكفالات النشطة' },
+        ],
+        tables: [
+          {
+            columns: SPONSOR_DUE_COLUMNS,
+            rows: r.rows.map((x) => sponsorDueRow(x)),
+            footer: { ...sponsorDueRow(t), name: 'الإجمالي', phone: '', email: '', last: '' },
+            empty: 'لا كفلاء عليهم مستحقات في هذا الشهر.',
+          },
+        ],
+      };
+    },
+  },
+  {
+    key: 'rs3',
+    path: 'sponsorships/paid-out',
+    label: 'مصروفات الكفالات',
+    description: 'ما صُرف للأسر المكفولة في فترة، والعكس سطرًا سالبًا بتاريخه، مجمّعًا لكل شهر ولكل أسرة.',
+    requires: ['from', 'to'],
+    filters: [
+      { param: 'from', label: 'من تاريخ', kind: 'date', required: true, defaultValue: 'yearStart' },
+      TO,
+      FUND_OPTIONAL,
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' },
+    ],
+    paged: true,
+    pageParam: SPONSOR_REPORT_PAGING,
+    totalCount: (data, headerTotal) => headerTotal ?? (data as SponsorshipPaidOutReport).rows.length,
+    view: (data): FinanceReportView => {
+      const r = data as SponsorshipPaidOutReport;
+      return {
+        metrics: [{ label: 'إجمالي المصروف للأسر', value: money(r.total), detail: period(r.range.from, r.range.to) }],
+        tables: [
+          {
+            title: 'المستندات',
+            columns: [
+              { key: 'date', label: 'التاريخ' },
+              { key: 'number', label: 'المستند' },
+              { key: 'kind', label: 'النوع' },
+              { key: 'beneficiary', label: 'الأسرة' },
+              { key: 'category', label: 'البند' },
+              { key: 'account', label: 'الحساب' },
+              { key: 'amount', label: 'المبلغ', numeric: true },
+            ],
+            rows: r.rows.map((x) => ({
+              date: formatDateOnly(x.date),
+              number: x.number,
+              kind: x.isReversal ? 'عكس' : 'صرف',
+              beneficiary: x.beneficiaryNameAr,
+              category: text(x.categoryNameAr),
+              account: text(x.accountNameAr),
+              amount: money(x.amount),
+            })),
+            empty: 'لا مصروفات للأسر المكفولة في الفترة.',
+          },
+          {
+            title: 'لكل شهر',
+            columns: [
+              { key: 'month', label: 'الشهر' },
+              { key: 'amount', label: 'المبلغ', numeric: true },
+            ],
+            rows: r.byMonth.map((m) => ({ month: formatMonth(m.monthStart.slice(0, 7)), amount: money(m.amount) })),
+            footer: { month: 'الإجمالي', amount: money(r.total) },
+            empty: 'لا شهور.',
+          },
+          {
+            title: 'لكل أسرة',
+            columns: [
+              { key: 'beneficiary', label: 'الأسرة' },
+              { key: 'amount', label: 'المبلغ', numeric: true },
+            ],
+            rows: r.byBeneficiary.map((b) => ({ beneficiary: b.beneficiaryNameAr, amount: money(b.amount) })),
+            footer: { beneficiary: 'الإجمالي', amount: money(r.total) },
+            empty: 'لا أسر.',
+          },
+        ],
+      };
+    },
+  },
   {
     key: 'aging',
     path: 'overdue-aging',
-    label: 'أعمار المتأخرات',
-    description: 'أقساط الكفالات المتأخرة بعد مهلة كل كافل، موزعة على فئات أيام التأخير.',
-    filters: [{ param: 'sponsorId', label: 'الكافل', kind: 'sponsor' }],
+    label: 'الكفالات المتأخرة',
+    description: 'الشهور التي بدأت ولم تُسدَّد بعد مهلة كل كافل، موزعة على فئات أيام التأخير.',
+    requires: [],
+    filters: [{ param: 'sponsorId', label: 'الكافل', kind: 'sponsor' }, FUND_OPTIONAL],
+    // BS-A9: the rows page (0-based, X-Total-Count); the buckets and totals cover the whole filter.
+    paged: true,
+    pageParam: SPONSOR_REPORT_PAGING,
+    totalCount: (data, headerTotal) => headerTotal ?? (data as OverdueAgingReport).count,
     view: (data) => {
       const r = data as OverdueAgingReport;
       return {
@@ -509,7 +752,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             columns: [
               { key: 'number', label: 'الكفالة' },
               { key: 'sponsor', label: 'الكافل' },
-              { key: 'beneficiary', label: 'المستفيد' },
+              { key: 'phone', label: 'هاتف الكافل', numeric: true },
+              { key: 'beneficiary', label: 'الأسرة' },
               { key: 'seq', label: 'القسط', numeric: true },
               { key: 'due', label: 'تاريخ الاستحقاق' },
               { key: 'grace', label: 'أيام المهلة', numeric: true },
@@ -520,6 +764,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             rows: r.rows.map((x) => ({
               number: x.sponsorshipNumber,
               sponsor: x.sponsorNameAr,
+              phone: x.sponsorPhone ? isolate(x.sponsorPhone) : '—',
               beneficiary: x.beneficiaryNameAr,
               seq: number(x.seqNo),
               due: formatDateOnly(x.dueDate),
@@ -539,6 +784,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'register',
     label: 'سجل المستندات',
     description: 'كل مستند بأي حالة، ومن أنشأه وأرسله واعتمده أو رفضه أو ألغاه ومتى.',
+    requires: [],
     filters: [
       { param: 'from', label: 'من تاريخ', kind: 'date', defaultValue: 'monthStart' },
       { param: 'to', label: 'إلى تاريخ', kind: 'date', defaultValue: 'today' },
@@ -606,7 +852,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'position',
     path: 'position',
     label: 'ما نملكه وما علينا',
-    description: 'النقدية والقروض لدى المستفيدين وقيمة الأصول والمستحقات لنا وعلينا، لكل صندوق في تاريخ.',
+    description: 'النقدية والقروض لدى المستفيدين وقيمة الأصول والمستحقات لنا وعلينا، لكل صندوق في تاريخ — من الحركات المعتمدة في صناديق نطاقك.',
+    requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }],
     view: (data, context) => {
       const r = data as PositionReport;
@@ -674,6 +921,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     noCsv: true,
     label: 'صندوق القرض الحسن',
     description: 'رصيد أول المدة + التبرعات + التحصيلات − الصرف ± الباقي = رصيد آخر المدة، ثم ما لدى المستفيدين والمنح والإعفاءات والمتبرعون.',
+    requires: ['from', 'to'],
     filters: [FROM, TO],
     view: (data) => {
       const s = data as LoanFundSummary;

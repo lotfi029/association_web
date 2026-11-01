@@ -35,8 +35,7 @@
     }
     <app-account-picker label="الحساب" [fundId]="fundId()" [value]="accountId() || null" (valueChange)="setFilter(accountId, $event)" />
     <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="setFilter(categoryId, $any($event))" />
-    <ams-field label="من تاريخ" kind="date" [value]="from()" (valueChange)="setFilter(from, $any($event))" />
-    <ams-field label="إلى تاريخ" kind="date" [value]="to()" (valueChange)="setFilter(to, $any($event))" />
+    <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFilter(from, $event)" (toChange)="setFilter(to, $event)" />
     <ams-field label="بحث" placeholder="رقم المستند أو مرجع أو ملاحظة" [value]="searchText()" (valueChange)="onSearch($any($event))" />
   </div>
   <div class="filters-foot">
@@ -53,12 +52,16 @@
     @if (rows().length === 0) {
       <ams-empty message="لا حركات بهذه التصفية." />
     } @else {
-      <ams-table
+      <ams-paged-table
         data-testid="transactions-table"
         [columns]="columns"
         [rows]="rows()"
         [rowId]="rowId"
         [cellText]="cellText"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="totalCount()"
+        (pageChanged)="paging.changed($event)"
         (rowClicked)="drawer.open($event.id)"
       >
         <ng-template amsCellTemplate="number" let-row>
@@ -90,8 +93,7 @@
         <ng-template amsCellTemplate="status" let-row>
           <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
         </ng-template>
-      </ams-table>
-      <app-list-pager [page]="page()" [pageSize]="pageSize()" [totalCount]="totalCount()" (pageChanged)="onPage($event)" />
+      </ams-paged-table>
     }
   </ams-card>
 }

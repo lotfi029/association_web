@@ -7,15 +7,29 @@
     </div>
   </div>
 
-  <div class="sb__scroll">
+  <button
+    type="button"
+    class="sb__collapse"
+    data-testid="sb-collapse"
+    [attr.aria-pressed]="rail()"
+    (click)="collapseToggled.emit()"
+  >
+    <ams-icon [name]="rail() ? 'chevronL' : 'chevronR'" [size]="14" />
+    <span class="sr-only">{{ rail() ? 'توسيع القائمة' : 'طي القائمة' }}</span>
+  </button>
+
+  <div class="sb__scroll" (scroll)="closeFlyout(false); hideTooltip()">
     <a
       class="sb__item"
       [routerLink]="home().path"
       [attr.data-nav-id]="home().id"
       [attr.aria-current]="activePageId() === home().id ? 'page' : null"
       [class.sb__item--active]="activePageId() === home().id"
-      [attr.title]="home().label"
       (click)="navigated.emit()"
+      (pointerenter)="showTooltip(home().label, $event)"
+      (pointerleave)="hideTooltip()"
+      (focus)="showTooltip(home().label, $event)"
+      (blur)="hideTooltip()"
     >
       <ams-icon [name]="home().icon" [size]="18" />
       <span class="sb__label">{{ home().label }}</span>
@@ -23,6 +37,27 @@
         <span class="sb__badge num">{{ home().badge }}</span>
       }
     </a>
+
+    <div class="sb__pins" data-testid="sb-pins" [hidden]="pinned().length === 0">
+      <div class="sb__caption">المثبّتة</div>
+      @for (page of pinned(); track page.id) {
+        <a
+          class="sb__subitem sb__subitem--pin"
+          [routerLink]="page.path"
+          [queryParams]="page.query"
+          [attr.data-pin-nav-id]="page.id"
+          [attr.aria-current]="activePageId() === page.id ? 'page' : null"
+          [class.sb__subitem--active]="activePageId() === page.id"
+          (click)="navigated.emit()"
+        >
+          <ams-icon [name]="page.icon" [size]="16" />
+          <span class="sb__label">{{ page.label }}</span>
+          @if (page.badge) {
+            <span class="sb__badge num">{{ page.badge }}</span>
+          }
+        </a>
+      }
+    </div>
 
     @if (modules().length) {
       <div class="sb__sep" role="presentation"></div>
@@ -35,37 +70,57 @@
           type="button"
           class="sb__item sb__item--module"
           [class.sb__item--module-open]="isOpen(group.id!)"
+          [class.sb__item--module-active]="activeGroupId() === group.id"
           [attr.data-mod-id]="group.id"
-          [attr.aria-expanded]="isOpen(group.id!)"
-          [attr.aria-controls]="'sb-group-' + group.id"
-          [attr.title]="group.label"
-          (click)="toggle(group.id!)"
+          [attr.aria-haspopup]="railActive() ? 'menu' : null"
+          [attr.aria-expanded]="railActive() ? flyoutGroupId() === group.id : isOpen(group.id!)"
+          [attr.aria-controls]="railActive() ? (flyoutGroupId() === group.id ? 'sb-flyout' : null) : 'sb-group-' + group.id"
+          (click)="onModuleClick(group, $event)"
+          (keydown)="onModuleKeydown(group, $event)"
+          (focus)="onModuleFocus(group, $event)"
+          (focusout)="onFocusOut($event)"
+          (pointerenter)="onModulePointerEnter(group, $event)"
+          (pointerleave)="onPointerLeave()"
         >
           <ams-icon [name]="group.icon" [size]="18" />
           <span class="sb__label">{{ group.label }}</span>
           @if (!isOpen(group.id!) && groupBadge(group)) {
             <span class="sb__badge num">{{ groupBadge(group) }}</span>
           }
+          @if (groupBadge(group)) {
+            <span class="sb__dot" aria-hidden="true"></span>
+          }
           <span class="sb__chev" aria-hidden="true"><ams-icon name="chevronL" [size]="16" /></span>
         </button>
         <div class="sb__sub" [id]="'sb-group-' + group.id" [hidden]="!isOpen(group.id!)">
           @for (page of group.pages; track page.id) {
-            <a
-              class="sb__subitem"
-              [routerLink]="page.path"
-              [queryParams]="page.query"
-              [attr.data-nav-id]="page.id"
-              [attr.aria-current]="activePageId() === page.id ? 'page' : null"
-              [class.sb__subitem--active]="activePageId() === page.id"
-              [attr.title]="page.label"
-              (click)="navigated.emit()"
-            >
-              <span class="sb__subicon"><ams-icon [name]="page.icon" [size]="16" /></span>
-              <span class="sb__label">{{ page.label }}</span>
-              @if (page.badge) {
-                <span class="sb__badge num">{{ page.badge }}</span>
-              }
-            </a>
+            <div class="sb__row">
+              <a
+                class="sb__subitem"
+                [routerLink]="page.path"
+                [queryParams]="page.query"
+                [attr.data-nav-id]="page.id"
+                [attr.aria-current]="activePageId() === page.id ? 'page' : null"
+                [class.sb__subitem--active]="activePageId() === page.id"
+                (click)="navigated.emit()"
+              >
+                <span class="sb__label">{{ page.label }}</span>
+                @if (page.badge) {
+                  <span class="sb__badge num">{{ page.badge }}</span>
+                }
+              </a>
+              <button
+                type="button"
+                class="sb__pin"
+                [class.sb__pin--on]="isPinned(page.id)"
+                [attr.aria-pressed]="isPinned(page.id)"
+                [disabled]="!isPinned(page.id) && !canPinMore()"
+                (click)="pinToggled.emit(page.id)"
+              >
+                <ams-icon [name]="isPinned(page.id) ? 'pinOff' : 'pin'" [size]="14" />
+                <span class="sr-only">{{ pinLabel(page) }}</span>
+              </button>
+            </div>
           }
         </div>
       </div>
@@ -82,14 +137,59 @@
         [attr.data-nav-id]="page.id"
         [attr.aria-current]="activePageId() === page.id ? 'page' : null"
         [class.sb__item--active]="activePageId() === page.id"
-        [attr.title]="page.label"
         (click)="navigated.emit()"
+        (pointerenter)="showTooltip(page.label, $event)"
+        (pointerleave)="hideTooltip()"
+        (focus)="showTooltip(page.label, $event)"
+        (blur)="hideTooltip()"
       >
         <ams-icon [name]="page.icon" [size]="18" />
         <span class="sb__label">{{ page.label }}</span>
       </a>
     }
   </div>
+
+  @if (flyoutGroup(); as group) {
+    <div
+      #flyout
+      class="sb__flyout"
+      id="sb-flyout"
+      role="menu"
+      tabindex="-1"
+      data-testid="sb-flyout"
+      [attr.data-flyout-group-id]="group.id"
+      [attr.aria-labelledby]="'sb-flyout-title'"
+      [style.top.px]="flyoutTop()"
+      (keydown)="onFlyoutKeydown($event)"
+      (focusout)="onFocusOut($event)"
+      (pointerenter)="onFlyoutPointerEnter()"
+      (pointerleave)="onPointerLeave()"
+    >
+      <div class="sb__flyout-title" id="sb-flyout-title">{{ group.label }}</div>
+      @for (page of group.pages; track page.id) {
+        <a
+          class="sb__flyout-item"
+          role="menuitem"
+          [routerLink]="page.path"
+          [queryParams]="page.query"
+          [attr.data-flyout-nav-id]="page.id"
+          [attr.aria-current]="activePageId() === page.id ? 'page' : null"
+          [class.sb__flyout-item--active]="activePageId() === page.id"
+          (click)="onFlyoutNavigate()"
+        >
+          <ams-icon [name]="page.icon" [size]="16" />
+          <span class="sb__flyout-label">{{ page.label }}</span>
+          @if (page.badge) {
+            <span class="sb__badge num">{{ page.badge }}</span>
+          }
+        </a>
+      }
+    </div>
+  }
+
+  @if (tooltip(); as tip) {
+    <div class="sb__tooltip" aria-hidden="true" [style.top.px]="tip.top">{{ tip.label }}</div>
+  }
 
   <div class="sb__user">
     <span class="sb__avatar" aria-hidden="true">{{ initials() }}</span>

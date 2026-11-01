@@ -12,7 +12,8 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
-import { AppSidebar, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
+import { readJson, writeJson } from '@util/safe-storage';
+import { AppSidebar, MAX_PINS, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
 import { AppTopbar, BellItem } from './app-topbar';
 
 /**
@@ -25,6 +26,9 @@ import { AppTopbar, BellItem } from './app-topbar';
  *
  * `layout` may reach `data/reference` for the scope stores (the ESLint carve-out); nothing else here touches data.
  */
+const COLLAPSED_KEY = 'ams.sidebar.collapsed';
+const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
+
 @Component({
   selector: 'app-shell',
   imports: [RouterOutlet, AppSidebar, AppTopbar, AmsToast],
@@ -37,8 +41,12 @@ import { AppTopbar, BellItem } from './app-topbar';
         [userName]="permissionService.displayName()"
         [userRole]="primaryRole()"
         [open]="drawerOpen()"
+        [rail]="collapsed()"
+        [pinnedIds]="pinnedIds()"
         (signedOut)="signOut()"
         (navigated)="drawerOpen.set(false)"
+        (collapseToggled)="toggleCollapsed()"
+        (pinToggled)="togglePin($event)"
       />
       @if (drawerOpen()) {
         <div class="app-shell__scrim" (click)="drawerOpen.set(false)" aria-hidden="true"></div>
@@ -52,6 +60,7 @@ import { AppTopbar, BellItem } from './app-topbar';
     </div>
     <ams-toast />
   `,
+  host: { '[class.shell--rail]': 'collapsed()' },
 })
 export class Shell {
   protected readonly permissionService = inject(PermissionService);
@@ -64,6 +73,16 @@ export class Shell {
 
   protected readonly today = longDateCairo();
   protected readonly drawerOpen = signal(false);
+
+  /** UIA-S: the user's own sidebar collapse (the 901–1199px rail is forced by CSS whatever this says). */
+  protected readonly collapsed = signal(readJson<unknown>(COLLAPSED_KEY, false) === true);
+
+  /** UIA-S: pinned page ids, per signed-in employee; no employee id → nothing is read or written. */
+  private readonly pinsKey = computed(() => {
+    const id = this.permissionService.employeeId();
+    return id ? `${PINS_KEY_PREFIX}${id}` : null;
+  });
+  private readonly storedPins = signal<readonly string[]>([]);
 
   private readonly has = (p: string) => this.permissionService.has(p);
 
@@ -92,7 +111,7 @@ export class Shell {
   protected readonly scope = computed<IaScope>(() => {
     const page = this.activePage();
     if (!page || page.tabs.length === 0) return null;
-    return resolveTab(page, this.urlParts().query.get(page.tabParam), this.has)?.scope ?? null;
+    return resolveTab(page, this.urlParts().query.get(page.tabParam), this.has, this.urlParts().query.has('open') || this.urlParts().query.has('new'))?.scope ?? null;
   });
 
   /** The badge counts of a page's visible tabs, one entry per badge key (a key shared by two tabs counts once). */
@@ -144,6 +163,12 @@ export class Shell {
     return items;
   });
 
+  /** A pin to a page the user can no longer open is dropped (and the stored list rewritten, in the constructor). */
+  protected readonly pinnedIds = computed<readonly string[]>(() => {
+    const allowed = new Set(this.groups().flatMap((g) => (g.id === null ? [] : g.pages.map((p) => p.id))));
+    return this.storedPins().filter((id) => allowed.has(id)).slice(0, MAX_PINS);
+  });
+
   protected readonly homeLink = computed<SidebarPageLink>(() => {
     const total = this.bell().reduce((sum, b) => sum + b.count, 0);
     return { id: IA_HOME.id, label: IA_HOME.label, icon: IA_HOME.icon, path: IA_HOME.path, query: null, badge: total > 0 ? total : null };
@@ -162,6 +187,30 @@ export class Shell {
       this.currentUrl();
       this.drawerOpen.set(false);
     });
+    effect(() => {
+      const key = this.pinsKey();
+      const raw = key ? readJson<unknown>(key, []) : [];
+      this.storedPins.set(Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []);
+    });
+    effect(() => {
+      const key = this.pinsKey();
+      const kept = this.pinnedIds();
+      if (key && this.groups().length > 0 && kept.length !== this.storedPins().length) writeJson(key, kept);
+    });
+  }
+
+  protected toggleCollapsed(): void {
+    this.collapsed.update((v) => !v);
+    writeJson(COLLAPSED_KEY, this.collapsed());
+  }
+
+  protected togglePin(id: string): void {
+    const key = this.pinsKey();
+    if (!key) return;
+    const current = this.pinnedIds();
+    const next = current.includes(id) ? current.filter((p) => p !== id) : current.length < MAX_PINS ? [...current, id] : current;
+    this.storedPins.set(next);
+    writeJson(key, next);
   }
 
   /** M9 F3/R4: the scope/reference/badge reset happens here, the one `layout` call site that reaches all three, right

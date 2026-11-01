@@ -32,12 +32,10 @@ export interface DistributionItemDetail {
   readonly productId: string;
   readonly batchId: string;
   readonly quantity: number;
-  readonly needId: string | null;
 }
 
 export interface DistributionDetail extends DistributionSummary {
   readonly proofFileId: string | null;
-  readonly entitlementOverrideReason: string | null;
   readonly cancelReason: string | null;
   readonly items: readonly DistributionItemDetail[];
   /** M9 F5/R8 (B1.2-3): the live `Inventory.RequireDistributionProof` setting value, read
@@ -87,13 +85,6 @@ export interface AvailableStockRow {
 export interface AddDistributionItemRequest {
   readonly productId: string;
   readonly quantity: number;
-  readonly needId?: string | null;
   readonly overrideBatchId?: string | null;
 }
 
-/** PUT `/{id}/confirm` — only required when a line's quantity exceeds its linked Need's remaining
- * entitlement for the period AND the caller holds `Inventory.Distributions.OverrideEntitlement`;
- * supplying it otherwise has no effect (server's own contract doc comment). */
-export interface ConfirmDistributionRequest {
-  readonly entitlementOverrideReason?: string | null;
-}

@@ -1,3 +1,4 @@
+import { PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -18,9 +19,10 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
-import { ListPager } from './list-pager';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { AccountPicker } from './account-picker';
 import { TransactionCreateDrawer } from './transaction-create-drawer';
@@ -46,7 +48,7 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
  * W9 (prototype v3.5 `vFTx`) — «الحركات المالية»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
  * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with
  * «كل الصناديق» a fund filter is offered. The account filter searches the accounts lookup (capped at 50, hence a search-select); the category filter lists the categories lookup. The chip
- * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-table` + `ListPager`). Rows open the drawer
+ * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-paged-table`, `PagingQuery`). Rows open the drawer
  * (`?open=`, deep-linkable); «إيراد / مصروف / تحويل» (`…Create`) open the new-document drawer. Initial filters may come
  * from the URL (`?type=&status=&needsReview=true&accountId=&categoryId=`) for the dashboard's links.
  */
@@ -57,9 +59,9 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
     AmsButton,
     AmsCard,
     AmsEmpty,
+    AmsDateRange,
     AmsField,
-    AmsTable,
-    ListPager,
+    AmsPagedTable,
     AmsPill,
     AmsCellTemplateDirective,
     TransactionCreateDrawer,
@@ -97,8 +99,8 @@ export class TransactionsPage {
   protected readonly searchText = signal('');
   private readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(50);
+  /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
+  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.fundId(), this.accountId(), this.categoryId(), this.from(), this.to(), this.needsReview(), this.search()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
 
   constructor() {
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
@@ -149,19 +151,16 @@ export class TransactionsPage {
 
   protected setFilter(target: { set(value: string): void }, value: string | null): void {
     target.set(value ?? '');
-    this.page.set(1);
   }
 
   protected setFund(value: string | null): void {
     this.fundFilter.set(value ?? '');
     this.accountId.set('');
     this.categoryId.set('');
-    this.page.set(1);
   }
 
   protected toggleNeedsReview(): void {
     this.needsReview.update((v) => !v);
-    this.page.set(1);
   }
 
   protected onSearch(value: string | null): void {
@@ -169,20 +168,14 @@ export class TransactionsPage {
     if (this.searchTimer !== null) clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => {
       this.search.set(this.searchText().trim());
-      this.page.set(1);
     }, 300);
   }
 
   protected clearFilters(): void {
     for (const s of [this.type, this.status, this.fundFilter, this.accountId, this.categoryId, this.from, this.to, this.searchText, this.search]) s.set('');
     this.needsReview.set(false);
-    this.page.set(1);
   }
 
-  protected onPage(event: { readonly page: number; readonly pageSize: number }): void {
-    this.page.set(event.page);
-    this.pageSize.set(event.pageSize);
-  }
 
   // ─── the register ────────────────────────────────────────────────────────────────────────
   protected readonly register = httpResource<TransactionPage>(() => {
@@ -199,8 +192,8 @@ export class TransactionsPage {
         to: this.to(),
         needsReview: this.needsReview() ? true : null,
         search: this.search(),
-        page: this.page(),
-        size: this.pageSize(),
+        page: this.paging.page(),
+        size: this.paging.pageSize(),
       }),
     };
   });

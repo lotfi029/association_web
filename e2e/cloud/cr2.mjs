@@ -36,7 +36,7 @@ async function ensureNoFundOfficer() {
     const job = (await must('Admin', 'GET', '/api/job-titles')).find((j) => j.isActive);
     const contract = (await must('Admin', 'GET', '/api/contract-types')).find((c) => c.isActive);
     await must('Admin', 'POST', '/api/employees', {
-      firstNameAr: 'KPROOF', lastNameAr: 'مسؤول قروض بلا صندوق', firstNameEn: 'KPROOF', lastNameEn: 'NoFundOfficer',
+      firstNameAr: 'KPROOF', lastNameAr: 'مسؤول قروض بلا صندوق',
       nationalId: '29001010199901', jobTitleId: job.id, departmentId: dep.id, contractTypeId: contract.id, hireDate: '2026-01-01',
       notes: 'KPROOF CR-WEB', email: LO_EMAIL,
     });

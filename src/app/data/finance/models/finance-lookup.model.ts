@@ -35,6 +35,16 @@ export interface FinanceBeneficiaryLookupItem {
   readonly isActive: boolean;
 }
 
+/** FAM-A6 `FinanceFamilyMemberLookupItem` (`GET /lookups/beneficiaries/{familyId}/members`, `Finance.Sponsorships.Manage`):
+ * the family's ACTIVE members, orphans first, then by number. No national id, gender, age or health. */
+export interface FinanceFamilyMemberLookupItem {
+  readonly id: string;
+  readonly number: string;
+  readonly fullNameAr: string;
+  readonly relationAr: string;
+  readonly isOrphan: boolean;
+}
+
 export interface FinanceKitchenLookupItem {
   readonly id: string;
   readonly nameAr: string;

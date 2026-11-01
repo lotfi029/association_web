@@ -18,7 +18,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
 /**
  * W10 (prototype v3.5 `finBenSection`): the beneficiary drawer's «الكفالات» tab — `GET /api/finance/beneficiaries/{id}/sponsorships`
  * (`Finance.Sponsorships.View`; the drawer renders the tab only then, so never a 403). The API returns the sponsorships in
- * the caller's funds only. A row opens the sponsorship on the finance screen (`/finance/sponsorships?open=`, same gate).
+ * the caller's funds only. A row opens the sponsorship on the finance screen (`/finance/sponsorships?tab=sponsorships&open=`, same gate).
  * Lives in this feature (a feature may not import another) and reads `data/finance` directly.
  */
 @Component({
@@ -36,6 +36,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
             <tr>
               <th>الكفالة</th>
               <th>الكافل</th>
+              <th>الفرد المكفول</th>
               <th class="num">المبلغ</th>
               <th class="num">المحصَّل</th>
               <th class="num">المتأخر</th>
@@ -45,8 +46,18 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
           <tbody>
             @for (s of rows(); track s.id) {
               <tr>
-                <td><a class="bs-link" routerLink="/finance/sponsorships" [queryParams]="{ open: s.id }">{{ s.number }}</a></td>
+                <td><a class="bs-link" routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }">{{ s.number }}</a></td>
                 <td>{{ s.sponsorNameAr }}</td>
+                <td data-testid="bs-member">
+                  @if (s.member; as m) {
+                    {{ m.fullNameAr }} ({{ m.relationAr }})
+                    @if (m.isOrphan) {
+                      <ams-pill variant="info">يتيم</ams-pill>
+                    }
+                  } @else {
+                    الأسرة كلها
+                  }
+                </td>
                 <td class="num">{{ money(s.amount) }} / {{ enumLabel('sponsorshipPreset', s.preset) }}</td>
                 <td class="num">{{ money(s.totals.received) }}</td>
                 <td class="num">{{ s.totals.overdue > 0 ? money(s.totals.overdue) : '—' }}</td>
@@ -54,7 +65,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="bs-empty">لا كفالات لهذا المستفيد.</td>
+                <td colspan="7" class="bs-empty">لا كفالات لهذه الأسرة.</td>
               </tr>
             }
           </tbody>

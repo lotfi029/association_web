@@ -1,3 +1,4 @@
+import { AmsDate } from '@ui/date/date';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -40,7 +41,7 @@ export const REQUEST_ERRORS: Readonly<Record<string, string>> = {
 
 @Component({
   selector: 'app-request-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsReasonDialog, AmsStatusFlow],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsReasonDialog, AmsStatusFlow],
   templateUrl: './request-drawer.html',
   styleUrl: './request-drawer.scss',
 })

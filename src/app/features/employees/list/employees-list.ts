@@ -1,3 +1,4 @@
+import { PagingQuery } from '@core/paging/paging-query';
 import { drawerParam } from '@core/router/drawer-param';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -8,6 +9,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsPager } from '@ui/pager/pager';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { EmployeeCreateForm } from '../create/employee-create-form';
@@ -16,7 +18,6 @@ import { AmsField } from '@ui/field/field';
 import {
   DepartmentSummary,
   EMPLOYEES_DEFAULT_PAGE_SIZE,
-  EMPLOYEES_MAX_PAGE_SIZE,
   EMPLOYMENT_STATUSES,
   EMPLOYMENT_STATUS_LABELS_AR,
   EmployeeListItem,
@@ -48,6 +49,7 @@ const COLUMNS: readonly TableColumn[] = [
     AmsCard,
     AmsEmpty,
     AmsField,
+    AmsPager,
     AmsPill,
     AmsTable,
     AmsCellTemplateDirective,
@@ -65,10 +67,7 @@ export class EmployeesListPage {
   protected readonly columns = COLUMNS;
   protected readonly employmentStatuses = EMPLOYMENT_STATUSES;
   protected readonly statusLabelsMap = EMPLOYMENT_STATUS_LABELS_AR;
-  protected readonly maxPageSize = EMPLOYEES_MAX_PAGE_SIZE;
 
-  protected readonly page = signal(0);
-  protected readonly pageSize = signal(EMPLOYEES_DEFAULT_PAGE_SIZE);
   protected readonly selectedIds = signal<ReadonlySet<string>>(new Set());
   /** W4 (web chain): `?open=<id>` like every other list/drawer pair (the HR «المطابخ» proof deep-links here). */
   private readonly drawer = drawerParam();
@@ -81,30 +80,31 @@ export class EmployeesListPage {
   }
 
   // GetEmployeesQuery filters — searchText/departmentId/status/hasSystemAccess, mirrored
-  // verbatim from the query's param names (GetEmployees.cs). Any filter change resets to page 0.
+  // verbatim from the query's param names (GetEmployees.cs). Any filter change goes back to the first page.
   protected readonly searchText = signal('');
   protected readonly departmentFilter = signal('');
   protected readonly statusFilter = signal<EmploymentStatus | ''>('');
   protected readonly accessFilter = signal<'' | 'true' | 'false'>('');
+  /** UIA-P: 1-based in the URL (`page`, `pageSize`), 0-based on the wire. */
+  protected readonly paging = new PagingQuery(
+    () => [this.searchText(), this.departmentFilter(), this.statusFilter(), this.accessFilter()],
+    { defaultSize: EMPLOYEES_DEFAULT_PAGE_SIZE, total: (): number => this.totalCount() },
+  );
 
   protected onSearchChange(value: string): void {
     this.searchText.set(value);
-    this.page.set(0);
   }
 
   protected onDepartmentChange(value: string): void {
     this.departmentFilter.set(value);
-    this.page.set(0);
   }
 
   protected onStatusChange(value: string): void {
     this.statusFilter.set(value as EmploymentStatus | '');
-    this.page.set(0);
   }
 
   protected onAccessChange(value: string): void {
     this.accessFilter.set(value as '' | 'true' | 'false');
-    this.page.set(0);
   }
 
   private readonly router = inject(Router);
@@ -134,8 +134,7 @@ export class EmployeesListPage {
   protected readonly employees = httpResource<EmployeeListPage>(() => ({
     url: '/api/employees',
     params: {
-      page: this.page(),
-      pageSize: this.pageSize(),
+      ...this.paging.params(),
       ...(this.searchText() ? { searchText: this.searchText() } : {}),
       ...(this.departmentFilter() ? { departmentId: this.departmentFilter() } : {}),
       ...(this.statusFilter() ? { status: this.statusFilter() } : {}),
@@ -149,15 +148,6 @@ export class EmployeesListPage {
 
   protected readonly items = computed(() => this.employees.value()?.items ?? []);
   protected readonly totalCount = computed(() => this.employees.value()?.totalCount ?? 0);
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize())));
-
-  protected nextPage(): void {
-    if (this.page() + 1 < this.pageCount()) this.page.update((p) => p + 1);
-  }
-
-  protected prevPage(): void {
-    if (this.page() > 0) this.page.update((p) => p - 1);
-  }
 
   protected readonly rowId = (row: EmployeeListItem) => row.id;
   protected readonly cellText = (row: EmployeeListItem, key: string): string => {

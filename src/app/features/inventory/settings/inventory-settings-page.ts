@@ -12,11 +12,10 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
 
-type SettingEditorKind = 'bool' | 'enum-anchor' | 'warehouse' | 'number' | 'managed-from';
+type SettingEditorKind = 'bool' | 'warehouse' | 'number' | 'managed-from';
 
 const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: 'bool',
-  [INVENTORY_SETTING_KEYS.NeedPeriodAnchor]: 'enum-anchor',
   [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: 'warehouse',
   [INVENTORY_SETTING_KEYS.ExpiryWarningDays]: 'number',
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: 'number',
@@ -33,11 +32,6 @@ const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
  * «إعداد آخر» and no description, never to its Latin text.
  */
 const SETTING_TEXT: Record<string, { readonly label: string; readonly group: string; readonly description: string }> = {
-  [INVENTORY_SETTING_KEYS.NeedPeriodAnchor]: {
-    label: 'بداية فترة الاستحقاق',
-    group: 'الاحتياجات',
-    description: 'بداية فترة الاستحقاق: تقويمية (بداية الشهر/الأسبوع) أو متحركة (من تاريخ بدء الاحتياج).',
-  },
   [INVENTORY_SETTING_KEYS.ExpiryWarningDays]: {
     label: 'أيام التنبيه قبل الانتهاء',
     group: 'المخزون',
@@ -46,7 +40,7 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: {
     label: 'إلزام إثبات الاستلام',
     group: 'الصرف',
-    description: 'يمنع تأكيد الصرف للمستفيد قبل رفع إثبات الاستلام.',
+    description: 'يمنع تأكيد الصرف للأسرة قبل رفع إثبات الاستلام.',
   },
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: {
     label: 'حد اعتماد التسويات',
@@ -111,11 +105,6 @@ const BOOL_OPTIONS: readonly FieldOption[] = [
   { value: 'False', label: 'لا' },
 ];
 
-const ANCHOR_OPTIONS: readonly FieldOption[] = [
-  { value: 'Calendar', label: 'تقويمية' },
-  { value: 'Rolling', label: 'متحركة' },
-];
-
 /** M1 — `/inventory/settings` (prototype `vInvSettings`). Edited key-by-key: each row keeps its
  * own pending value and its own save button, matching the server's own `PUT /{key}` per-key
  * contract exactly (there is no bulk-update endpoint). */
@@ -156,7 +145,6 @@ export class InventorySettingsPage {
   protected optionsFor(key: string): readonly FieldOption[] {
     const kind = this.editorKindFor(key);
     if (kind === 'bool') return BOOL_OPTIONS;
-    if (kind === 'enum-anchor') return ANCHOR_OPTIONS;
     if (kind === 'warehouse') return this.warehouseOptions();
     return [];
   }

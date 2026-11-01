@@ -81,7 +81,7 @@
                 <div class="row">
                   <div>
                     <b>{{ k.fullNameAr || '—' }}</b>
-                    <span class="meta">{{ k.employeeNumber }} — منذ {{ k.assignedOn }}</span>
+                    <span class="meta">{{ k.employeeNumber }} — منذ <ams-date [value]="k.assignedOn" /></span>
                   </div>
                   @if (permissions.has(InventoryPermissions.Warehouses.AssignKeeper)) {
                     <ams-button

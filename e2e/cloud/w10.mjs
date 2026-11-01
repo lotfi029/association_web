@@ -5,7 +5,7 @@
 // run's own General cash account. Every UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the
 // visible-GUID check; the touched pages get the Latin-word check and the responsive sweep.
 import { chain, finlib, lib } from './chain.mjs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { fillDate, latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
 const proof = new Proof('w10');
 const browser = await launch();
@@ -57,14 +57,14 @@ try {
   const accountId = await fin.createAccount(fm, { nameAr: accountName, fundId: GEN, opening: 100 });
   const donorName = `KPROOF-متبرع ${tag}`;
   const beneficiaryName = `KPROOF-مستفيد ${tag}`;
+  // BS-W6 (BS-A5): a new sponsorship is open-ended — no end date; it started 20 days ago, so only its first month has begun.
   const start = lib.dayOffset(-20);
-  const end = monthsLater(start, 3);
-  log(`data ${tag}: account ${accountName}, donor ${donorName}, beneficiary ${beneficiaryName}, ${start} → ${end}`);
+  log(`data ${tag}: account ${accountName}, donor ${donorName}, beneficiary ${beneficiaryName}, from ${start} (open-ended)`);
 
   // ─── Accountant: the list, then a monthly sponsorship created in the UI ──────────────────────────────────
   const acs = await login(browser, 'Accountant');
-  await visit(acs.page, '/finance/sponsorships');
-  await acs.page.locator('h1', { hasText: 'الكفالات' }).waitFor({ timeout: 10000 });
+  await visit(acs.page, '/finance/sponsorships?tab=sponsorships');
+  await acs.page.locator('h1', { hasText: 'الكفالات' }).first().waitFor({ timeout: 10000 });
   await proof.step(acs, 'W10 sponsorships list', { expectUrl: '/finance/sponsorships' });
   await latin(acs, 'the sponsorships list');
   await proof.sweep(acs, 'w10-acc-list', { table: true });
@@ -76,8 +76,7 @@ try {
   await pick(form.locator('app-finance-beneficiary-picker'), beneficiaryName);
   await field(form, 'المبلغ لكل فترة').locator('input').fill('1000');
   await field(form, 'الدورية').locator('select').selectOption('Monthly');
-  await field(form, 'من').locator('input').fill(start);
-  await field(form, 'إلى').locator('input').fill(end);
+  await fillDate(field(form, 'تبدأ من'), start);
   if (await field(form, 'الصندوق').count()) await field(form, 'الصندوق').locator('select').selectOption(GEN);
   await field(form, 'الغرض (اختياري)').locator('input').fill(`KPROOF W10 كفالة شهرية ${tag}`);
   const [createRes] = await Promise.all([res(acs.page, 'POST', '/api/finance/sponsorships'), acs.page.getByRole('button', { name: 'إنشاء الكفالة' }).click()]);
@@ -85,14 +84,15 @@ try {
   numbers.sponsorship = (await lib.api('GET', `/api/finance/sponsorships/${spnId}`, fm)).number;
   proof.check('W10 Accountant: «إنشاء الكفالة» → POST 201, a Draft opens in the drawer', createRes.status() === 201, numbers.sponsorship);
   await drawer(acs.page).locator('[data-testid="sponsorship-info"]').waitFor({ timeout: 10000 });
-  await proof.step(acs, `W10 sponsorship ${numbers.sponsorship} created (Draft)`, { expectUrl: '/finance/sponsorships?open=' });
+  await proof.step(acs, `W10 sponsorship ${numbers.sponsorship} created (Draft)`, { expectUrl: '/finance/sponsorships?tab=sponsorships&open=' });
   await latin(acs, 'the Draft sponsorship drawer');
 
   // activate
   const [actRes] = await Promise.all([res(acs.page, 'POST', `/api/finance/sponsorships/${spnId}/activate`), drawer(acs.page).getByRole('button', { name: 'تفعيل وتوليد الجدول' }).click()]);
-  await drawer(acs.page).locator('[data-testid="schedule"]').waitFor({ timeout: 10000 });
-  const rows0 = await drawer(acs.page).locator('[data-testid="installment-row"]').count();
-  proof.check('W10 Accountant: «تفعيل وتوليد الجدول» → 204; the schedule tab shows 3 monthly installments', actRes.status() === 204 && rows0 === 3, `${rows0} rows`);
+  await drawer(acs.page).locator('[data-testid="month-grid"]').waitFor({ timeout: 10000 });
+  const rows0 = await drawer(acs.page).locator('[data-testid="month-card"]').count();
+  const apiRows0 = (await lib.api('GET', `/api/finance/sponsorships/${spnId}`, fm)).installments.length;
+  proof.check('W10 Accountant: «تفعيل وتوليد الجدول» → 204; «جدول الشهور» shows the open-ended schedule a year ahead (= the API)', actRes.status() === 204 && rows0 === apiRows0 && rows0 >= 13, `${rows0} cards, API ${apiRows0}`);
   await proof.step(acs, `W10 ${numbers.sponsorship} activated`);
   await latin(acs, 'the schedule tab');
   await proof.sweep(acs, 'w10-acc-schedule', { drawer: '.ams-drawer' });
@@ -127,92 +127,75 @@ try {
   log(`approved ${numbers.payment1}: installments ${afterPay.installments.map((i) => `${i.seqNo}:${i.paymentStatus}:${i.paidAmount}`).join(', ')}; totals expected ${afterPay.totals.expected}, received ${afterPay.totals.received}, remaining ${afterPay.totals.remaining}, overdue ${afterPay.totals.overdue}`);
   await acs.page.reload();
   await acs.page.waitForLoadState('networkidle');
-  await tab(acs.page, 'جدول الاستحقاقات');
+  await tab(acs.page, 'جدول الشهور');
+  // BS-A9 (D1): FIFO over every Open row — month 1 (started) paid, month 2 (not started) half paid in advance.
+  await drawer(acs.page).getByRole('button', { name: 'جدول', exact: true }).click();
   const sch = await drawer(acs.page).locator('[data-testid="installment-row"]').allInnerTexts();
-  proof.check('W10 Accountant: after approval the schedule shows installment 1 «مدفوع» (1,000.00) and 2 «مدفوع جزئيًا» (500.00)',
-    sch[0]?.includes('مدفوع') && !sch[0]?.includes('جزئي') && sch[1]?.includes('مدفوع جزئيًا') && sch[1]?.includes('500.00'),
-    sch.map((r) => r.replace(/\s+/g, ' ')).join(' | '));
+  proof.check('W10 Accountant: after approval month 1 «مدفوع» (1,000.00), month 2 not started with 500.00 paid in advance (FIFO) — «مدفوع جزئيًا مقدمًا» (BS-W7 C-3)',
+    sch[0]?.includes('مدفوع') && sch[0]?.includes('1,000.00') && sch[1]?.includes('مدفوع جزئيًا مقدمًا') && sch[1]?.includes('500.00'),
+    sch.slice(0, 2).map((r) => r.replace(/\s+/g, ' ')).join(' | '));
   await tab(acs.page, 'الكفالة');
   const totals = await text(drawer(acs.page).locator('[data-testid="sponsorship-totals"]'));
-  proof.check('W10 Accountant: totals expected 3,000.00 / received 1,500.00 / remaining 1,500.00', totals.includes('3,000.00') && totals.includes('1,500.00'), totals);
+  proof.check('W10 Accountant: totals expected 1,000.00 (started months) / received 1,500.00 / remaining 0.00 / «مدفوع مقدمًا» 500.00 (P1)',
+    afterPay.totals.expected === 1000 && afterPay.totals.received === 1500 && afterPay.totals.remaining === 0 && afterPay.totals.advance === 500 && totals.includes('1,500.00') && totals.includes('500.00'), totals);
   await tab(acs.page, 'المدفوعات');
   const approvedRow = await text(drawer(acs.page).locator('[data-testid="payment-row"]').first());
-  proof.check('W10 Accountant: the approved payment shows its allocation «على الأقساط: 1,500.00»', approvedRow.includes('على الأقساط: 1,500.00') && approvedRow.includes('معتمد'), approvedRow);
+  proof.check('W10 Accountant: the approved payment shows its allocation «على الشهور: 1,500.00»', approvedRow.includes('على الشهور: 1,500.00') && approvedRow.includes('معتمد'), approvedRow);
   await proof.step(acs, `W10 ${numbers.sponsorship} after approval`);
   await tab(acs.page, 'الكفالة');
   await proof.sweep(acs, 'w10-acc-info', { drawer: '.ams-drawer' });
 
   // suspend (from today) and resume
   const d = drawer(acs.page);
-  await field(d.locator('[data-testid="sponsorship-suspend"]'), 'موقوفة من').locator('input').fill(lib.today());
+  await fillDate(field(d.locator('[data-testid="sponsorship-suspend"]'), 'موقوفة من'), lib.today());
   const [susRes] = await Promise.all([res(acs.page, 'POST', `/api/finance/sponsorships/${spnId}/suspend`), d.getByRole('button', { name: 'إيقاف مؤقت' }).click()]);
   await d.getByRole('button', { name: 'استئناف' }).waitFor({ timeout: 10000 });
   const suspended = await lib.api('GET', `/api/finance/sponsorships/${spnId}`, fm);
   const susText = await text(d.locator('[data-testid="sponsorship-info"]'));
-  proof.check('W10 Accountant: «إيقاف مؤقت» → 204, status «موقوفة», the partly-paid future installment parked (remaining 0.00)',
-    susRes.status() === 204 && suspended.status === 'Suspended' && susText.includes('موقوفة') && suspended.totals.remaining === 0,
+  proof.check('W10 Accountant: «إيقاف مؤقت» → 204, status «موقوفة», the not-fully-paid months from today parked',
+    susRes.status() === 204 && suspended.status === 'Suspended' && susText.includes('موقوفة') && suspended.installments.some((i) => i.state === 'Suspended'),
     `status ${suspended.status}, remaining ${suspended.totals.remaining}, installments ${suspended.installments.map((i) => `${i.seqNo}:${i.state}`).join(',')}`);
   await proof.step(acs, `W10 ${numbers.sponsorship} suspended`);
   const [resRes] = await Promise.all([res(acs.page, 'POST', `/api/finance/sponsorships/${spnId}/resume`), d.getByRole('button', { name: 'استئناف' }).click()]);
   await d.locator('[data-testid="sponsorship-suspend"]').waitFor({ timeout: 10000 });
   const resumed = await lib.api('GET', `/api/finance/sponsorships/${spnId}`, fm);
-  proof.check('W10 Accountant: «استئناف» → 204, Active again, remaining back to 1,500.00', resRes.status() === 204 && resumed.status === 'Active' && resumed.totals.remaining === 1500,
+  proof.check('W10 Accountant: «استئناف» → 204, Active again, no month parked', resRes.status() === 204 && resumed.status === 'Active' && resumed.installments.every((i) => i.state !== 'Suspended'),
     `status ${resumed.status}, remaining ${resumed.totals.remaining}`);
   await proof.step(acs, `W10 ${numbers.sponsorship} resumed`);
 
-  // overpay under Reject → the Arabic 409
+  // BS-W6 (BS-A5/A9): no overpayment policy — the sponsor settings are the grace only; a big payment is an advance.
   await tab(acs.page, 'إعدادات الكافل');
   await d.locator('[data-testid="sponsor-settings"]').waitFor({ timeout: 10000 });
   const settings0 = await text(d.locator('[data-testid="sponsor-settings"]'));
-  await field(d, 'الدفع الزائد').locator('select').selectOption('Reject');
+  await field(d, 'مهلة التأخر (يوم)').locator('input').fill('0');
   const [setRes] = await Promise.all([res(acs.page, 'PUT', '/settings'), d.getByRole('button', { name: 'حفظ لهذا الكافل' }).click()]);
   await acs.page.waitForTimeout(400);
   const settings1 = await text(d.locator('[data-testid="sponsor-settings"]'));
-  proof.check('W10 Accountant: «إعدادات الكافل» first reads «الافتراضي العام»; saving Reject → PUT 204 and «مخصص»',
-    settings0.includes('الافتراضي العام') && setRes.status() === 204 && settings1.includes('رفض الزيادة') && settings1.includes('مخصص'), `${settings0} → ${settings1}`);
+  proof.check('W10 Accountant: «إعدادات الكافل» first reads «الافتراضي العام», no «الدفع الزائد»; saving grace 0 → PUT {graceDays} 204 and «مخصص»',
+    settings0.includes('الافتراضي العام') && !settings0.includes('الدفع الزائد') && setRes.status() === 204 && JSON.stringify(Object.keys(JSON.parse(setRes.request().postData() ?? '{}'))) === '["graceDays"]' && settings1.includes('مخصص'),
+    `${settings0} → ${settings1}`);
   await latin(acs, 'the sponsor settings tab');
   await proof.sweep(acs, 'w10-acc-settings', { drawer: '.ams-drawer' });
   await tab(acs.page, 'المدفوعات');
   await chooseAccount(acs.page, payForm, accountName, accountId);
-  await field(payForm, 'المبلغ').locator('input').fill('1600');
-  const [overRes] = await Promise.all([res(acs.page, 'POST', `/api/finance/sponsorships/${spnId}/payments`), d.getByRole('button', { name: 'تسجيل الدفعة' }).click()]);
-  const overBody = await overRes.json().catch(() => ({}));
-  await d.locator('[data-testid="payment-error"]').waitFor({ timeout: 8000 });
-  const overMsg = await text(d.locator('[data-testid="payment-error"]'));
-  proof.check('W10 Accountant: 1,600.00 on 1,500.00 remaining under Reject → 409 Sponsorship.Overpaid with the Arabic message',
-    overRes.status() === 409 && overBody.title === 'Sponsorship.Overpaid' && overMsg.includes('أكبر من المتبقي'), `${overRes.status()} ${overBody.title}: «${overMsg}»`);
-  await proof.step(acs, 'W10 overpay under Reject');
-  await latin(acs, 'the Overpaid message');
-
-  // under Credit → accepted, approved, credit shown
-  await tab(acs.page, 'إعدادات الكافل');
-  await d.locator('[data-testid="sponsor-settings"]').waitFor({ timeout: 10000 });
-  await field(d, 'الدفع الزائد').locator('select').selectOption('Credit');
-  const [setRes2] = await Promise.all([res(acs.page, 'PUT', '/settings'), d.getByRole('button', { name: 'حفظ لهذا الكافل' }).click()]);
-  await acs.page.waitForTimeout(400);
-  await tab(acs.page, 'المدفوعات');
-  await chooseAccount(acs.page, payForm, accountName, accountId);
-  await field(payForm, 'المبلغ').locator('input').fill('1600');
-  const [creditRes] = await Promise.all([res(acs.page, 'POST', `/api/finance/sponsorships/${spnId}/payments`), d.getByRole('button', { name: 'تسجيل الدفعة' }).click()]);
-  const pay2 = (await creditRes.json()).id;
+  await field(payForm, 'المبلغ').locator('input').fill('20000');
+  const [bigRes] = await Promise.all([res(acs.page, 'POST', `/api/finance/sponsorships/${spnId}/payments`), d.getByRole('button', { name: 'تسجيل الدفعة' }).click()]);
+  const pay2 = (await bigRes.json()).id;
   numbers.payment2 = (await fin.txn(fm, pay2)).number;
-  proof.check('W10 Accountant: under Credit (PUT 204) the same 1,600.00 → POST 201', setRes2.status() === 204 && creditRes.status() === 201, numbers.payment2);
+  proof.check('W10 Accountant: 20,000.00 (far above what is due) → POST 201 — no ceiling, no Overpaid', bigRes.status() === 201, numbers.payment2);
   await fin.approve(fm, pay2);
+  const afterBig = await lib.api('GET', `/api/finance/sponsorships/${spnId}`, fm);
   await acs.page.reload();
   await acs.page.waitForLoadState('networkidle');
-  const credit = d.locator('[data-testid="sponsorship-credit"]');
-  await credit.waitFor({ timeout: 10000 });
-  const creditText = await text(credit);
-  const afterCredit = await lib.api('GET', `/api/finance/sponsorships/${spnId}`, fm);
-  proof.check('W10 Accountant: after approval the drawer shows «رصيد دائن على الكفالة: 100.00»', creditText.includes('100.00') && afterCredit.totals.credit === 100,
-    `credit ${afterCredit.totals.credit}, received ${afterCredit.totals.received}, remaining ${afterCredit.totals.remaining}`);
   await tab(acs.page, 'المدفوعات');
-  const creditRow = await text(d.locator('[data-testid="payment-row"]', { hasText: numbers.payment2 }).first());
-  proof.check('W10 Accountant: the second payment shows «على الأقساط: 1,500.00، رصيد دائن: 100.00»', creditRow.includes('رصيد دائن: 100.00') && creditRow.includes('على الأقساط: 1,500.00'), creditRow);
-  await proof.step(acs, `W10 payment ${numbers.payment2} with credit`);
+  const bigRow = await text(d.locator('[data-testid="payment-row"]', { hasText: numbers.payment2 }).first());
+  proof.check('W10 Accountant: approved → all 20,000.00 on the months (the open-ended schedule grew to absorb it, D1b); «مدفوع مقدمًا» = the API',
+    bigRow.includes('على الشهور: 20,000.00') && afterBig.totals.advance === 20500 && afterBig.totals.received === 21500,
+    `${bigRow}; API advance ${afterBig.totals.advance}, received ${afterBig.totals.received}, rows ${afterBig.installments.length}`);
+  await proof.step(acs, `W10 payment ${numbers.payment2} as an advance`);
 
   // filters: overdueOnly and the sponsor filter
-  await visit(acs.page, '/finance/sponsorships');
+  await visit(acs.page, '/finance/sponsorships?tab=sponsorships');
   await acs.page.locator('[data-testid="sponsorship-filters"] ams-supplier-lookup-picker .ams-entity-picker__input').waitFor();
   await pick(acs.page.locator('[data-testid="sponsorship-filters"] ams-supplier-lookup-picker'), donorName);
   await acs.page.waitForLoadState('networkidle');
@@ -230,7 +213,7 @@ try {
 
   // ─── KitchenAccountant: a sponsor with a Kitchen and a General sponsorship → settings 404 (FIN-FIX-1 C2) ──────
   const mixed = (await lib.api('POST', '/api/suppliers', f.tokens.admin, {
-    nameAr: `KPROOF-كافل مختلط W10 ${tag}`, nameEn: null, supplierType: 'DonorIndividual', phone: null, email: null, address: null,
+    nameAr: `KPROOF-كافل مختلط W10 ${tag}`, supplierType: 'DonorIndividual', phone: null, email: null, address: null,
     contactPerson: null, taxNumber: null, notes: 'KPROOF W10' })).id;
   const mk = async (fundId) => (await lib.api('POST', '/api/finance/sponsorships', fm, {
     sponsorSupplierId: mixed, beneficiaryId: f.ids.beneficiary, fundId, categoryId: null, amount: 200, preset: 'Monthly', intervalUnit: null,
@@ -240,7 +223,7 @@ try {
   const kaApi = await lib.request('GET', `/api/finance/sponsors/${mixed}/settings`, { token: ka });
   const kaApiGeneral = await lib.request('GET', `/api/finance/sponsors/${f.ids.donor}/settings`, { token: ka });
   const kas = await login(browser, 'KitchenAccountant');
-  await visit(kas.page, `/finance/sponsorships?open=${kitchenSpn}`);
+  await visit(kas.page, `/finance/sponsorships?tab=sponsorships&open=${kitchenSpn}`);
   await drawer(kas.page).locator('[data-testid="sponsorship-info"]').waitFor({ timeout: 10000 });
   await tab(kas.page, 'إعدادات الكافل');
   const denied = drawer(kas.page).locator('[data-testid="sponsor-settings-denied"]');
@@ -256,7 +239,7 @@ try {
   await proof.step(kas, 'W10 KitchenAccountant sponsor settings (C2)');
   await latin(kas, 'the denied sponsor settings');
   await proof.sweep(kas, 'w10-ka-settings-denied', { drawer: '.ams-drawer' });
-  await visit(kas.page, `/finance/sponsorships?open=${generalSpn}`);
+  await visit(kas.page, `/finance/sponsorships?tab=sponsorships&open=${generalSpn}`);
   const notIn = drawer(kas.page).locator('[data-testid="not-in-scope"]');
   await notIn.waitFor({ timeout: 8000 });
   proof.check('W10 KitchenAccountant: a General sponsorship by URL reads «غير موجود»', (await text(notIn)).includes('غير موجود'), await text(notIn));
@@ -285,8 +268,8 @@ try {
   await supSettings.waitFor({ timeout: 10000 });
   const supText = await text(supTab);
   const supSet = await text(supSettings);
-  proof.check('W10 Admin: the supplier drawer\'s «الكفالات» tab lists the sponsorship; «إعدادات الكافل» shows Credit «مخصص»',
-    supText.includes(numbers.sponsorship) && supText.includes(beneficiaryName) && supSet.includes('رصيد دائن') && supSet.includes('مخصص'), `${supText.slice(0, 120)} | ${supSet}`);
+  proof.check('W10 Admin: the supplier drawer\'s «الكفالات» tab lists the sponsorship; «إعدادات الكافل» shows the grace «مخصص», no policy',
+    supText.includes(numbers.sponsorship) && supText.includes(beneficiaryName) && !supSet.includes('الدفع الزائد') && supSet.includes('مخصص'), `${supText.slice(0, 120)} | ${supSet}`);
   await proof.step(adm, 'W10 supplier «الكفالات» tab');
   await latin(adm, 'the supplier sponsorships tab');
   await proof.sweep(adm, 'w10-admin-supplier-tab', { drawer: '.ams-drawer' });

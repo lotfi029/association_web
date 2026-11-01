@@ -1,0 +1,102 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { Component, input, model, output } from '@angular/core';
+import { AmsButton } from '@ui/button/button';
+import { useFocusReturn } from '@ui/overlay/focus-return';
+import { useOverlay } from '@ui/overlay/overlay-stack';
+
+let confirmDialogIds = 0;
+
+/**
+ * BS-W3: a yes/no confirmation (removing an attachment, deleting a beneficiary) — the `ams-reason-dialog` shape without
+ * the text field. `role="dialog" aria-modal="true"` named by its title and described by its text, focus trapped
+ * (`CdkTrapFocus`, the safe «رجوع» first) and returned to the opener on close, Escape = «رجوع» only when it is the top
+ * overlay (`useOverlay`), never reaching a drawer underneath. `request()` resolves `true` on confirm, `false` otherwise.
+ * `busy` keeps it open with both buttons disabled while the caller's request runs.
+ */
+@Component({
+  selector: 'ams-confirm-dialog',
+  imports: [CdkTrapFocus, AmsButton],
+  template: `
+    @if (open()) {
+      <div
+        class="ams-scrim"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-labelledby]="titleId"
+        [attr.aria-describedby]="description() ? descId : null"
+        (keydown.escape)="onEscape($event)"
+      >
+        <div class="ams-confirm-dialog" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+          <h2 [id]="titleId">{{ title() }}</h2>
+          @if (description()) {
+            <p class="ams-confirm-dialog__desc" [id]="descId">{{ description() }}</p>
+          }
+          <ng-content />
+          <div class="ams-confirm-dialog__actions">
+            <ams-button variant="secondary" [disabled]="busy()" (click)="onDismiss()">{{ cancelLabel() }}</ams-button>
+            <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onConfirm()">{{ confirmLabel() }}</ams-button>
+          </div>
+        </div>
+      </div>
+    }
+  `,
+  styleUrl: './confirm-dialog.scss',
+  host: { style: 'display: contents' },
+})
+export class AmsConfirmDialog {
+  readonly open = model(false);
+  readonly title = input<string>('تأكيد');
+  readonly description = input<string>('');
+  readonly confirmLabel = input<string>('تأكيد');
+  readonly cancelLabel = input<string>('رجوع');
+  readonly danger = input(true);
+  readonly busy = input(false);
+
+  readonly confirmed = output<void>();
+  readonly dismissed = output<void>();
+
+  protected readonly titleId = `ams-confirm-dialog-title-${++confirmDialogIds}`;
+  protected readonly descId = `ams-confirm-dialog-desc-${confirmDialogIds}`;
+  private readonly overlay = useOverlay(() => this.open(), 'confirm-dialog');
+  private resolver: ((value: boolean) => void) | null = null;
+
+  constructor() {
+    useFocusReturn(() => this.open());
+  }
+
+  /** Opens the dialog; resolves `true` on confirm, `false` on «رجوع» / Escape. */
+  request(): Promise<boolean> {
+    this.open.set(true);
+    return new Promise<boolean>((resolve) => {
+      this.resolver = resolve;
+    });
+  }
+
+  /** Closes it from the caller (after a busy confirm finished). */
+  close(): void {
+    this.open.set(false);
+  }
+
+  protected onConfirm(): void {
+    if (this.busy()) return;
+    this.confirmed.emit();
+    this.settle(true);
+  }
+
+  protected onEscape(event: Event): void {
+    event.stopPropagation();
+    event.preventDefault();
+    if (this.overlay.isTop() && !this.busy()) this.onDismiss();
+  }
+
+  protected onDismiss(): void {
+    this.open.set(false);
+    this.dismissed.emit();
+    this.settle(false);
+  }
+
+  private settle(value: boolean): void {
+    this.resolver?.(value);
+    this.resolver = null;
+  }
+}

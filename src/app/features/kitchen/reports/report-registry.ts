@@ -57,6 +57,10 @@ export interface KitchenReportDef {
   readonly key: string;
   readonly label: string;
   readonly description: string;
+  /** UIA-R [W5]: the params the report does not run without (none in kitchen — every filter is optional). */
+  readonly requires: readonly string[];
+  /** UIA-R: «طباعة» is offered (default true). */
+  readonly printable?: boolean;
   readonly filters: readonly KitchenReportFilterDef[];
   readonly columns: readonly KitchenReportColumnDef<unknown>[];
   /** `seasonApi`: W6 (SE-W) — the reports under `/api/kitchen/reports/*` (e.g. «الوجبات حسب الراعي») live on
@@ -106,6 +110,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'stock',
     label: 'مخزون المطبخ',
     description: 'رصيد كل مطبخ من المواد الخام حاليًا.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'productId', label: 'الصنف', kind: 'product' },
@@ -124,6 +129,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'consumption',
     label: 'استهلاك المواد',
     description: 'إجمالي ما استُهلك من كل صنف عبر أوامر الإنتاج.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'productId', label: 'الصنف', kind: 'product' },
@@ -141,6 +147,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'production-cost',
     label: 'تكلفة الإنتاج',
     description: 'تكلفة كل أمر إنتاج تم تنفيذه.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'mealId', label: 'الوجبة', kind: 'meal' },
@@ -161,10 +168,11 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
   {
     key: 'meal-distributions',
     label: 'صرف الوجبات',
-    description: 'كل سطر صرف وجبات — جماعي أو لمستفيد محدد.',
+    description: 'كل سطر صرف وجبات — جماعي أو لأسرة محددة.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' },
+      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' },
       { param: 'mode', label: 'النوع', kind: 'mealDistributionMode' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
@@ -176,7 +184,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'mode', label: 'النوع', value: (r: MealDistributionReportRow) => distributionModeLabel(r.mode) },
       { key: 'meal', label: 'الوجبة', value: (r: MealDistributionReportRow, c) => mealName(c, r.mealId) },
       { key: 'qty', label: 'الكمية', value: (r: MealDistributionReportRow) => String(r.qty) },
-      { key: 'beneficiary', label: 'المستفيد', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.beneficiaryId) },
+      { key: 'beneficiary', label: 'الأسرة', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.beneficiaryId) },
     ],
     fetch: (api, p) => api.mealDistributions(p),
   },
@@ -184,6 +192,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'material-waste',
     label: 'إتلاف المواد',
     description: 'كل إذن إتلاف مواد خام.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
@@ -202,6 +211,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'meal-waste',
     label: 'هدر الوجبات',
     description: 'كل تسجيل هدر وجبات جاهزة.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
@@ -220,6 +230,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'request-fulfilment',
     label: 'تلبية طلبات المواد',
     description: 'كل سطر طلب مواد — المطلوب مقابل المصروف فعليًا.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
@@ -239,6 +250,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'planned-vs-produced',
     label: 'المخطط مقابل المُنتَج',
     description: 'كل بند خطة إنتاج مقابل أمر الإنتاج الذي وُلِّد منه، إن وُجد.',
+    requires: [],
     filters: [{ param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' }],
     columns: [
       { key: 'plan', label: 'رقم الخطة', value: (r: PlannedVsProducedReportRow) => r.planNumber },
@@ -254,6 +266,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'material-returns',
     label: 'مرتجعات المواد',
     description: 'كل مرتجع مواد من مطبخ إلى المخزن.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
@@ -273,6 +286,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'meals-by-sponsor',
     label: 'الوجبات حسب الراعي',
     description: 'أوامر الإنتاج المنفذة وحصصها لكل راعٍ — المنتج والمصروف والهدر.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'from', label: 'من تاريخ', kind: 'date' },
@@ -300,6 +314,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     key: 'extras',
     label: 'المواد الإضافية',
     description: 'المواد التي طُلبت فوق الوصفة لكل وجبة ومادة وسبب، مع ما تكرّر بما يكفي لاقتراح تحديث الوصفة.',
+    requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
       { param: 'mealId', label: 'الوجبة', kind: 'meal' },

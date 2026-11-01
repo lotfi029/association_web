@@ -11,10 +11,12 @@ import { EXTRA_STATUS_TONE, hasMoney, type ExtraListStatus, type ProductionExtra
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel } from '@util/enum-labels';
-import { ServerPaging, totalCount } from '@util/server-paging';
+import { PagingQuery } from '@core/paging/paging-query';
+import { totalCount } from '@util/server-paging';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
@@ -72,7 +74,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-extras-list-page',
-  imports: [AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, AmsTabs, KitExtraDrawer, KitExtraForm],
+  imports: [AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, AmsTabs, KitExtraDrawer, KitExtraForm],
   templateUrl: './extras-list.html',
   styleUrl: './extras-list.scss',
 })
@@ -114,7 +116,7 @@ export class ExtrasListPage {
       : [],
   );
 
-  protected readonly paging = new ServerPaging(() => [this.segment(), this.kitchenId(), this.mealId(), this.from(), this.to()].join('|'));
+  protected readonly paging = new PagingQuery(() => [this.segment(), this.kitchenId(), this.mealId(), this.from(), this.to()].join('|'), { total: (): number => this.total() });
   protected readonly extras = httpResource<readonly ProductionExtraSummary[]>(() => ({
     url: '/api/kitchen/extras',
     params: new HttpParams({

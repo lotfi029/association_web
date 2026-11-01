@@ -26,43 +26,4 @@
   }
 }
 
-.ams-field {
-  height: 38px;
-  border: 1px solid var(--border-2);
-  border-radius: var(--r-input);
-  background: var(--surface);
-  padding: 0 var(--s3);
-  font: inherit;
-  font-size: 14px;
-  color: var(--text);
-  width: 100%;
-
-  &::placeholder {
-    color: var(--text-3);
-  }
-
-  &:hover:not(:disabled) {
-    border-color: var(--text-4);
-  }
-
-  &:focus {
-    border-color: var(--accent);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-}
-
-textarea.ams-field {
-  height: auto;
-  min-height: 80px;
-  padding-block: var(--s2);
-  resize: vertical;
-}
+// .ams-field (the box itself) is global: src/styles/_field.scss.

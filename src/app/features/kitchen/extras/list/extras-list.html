@@ -30,8 +30,7 @@
       (valueChange)="mealId.set($any($event) ?? '')"
     />
   }
-  <ams-field label="من" kind="date" [value]="from()" (valueChange)="from.set($any($event) ?? '')" />
-  <ams-field label="إلى" kind="date" [value]="to()" (valueChange)="to.set($any($event) ?? '')" />
+  <ams-date-range [(from)]="from" [(to)]="to" />
 </div>
 
 <ams-card [flush]="true">

@@ -9649,3 +9649,11 @@ table, catalog 204).
   famw1 67/0, famw2 62/0, famw3 36/0, bsw1 15/0, bsw2 22/0, bsw3 26/0, bsw4 12/0, bsw5a 23/0, bsw5b 31/0;
   **w12 778 steps, 0 × 403, 0 GUIDs, 3 failures** — the known PO_000007 stored proof text (RUN-STATE PRE-EXISTING);
   **bsw0 1 failure** — the calendar dialog on `/finance/transactions`, pre-existing since DF-W1 (recorded at FAM-W4).
+
+## Z — families: acceptance dry run and hand-over (cloud, claude/zen-tesla-fhzde4)
+
+- **`e2e/cloud/fcz.mjs` (new): 24 steps, 0 failures** — plan §9 items 1–7 walked through the web on the sample family
+  `BEN_0213` (seeded through the API); results and screenshots in API PROGRESS `## Z` and `docs/FAMILY-RUN-REPORT.md` §3.3.
+  Includes the control that the PDF exported WITH Health has the medical section (so the without-Health absence is real).
+- Regression totals: web PROGRESS `## W4`; API: 521 proofs, 520 green after the bs proof fix, `fin11 8` date-dependent.
+- `CLAUDE.md` `## FC (web)` added. The PR stays a draft; it merges and deploys with API PR #36, in two releases.

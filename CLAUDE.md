@@ -260,3 +260,22 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
 - **Printing a report is `ams-print-page` + the one `styles/_print.scss`**: title, the applied filters and «طُبع في» on
   paper; a paged report prints its current page with «صفحة x من y». `ams-table`'s card mode is `screen` only, so paper
   keeps the table. R1 / plan / R2 prints are unchanged (pixel-compared).
+
+## FC (web) — families case study, needs, export (`claude/zen-tesla-fhzde4`, W1 … W4, Z)
+
+The contract is API PR #36; `data/reference/fc-baseline.ts` records its routes and catalog **204** (+ `Inventory.Beneficiaries.Export`).
+Two coupled releases (API `docs/FAMILY-RELEASE-RUNBOOK.md`): RELEASE 1 = API `809361e` + web `f246246` (the rename),
+RELEASE 2 = the PR heads.
+
+- **Naming:** every route, body key and label is the families naming (`/families`, `familyId` = the family,
+  `beneficiaryId` = a person); internal folders keep the FAM-era `beneficiaries` names (D-7). Old links redirect.
+- **One component each:** the address block (`case-data/address-block.ts`, registration and edit), the need drawer
+  (`needs/need-drawer.ts`: add / edit / status / document), the export menu (`export/family-export.ts`, family page +
+  list). Never a second copy.
+- **Health (F4) on screen:** the server drops sensitive data without `Members.Health`; the web never asks for it (no
+  sensitive filter, section 5 offered only with Health) and shows the server's «بيانات صحية مخفية» as is.
+- **ERD rule 6:** a Deceased / Left person's money line is struck through «لا تُحتسب» — the stored totals already leave it out.
+- **«قائمة الانتظار»** is a tab of «الأسر والمستفيدون» with the bell badge `waiting` (never a new top-level route).
+- **`ui/menu-button` command items:** `path: null` → a button emitting `selected(id)`.
+- **Export format names are Arabic** («بي دي إف», «وورد»); a PDF proof normalises `pdftotext`'s split lam-alef («اال»).
+- **Proofs:** `e2e/cloud/fcw0` … `fcw2`, `exw1`, `fcz` (the plan §9 dry run; screenshots in the API's `docs/proof-shots/Z-*`).

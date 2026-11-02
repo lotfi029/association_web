@@ -9715,3 +9715,27 @@ pill (`priorityVariant`, «—» when none) under «أسر» / «مستفيدو�
 **Gates:** `ng lint` pass · `ng test` 531/531 · production build pass · hex / date / nameen 0 · e2e fcw2 55/0 (new checks:
 the «الأولوية» column, the line's own priority).
 
+
+## DR-W — the API's `Domain.*` codes on the web
+
+API PR #37 (merged into the families branch, so in API PR #36) made every domain return `Result`: an input that slipped
+past a validator used to be a 500 and is now a 400 ProblemDetails - `title` one of six shared codes, `detail` their Arabic
+resx text, no `errors` member. Owner choice: make sure the web shows them well (the web has no domain layer to convert).
+
+**Survey (no behaviour change needed):** `ErrorDisplayService.messageFor` takes an `ar.json` entry first (Domain.* have
+none, by policy) then the server's `detail`, and warns only for the Hr/Identity/Auth/Leave/Role prefixes. Every module
+error helper (finance and its asset / entry / loan / payroll / sponsorship / reconciliation helpers, beneficiary, kitchen
+extras) falls back to it; every `fieldError` caller also has a `messageFor`/`toastFor` fallback; the auth interceptor
+always sends `Accept-Language: ar`.
+
+**Proofs:**
+- `src/app/core/errors/error-display.service.spec.ts` (3): each of the six codes → its detail, no `console.warn`; no field
+  error for a Domain.* 400; a body that isn't ProblemDetails → «حدث خطأ غير متوقع…».
+- `e2e/cloud/drw.mjs` (6/6, live, Admin): one create form per module answers its POST with a 400 Domain.* (all six codes
+  covered) - HR department, Inventory unit of measure, Suppliers supplier, Families priority, Kitchen meal, Finance fund.
+  Each: the request intercepted once, the Arabic detail shown, no raw `Domain.` text, no unexpected-error text, the input
+  kept. Every POST is answered by the stub, so nothing is written. Control: an English detail on the HR stub → FAIL
+  («Arabic shown false»).
+
+**Gates:** `ng lint` pass · `ng test` 534/534 (75 files) · production build pass (the four budget / unused-import warnings
+are in untouched files) · hex / date / nameen / secret 0.

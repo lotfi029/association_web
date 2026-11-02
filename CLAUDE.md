@@ -301,3 +301,9 @@ RELEASE 2 = the PR heads.
     and the net-income and open-needs-cost sorts.
   - «قائمة الانتظار» has a «الأولوية» column: the family's priority pill, or a line's own «عاجل» / «عادي» (API `priority`,
     `linePriority`, FC-FIX-2d).
+- **DR-W — the API's `Domain.*` codes (API `## DR`):** since every API domain returns `Result`, an argument that slips past
+  a validator is a 400 whose `title` is one of six shared codes (`Domain.NameRequired`, `IdRequired`, `NumberRequired`,
+  `ValueRequired`, `ValueOutOfRange`, `ValueInvalid`), with an Arabic `detail` and no `errors` member. They are shown
+  through the server's `detail`, like every module code: never add them to `ar.json`, and a new error helper must fall back
+  to `ErrorDisplayService.messageFor` (a form must not rely on `fieldError` alone). Proofs: `error-display.service.spec.ts`,
+  `e2e/cloud/drw.mjs`.

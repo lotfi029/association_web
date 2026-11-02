@@ -57,3 +57,11 @@
   font-size: 12px;
   color: var(--text-3);
 }
+
+// FC W3: the waiting counts above the list.
+.list-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}

@@ -9,10 +9,10 @@ export const BS_BASELINE = {
   apiCommit: '7f2cadd',
   /** Routes that answer at that commit (each non-404 for Admin). */
   routes: [
-    'GET /api/beneficiaries/lookups/priorities',
+    'GET /api/families/lookups/priorities',
     'GET /api/beneficiary-priorities',
-    'GET /api/beneficiaries/{id}/attachments',
-    'DELETE /api/beneficiaries/{id}',
+    'GET /api/families/{id}/attachments',
+    'DELETE /api/families/{id}',
     'GET /api/finance/sponsorships/dashboard',
     'GET /api/finance/reports/sponsorships/monthly',
     'GET /api/finance/reports/sponsorships/sponsors-due',
@@ -20,7 +20,7 @@ export const BS_BASELINE = {
     'GET /api/finance/reports/overdue-aging',
   ],
   /** Routes removed at that commit (404): Needs (BS-A1). */
-  removed: ['GET /api/needs', 'GET /api/beneficiaries/{id}/needs', 'GET /api/inventory/reports/needs-fulfilment'],
+  removed: ['GET /api/needs', 'GET /api/families/{id}/needs', 'GET /api/inventory/reports/needs-fulfilment'],
   /** The permission catalog size (BS-A7): −6 Needs/OverrideEntitlement, +3 attachments/delete. */
   catalog: 201,
   /** R-S2/R-S3/R-S4 page 0-based with `pageSize`; R-S1 is not paged (K2). */

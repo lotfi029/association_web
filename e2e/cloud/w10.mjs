@@ -216,7 +216,7 @@ try {
     nameAr: `KPROOF-كافل مختلط W10 ${tag}`, supplierType: 'DonorIndividual', phone: null, email: null, address: null,
     contactPerson: null, taxNumber: null, notes: 'KPROOF W10' })).id;
   const mk = async (fundId) => (await lib.api('POST', '/api/finance/sponsorships', fm, {
-    sponsorSupplierId: mixed, beneficiaryId: f.ids.beneficiary, fundId, categoryId: null, amount: 200, preset: 'Monthly', intervalUnit: null,
+    sponsorSupplierId: mixed, familyId: f.ids.beneficiary, fundId, categoryId: null, amount: 200, preset: 'Monthly', intervalUnit: null,
     intervalCount: null, startDate: lib.today(), endDate: monthsLater(lib.today(), 2), purpose: `KPROOF W10 ${tag}`, notes: null }, [201])).id;
   const kitchenSpn = await mk(KIT);
   const generalSpn = await mk(GEN);
@@ -248,7 +248,7 @@ try {
 
   // ─── Admin: the beneficiary and supplier «الكفالات» tabs ──────────────────────────────────────────────
   const adm = await login(browser, 'Admin');
-  await visit(adm.page, `/beneficiaries/list?open=${f.ids.beneficiary}`);
+  await visit(adm.page, `/families/list?open=${f.ids.beneficiary}`);
   await drawer(adm.page).getByRole('tab', { name: 'الكفالات' }).waitFor({ timeout: 10000 });
   await tab(adm.page, 'الكفالات');
   const benTab = drawer(adm.page).locator('[data-testid="beneficiary-sponsorships"]');

@@ -89,7 +89,7 @@ export interface TransactionDetail extends TransactionLinks {
   readonly sourceText: string | null;
   readonly payeeSupplierId: string | null;
   readonly payeeSupplierNameAr: string | null;
-  readonly payeeBeneficiaryId: string | null;
+  readonly payeeFamilyId: string | null;
   readonly payeeBeneficiaryNameAr: string | null;
   readonly payeeText: string | null;
   readonly reference: string | null;
@@ -171,7 +171,7 @@ export interface CreateExpenseCommand {
   readonly categoryId: string;
   readonly paymentMethod: PaymentMethod | null;
   readonly payeeSupplierId: string | null;
-  readonly payeeBeneficiaryId: string | null;
+  readonly payeeFamilyId: string | null;
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
@@ -204,7 +204,7 @@ export interface UpdateTransactionRequest {
   readonly sourceSupplierId: string | null;
   readonly sourceText: string | null;
   readonly payeeSupplierId: string | null;
-  readonly payeeBeneficiaryId: string | null;
+  readonly payeeFamilyId: string | null;
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;

@@ -51,7 +51,10 @@ export async function launch() {
   // BS-W3: without a UTF-8 locale (this container sets no LANG) Chromium saves a download with an Arabic name as
   // «download» and never fires `change` for a non-ASCII upload path.
   const lang = process.env.LANG || 'C.UTF-8';
-  return chromium.launch({ headless: true, env: { ...process.env, LANG: lang, LC_ALL: process.env.LC_ALL || lang } });
+  // FC W1: a container whose pre-installed Chromium is not the one this package's Playwright pins sets AMS_CHROMIUM_PATH
+  // (e.g. /opt/pw-browsers/chromium) instead of downloading another browser.
+  const executablePath = process.env.AMS_CHROMIUM_PATH || undefined;
+  return chromium.launch({ headless: true, executablePath, env: { ...process.env, LANG: lang, LC_ALL: process.env.LC_ALL || lang } });
 }
 
 /**

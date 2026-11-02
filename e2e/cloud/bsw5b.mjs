@@ -48,7 +48,7 @@ try {
   }, [201]);
   const accountId = await fin.createAccount(fm, { nameAr: `KPROOF-خزينة لوحة ${tag}`, fundId: GEN, opening: 100 });
   const { id: spn } = await lib.api('POST', '/api/finance/sponsorships', admin, {
-    sponsorSupplierId: donor, beneficiaryId: f.ids.beneficiary, fundId: GEN, categoryId: null, amount: 90000, preset: 'Monthly', intervalUnit: null,
+    sponsorSupplierId: donor, familyId: f.ids.beneficiary, fundId: GEN, categoryId: null, amount: 90000, preset: 'Monthly', intervalUnit: null,
     intervalCount: null, startDate: addMonths(monthStart, -2), endDate: null, purpose: `KPROOF BS5b ${tag}`, notes: null,
   }, [201]);
   await lib.api('POST', `/api/finance/sponsorships/${spn}/activate`, admin, undefined, [204]);
@@ -121,8 +121,8 @@ try {
   const sqlTotals = (where) => sql1(`select
       coalesce(sum(case when t."Type" = 1 and t."SponsorshipId" is not null then t."Amount"
                         when t."Type" = 5 and o."Type" = 1 and o."SponsorshipId" is not null then -t."Amount" else 0 end), 0) || ' ' ||
-      coalesce(sum(case when t."Type" = 2 and t."PayeeBeneficiaryId" in (select "BeneficiaryId" from fin."Sponsorships" where "Status" <> 1) then t."Amount"
-                        when t."Type" = 5 and o."Type" = 2 and o."PayeeBeneficiaryId" in (select "BeneficiaryId" from fin."Sponsorships" where "Status" <> 1) then -t."Amount" else 0 end), 0)
+      coalesce(sum(case when t."Type" = 2 and t."PayeeFamilyId" in (select "FamilyId" from fin."Sponsorships" where "Status" <> 1) then t."Amount"
+                        when t."Type" = 5 and o."Type" = 2 and o."PayeeFamilyId" in (select "FamilyId" from fin."Sponsorships" where "Status" <> 1) then -t."Amount" else 0 end), 0)
       from fin."FinancialTransactions" t left join fin."FinancialTransactions" o on o."Id" = t."ReversesTransactionId"
       where t."Status" = 3 ${where}`).split(' ').map(Number);
   const [rc, rp] = sqlTotals(`and t."Date" between '${api.range.from}' and '${api.range.to}'`);

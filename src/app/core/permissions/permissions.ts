@@ -1,10 +1,10 @@
 /**
- * The 203 permission strings the API checks (184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
+ * The 204 permission strings the API checks (184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
  * Inventory.Needs.* −1 Inventory.Distributions.OverrideEntitlement +2 Beneficiaries.Attachments.* +1 Beneficiaries.Delete;
- * FAM-W1: +2 Beneficiaries.Restructure / Members.Health) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
+ * FAM-W1: +2 Beneficiaries.Restructure / Members.Health; FC W4: +1 Beneficiaries.Export) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
  * Beneficiaries/Kitchen, added in M0; W0 of the web chain added the 8 Inventory/Kitchen ones the API grew since
  * (`Inventory.PurchaseOrders.*`, `Kitchen.Store.*`, `Kitchen.Seasons.*`, `Kitchen.Costing.*`) and the 23
- * `FinancePermissions` — `GET /api/permissions/catalog` = 203 on the API target since FAM-A2), mirrored symbol-for-symbol from the backend's own
+ * `FinancePermissions` — `GET /api/permissions/catalog` = 204 on the API target since FC A4), mirrored symbol-for-symbol from the backend's own
  * `*Permissions` classes — read verbatim, never retyped from memory:
  * - `HrPermissions`/`IdentityPermissions`/`SettingsPermissions`: `Hr.Contracts` (G3 entry).
  * - `InventoryPermissions`: `Inventory.Contracts/InventoryPermissions.cs` (55 constants).
@@ -225,7 +225,7 @@ export const SuppliersPermissions = {
 
 /**
  * M0. Mirrored verbatim from
- * `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs` — 9 constants (BS-W1: Needs out, attachments
+ * `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs` — 10 constants (BS-W1: Needs out, attachments
  * and delete in; FAM-W1: Restructure and Members.Health in). Same
  * split-sup-ben carry-over as `SuppliersPermissions`: moved out of `InventoryPermissions` in
  * Phase 4, strings unchanged, still prefixed `Inventory.`.
@@ -240,6 +240,8 @@ export const BeneficiariesPermissions = {
     Delete: 'Inventory.Beneficiaries.Delete',
     /** FAM-A2: change the head, move / split members, merge families (seeded with `Update`). */
     Restructure: 'Inventory.Beneficiaries.Restructure',
+    /** FC A4: export a family's file (PDF / Word dossier, the filled case-study form). The blank form needs only View. */
+    Export: 'Inventory.Beneficiaries.Export',
   },
   /** FAM-A2: a member's health data (status, disability, notes) and the family's «إعاقة» flag/filter — sensitive;
    * without it every health field is hidden and never sent. */
@@ -447,9 +449,9 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. 203 total: 38
- * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 9 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;
- * BS-W1: −6 Needs/OverrideEntitlement, +3 attachments/delete; FAM-W1: +2 Restructure/Members.Health). */
+/** Flattened union of every permission string, for the decoded-token type. 204 total: 38
+ * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 10 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;
+ * BS-W1: −6 Needs/OverrideEntitlement, +3 attachments/delete; FAM-W1: +2 Restructure/Members.Health; FC W4: +1 Export). */
 export type Permission =
   | (typeof HrPermissions.Employees)[keyof typeof HrPermissions.Employees]
   | (typeof HrPermissions.Departments)[keyof typeof HrPermissions.Departments]

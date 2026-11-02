@@ -4,7 +4,7 @@
 //      the list shows «4 / 5», «أيتام» and the head's national id.
 //   2. Adding the son's national id to another family → INLINE error naming «ابن», BEN_x and the head, with «فتح أسرة»
 //      linking that family; again with the id in Arabic digits and with dashes.
-//   3. A malformed national id → the warning, and it saves (`nationalIdValid` false).
+//   3. A malformed national id → the warning, and it saves (`identityComplete` false).
 //   4. A search by the son's national id finds the family and shows «تطابق: …».
 //   5. Storekeeper (no Members.Health): no health column, no «إعاقة» badge or filter, `hasDisabledMember` never sent;
 //      InventoryManager (Health) sees the health column.
@@ -18,7 +18,7 @@
 // Every page step: zero 403, zero visible GUIDs. Test data is KPROOF-FAMW-prefixed; nothing is deleted except the
 // one mistaken member (BR-007 exception, Admin).
 import { api, must } from './api.mjs';
-import { familyHead, freshNationalId, member } from './famlib.mjs';
+import { familyHead, freshFemaleNationalId, freshNationalId, member, pickGovernorate } from './famlib.mjs';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
 const proof = new Proof('famw1');
@@ -47,53 +47,49 @@ let familyA = null;
 try {
   // ─── 1. create through the stepper ────────────────────────────────────────────────────────────────────────────────
   const im = await login(browser, 'InventoryManager');
-  await visit(im.page, '/beneficiaries');
+  await visit(im.page, '/families');
   await im.page.getByTestId('family-create-open').click();
   const s1 = im.page.getByTestId('family-info-form');
   await s1.getByLabel('اسم الأسرة').fill(`${TAG} أسرة أ`);
-  await s1.getByLabel('الحالة الاجتماعية', { exact: true }).selectOption(statusId);
   await s1.getByRole('group', { name: 'نوع الحالة (من 1 إلى 10)' }).locator('input[type="checkbox"]').first().check();
   await s1.getByLabel('عدد أفراد الأسرة المعلن').fill('5');
-  await im.page.getByTestId('create-next').click();
+  // FC W1: one form - no stepper; the gender is derived from the national id.
   const head = im.page.getByTestId('member-form-head');
   await head.getByLabel('الاسم', { exact: true }).fill(`${TAG} رب`);
-  await head.getByLabel('النوع', { exact: true }).selectOption({ label: 'ذكر' });
   await head.getByLabel('الرقم القومي').fill(headNid);
-  await im.page.getByTestId('create-next').click();
   const people = [
-    { name: `${TAG} زوجة`, rel: 'زوجة', gender: 'أنثى' },
+    { name: `${TAG} زوجة`, rel: 'زوجة', gender: 'أنثى', nid: freshFemaleNationalId() },
     { name: `${TAG} ابن`, rel: 'ابن', gender: 'ذكر', nid: sonNid },
-    { name: `${TAG} ابنة`, rel: 'ابنة', gender: 'أنثى', orphan: true },
+    { name: `${TAG} ابنة`, rel: 'ابنة', gender: 'أنثى', nid: freshFemaleNationalId(), orphan: true },
   ];
   for (const [i, p] of people.entries()) {
     await im.page.getByTestId('create-add-member').click();
     const f = im.page.getByTestId(`member-form-${i}`);
     await f.getByLabel('الاسم', { exact: true }).fill(p.name);
     await f.getByLabel('صلة القرابة برب الأسرة').selectOption({ label: p.rel });
-    await f.getByLabel('النوع', { exact: true }).selectOption({ label: p.gender });
     if (p.nid) await f.getByLabel('الرقم القومي').fill(p.nid);
     if (p.orphan) await f.getByLabel('يتيم').check();
   }
-  await im.page.getByTestId('create-next').click();
-  await proof.step(im, 'create stepper review');
+  await pickGovernorate(im.page);
+  await proof.step(im, 'create form filled');
   const words = await latinWords(im.page, '.ams-drawer', { allow: ['KPROOF', 'FAMW', tag] });
   proof.check('create stepper: Arabic only', words.length === 0, words.join(', ') || 'none');
   const [res] = await Promise.all([
-    im.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/beneficiaries'),
+    im.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/families'),
     im.page.getByTestId('create-save').click(),
   ]);
   const body = JSON.parse(res.request().postData() ?? '{}');
   familyA = (await res.json()).id;
   proof.check(
     '1. POST /api/beneficiaries → 201 with head + 3 members, no nationalId/dateOfBirth/householdSize on the family, no health keys without asking',
-    res.status() === 201 && body.head?.relation === 'Head' && body.members?.length === 3 && !('nationalId' in body) && !('householdSize' in body) && body.declaredHouseholdSize === 5,
-    `${res.status()} members ${body.members?.map((m) => m.relation).join(',')}`,
+    res.status() === 201 && body.head?.relation === 'Head' && body.beneficiaries?.length === 3 && !('nationalId' in (body.family ?? {})) && body.family?.declaredHouseholdSize === 5,
+    `${res.status()} beneficiaries ${body.beneficiaries?.map((m) => m.relation).join(',')}`,
   );
-  await im.page.waitForURL((u) => u.pathname === `/beneficiaries/${familyA}`, { timeout: 10000 });
+  await im.page.waitForURL((u) => u.pathname === `/families/${familyA}`, { timeout: 10000 });
   await proof.step(im, 'profile after create');
-  await visit(im.page, `/beneficiaries?q=x`);
+  await visit(im.page, `/families?q=x`);
   await im.page.getByTestId('family-search').fill(`${TAG} أسرة أ`);
-  await im.page.waitForResponse((r) => r.url().includes('/api/beneficiaries?') && r.url().includes('searchText'));
+  await im.page.waitForResponse((r) => r.url().includes('/api/families?') && r.url().includes('searchText'));
   await im.page.waitForTimeout(400);
   const rowA = plainText(await im.page.locator('tr.ams-table-row').first().innerText());
   proof.check('1. the list row: «4 / 5», «أيتام», the head and his national id', rowA.includes('4 / 5') && rowA.includes('أيتام') && rowA.includes(`${TAG} رب`) && rowA.includes(headNid), rowA.replace(/\s+/g, ' '));
@@ -101,18 +97,17 @@ try {
 
   // ─── 2. national id taken → inline, named, linked ────────────────────────────────────────────────────────────────
   const familyB = await family(`${TAG} أسرة ب`, familyHead(`${TAG} رب ب`));
-  const numberA = (await must('Admin', 'GET', `/api/beneficiaries/${familyA}`)).beneficiaryNumber;
-  await visit(im.page, `/beneficiaries/${familyB}`);
+  const numberA = (await must('Admin', 'GET', `/api/families/${familyA}`)).familyNumber;
+  await visit(im.page, `/families/${familyB}`);
   await im.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
   for (const [label, typed] of [['as typed', sonNid], ['Arabic digits', toArabicDigits(sonNid)], ['dashes', withDashes(sonNid)]]) {
     await im.page.getByTestId('member-add').click();
     const ed = im.page.getByTestId('member-editor');
     await ed.getByLabel('الاسم', { exact: true }).fill(`${TAG} مكرر`);
     await ed.getByLabel('صلة القرابة برب الأسرة').selectOption({ label: 'ابن' });
-    await ed.getByLabel('النوع', { exact: true }).selectOption({ label: 'ذكر' });
     await ed.getByLabel('الرقم القومي').fill(typed);
     const [r] = await Promise.all([
-      im.page.waitForResponse((x) => x.request().method() === 'POST' && x.url().endsWith(`/api/beneficiaries/${familyB}/members`)),
+      im.page.waitForResponse((x) => x.request().method() === 'POST' && x.url().endsWith(`/api/families/${familyB}/beneficiaries`)),
       im.page.getByTestId('member-save').click(),
     ]);
     const conflict = ed.getByTestId('nid-conflict');
@@ -121,7 +116,7 @@ try {
     const href = await conflict.locator('a').getAttribute('href').catch(() => null);
     proof.check(
       `2. ${label}: 409 inline under the national id — «ابن», ${numberA}, the head, «فتح أسرة» → family A; values kept`,
-      r.status() === 409 && text.includes('ابن') && text.includes(numberA) && text.includes(`${TAG} رب`) && text.includes('فتح أسرة') && href === `/beneficiaries/${familyA}` && (await ed.getByLabel('الرقم القومي').inputValue()) === typed,
+      r.status() === 409 && text.includes('ابن') && text.includes(numberA) && text.includes(`${TAG} رب`) && text.includes('فتح أسرة') && href === `/families/${familyA}` && (await ed.getByLabel('الرقم القومي').inputValue()) === typed,
       `${r.status()} «${text}» href ${href}`,
     );
     await proof.step(im, `nid conflict (${label})`);
@@ -129,28 +124,30 @@ try {
     await im.page.waitForTimeout(300);
   }
 
-  // ─── 3. malformed id → warning, saved ────────────────────────────────────────────────────────────────────────────
+  // ─── 3. malformed id → named live error, save blocked (FC A1, RUN-STATE D-6: no longer a warning) ────────────────
   await im.page.getByTestId('member-add').click();
   {
     const ed = im.page.getByTestId('member-editor');
     await ed.getByLabel('الاسم', { exact: true }).fill(`${TAG} رقم غير صالح`);
     await ed.getByLabel('صلة القرابة برب الأسرة').selectOption({ label: 'أخ' });
-    await ed.getByLabel('النوع', { exact: true }).selectOption({ label: 'ذكر' });
     await ed.getByLabel('الرقم القومي').fill(`12${String(seed).slice(-6)}`);
-    const warn = plainText(await ed.getByTestId('nid-warning').innerText());
-    const [r] = await Promise.all([
-      im.page.waitForResponse((x) => x.request().method() === 'POST' && x.url().endsWith(`/api/beneficiaries/${familyB}/members`)),
-      im.page.getByTestId('member-save').click(),
-    ]);
-    const saved = (await membersOf(familyB)).find((m) => m.fullNameAr === `${TAG} رقم غير صالح`);
-    proof.check('3. a malformed national id: the warning, then 201 with nationalIdValid false', warn.includes('غير مطابق للصيغة') && r.status() === 201 && saved?.nationalIdValid === false, `«${warn}» ${r.status()} valid=${saved?.nationalIdValid}`);
-    await proof.step(im, 'malformed id saved');
+    const warn = plainText(await ed.getByTestId('nid-live-error').innerText());
+    let posted = false;
+    const onReq = (x) => { if (x.method() === 'POST' && x.url().endsWith(`/api/families/${familyB}/beneficiaries`)) posted = true; };
+    im.page.on('request', onReq);
+    await im.page.getByTestId('member-save').click();
+    const blocked = await ed.getByTestId('nid-error').waitFor({ timeout: 5000 }).then(() => true, () => false);
+    im.page.off('request', onReq);
+    proof.check('3. a malformed national id: the failing part named live, the save blocked (no request)', warn.includes('14 رقمًا') && blocked && !posted, `«${warn}» blocked=${blocked} posted=${posted}`);
+    await proof.step(im, 'malformed id blocked');
+    await im.page.keyboard.press('Escape');
+    await im.page.waitForTimeout(300);
   }
 
   // ─── 4. search by the son's national id ──────────────────────────────────────────────────────────────────────────
-  await visit(im.page, '/beneficiaries');
+  await visit(im.page, '/families');
   await Promise.all([
-    im.page.waitForResponse((r) => r.url().includes('/api/beneficiaries?') && r.url().includes(`searchText=${sonNid}`)),
+    im.page.waitForResponse((r) => r.url().includes('/api/families?') && r.url().includes(`searchText=${sonNid}`)),
     im.page.getByTestId('family-search').fill(sonNid),
   ]);
   await im.page.getByTestId('family-matched').first().waitFor({ timeout: 10000 });
@@ -159,7 +156,7 @@ try {
   proof.check('4. search by the son\'s national id → family A with «تطابق: … ابن (BEN_FAM_…)»', matchedRow.includes(numberA) && matched.startsWith('تطابق:') && matched.includes(`${TAG} ابن`) && /BEN_FAM_/.test(matched), `«${matched}»`);
   await proof.step(im, 'member search match');
   const imHealthHead = await (async () => {
-    await visit(im.page, `/beneficiaries/${familyA}`);
+    await visit(im.page, `/families/${familyA}`);
     await im.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
     await im.page.getByTestId('members-table').waitFor();
     return plainText(await im.page.getByTestId('members-table').locator('thead').innerText());
@@ -172,20 +169,20 @@ try {
   const donor = (await must('Admin', 'GET', '/api/suppliers/lookup?type=Donor&activeOnly=true'))[0];
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
   const spn = (await must('Admin', 'POST', '/api/finance/sponsorships', {
-    sponsorSupplierId: donor.id, beneficiaryId: familyA, fundId: null, categoryId: null, amount: 500, preset: 'Monthly', intervalUnit: null,
-    intervalCount: null, startDate: today, endDate: null, purpose: `${TAG} كفالة الابن`, notes: null, memberId: son.id,
+    sponsorSupplierId: donor.id, familyId: familyA, fundId: null, categoryId: null, amount: 500, preset: 'Monthly', intervalUnit: null,
+    intervalCount: null, startDate: today, endDate: null, purpose: `${TAG} كفالة الابن`, notes: null, beneficiaryId: son.id,
   })).id;
   await must('Admin', 'POST', `/api/finance/sponsorships/${spn}/activate`);
   const spnNumber = (await must('Admin', 'GET', `/api/finance/sponsorships/${spn}`)).number;
   const recordDeath = async (session) => {
-    await visit(session.page, `/beneficiaries/${familyA}`);
+    await visit(session.page, `/families/${familyA}`);
     await session.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
-    await session.page.getByTestId(`member-status-${son.memberNumber}`).click();
+    await session.page.getByTestId(`member-status-${son.beneficiaryNumber}`).click();
     const form = session.page.getByTestId('member-status-form');
     await form.getByLabel('الحالة الجديدة').selectOption('Deceased');
     await form.getByLabel('السبب', { exact: true }).fill('KPROOF وفاة مسجلة للاختبار');
     const [r] = await Promise.all([
-      session.page.waitForResponse((x) => x.request().method() === 'POST' && x.url().endsWith(`/members/${son.id}/status`)),
+      session.page.waitForResponse((x) => x.request().method() === 'POST' && x.url().endsWith(`/beneficiaries/${son.id}/status`)),
       session.page.getByTestId('member-status-save').click(),
     ]);
     return r.status();
@@ -222,11 +219,11 @@ try {
   proof.check('7a. InventoryManager (no Inventory.Beneficiaries.Delete): no «حذف» on any member', imDeletes === 0, `${imDeletes}`);
   await must('Admin', 'POST', `/api/beneficiaries/${familyA}/members`, member(`${TAG} خطأ إدخال`, 'Other', { relationOther: 'خطأ' }));
   const mistake = (await membersOf(familyA)).find((m) => m.fullNameAr === `${TAG} خطأ إدخال`);
-  await visit(ad.page, `/beneficiaries/${familyA}`);
+  await visit(ad.page, `/families/${familyA}`);
   await ad.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
-  await ad.page.getByTestId(`member-delete-${mistake.memberNumber}`).click();
+  await ad.page.getByTestId(`member-delete-${mistake.beneficiaryNumber}`).click();
   const [del] = await Promise.all([
-    ad.page.waitForResponse((x) => x.request().method() === 'DELETE' && x.url().endsWith(`/members/${mistake.id}`)),
+    ad.page.waitForResponse((x) => x.request().method() === 'DELETE' && x.url().endsWith(`/beneficiaries/${mistake.id}`)),
     ad.page.getByRole('dialog').getByRole('button', { name: 'حذف الفرد' }).click(),
   ]);
   const gone = !(await membersOf(familyA)).some((m) => m.id === mistake.id);
@@ -254,12 +251,12 @@ try {
   ]);
   await eduRow.getByText('غير نشط').waitFor({ timeout: 10000 });
   await proof.step(ad, 'education status added + deactivated');
-  await visit(im.page, `/beneficiaries/${familyA}`);
+  await visit(im.page, `/families/${familyA}`);
   await im.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
   await im.page.getByTestId('member-add').click();
   const addOptions = await im.page.getByTestId('member-editor').getByLabel('الحالة التعليمية').locator('option').allInnerTexts();
   await im.page.keyboard.press('Escape');
-  await im.page.getByTestId(`member-edit-${wife.memberNumber}`).click();
+  await im.page.getByTestId(`member-edit-${wife.beneficiaryNumber}`).click();
   const held = await im.page.getByTestId('member-editor').getByLabel('الحالة التعليمية').locator('option:checked').innerText();
   proof.check('8. a deactivated education status: gone from the add picker, still on the wife who holds it (marked)', !addOptions.some((o) => o.includes(eduName)) && held.includes(eduName) && held.includes('غير مفعّل'), `add [${addOptions.length}] held «${held}»`);
   await proof.step(im, 'held inactive lookup');
@@ -267,11 +264,11 @@ try {
 
   // ─── 5. Storekeeper: no health anywhere ──────────────────────────────────────────────────────────────────────────
   const sk = await login(browser, 'Storekeeper');
-  await visit(sk.page, '/beneficiaries');
+  await visit(sk.page, '/families');
   const skFilter = await sk.page.getByTestId('filter-disabled').count();
   const skBadges = await sk.page.locator('.ams-pill', { hasText: 'إعاقة' }).count();
   await proof.step(sk, 'list without health');
-  await visit(sk.page, `/beneficiaries/${familyA}`);
+  await visit(sk.page, `/families/${familyA}`);
   await sk.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
   await sk.page.getByTestId('members-table').waitFor();
   const skHead = plainText(await sk.page.getByTestId('members-table').locator('thead').innerText());
@@ -320,7 +317,7 @@ try {
   // ─── E3 (FAM-W3a): a reload of the SAME family keeps an open dialog and what was typed ─────────────────────────────
   {
     const e3 = await login(browser, 'InventoryManager');
-    await visit(e3.page, `/beneficiaries/${familyA}`);
+    await visit(e3.page, `/families/${familyA}`);
     await e3.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
     await e3.page.getByTestId('members-table').waitFor();
     await e3.page.getByTestId('member-add').click();
@@ -329,7 +326,7 @@ try {
     // The host reloads the family (as after another tab's change): the dev build's `ng` global reaches the profile page's
     // own `detail` resource — the same reload its `(saved)` handler runs.
     const [reloaded] = await Promise.all([
-      e3.page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/api/beneficiaries/${familyA}`),
+      e3.page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/api/families/${familyA}`),
       e3.page.evaluate(() => window.ng.getComponent(document.querySelector('app-beneficiary-profile-page')).detail.reload()),
     ]);
     await e3.page.waitForTimeout(500);
@@ -341,7 +338,7 @@ try {
 
   // ─── layout and accessibility on the touched pages (390/768/1100/1440, axe 0 serious) ─────────────────────────────
   const lay = await login(browser, 'Admin');
-  await visit(lay.page, '/beneficiaries');
+  await visit(lay.page, '/families');
   await proof.sweep(lay, 'famw1-list', { table: true });
   await proof.axe(lay, 'family list');
   await lay.page.setViewportSize({ width: 1440, height: 900 });
@@ -349,7 +346,7 @@ try {
   await proof.sweep(lay, 'famw1-create', { drawer: '.ams-drawer' });
   await proof.axe(lay, 'create stepper');
   await lay.page.keyboard.press('Escape');
-  await visit(lay.page, `/beneficiaries/${familyA}`);
+  await visit(lay.page, `/families/${familyA}`);
   await lay.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
   await lay.page.getByTestId('members-table').waitFor();
   await proof.sweep(lay, 'famw1-members', { table: true });

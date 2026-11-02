@@ -104,17 +104,26 @@ export class AmsFileDrop {
     if (!this.allowedExtensions().includes(ext)) {
       this.error.set('امتداد الملف غير مسموح به');
       this.extensionError.set(true);
+      this.dropEarlier();
       return;
     }
     if (file.size > this.maxMb() * 1024 * 1024) {
       this.error.set(`حجم الملف أكبر من الحد المسموح به (${this.maxMb()} ميجابايت).`);
       this.extensionError.set(false);
+      this.dropEarlier();
       return;
     }
     this.error.set(null);
     this.extensionError.set(false);
     this.fileName.set(file.name);
     this.fileSelected.emit(file);
+  }
+
+  /** FC-FIX-1: a rejected file replaces the earlier choice - the host must never upload a file the user meant to swap out. */
+  private dropEarlier(): void {
+    if (this.fileName() === null) return;
+    this.fileName.set(null);
+    this.cleared.emit();
   }
 
   protected clear(): void {

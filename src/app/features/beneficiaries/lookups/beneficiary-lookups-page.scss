@@ -101,3 +101,37 @@ ams-card + ams-card,
 .rename {
   flex: 1;
 }
+
+.code {
+  margin-inline-start: var(--s2);
+  font-family: var(--font-num);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.tree-row {
+  align-items: flex-start;
+}
+
+.tree-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.muted-inline {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.section-title {
+  margin: var(--s6) 0 var(--s3);
+  font-size: var(--fs-card);
+  color: var(--heading);
+}
+
+app-need-tree-card {
+  display: block;
+  margin-top: var(--s4);
+}

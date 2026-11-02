@@ -68,7 +68,7 @@ try {
     await proof.step(s, 'documents › sweep + axe', { expectUrl: '/inventory/documents' });
 
     // ─── Storekeeper: beneficiaries (the API answers the whole list; paged on the client) ───────────────────────────────
-    const [bl] = await Promise.all([wire(s.page, '/api/beneficiaries?'), visit(s.page, '/beneficiaries')]);
+    const [bl] = await Promise.all([wire(s.page, '/api/beneficiaries?'), visit(s.page, '/families')]);
     const all = await bl.json();
     proof.check(`beneficiaries: the API answers the whole list (${all.length}) and the pager shows 1–${Math.min(50, all.length)}`, (await summary(s.page)) === `عرض 1–${Math.min(50, all.length)} من ${all.length}`, await summary(s.page));
     await s.page.locator('.ams-pager__size select').first().selectOption('20');

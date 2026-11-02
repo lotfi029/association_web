@@ -62,7 +62,7 @@ try {
   // ─── 2. a used type is locked; copy it ────────────────────────────────────────────────────────────────
   await must(FM, 'POST', '/api/finance/loans', {
     borrowerId: null,
-    newBorrower: { fullName: `KPROOF-مستفيد ${TAG}`, nationalId: `29${String(Date.now()).slice(-12)}`, phone: '01011112222', centerId: center, villageId: village, beneficiaryId: null, notes: null },
+    newBorrower: { fullName: `KPROOF-مستفيد ${TAG}`, nationalId: `29${String(Date.now()).slice(-12)}`, phone: '01011112222', centerId: center, villageId: village, familyId: null, notes: null },
     productId: saved.id, projectId: project, registrationDate: new Date().toISOString().slice(0, 10), executionDateOverride: null, guarantor: null, notes: 'KPROOF',
   });
   await visit(fm.page, '/finance/loans?tab=setup');

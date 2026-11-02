@@ -42,6 +42,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
+import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { existingMember, familyErrorCode, liveUsages, memberUsages } from '../family-errors';
 import { usageText } from '../beneficiary-errors';
@@ -82,6 +83,7 @@ const STATUS_VARIANT: Readonly<Record<MemberStatus, PillVariant>> = {
     AmsEmpty,
     AmsField,
     AmsPill,
+    AmsReasonDialog,
     AmsTable,
     AmsCellTemplateDirective,
     HeadDialog,
@@ -108,7 +110,7 @@ export class FamilyMembersTab {
   readonly changed = output<void>();
 
   protected readonly members = httpResource<readonly FamilyMemberDto[]>(
-    () => `/api/beneficiaries/${this.family().id}/members`,
+    () => `/api/families/${this.family().id}/beneficiaries`,
   );
   protected readonly rows = computed(() => this.members.value() ?? []);
 
@@ -125,7 +127,7 @@ export class FamilyMembersTab {
       this.permissions.has(BeneficiariesPermissions.Beneficiaries.Restructure) && !this.merged(),
   );
   protected readonly canOpenFamily = computed(() =>
-    canOpen('/beneficiaries', (p) => this.permissions.has(p)),
+    canOpen('/families', (p) => this.permissions.has(p)),
   );
   protected readonly canHealth = this.memberLookups.canHealth;
 
@@ -133,8 +135,9 @@ export class FamilyMembersTab {
     { key: 'number', label: 'الرقم' },
     { key: 'name', label: 'الاسم' },
     { key: 'relation', label: 'صلة القرابة' },
-    { key: 'gender', label: 'النوع' },
-    { key: 'age', label: 'العمر', numeric: true },
+    { key: 'age', label: 'العمر · النوع' },
+    { key: 'social', label: 'الحالة الاجتماعية' },
+    { key: 'identity', label: 'الهوية' },
     { key: 'education', label: 'التعليم' },
     { key: 'work', label: 'العمل' },
     ...(this.canHealth() ? [{ key: 'health', label: 'الصحة' }] : []),
@@ -146,7 +149,7 @@ export class FamilyMembersTab {
   protected readonly cellText = (m: FamilyMemberDto, key: string): string => {
     switch (key) {
       case 'number':
-        return m.memberNumber;
+        return m.beneficiaryNumber;
       case 'name':
         return m.fullNameAr;
       case 'relation':
@@ -154,7 +157,11 @@ export class FamilyMembersTab {
       case 'gender':
         return m.gender ? GENDER_LABELS[m.gender] : '—';
       case 'age':
-        return m.age === null ? '—' : String(m.age);
+        return [m.ageYears === null ? null : `${m.ageYears} سنة`, m.gender ? GENDER_LABELS[m.gender] : null].filter(Boolean).join(' · ') || '—';
+      case 'social':
+        return m.socialStatus?.nameAr ?? '—';
+      case 'identity':
+        return m.identityComplete ? `${m.idTypeAr} ${m.nationalId ?? ''}`.trim() : 'ناقصة';
       case 'education':
         return [m.educationStatus?.nameAr, m.educationDetail].filter(Boolean).join(' — ') || '—';
       case 'work':
@@ -215,6 +222,27 @@ export class FamilyMembersTab {
     this.reloadAll();
   }
 
+  // ─── FC W1 (ERD rule 12): the person's own waiting flag - on with a reason, off with one click ───────────────
+  protected readonly waitingFor = signal<FamilyMemberDto | null>(null);
+  protected readonly waitingOpen = signal(false);
+
+  protected startWaiting(m: FamilyMemberDto): void {
+    this.waitingFor.set(m);
+    this.waitingOpen.set(true);
+  }
+
+  protected async setWaiting(m: FamilyMemberDto, isWaiting: boolean, reason: string | null): Promise<void> {
+    try {
+      await firstValueFrom(this.api.setWaiting(this.family().id, m.id, { isWaiting, reason }));
+      this.toast.show(isWaiting ? 'أُضيف المستفيد إلى قائمة الانتظار.' : 'أُزيل المستفيد من قائمة الانتظار.', 'success');
+      this.reloadAll();
+    } catch (error: unknown) {
+      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.waitingOpen.set(false);
+    }
+  }
+
   protected afterMove(result: MoveResult): void {
     this.moved.set(result);
     this.toast.show(`تم نقل الأفراد إلى أسرة ${result.targetFamilyNumber}.`, 'success');
@@ -222,9 +250,9 @@ export class FamilyMembersTab {
   }
 
   protected afterMerge(target: BeneficiarySummary): void {
-    this.toast.show(`تم الدمج في أسرة ${target.beneficiaryNumber}.`, 'success');
+    this.toast.show(`تم الدمج في أسرة ${target.familyNumber}.`, 'success');
     this.changed.emit();
-    void this.router.navigate(['/beneficiaries', target.id]);
+    void this.router.navigate(['/families', target.id]);
   }
 
   private reloadAll(): void {
@@ -303,7 +331,7 @@ export class FamilyMembersTab {
           detail: message,
           familyNumber: existing.familyNumber,
           familyId: otherId,
-          canOpen: canOpen('/beneficiaries', (p) => this.permissions.has(p)),
+          canOpen: canOpen('/families', (p) => this.permissions.has(p)),
         });
       } else if (familyErrorCode(error) === 'FamilyMember.NationalIdRepeated') {
         this.editorNidError.set(message);

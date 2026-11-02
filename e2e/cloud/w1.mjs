@@ -34,7 +34,7 @@ try {
   numbers.orders = [await (async () => (await lib.api('GET', `/api/production-orders/${o1}`, km)).number)(), (await lib.api('GET', `/api/production-orders/${o2}`, km)).number];
   // 3 lines × 5 = 15: b1 (7) gives 5 + 2, b2 (10) gives 3 + 5 → 4 allocation rows
   const dist = (await lib.api('POST', '/api/meal-distributions', km, { kitchenId: f.ids.kitchen, date: lib.today(), mode: 'Bulk', recipientNote: `KPROOF W1 ${f.tag}` })).id;
-  for (let i = 0; i < 3; i++) await lib.api('POST', `/api/meal-distributions/${dist}/lines`, km, { mealId: meal, qty: 5, beneficiaryId: null });
+  for (let i = 0; i < 3; i++) await lib.api('POST', `/api/meal-distributions/${dist}/lines`, km, { mealId: meal, qty: 5, familyId: null });
   numbers.distribution = (await lib.api('GET', `/api/meal-distributions/${dist}`, km)).number;
   // G2/G3/G5: a Draft receipt at the fixture's main warehouse, as the Storekeeper
   const draftReceipt = await f.receipt(f.ids.main, [[rice, 3, 12.5]], { token: sk, confirm: false });

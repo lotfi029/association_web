@@ -42,7 +42,7 @@ const code = (t: string): SummaryPart => ({ kind: 'code', text: t });
 /** A member reference `{id, number, fullNameAr}` (or the PascalCase list item) → «name (BEN_FAM_…)». */
 function person(o: Obj | null): SummaryPart[] {
   const name = str(o, 'fullNameAr', 'FullNameAr');
-  const number = str(o, 'number', 'memberNumber', 'MemberNumber');
+  const number = str(o, 'number', 'beneficiaryNumber', 'MemberNumber');
   if (!name && !number) return [text('—')];
   return number ? [text(`${name ?? '—'} (`), code(number), text(')')] : [text(name ?? '—')];
 }

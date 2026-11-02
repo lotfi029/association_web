@@ -8,7 +8,7 @@
       @case ('info') {
         <div data-testid="sponsorship-info">
           <p class="muted">
-            ← {{ d.beneficiaryNameAr }} · {{ money(d.amount) }} {{ periodicityLabel(d) }}
+            ← {{ d.familyNameAr }} · {{ money(d.amount) }} {{ periodicityLabel(d) }}
             <ams-pill [variant]="statusPill(d.status).variant">{{ statusPill(d.status).label }}</ams-pill>
             @if (d.isOpenEnded) {
               <ams-pill variant="info" data-testid="sponsorship-open-ended">مفتوحة المدة</ams-pill>
@@ -51,17 +51,17 @@
               <dt>الأسرة</dt>
               <dd>
                 @if (canOpenFamily()) {
-                  <a [routerLink]="['/beneficiaries', d.beneficiaryId]">
-                    @if (d.beneficiaryNumber) {
-                      أسرة <span dir="ltr">{{ d.beneficiaryNumber }}</span> —
+                  <a [routerLink]="['/families', d.familyId]">
+                    @if (d.familyNumber) {
+                      أسرة <span dir="ltr">{{ d.familyNumber }}</span> —
                     }
-                    {{ d.beneficiaryNameAr }}</a
+                    {{ d.familyNameAr }}</a
                   >
                 } @else {
-                  @if (d.beneficiaryNumber) {
-                    أسرة <span dir="ltr">{{ d.beneficiaryNumber }}</span> —
+                  @if (d.familyNumber) {
+                    أسرة <span dir="ltr">{{ d.familyNumber }}</span> —
                   }
-                  {{ d.beneficiaryNameAr }}
+                  {{ d.familyNameAr }}
                 }
               </dd>
               <dt>الفرد المكفول</dt>
@@ -124,14 +124,14 @@
                       بقيت الكفالة مع
                     }
                     @if (canOpenFamily()) {
-                      <a [routerLink]="['/beneficiaries', h.fromBeneficiaryId]">{{ h.fromNameAr }}</a>
+                      <a [routerLink]="['/families', h.fromBeneficiaryId]">{{ h.fromNameAr }}</a>
                     } @else {
                       {{ h.fromNameAr }}
                     }
                     @if (h.outcome === 'Applied') {
                       إلى
                       @if (canOpenFamily()) {
-                        <a [routerLink]="['/beneficiaries', h.toBeneficiaryId]">{{ h.toNameAr }}</a>
+                        <a [routerLink]="['/families', h.toBeneficiaryId]">{{ h.toNameAr }}</a>
                       } @else {
                         {{ h.toNameAr }}
                       }

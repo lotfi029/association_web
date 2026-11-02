@@ -137,8 +137,7 @@ export class MoveWizard {
   );
   protected readonly infoSummary = computed(() => {
     const d = this.newInfo();
-    const status = this.lookups.socialStatuses.value()?.find((x) => x.id === d.socialStatusId)?.nameAr ?? '—';
-    return [d.fullNameAr || '—', status, `أنواع الحالة: ${d.caseTypeIds.length}`, d.address || null, d.phone || null].filter(Boolean).join(' · ');
+    return [d.nameAr || '—', `أنواع الحالة: ${d.caseTypeIds.length}`, d.address || null, d.phone || null].filter(Boolean).join(' · ');
   });
   protected readonly infoDiff = computed(() => familyInfoDiff(this.newInfo(), this.family()));
   protected readonly newHeadOptions = computed<readonly FieldOption[]>(() =>
@@ -169,7 +168,7 @@ export class MoveWizard {
     Object.fromEntries(
       this.active().map((m) => [
         m.id,
-        { name: m.fullNameAr, number: m.memberNumber, before: m.relationAr, relation: m.relation, relationOther: m.relationOther },
+        { name: m.fullNameAr, number: m.beneficiaryNumber, before: m.relationAr, relation: m.relation, relationOther: m.relationOther },
       ]),
     ),
   );
@@ -220,7 +219,7 @@ export class MoveWizard {
           this.autoName.set(name);
           this.prefilledFor.set(head);
         } else if (this.prefilledFor() !== head) {
-          if (this.newInfo().fullNameAr === this.autoName()) this.newInfo.set({ ...this.newInfo(), fullNameAr: name });
+          if (this.newInfo().nameAr === this.autoName()) this.newInfo.set({ ...this.newInfo(), nameAr: name });
           this.autoName.set(name);
           this.prefilledFor.set(head);
         }
@@ -288,7 +287,7 @@ export class MoveWizard {
     const oldHead = this.active().find((m) => m.isHead);
     const pool = [...this.staying(), ...(oldHead ? [oldHead] : [])].map(asPrefill);
     this.sourceRelations.set(
-      prefillRelations(pool, head).filter((r) => r.memberId !== oldHead?.id),
+      prefillRelations(pool, head).filter((r) => r.beneficiaryId !== oldHead?.id),
     );
   }
 
@@ -326,7 +325,7 @@ export class MoveWizard {
     try {
       const result = await firstValueFrom(
         this.api.moveMembers(f.id, {
-          memberIds: this.moved().map((m) => m.id),
+          beneficiaryIds: this.moved().map((m) => m.id),
           target:
             this.targetKind() === 'existing'
               ? { existingFamilyId: this.existingTarget()!.id, newFamily: null }

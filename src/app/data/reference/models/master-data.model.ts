@@ -106,11 +106,17 @@ export interface PriorityRef {
 
 /** FAM-W1: the family's active head (`FamilyHeadRef`). */
 export interface FamilyHeadRef {
-  readonly memberId: string;
-  readonly memberNumber: string;
+  readonly beneficiaryId: string;
+  readonly beneficiaryNumber: string;
   readonly fullNameAr: string;
   readonly nationalId: string | null;
+  /** FC A1 (S1): the social status is personal now - the head's. */
+  readonly socialStatusId: string | null;
+  readonly socialStatusAr: string | null;
 }
+
+/** FC A1 (ERD rule 12): the family's state. */
+export type FamilyStatus = 'Active' | 'Waiting' | 'Suspended' | 'Inactive';
 
 /** FAM-W1: `IncomeStatusRef`. */
 export interface IncomeStatusRef {
@@ -124,8 +130,8 @@ export interface MergedIntoRef {
   readonly number: string;
 }
 
-/** FAM-W1: the member a list search matched (`MatchedMemberRef`). */
-export interface MatchedMemberRef {
+/** FAM-W1: the member a list search matched (`MatchedBeneficiaryRef`). */
+export interface MatchedBeneficiaryRef {
   readonly id: string;
   readonly number: string;
   readonly fullNameAr: string;
@@ -136,17 +142,24 @@ export interface MatchedMemberRef {
  * `nationalId`/`dateOfBirth` are gone (they are the members'; `head` carries the head's national id) and
  * `householdSize` is `declaredHouseholdSize` (registered = `membersCount`, active members).
  */
+/** FC A1: `FamilySummary` of `GET /api/families` (the family; a person is a `FamilyMemberDto`). `isActive` = not
+ * Inactive (Waiting and Suspended are still active for aid). */
 export interface BeneficiarySummary {
   readonly id: string;
-  readonly beneficiaryNumber: string;
-  readonly fullNameAr: string;
+  readonly familyNumber: string;
+  readonly nameAr: string;
   readonly phone: string | null;
-  readonly socialStatusId: string;
   readonly declaredHouseholdSize: number | null;
   readonly address: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
+  readonly status: FamilyStatus;
+  readonly statusAr: string;
+  readonly statusSince: string | null;
+  readonly statusReason: string | null;
   readonly registeredOn: string;
+  readonly waitingBeneficiariesCount: number;
+  readonly incompleteIdentityCount: number;
   /** BS-A2: 1..10 case types (was one `caseTypeId`), names included. */
   readonly caseTypes: readonly CaseTypeRef[];
   /** BS-A2: `null` for a beneficiary with no priority (every pre-BS row — never guessed). */
@@ -162,5 +175,38 @@ export interface BeneficiarySummary {
    * on the permission, never on the key. */
   readonly hasDisabledMember?: boolean | null;
   /** Only on a list search that matched a member rather than the family itself. */
-  readonly matchedMember?: MatchedMemberRef | null;
+  readonly matchedBeneficiary?: MatchedBeneficiaryRef | null;
+  /** FC A2: the standard address (ids, names, the detail line). */
+  readonly standardAddress: FamilyAddressRef;
+  readonly benefitsFromFoodBank: boolean | null;
+  readonly hasRationCard: boolean | null;
+  /** FC A2 (F8): the stored totals, recomputed by the server on every change to their source rows. */
+  readonly totals: FamilyTotals;
+  readonly researcherOpinion: string | null;
+  readonly researcherOpinionAr: string | null;
+}
+
+/** FC A2: a family's standard address. */
+export interface FamilyAddressRef {
+  readonly governorateId: string | null;
+  readonly governorateAr: string | null;
+  readonly centerId: string | null;
+  readonly centerAr: string | null;
+  readonly villageId: string | null;
+  readonly villageAr: string | null;
+  readonly detail: string | null;
+}
+
+/** FC A2 (F8): the family's stored totals. `incomePerCapita` = net ÷ active people (null with none). */
+export interface FamilyTotals {
+  readonly membersCount: number;
+  readonly totalIncome: number;
+  readonly totalExpenses: number;
+  readonly netIncome: number;
+  readonly incomePerCapita: number | null;
+  readonly totalNeedsCount: number;
+  readonly openNeedsCount: number;
+  readonly waitingLinesCount: number;
+  readonly openNeedsOneTimeCost: number;
+  readonly openNeedsMonthlyCost: number;
 }

@@ -50,7 +50,7 @@ describe('IA (D1)', () => {
 
   it('FAM-W1 (V3): canOpen decides a cross-module link by the target page / tab', () => {
     const storekeeper = holder('Inventory.Beneficiaries.View');
-    expect(canOpen('/beneficiaries/abc', storekeeper)).toBe(true);
+    expect(canOpen('/families/abc', storekeeper)).toBe(true);
     expect(canOpen('/finance/sponsorships', storekeeper)).toBe(false);
     expect(canOpen('/finance/sponsorships?tab=sponsorships&open=x', holder('Finance.Sponsorships.View'), 'sponsorships')).toBe(true);
     expect(canOpen('/no-such-page', storekeeper)).toBe(false);
@@ -119,7 +119,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(203); // FAM-W1: the API catalog at families 48d1c31
+    expect(catalog.size).toBe(204); // FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });

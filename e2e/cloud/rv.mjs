@@ -128,7 +128,7 @@ try {
   await proof.step(s, 'adjustment discarded');
 
   // 4. distribution discard (reason)
-  const dist = (await api('POST', '/api/inventory/distributions', admin, { beneficiaryId: f.ids.beneficiary, warehouseId: f.ids.main, distributionDate: lib.today(), notes: 'KPROOF RV-WEB', source: 'Any', supplierId: null })).id;
+  const dist = (await api('POST', '/api/inventory/distributions', admin, { familyId: f.ids.beneficiary, warehouseId: f.ids.main, distributionDate: lib.today(), notes: 'KPROOF RV-WEB', source: 'Any', supplierId: null })).id;
   await visit(s.page, `/inventory/distributions?open=${dist}`);
   await s.page.getByRole('button', { name: 'إلغاء المسودة' }).waitFor();
   await latin(s, 'distribution drawer');
@@ -137,7 +137,7 @@ try {
   await proof.step(s, 'distribution discarded', { expectUrl: '/inventory/distributions' });
 
   // 5. return discard (reason)
-  const ret = (await api('POST', '/api/inventory/returns', admin, { direction: 'ToSupplier', beneficiaryId: null, supplierId: f.ids.vendor, warehouseId: f.ids.main, returnDate: lib.today(), reason: 'KPROOF RV-WEB', sourceDistributionId: null, notes: null })).id;
+  const ret = (await api('POST', '/api/inventory/returns', admin, { direction: 'ToSupplier', familyId: null, supplierId: f.ids.vendor, warehouseId: f.ids.main, returnDate: lib.today(), reason: 'KPROOF RV-WEB', sourceDistributionId: null, notes: null })).id;
   await visit(s.page, `/inventory/returns?open=${ret}`);
   await s.page.getByRole('button', { name: 'إلغاء المسودة' }).waitFor();
   await latin(s, 'return drawer');

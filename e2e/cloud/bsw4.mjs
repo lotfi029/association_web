@@ -56,7 +56,8 @@ const newBeneficiary = async (label) =>
     notes: 'KPROOF BS-W4',
     head: familyHead(`KPROOF-رب ${label} ${tag}`),
   })).id;
-const deactivate = (id) => api('PUT', `/api/beneficiaries/${id}/active`, { isActive: false });
+// FC A1: the family's state is a status (`POST /api/families/{id}/status`), no longer the FAM `/active` toggle.
+const deactivate = (id) => api('POST', `/api/families/${id}/status`, { status: 'Inactive', reason: 'KPROOF BS-W4 غير نشطة' });
 const active = await newBeneficiary('نشط');
 const linked = await newBeneficiary('مكفول');
 const free = await newBeneficiary('للحذف');
@@ -65,7 +66,7 @@ const free = await newBeneficiary('للحذف');
 const suppliers = await api('GET', '/api/suppliers');
 const donor = (suppliers.items ?? suppliers).find((x) => x.isActive && x.supplierType.startsWith('Donor') && x.nameAr.startsWith('KPROOF'));
 const { id: sponsorshipId } = await api('POST', '/api/finance/sponsorships', {
-  sponsorSupplierId: donor.id, beneficiaryId: linked, fundId: null, categoryId: null, amount: 100, preset: 'Monthly', intervalUnit: null,
+  sponsorSupplierId: donor.id, familyId: linked, fundId: null, categoryId: null, amount: 100, preset: 'Monthly', intervalUnit: null,
   intervalCount: null, startDate: today, endDate: today, purpose: `KPROOF-BS4 ${tag}`, notes: null,
 });
 let cancel = await call('POST', `/api/finance/sponsorships/${sponsorshipId}/cancel`, { reason: `KPROOF-BS4 إلغاء ${tag}` });
@@ -90,38 +91,38 @@ try {
 
   // --- 1. who sees the button ---------------------------------------------------------------------------------------------
   const ad = await login(browser, 'Admin');
-  await visit(ad.page, `/beneficiaries/${active}`);
+  await visit(ad.page, `/families/${active}`);
   await ad.page.getByTestId('beneficiary-profile').waitFor();
   await ad.page.getByRole('button', { name: 'تعديل', exact: true }).waitFor();
   proof.check('Admin, an ACTIVE beneficiary: no «حذف الأسرة»', (await deleteButton(ad.page).count()) === 0, 'buttons: ' + (await ad.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
   await proof.step(ad, 'active beneficiary');
 
   const im = await login(browser, 'InventoryManager');
-  await visit(im.page, `/beneficiaries/${free}`);
-  await im.page.getByRole('button', { name: 'تفعيل' }).waitFor();
+  await visit(im.page, `/families/${free}`);
+  await im.page.getByTestId('family-status-open').waitFor(); // FC W1: «تغيير حالة الأسرة» replaced «تفعيل»
   proof.check('InventoryManager, an INACTIVE beneficiary: no «حذف الأسرة» (no Inventory.Beneficiaries.Delete)', (await deleteButton(im.page).count()) === 0, (await im.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
   await proof.step(im, 'inactive, no delete permission');
   await im.context.close();
 
   // --- 2. 409 InUse --------------------------------------------------------------------------------------------------------
-  await visit(ad.page, `/beneficiaries/${linked}`);
+  await visit(ad.page, `/families/${linked}`);
   await deleteButton(ad.page).waitFor();
   await deleteButton(ad.page).click();
   const dialog = ad.page.getByRole('dialog', { name: 'حذف الأسرة' });
   await dialog.waitFor();
   const [inUse] = await Promise.all([
-    ad.page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/beneficiaries/${linked}`)),
+    ad.page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/families/${linked}`)),
     dialog.getByRole('button', { name: 'حذف الأسرة' }).click(),
   ]);
   const body = await inUse.json();
   const panel = ad.page.getByTestId('ben-delete-error');
   await panel.waitFor();
   const panelText = plainText(await panel.innerText()).replace(/\s+/g, ' ');
-  const sqlCount = psql(`select count(*), count(*) filter (where "Status" = 5) from fin."Sponsorships" where "BeneficiaryId" = '${linked}'`);
+  const sqlCount = psql(`select count(*), count(*) filter (where "Status" = 5) from fin."Sponsorships" where "FamilyId" = '${linked}'`);
   const [count, cancelled] = sqlCount.split('|').map(Number);
   proof.check(
     '409 Beneficiary.InUse: the server sentence + «المالية — كفالات: 1 (منها 1 ملغاة)» = psql; the dialog closed, the row stays',
-    inUse.status() === 409 && body.title === 'Beneficiary.InUse' && panelText.includes(body.detail) && panelText.includes(`كفالات: ${count} (منها ${cancelled} ملغاة)`) && count === 1 && cancelled === 1 && (await dialog.count()) === 0 && psql(`select count(*) from ben."Beneficiaries" where "Id" = '${linked}'`) === '1',
+    inUse.status() === 409 && body.title === 'Beneficiary.InUse' && panelText.includes(body.detail) && panelText.includes(`كفالات: ${count} (منها ${cancelled} ملغاة)`) && count === 1 && cancelled === 1 && (await dialog.count()) === 0 && psql(`select count(*) from ben."Families" where "Id" = '${linked}'`) === '1',
     `${inUse.status()} «${panelText}»; psql sponsorships ${count}, cancelled ${cancelled}; usages ${JSON.stringify(body.usages)}`,
   );
   const words = await latinWords(ad.page, '[data-testid="ben-delete-error"]');
@@ -133,7 +134,7 @@ try {
   ad.page.on('request', (r) => {
     if (r.method() === 'DELETE') deletes.push(r.url());
   });
-  await visit(ad.page, `/beneficiaries/${free}`);
+  await visit(ad.page, `/families/${free}`);
   await deleteButton(ad.page).waitFor();
   await deleteButton(ad.page).click();
   await dialog.waitFor();
@@ -144,15 +145,15 @@ try {
   await deleteButton(ad.page).click();
   await dialog.waitFor();
   const [gone] = await Promise.all([
-    ad.page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/beneficiaries/${free}`)),
+    ad.page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/families/${free}`)),
     dialog.getByRole('button', { name: 'حذف الأسرة' }).click(),
   ]);
-  await ad.page.waitForURL((u) => u.pathname === '/beneficiaries', { timeout: 10000 });
+  await ad.page.waitForURL((u) => u.pathname === '/families', { timeout: 10000 });
   const rows = psql(
-    `select (select count(*) from ben."Beneficiaries" where "Id" = '${free}'), (select count(*) from ben."BeneficiaryCaseTypes" where "BeneficiaryId" = '${free}'), (select count(*) from ben."BeneficiaryAttachments" where "BeneficiaryId" = '${free}')`,
+    `select (select count(*) from ben."Families" where "Id" = '${free}'), (select count(*) from ben."FamilyCaseTypes" where "FamilyId" = '${free}'), (select count(*) from ben."Attachments" where "FamilyId" = '${free}')`,
   );
   const audit = psql(
-    `select action, old_values -> 'deleteSnapshot' ->> 'fullNameAr', old_values -> 'deleteSnapshot' -> 'attachments' -> 0 ->> 'title', old_values -> 'deleteSnapshot' -> 'caseTypesAr' ->> 0 from shared.audit_logs where entity_name = 'Beneficiary' and entity_id = '${free}' and action = 3`,
+    `select action, old_values -> 'deleteSnapshot' ->> 'fullNameAr', old_values -> 'deleteSnapshot' -> 'attachments' -> 0 ->> 'title', old_values -> 'deleteSnapshot' -> 'caseTypesAr' ->> 0 from shared.audit_logs where entity_name in ('Family', 'Beneficiary') and entity_id = '${free}' and action = 3`,
   );
   proof.check(
     '«حذف الأسرة» → DELETE 204 → /beneficiaries; psql: beneficiary 0, case types 0, attachments 0; audit Delete row with deleteSnapshot',
@@ -168,7 +169,7 @@ try {
   const cash = (accounts.items ?? accounts).find((a) => a.isActive && a.fundKind !== 'Kitchen' && a.fundKind !== 'Loan');
   const generalExp = psql(`select "Id" from fin."TransactionCategories" where "Code" = 'GENERAL-EXP'`);
   const payee = await call('POST', '/api/finance/expenses', {
-    date: today, amount: 10, accountId: cash?.id ?? null, categoryId: generalExp, paymentMethod: null, payeeSupplierId: null, payeeBeneficiaryId: free,
+    date: today, amount: 10, accountId: cash?.id ?? null, categoryId: generalExp, paymentMethod: null, payeeSupplierId: null, payeeFamilyId: free,
     payeeText: null, reference: null, notes: 'KPROOF-BS4', kitchenId: null, seasonId: null, productionOrderId: null,
   });
   proof.check('a finance link to the deleted beneficiary → 404 Finance.BeneficiaryNotFound (the web names it, not «خارج صناديقك»)', payee.status === 404 && payee.data?.title === 'Finance.BeneficiaryNotFound', `${payee.status} ${payee.data?.title} «${payee.data?.detail}»`);

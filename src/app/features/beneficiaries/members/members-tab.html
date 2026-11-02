@@ -28,7 +28,7 @@
     نُقل الأفراد إلى أسرة <span dir="ltr">{{ r.targetFamilyNumber }}</span
     >.
     @if (canOpenFamily()) {
-      <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح الأسرة</a>
+      <a class="chip-link" [routerLink]="['/families', r.targetFamilyId]">فتح الأسرة</a>
     }
   </p>
 }
@@ -66,6 +66,25 @@
     </ng-template>
     <ng-template amsCellTemplate="status" let-row>
       <ams-pill [variant]="statusVariant(row)">{{ row.statusAr }}</ams-pill>
+      @if (row.isWaiting) {
+        <ams-pill variant="warning" [attr.data-testid]="'member-waiting-' + row.beneficiaryNumber">قائمة انتظار</ams-pill>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="name" let-row>
+      {{ row.fullNameAr }}
+      @if (row.isHead) {
+        <ams-pill variant="accent">رب الأسرة</ams-pill>
+      }
+      @if (row.nickname) {
+        <span class="muted">({{ row.nickname }})</span>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="identity" let-row>
+      @if (row.identityComplete) {
+        {{ row.idTypeAr }} <span dir="ltr">{{ row.nationalId }}</span>
+      } @else {
+        <ams-pill variant="danger" [attr.data-testid]="'member-identity-' + row.beneficiaryNumber">ناقصة</ams-pill>
+      }
     </ng-template>
     <ng-template amsCellTemplate="actions" let-row>
       <div class="cell-actions">
@@ -74,7 +93,7 @@
             variant="ghost"
             size="sm"
             (click)="openEdit(row)"
-            [attr.data-testid]="'member-edit-' + row.memberNumber"
+            [attr.data-testid]="'member-edit-' + row.beneficiaryNumber"
             >تعديل</ams-button
           >
           @if (!row.isHead && row.status === 'Active' && !merged()) {
@@ -82,7 +101,7 @@
               variant="ghost"
               size="sm"
               (click)="openStatus(row)"
-              [attr.data-testid]="'member-status-' + row.memberNumber"
+              [attr.data-testid]="'member-status-' + row.beneficiaryNumber"
               >تسجيل وفاة / ترك الأسرة</ams-button
             >
           }
@@ -91,8 +110,19 @@
               variant="ghost"
               size="sm"
               (click)="openStatus(row)"
-              [attr.data-testid]="'member-reactivate-' + row.memberNumber"
+              [attr.data-testid]="'member-reactivate-' + row.beneficiaryNumber"
               >إعادة لنشط</ams-button
+            >
+          }
+        }
+        @if (canUpdate() && row.status === 'Active' && !merged()) {
+          @if (row.isWaiting) {
+            <ams-button variant="ghost" size="sm" (click)="setWaiting(row, false, null)" [attr.data-testid]="'member-unwait-' + row.beneficiaryNumber"
+              >إزالة من الانتظار</ams-button
+            >
+          } @else {
+            <ams-button variant="ghost" size="sm" (click)="startWaiting(row)" [attr.data-testid]="'member-wait-' + row.beneficiaryNumber"
+              >نقل إلى قائمة الانتظار</ams-button
             >
           }
         }
@@ -101,14 +131,14 @@
             variant="ghost"
             size="sm"
             (click)="openHead(row)"
-            [attr.data-testid]="'member-make-head-' + row.memberNumber"
+            [attr.data-testid]="'member-make-head-' + row.beneficiaryNumber"
             >تعيين ربًّا للأسرة</ams-button
           >
           <ams-button
             variant="ghost"
             size="sm"
             (click)="openMove(row)"
-            [attr.data-testid]="'member-move-' + row.memberNumber"
+            [attr.data-testid]="'member-move-' + row.beneficiaryNumber"
             >نقل إلى أسرة…</ams-button
           >
         }
@@ -118,7 +148,7 @@
             size="sm"
             [disabled]="deleting()"
             (click)="deleteMember(row)"
-            [attr.data-testid]="'member-delete-' + row.memberNumber"
+            [attr.data-testid]="'member-delete-' + row.beneficiaryNumber"
             >حذف</ams-button
           >
         }
@@ -177,7 +207,7 @@
 <ams-drawer [open]="statusOpen()" title="حالة الفرد" (closed)="closeStatus()">
   @if (statusMember(); as m) {
     <p>
-      <b>{{ m.fullNameAr }}</b> (<span dir="ltr">{{ m.memberNumber }}</span
+      <b>{{ m.fullNameAr }}</b> (<span dir="ltr">{{ m.beneficiaryNumber }}</span
       >) — {{ m.relationAr }} — الحالة الآن: {{ m.statusAr }}
     </p>
     <div class="formgrid" data-testid="member-status-form">
@@ -276,3 +306,12 @@
     (done)="afterMerge($event)"
   />
 }
+
+<ams-reason-dialog
+  [(open)]="waitingOpen"
+  title="نقل المستفيد إلى قائمة الانتظار"
+  [description]="waitingFor()?.fullNameAr ?? ''"
+  fieldLabel="سبب الانتظار"
+  confirmLabel="نقل إلى الانتظار"
+  (confirmed)="setWaiting(waitingFor()!, true, $event)"
+/>

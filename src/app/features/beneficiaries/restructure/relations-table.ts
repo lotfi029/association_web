@@ -42,16 +42,16 @@ export interface RelationRowLabel {
           </tr>
         </thead>
         <tbody>
-          @for (row of rows(); track row.memberId; let i = $index) {
-            <tr [attr.data-member-id]="row.memberId">
+          @for (row of rows(); track row.beneficiaryId; let i = $index) {
+            <tr [attr.data-member-id]="row.beneficiaryId">
               <td>
-                {{ labels()[row.memberId]?.name ?? '—' }}
-                <div class="muted" dir="ltr">{{ labels()[row.memberId]?.number ?? '' }}</div>
+                {{ labels()[row.beneficiaryId]?.name ?? '—' }}
+                <div class="muted" dir="ltr">{{ labels()[row.beneficiaryId]?.number ?? '' }}</div>
               </td>
-              <td>{{ labels()[row.memberId]?.before ?? '—' }}</td>
+              <td>{{ labels()[row.beneficiaryId]?.before ?? '—' }}</td>
               <td>
                 <ams-field
-                  [aria-label]="'صلة ' + (labels()[row.memberId]?.name ?? '')"
+                  [aria-label]="'صلة ' + (labels()[row.beneficiaryId]?.name ?? '')"
                   kind="select"
                   [options]="options"
                   [value]="row.relation"
@@ -59,13 +59,13 @@ export interface RelationRowLabel {
                 />
                 @if (choose()) {
                   <div class="muted">
-                    كان: {{ labels()[row.memberId]?.before ?? '—' }} لرب الأسرة السابق
-                    <ams-button variant="ghost" size="sm" (click)="keepOld(i)" [attr.data-testid]="'same-relation-' + row.memberId">نفس الصلة</ams-button>
+                    كان: {{ labels()[row.beneficiaryId]?.before ?? '—' }} لرب الأسرة السابق
+                    <ams-button variant="ghost" size="sm" (click)="keepOld(i)" [attr.data-testid]="'same-relation-' + row.beneficiaryId">نفس الصلة</ams-button>
                   </div>
                 }
                 @if (row.relation === 'Other') {
                   <ams-field
-                    [aria-label]="'صلة أخرى: ' + (labels()[row.memberId]?.name ?? '')"
+                    [aria-label]="'صلة أخرى: ' + (labels()[row.beneficiaryId]?.name ?? '')"
                     placeholder="اكتب صلة القرابة"
                     [value]="row.relationOther ?? ''"
                     (valueChange)="setOther(i, $any($event))"
@@ -114,9 +114,9 @@ export class RelationsTable {
 
   protected keepOld(i: number): void {
     const row = this.rows()[i];
-    const label = this.labels()[row.memberId];
+    const label = this.labels()[row.beneficiaryId];
     if (!label?.relation) return;
-    const next = sameRelation({ id: row.memberId, relation: label.relation, relationOther: label.relationOther ?? null });
+    const next = sameRelation({ id: row.beneficiaryId, relation: label.relation, relationOther: label.relationOther ?? null });
     this.rows.set(this.rows().map((r, j) => (j === i ? next : r)));
   }
 

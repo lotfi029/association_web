@@ -42,7 +42,7 @@ const COLUMNS: readonly TableColumn[] = [
 ];
 
 interface CreateFormModel {
-  beneficiaryId: string;
+  familyId: string;
   warehouseId: string;
   distributionDate: string;
   notes: string;
@@ -107,7 +107,7 @@ export class DistributionsListPage {
       case 'distributionNumber':
         return row.distributionNumber;
       case 'beneficiary':
-        return this.referenceStore.beneficiaries().get(row.beneficiaryId)?.fullNameAr ?? '—';
+        return this.referenceStore.beneficiaries().get(row.familyId)?.fullNameAr ?? '—';
       case 'warehouse':
         return this.referenceStore.warehouses().get(row.warehouseId)?.nameAr ?? '—';
       case 'source':
@@ -126,7 +126,7 @@ export class DistributionsListPage {
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly showCreateForm = signal(false);
   protected readonly createForm = signal<CreateFormModel>({
-    beneficiaryId: '',
+    familyId: '',
     warehouseId: '',
     distributionDate: todayIso(),
     notes: '',
@@ -172,7 +172,7 @@ export class DistributionsListPage {
   protected openCreateForm(): void {
     const scopedWarehouseId = this.scopeStore.selectedWarehouseId();
     this.createForm.set({
-      beneficiaryId: this.beneficiaryOptions()[0]?.value ?? '',
+      familyId: this.beneficiaryOptions()[0]?.value ?? '',
       warehouseId: scopedWarehouseId ?? this.warehouseOptions()[0]?.value ?? '',
       distributionDate: todayIso(),
       notes: '',
@@ -189,9 +189,9 @@ export class DistributionsListPage {
 
   protected async submitCreate(): Promise<void> {
     const f = this.createForm();
-    const beneficiaryId = f.beneficiaryId || this.beneficiaryOptions()[0]?.value;
+    const familyId = f.familyId || this.beneficiaryOptions()[0]?.value;
     const warehouseId = f.warehouseId || this.warehouseOptions()[0]?.value;
-    if (!beneficiaryId || !warehouseId || !f.distributionDate) {
+    if (!familyId || !warehouseId || !f.distributionDate) {
       this.createError.set('الأسرة والمخزن وتاريخ الصرف حقول مطلوبة.');
       return;
     }
@@ -200,7 +200,7 @@ export class DistributionsListPage {
       return;
     }
     const command: CreateDistributionCommand = {
-      beneficiaryId,
+      familyId,
       warehouseId,
       distributionDate: f.distributionDate,
       notes: f.notes.trim() || null,

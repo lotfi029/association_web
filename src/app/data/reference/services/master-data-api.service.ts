@@ -71,10 +71,10 @@ export class MasterDataApiService {
   }
 
   /** `Inventory.Beneficiaries.View` (same split-sup-ben carry-over as suppliers; route is
-   * `/api/beneficiaries`). */
+   * `/api/families`). */
   beneficiaries(includeInactive = false, searchText?: string) {
     const params: Record<string, string | boolean> = { includeInactive };
     if (searchText) params['searchText'] = searchText;
-    return this.http.get<readonly BeneficiarySummary[]>('/api/beneficiaries', { params });
+    return this.http.get<readonly BeneficiarySummary[]>('/api/families', { params });
   }
 }

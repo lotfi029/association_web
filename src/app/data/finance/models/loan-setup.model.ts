@@ -64,7 +64,7 @@ export interface BorrowerItem {
   readonly centerNameAr: string;
   readonly villageId: string;
   readonly villageNameAr: string;
-  readonly beneficiaryId: string | null;
+  readonly familyId: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
   readonly loanCount: number;
@@ -78,7 +78,7 @@ export interface BorrowerRequest {
   readonly phone: string | null;
   readonly centerId: string;
   readonly villageId: string;
-  readonly beneficiaryId: string | null;
+  readonly familyId: string | null;
   readonly notes: string | null;
 }
 

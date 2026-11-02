@@ -33,6 +33,8 @@ export interface FinanceBeneficiaryLookupItem {
   readonly number: string;
   readonly fullNameAr: string;
   readonly isActive: boolean;
+  /** FC A1: the family is «موقوفة» - still allowed; the picker warns. */
+  readonly isSuspended?: boolean;
 }
 
 /** FAM-A6 `FinanceFamilyMemberLookupItem` (`GET /lookups/beneficiaries/{familyId}/members`, `Finance.Sponsorships.Manage`):

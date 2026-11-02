@@ -25,7 +25,7 @@
                   }
                   @case ('family') {
                     @if (canOpenFamily()) {
-                      <a [routerLink]="['/beneficiaries', part.id]"
+                      <a [routerLink]="['/families', part.id]"
                         >أسرة <span dir="ltr">{{ part.number }}</span
                         >{{ part.nameAr ? ' — ' + part.nameAr : '' }}</a
                       >
@@ -56,11 +56,11 @@
         @for (f of m.items; track f.id) {
           <li>
             @if (canOpenFamily()) {
-              <a [routerLink]="['/beneficiaries', f.id]"
-                >أسرة <span dir="ltr">{{ f.beneficiaryNumber }}</span> — {{ f.fullNameAr }}</a
+              <a [routerLink]="['/families', f.id]"
+                >أسرة <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}</a
               >
             } @else {
-              أسرة <span dir="ltr">{{ f.beneficiaryNumber }}</span> — {{ f.fullNameAr }}
+              أسرة <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}
             }
           </li>
         }
@@ -71,3 +71,5 @@
     </section>
   }
 }
+
+<app-family-audit-trail [familyId]="familyId()" />

@@ -264,12 +264,16 @@ export const IA_GROUPS: readonly IaGroup[] = [
     pages: [
       {
         id: 'bens',
-        label: 'الأسر',
+        label: 'الأسر والمستفيدون',
         icon: 'handHeart',
-        path: '/beneficiaries',
+        path: '/families',
         tabParam: 'tab',
         // BS-W1: «الاحتياجات» removed with the API's Needs (BS-A1); /beneficiaries/needs redirects to the list.
-        tabs: [tab('list', 'الأسر', ['Inventory.Beneficiaries.View'], null)],
+        tabs: [
+          tab('list', 'الأسر', ['Inventory.Beneficiaries.View'], null),
+          // FC W3: families, persons and need lines waiting (one list, three kinds).
+          tab('waiting', 'قائمة الانتظار', ['Inventory.Beneficiaries.View'], null, { badgeKeys: ['waiting'] }),
+        ],
       },
       {
         id: 'sups',

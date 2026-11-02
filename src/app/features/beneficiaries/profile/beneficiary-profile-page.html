@@ -1,5 +1,5 @@
 <nav class="crumbs" aria-label="مسار التنقل">
-  <a routerLink="/beneficiaries">الأسر</a>
+  <a routerLink="/families">الأسر</a>
   <ams-icon name="chevronL" [size]="14" />
 </nav>
 
@@ -11,8 +11,8 @@
       <span class="profile-head__avatar" aria-hidden="true">{{ initials() }}</span>
       <div class="profile-head__text">
         <div class="profile-head__title">
-          <h1>أسرة <span dir="ltr">{{ b.beneficiaryNumber }}</span> — {{ b.fullNameAr }}</h1>
-          <ams-pill [variant]="b.isActive ? 'success' : 'archived'">{{ b.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
+          <h1>أسرة <span dir="ltr">{{ b.familyNumber }}</span> — {{ b.nameAr }}</h1>
+          <ams-pill [variant]="statusVariant(b.status)" data-testid="profile-status">{{ statusLabel(b.status) }}</ams-pill>
           @if (b.priority; as p) {
             <ams-pill [variant]="priorityVariant(p.colorToken)" data-testid="profile-priority">{{ p.nameAr }}</ams-pill>
           }
@@ -30,7 +30,7 @@
       <div class="merged-banner" role="note" data-testid="merged-banner">
         هذه الأسرة مدمجة في
         @if (canOpenFamily()) {
-          <a [routerLink]="['/beneficiaries', m.id]">أسرة <span dir="ltr">{{ m.number }}</span></a>
+          <a [routerLink]="['/families', m.id]">أسرة <span dir="ltr">{{ m.number }}</span></a>
         } @else {
           أسرة <span dir="ltr">{{ m.number }}</span>
         }
@@ -40,6 +40,6 @@
   }
 
   <div amsDrawerPage>
-    <app-beneficiary-drawer [beneficiaryId]="id()" [beneficiary]="beneficiary()" (closed)="back()" (saved)="detail.reload()" />
+    <app-beneficiary-drawer [familyId]="id()" [beneficiary]="beneficiary()" (closed)="back()" (saved)="detail.reload()" />
   </div>
 }

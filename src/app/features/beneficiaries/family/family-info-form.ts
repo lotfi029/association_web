@@ -1,4 +1,5 @@
 import { Component, computed, input, model } from '@angular/core';
+import { AddressBlock, type AddressDraft } from '../case-data/address-block';
 import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { useFamilyInfoLookups } from './family-info-lookups';
@@ -9,36 +10,29 @@ export interface FamilyInfoHeld {
   readonly caseTypeIds: readonly string[];
   readonly priorityId: string | null;
   readonly incomeStatusId: string | null;
-  readonly socialStatusId: string | null;
 }
 
-const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, incomeStatusId: null, socialStatusId: null };
+const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, incomeStatusId: null };
 
 /**
- * FAM-W1. The family-level fields — general information and income (plan O7), one form for create step 1, the
+ * FAM-W1. The family-level fields (FC A1: the social status is personal now - it is on the person form) — general information and income (plan O7), one form for create step 1, the
  * «البيانات العامة» edit and (W2) a split's new family. Reads the role-safe pickers (`Inventory.Beneficiaries.View`).
  */
 @Component({
   selector: 'app-family-info-form',
-  imports: [AmsCheckList, AmsField],
+  imports: [AddressBlock, AmsCheckList, AmsField],
   template: `
     @if (!ready()) {
       <p class="muted">جارٍ التحميل…</p>
     } @else {
     <div class="formgrid" [attr.data-testid]="testId()">
       <div>
-        <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم رب الأسرة" [value]="draft().fullNameAr" (valueChange)="set('fullNameAr', $any($event))" />
-        @if (error('fullNameAr'); as e) {
+        <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم رب الأسرة" [value]="draft().nameAr" (valueChange)="set('nameAr', $any($event))" />
+        @if (error('nameAr'); as e) {
           <p class="inline-error">{{ e }}</p>
         }
       </div>
       <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
-      <div>
-        <ams-field label="الحالة الاجتماعية" kind="select" [options]="socialStatusOptions()" [value]="draft().socialStatusId" (valueChange)="set('socialStatusId', $any($event) ?? '')" />
-        @if (error('socialStatusId'); as e) {
-          <p class="inline-error">{{ e }}</p>
-        }
-      </div>
       <ams-field label="الأولوية" kind="select" [optional]="true" [options]="priorityOptions()" [value]="draft().priorityId" (valueChange)="set('priorityId', $any($event) ?? '')" />
       <div class="span-all">
         <ams-check-list
@@ -57,10 +51,19 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
           <p class="inline-error">{{ e }}</p>
         }
       </div>
-      <ams-field label="العنوان" [optional]="true" [value]="draft().address" (valueChange)="set('address', $any($event))" />
+      <div class="span-all">
+        <app-address-block [value]="address()" (valueChange)="setAddress($event)" [required]="requireGovernorate()" [showErrors]="showErrors()" [held]="heldAddress()" [heldNames]="heldAddressNames()" />
+      </div>
+      <ams-field label="بنك الطعام" kind="select" [optional]="true" [options]="yesNoFoodBank" [value]="yesNo(draft().benefitsFromFoodBank)" (valueChange)="set('benefitsFromFoodBank', fromYesNo($any($event)))" data-testid="family-foodbank" />
+      <ams-field label="بطاقة التموين" kind="select" [optional]="true" [options]="yesNoRation" [value]="yesNo(draft().hasRationCard)" (valueChange)="set('hasRationCard', fromYesNo($any($event)))" data-testid="family-rationcard" />
       <ams-field label="حالة الدخل" kind="select" [optional]="true" [options]="incomeOptions()" [value]="draft().incomeStatusId" (valueChange)="set('incomeStatusId', $any($event) ?? '')" />
       <div>
-        <ams-field label="الدخل الشهري (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().monthlyIncome" (valueChange)="set('monthlyIncome', $any($event))" />
+        @if (incomeFromLines() !== null) {
+          <!-- FC-FIX-2 (W-M5, D4): with income lines the monthly income is their total, never typed. -->
+          <p class="muted" data-testid="family-monthly-income-lines">الدخل الشهري: {{ incomeFromLines() }} — محسوب من بنود الدخل</p>
+        } @else {
+          <ams-field label="الدخل الشهري (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().monthlyIncome" (valueChange)="set('monthlyIncome', $any($event))" />
+        }
         @if (error('monthlyIncome'); as e) {
           <p class="inline-error">{{ e }}</p>
         }
@@ -78,22 +81,40 @@ export class FamilyInfoForm {
   readonly draft = model.required<FamilyInfoDraft>();
   readonly held = input<FamilyInfoHeld>(NOTHING_HELD);
   readonly showErrors = input(false);
+  /** FC-FIX-2 (W-M5): the family's income-lines total, already formatted, when it has any (null otherwise). */
+  readonly incomeFromLines = input<string | null>(null);
   readonly testId = input('family-info-form');
+  /** FC W2 (D6): registration requires the governorate; an edit does not. */
+  readonly requireGovernorate = input(false);
+  /** FC W2: the address the family holds, and its names (an inactive held value stays shown). */
+  readonly heldAddress = input<AddressDraft | null>(null);
+  readonly heldAddressNames = input<{ readonly governorate?: string | null; readonly center?: string | null; readonly village?: string | null } | null>(null);
+
+  protected readonly address = computed<AddressDraft>(() => {
+    const d = this.draft();
+    return { governorateId: d.governorateId, centerId: d.centerId, villageId: d.villageId, detail: d.address };
+  });
+
+  protected setAddress(a: AddressDraft): void {
+    this.draft.set({ ...this.draft(), governorateId: a.governorateId, centerId: a.centerId, villageId: a.villageId, address: a.detail });
+  }
+
+  protected readonly yesNoFoodBank: readonly FieldOption[] = [{ value: 'yes', label: 'تستفيد' }, { value: 'no', label: 'لا تستفيد' }];
+  protected readonly yesNoRation: readonly FieldOption[] = [{ value: 'yes', label: 'لديها' }, { value: 'no', label: 'ليس لديها' }];
+  protected yesNo(v: boolean | null): string {
+    return v === null ? '' : v ? 'yes' : 'no';
+  }
+  protected fromYesNo(v: string | null): boolean | null {
+    return v === 'yes' ? true : v === 'no' ? false : null;
+  }
 
   protected readonly caseTypesMin = CASE_TYPES_MIN;
   protected readonly caseTypesMax = CASE_TYPES_MAX;
 
-  private readonly socialStatuses = this.lookups.socialStatuses;
   private readonly caseTypes = this.lookups.caseTypes;
   private readonly priorities = this.lookups.priorities;
   private readonly incomes = this.lookups.incomes;
 
-  protected readonly socialStatusOptions = computed<readonly FieldOption[]>(() => {
-    const held = this.held().socialStatusId;
-    return (this.socialStatuses.value() ?? [])
-      .filter((s) => s.isActive || s.id === held)
-      .map((s) => ({ value: s.id, label: s.isActive ? s.nameAr : `${s.nameAr} (غير مفعّلة)` }));
-  });
   protected readonly caseTypeOptions = computed<readonly CheckListOption[]>(() => {
     const held = new Set(this.held().caseTypeIds);
     return (this.caseTypes.value() ?? [])
@@ -117,7 +138,7 @@ export class FamilyInfoForm {
   /** The form renders once its pickers are in, so a held value is never shown as «بدون» while they load. */
   protected readonly ready = this.lookups.ready;
 
-  private readonly errors = computed(() => (this.showErrors() ? familyInfoErrors(this.draft()) : {}));
+  private readonly errors = computed(() => (this.showErrors() ? familyInfoErrors(this.draft(), this.requireGovernorate()) : {}));
 
   protected error(field: FamilyInfoField): string | null {
     return this.errors()[field] ?? null;

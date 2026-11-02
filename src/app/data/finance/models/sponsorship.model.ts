@@ -69,8 +69,8 @@ export interface SponsorshipSummary {
   readonly number: string;
   readonly sponsorSupplierId: string;
   readonly sponsorNameAr: string;
-  readonly beneficiaryId: string;
-  readonly beneficiaryNameAr: string;
+  readonly familyId: string;
+  readonly familyNameAr: string;
   readonly fundId: string;
   readonly amount: number;
   readonly preset: SponsorshipPreset;
@@ -85,7 +85,7 @@ export interface SponsorshipSummary {
   /** FAM-A3: the sponsored member, or null = the whole family. */
   readonly member: SponsorshipMemberRef | null;
   /** FAM-A6: the family's `BEN_` number ('' when the family can't be read). */
-  readonly beneficiaryNumber: string;
+  readonly familyNumber: string;
 }
 
 /** FAM-A3 `SponsorshipMemberRef` — the sponsored member of the family. */
@@ -107,7 +107,7 @@ export interface SponsorshipHistoryItem {
   readonly fromNameAr: string;
   readonly toBeneficiaryId: string;
   readonly toNameAr: string;
-  readonly memberId: string | null;
+  readonly beneficiaryId: string | null;
   readonly note: string | null;
   readonly atUtc: string;
 }
@@ -117,8 +117,8 @@ export interface SponsorshipDetail {
   readonly number: string;
   readonly sponsorSupplierId: string;
   readonly sponsorNameAr: string;
-  readonly beneficiaryId: string;
-  readonly beneficiaryNameAr: string;
+  readonly familyId: string;
+  readonly familyNameAr: string;
   readonly fundId: string;
   readonly fundNameAr: string;
   readonly categoryId: string;
@@ -144,7 +144,7 @@ export interface SponsorshipDetail {
   /** FAM-A4: the family moves this sponsorship went through; absent before FAM-A4. */
   readonly history?: readonly SponsorshipHistoryItem[] | null;
   /** FAM-A6: the family's `BEN_` number (last field). */
-  readonly beneficiaryNumber?: string | null;
+  readonly familyNumber?: string | null;
 }
 
 /**
@@ -174,9 +174,9 @@ export interface SponsorshipPage {
 export interface SponsorshipListQuery {
   readonly status?: string | null;
   readonly sponsorId?: string | null;
+  readonly familyId?: string | null;
+  /** FAM-A3: one member's sponsorships (`?beneficiaryId=`). */
   readonly beneficiaryId?: string | null;
-  /** FAM-A3: one member's sponsorships (`?memberId=`). */
-  readonly memberId?: string | null;
   readonly overdueOnly?: boolean;
   readonly page?: number;
   readonly size?: number;
@@ -186,7 +186,7 @@ export interface SponsorshipListQuery {
  * for Custom only; `fundId` defaults to the General fund, `categoryId` to «كفالات». */
 export interface SponsorshipRequest {
   readonly sponsorSupplierId: string;
-  readonly beneficiaryId: string;
+  readonly familyId: string;
   readonly fundId: string | null;
   readonly categoryId: string | null;
   readonly amount: number;
@@ -200,7 +200,7 @@ export interface SponsorshipRequest {
   readonly notes: string | null;
   /** FAM-A3: an active member of the family, or null = the whole family (`Sponsorship.MemberNotInFamily` /
    * `MemberInactive` otherwise). */
-  readonly memberId: string | null;
+  readonly beneficiaryId: string | null;
 }
 
 /** BS-A5: a new amount from `effectiveDate` — the API re-prices only installments with nothing paid, so a month already

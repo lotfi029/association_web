@@ -260,3 +260,50 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
 - **Printing a report is `ams-print-page` + the one `styles/_print.scss`**: title, the applied filters and «طُبع في» on
   paper; a paged report prints its current page with «صفحة x من y». `ams-table`'s card mode is `screen` only, so paper
   keeps the table. R1 / plan / R2 prints are unchanged (pixel-compared).
+
+## FC (web) — families case study, needs, export (`claude/zen-tesla-fhzde4`, W1 … W4, Z)
+
+The contract is API PR #36; `data/reference/fc-baseline.ts` records its routes and catalog **204** (+ `Inventory.Beneficiaries.Export`).
+Two coupled releases (API `docs/FAMILY-RELEASE-RUNBOOK.md`): RELEASE 1 = API `809361e` + web `f246246` (the rename),
+RELEASE 2 = the PR heads.
+
+- **Naming:** every route, body key and label is the families naming (`/families`, `familyId` = the family,
+  `beneficiaryId` = a person); internal folders keep the FAM-era `beneficiaries` names (D-7). Old links redirect.
+- **One component each:** the address block (`case-data/address-block.ts`, registration and edit), the need drawer
+  (`needs/need-drawer.ts`: add / edit / status / document), the export menu (`export/family-export.ts`, family page +
+  list). Never a second copy.
+- **Health (F4) on screen:** the server drops sensitive data without `Members.Health`; the web never asks for it (no
+  sensitive filter, section 5 offered only with Health) and shows the server's «بيانات صحية مخفية» as is.
+- **ERD rule 6:** a Deceased / Left person's money line is struck through «لا تُحتسب» — the stored totals already leave it out.
+- **«قائمة الانتظار»** is a tab of «الأسر والمستفيدون» with the bell badge `waiting` (never a new top-level route).
+- **`ui/menu-button` command items:** `path: null` → a button emitting `selected(id)`.
+- **Export format names are Arabic** («بي دي إف», «وورد»); a PDF proof normalises `pdftotext`'s split lam-alef («اال»).
+- **Proofs:** `e2e/cloud/fcw0` … `fcw2`, `exw1`, `fcz` (the plan §9 dry run; screenshots in the API's `docs/proof-shots/Z-*`).
+- **FC-FIX-1 (the review's web fixes):**
+  - (amended by FC-FIX-2) a need line is added «مفتوح» or «انتظار (غير متاح حاليًا)» — Waiting shows the waiting prompt
+    and sends its two marks in the same request; Cancelled / Fulfilled on add stay refused (API `NeedLine.MustStartOpen`);
+  - the money card's «الإجمالي» and the live total leave out «لا تُحتسب» lines, so they equal the stored net;
+  - the money and needs tabs drop an open edit / drawer when the family changes (defensive: an in-app navigation did not
+    reproduce the review's scenario);
+  - the need picker excludes an unknown age when the root has a minimum («تاريخ الميلاد غير مسجل», as the API does); the
+    «+ بند» shortcut picks a single item once the tree loads;
+  - `ams-file-drop` emits `cleared` when it rejects a replacement, so the host never uploads the earlier file;
+  - «حذف» on a need line only while it is Open; the export menu ignores clicks while a file is being prepared;
+  - «غير نشطة» in the families list asks for inactive rows; the waiting list debounces its search (300 ms), shows an error
+    state and «لا نتائج للبحث.».
+- **FC-FIX-2 (the final requirements review):**
+  - the family status pill is the four-state status everywhere (`family/family-status.ts`), never `isActive`;
+  - a closed line's edit locks every field but «ملاحظات»; «+ بند» on a need fixes its root and person;
+  - «الدخل الشهري» is read-only once income lines exist (the API keeps it equal to the lines' total);
+  - the needs tab shows «n احتياج طبي مخفي» to a reader without Health (counts only, D-9);
+  - tabs reset only when the family id changes, never on a reload after a save; resource reads go through `hasValue()`;
+  - the families list exposes the API's centre / village / no-address / income ranges / need category / marriage filters
+    and the net-income and open-needs-cost sorts.
+  - «قائمة الانتظار» has a «الأولوية» column: the family's priority pill, or a line's own «عاجل» / «عادي» (API `priority`,
+    `linePriority`, FC-FIX-2d).
+- **DR-W — the API's `Domain.*` codes (API `## DR`):** since every API domain returns `Result`, an argument that slips past
+  a validator is a 400 whose `title` is one of six shared codes (`Domain.NameRequired`, `IdRequired`, `NumberRequired`,
+  `ValueRequired`, `ValueOutOfRange`, `ValueInvalid`), with an Arabic `detail` and no `errors` member. They are shown
+  through the server's `detail`, like every module code: never add them to `ar.json`, and a new error helper must fall back
+  to `ErrorDisplayService.messageFor` (a form must not rely on `fieldError` alone). Proofs: `error-display.service.spec.ts`,
+  `e2e/cloud/drw.mjs`.

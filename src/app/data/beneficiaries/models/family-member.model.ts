@@ -66,8 +66,23 @@ export const MEMBER_STATUS_LABELS: Readonly<Record<MemberStatus, string>> = {
 /** `FamilyMemberInput` — one member to add or edit. `gender` is required on add (optional on edit: empty keeps the
  * stored value). The three health fields are applied only with `Inventory.Beneficiaries.Members.Health`; the web
  * never sends them without it. */
+/** FC A1 (decision E1): how a person is identified. A national id derives the date of birth and gender; the other two
+ * need them typed. */
+export type IdType = 'NationalId' | 'Passport' | 'RefugeeCard';
+
+export const ID_TYPE_LABELS: Readonly<Record<IdType, string>> = {
+  NationalId: 'رقم قومي',
+  Passport: 'جواز سفر',
+  RefugeeCard: 'بطاقة لاجئ',
+};
+
 export interface FamilyMemberInput {
   readonly fullNameAr: string;
+  /** FC A1: default `NationalId`. */
+  readonly idType?: IdType;
+  readonly nickname?: string | null;
+  /** FC A1 (S1): the social status is personal. */
+  readonly socialStatusId?: string | null;
   readonly relation: FamilyRelation;
   readonly relationOther: string | null;
   readonly gender: MemberGender | null;
@@ -90,23 +105,28 @@ export interface LookupRef {
   readonly nameAr: string;
 }
 
-/** `FamilyMemberDto`. `nationalIdValid` false = the id doesn't parse (a warning, never a rejection); `age` is whole
+/** `FamilyMemberDto`. `identityComplete` false = the id doesn't parse (a warning, never a rejection); `age` is whole
  * years today. The health fields are omitted for a caller without `Members.Health` AND whenever they are null — decide
  * by the permission, never by the key. */
 export interface FamilyMemberDto {
   readonly id: string;
   readonly familyId: string;
-  readonly memberNumber: string;
+  readonly beneficiaryNumber: string;
   readonly fullNameAr: string;
   readonly relation: FamilyRelation;
   readonly relationAr: string;
   readonly relationOther: string | null;
   readonly isHead: boolean;
+  readonly nickname: string | null;
+  readonly idType: IdType;
+  readonly idTypeAr: string;
   readonly gender: MemberGender | null;
   readonly nationalId: string | null;
-  readonly nationalIdValid: boolean;
+  /** FC A1: false = a row from before the identity rule (no or an invalid number) - completed on its next edit. */
+  readonly identityComplete: boolean;
   readonly dateOfBirth: string | null;
-  readonly age: number | null;
+  readonly ageYears: number | null;
+  readonly socialStatus: LookupRef | null;
   readonly phone: string | null;
   readonly isOrphan: boolean;
   readonly educationStatus: LookupRef | null;
@@ -120,7 +140,17 @@ export interface FamilyMemberDto {
   readonly statusAr: string;
   readonly statusDate: string | null;
   readonly statusReason: string | null;
+  /** FC A1 (rule 12): the person's own waiting flag. */
+  readonly isWaiting: boolean;
+  readonly waitingSince: string | null;
+  readonly waitingReason: string | null;
   readonly notes: string | null;
+}
+
+/** FC A1: `POST /api/families/{familyId}/beneficiaries/{id}/waiting`. */
+export interface SetWaitingRequest {
+  readonly isWaiting: boolean;
+  readonly reason: string | null;
 }
 
 /** `POST /members/{id}/status` — `reason` 3..500; `reasonKind` goes on the family's history event. */
@@ -141,7 +171,7 @@ export interface LiveMemberUsage {
 
 /** 409 `FamilyMember.NationalIdTaken`'s `existingMember` extension (args in the same order). */
 export interface ExistingMemberRef {
-  readonly memberNumber: string;
+  readonly beneficiaryNumber: string;
   readonly memberName: string;
   readonly relationAr: string;
   readonly familyNumber: string;

@@ -63,6 +63,8 @@ export interface ReferenceBeneficiary {
   readonly number: string;
   readonly fullNameAr: string;
   readonly isActive: boolean;
+  /** FC A1: the family is «موقوفة» (allowed; the picker warns). */
+  readonly isSuspended?: boolean;
 }
 
 export interface ReferenceEmployee {
@@ -339,7 +341,7 @@ export class ReferenceStore {
         ? this.masterData.beneficiaries(true)
         : emptyOf<BeneficiarySummary>(),
     (row) => row.id,
-    (row) => ({ id: row.id, number: row.beneficiaryNumber, fullNameAr: row.fullNameAr, isActive: row.isActive }),
+    (row) => ({ id: row.id, number: row.familyNumber, fullNameAr: row.nameAr, isActive: row.isActive, isSuspended: row.status === 'Suspended' }),
   );
 
   private readonly kitchenBeneficiariesBatch = new BatchIdCache<BeneficiaryLookupItem, ReferenceBeneficiary>(

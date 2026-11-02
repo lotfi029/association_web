@@ -54,16 +54,16 @@
         <dl class="summary">
           <dt>الأسرة</dt>
           <dd>
-            <span dir="ltr">{{ family().beneficiaryNumber }}</span> — {{ family().fullNameAr }}
+            <span dir="ltr">{{ family().familyNumber }}</span> — {{ family().nameAr }}
           </dd>
           <dt>تُدمج في</dt>
           <dd>
-            <span dir="ltr">{{ t.beneficiaryNumber }}</span> — {{ t.fullNameAr }}
+            <span dir="ltr">{{ t.familyNumber }}</span> — {{ t.nameAr }}
           </dd>
           <dt>الأفراد المنتقلون</dt>
           <dd>{{ active().length }}</dd>
-          @for (r of relations(); track r.memberId) {
-            <dt>{{ labels()[r.memberId]?.name }}</dt>
+          @for (r of relations(); track r.beneficiaryId) {
+            <dt>{{ labels()[r.beneficiaryId]?.name }}</dt>
             <dd>{{ relationText(r) }}</dd>
           }
           <dt>بعد الدمج</dt>

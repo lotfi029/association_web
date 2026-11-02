@@ -40,7 +40,7 @@ export class FamilyLookupsApiService {
 
   /** The picker (`Inventory.Beneficiaries.View`). */
   picker(kind: FamilyLookupKind, includeInactive = false) {
-    return this.http.get<readonly FamilyLookupItem[]>(`/api/beneficiaries/lookups/${SEGMENT[kind]}`, { params: { includeInactive } });
+    return this.http.get<readonly FamilyLookupItem[]>(`/api/families/lookups/${SEGMENT[kind]}`, { params: { includeInactive } });
   }
 }
 
@@ -51,5 +51,5 @@ export function familyLookupAdminUrl(kind: FamilyLookupKind): string {
 
 /** The picker URL of a lookup (for `httpResource`). */
 export function familyLookupPickerUrl(kind: FamilyLookupKind): string {
-  return `/api/beneficiaries/lookups/${SEGMENT[kind]}`;
+  return `/api/families/lookups/${SEGMENT[kind]}`;
 }

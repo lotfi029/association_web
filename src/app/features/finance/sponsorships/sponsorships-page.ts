@@ -45,7 +45,7 @@ const COLUMNS: readonly TableColumn[] = [
 ];
 
 /**
- * W10 (prototype v3.5 `vFSpn`) — «الكفالات»: `GET /api/finance/sponsorships?status&sponsorId&beneficiaryId&overdueOnly&page&size`
+ * W10 (prototype v3.5 `vFSpn`) — «الكفالات»: `GET /api/finance/sponsorships?status&sponsorId&familyId&overdueOnly&page&size`
  * (`Finance.Sponsorships.View`; the API scopes the list to the caller's funds by itself — the list takes no `fundId`). FU-1:
  * the metric tiles read the list's `totals` (the whole filter, API CSV-1); an API without them leaves the page sums, and
  * every caption then says «في الصفحة المعروضة». «كفالة جديدة» (`…Manage`) opens
@@ -95,7 +95,7 @@ export class SponsorshipsPage {
   protected readonly statusFilter = signal('');
   protected readonly sponsorFilter = signal<string | null>(null);
   protected readonly beneficiaryFilter = signal<{ readonly id: string; readonly label: string } | null>(null);
-  /** FAM-W3: one member's sponsorships (`?memberId=`), offered once a family is chosen. */
+  /** FAM-W3: one member's sponsorships (`?beneficiaryId=`), offered once a family is chosen. */
   protected readonly memberFilter = signal('');
   protected readonly overdueOnly = signal(false);
   /** The members named by the chosen family's own sponsorships (`GET /finance/beneficiaries/{id}/sponsorships`, a Finance
@@ -129,8 +129,8 @@ export class SponsorshipsPage {
     const params: Record<string, string | number | boolean> = { page: this.page(), size: this.pageSize() };
     if (this.statusFilter()) params['status'] = this.statusFilter();
     if (this.sponsorFilter()) params['sponsorId'] = this.sponsorFilter()!;
-    if (this.beneficiaryFilter()) params['beneficiaryId'] = this.beneficiaryFilter()!.id;
-    if (this.beneficiaryFilter() && this.memberFilter()) params['memberId'] = this.memberFilter();
+    if (this.beneficiaryFilter()) params['familyId'] = this.beneficiaryFilter()!.id;
+    if (this.beneficiaryFilter() && this.memberFilter()) params['beneficiaryId'] = this.memberFilter();
     if (this.overdueOnly()) params['overdueOnly'] = true;
     return { url: '/api/finance/sponsorships', params };
   });
@@ -193,8 +193,8 @@ export class SponsorshipsPage {
         return row.sponsorNameAr;
       case 'beneficiary':
         return [
-          row.beneficiaryNumber ? `أسرة ${row.beneficiaryNumber}` : null,
-          row.beneficiaryNameAr,
+          row.familyNumber ? `أسرة ${row.familyNumber}` : null,
+          row.familyNameAr,
           row.member ? `${row.member.fullNameAr} (${row.member.relationAr})` : null,
         ]
           .filter(Boolean)
@@ -263,7 +263,7 @@ function emptyForm(): SponsorshipFormValue {
   return {
     sponsorId: null,
     sponsorLabel: null,
-    beneficiaryId: null,
+    familyId: null,
     beneficiaryLabel: null,
     fundId: '',
     categoryId: '',
@@ -275,7 +275,7 @@ function emptyForm(): SponsorshipFormValue {
     endDate: '',
     purpose: '',
     notes: '',
-    memberId: null,
+    beneficiaryId: null,
     memberLabel: null,
   };
 }

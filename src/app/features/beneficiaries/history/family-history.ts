@@ -9,6 +9,7 @@ import type { FamilyEvent } from '@data/beneficiaries/models/family-restructure.
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { eventSummary } from './event-summary';
+import { FamilyAuditTrail } from './family-audit-trail';
 
 /** «أسر مدمجة» shows up to this many; more reads «و N أخرى» (a merge target rarely has more). */
 export const MERGED_SHOWN = 50;
@@ -21,7 +22,7 @@ export const MERGED_SHOWN = 50;
  */
 @Component({
   selector: 'app-family-history',
-  imports: [AmsDate, AmsEmpty, RouterLink],
+  imports: [AmsDate, AmsEmpty, FamilyAuditTrail, RouterLink],
   templateUrl: './family-history.html',
   styleUrls: ['../family-shared.scss', './family-history.scss'],
 })
@@ -31,13 +32,13 @@ export class FamilyHistory {
   readonly familyId = input.required<string>();
 
   protected readonly events = httpResource<readonly FamilyEvent[]>(
-    () => `/api/beneficiaries/${this.familyId()}/events`,
+    () => `/api/families/${this.familyId()}/events`,
   );
   protected readonly rows = computed(() =>
     (this.events.value() ?? []).map((e) => ({ event: e, lines: eventSummary(e) })),
   );
   protected readonly canOpenFamily = computed(() =>
-    canOpen('/beneficiaries', (p) => this.permissions.has(p)),
+    canOpen('/families', (p) => this.permissions.has(p)),
   );
 
   protected readonly merged = rxResource({

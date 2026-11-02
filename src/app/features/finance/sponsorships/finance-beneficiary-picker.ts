@@ -40,7 +40,7 @@ export class FinanceBeneficiaryPicker {
   private readonly results = signal<readonly FinanceBeneficiaryLookupItem[]>([]);
   protected readonly searching = signal(false);
   protected readonly options = computed<readonly EntityPickerOption[]>(() =>
-    this.results().map((b) => ({ id: b.id, label: `${b.fullNameAr} — ${b.number}` })),
+    this.results().map((b) => ({ id: b.id, label: `أسرة ${b.fullNameAr} — ${b.number}${b.isSuspended ? ' — موقوفة (تنبيه)' : ''}` })),
   );
   private searchSeq = 0;
 

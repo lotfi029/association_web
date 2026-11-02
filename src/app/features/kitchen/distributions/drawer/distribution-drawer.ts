@@ -30,7 +30,7 @@ import { wholeNumberError } from '@util/quantity';
 interface LineFormModel {
   mealId: string;
   qty: number | null;
-  beneficiaryId: string | null;
+  familyId: string | null;
 }
 
 /** M7 — the meal-distribution drawer (K8). Bulk mode has one implicit recipient (the header's own
@@ -94,7 +94,7 @@ export class DistributionDrawer {
         return {
           key: `${a.lineId}:${a.mealBatchId}`,
           meal: line ? this.mealName(line.mealId) : '—',
-          beneficiary: line ? this.beneficiaryName(line.beneficiaryId) : '—',
+          beneficiary: line ? this.beneficiaryName(line.familyId) : '—',
           // «دفعة n» first: two batches produced in the same minute would otherwise read alike.
           batch: batch
             ? `دفعة ${batchOrder.get(a.mealBatchId)} — إنتاج ${formatInstantCairo(batch.producedAtUtc)} — صالحة حتى ${formatInstantCairo(batch.useByUtc)}`
@@ -112,7 +112,7 @@ export class DistributionDrawer {
       }
     });
     useResolvedNames(
-      computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.beneficiaryId).filter((id): id is string => !!id))]),
+      computed(() => [...new Set((this.detail.value()?.lines ?? []).map((l) => l.familyId).filter((id): id is string => !!id))]),
       'beneficiary',
     );
   }
@@ -121,14 +121,14 @@ export class DistributionDrawer {
     return this.referenceStore.meals().get(mealId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
-  protected beneficiaryName(beneficiaryId: string | null): string {
-    if (!beneficiaryId) return '—';
-    return this.referenceStore.beneficiaries().get(beneficiaryId)?.fullNameAr ?? this.beneficiaryLabelCache().get(beneficiaryId) ?? beneficiaryId;
+  protected beneficiaryName(familyId: string | null): string {
+    if (!familyId) return '—';
+    return this.referenceStore.beneficiaries().get(familyId)?.fullNameAr ?? this.beneficiaryLabelCache().get(familyId) ?? familyId;
   }
 
   // ─── lines (Draft only) ──────────────────────────────────────────────────────────────────
   protected readonly showLineForm = signal(false);
-  protected readonly lineForm = signal<LineFormModel>({ mealId: '', qty: null, beneficiaryId: null });
+  protected readonly lineForm = signal<LineFormModel>({ mealId: '', qty: null, familyId: null });
   protected readonly addingLine = signal(false);
   protected readonly lineError = signal<string | null>(null);
   protected readonly removingLineId = signal<string | null>(null);
@@ -161,7 +161,7 @@ export class DistributionDrawer {
   private readonly beneficiaryLabelCache = signal<ReadonlyMap<string, string>>(new Map());
 
   protected openLineForm(): void {
-    this.lineForm.set({ mealId: this.mealOptions()[0]?.value ?? '', qty: null, beneficiaryId: null });
+    this.lineForm.set({ mealId: this.mealOptions()[0]?.value ?? '', qty: null, familyId: null });
     this.beneficiaryLabel.set(null);
     this.beneficiaryOptions.set([]);
     this.lineError.set(null);
@@ -176,7 +176,7 @@ export class DistributionDrawer {
     this.beneficiarySearching.set(true);
     firstValueFrom(this.lookups.searchBeneficiaries(search)).then(
       (rows) => {
-        this.beneficiaryOptions.set(rows.map((r) => ({ id: r.id, label: `${r.fullNameAr} (${r.number})`, disabled: !r.isActive })));
+        this.beneficiaryOptions.set(rows.map((r) => ({ id: r.id, label: `أسرة ${r.fullNameAr} (${r.number})${r.isSuspended ? ' — موقوفة (تنبيه)' : ''}`, disabled: !r.isActive })));
         this.beneficiarySearching.set(false);
       },
       () => this.beneficiarySearching.set(false),
@@ -185,7 +185,7 @@ export class DistributionDrawer {
 
   protected onBeneficiaryPicked(id: string | null): void {
     const label = id ? (this.beneficiaryOptions().find((o) => o.id === id)?.label ?? null) : null;
-    this.updateLineField('beneficiaryId', id);
+    this.updateLineField('familyId', id);
     this.beneficiaryLabel.set(label);
     if (id && label) {
       const next = new Map(this.beneficiaryLabelCache());
@@ -213,7 +213,7 @@ export class DistributionDrawer {
       this.lineError.set(qtyError);
       return;
     }
-    if (d.mode === 'Beneficiaries' && !f.beneficiaryId) {
+    if (d.mode === 'Beneficiaries' && !f.familyId) {
       this.lineError.set('اختر أسرة لهذا السطر.');
       return;
     }
@@ -221,7 +221,7 @@ export class DistributionDrawer {
     this.lineError.set(null);
     try {
       await firstValueFrom(
-        this.api.addLine(distributionId, { mealId, qty: f.qty, beneficiaryId: d.mode === 'Beneficiaries' ? f.beneficiaryId : null }),
+        this.api.addLine(distributionId, { mealId, qty: f.qty, familyId: d.mode === 'Beneficiaries' ? f.familyId : null }),
       );
       this.toast.show('تمت إضافة السطر.', 'success');
       this.showLineForm.set(false);

@@ -110,7 +110,7 @@ try {
 
   // ─── 3. a duplicate national ID → the existing borrower ─────────────────────────────────────────────────
   const nid3 = nid();
-  const existing = (await must('FinanceManager', 'POST', '/api/finance/borrowers', { fullName: `KPROOF-مستفيد موقوف ${TAG}`, nationalId: nid3, phone: null, centerId: world.center, villageId: world.village, beneficiaryId: null, notes: 'KPROOF' })).id;
+  const existing = (await must('FinanceManager', 'POST', '/api/finance/borrowers', { fullName: `KPROOF-مستفيد موقوف ${TAG}`, nationalId: nid3, phone: null, centerId: world.center, villageId: world.village, familyId: null, notes: 'KPROOF' })).id;
   await must('FinanceManager', 'POST', `/api/finance/borrowers/${existing}/status`, { isActive: false });
   await visit(lo.page, '/finance/loans?tab=loans&new=1');
   await field(lo.page, '[data-testid="wizard-step-borrower"]', 'الرقم القومي', nid3);
@@ -148,7 +148,7 @@ try {
         phone: null,
         centerId: world.center,
         villageId: world.village,
-        beneficiaryId: null,
+        familyId: null,
         notes: null,
       },
       productId: world.product,

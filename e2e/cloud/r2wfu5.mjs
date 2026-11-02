@@ -39,7 +39,7 @@ async function expense(account, amount, label, status = 'approve') {
       categoryId: cat.id,
       paymentMethod: 'Cash',
       payeeSupplierId: null,
-      payeeBeneficiaryId: null,
+      payeeFamilyId: null,
       payeeText: `KPROOF-مورد ${TAG}`,
       reference: null,
       notes: `KPROOF ${label} ${TAG}`,

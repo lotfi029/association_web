@@ -43,7 +43,7 @@ try {
   const whName = lib.sql1(`select "NameAr" from inv."Warehouses" where "Id"='${f.ids.main}'`);
   const storeName = lib.sql1(`select "NameAr" from inv."Warehouses" where "Id"='${f.ids.store}'`);
   const vendorName = lib.sql1(`select "NameAr" from sup."Suppliers" where "Id"='${f.ids.vendor}'`);
-  const benName = lib.sql1(`select "FullNameAr" from ben."Beneficiaries" where "Id"='${f.ids.beneficiary}'`);
+  const benName = lib.sql1(`select "NameAr" from ben."Families" where "Id"='${f.ids.beneficiary}'`);
   const product = await f.product('D4');
   const pName = lib.sql1(`select "NameAr" from inv."Products" where "Id"='${product}'`);
   // stock in W for the distribution / transfer / issue (a vendor receipt — the distribution's source)

@@ -172,7 +172,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'beneficiaryId', label: 'الأسرة', kind: 'beneficiary' },
+      { param: 'familyId', label: 'الأسرة', kind: 'beneficiary' },
       { param: 'mode', label: 'النوع', kind: 'mealDistributionMode' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
@@ -184,7 +184,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'mode', label: 'النوع', value: (r: MealDistributionReportRow) => distributionModeLabel(r.mode) },
       { key: 'meal', label: 'الوجبة', value: (r: MealDistributionReportRow, c) => mealName(c, r.mealId) },
       { key: 'qty', label: 'الكمية', value: (r: MealDistributionReportRow) => String(r.qty) },
-      { key: 'beneficiary', label: 'الأسرة', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.beneficiaryId) },
+      { key: 'beneficiary', label: 'الأسرة', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.familyId) },
     ],
     fetch: (api, p) => api.mealDistributions(p),
   },

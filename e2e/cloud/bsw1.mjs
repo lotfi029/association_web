@@ -1,7 +1,7 @@
 // BS-W1 live proof (Needs removed, catalog 201): against the API in data/reference/bs-baseline.ts (7f2cadd).
 // 1. The web's permission catalog (core/permissions/permissions.ts) is exactly the live GET /api/permissions/catalog:
 //    201 strings, no `labelEn` key, the per-module split quoted;
-// 2. the old /beneficiaries/needs URL lands on the beneficiary list; the profile shows no «الاحتياجات» tab;
+// 2. the old /beneficiaries/needs URL lands on the beneficiary list; the profile opens on «البيانات العامة» (FC W3 brings a new «الاحتياجات» tab);
 // 3. the Storekeeper confirms a KPROOF distribution from its drawer — the PUT carries no body and the API answers 204;
 //    the drawer shows no need column, no need select, no entitlement-override field;
 // 4. the inventory dashboard and settings load with no 404 (Proof.step: 0 × 403, 0 × 5xx, no GUID, no foreign date).
@@ -9,7 +9,7 @@
 import { familyHead } from './famlib.mjs';
 import { launch, latinWords, log, login, Proof, visit } from './login.mjs';
 import * as catalogModule from '../../src/app/core/permissions/permissions.ts';
-import { FAM_BASELINE } from '../../src/app/data/reference/fam-baseline.ts';
+import { FC_BASELINE as FAM_BASELINE } from '../../src/app/data/reference/fc-baseline.ts';
 // FAM-W1: the API target moved to the families commit (catalog 203); the BS checks below still hold there.
 const BS_BASELINE = { catalog: FAM_BASELINE.catalog };
 
@@ -56,7 +56,7 @@ proof.check('catalog: the three BS permissions are in, Needs/OverrideEntitlement
 // --- KPROOF data: a beneficiary (caseTypeIds, BS-A2) and a Draft distribution with one FEFO line in the Storekeeper's store
 const statuses = await api('GET', '/api/beneficiaries/lookups/social-statuses');
 const caseTypes = await api('GET', '/api/beneficiaries/lookups/case-types');
-const { id: beneficiaryId } = await api('POST', '/api/beneficiaries', {
+const { id: familyId } = await api('POST', '/api/beneficiaries', {
   fullNameAr: `KPROOF-مستفيد ${tag}`,
   socialStatusId: statuses.find((s) => s.isActive).id,
   caseTypeIds: [caseTypes.find((c) => c.isActive).id],
@@ -80,7 +80,7 @@ await api('POST', `/api/inventory/receipts/${receiptId}/items`, { productId: pro
 await api('PUT', `/api/inventory/receipts/${receiptId}/confirm`, {});
 const row = { productId: product.id };
 const { id: distributionId } = await api('POST', '/api/inventory/distributions', {
-  beneficiaryId,
+  familyId,
   warehouseId: wh.id,
   distributionDate: today,
   notes: `KPROOF BS-W1 ${tag}`,
@@ -88,7 +88,7 @@ const { id: distributionId } = await api('POST', '/api/inventory/distributions',
   supplierId: null,
 });
 await api('POST', `/api/inventory/distributions/${distributionId}/items`, { productId: row.productId, quantity: 1 });
-log(`data: beneficiary ${beneficiaryId}, distribution ${distributionId} in ${wh.code}`);
+log(`data: beneficiary ${familyId}, distribution ${distributionId} in ${wh.code}`);
 
 const browser = await launch();
 try {
@@ -96,12 +96,13 @@ try {
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, '/beneficiaries/needs');
   const landed = new URL(im.page.url());
-  proof.check('`/beneficiaries/needs` lands on the beneficiary list', landed.pathname === '/beneficiaries' && !landed.searchParams.has('tab'), landed.pathname + landed.search);
+  proof.check('`/beneficiaries/needs` lands on the beneficiary list', landed.pathname === '/families' && !landed.searchParams.has('tab'), landed.pathname + landed.search);
   await proof.step(im, 'old needs URL');
-  await visit(im.page, `/beneficiaries/${beneficiaryId}`);
+  await visit(im.page, `/families/${familyId}`);
   await im.page.locator('.ams-drawer--page [role="tab"]').first().waitFor({ timeout: 10000 });
   const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
-  proof.check('the beneficiary profile has no «الاحتياجات» tab', !tabs.includes('الاحتياجات') && tabs[0] === 'البيانات العامة', tabs.join(' | '));
+  // FC W3: «الاحتياجات» is back as Needs v2 (the tree, NED_ needs); the BS-era needs screen is still gone.
+  proof.check('the family opens on «البيانات العامة»; «الاحتياجات» is the FC W3 tab', tabs[0] === 'البيانات العامة' && tabs.includes('الاحتياجات'), tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');
   await im.context.close();
   // The settings page needs Settings.View (Admin); the dashboard is read as Admin too (every tile's permission).

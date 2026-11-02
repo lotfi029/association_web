@@ -46,7 +46,7 @@ export function returnDirectionLabel(direction: string): string {
 
 interface CreateFormModel {
   direction: ReturnDirection;
-  beneficiaryId: string;
+  familyId: string;
   supplierId: string;
   sourceDistributionId: string;
   warehouseId: string;
@@ -107,8 +107,8 @@ export class ReturnsListPage {
   );
 
   protected partyName(row: ReturnSummary): string {
-    if (row.direction === 'FromBeneficiary' && row.beneficiaryId) {
-      return this.referenceStore.beneficiaries().get(row.beneficiaryId)?.fullNameAr ?? '—';
+    if (row.direction === 'FromBeneficiary' && row.familyId) {
+      return this.referenceStore.beneficiaries().get(row.familyId)?.fullNameAr ?? '—';
     }
     if (row.direction === 'ToSupplier' && row.supplierId) {
       return this.referenceStore.suppliers().get(row.supplierId)?.nameAr ?? '—';
@@ -153,13 +153,13 @@ export class ReturnsListPage {
       .map((d) => ({ value: d.id, label: `${d.distributionNumber} — ${formatDateOnly(d.distributionDate)}` })),
   );
 
-  protected async loadSourceDistributions(beneficiaryId: string): Promise<void> {
-    if (!beneficiaryId) {
+  protected async loadSourceDistributions(familyId: string): Promise<void> {
+    if (!familyId) {
       this.sourceDistributionsList.set([]);
       return;
     }
     try {
-      const list = await firstValueFrom(this.distributionsApi.byBeneficiary(beneficiaryId));
+      const list = await firstValueFrom(this.distributionsApi.byBeneficiary(familyId));
       this.sourceDistributionsList.set(list);
     } catch {
       this.sourceDistributionsList.set([]);
@@ -181,11 +181,11 @@ export class ReturnsListPage {
 
   protected updateCreateField<K extends keyof CreateFormModel>(key: K, value: CreateFormModel[K]): void {
     this.createForm.set({ ...this.createForm(), [key]: value });
-    if (key === 'beneficiaryId' && typeof value === 'string') {
+    if (key === 'familyId' && typeof value === 'string') {
       void this.loadSourceDistributions(value);
     }
     if (key === 'direction') {
-      this.createForm.update((f) => ({ ...f, beneficiaryId: '', supplierId: '', sourceDistributionId: '' }));
+      this.createForm.update((f) => ({ ...f, familyId: '', supplierId: '', sourceDistributionId: '' }));
       this.sourceDistributionsList.set([]);
     }
   }
@@ -197,7 +197,7 @@ export class ReturnsListPage {
       this.createError.set('المخزن والتاريخ والسبب حقول مطلوبة.');
       return;
     }
-    if (f.direction === 'FromBeneficiary' && !f.beneficiaryId) {
+    if (f.direction === 'FromBeneficiary' && !f.familyId) {
       this.createError.set('الأسرة مطلوبة لمرتجع من أسرة.');
       return;
     }
@@ -207,7 +207,7 @@ export class ReturnsListPage {
     }
     const command: CreateReturnCommand = {
       direction: f.direction,
-      beneficiaryId: f.direction === 'FromBeneficiary' ? f.beneficiaryId : null,
+      familyId: f.direction === 'FromBeneficiary' ? f.familyId : null,
       supplierId: f.direction === 'ToSupplier' ? f.supplierId : null,
       warehouseId,
       returnDate: f.returnDate,
@@ -238,7 +238,7 @@ export class ReturnsListPage {
 function emptyForm(): CreateFormModel {
   return {
     direction: 'FromBeneficiary',
-    beneficiaryId: '',
+    familyId: '',
     supplierId: '',
     sourceDistributionId: '',
     warehouseId: '',

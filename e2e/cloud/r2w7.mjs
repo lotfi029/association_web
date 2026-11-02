@@ -46,7 +46,7 @@ try {
   const account = await fundedAccount(TAG, { fundKind: 'General', label: 'خزينة', amount: 20000, categoryCode: 'DONATIONS' });
   const assetCat = await categoryByCode('ASSET-PURCH');
   const purchase = (await must('Accountant', 'POST', '/api/finance/expenses', {
-    date: today(), amount: 7500, accountId: account, categoryId: assetCat.id, paymentMethod: 'Cash', payeeSupplierId: null, payeeBeneficiaryId: null,
+    date: today(), amount: 7500, accountId: account, categoryId: assetCat.id, paymentMethod: 'Cash', payeeSupplierId: null, payeeFamilyId: null,
     payeeText: `KPROOF-مورد طابعات ${TAG}`, reference: null, notes: `KPROOF طابعة ليزر ${TAG}`, kitchenId: null, seasonId: null, productionOrderId: null,
   })).id;
   await must('Accountant', 'POST', `/api/finance/transactions/${purchase}/submit`, {});

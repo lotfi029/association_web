@@ -14,29 +14,29 @@ import type { BeneficiaryAttachmentItem } from './models/beneficiary.model';
 export class BeneficiaryAttachmentsApiService {
   private readonly http = inject(HttpClient);
 
-  list(beneficiaryId: string) {
-    return this.http.get<readonly BeneficiaryAttachmentItem[]>(`/api/beneficiaries/${beneficiaryId}/attachments`);
+  list(familyId: string) {
+    return this.http.get<readonly BeneficiaryAttachmentItem[]>(`/api/families/${familyId}/attachments`);
   }
 
   /** Multipart `file` + `title`, with upload progress events. 413 `AttachmentTooLarge` (also a body-less 413 from a
    * proxy), 400 `AttachmentTypeNotAllowed` / `AttachmentContentMismatch` / `AttachmentFileRequired` / a title validation
    * error, 409 `AttachmentLimit`, 404 when the beneficiary went away meanwhile. */
-  upload(beneficiaryId: string, file: File, title: string): Observable<HttpEvent<{ id: string }>> {
+  upload(familyId: string, file: File, title: string): Observable<HttpEvent<{ id: string }>> {
     const body = new FormData();
     body.append('title', title);
     body.append('file', file, file.name);
-    return this.http.post<{ id: string }>(`/api/beneficiaries/${beneficiaryId}/attachments`, body, { observe: 'events', reportProgress: true });
+    return this.http.post<{ id: string }>(`/api/families/${familyId}/attachments`, body, { observe: 'events', reportProgress: true });
   }
 
-  contentUrl(beneficiaryId: string, attachmentId: string): string {
-    return `/api/beneficiaries/${beneficiaryId}/attachments/${attachmentId}/content`;
+  contentUrl(familyId: string, attachmentId: string): string {
+    return `/api/families/${familyId}/attachments/${attachmentId}/content`;
   }
 
-  content(beneficiaryId: string, attachmentId: string) {
-    return this.http.get(this.contentUrl(beneficiaryId, attachmentId), { responseType: 'blob' });
+  content(familyId: string, attachmentId: string) {
+    return this.http.get(this.contentUrl(familyId, attachmentId), { responseType: 'blob' });
   }
 
-  remove(beneficiaryId: string, attachmentId: string) {
-    return this.http.delete<void>(`/api/beneficiaries/${beneficiaryId}/attachments/${attachmentId}`);
+  remove(familyId: string, attachmentId: string) {
+    return this.http.delete<void>(`/api/families/${familyId}/attachments/${attachmentId}`);
   }
 }

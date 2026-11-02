@@ -48,19 +48,19 @@ export function prefillRelations(
         else if (nh === 'Father' || nh === 'Mother') rel = byGender(m.gender, 'Son', 'Daughter');
         else if (nh === 'Brother' || nh === 'Sister') rel = byGender(m.gender, 'Brother', 'Sister');
         return rel
-          ? { memberId: m.id, relation: rel, relationOther: null }
-          : { memberId: m.id, relation: 'Other', relationOther: null };
+          ? { beneficiaryId: m.id, relation: rel, relationOther: null }
+          : { beneficiaryId: m.id, relation: 'Other', relationOther: null };
       }
       if (spouseHead && (m.relation === 'Son' || m.relation === 'Daughter')) return keep(m);
       if (childHead) {
         if (m.relation === 'Wife')
-          return { memberId: m.id, relation: 'Mother', relationOther: null };
+          return { beneficiaryId: m.id, relation: 'Mother', relationOther: null };
         if (m.relation === 'Husband')
-          return { memberId: m.id, relation: 'Father', relationOther: null };
+          return { beneficiaryId: m.id, relation: 'Father', relationOther: null };
         if (m.relation === 'Son')
-          return { memberId: m.id, relation: 'Brother', relationOther: null };
+          return { beneficiaryId: m.id, relation: 'Brother', relationOther: null };
         if (m.relation === 'Daughter')
-          return { memberId: m.id, relation: 'Sister', relationOther: null };
+          return { beneficiaryId: m.id, relation: 'Sister', relationOther: null };
       }
       return keep(m);
     });
@@ -68,7 +68,7 @@ export function prefillRelations(
 
 function keep(m: PrefillMember): RelationInput {
   return {
-    memberId: m.id,
+    beneficiaryId: m.id,
     relation: m.relation,
     relationOther: m.relation === 'Other' ? m.relationOther : null,
   };
@@ -76,7 +76,7 @@ function keep(m: PrefillMember): RelationInput {
 
 /** FAM-W3a (E2): a row as the user edits it — `''` = not chosen yet. Only `toRelationInputs` turns it into a request. */
 export interface RelationDraft {
-  readonly memberId: string;
+  readonly beneficiaryId: string;
   readonly relation: FamilyRelation | '';
   readonly relationOther: string | null;
 }
@@ -86,12 +86,12 @@ export interface RelationDraft {
  * they relate to that head, so every row starts unset and the user chooses each one (or presses «نفس الصلة»).
  */
 export function prefillKeep(members: readonly PrefillMember[]): readonly RelationDraft[] {
-  return members.map((m) => ({ memberId: m.id, relation: '', relationOther: null }));
+  return members.map((m) => ({ beneficiaryId: m.id, relation: '', relationOther: null }));
 }
 
 /** «نفس الصلة»: the member's old relation, kept as is (the old head → «أخرى», its text still to be typed). */
 export function sameRelation(m: Pick<PrefillMember, 'id' | 'relation' | 'relationOther'>): RelationDraft {
-  return m.relation === 'Head' ? { memberId: m.id, relation: 'Other', relationOther: null } : keep({ ...m, gender: null });
+  return m.relation === 'Head' ? { beneficiaryId: m.id, relation: 'Other', relationOther: null } : keep({ ...m, gender: null });
 }
 
 /** A relation row is complete when it is chosen, not `Head`, and «أخرى» has its text (the API's own shape rule). */
@@ -102,8 +102,8 @@ export function relationRowComplete(r: RelationDraft): boolean {
 /** The request rows — called only once every row is complete; a `''` never reaches the API. */
 export function toRelationInputs(rows: readonly RelationDraft[]): readonly RelationInput[] {
   return rows.map((r) => {
-    if (r.relation === '') throw new Error(`relation not chosen for ${r.memberId}`);
-    return { memberId: r.memberId, relation: r.relation, relationOther: r.relation === 'Other' ? (r.relationOther?.trim() ?? null) : null };
+    if (r.relation === '') throw new Error(`relation not chosen for ${r.beneficiaryId}`);
+    return { beneficiaryId: r.beneficiaryId, relation: r.relation, relationOther: r.relation === 'Other' ? (r.relationOther?.trim() ?? null) : null };
   });
 }
 

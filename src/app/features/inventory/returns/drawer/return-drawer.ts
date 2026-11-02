@@ -59,8 +59,8 @@ export class ReturnDrawer {
     return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
   protected partyName(d: ReturnDetail): string {
-    if (d.direction === 'FromBeneficiary' && d.beneficiaryId) {
-      return this.referenceStore.beneficiaries().get(d.beneficiaryId)?.fullNameAr ?? '—';
+    if (d.direction === 'FromBeneficiary' && d.familyId) {
+      return this.referenceStore.beneficiaries().get(d.familyId)?.fullNameAr ?? '—';
     }
     if (d.direction === 'ToSupplier' && d.supplierId) {
       return this.referenceStore.suppliers().get(d.supplierId)?.nameAr ?? '—';

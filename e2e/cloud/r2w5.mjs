@@ -32,7 +32,7 @@ try {
   const phone = `011${String(Date.now()).slice(-8)}`;
   const nid1 = nid();
   const loan = (await must('LoansOfficer', 'POST', '/api/finance/loans', {
-    borrowerId: null, newBorrower: { fullName: `KPROOF-مستفيد ${TAG}`, nationalId: nid1, phone, centerId: world.center, villageId: world.village, beneficiaryId: null, notes: null },
+    borrowerId: null, newBorrower: { fullName: `KPROOF-مستفيد ${TAG}`, nationalId: nid1, phone, centerId: world.center, villageId: world.village, familyId: null, notes: null },
     productId: world.product, projectId: world.project, registrationDate: daysAgo(70), executionDateOverride: daysAgo(65), guarantor: null, notes: 'KPROOF',
   })).id;
   await payOut('LoansOfficer', loan, account);

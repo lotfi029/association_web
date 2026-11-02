@@ -33,7 +33,7 @@ import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { quantityError, quantityRules } from '@util/quantity';
 
 interface HeaderFormModel {
-  beneficiaryId: string;
+  familyId: string;
   warehouseId: string;
   distributionDate: string;
   notes: string;
@@ -84,7 +84,7 @@ export class DistributionDrawer {
   protected readonly proofRequired = computed(() => this.detail.value()?.requiresProof ?? false);
 
   protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `${b.fullNameAr} (${b.number})` })),
+    [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `أسرة ${b.fullNameAr} (${b.number})${b.isSuspended ? ' — موقوفة (تنبيه)' : ''}` })),
   );
   /** W1 (M9.5 G3): the header edit offers only the caller's own operable warehouses (the list page's create form
    * does the same) — a Storekeeper never sees a warehouse they can't write to. W2: never a kitchen store. */
@@ -202,7 +202,7 @@ export class DistributionDrawer {
   // ─── header ───────────────────────────────────────────────────────────────────────────────
   protected readonly editingHeader = signal(false);
   protected readonly headerForm = signal<HeaderFormModel>({
-    beneficiaryId: '',
+    familyId: '',
     warehouseId: '',
     distributionDate: '',
     notes: '',
@@ -216,7 +216,7 @@ export class DistributionDrawer {
     const d = this.detail.value();
     if (!d) return;
     this.headerForm.set({
-      beneficiaryId: d.beneficiaryId,
+      familyId: d.familyId,
       warehouseId: d.warehouseId,
       distributionDate: d.distributionDate,
       notes: d.notes ?? '',
@@ -234,7 +234,7 @@ export class DistributionDrawer {
   protected async saveHeader(): Promise<void> {
     const id = this.distributionId();
     const f = this.headerForm();
-    if (!id || !f.beneficiaryId || !f.warehouseId || !f.distributionDate) {
+    if (!id || !f.familyId || !f.warehouseId || !f.distributionDate) {
       this.headerError.set('كل الحقول الأساسية مطلوبة.');
       return;
     }
@@ -244,7 +244,7 @@ export class DistributionDrawer {
     }
     const reallocated = this.reallocates();
     const request: UpdateDistributionHeaderRequest = {
-      beneficiaryId: f.beneficiaryId,
+      familyId: f.familyId,
       warehouseId: f.warehouseId,
       distributionDate: f.distributionDate,
       notes: f.notes.trim() || null,

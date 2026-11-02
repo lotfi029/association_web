@@ -1,0 +1,123 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// FC W2: the case-data tabs (income / expenses, housing, research). Tokens only.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.money-group {
+  margin: var(--s3) 0 var(--s2);
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+
+.money-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+
+  th {
+    text-align: start;
+    background: var(--th-bg);
+    color: var(--th-fg);
+    border-bottom: 1px solid var(--th-bd);
+    padding: var(--s2);
+    font-weight: 600;
+  }
+
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+.num {
+  font-family: var(--font-num);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.money-total {
+  margin: var(--s3) 0;
+  font-size: var(--fs-body);
+}
+
+.money-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.money-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--s2) var(--s3);
+  align-items: end;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--subsurface);
+}
+
+.case-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s3) var(--s4);
+}
+
+.deflist {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: var(--s3) var(--s4);
+  font-size: var(--fs-body);
+  margin: 0;
+
+  dt {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+@include bp.bp-phone {
+  .deflist {
+    grid-template-columns: 1fr;
+  }
+}
+
+.money-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  align-items: baseline;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--subsurface);
+  font-size: var(--fs-body);
+}
+
+.negative {
+  color: var(--danger);
+}
+
+tr.excluded td {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+tr.excluded .excluded-note {
+  text-decoration: none;
+}
+
+.excluded-note {
+  display: inline-block;
+  margin-inline-start: var(--s2);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}

@@ -1,8 +1,8 @@
 // FAM-W3 (web «الأسر» — sponsorships name a member) — live proofs through the real /login, against API families 48d1c31.
 //
 //   1. Admin (Inventory.Beneficiaries.View): the create form's «الفرد المكفول» lists the family's active members, the
-//      orphan first with «يتيم»; choosing another family clears it; POST carries memberId; the detail shows the member.
-//   2. The list shows «الأسرة — الفرد (صلة)» + «يتيم»; a family filter offers «الفرد المكفول», which sends ?memberId=.
+//      orphan first with «يتيم»; choosing another family clears it; POST carries beneficiaryId; the detail shows the member.
+//   2. The list shows «الأسرة — الفرد (صلة)» + «يتيم»; a family filter offers «الفرد المكفول», which sends ?beneficiaryId=.
 //   3. FAM-W4: the Accountant and the FinanceManager choose the orphan through Finance's own lookup (API FAM-A6) — 0 × 403 —
 //      and read «أسرة BEN_x — … (ابنة) يتيم» in the list and the drawer; the role screen shows the API's family labels.
 //   4. A Draft naming a member who left → «حفظ» → 409 `Sponsorship.MemberInactive`, INLINE under the member field.
@@ -68,9 +68,9 @@ const family = async (name, head, members = []) =>
 const membersOf = (id) => must('Admin', 'GET', `/api/beneficiaries/${id}/members`);
 const byName = (list, n) => list.find((m) => m.fullNameAr === n);
 const donor = (await must('Admin', 'GET', '/api/suppliers/lookup?type=Donor&activeOnly=true'))[0];
-const spnBody = (beneficiaryId, memberId, purpose) => ({
+const spnBody = (familyId, beneficiaryId, purpose) => ({
   sponsorSupplierId: donor.id,
-  beneficiaryId,
+  familyId,
   fundId: null,
   categoryId: null,
   amount: 250,
@@ -81,7 +81,7 @@ const spnBody = (beneficiaryId, memberId, purpose) => ({
   endDate: null,
   purpose,
   notes: null,
-  memberId,
+  beneficiaryId,
 });
 
 const browser = await launch();
@@ -144,12 +144,12 @@ try {
   await memberCell.waitFor({ timeout: 10000 });
   const mc = await text(memberCell);
   proof.check(
-    '1c. POST → 201 with memberId = the son; the detail shows «الفرد المكفول» with his relation and number',
+    '1c. POST → 201 with beneficiaryId = the son; the detail shows «الفرد المكفول» with his relation and number',
     cr.status() === 201 &&
-      cb.memberId === son.id &&
+      cb.beneficiaryId === son.id &&
       mc.includes(`${TAG} ابن`) &&
       mc.includes('ابن') &&
-      mc.includes(son.memberNumber),
+      mc.includes(son.beneficiaryNumber),
     `${cr.status()} «${mc}»`,
   );
   await proof.step(ad, 'detail names the member');
@@ -173,14 +173,14 @@ try {
     ad.page.waitForResponse(
       (r) =>
         r.url().includes('/api/finance/sponsorships?') &&
-        r.url().includes(`memberId=${daughter.id}`),
+        r.url().includes(`beneficiaryId=${daughter.id}`),
     ),
     mf.selectOption(daughter.id),
   ]);
   await ad.page.waitForTimeout(500);
   const rowsAfter = await ad.page.locator('tr.ams-table-row').allInnerTexts();
   proof.check(
-    '2a. a family filter offers «الفرد المكفول»; picking the orphan sends ?memberId= and leaves her row only',
+    '2a. a family filter offers «الفرد المكفول»; picking the orphan sends ?beneficiaryId= and leaves her row only',
     lr.status() === 200 &&
       rowsBefore === 2 &&
       rowsAfter.length === 1 &&
@@ -224,18 +224,18 @@ try {
     const familyCalls = fs.net.filter((n) => /^\/api\/beneficiaries\/[^/]+\/members/.test(n.path));
     const forbidden = fs.net.filter((n) => n.status === 403);
     proof.check(
-      `3a. ${role}: «الفرد المكفول» from GET /finance/lookups/beneficiaries/{id}/members (200), the orphan first with «يتيم»; POST memberId = the orphan → 201; no /api/beneficiaries call; 0 × 403`,
+      `3a. ${role}: «الفرد المكفول» from GET /finance/lookups/beneficiaries/{id}/members (200), the orphan first with «يتيم»; POST beneficiaryId = the orphan → 201; no /api/beneficiaries call; 0 × 403`,
       lookupCalls.length > 0 &&
         lookupCalls.every((n) => n.status === 200) &&
         fopts[1]?.includes('ابنة يتيمة') &&
         fopts[1]?.includes('يتيم') &&
         fr.status() === 201 &&
-        fb.memberId === daughter.id &&
+        fb.beneficiaryId === daughter.id &&
         familyCalls.length === 0 &&
         forbidden.length === 0,
       `${fopts.join(' | ')}; lookup ${lookupCalls.length}, family calls ${familyCalls.length}, 403 ${forbidden.length}`,
     );
-    const number = (await must('Admin', 'GET', `/api/beneficiaries/${ids.f}`)).beneficiaryNumber;
+    const number = (await must('Admin', 'GET', `/api/families/${ids.f}`)).familyNumber;
     const drawerFamily = await text(
       fs.page.locator('.ams-drawer').first().locator('.deflist dd').nth(1),
     );
@@ -253,7 +253,7 @@ try {
         .map((t) => plainText(t).replace(/\s+/g, ' '))
         .find((t) => t.includes('ابنة يتيمة')) ?? '';
     proof.check(
-      `3b. ${role}: the list and the drawer read «أسرة ${number} — … — … (ابنة)» with «يتيم» (D2, API beneficiaryNumber)`,
+      `3b. ${role}: the list and the drawer read «أسرة ${number} — … — … (ابنة)» with «يتيم» (D2, API familyNumber)`,
       row.includes(`أسرة ${number} — ${TAG} أسرة أ — ${TAG} ابنة يتيمة (ابنة)`) &&
         row.includes('يتيم') &&
         drawerFamily.includes(`أسرة ${number} — ${TAG} أسرة أ`) &&
@@ -349,7 +349,7 @@ try {
   ).id;
   await must('Admin', 'POST', `/api/finance/sponsorships/${ids.spn5}/activate`);
   const moved = await must('Admin', 'POST', `/api/beneficiaries/${ids.k}/members/move`, {
-    memberIds: [sonK.id],
+    beneficiaryIds: [sonK.id],
     relations: [],
     sourceNewHeadId: null,
     sourceRelations: null,
@@ -358,9 +358,8 @@ try {
     target: {
       existingFamilyId: null,
       newFamily: {
-        fullNameAr: `${TAG} أسرة جديدة`,
+        nameAr: `${TAG} أسرة جديدة`,
         phone: null,
-        socialStatusId: statusId,
         declaredHouseholdSize: null,
         address: null,
         notes: null,
@@ -395,7 +394,7 @@ try {
   await proof.step(ad, 'sponsorship history');
 
   // ─── 6. the family's sponsorships tab, the global search ─────────────────────────────────────────────────────────
-  await visit(ad.page, `/beneficiaries/${ids.f}`);
+  await visit(ad.page, `/families/${ids.f}`);
   await ad.page.locator('[role="tab"]', { hasText: 'الكفالات' }).click();
   await ad.page.getByTestId('beneficiary-sponsorships').waitFor({ timeout: 10000 });
   const bs = (await ad.page.getByTestId('bs-member').allInnerTexts()).map(plainText).join(' | ');
@@ -410,13 +409,13 @@ try {
   await ad.page.getByTestId('search-dialog').locator('input').fill(`${TAG} ابنة يتيمة`);
   const hit = ad.page
     .getByTestId('search-dialog')
-    .locator('small', { hasText: daughter.memberNumber })
+    .locator('small', { hasText: daughter.beneficiaryNumber })
     .first();
   await hit.waitFor({ timeout: 10000 }).catch(() => {});
   const ht2 = (await hit.count()) ? await text(hit) : '';
   proof.check(
     "6b. global search by a member's name: the family hit's detail line names the matched member (the API's detailAr)",
-    ht2.includes(`${TAG} ابنة يتيمة`) && ht2.includes(daughter.memberNumber),
+    ht2.includes(`${TAG} ابنة يتيمة`) && ht2.includes(daughter.beneficiaryNumber),
     `«${ht2}»`,
   );
   await proof.step(ad, 'global search member match');

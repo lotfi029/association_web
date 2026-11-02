@@ -9431,3 +9431,311 @@ API PR #34 (including FAM-A6 `c08a0a6`) and web PR #21 are one coupled release: 
 first, in the order from `docs/FAM-W-CODE-REVIEW.md` § Release order.
 
 Nothing is left open on the web side. PR #21 stays a draft.
+
+
+## W1 — families rename on the web, one-form registration, identity, statuses (cloud, claude/zen-tesla-fhzde4)
+
+Families run (`FAMILY-MODULE-ONE-SESSION-PROMPT.md`, review F1–F12), phase W1, against the API A1 build only (API
+`claude/zen-tesla-fhzde4` @ `809361e` = A1 `6c4bf2c` + the `beneficiaryNumber` key in the NationalIdTaken extension).
+**RELEASE-1** = API `809361e` + this commit.
+
+### What changed
+- **The rename, on the wire** (one script, every `src/` and `e2e/cloud/` file): `beneficiaryId → familyId`,
+  `memberId → beneficiaryId`, `beneficiaryNumber → familyNumber`, `memberNumber → beneficiaryNumber`,
+  `beneficiaryNameAr → familyNameAr`, `payeeBeneficiaryId → payeeFamilyId`, `matchedMember → matchedBeneficiary`,
+  `nationalIdValid → identityComplete`; URLs `/api/beneficiaries → /api/families`, `…/members → …/beneficiaries`
+  (`members/move` kept), `/api/finance/families/…`, `by-family`. Internal TS folder and class names keep the FAM-era
+  «beneficiaries» naming (RUN-STATE D-7); everything a user sees and every route is «families».
+- **Routes:** the page is `/families` (`ia.ts`), `/families/:id` the detail; `/beneficiaries`, `/beneficiaries/list`,
+  `/beneficiaries/needs` → `/families` (`legacy-map.ts`), `/beneficiaries/:id` → `/families/:id` (a router redirect in
+  `app.pages.ts`, since it isn't an IA page).
+- **Registration (ERD rule 1):** `family-create` is ONE form (no stepper): the family part, the head part, optional other
+  people, one «تسجيل الأسرة» → `POST /api/families {family, head, beneficiaries}`. The family name is `nameAr`; the social
+  status moved to the person (S1).
+- **Identity (`util/national-id.ts`):** ID type (رقم قومي · جواز سفر · بطاقة لاجئ); a national id shows «تاريخ الميلاد …
+  — السن … — النوع …» as typed, an invalid one names the failing part and blocks the save; date of birth and gender are
+  typed only for a passport / refugee card. A duplicate is the server's inline sentence under the field (with its
+  «فتح أسرة» link — the API now sends `beneficiaryNumber` in the extension).
+- **Statuses:** the family drawer's «تغيير حالة الأسرة» (Active · Waiting · Suspended · Inactive, a reason for all but
+  Active) and the status pill; the members tab's «قائمة انتظار» on/off per person (`ams-reason-dialog`), nickname,
+  age · gender, social status, «الهوية: ناقصة».
+- **Pickers:** Finance, Kitchen and Inventory family pickers read `isSuspended` and say «أسرة … — موقوفة (تنبيه)»
+  (allowed, warned).
+- `e2e/cloud/login.mjs` `launch()` honours `AMS_CHROMIUM_PATH` (this cloud's pre-installed Chromium).
+
+### Label changes (old → new, file:line; generated from the diff)
+
+| Where | Old | New |
+|---|---|---|
+| `src/app/core/nav/ia.ts:267` | الأسر | الأسر والمستفيدون |
+| `src/app/core/router/legacy-map.ts:50` | — | الأسرة · المستفيد) |
+| `src/app/data/beneficiaries/models/beneficiary.model.ts:45` | — | نشطة · قائمة انتظار · موقوفة · غير نشطة |
+| `src/app/data/beneficiaries/models/family-member.model.ts:69` | — | رقم قومي · جواز سفر · بطاقة لاجئ |
+| `src/app/data/finance/models/finance-lookup.model.ts:36` | — | موقوفة» |
+| `src/app/data/kitchen/kitchen-lookups-api.service.ts:9` | — | موقوفة» |
+| `src/app/data/reference/models/reference.model.ts:87` | — | موقوفة» |
+| `src/app/data/reference/reference-store.ts:66` | — | موقوفة» |
+| `src/app/features/beneficiaries/create/family-create.html:1` | تسجيل أسرة · خطوات تسجيل الأسرة | تسجيل أسرة جديدة |
+| `src/app/features/beneficiaries/create/family-create.html:6` | رب الأسرة هو أول فرد مسجَّل؛ يمكن تغييره لاحقًا من «تغيير رب الأسرة» | رب الأسرة هو أول مستفيد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير رب الأسرة» · بقية المستفيدين (اختياري) · أضفهم الآن أو لاحقًا من ملف الأسرة ({{ members( |
+| `src/app/features/beneficiaries/create/family-create.html:46` | أفراد الأسرة · اختياري · أضف بقية أفراد الأسرة الآن أو لاحقًا من ملف الأسرة ({{ members().length }} من {{ maxMembers }}) | — |
+| `src/app/features/beneficiaries/create/family-create.html:48` | مراجعة وحفظ · اسم الأسرة · رب الأسرة · عدد الأفراد المسجَّلين · العدد المعلن · الأفراد · الاسم · صلة القرابة · الرقم الق | إضافة مستفيد |
+| `src/app/features/beneficiaries/create/family-create.html:52` | السابق · التالي · حفظ | تسجيل الأسرة |
+| `src/app/features/beneficiaries/create/family-create.ts:27` | بيانات الأسرة · رب الأسرة · أفراد الأسرة · مراجعة وحفظ | — |
+| `src/app/features/beneficiaries/create/family-create.ts:36` | تسجيل أسرة» | تسجيل أسرة جديدة» |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.html:36` | الحالة الاجتماعية | حالة الأسرة · الحالة الاجتماعية لرب الأسرة |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.html:64` | نشطة · غير نشطة | منذ |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.html:70` | — | الحالة الجديدة · السبب · حفظ الحالة · إلغاء |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.html:101` | إيقاف · تفعيل | تغيير حالة الأسرة |
+| `src/app/features/beneficiaries/drawer/beneficiary-drawer.ts:197` | — | تغيير حالة الأسرة» · اكتب سبب تغيير حالة الأسرة (3 أحرف على الأقل) · تم تغيير حالة الأسرة · حدث خطأ |
+| `src/app/features/beneficiaries/family/family-info-form.ts:34` | الحالة الاجتماعية | — |
+| `src/app/features/beneficiaries/family/family-info-form.ts:82` | غير مفعّلة) | — |
+| `src/app/features/beneficiaries/family/family-info-model.ts:57` | اختر الحالة الاجتماعية | — |
+| `src/app/features/beneficiaries/family/family-info-model.ts:136` | الحالة الاجتماعية | — |
+| `src/app/features/beneficiaries/list/beneficiaries-list.ts:155` | نشطة · غير نشطة | — |
+| `src/app/features/beneficiaries/members/member-form/member-form-model.ts:110` | النوع مطلوب | رقم الهوية مطلوب · الرقم القومي غير صحيح · تاريخ الميلاد مطلوب لجواز السفر أو بطاقة اللاجئ · تاريخ الميلاد في المستقبل · النوع مطلوب لجواز السفر أو بطاقة اللاجئ |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:62` | — | اسم الشهرة · نوع الهوية |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:66` | النوع | الرقم القومي · رقم الهوية · رقمًا · تُقبل الأرقام العربية |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:71` | الرقم القومي · أرقام فقط · تُقبل الأرقام العربية | — |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:80` | تاريخ الميلاد · سيُحسب تاريخ الميلاد من الرقم القومي | الرقم القومي غير صحيح · تاريخ الميلاد {{ dob(p.dateOfBirth) · السن · النوع |
+| `src/app/features/beneficiaries/members/member-form/member-form.ts:89` | — | تاريخ الميلاد · النوع · الحالة الاجتماعية |
+| `src/app/features/beneficiaries/members/members-tab.html:69` | — | قائمة انتظار · رب الأسرة · ناقصة |
+| `src/app/features/beneficiaries/members/members-tab.html:118` | — | إزالة من الانتظار · نقل إلى قائمة الانتظار |
+| `src/app/features/beneficiaries/members/members-tab.html:309` | — | نقل المستفيد إلى قائمة الانتظار · سبب الانتظار · نقل إلى الانتظار |
+| `src/app/features/beneficiaries/members/members-tab.ts:138` | — | الحالة الاجتماعية · الهوية |
+| `src/app/features/beneficiaries/members/members-tab.ts:160` | — | سنة · ناقصة |
+| `src/app/features/beneficiaries/members/members-tab.ts:225` | — | أُضيف المستفيد إلى قائمة الانتظار · أُزيل المستفيد من قائمة الانتظار · حدث خطأ |
+| `src/app/features/beneficiaries/restructure/move-wizard.html:149` | أسرة جديدة «{{ newInfo().fullNameAr }}» | أسرة جديدة «{{ newInfo().nameAr }}» |
+| `src/app/features/finance/sponsorships/finance-beneficiary-picker.ts:43` | — | أسرة · موقوفة (تنبيه) |
+| `src/app/features/inventory/distributions/drawer/distribution-drawer.ts:87` | — | أسرة · موقوفة (تنبيه) |
+| `src/app/features/kitchen/distributions/drawer/distribution-drawer.ts:179` | — | أسرة · موقوفة (تنبيه) |
+| `src/app/util/national-id.ts:45` | — | يجب أن يتكون من 14 رقمًا · الرقم الأول (القرن) يجب أن يكون 2 أو · تاريخ الميلاد داخل الرقم غير صحيح · تاريخ الميلاد داخل الرقم في المستقبل · كود المحافظة داخل ا |
+
+### Gates (observed)
+- `ng lint`: pass. `ng test`: **520/520**. `ng build --configuration production`: pass (the `report-shell.scss` budget
+  warning is pre-existing). hex / date / nameen gates: 0.
+- e2e against the A1 API (restarted from the latest build), ng serve :4200:
+  - **fcw0 (new): 39 steps, 0 failures** — one form, live identity line, invalid id blocks the save, duplicate id inline,
+    waiting on/off, family status Suspended, the three old links, the list for Admin / InventoryManager / Storekeeper
+    with axe and the 390/768/1440 sweep.
+  - **famw1 67/0, famw2 62/0, famw3 36/0, bsw1 15/0, bsw2 22/0** — adapted to the new routes, bodies and the A1 rule that
+    a malformed national id is refused (D-6), not warned.
+  - **w12: 766 steps, 3 failures**, all on one purchase-order drawer whose stored cancel reason is proof text
+    («RV3 legit», «discard, draft» — written by the rv3 runner, not KPROOF-prefixed): stored data, not this change.
+
+## W2 — families: Settings (case lookups, needs tree), address, income and expenses, housing, research, stat cards (cloud, claude/zen-tesla-fhzde4)
+
+Families run, phase W2, against API `claude/zen-tesla-fhzde4` @ `7f00945` (A5; the A2/A3 case-data and needs routes).
+API restarted from that build before the e2e.
+
+### What changed
+- **Data layer** (`data/beneficiaries`): `case-data.model.ts` + `case-data-api.service.ts` (the six case lookups —
+  admin `Settings.View`/`Update` and the role-safe picker `/api/families/lookups/case/{kind}` — money, housing,
+  research), `need.model.ts` + `needs-api.service.ts` (the tree, needs, lines, documents, the waiting list — W3 uses the
+  rest). `BeneficiarySummary` gains `standardAddress`, `benefitsFromFoodBank`, `hasRationCard`, `totals`,
+  `researcherOpinion(Ar)`; the update body gains the address ids and the two flags.
+- **Address block** (`case-data/address-block.ts`, ERD rule 4): governorate → centre → village (each filtered by its
+  parent; a change clears the levels below; a held inactive value stays shown) + the detail line. One component, used by
+  the registration form (governorate required, D6: «اختر المحافظة.») and the family edit (optional).
+- **Family drawer:** stat cards on «البيانات العامة» (`ui/stat-card`, the stored totals — F8: the server recomputes them);
+  the address as «محافظة › مركز › قرية — التفاصيل»; «يستفيد من بنك الطعام», «لديه بطاقة تموين», «رأي الباحث». Three new
+  tabs: **«الدخل والمصروفات»** (grouped by person / «الأسرة», a line can be «مرتبط ببند احتياج», live total while
+  editing, the list replaced on save — a medical-linked line without Health reads «مرتبط ببند طبي مخفي» and is kept as
+  stored), **«السكن»** (the eight choices in Arabic + floors / rooms / notes), **«رأي الباحث والمراجع»** (information only).
+  A merged family is read-only in all three.
+- **Settings «البيانات الأساسية للأسر»:** «بيانات دراسة الحالة» — six `CaseLookupCard`s (centres by governorate, villages
+  by centre, a governorate's national-id code), add / rename / activate, never delete; **«شجرة الاحتياجات»** — expand /
+  fold, add a root («لمن», the minimum age, the eligible social statuses, «احتياج صحي» only with Members.Health) or a
+  child (≤ 3 levels; it shows «يرث قواعد الجذر (…)»), edit, activate / deactivate; never a delete or a move.
+- **e2e:** `famlib.mjs` `pickGovernorate()`; fcw0 / famw1 / bsw2 pick one (registration requires it now); fcw0 proves
+  the refusal without one; fcw0's waiting step uses `beneficiaryNumber` (the person's number).
+
+### Gates (observed)
+- `ng lint`: pass. `ng test`: **522/522** (+2: the governorate rule, the address chain never sent broken).
+  `ng build`: pass (the one NG8113 warning in `finance/assets` is pre-existing). hex / date / nameen gates: 0.
+- e2e against the A5 API (restarted), ng serve :4200:
+  - **fcw1 (new): 43 steps, 0 failures** — the six lookup cards and the tree; a KPROOF centre added under a governorate
+    (POST 201, parent sent), renamed (204), deactivated and activated (no delete); a KPROOF root (target Family) and a
+    child (no root rules sent; «يرث قواعد الجذر»); a family: stat cards, address saved (PUT 204) and shown as the chain,
+    income 1,500 (live total before save; PUT 200 with totals) and expense 400.50 → net 1,099.50 equal in the stat card
+    and the API's stored totals; housing (Apartment / Rented / 3 rooms → «شقة», «إيجار») and research («تستحق») saved and
+    read back; every tab: zero GUIDs, Arabic only, axe 0 serious; the 390/768/1100/1440 sweep.
+  - **fcw0 40/0** (+1: no governorate → refused), **famw1 67/0, bsw2 22/0, famw2 62/0, famw3 36/0.**
+
+## W3 — families: needs, waiting list, families list, health on screen (cloud, claude/zen-tesla-fhzde4)
+
+Families run, phase W3, against API `claude/zen-tesla-fhzde4` @ `66d05db` (A5 + the ERD rule 6 totals fix, below); the API
+restarted from that build before the e2e.
+
+### What changed
+- **«الاحتياجات» tab** (`needs/needs-tab.ts`): one card per need — `NED_` number, root, «الأسرة» or the person, the status
+  derived from its lines, priority, «بيانات صحية» on a sensitive root, «منذ», the one-time and monthly cost, open / total
+  lines; the lines table (item path, description, quantity × unit, total, frequency, status pill + its reason, «الحالة» /
+  «تعديل» / «حذف»); the need's documents («تنزيل», «حذف», «+ مستند»); «+ بند» on a card presets its root and person.
+  `?section=needs` opens the tab (the waiting list's line rows).
+- **One need drawer** (`needs/need-drawer.ts`, stacked `ams-drawer`) for: add (root → «لمن» from the root's rules — only
+  the people the minimum age and the eligible social statuses allow, the others listed «مستبعَد n: الاسم — السبب» → item
+  by path → quantity, unit and unit cost prefilled from the item → frequency, dates, place, priority, status
+  «مفتوح» / «انتظار», notes; the toast says «أُنشئ الاحتياج NED_x» or «أُضيف البند إلى الاحتياج المفتوح NED_x»); edit
+  (root and person fixed); the status change (a reason for «انتظار» / «ملغى»; with «انتظار» the prompt «نقل المستفيد … /
+  نقل الأسرة إلى قائمة الانتظار», never pre-ticked); a document (`ams-file-drop`, the family attachments' 9 extensions and
+  10 MB, type, optional line, date, title, note → multipart). Every refusal shows the server's sentence inline.
+- **«قائمة الانتظار»** — a tab of «الأسر والمستفيدون» (`/families?tab=waiting`, IA rule: no new top-level route) with the
+  bell badge `waiting` (`GET /api/waiting-list/counts`, total; invalidated by any write under `/api/families`,
+  `/api/need-lines`, `/api/needs`): three kinds (أسر · مستفيدون · بنود احتياج, each with its count), search, server-paged
+  (0-based, `X-Total-Count`), days waited, the reason; a row opens the family.
+- **Families list:** the waiting counts as three stat cards (links to the tab); new filters — family status, governorate,
+  need root, researcher opinion, «لها احتياجات مفتوحة», «لها بنود في الانتظار», «هوية ناقصة»; columns «صافي الدخل»,
+  «احتياجات مفتوحة».
+- **«سجل التغييرات»** under «سجل الأسرة» (`history/family-audit-trail.ts`): the audit trail (`GET /history`, F2 names)
+  as when / who / what (Arabic entity and action names, a changed-field count — column names are code, never shown); a
+  sensitive need's row is only «بيانات صحية مخفية» (F4).
+- **«الدخل والمصروفات»** (W2 tab): a summary — net (red below zero), per person, active members — and a Deceased / Left
+  person's line struck through with «لا تُحتسب (غادر)» (ERD rule 6).
+- **API fix found here** (`66d05db`): the stored totals counted a Left / Deceased person's lines and needs; ERD rule 6
+  excludes them. Fixed in `FamilyTotalsService`, proof `fc2 2.8` (8/8).
+- e2e fixes for the rename that the W1 run missed: `bsw4` / `bsw5b` SQL used `fin."Sponsorships"."BeneficiaryId"` and
+  `"PayeeBeneficiaryId"` (now `FamilyId` / `PayeeFamilyId`).
+
+### Gates (observed)
+- `ng lint`: pass. `ng test`: **529/529** (+ the need-view specs: status pills, items by path, the eligibility reasons).
+  `ng build --configuration production`: pass. Its budget warnings are pre-existing: the initial bundle was 21.02 kB over
+  at W2 and is 24.05 kB over now (+3 kB: the waiting badge source and the menu-button extension); `report-shell.scss` and
+  `app-sidebar.scss` unchanged. hex / date / nameen gates: 0.
+- e2e against API `66d05db` (restarted), ng serve :4200:
+  - **fcw2 (new): 47 steps, 0 failures** — a family root line (2 × 500 = 1,000.00, no person asked), the card; «+ بند»
+    presets the root and the second line joins the same need (`created=false`, the toast names it); «زواج» lists the
+    ineligible people with the reason; the line → «انتظار» without a reason is refused client-side, with one and «نقل
+    الأسرة» → 204, the line pill «انتظار», the family «Waiting» (API); a need document uploaded and listed; the waiting
+    list (family under «أسر», the line with its reason under «بنود احتياج», the bell); a line row opens the family on
+    «الاحتياجات»; «لها بنود في الانتظار» sends `hasWaitingLines=true`. **Health (F4):** Admin adds a medical line and
+    document through the API; the Storekeeper (View + Attachments.View, no Health) sees no medical card, no medical
+    document in «المرفقات» (the ordinary one is listed), and «سجل التغييرات» shows «بيانات صحية مخفية» with no medical
+    text; the InventoryManager (Health) sees the medical card. Zero GUIDs, Arabic only, axe 0 serious, the sweep.
+  - **fcw1: 46 steps, 0 failures** (+ the Left son's 300 struck through «لا تُحتسب», net still 1,099.50).
+
+## W4 — families: «تصدير» (cloud, claude/zen-tesla-fhzde4)
+
+Families run, phase W4, against API `claude/zen-tesla-fhzde4` @ `66d05db` (the export endpoint is A4/A5's); the API
+restarted from that build before the e2e. The baseline of RELEASE 2 is `data/reference/fc-baseline.ts` (the A5 route
+table, catalog 204).
+
+### What changed
+- **`core/permissions/permissions.ts`:** + `Inventory.Beneficiaries.Export` (catalog **204**, rule R2; `ia.spec` checks 204).
+- **`ui/menu-button`** grows command items: an item with `path: null` is a `<button>` that emits `selected(id)` and closes
+  the menu (`icon`, `variant="secondary"`, `testId` inputs); link items unchanged. One single command item still opens the
+  menu. Spec +2.
+- **`features/beneficiaries/export/family-export.ts`** — the one «تصدير» menu: on the family page (info tab actions) the
+  dossier «بي دي إف» / «وورد», «اختيار الأقسام…», the filled case-study form «بي دي إف» / «وورد» (`Export`), and the blank
+  form (`View`); on the families list the blank form only. «اختيار الأقسام…» is a stacked drawer: the ten sections
+  (`ams-check-list`, at least one), section 5 «الاحتياجات الطبية» only with `Members.Health`, the format; `sections=` is
+  sent only when not every visible section is chosen. Every file is the server's (`downloadFile`, the Arabic name from
+  `filename*`); a refusal (the 20/min export limit included) is the server's sentence. The format names are written in
+  Arabic («بي دي إف», «وورد») so the screens stay Arabic-only. There was no web print view of the form to remove.
+- `bsw0` / `bsw1` read the catalog from `FC_BASELINE`; `bsw0` no longer expects `GET /api/families/{id}/needs` to be 404
+  (FC A3 brings it back) and `bsw1` expects the new «الاحتياجات» tab (Needs v2), not its absence.
+
+### Gates (observed)
+- `ng lint`: pass. `ng test`: **531/531**. `ng build --configuration production`: pass (budget warnings as in W3,
+  pre-existing). hex / date / nameen gates: 0.
+- **exw1 (new): 28 steps, 0 failures** — catalog 204 with Export; every GET route of `FC_BASELINE` answers. InventoryManager
+  (Export + Health): the menu lists 7 commands; downloads (name, size): `ملف-أسرة-BEN_0853.pdf` 53,656 B (`%PDF`,
+  `Cache-Control: no-store`, `X-Export-Number: EXP-2026-…`), `ملف-أسرة-BEN_0853.docx` 67,134 B (zip), the sections drawer
+  (ten sections, none chosen → refused client-side; 1 + 3 as Word → `sections=1,3`), `استمارة-بحث-حالة-BEN_0853.pdf`
+  63,722 B. Storekeeper (View, no Export): the menu offers only the blank form —
+  `استمارة-بحث-حالة-فارغة.pdf` 63,615 B — zero 403. **Export without Health:** a per-user `Export` grant to the
+  Storekeeper (reset afterwards): nine sections, no «الاحتياجات الطبية», and `pdftotext` of the downloaded dossier has no
+  medical section. The list's blank form as Word, 68,325 B. Arabic only, axe 0 serious, the sweep.
+- **The web regression after W3 + W4** (API `66d05db`, restarted): fcw0 40/0, fcw1 46/0, fcw2 47/0, exw1 28/0,
+  famw1 67/0, famw2 62/0, famw3 36/0, bsw1 15/0, bsw2 22/0, bsw3 26/0, bsw4 12/0, bsw5a 23/0, bsw5b 31/0;
+  **w12 778 steps, 0 × 403, 0 GUIDs, 3 failures** — the known PO_000007 stored proof text (RUN-STATE PRE-EXISTING);
+  **bsw0 1 failure** — the calendar dialog on `/finance/transactions`, pre-existing since DF-W1 (recorded at FAM-W4).
+
+## Z — families: acceptance dry run and hand-over (cloud, claude/zen-tesla-fhzde4)
+
+- **`e2e/cloud/fcz.mjs` (new): 24 steps, 0 failures** — plan §9 items 1–7 walked through the web on the sample family
+  `BEN_0213` (seeded through the API); results and screenshots in API PROGRESS `## Z` and `docs/FAMILY-RUN-REPORT.md` §3.3.
+  Includes the control that the PDF exported WITH Health has the medical section (so the without-Health absence is real).
+- Regression totals: web PROGRESS `## W4`; API: 521 proofs, 520 green after the bs proof fix, `fin11 8` date-dependent.
+- `CLAUDE.md` `## FC (web)` added. The PR stays a draft; it merges and deploys with API PR #36, in two releases.
+
+## FC-FIX-1 — the families-run review: web fixes (cloud, claude/zen-tesla-fhzde4)
+
+The web half of the review (the API half and the full finding list: API PROGRESS `## FC-FIX-1`). Rules kept in
+`CLAUDE.md` `## FC (web)` → FC-FIX-1.
+
+| Finding | Change | Proof |
+|---|---|---|
+| M2 add a line as «انتظار» with no reason | add-time status removed from the need drawer (sends `status: null`; API now 400 `NeedLine.MustStartOpen`) | fcw2 «FC-FIX-1 M2: a new line has no status choice» ✓ |
+| M6 «الإجمالي» counts «لا تُحتسب» lines | `total()` and `liveTotal` leave out Deceased / Left people's lines | fcw1 M6: **old code 1,800.00 (FAIL)** → fixed 1,500.00 ✓ |
+| M5 an open money edit carried to another family | money / needs tabs reset on `family().id` | fcw1 M5 ✓ — **also passes on the old code**: an in-app navigation (pushState + popstate) already drops the edit, so the review's scenario did not reproduce; the reset stays as a guard |
+| unknown age vs `minAge` | excluded «تاريخ الميلاد غير مسجل» (the API refuses it) | `need-view.spec` updated (the old spec encoded «leave it to the server») |
+| preset «+ بند» before the tree loads | the single-item pick is an effect on `roots()` | — |
+| a rejected second file kept the first | `ams-file-drop` emits `cleared` on a rejection after a choice | — |
+| «حذف» always offered | only while the line is Open | — |
+| export clicks while busy | ignored with «جارٍ إعداد الملف السابق…» | — |
+| «غير نشطة» returned nothing | `includeInactive` forced with that status | — |
+| waiting list: no debounce / error / «no results» | 300 ms debounce, error state, «لا نتائج للبحث.»; unused `NeedsApiService.waiting()` removed | — |
+| need-line total | `money()` from `core/format` | — |
+
+Not done, recorded: the waiting list's kind tab in the URL (a `kind` query key would sit beside the hub's `tab`), and
+`NED_`/family numbers in card headings outside `dir="ltr"` (stored codes, allowed; `ams-card`'s heading is plain text).
+
+**Gates:** `ng lint` pass · `ng test` 531/531 · `ng build --configuration production` pass · hex / date / nameen 0 ·
+e2e on the fixed API: fcw0 40/0, fcw1 48/0, fcw2 48/0, exw1 28/0, fcz 24/0.
+
+## FC-FIX-2b — the final requirements review: web fixes (cloud, claude/zen-tesla-fhzde4)
+
+The API half and the full finding list: API PROGRESS `## FC-FIX-2a`. Owner decisions: reopen moves into the open need,
+`RegisteredOn` per person, add-as-Waiting restored (prototype flow).
+
+| Finding | Change |
+|---|---|
+| W-H1 status pill from `isActive` | profile header, list cell and drawer use `familyStatusVariant` / `familyStatusLabel` (four states) |
+| W-M1 add as Waiting | «الحالة» on add (مفتوح / انتظار (غير متاح حاليًا)) + the waiting prompt, one request |
+| W-M4 unguarded resource reads | `hasValue()` in the families list (+ error state), waiting list, need drawer, needs tab |
+| W-M6 reset on reload | money / needs tabs reset on a family-id change only |
+| W-M2 hidden medical needs | «n احتياج طبي مخفي» |
+| W-M5 monthly income | read-only once income lines exist |
+| W-H2 list filters / sorts | centre, village, no address, net-income / per-person ranges, need category, marriage; two sorts |
+| lows | closed-line edit locks; preset «+ بند»; prototype labels (need drawer, housing, research); waiting subtitle and person rows open «أفراد الأسرة»; 300 ms list search debounce |
+
+Not built, recorded as API RUN-STATE D-21: the list's avatar / address / per-person columns and KPI cards, header
+placement of «تغيير حالة الأسرة» / «تصدير», tab names and order (layout follows the hub IA). The waiting list's priority
+column waits for the API's `PriorityAr` (FC-FIX-2d).
+
+**Gates:** `ng lint` pass · `ng test` 531/531 · `ng build --configuration production` pass · hex / date / nameen 0 ·
+e2e on the fixed API: fcw0 40/0, fcw1 48/0, fcw2 53/0, exw1 28/0.
+
+## FC-FIX-2d — waiting-list priority column (cloud, claude/zen-tesla-fhzde4)
+
+The API now pages and searches the waiting list in SQL and sends each row's family `priority` (`PriorityRef`) and, for a
+line, its own `linePriority` (API PROGRESS `## FC-FIX-2d`). «قائمة الانتظار» shows a «الأولوية» column: the family's priority
+pill (`priorityVariant`, «—» when none) under «أسر» / «مستفيدون», the line's «عاجل» / «عادي» under «بنود احتياج».
+
+**Gates:** `ng lint` pass · `ng test` 531/531 · production build pass · hex / date / nameen 0 · e2e fcw2 55/0 (new checks:
+the «الأولوية» column, the line's own priority).
+
+
+## DR-W — the API's `Domain.*` codes on the web
+
+API PR #37 (merged into the families branch, so in API PR #36) made every domain return `Result`: an input that slipped
+past a validator used to be a 500 and is now a 400 ProblemDetails - `title` one of six shared codes, `detail` their Arabic
+resx text, no `errors` member. Owner choice: make sure the web shows them well (the web has no domain layer to convert).
+
+**Survey (no behaviour change needed):** `ErrorDisplayService.messageFor` takes an `ar.json` entry first (Domain.* have
+none, by policy) then the server's `detail`, and warns only for the Hr/Identity/Auth/Leave/Role prefixes. Every module
+error helper (finance and its asset / entry / loan / payroll / sponsorship / reconciliation helpers, beneficiary, kitchen
+extras) falls back to it; every `fieldError` caller also has a `messageFor`/`toastFor` fallback; the auth interceptor
+always sends `Accept-Language: ar`.
+
+**Proofs:**
+- `src/app/core/errors/error-display.service.spec.ts` (3): each of the six codes → its detail, no `console.warn`; no field
+  error for a Domain.* 400; a body that isn't ProblemDetails → «حدث خطأ غير متوقع…».
+- `e2e/cloud/drw.mjs` (6/6, live, Admin): one create form per module answers its POST with a 400 Domain.* (all six codes
+  covered) - HR department, Inventory unit of measure, Suppliers supplier, Families priority, Kitchen meal, Finance fund.
+  Each: the request intercepted once, the Arabic detail shown, no raw `Domain.` text, no unexpected-error text, the input
+  kept. Every POST is answered by the stub, so nothing is written. Control: an English detail on the HR stub → FAIL
+  («Arabic shown false»).
+
+**Gates:** `ng lint` pass · `ng test` 534/534 (75 files) · production build pass (the four budget / unused-import warnings
+are in untouched files) · hex / date / nameen / secret 0.

@@ -62,7 +62,7 @@ export class InventoryReportsApiService {
     return this.http.get<ReportPage<DistributionReportRow>>('/api/inventory/reports/distributions', { params: cleanParams(params) });
   }
 
-  /** `beneficiaryId` is required by the server (not nullable on the query). */
+  /** `familyId` is required by the server (not nullable on the query). */
   beneficiaryAssistance(params: Record<string, unknown>) {
     return this.http.get<ReportPage<BeneficiaryAssistanceRow>>('/api/inventory/reports/beneficiary-assistance', { params: cleanParams(params) });
   }

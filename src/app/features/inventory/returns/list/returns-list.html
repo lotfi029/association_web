@@ -27,8 +27,8 @@
           label="الأسرة"
           kind="select"
           [options]="beneficiaryOptions()"
-          [value]="createForm().beneficiaryId"
-          (valueChange)="updateCreateField('beneficiaryId', $any($event) ?? '')"
+          [value]="createForm().familyId"
+          (valueChange)="updateCreateField('familyId', $any($event) ?? '')"
         />
         <ams-field
           label="إذن الصرف المصدر (اختياري)"
@@ -57,7 +57,7 @@
       <ams-field label="السبب" [value]="createForm().reason" (valueChange)="updateCreateField('reason', $any($event))" />
       <ams-field label="ملاحظات (اختياري)" [value]="createForm().notes" (valueChange)="updateCreateField('notes', $any($event))" />
     </div>
-    @if (createForm().direction === 'FromBeneficiary' && sourceDistributionOptions().length === 0 && createForm().beneficiaryId) {
+    @if (createForm().direction === 'FromBeneficiary' && sourceDistributionOptions().length === 0 && createForm().familyId) {
       <p class="hint">لا توجد أذون صرف مؤكدة لهذه الأسرة بعد — بدون إذن مصدر، لن يمكن ربط بنود بالدفعات التي صُرفت فعليًا.</p>
     }
     @if (createError(); as msg) {

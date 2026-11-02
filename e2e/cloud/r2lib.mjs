@@ -53,7 +53,7 @@ export async function loanWorld(tag, { amount = 12000, rate = 0.1, months = 12 }
 export async function registerLoan(role, world, { name, phone = '01000000000', nationalId = nid() } = {}) {
   const loan = (await must(role, 'POST', '/api/finance/loans', {
     borrowerId: null,
-    newBorrower: { fullName: name, nationalId, phone, centerId: world.center, villageId: world.village, beneficiaryId: null, notes: 'KPROOF' },
+    newBorrower: { fullName: name, nationalId, phone, centerId: world.center, villageId: world.village, familyId: null, notes: 'KPROOF' },
     productId: world.product, projectId: world.project, registrationDate: today(), executionDateOverride: null, guarantor: null, notes: 'KPROOF',
   })).id;
   const d = await must(role, 'GET', `/api/finance/loans/${loan}`);

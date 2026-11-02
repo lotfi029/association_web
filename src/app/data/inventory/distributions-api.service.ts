@@ -27,14 +27,14 @@ export class DistributionsApiService {
     filters: {
       readonly warehouseId?: string;
       readonly supplierId?: string;
-      readonly beneficiaryId?: string;
+      readonly familyId?: string;
       readonly status?: string;
     } = {},
   ) {
     const params: Record<string, string> = {};
     if (filters.warehouseId) params['warehouseId'] = filters.warehouseId;
     if (filters.supplierId) params['supplierId'] = filters.supplierId;
-    if (filters.beneficiaryId) params['beneficiaryId'] = filters.beneficiaryId;
+    if (filters.familyId) params['familyId'] = filters.familyId;
     if (filters.status) params['status'] = filters.status;
     return this.http.get<readonly DistributionSummary[]>('/api/inventory/distributions', { params });
   }
@@ -64,8 +64,8 @@ export class DistributionsApiService {
 
   /** `Inventory.Distributions.View`. Spans every warehouse deliberately, readable even for an
    * inactive beneficiary (BR-INV-016). */
-  byBeneficiary(beneficiaryId: string) {
-    return this.http.get<readonly DistributionSummary[]>(`/api/inventory/distributions/by-beneficiary/${beneficiaryId}`);
+  byBeneficiary(familyId: string) {
+    return this.http.get<readonly DistributionSummary[]>(`/api/inventory/distributions/by-family/${familyId}`);
   }
 
   /** `Inventory.Distributions.Create`. */

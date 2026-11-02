@@ -3,12 +3,13 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
-import type { WaitingItem, WaitingKind } from '@data/beneficiaries/models/need.model';
+import { NEED_PRIORITY_LABELS, type NeedPriority, type WaitingItem, type WaitingKind } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { formatDateOnly } from '@util/date';
@@ -18,6 +19,7 @@ const KIND_LABELS: Readonly<Record<WaitingKind, string>> = { family: 'أسر', b
 
 const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
   family: [
+    { key: 'priority', label: 'الأولوية' },
     { key: 'familyNumber', label: 'رقم الأسرة' },
     { key: 'family', label: 'الأسرة' },
     { key: 'since', label: 'منذ' },
@@ -25,6 +27,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     { key: 'reason', label: 'السبب' },
   ],
   beneficiary: [
+    { key: 'priority', label: 'الأولوية' },
     { key: 'person', label: 'المستفيد' },
     { key: 'family', label: 'الأسرة' },
     { key: 'since', label: 'منذ' },
@@ -32,6 +35,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     { key: 'reason', label: 'السبب' },
   ],
   line: [
+    { key: 'linePriority', label: 'الأولوية' },
     { key: 'need', label: 'الاحتياج' },
     { key: 'category', label: 'البند' },
     { key: 'family', label: 'الأسرة' },
@@ -49,7 +53,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
  */
 @Component({
   selector: 'app-waiting-list-page',
-  imports: [AmsCard, AmsDate, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective, AmsTabs],
+  imports: [AmsCard, AmsDate, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective, AmsPill, AmsTabs],
   template: `
     <div class="pagehead">
       <div>
@@ -81,6 +85,20 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
           (rowClicked)="open($event)"
           data-testid="waiting-table"
         >
+          <ng-template amsCellTemplate="priority" let-row>
+            @if (row.priority; as p) {
+              <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
+            } @else {
+              —
+            }
+          </ng-template>
+          <ng-template amsCellTemplate="linePriority" let-row>
+            @if (row.linePriority; as lp) {
+              <ams-pill [variant]="lp === 'Urgent' ? 'danger' : 'neutral'">{{ linePriorityLabel(lp) }}</ams-pill>
+            } @else {
+              —
+            }
+          </ng-template>
           <ng-template amsCellTemplate="familyNumber" let-row><span dir="ltr">{{ row.familyNumber }}</span></ng-template>
           <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber ?? '—' }}</span></ng-template>
           <ng-template amsCellTemplate="since" let-row><ams-date [value]="row.since" /></ng-template>
@@ -159,9 +177,15 @@ export class WaitingListPage {
   protected readonly total = computed(() => totalCount(this.list.headers(), this.items().length));
   protected readonly columns = computed(() => COLUMNS[this.kind()]);
 
+  protected readonly priorityVariant = priorityVariant;
+  protected readonly linePriorityLabel = (p: NeedPriority): string => NEED_PRIORITY_LABELS[p];
   protected readonly rowId = (row: WaitingItem): string => `${row.kind}:${row.needLineId ?? row.beneficiaryId ?? row.familyId}`;
   protected readonly cellText = (row: WaitingItem, key: string): string => {
     switch (key) {
+      case 'priority':
+        return row.priority?.nameAr ?? '—';
+      case 'linePriority':
+        return row.linePriority ? NEED_PRIORITY_LABELS[row.linePriority] : '—';
       case 'familyNumber':
         return row.familyNumber;
       case 'family':

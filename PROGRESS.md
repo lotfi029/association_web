@@ -9706,3 +9706,12 @@ column waits for the API's `PriorityAr` (FC-FIX-2d).
 **Gates:** `ng lint` pass · `ng test` 531/531 · `ng build --configuration production` pass · hex / date / nameen 0 ·
 e2e on the fixed API: fcw0 40/0, fcw1 48/0, fcw2 53/0, exw1 28/0.
 
+## FC-FIX-2d — waiting-list priority column (cloud, claude/zen-tesla-fhzde4)
+
+The API now pages and searches the waiting list in SQL and sends each row's family `priority` (`PriorityRef`) and, for a
+line, its own `linePriority` (API PROGRESS `## FC-FIX-2d`). «قائمة الانتظار» shows a «الأولوية» column: the family's priority
+pill (`priorityVariant`, «—» when none) under «أسر» / «مستفيدون», the line's «عاجل» / «عادي» under «بنود احتياج».
+
+**Gates:** `ng lint` pass · `ng test` 531/531 · production build pass · hex / date / nameen 0 · e2e fcw2 55/0 (new checks:
+the «الأولوية» column, the line's own priority).
+

@@ -185,11 +185,13 @@ try {
   await im.page.getByTestId('waiting-search').fill(TAG);
   await table.getByText(`${TAG} أسرة`).first().waitFor({ timeout: 15000 });
   proof.check('«أسر»: the family is waiting', true);
+  proof.check('FC-FIX-2: «أسر» has a «الأولوية» column', (await table.getByText('الأولوية', { exact: true }).count()) >= 1);
   await im.page.getByRole('tab', { name: /بنود احتياج/ }).click();
   // FC-FIX-2: the need has two waiting lines now (the add-as-Waiting step) - the one with this reason.
   const lineRow = table.locator('tr', { hasText: added.needNumber }).filter({ hasText: 'لا تتوفر ميزانية' });
   await lineRow.waitFor({ timeout: 15000 });
   proof.check('«بنود احتياج»: the line, with its reason', ((await lineRow.textContent()) ?? '').includes('لا تتوفر ميزانية'));
+  proof.check('FC-FIX-2: the line shows its own priority (عادي / عاجل)', /عادي|عاجل/.test((await lineRow.textContent()) ?? ''), await lineRow.textContent());
   const bell = await im.page.locator('[data-bell-key="waiting"]').count();
   proof.check('the bell carries «قائمة الانتظار»', bell >= 1, String(bell));
   await proof.step(im, 'waiting list');

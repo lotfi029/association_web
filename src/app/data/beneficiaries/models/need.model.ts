@@ -1,4 +1,5 @@
 /** FC W3 (association_api PROGRESS ## A3): the needs tree, needs, lines, documents and the waiting list. */
+import type { PriorityRef } from '@data/reference/models/master-data.model';
 
 export type NeedLineStatus = 'Open' | 'Waiting' | 'InProgress' | 'Fulfilled' | 'Cancelled';
 export type NeedFrequency = 'OneTime' | 'Monthly' | 'Yearly';
@@ -150,6 +151,10 @@ export interface WaitingItem {
   readonly since: string | null;
   readonly reason: string | null;
   readonly daysWaiting: number;
+  /** FC-FIX-2: the family's priority (absent when it has none). */
+  readonly priority?: PriorityRef | null;
+  /** FC-FIX-2: a line's own priority (lines only) - the line list's first order. */
+  readonly linePriority?: NeedPriority | null;
 }
 
 export interface WaitingCounts {

@@ -299,3 +299,5 @@ RELEASE 2 = the PR heads.
   - tabs reset only when the family id changes, never on a reload after a save; resource reads go through `hasValue()`;
   - the families list exposes the API's centre / village / no-address / income ranges / need category / marriage filters
     and the net-income and open-needs-cost sorts.
+  - «قائمة الانتظار» has a «الأولوية» column: the family's priority pill, or a line's own «عاجل» / «عادي» (API `priority`,
+    `linePriority`, FC-FIX-2d).

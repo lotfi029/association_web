@@ -135,7 +135,7 @@ export interface BeneficiaryListQuery {
   readonly searchText?: string;
   readonly caseTypeId?: string;
   readonly priorityId?: string;
-  readonly sort?: 'priorityRank' | 'membersCount';
+  readonly sort?: 'priorityRank' | 'membersCount' | 'netIncome' | 'openNeedsCost';
   readonly incomeStatusId?: string;
   readonly hasOrphans?: boolean;
   readonly hasDisabledMember?: boolean;
@@ -150,6 +150,16 @@ export interface BeneficiaryListQuery {
   readonly hasOpenNeeds?: boolean;
   readonly hasWaitingLines?: boolean;
   readonly researcherOpinion?: string;
+  /** FC-FIX-2 (W-H2, plan §4): the rest of the API's list filters. */
+  readonly centerId?: string;
+  readonly villageId?: string;
+  readonly noStandardAddress?: boolean;
+  readonly netIncomeMin?: number;
+  readonly netIncomeMax?: number;
+  readonly incomePerCapitaMin?: number;
+  readonly incomePerCapitaMax?: number;
+  readonly needCategoryId?: string;
+  readonly hasOpenMarriageNeed?: boolean;
   readonly page?: number;
   readonly pageSize?: number;
 }

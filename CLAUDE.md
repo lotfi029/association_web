@@ -280,8 +280,8 @@ RELEASE 2 = the PR heads.
 - **Export format names are Arabic** («بي دي إف», «وورد»); a PDF proof normalises `pdftotext`'s split lam-alef («اال»).
 - **Proofs:** `e2e/cloud/fcw0` … `fcw2`, `exw1`, `fcz` (the plan §9 dry run; screenshots in the API's `docs/proof-shots/Z-*`).
 - **FC-FIX-1 (the review's web fixes):**
-  - a need line is added Open only — the drawer has no add-time status; «الحالة» changes it, with its reason and the
-    waiting prompt (API 400 `NeedLine.MustStartOpen`);
+  - (amended by FC-FIX-2) a need line is added «مفتوح» or «انتظار (غير متاح حاليًا)» — Waiting shows the waiting prompt
+    and sends its two marks in the same request; Cancelled / Fulfilled on add stay refused (API `NeedLine.MustStartOpen`);
   - the money card's «الإجمالي» and the live total leave out «لا تُحتسب» lines, so they equal the stored net;
   - the money and needs tabs drop an open edit / drawer when the family changes (defensive: an in-app navigation did not
     reproduce the review's scenario);
@@ -291,3 +291,11 @@ RELEASE 2 = the PR heads.
   - «حذف» on a need line only while it is Open; the export menu ignores clicks while a file is being prepared;
   - «غير نشطة» in the families list asks for inactive rows; the waiting list debounces its search (300 ms), shows an error
     state and «لا نتائج للبحث.».
+- **FC-FIX-2 (the final requirements review):**
+  - the family status pill is the four-state status everywhere (`family/family-status.ts`), never `isActive`;
+  - a closed line's edit locks every field but «ملاحظات»; «+ بند» on a need fixes its root and person;
+  - «الدخل الشهري» is read-only once income lines exist (the API keeps it equal to the lines' total);
+  - the needs tab shows «n احتياج طبي مخفي» to a reader without Health (counts only, D-9);
+  - tabs reset only when the family id changes, never on a reload after a save; resource reads go through `hasValue()`;
+  - the families list exposes the API's centre / village / no-address / income ranges / need category / marriage filters
+    and the net-income and open-needs-cost sorts.

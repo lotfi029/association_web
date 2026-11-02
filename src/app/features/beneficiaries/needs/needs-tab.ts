@@ -40,7 +40,10 @@ import { needStatusVariant } from './need-view';
         <ams-button variant="primary" size="sm" (click)="mode.set({ kind: 'add' })" data-testid="need-add">+ بند احتياج</ams-button>
       </div>
     }
-    @for (n of needs.value() ?? []; track n.id) {
+    @if (hiddenMedical() > 0) {
+      <p class="muted" data-testid="need-hidden-medical">{{ hiddenMedical() }} احتياج طبي مخفي</p>
+    }
+    @for (n of needs.hasValue() ? needs.value() : []; track n.id) {
       <ams-card [heading]="n.needNumber + ' — ' + n.rootAr" [subheading]="n.beneficiaryNameAr ?? 'الأسرة'" [attr.data-testid]="'need-card-' + n.needNumber">
         <div class="need-head">
           <ams-pill [variant]="statusVariant(n.status)" [attr.data-testid]="'need-status-' + n.needNumber">{{ n.statusAr }}</ams-pill>
@@ -148,6 +151,13 @@ export class FamilyNeedsTab {
   readonly readOnly = input(false);
   readonly changed = output<void>();
 
+  /** FC-FIX-2 (W-M2, plan §5): «n احتياج طبي مخفي» - the stored totals count medical needs (D-9) the list never shows
+   *  without Health, so the difference is told rather than left to look like a wrong count. */
+  protected readonly hiddenMedical = computed(() => {
+    if (this.permissions.has(BeneficiariesPermissions.Members.Health) || !this.needs.hasValue()) return 0;
+    const visible = (this.needs.value() ?? []).filter((n) => n.status !== 'Cancelled').length;
+    return Math.max(0, (this.family().totals?.totalNeedsCount ?? 0) - visible);
+  });
   protected readonly canEdit = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
   protected readonly canSeeDocs = computed(() => this.permissions.has(BeneficiariesPermissions.Attachments.View));
   protected readonly canManageDocs = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Attachments.Manage));
@@ -157,8 +167,10 @@ export class FamilyNeedsTab {
 
   protected readonly mode = signal<NeedDrawerMode | null>(null);
   /** FC-FIX-1 (M5): a drawer open on one family never stays open on the next (Back / Forward keeps this component). */
+  /** FC-FIX-2 (W-M6): the id alone - a reload after a save is a new object with the same id and must not close the drawer. */
+  private readonly familyId = computed(() => this.family().id);
   private readonly resetOnFamily = effect(() => {
-    if (!this.family().id) return;
+    if (!this.familyId()) return;
     untracked(() => this.mode.set(null));
   });
   protected readonly busy = signal(false);

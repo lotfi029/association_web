@@ -40,6 +40,8 @@ import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsPill, priorityVariant, type PillVariant } from '@ui/pill/pill';
+import { familyStatusVariant } from '../family/family-status';
+import { money } from '@core/format/format';
 import { caseTypeNames } from '../family/case-type-names';
 import { FamilyInfoForm } from '../family/family-info-form';
 import {
@@ -210,6 +212,11 @@ export class BeneficiaryDrawer {
     const a = this.beneficiary()?.standardAddress;
     return a ? { governorate: a.governorateAr, center: a.centerAr, village: a.villageAr } : null;
   });
+  /** FC-FIX-2 (W-M5, D4): with income lines (a total above 0) the monthly income is their total - shown, not typed. */
+  protected readonly incomeFromLines = computed(() => {
+    const total = this.beneficiary()?.totals?.totalIncome ?? 0;
+    return total > 0 ? money(total) : null;
+  });
   protected readonly held = computed(() => {
     const d = this.beneficiary();
     return {
@@ -254,7 +261,7 @@ export class BeneficiaryDrawer {
   }));
 
   protected statusVariant(status: FamilyStatus): PillVariant {
-    return status === 'Active' ? 'success' : status === 'Waiting' ? 'warning' : status === 'Suspended' ? 'danger' : 'archived';
+    return familyStatusVariant(status);
   }
 
   protected startStatus(): void {

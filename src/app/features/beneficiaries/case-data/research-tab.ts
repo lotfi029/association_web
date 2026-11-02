@@ -57,7 +57,7 @@ const EMPTY: ResearchRequest = {
         <div class="case-grid">
           <ams-field label="اسم الباحث" [optional]="true" [value]="draft().researcherName ?? ''" (valueChange)="patch('researcherName', $any($event) || null)" />
           <ams-field label="تاريخ البحث" kind="date" [optional]="true" [maxDate]="today" [value]="draft().researchDate ?? ''" (valueChange)="patch('researchDate', $any($event) || null)" />
-          <ams-field label="رأي الباحث" kind="select" [optional]="true" [options]="opinions" [value]="draft().researcherOpinion ?? ''" (valueChange)="patch('researcherOpinion', $any($event) || null)" data-testid="research-opinion-select" />
+          <ams-field label="رأي الباحث في استحقاق الحالة" kind="select" [optional]="true" [options]="opinions" [value]="draft().researcherOpinion ?? ''" (valueChange)="patch('researcherOpinion', $any($event) || null)" data-testid="research-opinion-select" />
         </div>
         <div class="case-grid">
           <label class="checkbox-row">
@@ -66,7 +66,7 @@ const EMPTY: ResearchRequest = {
           </label>
           <label class="checkbox-row">
             <input type="checkbox" [checked]="draft().aidCash" (change)="patch('aidCash', $any($event.target).checked)" data-testid="research-aid-cash" />
-            مساعدة نقدية
+            قيمة مالية / نقدي
           </label>
         </div>
         <ams-field label="ملاحظات الباحث" kind="textarea" [optional]="true" [value]="draft().researcherNotes ?? ''" (valueChange)="patch('researcherNotes', $any($event) || null)" />
@@ -74,7 +74,7 @@ const EMPTY: ResearchRequest = {
           <ams-field label="اسم المراجع" [optional]="true" [value]="draft().reviewerName ?? ''" (valueChange)="patch('reviewerName', $any($event) || null)" />
           <ams-field label="تاريخ المراجعة" kind="date" [optional]="true" [maxDate]="today" [value]="draft().reviewDate ?? ''" (valueChange)="patch('reviewDate', $any($event) || null)" />
         </div>
-        <ams-field label="ملاحظات المراجع" kind="textarea" [optional]="true" [value]="draft().reviewerNotes ?? ''" (valueChange)="patch('reviewerNotes', $any($event) || null)" />
+        <ams-field label="ملاحظات المراجع / اللجنة" kind="textarea" [optional]="true" [value]="draft().reviewerNotes ?? ''" (valueChange)="patch('reviewerNotes', $any($event) || null)" />
         @if (error(); as e) {
           <p class="inline-error" role="alert" data-testid="research-error">{{ e }}</p>
         }

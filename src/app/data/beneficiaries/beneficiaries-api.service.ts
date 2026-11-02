@@ -23,6 +23,15 @@ export function beneficiaryListParams(q: BeneficiaryListQuery): Record<string, s
   if (q.hasOpenNeeds) params['hasOpenNeeds'] = true;
   if (q.hasWaitingLines) params['hasWaitingLines'] = true;
   if (q.researcherOpinion) params['researcherOpinion'] = q.researcherOpinion;
+  if (q.centerId) params['centerId'] = q.centerId;
+  if (q.villageId) params['villageId'] = q.villageId;
+  if (q.noStandardAddress) params['noStandardAddress'] = true;
+  if (q.netIncomeMin != null) params['netIncomeMin'] = q.netIncomeMin;
+  if (q.netIncomeMax != null) params['netIncomeMax'] = q.netIncomeMax;
+  if (q.incomePerCapitaMin != null) params['incomePerCapitaMin'] = q.incomePerCapitaMin;
+  if (q.incomePerCapitaMax != null) params['incomePerCapitaMax'] = q.incomePerCapitaMax;
+  if (q.needCategoryId) params['needCategoryId'] = q.needCategoryId;
+  if (q.hasOpenMarriageNeed) params['hasOpenMarriageNeed'] = true;
   if (q.page != null) params['page'] = q.page;
   if (q.pageSize != null) params['pageSize'] = q.pageSize;
   return params;

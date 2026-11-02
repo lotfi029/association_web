@@ -113,9 +113,12 @@ export interface NeedLineInput {
   readonly priority: NeedPriority;
   readonly status: NeedLineStatus | null;
   readonly notes: string | null;
+  /** FC-FIX-2 (R-M1, the prototype): an add as Waiting carries the waiting prompt's two marks. */
+  readonly markBeneficiaryWaiting?: boolean;
+  readonly markFamilyWaiting?: boolean;
 }
 
-export type NeedLineEdit = Omit<NeedLineInput, 'rootId' | 'beneficiaryId' | 'status'>;
+export type NeedLineEdit = Omit<NeedLineInput, 'rootId' | 'beneficiaryId' | 'status' | 'markBeneficiaryWaiting' | 'markFamilyWaiting'>;
 
 export interface AddNeedLineResult {
   readonly needId: string;

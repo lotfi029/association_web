@@ -9682,3 +9682,27 @@ Not done, recorded: the waiting list's kind tab in the URL (a `kind` query key w
 
 **Gates:** `ng lint` pass · `ng test` 531/531 · `ng build --configuration production` pass · hex / date / nameen 0 ·
 e2e on the fixed API: fcw0 40/0, fcw1 48/0, fcw2 48/0, exw1 28/0, fcz 24/0.
+
+## FC-FIX-2b — the final requirements review: web fixes (cloud, claude/zen-tesla-fhzde4)
+
+The API half and the full finding list: API PROGRESS `## FC-FIX-2a`. Owner decisions: reopen moves into the open need,
+`RegisteredOn` per person, add-as-Waiting restored (prototype flow).
+
+| Finding | Change |
+|---|---|
+| W-H1 status pill from `isActive` | profile header, list cell and drawer use `familyStatusVariant` / `familyStatusLabel` (four states) |
+| W-M1 add as Waiting | «الحالة» on add (مفتوح / انتظار (غير متاح حاليًا)) + the waiting prompt, one request |
+| W-M4 unguarded resource reads | `hasValue()` in the families list (+ error state), waiting list, need drawer, needs tab |
+| W-M6 reset on reload | money / needs tabs reset on a family-id change only |
+| W-M2 hidden medical needs | «n احتياج طبي مخفي» |
+| W-M5 monthly income | read-only once income lines exist |
+| W-H2 list filters / sorts | centre, village, no address, net-income / per-person ranges, need category, marriage; two sorts |
+| lows | closed-line edit locks; preset «+ بند»; prototype labels (need drawer, housing, research); waiting subtitle and person rows open «أفراد الأسرة»; 300 ms list search debounce |
+
+Not built, recorded as API RUN-STATE D-21: the list's avatar / address / per-person columns and KPI cards, header
+placement of «تغيير حالة الأسرة» / «تصدير», tab names and order (layout follows the hub IA). The waiting list's priority
+column waits for the API's `PriorityAr` (FC-FIX-2d).
+
+**Gates:** `ng lint` pass · `ng test` 531/531 · `ng build --configuration production` pass · hex / date / nameen 0 ·
+e2e on the fixed API: fcw0 40/0, fcw1 48/0, fcw2 53/0, exw1 28/0.
+

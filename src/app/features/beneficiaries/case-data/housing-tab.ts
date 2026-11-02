@@ -15,14 +15,14 @@ import { ToastBus } from '@util/toast-bus';
 type Choice = keyof typeof HOUSING_CHOICES;
 
 const CHOICE_FIELDS: readonly { readonly key: Choice; readonly label: string }[] = [
-  { key: 'dwellingType', label: 'نوع السكن' },
+  { key: 'dwellingType', label: 'نوع المسكن' },
   { key: 'tenure', label: 'الحيازة' },
   { key: 'bathroom', label: 'دورة المياه' },
   { key: 'roof', label: 'السقف' },
   { key: 'walls', label: 'الحوائط' },
-  { key: 'flooring', label: 'الأرضيات' },
+  { key: 'flooring', label: 'الأرضية' },
   { key: 'paint', label: 'الدهان' },
-  { key: 'overallCondition', label: 'الحالة العامة للسكن' },
+  { key: 'overallCondition', label: 'الوصف العام للمسكن' },
 ];
 
 const EMPTY: HousingRequest = {
@@ -43,9 +43,9 @@ const EMPTY: HousingRequest = {
               <dt>{{ f.label }}</dt>
               <dd>{{ arabic(h, f.key) ?? '—' }}</dd>
             }
-            <dt>عدد الأدوار</dt>
+            <dt>عدد الطوابق</dt>
             <dd class="num">{{ h.floorsCount ?? '—' }}</dd>
-            <dt>عدد الغرف</dt>
+            <dt>عدد الحجرات</dt>
             <dd class="num">{{ h.roomsCount ?? '—' }}</dd>
             <dt>ملاحظات</dt>
             <dd>{{ h.notes || '—' }}</dd>
@@ -63,8 +63,8 @@ const EMPTY: HousingRequest = {
           @for (f of fields; track f.key) {
             <ams-field [label]="f.label" kind="select" [optional]="true" [options]="options(f.key)" [value]="draft()[f.key] ?? ''" (valueChange)="patch(f.key, $any($event) || null)" [attr.data-testid]="'housing-' + f.key" />
           }
-          <ams-field label="عدد الأدوار" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().floorsCount" (valueChange)="patch('floorsCount', $any($event))" />
-          <ams-field label="عدد الغرف" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().roomsCount" (valueChange)="patch('roomsCount', $any($event))" data-testid="housing-rooms" />
+          <ams-field label="عدد الطوابق" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().floorsCount" (valueChange)="patch('floorsCount', $any($event))" />
+          <ams-field label="عدد الحجرات" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().roomsCount" (valueChange)="patch('roomsCount', $any($event))" data-testid="housing-rooms" />
         </div>
         <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes ?? ''" (valueChange)="patch('notes', $any($event) || null)" />
         @if (error(); as e) {
@@ -124,7 +124,7 @@ export class FamilyHousingTab {
     const d = this.draft();
     for (const n of [d.floorsCount, d.roomsCount]) {
       if (n !== null && (!Number.isInteger(n) || n < 0 || n > 50)) {
-        this.error.set('عدد الأدوار والغرف رقم صحيح من 0 إلى 50.');
+        this.error.set('عدد الطوابق والغرف رقم صحيح من 0 إلى 50.');
         return;
       }
     }

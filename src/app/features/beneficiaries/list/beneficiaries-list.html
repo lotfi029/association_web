@@ -26,7 +26,7 @@
       aria-label="بحث"
       placeholder="ابحث بالاسم أو رقم الأسرة أو اسم/رقم أي فرد أو رقمه القومي"
       [value]="searchText()"
-      (input)="searchText.set($any($event.target).value)"
+      (input)="typed($any($event.target).value)"
       data-testid="family-search"
     />
     <ams-field class="filter" aria-label="نوع الحالة" kind="select" [options]="caseTypeFilterOptions()" [value]="caseTypeFilter()" (valueChange)="caseTypeFilter.set($any($event) ?? '')" />
@@ -35,8 +35,21 @@
     <ams-field class="filter" aria-label="الحالة التعليمية" kind="select" [options]="educationFilterOptions()" [value]="educationFilter()" (valueChange)="educationFilter.set($any($event) ?? '')" />
     <ams-field class="filter" aria-label="الترتيب" kind="select" [options]="sortOptions" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" />
     <ams-field class="filter" aria-label="حالة الأسرة" kind="select" [options]="statusFilterOptions" [value]="statusFilter()" (valueChange)="statusFilter.set($any($event) ?? '')" data-testid="filter-status" />
-    <ams-field class="filter" aria-label="المحافظة" kind="select" [options]="governorateFilterOptions()" [value]="governorateFilter()" (valueChange)="governorateFilter.set($any($event) ?? '')" data-testid="filter-governorate" />
-    <ams-field class="filter" aria-label="الاحتياج" kind="select" [options]="needRootFilterOptions()" [value]="needRootFilter()" (valueChange)="needRootFilter.set($any($event) ?? '')" data-testid="filter-need-root" />
+    <ams-field class="filter" aria-label="المحافظة" kind="select" [options]="governorateFilterOptions()" [value]="governorateFilter()" (valueChange)="setGovernorate($any($event) ?? '')" data-testid="filter-governorate" />
+    @if (governorateFilter()) {
+      <ams-field class="filter" aria-label="المركز" kind="select" [options]="centerFilterOptions()" [value]="centerFilter()" (valueChange)="setCenter($any($event) ?? '')" data-testid="filter-center" />
+    }
+    @if (centerFilter()) {
+      <ams-field class="filter" aria-label="القرية" kind="select" [options]="villageFilterOptions()" [value]="villageFilter()" (valueChange)="villageFilter.set($any($event) ?? '')" data-testid="filter-village" />
+    }
+    <ams-field class="filter" aria-label="الاحتياج" kind="select" [options]="needRootFilterOptions()" [value]="needRootFilter()" (valueChange)="setNeedRoot($any($event) ?? '')" data-testid="filter-need-root" />
+    @if (needRootFilter()) {
+      <ams-field class="filter" aria-label="البند" kind="select" [options]="needCategoryFilterOptions()" [value]="needCategoryFilter()" (valueChange)="needCategoryFilter.set($any($event) ?? '')" data-testid="filter-need-category" />
+    }
+    <ams-field class="filter" label="صافي الدخل من" kind="number" [optional]="true" [value]="netMin()" (valueChange)="netMin.set(numberOrNull($event))" data-testid="filter-net-min" />
+    <ams-field class="filter" label="إلى" kind="number" [optional]="true" [value]="netMax()" (valueChange)="netMax.set(numberOrNull($event))" data-testid="filter-net-max" />
+    <ams-field class="filter" label="نصيب الفرد من" kind="number" [optional]="true" [value]="perCapitaMin()" (valueChange)="perCapitaMin.set(numberOrNull($event))" data-testid="filter-percapita-min" />
+    <ams-field class="filter" label="إلى" kind="number" [optional]="true" [value]="perCapitaMax()" (valueChange)="perCapitaMax.set(numberOrNull($event))" data-testid="filter-percapita-max" />
     <ams-field class="filter" aria-label="رأي الباحث" kind="select" [options]="opinionFilterOptions" [value]="opinionFilter()" (valueChange)="opinionFilter.set($any($event) ?? '')" data-testid="filter-opinion" />
     <label class="checkbox-row">
       <input type="checkbox" [checked]="openNeedsOnly()" (change)="openNeedsOnly.set($any($event.target).checked)" data-testid="filter-open-needs" />
@@ -49,6 +62,14 @@
     <label class="checkbox-row">
       <input type="checkbox" [checked]="missingIdentityOnly()" (change)="missingIdentityOnly.set($any($event.target).checked)" data-testid="filter-missing-identity" />
       هوية ناقصة
+    </label>
+    <label class="checkbox-row">
+      <input type="checkbox" [checked]="noStandardAddressOnly()" (change)="noStandardAddressOnly.set($any($event.target).checked)" data-testid="filter-no-address" />
+      بدون عنوان موحّد
+    </label>
+    <label class="checkbox-row">
+      <input type="checkbox" [checked]="openMarriageOnly()" (change)="openMarriageOnly.set($any($event.target).checked)" data-testid="filter-open-marriage" />
+      لها احتياج زواج مفتوح
     </label>
     <label class="checkbox-row">
       <input type="checkbox" [checked]="orphansOnly()" (change)="orphansOnly.set($any($event.target).checked)" data-testid="filter-orphans" />
@@ -67,6 +88,8 @@
   </div>
   @if (families.isLoading() && !families.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
+  } @else if (families.error()) {
+    <ams-empty message="تعذّر تحميل الأسر." data-testid="families-error" />
   } @else if (items().length === 0) {
     <ams-empty message="لا نتائج." />
   } @else {
@@ -116,7 +139,7 @@
         }
       </ng-template>
       <ng-template amsCellTemplate="isActive" let-row>
-        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
+        <ams-pill [variant]="statusVariant(row.status)" [attr.data-testid]="'family-status-' + row.familyNumber">{{ statusLabel(row.status) }}</ams-pill>
       </ng-template>
     </ams-paged-table>
   }

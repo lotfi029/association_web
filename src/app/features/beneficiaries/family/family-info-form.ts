@@ -58,7 +58,12 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
       <ams-field label="بطاقة التموين" kind="select" [optional]="true" [options]="yesNoRation" [value]="yesNo(draft().hasRationCard)" (valueChange)="set('hasRationCard', fromYesNo($any($event)))" data-testid="family-rationcard" />
       <ams-field label="حالة الدخل" kind="select" [optional]="true" [options]="incomeOptions()" [value]="draft().incomeStatusId" (valueChange)="set('incomeStatusId', $any($event) ?? '')" />
       <div>
-        <ams-field label="الدخل الشهري (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().monthlyIncome" (valueChange)="set('monthlyIncome', $any($event))" />
+        @if (incomeFromLines() !== null) {
+          <!-- FC-FIX-2 (W-M5, D4): with income lines the monthly income is their total, never typed. -->
+          <p class="muted" data-testid="family-monthly-income-lines">الدخل الشهري: {{ incomeFromLines() }} — محسوب من بنود الدخل</p>
+        } @else {
+          <ams-field label="الدخل الشهري (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().monthlyIncome" (valueChange)="set('monthlyIncome', $any($event))" />
+        }
         @if (error('monthlyIncome'); as e) {
           <p class="inline-error">{{ e }}</p>
         }
@@ -76,6 +81,8 @@ export class FamilyInfoForm {
   readonly draft = model.required<FamilyInfoDraft>();
   readonly held = input<FamilyInfoHeld>(NOTHING_HELD);
   readonly showErrors = input(false);
+  /** FC-FIX-2 (W-M5): the family's income-lines total, already formatted, when it has any (null otherwise). */
+  readonly incomeFromLines = input<string | null>(null);
   readonly testId = input('family-info-form');
   /** FC W2 (D6): registration requires the governorate; an edit does not. */
   readonly requireGovernorate = input(false);

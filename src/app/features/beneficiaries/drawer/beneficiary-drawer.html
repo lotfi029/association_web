@@ -138,7 +138,7 @@
               </div>
             }
           } @else {
-            <app-family-info-form [(draft)]="infoForm" [held]="held()" [showErrors]="triedSave()" [heldAddress]="heldAddress()" [heldAddressNames]="heldAddressNames()" />
+            <app-family-info-form [(draft)]="infoForm" [held]="held()" [showErrors]="triedSave()" [incomeFromLines]="incomeFromLines()" [heldAddress]="heldAddress()" [heldAddressNames]="heldAddressNames()" />
             @if (infoError(); as msg) {
               <p class="inline-error">{{ msg }}</p>
             }

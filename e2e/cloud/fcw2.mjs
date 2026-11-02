@@ -72,7 +72,13 @@ try {
   await drawer.getByTestId('need-root').locator('select').selectOption(ROOT_APPLIANCES);
   proof.check('the root rules show («لمن: الأسرة»)', ((await drawer.getByTestId('need-root-rules').textContent()) ?? '').includes('الأسرة'));
   proof.check('a family root asks for no person', (await drawer.getByTestId('need-person').count()) === 0);
-  proof.check('FC-FIX-1 M2: a new line has no status choice (it starts Open)', (await drawer.getByTestId('need-add-status').count()) === 0);
+  // FC-FIX-2 (R-M1, the prototype): «الحالة» offers مفتوح / «انتظار (غير متاح حاليًا)»; Waiting shows the prompt.
+  const addStatus = drawer.getByTestId('need-add-status').locator('select');
+  const statusTexts = await addStatus.locator('option').allTextContents();
+  proof.check('FC-FIX-2: the add form offers «انتظار (غير متاح حاليًا)»', statusTexts.some((t) => t.includes('انتظار (غير متاح حاليًا)')), statusTexts.join(' | '));
+  await addStatus.selectOption('Waiting');
+  proof.check('FC-FIX-2: choosing Waiting shows the waiting prompt', (await drawer.getByTestId('need-waiting-prompt').count()) === 1);
+  await addStatus.selectOption('Open');
   const catSelect = drawer.getByTestId('need-category').locator('select');
   if (!(await catSelect.inputValue())) await catSelect.selectOption({ index: 1 });
   await drawer.getByTestId('need-quantity').locator('input').fill('2');
@@ -93,6 +99,7 @@ try {
   // «+ بند» on the card presets the root: the second appliance line joins the same open need (created=false).
   await card.getByTestId(`need-add-line-${added.needNumber}`).click();
   proof.check('«+ بند» presets the root', (await drawer.getByTestId('need-root').locator('select').inputValue()) === ROOT_APPLIANCES);
+  proof.check('FC-FIX-2: «+ بند» fixes the root (disabled)', await drawer.getByTestId('need-root').locator('select').isDisabled());
   const cat2 = drawer.getByTestId('need-category').locator('select');
   if (!(await cat2.inputValue())) await cat2.selectOption({ index: 1 });
   await drawer.getByTestId('need-quantity').locator('input').fill('1');
@@ -105,6 +112,27 @@ try {
   proof.check('the second line joins the open need (created=false, same NED_)', joined.created === false && joined.needNumber === added.needNumber, `${joined.created} ${joined.needNumber}`);
   const toast = await im.page.getByText(`أُضيف البند إلى الاحتياج المفتوح ${added.needNumber}`).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
   proof.check('the toast names the joined need', toast);
+
+  // FC-FIX-2 (R-M1): a line added as Waiting with «نقل الأسرة» → 201, the family becomes «قائمة انتظار» (W-H1 pill).
+  await im.page.getByTestId('need-add').click();
+  await drawer.getByTestId('need-root').locator('select').selectOption(ROOT_APPLIANCES);
+  const catW = drawer.getByTestId('need-category').locator('select');
+  if (!(await catW.inputValue())) await catW.selectOption({ index: 2 });
+  await drawer.getByTestId('need-add-status').locator('select').selectOption('Waiting');
+  await drawer.getByTestId('need-mark-family').check();
+  const [waitRes] = await Promise.all([
+    im.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/families/${familyId}/need-lines`),
+    drawer.getByTestId('need-drawer-save').click(),
+  ]);
+  const waitBody = JSON.parse(waitRes.request().postData() ?? '{}');
+  proof.check('FC-FIX-2: add as Waiting → 201 with the family mark', waitRes.status() === 201 && waitBody.status === 'Waiting' && waitBody.markFamilyWaiting === true, `${waitRes.status()} ${JSON.stringify(waitBody).slice(0, 120)}`);
+  await visit(im.page, `/families/${familyId}`);
+  const pill = im.page.getByTestId('profile-status');
+  await pill.waitFor({ timeout: 10000 });
+  proof.check('FC-FIX-2 W-H1: a waiting family\'s pill reads «قائمة انتظار», not «نشطة»', ((await pill.textContent()) ?? '').includes('قائمة انتظار'), await pill.textContent());
+  await must('Admin', 'POST', `/api/families/${familyId}/status`, { status: 'Active', reason: null });
+  await visit(im.page, `/families/${familyId}`);
+  await im.page.locator('[role="tab"]', { hasText: 'الاحتياجات' }).first().click();
 
   // زواج: only the people the root's rules allow; the others are named with the reason.
   await im.page.getByTestId('need-add').click();
@@ -158,7 +186,8 @@ try {
   await table.getByText(`${TAG} أسرة`).first().waitFor({ timeout: 15000 });
   proof.check('«أسر»: the family is waiting', true);
   await im.page.getByRole('tab', { name: /بنود احتياج/ }).click();
-  const lineRow = table.locator('tr', { hasText: added.needNumber });
+  // FC-FIX-2: the need has two waiting lines now (the add-as-Waiting step) - the one with this reason.
+  const lineRow = table.locator('tr', { hasText: added.needNumber }).filter({ hasText: 'لا تتوفر ميزانية' });
   await lineRow.waitFor({ timeout: 15000 });
   proof.check('«بنود احتياج»: the line, with its reason', ((await lineRow.textContent()) ?? '').includes('لا تتوفر ميزانية'));
   const bell = await im.page.locator('[data-bell-key="waiting"]').count();
@@ -204,6 +233,8 @@ try {
   await visit(sk.page, `/families/${familyId}`);
   await sk.page.locator('[role="tab"]', { hasText: 'الاحتياجات' }).first().click();
   await sk.page.getByTestId(`need-card-${added.needNumber}`).waitFor({ timeout: 15000 });
+  const hint = ((await sk.page.getByTestId('need-hidden-medical').textContent().catch(() => '')) ?? '');
+  proof.check('FC-FIX-2 W-M2: no Health: «1 احتياج طبي مخفي»', hint.includes('احتياج طبي مخفي') && hint.includes('1'), hint || 'absent');
   proof.check('no Health: the medical need is not shown', (await sk.page.getByTestId(`need-card-${med.needNumber}`).count()) === 0 && !((await sk.page.locator('main').textContent()) ?? '').includes('KPROOF علاج'));
   await sk.page.locator('[role="tab"]', { hasText: 'المرفقات' }).first().click();
   await sk.page.waitForLoadState('networkidle');

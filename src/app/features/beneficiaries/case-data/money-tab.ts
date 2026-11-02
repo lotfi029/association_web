@@ -174,8 +174,10 @@ export class FamilyMoneyTab {
 
   /** FC-FIX-1 (M5): Back / Forward to another family keeps this component - never carry an open edit across, or «حفظ»
    *  would send the first family's rows to the second. */
+  /** FC-FIX-2 (W-M6): the id alone - a reload after a save is a new object with the same id and must not close the edit. */
+  private readonly familyId = computed(() => this.family().id);
   private readonly resetOnFamily = effect(() => {
-    if (!this.family().id) return;
+    if (!this.familyId()) return;
     untracked(() => {
       this.editing.set(null);
       this.rows.set([]);

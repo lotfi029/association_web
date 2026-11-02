@@ -48,12 +48,14 @@ interface LineDraft {
   neededBy: string;
   providerOrPlace: string;
   priority: NeedPriority;
+  /** FC-FIX-2 (R-M1, the prototype): «مفتوح» or «انتظار (غير متاح حاليًا)». */
+  status: 'Open' | 'Waiting';
   notes: string;
 }
 
 const EMPTY_LINE: LineDraft = {
   rootId: '', beneficiaryId: '', categoryId: '', description: '', quantity: 1, unit: '', unitCost: null, frequency: 'OneTime',
-  startDate: '', neededBy: '', providerOrPlace: '', priority: 'Normal', notes: '',
+  startDate: '', neededBy: '', providerOrPlace: '', priority: 'Normal', status: 'Open', notes: '',
 };
 
 const opts = <K extends string>(labels: Readonly<Record<K, string>>): readonly FieldOption[] =>
@@ -109,28 +111,49 @@ const opts = <K extends string>(labels: Readonly<Record<K, string>>): readonly F
             }
             @default {
               @if (m.kind === 'add') {
-                <ams-field label="الاحتياج (الجذر)" kind="select" [options]="rootOptions()" [value]="draft().rootId" (valueChange)="setRoot($any($event) ?? '')" data-testid="need-root" />
+                <ams-field label="الفئة الرئيسية" kind="select" [disabled]="presetNeed()" [options]="rootOptions()" [value]="draft().rootId" (valueChange)="setRoot($any($event) ?? '')" data-testid="need-root" />
                 @if (root(); as r) {
                   <p class="muted" data-testid="need-root-rules">لمن: {{ r.targetAr }}{{ r.minAge !== null ? ' · من سن ' + r.minAge : '' }}</p>
+                  @if (r.isSensitive) {
+                    <p class="muted" data-testid="need-medical-hint">التقرير الطبي والروشتة تُرفع كمستندات للاحتياج بعد الحفظ.</p>
+                  }
                   @if (r.target !== 'Family') {
-                    <ams-field label="المستفيد" kind="select" [optional]="r.target === 'Either'" [emptyLabel]="r.target === 'Either' ? 'الأسرة' : null" [options]="personOptions()" [value]="draft().beneficiaryId" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="need-person" />
+                    <ams-field label="المستفيد" kind="select" [disabled]="presetNeed()" [optional]="r.target === 'Either'" [emptyLabel]="r.target === 'Either' ? 'الأسرة' : null" [options]="personOptions()" [value]="draft().beneficiaryId" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="need-person" />
                     @if (excludedPeople().length) {
                       <p class="muted" data-testid="need-excluded">مستبعَد {{ excludedPeople().length }}: {{ excludedText() }}</p>
                     }
                   }
+                  <ams-field label="الحالة" kind="select" [options]="addStatusOptions" [value]="draft().status" (valueChange)="patch('status', $any($event) ?? 'Open')" data-testid="need-add-status" />
+                  @if (draft().status === 'Waiting') {
+                    <div class="waiting-prompt" data-testid="need-waiting-prompt">
+                      <p>هل تريد نقل صاحب الاحتياج إلى قائمة الانتظار أيضًا؟</p>
+                      @if (draft().beneficiaryId) {
+                        <label class="checkbox-row">
+                          <input type="checkbox" [checked]="markPerson()" (change)="markPerson.set($any($event.target).checked)" data-testid="need-mark-person" />
+                          نقل المستفيد إلى قائمة الانتظار
+                        </label>
+                      }
+                      @if (familyActive()) {
+                        <label class="checkbox-row">
+                          <input type="checkbox" [checked]="markFamily()" (change)="markFamily.set($any($event.target).checked)" data-testid="need-mark-family" />
+                          نقل الأسرة إلى قائمة الانتظار
+                        </label>
+                      }
+                    </div>
+                  }
                 }
               }
-              <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="draft().categoryId" (valueChange)="setCategory($any($event) ?? '')" data-testid="need-category" />
-              <ams-field label="الوصف" [optional]="true" [value]="draft().description" (valueChange)="patch('description', $any($event) ?? '')" data-testid="need-description" />
+              <ams-field label="البند" kind="select" [disabled]="closedEdit()" [options]="categoryOptions()" [value]="draft().categoryId" (valueChange)="setCategory($any($event) ?? '')" data-testid="need-category" />
+              <ams-field label="الوصف" [disabled]="closedEdit()" [optional]="true" [value]="draft().description" (valueChange)="patch('description', $any($event) ?? '')" data-testid="need-description" />
               <div class="need-grid">
-                <ams-field label="الكمية" kind="number" [step]="0.01" [minValue]="0" [value]="draft().quantity" (valueChange)="patch('quantity', $any($event))" data-testid="need-quantity" />
-                <ams-field label="الوحدة" [optional]="true" [value]="draft().unit" (valueChange)="patch('unit', $any($event) ?? '')" />
-                <ams-field label="تكلفة الوحدة (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().unitCost" (valueChange)="patch('unitCost', $any($event))" data-testid="need-unit-cost" />
-                <ams-field label="التكرار" kind="select" [options]="frequencyOptions" [value]="draft().frequency" (valueChange)="patch('frequency', $any($event) ?? 'OneTime')" />
-                <ams-field label="الأولوية" kind="select" [options]="priorityOptions" [value]="draft().priority" (valueChange)="patch('priority', $any($event) ?? 'Normal')" data-testid="need-priority" />
-                <ams-field label="تاريخ البدء" kind="date" [optional]="true" [value]="draft().startDate" (valueChange)="patch('startDate', $any($event) ?? '')" />
-                <ams-field label="مطلوب قبل" kind="date" [optional]="true" [value]="draft().neededBy" (valueChange)="patch('neededBy', $any($event) ?? '')" />
-                <ams-field label="الجهة أو المكان" [optional]="true" [value]="draft().providerOrPlace" (valueChange)="patch('providerOrPlace', $any($event) ?? '')" />
+                <ams-field label="الكمية" [disabled]="closedEdit()" kind="number" [step]="0.01" [minValue]="0" [value]="draft().quantity" (valueChange)="patch('quantity', $any($event))" data-testid="need-quantity" />
+                <ams-field label="الوحدة" [disabled]="closedEdit()" [optional]="true" [value]="draft().unit" (valueChange)="patch('unit', $any($event) ?? '')" />
+                <ams-field label="سعر الوحدة (جنيه)" [disabled]="closedEdit()" kind="number" [step]="0.01" [minValue]="0" [value]="draft().unitCost" (valueChange)="patch('unitCost', $any($event))" data-testid="need-unit-cost" />
+                <ams-field label="التكرار" [disabled]="closedEdit()" kind="select" [options]="frequencyOptions" [value]="draft().frequency" (valueChange)="patch('frequency', $any($event) ?? 'OneTime')" />
+                <ams-field label="الأولوية" [disabled]="closedEdit()" kind="select" [options]="priorityOptions" [value]="draft().priority" (valueChange)="patch('priority', $any($event) ?? 'Normal')" data-testid="need-priority" />
+                <ams-field label="منذ" [disabled]="closedEdit()" kind="date" [optional]="true" [value]="draft().startDate" (valueChange)="patch('startDate', $any($event) ?? '')" />
+                <ams-field label="مطلوب قبل" [disabled]="closedEdit()" kind="date" [optional]="true" [value]="draft().neededBy" (valueChange)="patch('neededBy', $any($event) ?? '')" />
+                <ams-field label="الجهة أو المكان" [disabled]="closedEdit()" [optional]="true" [value]="draft().providerOrPlace" (valueChange)="patch('providerOrPlace', $any($event) ?? '')" />
               </div>
               <p class="muted" data-testid="need-line-total">الإجمالي: <b class="num">{{ lineTotal() }}</b></p>
               <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch('notes', $any($event) ?? '')" />
@@ -165,6 +188,11 @@ export class NeedDrawer {
   protected readonly extensions = ATTACHMENT_EXTENSIONS;
   protected readonly maxMb = ATTACHMENT_MAX_MB;
   protected readonly statusOptions = opts<NeedLineStatus>(NEED_LINE_STATUS_LABELS);
+  /** The prototype's add-time choice: open, or waiting with the fixed reason «غير متاح حاليًا». */
+  protected readonly addStatusOptions: readonly FieldOption[] = [
+    { value: 'Open', label: NEED_LINE_STATUS_LABELS.Open },
+    { value: 'Waiting', label: 'انتظار (غير متاح حاليًا)' },
+  ];
   protected readonly frequencyOptions = opts<NeedFrequency>(NEED_FREQUENCY_LABELS);
   protected readonly priorityOptions = opts<NeedPriority>(NEED_PRIORITY_LABELS);
 
@@ -204,12 +232,22 @@ export class NeedDrawer {
     });
   }
 
+  /** FC-FIX-2: «+ بند» on an existing need keeps its root and person - the line joins that need. */
+  protected readonly presetNeed = computed(() => {
+    const m = this.mode();
+    return m?.kind === 'add' && !!m.rootId;
+  });
+  /** FC-FIX-2 (ERD rule 10): a fulfilled or cancelled line is locked except its notes. */
+  protected readonly closedEdit = computed(() => {
+    const m = this.mode();
+    return m?.kind === 'edit' && (m.line.status === 'Fulfilled' || m.line.status === 'Cancelled');
+  });
   protected readonly title = computed(() => {
     const m = this.mode();
     if (!m) return '';
     switch (m.kind) {
       case 'add':
-        return 'بند احتياج جديد';
+        return 'إضافة بند احتياج';
       case 'edit':
         return `تعديل بند — ${m.need.needNumber}`;
       case 'status':
@@ -219,7 +257,7 @@ export class NeedDrawer {
     }
   });
 
-  protected readonly roots = computed(() => (this.tree.value() ?? []).filter((r) => r.isActive));
+  protected readonly roots = computed(() => ((this.tree.hasValue() ? this.tree.value() : undefined) ?? []).filter((r) => r.isActive));
   protected readonly rootOptions = computed<readonly FieldOption[]>(() => this.roots().map((r) => ({ value: r.id, label: r.isSensitive ? `${r.nameAr} (صحي)` : r.nameAr })));
   /** The root the form works under: chosen (add) or the line's need's root (edit). */
   protected readonly root = computed<NeedCategoryNode | null>(() => {
@@ -244,7 +282,7 @@ export class NeedDrawer {
   );
   protected readonly excludedPeople = computed(() => this.eligibility().filter((e) => !!e.reason));
   protected readonly excludedText = computed(() => this.excludedPeople().map((e) => `${e.person.fullNameAr} — ${e.reason}`).join('، '));
-  protected readonly documentTypeOptions = computed<readonly FieldOption[]>(() => (this.documentTypes.value() ?? []).map((t) => ({ value: t.id, label: t.nameAr })));
+  protected readonly documentTypeOptions = computed<readonly FieldOption[]>(() => ((this.documentTypes.hasValue() ? this.documentTypes.value() : undefined) ?? []).map((t) => ({ value: t.id, label: t.nameAr })));
   protected readonly docLineOptions = computed<readonly FieldOption[]>(() => {
     const m = this.mode();
     return m?.kind === 'document' ? m.need.lines.map((l) => ({ value: l.id, label: l.categoryPathAr })) : [];
@@ -295,7 +333,7 @@ export class NeedDrawer {
       this.draft.set({
         rootId: m.need.rootId, beneficiaryId: m.need.beneficiaryId ?? '', categoryId: l.categoryId, description: l.description ?? '',
         quantity: l.quantity, unit: l.unit ?? '', unitCost: l.unitCost, frequency: l.frequency, startDate: l.startDate ?? '',
-        neededBy: l.neededBy ?? '', providerOrPlace: l.providerOrPlace ?? '', priority: l.priority, notes: l.notes ?? '',
+        neededBy: l.neededBy ?? '', providerOrPlace: l.providerOrPlace ?? '', priority: l.priority, status: 'Open', notes: l.notes ?? '',
       });
     } else if (m?.kind === 'add' && m.rootId) {
       this.draft.set({ ...EMPTY_LINE, rootId: m.rootId, beneficiaryId: m.beneficiaryId ?? '' });
@@ -347,7 +385,7 @@ export class NeedDrawer {
         };
         action =
           m.kind === 'add'
-            ? () => firstValueFrom(this.api.addLine(this.familyId(), { ...common, rootId: d.rootId, beneficiaryId: d.beneficiaryId || null, status: null })) // FC-FIX-1 (M2): a line starts Open; «الحالة» changes it with its reason
+            ? () => firstValueFrom(this.api.addLine(this.familyId(), { ...common, rootId: d.rootId, beneficiaryId: d.beneficiaryId || null, status: d.status, markBeneficiaryWaiting: d.status === 'Waiting' && !!d.beneficiaryId && this.markPerson(), markFamilyWaiting: d.status === 'Waiting' && this.markFamily() })) // FC-FIX-2 (R-M1): the prototype's add as Waiting, with its prompt
             : () => firstValueFrom(this.api.updateLine(m.line.id, common));
         break;
       }

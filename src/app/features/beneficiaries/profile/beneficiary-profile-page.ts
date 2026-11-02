@@ -13,6 +13,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
 import { caseTypeNames } from '../family/case-type-names';
+import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
 
 /**
  * FAM-W1 (plan §7): «ملف الأسرة» — «أسرة BEN_x», the family name, the head, the active pill and, for a merged family, the
@@ -42,6 +43,8 @@ export class BeneficiaryProfilePage {
   private readonly socialStatuses = rxResource({ stream: () => this.lookups.socialStatusLookups(true) });
 
   protected readonly priorityVariant = priorityVariant;
+  protected readonly statusVariant = familyStatusVariant;
+  protected readonly statusLabel = familyStatusLabel;
   protected readonly beneficiary = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
   protected readonly initials = computed(() =>
     (this.beneficiary()?.nameAr ?? '')

@@ -54,7 +54,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     <div class="pagehead">
       <div>
         <h1>قائمة الانتظار</h1>
-        <p>الأسر والمستفيدون وبنود الاحتياج المؤجلة، الأقدم أولًا.</p>
+        <p>الأسر والمستفيدون وبنود الاحتياج المؤجلة، حسب الأولوية ثم الأقدم.</p>
       </div>
     </div>
     <ams-card [flush]="true">
@@ -132,7 +132,7 @@ export class WaitingListPage {
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly counts = rxResource({ stream: () => this.api.waitingCounts() });
   protected readonly kindTabs = computed<readonly TabItem[]>(() => {
-    const c = this.counts.value();
+    const c = (this.counts.hasValue() ? this.counts.value() : undefined);
     const n = (k: WaitingKind): number | null => (c ? (k === 'family' ? c.families : k === 'beneficiary' ? c.beneficiaries : c.lines) : null);
     return (Object.keys(KIND_LABELS) as WaitingKind[]).map((k) => ({ id: k, label: KIND_LABELS[k], count: n(k) }));
   });
@@ -155,7 +155,7 @@ export class WaitingListPage {
     if (q.searchText) params = params.set('searchText', q.searchText);
     return { url: '/api/waiting-list', params };
   });
-  protected readonly items = computed(() => this.list.value() ?? []);
+  protected readonly items = computed(() => (this.list.hasValue() ? this.list.value() : undefined) ?? []);
   protected readonly total = computed(() => totalCount(this.list.headers(), this.items().length));
   protected readonly columns = computed(() => COLUMNS[this.kind()]);
 
@@ -184,6 +184,8 @@ export class WaitingListPage {
   };
 
   protected open(row: WaitingItem): void {
-    void this.router.navigate(['/families', row.familyId], { queryParams: row.kind === 'line' ? { section: 'needs' } : {} });
+    // FC-FIX-2: a line opens «الاحتياجات», a person «أفراد الأسرة», a family its page.
+    const section = row.kind === 'line' ? 'needs' : row.kind === 'beneficiary' ? 'members' : null;
+    void this.router.navigate(['/families', row.familyId], { queryParams: section ? { section } : {} });
   }
 }

@@ -72,6 +72,7 @@ try {
   await drawer.getByTestId('need-root').locator('select').selectOption(ROOT_APPLIANCES);
   proof.check('the root rules show («لمن: الأسرة»)', ((await drawer.getByTestId('need-root-rules').textContent()) ?? '').includes('الأسرة'));
   proof.check('a family root asks for no person', (await drawer.getByTestId('need-person').count()) === 0);
+  proof.check('FC-FIX-1 M2: a new line has no status choice (it starts Open)', (await drawer.getByTestId('need-add-status').count()) === 0);
   const catSelect = drawer.getByTestId('need-category').locator('select');
   if (!(await catSelect.inputValue())) await catSelect.selectOption({ index: 1 });
   await drawer.getByTestId('need-quantity').locator('input').fill('2');

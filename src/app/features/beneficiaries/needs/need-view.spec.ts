@@ -34,9 +34,9 @@ describe('FC W3: who may take a line under a root', () => {
     expect(ineligibleReason(marriage, { ageYears: 25, socialStatus: null })).toBe('الحالة الاجتماعية غير مسجلة');
   });
 
-  it('allows the eligible, and leaves an unknown age to the server', () => {
+  it('allows the eligible, and excludes an unknown age when the root has a minimum (the API refuses it - FC-FIX-1)', () => {
     expect(ineligibleReason(marriage, { ageYears: 20, socialStatus: single })).toBeNull();
-    expect(ineligibleReason(marriage, { ageYears: null, socialStatus: single })).toBeNull();
+    expect(ineligibleReason(marriage, { ageYears: null, socialStatus: single })).toBe('تاريخ الميلاد غير مسجل');
     expect(ineligibleReason(node('a', 'أجهزة'), { ageYears: 3, socialStatus: null })).toBeNull();
   });
 });

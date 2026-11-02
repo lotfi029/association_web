@@ -3,6 +3,7 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money } from '@core/format/format';
 import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { ATTACHMENT_EXTENSIONS, ATTACHMENT_MAX_MB } from '@data/beneficiaries/models/beneficiary.model';
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
@@ -47,13 +48,12 @@ interface LineDraft {
   neededBy: string;
   providerOrPlace: string;
   priority: NeedPriority;
-  status: 'Open' | 'Waiting';
   notes: string;
 }
 
 const EMPTY_LINE: LineDraft = {
   rootId: '', beneficiaryId: '', categoryId: '', description: '', quantity: 1, unit: '', unitCost: null, frequency: 'OneTime',
-  startDate: '', neededBy: '', providerOrPlace: '', priority: 'Normal', status: 'Open', notes: '',
+  startDate: '', neededBy: '', providerOrPlace: '', priority: 'Normal', notes: '',
 };
 
 const opts = <K extends string>(labels: Readonly<Record<K, string>>): readonly FieldOption[] =>
@@ -118,7 +118,6 @@ const opts = <K extends string>(labels: Readonly<Record<K, string>>): readonly F
                       <p class="muted" data-testid="need-excluded">مستبعَد {{ excludedPeople().length }}: {{ excludedText() }}</p>
                     }
                   }
-                  <ams-field label="الحالة عند الإضافة" kind="select" [options]="addStatusOptions" [value]="draft().status" (valueChange)="patch('status', $any($event) ?? 'Open')" data-testid="need-add-status" />
                 }
               }
               <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="draft().categoryId" (valueChange)="setCategory($any($event) ?? '')" data-testid="need-category" />
@@ -191,6 +190,18 @@ export class NeedDrawer {
       const m = this.mode();
       untracked(() => this.reset(m));
     });
+    // FC-FIX-1: «+ بند» on a need whose root has one item picks it - also when the tree arrives after the drawer opened.
+    effect(() => {
+      const m = this.mode();
+      const roots = this.roots();
+      if (m?.kind !== 'add' || !m.rootId) return;
+      untracked(() => {
+        if (this.draft().categoryId) return;
+        const r = roots.find((x) => x.id === m.rootId);
+        const only = r ? selectableUnder(r) : [];
+        if (only.length === 1) this.setCategory(only[0].node.id);
+      });
+    });
   }
 
   protected readonly title = computed(() => {
@@ -233,10 +244,6 @@ export class NeedDrawer {
   );
   protected readonly excludedPeople = computed(() => this.eligibility().filter((e) => !!e.reason));
   protected readonly excludedText = computed(() => this.excludedPeople().map((e) => `${e.person.fullNameAr} — ${e.reason}`).join('، '));
-  protected readonly addStatusOptions: readonly FieldOption[] = [
-    { value: 'Open', label: NEED_LINE_STATUS_LABELS.Open },
-    { value: 'Waiting', label: NEED_LINE_STATUS_LABELS.Waiting },
-  ];
   protected readonly documentTypeOptions = computed<readonly FieldOption[]>(() => (this.documentTypes.value() ?? []).map((t) => ({ value: t.id, label: t.nameAr })));
   protected readonly docLineOptions = computed<readonly FieldOption[]>(() => {
     const m = this.mode();
@@ -245,7 +252,7 @@ export class NeedDrawer {
   protected readonly lineTotal = computed(() => {
     const d = this.draft();
     const total = (d.quantity ?? 0) * (d.unitCost ?? 0);
-    return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(total) + ' ج.م.';
+    return money(total);
   });
 
   protected patch<K extends keyof LineDraft>(key: K, value: LineDraft[K]): void {
@@ -288,15 +295,10 @@ export class NeedDrawer {
       this.draft.set({
         rootId: m.need.rootId, beneficiaryId: m.need.beneficiaryId ?? '', categoryId: l.categoryId, description: l.description ?? '',
         quantity: l.quantity, unit: l.unit ?? '', unitCost: l.unitCost, frequency: l.frequency, startDate: l.startDate ?? '',
-        neededBy: l.neededBy ?? '', providerOrPlace: l.providerOrPlace ?? '', priority: l.priority, status: 'Open', notes: l.notes ?? '',
+        neededBy: l.neededBy ?? '', providerOrPlace: l.providerOrPlace ?? '', priority: l.priority, notes: l.notes ?? '',
       });
     } else if (m?.kind === 'add' && m.rootId) {
       this.draft.set({ ...EMPTY_LINE, rootId: m.rootId, beneficiaryId: m.beneficiaryId ?? '' });
-      untracked(() => {
-        const r = this.roots().find((x) => x.id === m.rootId);
-        const only = r ? selectableUnder(r) : [];
-        if (only.length === 1) this.setCategory(only[0].node.id);
-      });
     } else {
       this.draft.set(EMPTY_LINE);
     }
@@ -345,7 +347,7 @@ export class NeedDrawer {
         };
         action =
           m.kind === 'add'
-            ? () => firstValueFrom(this.api.addLine(this.familyId(), { ...common, rootId: d.rootId, beneficiaryId: d.beneficiaryId || null, status: d.status === 'Waiting' ? 'Waiting' : null }))
+            ? () => firstValueFrom(this.api.addLine(this.familyId(), { ...common, rootId: d.rootId, beneficiaryId: d.beneficiaryId || null, status: null })) // FC-FIX-1 (M2): a line starts Open; «الحالة» changes it with its reason
             : () => firstValueFrom(this.api.updateLine(m.line.id, common));
         break;
       }

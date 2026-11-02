@@ -168,7 +168,29 @@ try {
   await greyed.waitFor({ timeout: 10000 });
   proof.check('the Left son\'s line: «لا تُحتسب»', ((await greyed.textContent()) ?? '').includes('لا تُحتسب'));
   proof.check('net still 1,099.50 (his 300 not counted)', ((await im.page.getByTestId('money-net').textContent()) ?? '').includes('1,099.50'), await im.page.getByTestId('money-net').textContent());
+  // FC-FIX-1 (M6): the card's «الإجمالي» leaves the «لا تُحتسب» line out too, so it agrees with the net.
+  const incTotal = (await im.page.getByTestId('money-total-incomes').textContent()) ?? '';
+  proof.check('FC-FIX-1 M6: «الإجمالي» 1,500.00, not 1,800.00', incTotal.includes('1,500.00'), incTotal);
   await proof.step(im, 'money with an excluded line');
+
+  // FC-FIX-1 (M5): an open money edit never follows the user to another family (in-app Back / Forward keeps the page).
+  const otherId = (
+    await must('Admin', 'POST', '/api/beneficiaries', {
+      fullNameAr: `${TAG} أسرة ثانية`, phone: null, socialStatusId: statuses.find((s) => s.isActive).id, declaredHouseholdSize: null,
+      address: null, notes: 'KPROOF FC-FIX-1', caseTypeIds: [caseTypes.find((c) => c.isActive).id], priorityId: null,
+      incomeStatusId: null, monthlyIncome: null, incomeSources: null, head: familyHead(`${TAG} رب ثان`), members: [],
+    })
+  ).id;
+  const otherPuts = [];
+  im.page.on('request', (r) => { if (r.method() === 'PUT' && r.url().includes(`/api/families/${otherId}/`)) otherPuts.push(r.url()); });
+  await im.page.getByTestId('money-edit-incomes').click();
+  await im.page.getByTestId('money-save-incomes').waitFor();
+  await im.page.evaluate((id) => { history.pushState({}, '', `/families/${id}`); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, otherId);
+  await im.page.waitForResponse((r) => r.url().includes(`/api/families/${otherId}`), { timeout: 15000 }).catch(() => null);
+  await im.page.waitForLoadState('networkidle');
+  await im.page.waitForTimeout(500);
+  proof.check('FC-FIX-1 M5: on the second family no edit is open', (await im.page.getByTestId('money-save-incomes').count()) === 0 && otherPuts.length === 0, `${await im.page.getByTestId('money-save-incomes').count()} save buttons, ${otherPuts.length} PUTs`);
+  await visit(im.page, `/families/${familyId}`);
 
   // housing
   await im.page.locator('[role="tab"]', { hasText: 'السكن' }).first().click();

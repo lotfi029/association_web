@@ -1,5 +1,5 @@
 import { HttpParams, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
@@ -60,12 +60,14 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     <ams-card [flush]="true">
       <div class="toolbar">
         <ams-tabs label="نوع الانتظار" [tabs]="kindTabs()" [active]="kind()" (activeChange)="kind.set($any($event))" />
-        <input class="ams-field searchbox" aria-label="بحث" placeholder="ابحث بالاسم أو الرقم" [value]="searchText()" (input)="searchText.set($any($event.target).value)" data-testid="waiting-search" />
+        <input class="ams-field searchbox" aria-label="بحث" placeholder="ابحث بالاسم أو الرقم" [value]="searchText()" (input)="typed($any($event.target).value)" data-testid="waiting-search" />
       </div>
       @if (list.isLoading() && !list.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
+      } @else if (list.error()) {
+        <ams-empty message="تعذّر تحميل قائمة الانتظار." data-testid="waiting-error" />
       } @else if (items().length === 0) {
-        <ams-empty message="لا أحد في الانتظار." />
+        <ams-empty [message]="searchText().trim() ? 'لا نتائج للبحث.' : 'لا أحد في الانتظار.'" />
       } @else {
         <ams-paged-table
           [columns]="columns()"
@@ -125,6 +127,9 @@ export class WaitingListPage {
 
   protected readonly kind = signal<WaitingKind>('family');
   protected readonly searchText = signal('');
+  /** FC-FIX-1: the search the list asks with - 300 ms after the last keystroke (one request, one page reset). */
+  private readonly appliedSearch = signal('');
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly counts = rxResource({ stream: () => this.api.waitingCounts() });
   protected readonly kindTabs = computed<readonly TabItem[]>(() => {
     const c = this.counts.value();
@@ -132,7 +137,17 @@ export class WaitingListPage {
     return (Object.keys(KIND_LABELS) as WaitingKind[]).map((k) => ({ id: k, label: KIND_LABELS[k], count: n(k) }));
   });
 
-  private readonly query = computed(() => ({ kind: this.kind(), searchText: this.searchText().trim() }));
+  private readonly query = computed(() => ({ kind: this.kind(), searchText: this.appliedSearch().trim() }));
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  protected typed(value: string): void {
+    this.searchText.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.appliedSearch.set(value), 300);
+  }
   protected readonly paging = new PagingQuery(() => this.query(), { firstPage: 0, total: (): number => this.total() });
   protected readonly list = httpResource<readonly WaitingItem[]>(() => {
     const q = this.query();

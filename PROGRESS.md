@@ -9657,3 +9657,28 @@ table, catalog 204).
   Includes the control that the PDF exported WITH Health has the medical section (so the without-Health absence is real).
 - Regression totals: web PROGRESS `## W4`; API: 521 proofs, 520 green after the bs proof fix, `fin11 8` date-dependent.
 - `CLAUDE.md` `## FC (web)` added. The PR stays a draft; it merges and deploys with API PR #36, in two releases.
+
+## FC-FIX-1 — the families-run review: web fixes (cloud, claude/zen-tesla-fhzde4)
+
+The web half of the review (the API half and the full finding list: API PROGRESS `## FC-FIX-1`). Rules kept in
+`CLAUDE.md` `## FC (web)` → FC-FIX-1.
+
+| Finding | Change | Proof |
+|---|---|---|
+| M2 add a line as «انتظار» with no reason | add-time status removed from the need drawer (sends `status: null`; API now 400 `NeedLine.MustStartOpen`) | fcw2 «FC-FIX-1 M2: a new line has no status choice» ✓ |
+| M6 «الإجمالي» counts «لا تُحتسب» lines | `total()` and `liveTotal` leave out Deceased / Left people's lines | fcw1 M6: **old code 1,800.00 (FAIL)** → fixed 1,500.00 ✓ |
+| M5 an open money edit carried to another family | money / needs tabs reset on `family().id` | fcw1 M5 ✓ — **also passes on the old code**: an in-app navigation (pushState + popstate) already drops the edit, so the review's scenario did not reproduce; the reset stays as a guard |
+| unknown age vs `minAge` | excluded «تاريخ الميلاد غير مسجل» (the API refuses it) | `need-view.spec` updated (the old spec encoded «leave it to the server») |
+| preset «+ بند» before the tree loads | the single-item pick is an effect on `roots()` | — |
+| a rejected second file kept the first | `ams-file-drop` emits `cleared` on a rejection after a choice | — |
+| «حذف» always offered | only while the line is Open | — |
+| export clicks while busy | ignored with «جارٍ إعداد الملف السابق…» | — |
+| «غير نشطة» returned nothing | `includeInactive` forced with that status | — |
+| waiting list: no debounce / error / «no results» | 300 ms debounce, error state, «لا نتائج للبحث.»; unused `NeedsApiService.waiting()` removed | — |
+| need-line total | `money()` from `core/format` | — |
+
+Not done, recorded: the waiting list's kind tab in the URL (a `kind` query key would sit beside the hub's `tab`), and
+`NED_`/family numbers in card headings outside `dir="ltr"` (stored codes, allowed; `ams-card`'s heading is plain text).
+
+**Gates:** `ng lint` pass · `ng test` 531/531 · `ng build --configuration production` pass · hex / date / nameen 0 ·
+e2e on the fixed API: fcw0 40/0, fcw1 48/0, fcw2 48/0, exw1 28/0, fcz 24/0.

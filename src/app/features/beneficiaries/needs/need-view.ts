@@ -38,6 +38,8 @@ export function selectableUnder(root: NeedCategoryNode): readonly FlatNode[] {
 /** Plan §5 / API `CheckTargetAsync`: why a person can't take a line under this root (minimum age, social status), or null.
  * An unknown age (no date of birth) is not refused here — the server decides. */
 export function ineligibleReason(root: NeedCategoryNode, p: Pick<FamilyMemberDto, 'ageYears' | 'socialStatus'>): string | null {
+  // FC-FIX-1: the API refuses an unknown age when the root has a minimum (AgeYears ?? -1 < min), so the picker does too.
+  if (root.minAge !== null && p.ageYears === null) return 'تاريخ الميلاد غير مسجل';
   if (root.minAge !== null && p.ageYears !== null && p.ageYears < root.minAge) return `أقل من ${root.minAge} سنة`;
   if (root.socialStatusIds.length > 0 && !(p.socialStatus && root.socialStatusIds.includes(p.socialStatus.id))) {
     return p.socialStatus ? `الحالة الاجتماعية «${p.socialStatus.nameAr}» غير مستحقة` : 'الحالة الاجتماعية غير مسجلة';

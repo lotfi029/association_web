@@ -100,7 +100,8 @@ export class BeneficiariesListPage {
   protected readonly missingIdentityOnly = signal(false);
 
   private readonly query = computed<BeneficiaryListQuery>(() => ({
-    includeInactive: this.includeInactive(),
+    // FC-FIX-1: «غير نشطة» needs the inactive rows - the API drops them first unless asked.
+    includeInactive: this.includeInactive() || this.statusFilter() === 'Inactive',
     searchText: this.searchText(),
     caseTypeId: this.caseTypeFilter() || undefined,
     priorityId: this.priorityFilter() || undefined,

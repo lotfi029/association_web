@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -151,8 +151,10 @@ export class FamilyMoneyTab {
     return (kind === 'incomes' ? this.incomes.value() : this.expenses.value())?.lines ?? [];
   }
 
+  /** FC-FIX-1 (M6): the counted lines only - a Deceased / Left person's line («لا تُحتسب») is left out, so the total
+   *  matches the family's stored net income. */
   protected total(kind: MoneyKind): number {
-    return (kind === 'incomes' ? this.incomes.value() : this.expenses.value())?.total ?? 0;
+    return this.lines(kind).filter((l) => !this.excluded(l)).reduce((sum, l) => sum + l.amount, 0);
   }
 
   /** «الأسرة» first, then each person in name order. */
@@ -166,7 +168,20 @@ export class FamilyMoneyTab {
     return [...map.entries()].sort(([a], [b]) => (a === FAMILY ? -1 : b === FAMILY ? 1 : a.localeCompare(b, 'ar'))).map(([who, lines]) => ({ who, lines }));
   }
 
-  protected readonly liveTotal = computed(() => this.rows().reduce((sum, r) => sum + (r.amount ?? 0), 0));
+  protected readonly liveTotal = computed(() =>
+    this.rows().filter((r) => !(r.beneficiaryId && this.inactive().has(r.beneficiaryId))).reduce((sum, r) => sum + (r.amount ?? 0), 0),
+  );
+
+  /** FC-FIX-1 (M5): Back / Forward to another family keeps this component - never carry an open edit across, or «حفظ»
+   *  would send the first family's rows to the second. */
+  private readonly resetOnFamily = effect(() => {
+    if (!this.family().id) return;
+    untracked(() => {
+      this.editing.set(null);
+      this.rows.set([]);
+      this.error.set(null);
+    });
+  });
 
   /** ERD rule 6: a Deceased or Left person's lines are kept but never counted. */
   private readonly inactive = computed(() => new Map((this.people.value() ?? []).filter((p) => p.status !== 'Active').map((p) => [p.id, p.statusAr])));

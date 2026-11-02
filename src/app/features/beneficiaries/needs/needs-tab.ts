@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -75,7 +75,10 @@ import { needStatusVariant } from './need-view';
                   @if (canEdit()) {
                     <ams-button variant="ghost" size="sm" (click)="mode.set({ kind: 'status', need: n, line: l })" [attr.data-testid]="'need-line-status-' + l.id">الحالة</ams-button>
                     <ams-button variant="ghost" size="sm" (click)="mode.set({ kind: 'edit', need: n, line: l })">تعديل</ams-button>
-                    <ams-button variant="ghost" size="sm" (click)="askDelete(l)">حذف</ams-button>
+                    @if (l.status === 'Open') {
+                      <!-- FC-FIX-1: the API deletes only an Open line nothing refers to; a closed one is cancelled instead -->
+                      <ams-button variant="ghost" size="sm" (click)="askDelete(l)">حذف</ams-button>
+                    }
                   }
                 </td>
               </tr>
@@ -153,6 +156,11 @@ export class FamilyNeedsTab {
   protected readonly people = rxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
 
   protected readonly mode = signal<NeedDrawerMode | null>(null);
+  /** FC-FIX-1 (M5): a drawer open on one family never stays open on the next (Back / Forward keeps this component). */
+  private readonly resetOnFamily = effect(() => {
+    if (!this.family().id) return;
+    untracked(() => this.mode.set(null));
+  });
   protected readonly busy = signal(false);
   protected readonly downloadingId = signal<string | null>(null);
   protected readonly confirmOpen = signal(false);

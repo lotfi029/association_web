@@ -121,6 +121,11 @@ export class FamilyExport {
   protected readonly error = signal<string | null>(null);
 
   protected run(id: string): void {
+    // FC-FIX-1: one file at a time - repeated clicks would only burn the export rate limit (20 a minute).
+    if (this.busy()) {
+      this.toast.show('جارٍ إعداد الملف السابق…', 'info');
+      return;
+    }
     switch (id) {
       case 'sections':
         this.chosen.set(this.visibleSections().map(String));

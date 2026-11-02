@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
   AddNeedLineResult,
@@ -9,8 +9,6 @@ import type {
   NeedLineInput,
   NeedLineStatusRequest,
   WaitingCounts,
-  WaitingItem,
-  WaitingKind,
 } from './models/need.model';
 
 /**
@@ -73,12 +71,6 @@ export class NeedsApiService {
 
   deleteDocument(needId: string, documentId: string) {
     return this.http.delete<void>(`/api/needs/${needId}/documents/${documentId}`);
-  }
-
-  waiting(kind: WaitingKind, page: number, pageSize: number, searchText: string | null) {
-    let params = new HttpParams().set('kind', kind).set('page', page).set('pageSize', pageSize);
-    if (searchText) params = params.set('searchText', searchText);
-    return this.http.get<readonly WaitingItem[]>('/api/waiting-list', { params, observe: 'response' });
   }
 
   waitingCounts() {

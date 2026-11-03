@@ -1,14 +1,18 @@
 # Sponsorships by month — run state
 
 ## STATUS
-- Phase: S0 (in progress)
+- Phase: S3/S4 (web forms + dashboard in progress); S0, S1, S2 done; S5 sponsor page / household / settings / F4 done
 - Branch (web / api): `claude/sponsorship-monthly` / `claude/sponsorship-monthly` (from master: PRs #23/#38 are merged, so master contains `claude/ecstatic-darwin-eei3h0` — D-1)
-- Draft PRs (web / api): opened at S1
+- Draft PRs (web / api): https://github.com/lotfi029/association_web/pull/24 / https://github.com/lotfi029/association_api/pull/39
 - Last commit (web / api): `c3d61af` SPM-S0: run docs / —
 
 ## PHASES DONE
 | phase | web commit | api commit | date | proofs |
 |---|---|---|---|---|
+| S0 | `c3d61af`, S0 state | — (scripts in S1) | 2026-11-03 | baseline fin5+bs+fin9 66/67 (bs A6.1 env); dry run difference 0 (9 sponsors) |
+| S1 | `docs/SPONSORSHIP-MONTHLY-MIGRATION.md` | `902d43c` | 2026-11-03 | convert-proof 7/7 (M5 caps, M4 pending, M2 refusal); dev conversion 41 rows, difference 0, legacy md5 unchanged |
+| S2 | `d52fa46` (data layer + contract) | `55739b9`, `72206bb` | 2026-11-03 | spm 16/16; regression spm+bs+fam 97/98 (bs A6.1 env) |
+| S4/S5 part | `f3447bd`, `efa1637` | — | 2026-11-03 | spm-w3 65/0; lint/build/hex/date/terms 0 |
 
 ## COVERAGE (plan §0)
 | # | requirement | status | proof |
@@ -104,11 +108,21 @@ Rule: a writer of installments/allocations is legacy-only (runs only for Model 1
 | D-20 (S5) | The generic transaction editor refuses amount/source edits on `IsSponsorPayment` transactions: 409 `Finance.SponsorPaymentLocked` «تُعدَّل دفعات الكفلاء من لوحة الكفالات»; reject or reverse and record again. | Owner S5. |
 | D-21 (S6) | eslint boundaries forbid feature → feature imports (checked at S0). The household page opens Finance forms through route presets (`/finance/sponsorships?tab=dashboard&addHousehold=1&familyId=&needLineId=`, `?tab=sponsorships&new=1&familyId=&needLineId=`); the need dialogs live in `features/beneficiaries`. | Owner S6, R5-9 precedent. |
 | D-22 (S7) | The fixed-command-count proof runs on a quiet API (no e2e in parallel); both counts quoted. | Owner S7. |
+| D-23 | Payment month part uses `available` from the row (required − counted − pending); the API re-checks (M3). | One rule, server decides. |
+| D-24 | Grace days for «متأخر» = the existing per-sponsor `SponsorSettings.GraceDays`, else the global `Finance.SponsorshipGraceDays` (seeded 0 by BS-A9); the plan's "default 10" is not imposed by rewriting the setting. | No settings rewrite; the owner can set 10 in Finance settings. Recorded as OPEN QUESTION Q1. |
+| D-25 | The `SponsorshipNeedSponsored` inbox handler lives in Beneficiaries.Application (it needs the need-write helpers); the module scans that assembly with a second `AddModuleIntegrationEvents` call. | The registration decorates only its own scan (safe twice). |
+| D-26 | «تغيير الحالة» to Waiting/Cancelled sends the fixed note «تغيير يدوي من بنود الكفالة» (the existing API requires a note ≥ 3 chars); the dialog has radios only (UI spec). | No API rule change. |
+| D-27 | Dev-only clock: `?today=` / `?now=` honoured in Development only. | S4/R9 proofs (D-11). |
+| D-28 | The F1 row (`SponsorListItem`) appends address, tax number and notes, so the sponsor dialog edits from that one row (agent B found that `PUT /api/suppliers` replaces every field). | F1: no suppliers-list read at all. |
 
 ## DEVIATIONS
 | id | deviation | why |
 |---|---|---|
 | DV-1 | `fin.SponsorshipAmounts` (amount history) added beyond plan §5. | Amend from a month (D-5). |
+| DV-2 | The «كُفل البند عبر SPN_…» trail is the line's status note + its audit row, not a FamilyEvent. | `ben.FamilyEvents` kinds are restructure-only (DB CHECK + insert-only); a new kind would need a schema change for a note. |
+| DV-3 | Sponsorship numbers stay `SPN_…` (the existing sequence); the spec's «KF_…» is read as "the sponsorship number". | Renumbering existing sponsorships would rewrite data; one sequence for both models. |
+| DV-4 | Plan code `SponsorIsVendor` is the existing `Sponsorship.SponsorNotDonor` (same meaning, already mapped in the web). | No second code for one rule. |
+| DV-5 | Model-2 lifecycle reuses the existing routes (`/amend`, `/suspend` = pause, `/resume?month=`, `/cancel?lastMonth=`, `/complete` + new alias `/end?lastMonth=`). | Same routes and gates (plan §4.3 "same routes"); legacy bodies unchanged. |
 
 ## BLOCKERS
 | error | attempts | files | skipped |
@@ -121,3 +135,5 @@ Rule: a writer of installments/allocations is legacy-only (runs only for Model 1
 ## OPEN QUESTIONS
 | # | question | default used |
 |---|---|---|
+| Q1 | Plan §2 says grace "default 10"; the existing global default is 0 (BS-A9 D1a). | Kept the existing setting (0); set `Finance.SponsorshipGraceDays` = 10 in Finance settings if wanted. |
+| Q2 | UI spec «BEN_ · village» in the wizard search: the finance household lookup returns name + number only. | Number shown; village shown where the API returns it (sponsorship needs lines carry `villageNameAr`). |

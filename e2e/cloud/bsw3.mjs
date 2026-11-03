@@ -11,7 +11,7 @@
 // 5. the Storekeeper (View only) sees the list and no upload or remove, with 0 × 403.
 // Test data: KPROOF- names; files generated here (UTF-8 names), Arabic typed by Playwright; the only deletes are the
 // approved attachment removes on this proof's own KPROOF beneficiary.
-import { closeOverlay, familyHead } from './famlib.mjs';
+import { familyHead } from './famlib.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -210,7 +210,10 @@ try {
   const fakeText = plainText(await im.page.getByTestId('att-upload-error').innerText());
   proof.check('a «.pdf» holding MZ bytes → 400 AttachmentContentMismatch, the server Arabic shown, nothing stored', fakeRes.status() === 400 && fakeBody.title === 'Beneficiary.AttachmentContentMismatch' && fakeText === fakeBody.detail && attachmentCount() === 2, `${fakeRes.status()} ${fakeBody.title} «${fakeText}»; psql rows ${attachmentCount()}`);
   await proof.step(im, 'uploads + refusals');
-  await closeOverlay(im.page, upDlg);
+  await upDlg.getByTestId('dialog-cancel').locator('button').click();
+  await im.page.waitForTimeout(300);
+  if (await im.page.getByTestId('dialog-discard').count()) await im.page.getByTestId('dialog-discard').getByRole('button', { name: 'تجاهل' }).click();
+  await upDlg.waitFor({ state: 'detached', timeout: 5000 });
 
   // --- 3. remove through the confirm dialog ------------------------------------------------------------------------------
   const deletes = [];

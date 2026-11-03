@@ -75,7 +75,9 @@ try {
   await btn(dlg, 'dialog-save').click();
   await s.page.waitForTimeout(300);
   const text = await dlg.innerText();
-  proof.check('empty save: name, type and phone errors', ['الاسم مطلوب', 'اختر نوع الكافل', 'الهاتف مطلوب'].every((t) => text.includes(t)));
+  // SPM F3: the phone is optional now (hint «يفضل إضافة رقم للتواصل»), so an empty save shows no phone error.
+  proof.check('empty save: name and type errors, no phone error (F3)', ['الاسم مطلوب', 'اختر نوع الكافل'].every((t) => text.includes(t))
+    && !text.includes('الهاتف مطلوب') && text.includes('يفضل إضافة رقم للتواصل'));
   await dlg.getByTestId('sponsor-name').locator('input').fill(`KPROOF-RD2 كافل ${tag}`);
   await dlg.getByTestId('sponsor-type').locator('select').selectOption('DonorIndividual');
   await dlg.getByTestId('sponsor-phone').locator('input').fill('01012345678');
@@ -114,7 +116,9 @@ try {
 
   // ─── the sponsor page's tabs ─────────────────────────────────────────────────────────────────────────────────────
   const busy = psql(`select "SponsorSupplierId" from fin."Sponsorships" group by 1 order by count(*) desc limit 1`);
-  for (const t of ['sponsorships', 'dues', 'payments', 'kitchen', 'info', 'history']) {
+  // SPM F2: «المستحقات» / «المدفوعات» / «السجل» became «الشهر» / «الأشهر السابقة» / «حركة الرصيد» (month / months / ledger);
+  // the old ids still land there (checked by spm-w3).
+  for (const t of ['sponsorships', 'month', 'months', 'ledger', 'kitchen', 'info']) {
     await visit(s.page, `/sponsors/${busy}/${t}`);
     await s.page.locator(`.ptab[data-tab="${t}"]`).waitFor({ timeout: 10000 });
     await s.page.waitForTimeout(700);

@@ -22,6 +22,9 @@ export interface NeedCategoryNode {
   readonly sortOrder: number;
   readonly isActive: boolean;
   readonly children: readonly NeedCategoryNode[];
+  /** SPM (plan §4.5): «قابل للكفالة» - set on roots only (the rules live on the root); its selectable descendants are the
+   *  «نوع الكفالة» options of «إضافة بند كفالة». */
+  readonly isSponsorable?: boolean;
 }
 
 export interface NeedCategoryRequest {
@@ -35,6 +38,8 @@ export interface NeedCategoryRequest {
   readonly defaultUnit: string | null;
   readonly defaultUnitCost: number | null;
   readonly sortOrder: number | null;
+  /** SPM: root only (the API ignores it below a root). */
+  readonly isSponsorable: boolean;
 }
 
 export interface NeedLine {

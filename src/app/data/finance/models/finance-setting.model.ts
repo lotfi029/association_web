@@ -24,6 +24,8 @@ export const FINANCE_SETTING_KEYS = {
   LoansLateGraceDays: 'Finance.Loans.LateGraceDays',
   AssetsMinValue: 'Finance.Assets.MinValue',
   EntriesOpeningBalancesUntil: 'Finance.Entries.OpeningBalancesUntil',
+  // SPM (plan §2, §4.5): the shown-month switch day, 1-28, default 20.
+  SponsorshipsMonthSwitchDay: 'Finance.Sponsorships.MonthSwitchDay',
 } as const;
 
 /** The stored form of "no date" (`FinanceSettingKeys.NoDate`): the API refuses a blank value. */

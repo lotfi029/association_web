@@ -1,30 +1,38 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
+import { FinancePermissions } from '@core/permissions/permissions';
 import type { SponsorshipSummary } from '@data/finance/models/sponsorship.model';
-import { enumLabel } from '@util/enum-labels';
-import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { monthStatusLabel, monthStatusVariant } from '@util/sponsorship-month';
+import { AmsButton } from '@ui/button/button';
+import { AmsPill } from '@ui/pill/pill';
 
-const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
-  Draft: 'archived',
-  Active: 'success',
-  Suspended: 'warning',
-  Completed: 'accent',
-  Cancelled: 'archived',
+/** A sponsorship row with the monthly fields the API appends (SPM S2); the shared model gains them separately. */
+type MonthlySummary = SponsorshipSummary & {
+  readonly monthlyAmount?: number | null;
+  readonly needCategoryNameAr?: string | null;
+  readonly thisMonthAr?: string | null;
 };
 
 /**
- * W10 (prototype v3.5 `finBenSection`): the beneficiary drawer's «الكفالات» tab — `GET /api/finance/families/{id}/sponsorships`
- * (`Finance.Sponsorships.View`; the drawer renders the tab only then, so never a 403). The API returns the sponsorships in
- * the caller's funds only. A row opens the sponsorship on the finance screen (`/finance/sponsorships?tab=sponsorships&open=`, same gate).
- * Lives in this feature (a feature may not import another) and reads `data/finance` directly.
+ * W10 + SPM (plan §4.4, UI spec §7): the household's «الكفالات» tab - `GET /api/finance/families/{id}/sponsorships`
+ * (`Finance.Sponsorships.View`; the page renders the tab only then). The sponsorships are managed in Finance; here they
+ * are read, and «+ اختيار كافل» (`Finance.Sponsorships.Manage`) opens Finance's «إضافة مستفيد لكافل» through its route
+ * preset (D-21). Columns: الرقم · الكافل · الفرد · البند · المبلغ الشهري · شهر الكافل (month + the status pill).
  */
 @Component({
   selector: 'app-beneficiary-sponsorships',
-  imports: [AmsPill, RouterLink],
+  imports: [AmsButton, AmsPill, RouterLink],
   template: `
+    <div class="bs-head">
+      <p class="bs-hint">تُدار من المالية · هنا للعرض والإضافة</p>
+      @if (canManage()) {
+        <ams-button variant="primary" size="sm" (click)="pickSponsor()" data-testid="bs-pick-sponsor">+ اختيار كافل</ams-button>
+      }
+    </div>
     @if (list.isLoading() && !list.hasValue()) {
       <div class="bs-loading">جارٍ التحميل…</div>
     } @else if (loadError(); as msg) {
@@ -34,19 +42,18 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
         <table class="bs-table" data-testid="beneficiary-sponsorships">
           <thead>
             <tr>
-              <th>الكفالة</th>
+              <th>الرقم</th>
               <th>الكافل</th>
-              <th>الفرد المكفول</th>
-              <th class="num">المبلغ</th>
-              <th class="num">المحصَّل</th>
-              <th class="num">المتأخر</th>
-              <th>الحالة</th>
+              <th>الفرد</th>
+              <th>البند</th>
+              <th class="num">المبلغ الشهري</th>
+              <th>شهر الكافل</th>
             </tr>
           </thead>
           <tbody>
             @for (s of rows(); track s.id) {
               <tr>
-                <td><a class="bs-link" routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }">{{ s.number }}</a></td>
+                <td><a class="bs-link" routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }" dir="ltr">{{ s.number }}</a></td>
                 <td>{{ s.sponsorNameAr }}</td>
                 <td data-testid="bs-member">
                   @if (s.member; as m) {
@@ -55,17 +62,21 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
                       <ams-pill variant="info">يتيم</ams-pill>
                     }
                   } @else {
-                    المستفيد كله
+                    كل الأسرة
                   }
                 </td>
-                <td class="num">{{ money(s.amount) }} / {{ enumLabel('sponsorshipPreset', s.preset) }}</td>
-                <td class="num">{{ money(s.totals.received) }}</td>
-                <td class="num">{{ s.totals.overdue > 0 ? money(s.totals.overdue) : '—' }}</td>
-                <td><ams-pill [variant]="variant(s.status)">{{ enumLabel('sponsorshipStatus', s.status) }}</ams-pill></td>
+                <td>{{ s.needCategoryNameAr || 'بدون بند' }}</td>
+                <td class="num">{{ money(s.monthlyAmount ?? s.amount) }}</td>
+                <td>
+                  @if (s.thisMonthAr) {
+                    <span class="bs-month">{{ s.thisMonthAr }}</span>
+                  }
+                  <ams-pill [variant]="variant(s.thisMonthStatus)">{{ label(s.thisMonthStatus) }}</ams-pill>
+                </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="7" class="bs-empty">لا كفالات لهذا المستفيد.</td>
+                <td colspan="6" class="bs-empty">لا توجد كفالات.</td>
               </tr>
             }
           </tbody>
@@ -74,12 +85,15 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
     }
   `,
   styles: `
-    :host { display: block; width: 100%; min-width: 0; }
+    :host { display: flex; flex-direction: column; gap: var(--s3); width: 100%; min-width: 0; }
+    .bs-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); }
+    .bs-hint { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
     .bs-wrap { overflow-x: auto; max-width: 100%; }
     .bs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .bs-table th, .bs-table td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); text-align: start; }
     .bs-table th { color: var(--text-2); font-weight: 600; }
     .bs-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bs-month { margin-inline-end: var(--s2); white-space: nowrap; }
     .bs-empty, .bs-loading { text-align: center; color: var(--text-3); padding: var(--s4) 0; }
     .bs-error { color: var(--danger); font-size: 13px; }
     .bs-link { color: var(--accent); text-decoration: underline; }
@@ -87,12 +101,18 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
 })
 export class FamilySponsorshipsTab {
   private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly permissions = inject(PermissionService);
+  private readonly router = inject(Router);
   protected readonly money = money;
-  protected readonly enumLabel = enumLabel;
+  protected readonly label = monthStatusLabel;
+  protected readonly variant = monthStatusVariant;
 
   readonly familyId = input.required<string>();
+  /** A merged household is history: no new sponsor. */
+  readonly readOnly = input(false);
 
-  protected readonly list = httpResource<readonly SponsorshipSummary[]>(() => `/api/finance/families/${this.familyId()}/sponsorships`);
+  protected readonly canManage = computed(() => !this.readOnly() && this.permissions.has(FinancePermissions.Sponsorships.Manage));
+  protected readonly list = httpResource<readonly MonthlySummary[]>(() => `/api/finance/families/${this.familyId()}/sponsorships`);
   protected readonly rows = computed(() => (this.list.hasValue() ? this.list.value() : []));
   protected readonly loadError = computed(() => {
     const error = this.list.error();
@@ -100,7 +120,7 @@ export class FamilySponsorshipsTab {
     return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
   });
 
-  protected variant(status: string): PillVariant {
-    return STATUS_VARIANT[status] ?? 'accent';
+  protected pickSponsor(): void {
+    void this.router.navigate(['/finance/sponsorships'], { queryParams: { tab: 'dashboard', addHousehold: '1', familyId: this.familyId() } });
   }
 }

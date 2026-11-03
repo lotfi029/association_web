@@ -19,6 +19,12 @@ export class SponsorsApiService {
       .pipe(map((res) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, res.body?.length ?? 0) })));
   }
 
+  /** SPM F1: one sponsor - `GET /api/finance/sponsors/{id}` (`Inventory.Suppliers.View` OR `Finance.Sponsorships.View`), the
+   *  list's row shape and redaction (money null without `Finance.Sponsorships.View`); 404 for an unknown id or a vendor. */
+  get(supplierId: string): Observable<SponsorListItem> {
+    return this.http.get<SponsorListItem>(`/api/finance/sponsors/${supplierId}`);
+  }
+
   facets(params: Readonly<Record<string, string | number | boolean>>): Observable<SponsorFacets> {
     return this.http.get<SponsorFacets>('/api/finance/sponsors/facets', { params: { ...params } });
   }
@@ -56,6 +62,10 @@ export interface SponsorListItem {
   readonly lastPaymentDate: string | null;
   readonly isLate: boolean | null;
   readonly sponsorsKitchen: boolean | null;
+  /** SPM (F1): the supplier's remaining editable fields, so the sponsor dialog edits from this one row. */
+  readonly address?: string | null;
+  readonly taxNumber?: string | null;
+  readonly notes?: string | null;
 }
 
 export interface SponsorFacets {

@@ -137,7 +137,7 @@ export class SponsorsListPage {
     { key: 'supplierType', label: 'نوع الكافل', options: SPONSOR_TYPES.map((t) => ({ value: t, label: enumLabel('supplierType', t) })) },
     { key: 'active', label: 'الحالة', options: [{ value: 'active', label: 'نشط' }, { value: 'inactive', label: 'غير نشط' }] },
     ...(this.hasMoney()
-      ? [{ key: 'money', label: 'المستحقات', options: [{ value: 'late', label: 'متأخرات' }, { value: 'dueThisMonth', label: 'مطلوب هذا الشهر' }, { value: 'advance', label: 'مدفوع مقدمًا' }] }]
+      ? [{ key: 'money', label: 'المستحقات', options: [{ value: 'late', label: 'متأخرات' }, { value: 'dueThisMonth', label: 'مطلوب هذا الشهر' }, { value: 'advance', label: 'لهم رصيد' }] }]
       : []),
     ...(this.hasKitchen() ? [{ key: 'kitchen', label: 'رعاية المطبخ', options: [{ value: 'yes', label: 'يرعى المطبخ' }] }] : []),
   ]);
@@ -153,7 +153,7 @@ export class SponsorsListPage {
       items.push(
         { key: 'late', label: 'لديهم متأخرات', value: n(f.facets['money']['late']), tone: 'danger' },
         { key: 'due', label: 'مطلوب منهم هذا الشهر', value: n(f.facets['money']['dueThisMonth']), tone: 'warn' },
-        { key: 'advance', label: 'دفعوا مقدمًا', value: n(f.facets['money']['advance']), tone: 'accent' },
+        { key: 'advance', label: 'لهم رصيد', value: n(f.facets['money']['advance']), tone: 'accent' },
       );
     }
     if (f?.facets['kitchen']) items.push({ key: 'kitchen', label: 'يرعون المطبخ', value: n(f.facets['kitchen']['yes']) });
@@ -171,6 +171,7 @@ export class SponsorsListPage {
           { key: 'thisMonth', label: 'متبقٍ هذا الشهر', numeric: true },
           { key: 'late', label: 'متأخرات سابقة', numeric: true, hideAt: 'drawer' },
           { key: 'totalDue', label: 'إجمالي المستحق', numeric: true },
+          { key: 'balance', label: 'الرصيد', numeric: true, hideAt: 'tablet' },
           { key: 'lastPayment', label: 'آخر دفعة', hideAt: 'tablet' },
         ] as TableColumn[])
       : []),
@@ -195,6 +196,8 @@ export class SponsorsListPage {
         return m(r.lateEarlierMonths);
       case 'totalDue':
         return m(r.totalDue);
+      case 'balance':
+        return m(r.advance);
       case 'lastPayment':
         return r.lastPaymentDate ? formatDateOnly(r.lastPaymentDate) : '—';
       default:

@@ -38,6 +38,29 @@ ams-card + ams-card { display: block; margin-top: var(--s3); }
   dd { margin: 0; overflow-wrap: anywhere; }
   @include bp.bp-phone { grid-template-columns: minmax(0, 1fr); gap: 2px; dd { margin-bottom: var(--s2); } }
 }
+.muted-inline { color: var(--text-3); font-size: var(--fs-sm); }
+.gap { margin-inline-start: var(--s2); }
+.monthbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2);
+  &__name { font-size: var(--fs-card); color: var(--heading); }
+}
+.reason {
+  margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); color: var(--text-2); font-size: var(--fs-sm);
+}
+.dot {
+  width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--info); flex: none;
+  &[data-kind='next'] { background: var(--accent); }
+  &[data-kind='manual'] { background: var(--warning); }
+}
+.linkbtn {
+  border: 0; background: none; padding: 0; color: var(--accent-fg); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline;
+}
+.sec { margin: var(--s3) 0 0; font-size: var(--fs-card); color: var(--heading); }
+.link { color: var(--accent-fg); font-weight: 600; }
+.ok { color: var(--success); }
+.neg { color: var(--danger); }
+.acc { color: var(--accent-fg); }
+.ptab { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .timeline {
   list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2);
   li { padding: var(--s2) var(--s3); border-inline-start: 3px solid var(--border-2); font-size: var(--fs-sm); }

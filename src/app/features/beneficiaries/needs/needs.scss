@@ -8,6 +8,12 @@
   gap: var(--s4);
 }
 
+.needs-title {
+  margin: 0;
+  font-size: var(--fs-card);
+  color: var(--heading);
+}
+
 .needs-actions {
   margin-top: 0;
 }

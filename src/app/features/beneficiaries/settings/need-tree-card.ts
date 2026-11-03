@@ -35,11 +35,12 @@ interface Draft {
   defaultUnit: string;
   defaultUnitCost: number | null;
   sortOrder: number | null;
+  isSponsorable: boolean;
 }
 
 const EMPTY: Draft = {
   nameAr: '', target: '', isSensitive: false, minAge: null, socialStatusIds: [], isSelectable: true, defaultUnit: '',
-  defaultUnitCost: null, sortOrder: null,
+  defaultUnitCost: null, sortOrder: null, isSponsorable: false,
 };
 
 /** The form is open for: a new root, a new child under `parent`, or the existing `node`. */
@@ -67,6 +68,9 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
               <b>{{ r.node.nameAr }}</b>
               @if (r.node.isSensitive) {
                 <ams-pill variant="danger">صحي</ams-pill>
+              }
+              @if (r.node.level === 1 && r.node.isSponsorable) {
+                <ams-pill variant="accent" [attr.data-testid]="'need-sponsorable-' + r.node.id">قابل للكفالة</ams-pill>
               }
               @if (!r.node.isSelectable) {
                 <span class="muted-inline">عنوان فقط</span>
@@ -118,6 +122,10 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
                 احتياج صحي (لا يراه إلا صاحب صلاحية البيانات الصحية)
               </label>
             }
+            <label class="checkbox-row">
+              <input type="checkbox" [checked]="draft().isSponsorable" (change)="patch('isSponsorable', $any($event.target).checked)" data-testid="need-tree-sponsorable" />
+              قابل للكفالة
+            </label>
             <ams-check-list label="الحالات الاجتماعية المستحقة (فارغ = الكل)" [options]="statusOptions()" [value]="draft().socialStatusIds" (valueChange)="patch('socialStatusIds', $event)" />
           }
           @if (error(); as msg) {
@@ -222,6 +230,7 @@ export class NeedTreeCard {
     this.start({ mode: 'edit', node: n }, {
       nameAr: n.nameAr, target: n.target ?? '', isSensitive: n.isSensitive, minAge: n.minAge, socialStatusIds: n.socialStatusIds,
       isSelectable: n.isSelectable, defaultUnit: n.defaultUnit ?? '', defaultUnitCost: n.defaultUnitCost, sortOrder: n.sortOrder,
+      isSponsorable: n.isSponsorable ?? false,
     });
   }
 
@@ -262,6 +271,7 @@ export class NeedTreeCard {
       defaultUnit: d.defaultUnit.trim() || null,
       defaultUnitCost: d.defaultUnitCost,
       sortOrder: d.sortOrder,
+      isSponsorable: root && d.isSponsorable,
     };
     await this.run(async () => {
       if (e.mode === 'edit') await firstValueFrom(this.api.updateCategory(e.node.id, request));

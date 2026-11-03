@@ -20,6 +20,19 @@ import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizard
 import { latinWords, launch, log, login, Proof, visibleGuids, visit } from './login.mjs';
 
 const proof = new Proof('fcw2');
+// RD2: a wizard opened again after a save must start on its first step. PRODUCT BUG (reported, not fixed here):
+// `AmsFormWizard` resets its step only in its own close(); a host that closes it by binding `open` to false after a save
+// (need-drawer, members-tab) leaves the step on «المراجعة», so the next opening lands there. Recorded as a failure; the
+// step list is then clicked so the rest of the proof still runs.
+async function firstStep(wz, label) {
+  await wz.waitFor();
+  const step = await wz.locator('.ams-wizard__pane').getAttribute('data-step');
+  proof.check(`${label}: the wizard opens on its first step («الفئة والفرد»)`, step === 'category', `opened on «${step}»`);
+  if (step !== 'category') {
+    await wz.locator('[data-step-key="category"]').click();
+    await wz.locator('.ams-wizard__pane[data-step="category"]').waitFor();
+  }
+}
 const tag = Date.now().toString(36).slice(-5).toUpperCase();
 const TAG = `KPROOF-FCW2 ${tag}`;
 const ALLOW = ['KPROOF', 'FCW2', tag];
@@ -102,6 +115,7 @@ try {
   // «+ بند» on the card presets the root: the second appliance line joins the same open need (created=false).
   await clickTid(card, `need-add-line-${added.needNumber}`);
   await drawer.waitFor();
+  await firstStep(drawer, '«+ بند»');
   proof.check('«+ بند» presets the root', (await drawer.getByTestId('need-root').locator('select').inputValue()) === ROOT_APPLIANCES);
   proof.check('FC-FIX-2: «+ بند» fixes the root (disabled)', await drawer.getByTestId('need-root').locator('select').isDisabled());
   await wizardNext(drawer);
@@ -121,6 +135,7 @@ try {
 
   // FC-FIX-2 (R-M1): a line added as Waiting with «نقل الأسرة» → 201, the family becomes «قائمة انتظار» (W-H1 pill).
   await clickTid(im.page, 'need-add');
+  await firstStep(drawer, 'a second «+ بند احتياج» on the page');
   await drawer.getByTestId('need-root').locator('select').selectOption(ROOT_APPLIANCES);
   await wizardNext(drawer);
   const catW = drawer.getByTestId('need-category').locator('select');

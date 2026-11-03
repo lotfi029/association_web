@@ -84,7 +84,7 @@ try {
   await clickTid(im.page, 'need-add');
   const drawer = im.page.getByTestId('need-drawer');
   await drawer.getByTestId('need-root').locator('select').selectOption(ROOT_APPLIANCES);
-  proof.check('the root rules show («لمن: الأسرة»)', ((await drawer.getByTestId('need-root-rules').textContent()) ?? '').includes('الأسرة'));
+  proof.check('the root rules show («لمن: المستفيد»)', ((await drawer.getByTestId('need-root-rules').textContent()) ?? '').includes('الأسرة'));
   proof.check('a family root asks for no person', (await drawer.getByTestId('need-person').count()) === 0);
   await wizardNext(drawer);
   const catSelect = drawer.getByTestId('need-category').locator('select');

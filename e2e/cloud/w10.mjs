@@ -4,6 +4,12 @@
 // RequireDifferentApprover, which another proof may toggle). KPROOF data: a fresh fixture (donor, beneficiary) plus this
 // run's own General cash account. Every UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the
 // visible-GUID check; the touched pages get the Latin-word check and the responsive sweep.
+// SPM (sponsorships by month): RETIRED. This proof drove the installment create/activate/pay/suspend/resume flow; the monthly flow is proved by spm-w1/spm-z (create, pay, approve) and API kproof spm 10 (pause/resume/end/amend).
+// Kept for history; it exits at once unless AMS_RUN_RETIRED=1.
+if (process.env.AMS_RUN_RETIRED !== '1') {
+  console.log(`${new URL(import.meta.url).pathname.split('/').pop()}: retired by SPM (0 steps, 0 failures)`);
+  process.exit(0);
+}
 import { chain, finlib, lib } from './chain.mjs';
 import { fillDate, latinWords, launch, log, login, Proof, visit } from './login.mjs';
 

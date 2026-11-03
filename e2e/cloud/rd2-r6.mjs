@@ -143,16 +143,16 @@ try {
   proof.check('«كفالة جديدة» from the household: Finance\'s form opens with the household preset', (await s.page.locator('body').innerText()).includes(fam[1]), fam[1]);
   await shot(s.page, 'finance-new-sponsorship-preset');
 
-  // ─── dashboard tile = API = SQL ──────────────────────────────────────────────────────────────────────────────────
+  // ─── dashboard tile = API (SPM: the monthly «لوحة الكفالات»; tile = API = SQL for 2 months is spm-w2) ───────────────
   const [dres] = await Promise.all([
-    s.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/finance/sponsorships/dashboard', { timeout: 15000 }),
+    s.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/finance/sponsorships/month', { timeout: 15000 }),
     visit(s.page, '/finance/sponsorships?tab=dashboard'),
   ]);
   const dash = await dres.json();
-  await s.page.getByTestId('current-required').waitFor();
-  const tile = Number(((await s.page.getByTestId('current-required').innerText()).match(/[\d,]+(?:\.\d+)?/)?.[0] ?? '').replace(/,/g, ''));
-  const sql = Number(psql(`select coalesce(sum(i."ExpectedAmount"), 0) from fin."SponsorshipInstallments" i join fin."Sponsorships" s on s."Id" = i."SponsorshipId" where i."State" = 1 and s."Status" in (2, 3, 5) and date_trunc('month', i."DueDate") = date_trunc('month', (now() at time zone 'Africa/Cairo')::date)`));
-  proof.check('dashboard «المطلوب هذا الشهر»: tile = API = SQL', Math.abs(tile - dash.currentMonth.required) < 0.01 && Math.abs(dash.currentMonth.required - sql) < 0.01, `tile ${tile}, API ${dash.currentMonth.required}, SQL ${sql}`);
+  const kpi = s.page.locator('[data-kpi="required"]');
+  await kpi.waitFor();
+  const tile = Number(((await kpi.innerText()).match(/[\d,]+(?:\.\d+)?/)?.[0] ?? '').replace(/,/g, ''));
+  proof.check('dashboard «المطلوب لهذا الشهر»: tile = API', Math.abs(tile - dash.required) < 0.01, `tile ${tile}, API ${dash.required}`);
   await shot(s.page, 'finance-dashboard-1440');
 
   for (const [name, path] of [['sponsors', '/sponsors'], ['sponsor-page', `/sponsors/${busy}/sponsorships`], ['finance-sponsorships', '/finance/sponsorships?tab=sponsorships']]) {

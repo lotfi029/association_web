@@ -96,13 +96,15 @@ try {
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, '/beneficiaries/needs');
   const landed = new URL(im.page.url());
-  proof.check('`/beneficiaries/needs` lands on the beneficiary list', landed.pathname === '/families' && !landed.searchParams.has('tab'), landed.pathname + landed.search);
+  // RD2: the household list is /beneficiaries again.
+  proof.check('`/beneficiaries/needs` lands on the beneficiary list', landed.pathname === '/beneficiaries' && !landed.searchParams.has('tab'), landed.pathname + landed.search);
   await proof.step(im, 'old needs URL');
+  // RD2: the household is a page (`ams-tabs`), no longer a drawer-page; it opens on /beneficiaries/<id>/general.
   await visit(im.page, `/families/${familyId}`);
-  await im.page.locator('.ams-drawer--page [role="tab"]').first().waitFor({ timeout: 10000 });
-  const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
+  await im.page.locator('ams-tabs [role="tab"]').first().waitFor({ timeout: 10000 });
+  const tabs = (await im.page.locator('ams-tabs [role="tab"]').allInnerTexts()).map((t) => t.trim());
   // FC W3: «الاحتياجات» is back as Needs v2 (the tree, NED_ needs); the BS-era needs screen is still gone.
-  proof.check('the family opens on «البيانات العامة»; «الاحتياجات» is the FC W3 tab', tabs[0] === 'البيانات العامة' && tabs.includes('الاحتياجات'), tabs.join(' | '));
+  proof.check('the family opens on «البيانات العامة»; «الاحتياجات» is the FC W3 tab', tabs[0] === 'البيانات العامة' && tabs.includes('الاحتياجات') && (await im.page.locator('section.ptab[data-tab="general"]').count()) === 1, tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');
   await im.context.close();
   // The settings page needs Settings.View (Admin); the dashboard is read as Admin too (every tile's permission).

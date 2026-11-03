@@ -10067,3 +10067,63 @@ w12 for all roles runs at Z, after R4–R6 add their pages.
 **Gates:** `ng lint` pass; `ng test` 80 files 560/560 (ia.spec 30 pages + the bset/notice checks; legacy-routes.spec
 follows `tabFromPath` pages and checks the two redirects); production build passes (budget warnings only, listed at Z);
 hex / date / NameEn 0; `git diff master -- src/app/layout/shell/` empty.
+
+## RD2-R5 — beneficiaries screens and forms (cloud, claude/ecstatic-darwin-eei3h0)
+
+**List (`/beneficiaries`, R5.1):**
+- KPIs from one unfiltered `/api/families/facets` + the waiting counts.
+- Search and sort; the seven facet groups (الحالة · الأولوية · المحافظة → المركز → القرية as dependent groups · نوع الحالة · الكفالة · الاحتياجات · الدخل).
+  - Desktop (≥1200): the left panel.
+  - Rail band: three inline selects + «فلاتر».
+  - ≤900: «فلاتر» → the sheet.
+  - One URL state `f.<group>=a,b`.
+- Chips; the result count; columns المستفيد (initials, name, «العائل: …», `BEN_`) · الحالة · الأولوية · العنوان (hide tablet) · أنواع الحالة · الأفراد · صافي الدخل · احتياجات مفتوحة (hide drawer) · كفالات (S2 count); stacked cards below phone; 20 a page.
+- M3: one `toObservable(filters) → debounceTime(250) → switchMap(forkJoin(list, facets))` stream; facets at ≤900 only once the sheet opens.
+- The less common filters stay under «فلاتر إضافية» (R5-1).
+
+**Household page (`/beneficiaries/<id>/<tab>`, R5.2, P10):**
+- Header: initials, name, status, priority, `BEN_`, العائل, address, «منذ».
+- Actions: «تغيير الحالة» (M1), «تصدير ▾», «كفالة جديدة» (Finance's form, `?new=1&familyId=`, R5-9), «المزيد» (تعديل / حذف).
+- 7 KPIs from the stored totals.
+- 10 tabs, each a URL segment (a select on phones); `?section=` and `?open=` are kept (R5-10).
+- The crumb follows `returnUrl` (S3; «قائمة الانتظار» when it came from there).
+- The old `beneficiary-drawer` is deleted: its info tab → `profile/general-tab`, distributions → `profile/distributions-tab`, sponsorships → `profile/sponsorships-tab` (moved).
+
+**Forms (R5.3) — no `ams-drawer` left under `features/beneficiaries` (forms gate: 0 files):**
+
+| form | pattern | steps |
+|---|---|---|
+| تسجيل مستفيد جديد | M6 | العنوان · بيانات المستفيد · العائل · بيانات العائل · بقية الأفراد (اختياري, R5-3) · المراجعة — ONE POST |
+| تعديل بيانات المستفيد | M6 edit | بيانات المستفيد · العنوان · المراجعة |
+| إضافة / تعديل فرد | M6 (edit) | البيانات الأساسية · الهوية · التعليم والعمل · الصحة (note without Health) · المراجعة |
+| تغيير العائل | M6 | العائل الجديد · السبب · صلات الأفراد · المراجعة |
+| فصل / نقل أفراد, دمج | M6 (P12) | their existing numbered sections → steps + المراجعة |
+| بند احتياج (add / edit) | M6 | الفئة والفرد (add only) · البند · الكمية والتكلفة · المراجعة |
+| السكن / رأي الباحث | M6 edit, no review | المسكن · الحالة والأجهزة / رأي الباحث · توصية المراجع |
+| حالة المستفيد, حالة البند, وفاة / ترك | M1 sm (danger for وفاة / ترك) | |
+| مستند احتياج, تصدير (الأقسام), بنود الدخل / المصروفات | M1 md (R5-4) | |
+| إضافة مرفق | drop zone + M1 sm (R5-5) | |
+
+- M7 error maps: register (`head-nid`/`others-nid`, `Beneficiary.NationalIdInvalid`, address codes, lookup codes), member (`nid`, identity, lookups), head change (`HeadMustBeReplaced` / `HasLiveSponsorship` → «السبب» with the `SPN_` list), need line (eligibility → «الفئة والفرد», item, amounts), move / merge.
+- Member rows: the «إجراءات» menu on phones with «تعيين عائلًا» (R5-8).
+- Focus return (R5-7).
+
+**Waiting (`/beneficiaries/waiting`, R5.4):** المستفيدون · الأفراد · بنود الاحتياج as `ams-segmented` with counts, days waited; a row opens the household page on its tab with `returnUrl`.
+
+**Proof `node e2e/cloud/rd2-r5.mjs`: 71 steps, 0 failures** (shots in `docs/redesign-shots/r5/`, per-form results in `forms.json`):
+- Filters, Admin:
+  - 1440: «نشطة» + the first priority → 2 chips, 255 rows = `X-Total-Count` = `/facets` total; list 2 / facets 2 requests for 2 changes (M3); URL `?f.status=Active&f.priority=<id>`.
+  - 1100: no panel, 3 inline selects, 255.
+  - 390: facets asked only on opening the sheet (8 → 9), «عرض 255 نتيجة», 255.
+- Register:
+  - empty «العنوان» → «ناقص»; Escape → closed, focus back on «تسجيل مستفيد».
+  - Duplicate national id → `409 FamilyMember.NationalIdTaken`, the wizard on «العائل» marked «ناقص», the server's sentence under the field (M7).
+  - Fresh id → **one** POST → 201 → `/beneficiaries/<id>/general` + «تم تسجيل المستفيد والعائل».
+- Tabs: 10 URLs; `?section=needs` → needs; `?open=<id>` → the page; crumb back to `/beneficiaries?f.status=Active`.
+- Forms @1440 and @390: member-add, status, need-add, housing, research, money, head-change, edit-info, export, attachment — each the expected M6/M1, empty-save errors where the form has a required field, Escape closes, focus back on the opener (20/20).
+- Sweep 390/768/1100/1440 over the list, three profile tabs and the waiting list: no horizontal overflow. axe 0 serious on the list and the household page.
+- No-Health (Storekeeper): 56 requests over the list, members (+ the add wizard) and needs, **0** health requests.
+
+**Gates:** `ng lint` pass; `ng test` 80 files 560/560; production build passes (initial-bundle budget warning, checked against master at Z); hex / date / NameEn 0; `check-terms` 0 old terms (2 keys land with R6); sidebar diff vs master empty.
+
+**Pending at Z:** the older beneficiaries proofs (famw1–3, fcw0–2, fcz, exw1, bsw1–5) are updated for the SELECTOR CHANGES listed in RUN-STATE and re-run.

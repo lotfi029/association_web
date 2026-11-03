@@ -1,7 +1,19 @@
-<ams-drawer [open]="open()" title="فصل / نقل أفراد" (closed)="open.set(false)">
-  @if (open()) {
-    <section data-testid="move-wizard">
-      <h3 class="step-title">1. الأفراد المنقولون</h3>
+<ams-form-wizard
+  #wz
+  [(open)]="open"
+  title="فصل / نقل أفراد"
+  [subtitle]="family().nameAr"
+  [steps]="steps()"
+  [validate]="validate"
+  [errorMap]="errorMap"
+  [busy]="busy()"
+  [dirty]="moved().length > 0 || !!reasonText()"
+  saveLabel="تأكيد النقل"
+  testId="move-wizard"
+  (saved)="confirm()"
+>
+  <ng-template amsWizardStep="members">
+    <section>
       <div class="pick-list">
         @for (m of active(); track m.id) {
           <label class="checkbox-row" [attr.data-member-id]="m.id">
@@ -25,9 +37,10 @@
         </p>
       }
     </section>
+  </ng-template>
 
+  <ng-template amsWizardStep="target">
     <section>
-      <h3 class="step-title">2. إلى أين</h3>
       <div class="formgrid">
         <ams-field
           label="نوع النقل"
@@ -82,9 +95,12 @@
       </section>
     }
 
+  </ng-template>
+
+  <ng-template amsWizardStep="relations">
     @if (moved().length) {
       <section>
-        <h3 class="step-title">3. صلة كل منقول بعائل المستفيد المستهدف ({{ targetHeadName() }})</h3>
+        <p class="muted">صلة كل منقول بعائل المستفيد المستهدف ({{ targetHeadName() }})</p>
         <app-relations-table
           testId="move-relations"
           caption="صلته بعائل المستفيد المستهدف"
@@ -101,7 +117,7 @@
 
     @if (headMoves() && !everyone()) {
       <section data-testid="move-source-head">
-        <h3 class="step-title">4. العائل ينتقل — من يصبح عائلًا لهذا المستفيد؟</h3>
+        <h4 class="step-title">العائل ينتقل — من يصبح عائلًا لهذا المستفيد؟</h4>
         <div class="formgrid">
           <ams-field
             label="العائل الجديد لهذا المستفيد"
@@ -126,13 +142,21 @@
       </section>
     }
 
-    <section>
-      <app-reason-fields [(kind)]="reasonKind" [(text)]="reasonText" [showErrors]="tried()" />
-    </section>
+  </ng-template>
 
-    @if (reviewing()) {
-      <section class="note" data-testid="move-summary">
-        <dl class="summary">
+  <ng-template amsWizardStep="reason">
+    <app-reason-fields [(kind)]="reasonKind" [(text)]="reasonText" [showErrors]="tried()" />
+    @if (error(); as e) {
+      <div class="note" role="alert" data-testid="move-error">
+        <p class="inline-error">{{ e }}</p>
+        <app-live-usage-list [usages]="live()" [familyId]="family().id" />
+      </div>
+    }
+  </ng-template>
+
+  <ng-template amsWizardStep="review">
+    <section data-testid="move-summary">
+        <dl class="review-dl">
           <dt>المنقولون</dt>
           <dd>
             {{ moved().length }}:
@@ -166,36 +190,6 @@
           <dt>يبقى في هذا المستفيد</dt>
           <dd>{{ staying().length }}</dd>
         </dl>
-      </section>
-    }
-
-    @if (error(); as e) {
-      <div class="note" role="alert" data-testid="move-error">
-        <p class="inline-error">{{ e }}</p>
-        <app-live-usage-list [usages]="live()" [familyId]="family().id" />
-      </div>
-    }
-
-    <div class="form-actions">
-      @if (!reviewing()) {
-        <ams-button
-          variant="primary"
-          [disabled]="everyone() || (targetKind() === 'existing' && !movedRelationsComplete())"
-          (click)="review()"
-          data-testid="move-review"
-          >مراجعة</ams-button
-        >
-      } @else {
-        <ams-button
-          variant="primary"
-          [disabled]="busy()"
-          (click)="confirm()"
-          data-testid="move-confirm"
-          >تأكيد النقل</ams-button
-        >
-        <ams-button variant="ghost" (click)="reviewing.set(false)">تعديل</ams-button>
-      }
-      <ams-button variant="ghost" (click)="open.set(false)">إلغاء</ams-button>
-    </div>
-  }
-</ams-drawer>
+    </section>
+  </ng-template>
+</ams-form-wizard>

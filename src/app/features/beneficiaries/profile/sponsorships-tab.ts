@@ -85,7 +85,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
     .bs-link { color: var(--accent); text-decoration: underline; }
   `,
 })
-export class BeneficiarySponsorships {
+export class FamilySponsorshipsTab {
   private readonly errorDisplay = inject(ErrorDisplayService);
   protected readonly money = money;
   protected readonly enumLabel = enumLabel;

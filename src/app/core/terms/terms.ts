@@ -13,12 +13,10 @@ export const TERMS = {
   householdData: 'بيانات المستفيد',
   householdStatus: 'حالة المستفيد',
   householdFile: 'ملف المستفيد',
-  householdHistory: 'سجل المستفيد',
   registerHousehold: 'تسجيل مستفيد جديد',
   editHousehold: 'تعديل بيانات المستفيد',
   deleteHousehold: 'حذف المستفيد',
   // the person
-  person: 'الفرد',
   persons: 'الأفراد',
   members: 'أفراد الأسرة',
   addPerson: 'إضافة فرد',
@@ -36,10 +34,9 @@ export const TERMS = {
   statusWaiting: 'قائمة انتظار',
   statusSuspended: 'موقوف',
   statusInactive: 'غير نشط',
-  // module
-  module: 'المستفيدون والكفلاء',
+  // module (the nav labels themselves stay in `core/nav/ia.ts`, which the e2e scripts read with Node's type stripping and so
+  // may not import values)
   sponsors: 'الكفلاء والمتبرعون',
-  moduleSettings: 'إعدادات المستفيدين والكفلاء',
   waitingList: 'قائمة الانتظار',
 } as const;
 

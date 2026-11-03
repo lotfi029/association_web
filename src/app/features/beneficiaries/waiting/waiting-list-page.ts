@@ -11,7 +11,8 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
-import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
+import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
+import { type TabItem } from '@ui/tabs/tabs';
 import { formatDateOnly } from '@util/date';
 import { totalCount } from '@util/server-paging';
 
@@ -53,7 +54,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
  */
 @Component({
   selector: 'app-waiting-list-page',
-  imports: [AmsCard, AmsDate, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective, AmsPill, AmsTabs],
+  imports: [AmsCard, AmsDate, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective, AmsPill, AmsSegmented],
   template: `
     <div class="pagehead">
       <div>
@@ -63,7 +64,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     </div>
     <ams-card [flush]="true">
       <div class="toolbar">
-        <ams-tabs label="نوع الانتظار" [tabs]="kindTabs()" [active]="kind()" (activeChange)="kind.set($any($event))" />
+        <ams-segmented label="نوع الانتظار" [options]="kindSegments()" [value]="kind()" (valueChange)="kind.set($any($event))" data-testid="waiting-kinds" />
         <input class="ams-field searchbox" aria-label="بحث" placeholder="ابحث بالاسم أو الرقم" [value]="searchText()" (input)="typed($any($event.target).value)" data-testid="waiting-search" />
       </div>
       @if (list.isLoading() && !list.hasValue()) {
@@ -149,6 +150,8 @@ export class WaitingListPage {
   private readonly appliedSearch = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly counts = rxResource({ stream: () => this.api.waitingCounts() });
+  /** RD2 (R5.4): the three kinds as segments, each with its count. */
+  protected readonly kindSegments = computed<readonly SegmentOption[]>(() => this.kindTabs().map((t) => ({ value: t.id, label: t.count === null ? t.label : `${t.label} (${t.count})` })));
   protected readonly kindTabs = computed<readonly TabItem[]>(() => {
     const c = (this.counts.hasValue() ? this.counts.value() : undefined);
     const n = (k: WaitingKind): number | null => (c ? (k === 'family' ? c.families : k === 'beneficiary' ? c.beneficiaries : c.lines) : null);
@@ -210,6 +213,7 @@ export class WaitingListPage {
   protected open(row: WaitingItem): void {
     // FC-FIX-2: a line opens «الاحتياجات», a person «أفراد الأسرة», a family its page.
     const section = row.kind === 'line' ? 'needs' : row.kind === 'beneficiary' ? 'members' : null;
-    void this.router.navigate(['/beneficiaries', row.familyId], { queryParams: section ? { section } : {} });
+    // RD2 (P10, S3): the household page's own tab, with this list to come back to.
+    void this.router.navigate(section ? ['/beneficiaries', row.familyId, section] : ['/beneficiaries', row.familyId], { queryParams: { returnUrl: this.router.url } });
   }
 }

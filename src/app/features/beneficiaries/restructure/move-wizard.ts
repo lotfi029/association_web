@@ -9,6 +9,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -17,7 +18,7 @@ import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
 import type { FamilyReasonKind, MoveResult } from '@data/beneficiaries/models/family-restructure.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { familyErrorCode, liveUsages } from '../family-errors';
 import { FamilyInfoForm } from '../family/family-info-form';
@@ -77,7 +78,8 @@ const asPrefill = (m: FamilyMemberDto): PrefillMember => ({
   selector: 'app-move-wizard',
   imports: [
     AmsButton,
-    AmsDrawer,
+    AmsFormWizard,
+    AmsWizardStep,
     AmsField,
     FamilyInfoForm,
     FamilyTargetPicker,
@@ -87,7 +89,6 @@ const asPrefill = (m: FamilyMemberDto): PrefillMember => ({
   ],
   templateUrl: './move-wizard.html',
   styleUrl: '../family-shared.scss',
-  host: { style: '--drawer-w: 860px' },
 })
 export class MoveWizard {
   private readonly api = inject(FamilyRestructureApiService);
@@ -176,6 +177,46 @@ export class MoveWizard {
     if (this.targetKind() === 'existing') return this.existingTarget()?.head?.fullNameAr ?? '—';
     return this.moved().find((m) => m.id === this.newHeadId())?.fullNameAr ?? '—';
   });
+
+  // ─── RD2 (P12, M6): الأفراد · إلى أين · صلات الأفراد · السبب · المراجعة ─────────────────────────────────────────
+  private readonly wizard = viewChild<AmsFormWizard>('wz');
+  protected readonly steps = computed<readonly WizardStep[]>(() => [
+    { key: 'members', title: 'الأفراد المنقولون' },
+    { key: 'target', title: 'إلى أين' },
+    { key: 'relations', title: 'صلات الأفراد' },
+    { key: 'reason', title: 'السبب' },
+    { key: 'review', title: 'المراجعة', review: true },
+  ]);
+  protected readonly errorMap: Readonly<Record<string, WizardErrorTarget>> = {
+    'new-family': { step: 'target', field: '_newFamily' },
+    blocked: { step: 'reason', field: '_blocked' },
+    'Family.RelationsIncomplete': { step: 'relations' },
+    'Family.HeadMoveNeedsReplacement': { step: 'relations' },
+    'Family.TargetInactive': { step: 'target' },
+    'Family.SameFamily': { step: 'target' },
+  };
+  protected readonly validate = (key: string): WizardErrors => {
+    let errs: Record<string, string> = {};
+    if (key === 'members') {
+      if (this.moved().length === 0) errs = { _: 'اختر فردًا واحدًا على الأقل.' };
+      else if (this.everyone()) errs = { _: 'لا يمكن نقل كل الأفراد — استخدم الدمج في مستفيد آخر.' };
+    } else if (key === 'target') {
+      if (this.targetKind() === 'existing' && !this.existingTarget()) errs = { _: 'اختر المستفيد المستهدف.' };
+      else if (this.targetKind() === 'new' && !this.newHeadId()) errs = { _: 'اختر عائل المستفيد الجديد.' };
+      else if (this.targetKind() === 'new' && (!this.infoReady() || Object.keys(this.infoErrors()).length > 0)) errs = { _: 'أكمل بيانات المستفيد الجديد.' };
+    } else if (key === 'relations') {
+      const expected = this.targetKind() === 'new' ? this.moved().length - 1 : this.moved().length;
+      const movedOk = this.relations().length === expected && this.relations().every(relationRowComplete);
+      const sourceOk =
+        !this.headMoves() ||
+        (!!this.sourceNewHeadId() && this.sourceRelations().length === this.staying().length - 1 && this.sourceRelations().every(relationRowComplete));
+      if (!movedOk || !sourceOk) errs = { _: 'أكمل صلة كل فرد.' };
+    } else if (key === 'reason' && !reasonTextValid(this.reasonText())) {
+      errs = { reasonText: 'اكتب السبب.' };
+    }
+    if (Object.keys(errs).length) this.tried.set(true);
+    return errs;
+  };
 
   constructor() {
     effect(() => {
@@ -348,10 +389,13 @@ export class MoveWizard {
       // E1: a refusal of the new family's own fields opens its step and is shown there.
       if (this.targetKind() === 'new' && NEW_FAMILY_CODES.has(familyErrorCode(error) ?? '')) {
         this.stepError.set(message);
+        this.wizard()?.applyServerError({ title: 'new-family', detail: message });
         return;
       }
       this.lastError.set(error);
       this.error.set(message);
+      const code = familyErrorCode(error);
+      this.wizard()?.applyServerError({ title: code && this.errorMap[code] ? code : 'blocked', detail: message });
     } finally {
       this.busy.set(false);
     }

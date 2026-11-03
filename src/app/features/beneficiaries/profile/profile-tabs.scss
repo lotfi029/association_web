@@ -7,7 +7,7 @@
 
 .deflist {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
   gap: var(--s3) var(--s4);
   font-size: 14px;
   margin: 0 0 var(--s4);
@@ -19,6 +19,9 @@
 
   dd {
     margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    flex-wrap: wrap;
     font-weight: 500;
     display: flex;
     align-items: center;

@@ -1,45 +1,117 @@
 <nav class="crumbs" aria-label="مسار التنقل">
-  <a routerLink="/beneficiaries">المستفيدون</a>
+  <a [attr.href]="returnUrl()" (click)="goBack($event)" data-testid="profile-back">{{ backLabel() }}</a>
   <ams-icon name="chevronL" [size]="14" />
+  <span>{{ beneficiary()?.nameAr ?? '…' }}</span>
 </nav>
 
 @if (notFound()) {
   <div class="profile-missing" role="status">غير موجود أو خارج نطاقك.</div>
-} @else {
-  @if (beneficiary(); as b) {
-    <header class="profile-head" data-testid="beneficiary-profile">
-      <span class="profile-head__avatar" aria-hidden="true">{{ initials() }}</span>
-      <div class="profile-head__text">
-        <div class="profile-head__title">
-          <h1>مستفيد <span dir="ltr">{{ b.familyNumber }}</span> — {{ b.nameAr }}</h1>
-          <ams-pill [variant]="statusVariant(b.status)" data-testid="profile-status">{{ statusLabel(b.status) }}</ams-pill>
-          @if (b.priority; as p) {
-            <ams-pill [variant]="priorityVariant(p.colorToken)" data-testid="profile-priority">{{ p.nameAr }}</ams-pill>
-          }
-        </div>
-        <p data-testid="profile-head-member">
-          العائل: {{ b.head?.fullNameAr ?? '—' }}
-          @if (b.head?.nationalId) {
-            · <span class="num" dir="ltr">{{ b.head?.nationalId }}</span>
-          }
-        </p>
-        <p>{{ meta() }}</p>
-      </div>
-    </header>
-    @if (b.mergedInto; as m) {
-      <div class="merged-banner" role="note" data-testid="merged-banner">
-        هذا المستفيد مدمجة في
-        @if (canOpenFamily()) {
-          <a [routerLink]="['/beneficiaries', m.id]">مستفيد <span dir="ltr">{{ m.number }}</span></a>
-        } @else {
-          مستفيد <span dir="ltr">{{ m.number }}</span>
+} @else if (beneficiary(); as b) {
+  <header class="phead" data-testid="beneficiary-profile">
+    <span class="phead__avatar" aria-hidden="true">{{ initials() }}</span>
+    <div class="phead__text">
+      <div class="phead__title">
+        <h1>{{ b.nameAr }}</h1>
+        <ams-pill [variant]="statusVariant(b.status)" data-testid="profile-status">{{ statusLabel(b.status) }}</ams-pill>
+        @if (b.priority; as p) {
+          <ams-pill [variant]="priorityVariant(p.colorToken)" data-testid="profile-priority">{{ p.nameAr }}</ams-pill>
         }
-        — تبقى سجلاتها كما هي، ولا تُضاف إليها بيانات جديدة.
       </div>
-    }
+      <p class="phead__meta">
+        <span dir="ltr">{{ b.familyNumber }}</span>
+        <span data-testid="profile-head-member">العائل: {{ b.head?.fullNameAr ?? '—' }}</span>
+        <span>{{ address(b) }}</span>
+        <span>منذ <span dir="ltr">{{ dateOf(b.registeredOn) }}</span></span>
+      </p>
+    </div>
+    <div class="phead__actions">
+      @if (canChangeStatus()) {
+        <ams-button variant="secondary" (click)="statusOpen.set(true)" data-testid="family-status-open">تغيير الحالة</ams-button>
+      }
+      <app-family-export [familyId]="b.id" />
+      @if (canSponsor()) {
+        <ams-button variant="primary" (click)="openSponsor()" data-testid="profile-new-sponsorship">كفالة جديدة</ams-button>
+      }
+      @if (moreItems().length) {
+        <ams-menu-button label="المزيد" icon="menu" variant="secondary" [items]="moreItems()" testId="profile-more" (selected)="onMore($event)" />
+      }
+    </div>
+  </header>
+
+  @if (b.mergedInto; as m) {
+    <div class="merged-banner" role="note" data-testid="merged-banner">
+      هذا المستفيد مدمج في
+      @if (canOpenFamily()) {
+        <a [routerLink]="['/beneficiaries', m.id]">مستفيد <span dir="ltr">{{ m.number }}</span></a>
+      } @else {
+        مستفيد <span dir="ltr">{{ m.number }}</span>
+      }
+      — تبقى سجلاته كما هي، ولا تُضاف إليه بيانات جديدة.
+    </div>
   }
 
-  <div amsDrawerPage>
-    <app-beneficiary-drawer [familyId]="id()" [beneficiary]="beneficiary()" (closed)="back()" (saved)="detail.reload()" />
-  </div>
+  @if (deleteError(); as msg) {
+    <div class="delete-refused" role="alert" data-testid="ben-delete-error">
+      <p>{{ msg }}</p>
+      @if (deleteUsages().length) {
+        <ul>
+          @for (u of deleteUsages(); track u.moduleAr + u.kindAr) {
+            <li><b>{{ u.moduleAr }}</b> — {{ usageText(u) }}</li>
+          }
+        </ul>
+        <p class="delete-refused__hint">المستفيد المرتبط بسجلات لا يُحذف؛ يبقى غير نشط.</p>
+      }
+    </div>
+  }
+
+  <ams-kpi-row [items]="kpis()" label="مؤشرات المستفيد" data-testid="profile-kpis" />
+
+  <ams-tabs label="أقسام ملف المستفيد" [tabs]="tabs()" [active]="active()" (activeChange)="selectTab($event)" [phoneSelect]="true" selectLabel="القسم" />
+
+  <section class="ptab" [attr.data-tab]="active()">
+    @switch (active()) {
+      @case ('general') {
+        <app-family-general-tab [family]="b" />
+      }
+      @case ('members') {
+        <app-family-members-tab [family]="b" (changed)="onSaved()" />
+      }
+      @case ('money') {
+        <app-family-money-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
+      }
+      @case ('needs') {
+        <app-family-needs-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
+      }
+      @case ('housing') {
+        <app-family-housing-tab [familyId]="b.id" [readOnly]="!!merged()" />
+      }
+      @case ('research') {
+        <app-family-research-tab [familyId]="b.id" [readOnly]="!!merged()" (changed)="onSaved()" />
+      }
+      @case ('sponsorships') {
+        <app-beneficiary-sponsorships [familyId]="b.id" />
+      }
+      @case ('distributions') {
+        <app-family-distributions-tab [familyId]="b.id" />
+      }
+      @case ('attachments') {
+        <app-beneficiary-attachments [familyId]="b.id" [readOnly]="!!merged()" />
+      }
+      @case ('history') {
+        <app-family-history [familyId]="b.id" />
+      }
+    }
+  </section>
+
+  <app-family-status-dialog [(open)]="statusOpen" [family]="b" (saved)="onSaved()" />
+  <app-family-info-wizard [(open)]="editOpen" [family]="b" (saved)="onSaved()" />
+} @else {
+  <p class="profile-loading">جارٍ التحميل…</p>
 }
+
+<ams-confirm-dialog
+  title="حذف المستفيد"
+  [description]="'سيُحذف «' + (beneficiary()?.nameAr ?? '') + '» نهائيًا مع أفراده وأنواع حالته ومرفقاته، ولا يمكن استرجاعه. يُحذف المستفيد غير النشط غير المرتبط بأي سجل فقط.'"
+  confirmLabel="حذف المستفيد"
+  [busy]="deleting()"
+/>

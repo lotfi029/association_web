@@ -1,68 +1,106 @@
-import { HttpParams, httpResource } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
+import { TERMS, householdStatusLabel } from '@core/terms/terms';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { money } from '@core/format/format';
-import { PagingQuery } from '@core/paging/paging-query';
+import { FacetQuery, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
-import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
-import { beneficiaryListParams } from '@data/beneficiaries/beneficiaries-api.service';
+import { BeneficiariesApiService, beneficiaryListParams, type FamilyFacets } from '@data/beneficiaries/beneficiaries-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
 import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { FAMILY_STATUS_LABELS, type BeneficiaryListQuery, type BeneficiarySummary, type FamilyStatus } from '@data/beneficiaries/models/beneficiary.model';
 import { RESEARCHER_OPINIONS } from '@data/beneficiaries/models/case-data.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
-import { AmsStatCard } from '@ui/stat-card/stat-card';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
+import { DESKTOP_QUERY, NARROW_QUERY, mediaSignal } from '@util/media';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
+import { AmsFacetLayout } from '@ui/facet-panel/facet-layout';
+import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
+import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
+import { AmsFilterBar } from '@ui/filter-bar/filter-bar';
+import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
-import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
-import { selectableUnder } from '../needs/need-view';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
+import { selectableUnder } from '../needs/need-view';
 import { FamilyCreate } from '../create/family-create';
 import { FamilyExport } from '../export/family-export';
-import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
 import { caseTypeNames } from '../family/case-type-names';
 
+/** RD2 (R5.1): the columns - «العنوان» hides at tablet width, «احتياجات مفتوحة» at the drawer width; below phone each
+ * row is a card (the name its title, the status its corner). */
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'familyNumber', label: 'الرقم' },
-  { key: 'fullNameAr', label: 'اسم المستفيد' },
-  { key: 'head', label: 'العائل' },
-  { key: 'members', label: 'الأفراد (مسجَّل / معلن)' },
-  { key: 'socialStatus', label: 'الحالة الاجتماعية' },
-  { key: 'caseType', label: 'نوع الحالة' },
+  { key: 'beneficiary', label: TERMS.household, stackRole: 'main' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
   { key: 'priority', label: 'الأولوية' },
-  { key: 'income', label: 'حالة الدخل' },
-  // FC W3: the stored totals (F8).
+  { key: 'address', label: 'العنوان', hideAt: 'tablet' },
+  { key: 'caseType', label: 'أنواع الحالة' },
+  { key: 'members', label: 'الأفراد', numeric: true },
   { key: 'net', label: 'صافي الدخل', numeric: true },
-  { key: 'openNeeds', label: 'احتياجات مفتوحة', numeric: true },
-  { key: 'isActive', label: 'الحالة' },
+  { key: 'openNeeds', label: 'احتياجات مفتوحة', numeric: true, hideAt: 'drawer' },
+  { key: 'sponsorships', label: 'كفالات', numeric: true },
 ];
 
 type SortKey = '' | 'priorityRank' | 'membersCount' | 'netIncome' | 'openNeedsCost';
 
+/** The facet group key → the list endpoint's parameter (RD2-R1 `FamilyQueryBinder`). */
+const GROUP_PARAM: Readonly<Record<string, string>> = {
+  status: 'status',
+  priority: 'priorityId',
+  governorate: 'governorateId',
+  center: 'centerId',
+  village: 'villageId',
+  caseType: 'caseTypeId',
+  sponsored: 'sponsored',
+  needs: 'needs',
+  income: 'income',
+};
+
 /**
- * M2 — `/families/list` (prototype `vBens`); FAM-W1 (plan §7): «الأسر». The family is the beneficiary row (same
- * id, `BEN_` number). Server-paged (`page` 0-based, `X-Total-Count`); the search also matches a member's name,
- * `BEN_FAM_` number or national id, and a member match shows «تطابق: …» under its row. The «إعاقة» filter and badge
- * exist only with `Members.Health` (the filter is a 403 without it — never sent).
+ * RD2 (redesign v2, R5.1; v1 §4.1 + prototype `families`): «المستفيدون». KPIs; search + sort; the facet filters (A2) -
+ * the panel on the left at desktop width, the filter bar (3 inline selects + «فلاتر» sheet) below it, ONE state in the
+ * URL (`f.<group>=a,b`, page back to 1 on change); chips; the result count; the paged table (20). The list and its
+ * facet counts are asked together, 250 ms after the last change, a stale pair cancelled (M3); below the drawer width
+ * the counts are only asked once the «فلاتر» sheet opens. The less common filters stay under «فلاتر إضافية» (no filter
+ * removed). A row opens the household's page (a real page, P10) with the list URL as `returnUrl` (S3); an old
+ * `?open=<id>` link lands there too.
  */
 @Component({
   selector: 'app-beneficiaries-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsStatCard, AmsCellTemplateDirective, BeneficiaryDrawer, FamilyCreate, FamilyExport],
+  imports: [
+    NgTemplateOutlet,
+    AmsButton,
+    AmsCard,
+    AmsEmpty,
+    AmsField,
+    AmsPill,
+    AmsPagedTable,
+    AmsCellTemplateDirective,
+    AmsFacetChips,
+    AmsFacetLayout,
+    AmsFacetPanel,
+    AmsFilterBar,
+    AmsKpiRow,
+    FamilyCreate,
+    FamilyExport,
+  ],
   templateUrl: './beneficiaries-list.html',
   styleUrl: './beneficiaries-list.scss',
 })
 export class BeneficiariesListPage {
+  protected readonly T = TERMS;
+  private readonly api = inject(BeneficiariesApiService);
   private readonly lookupsApi = inject(BeneficiaryLookupsApiService);
   private readonly familyLookups = inject(FamilyLookupsApiService);
   private readonly caseApi = inject(CaseDataApiService);
@@ -70,50 +108,60 @@ export class BeneficiariesListPage {
   private readonly referenceStore = inject(ReferenceStore);
   private readonly toast = inject(ToastBus);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly permissions = inject(PermissionService);
   protected readonly BeneficiariesPermissions = BeneficiariesPermissions;
   protected readonly columns = COLUMNS;
-  protected readonly drawer = drawerParam();
   protected readonly priorityVariant = priorityVariant;
   protected readonly statusVariant = familyStatusVariant;
   protected readonly statusLabel = familyStatusLabel;
   protected readonly canHealth = computed(() => this.permissions.has(BeneficiariesPermissions.Members.Health));
   protected readonly canCreate = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Create));
+  protected readonly userId = this.permissions.employeeId;
 
-  /** D5: a row opens «ملف الأسرة»; `?open=<id>` deep links keep the drawer. */
+  protected readonly desktop = mediaSignal(DESKTOP_QUERY);
+  protected readonly narrow = mediaSignal(NARROW_QUERY);
+  protected readonly sheetOpen = signal(false);
+  protected readonly facetsHidden = signal(false);
+
+  /** S3: the household page, with this list (its filters and page) to come back to. */
   protected openProfile(id: string): void {
-    void this.router.navigate(['/beneficiaries', id]);
+    void this.router.navigate(['/beneficiaries', id], { queryParams: { returnUrl: this.router.url } });
   }
 
+  // ─── the facet state (URL) ───────────────────────────────────────────────────────────────────────────────────────
+  private readonly facetQuery = new FacetQuery();
+  protected readonly selection = this.facetQuery.selection;
+  protected setSelection(next: FacetSelection): void {
+    // A dependent group goes with its parent: no centre without exactly one governorate, no village without one centre.
+    const out: Record<string, readonly string[]> = { ...next };
+    if ((out['governorate']?.length ?? 0) !== 1) {
+      delete out['center'];
+      delete out['village'];
+    }
+    if ((out['center']?.length ?? 0) !== 1) delete out['village'];
+    this.facetQuery.set(out);
+  }
+  protected readonly chosenCount = computed(() => facetCount(this.selection()));
+
+  // ─── the other filters (unchanged from FC-FIX-2, now under «فلاتر إضافية») ────────────────────────────────────────
   protected readonly includeInactive = signal(false);
   protected readonly searchText = signal('');
-  /** FC-FIX-2: the search the list asks with - 300 ms after the last keystroke (one request, one page reset). */
   private readonly appliedSearch = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
-
   protected typed(value: string): void {
     this.searchText.set(value);
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => this.appliedSearch.set(value), 300);
   }
-  protected readonly caseTypeFilter = signal('');
-  protected readonly priorityFilter = signal('');
   protected readonly incomeFilter = signal('');
   protected readonly educationFilter = signal('');
   protected readonly orphansOnly = signal(false);
   protected readonly disabledOnly = signal(false);
   protected readonly sort = signal<SortKey>('');
-  // FC W3: the case-study filters.
-  protected readonly statusFilter = signal('');
-  protected readonly governorateFilter = signal('');
   protected readonly needRootFilter = signal('');
   protected readonly opinionFilter = signal('');
-  protected readonly openNeedsOnly = signal(false);
-  protected readonly waitingLinesOnly = signal(false);
   protected readonly missingIdentityOnly = signal(false);
-  // FC-FIX-2 (W-H2, plan §4): the rest of the API's filters.
-  protected readonly centerFilter = signal('');
-  protected readonly villageFilter = signal('');
   protected readonly noStandardAddressOnly = signal(false);
   protected readonly netMin = signal<number | null>(null);
   protected readonly netMax = signal<number | null>(null);
@@ -121,28 +169,25 @@ export class BeneficiariesListPage {
   protected readonly perCapitaMax = signal<number | null>(null);
   protected readonly needCategoryFilter = signal('');
   protected readonly openMarriageOnly = signal(false);
+  protected readonly moreCount = computed(
+    () =>
+      [this.incomeFilter(), this.educationFilter(), this.needRootFilter(), this.opinionFilter()].filter(Boolean).length +
+      [this.orphansOnly(), this.disabledOnly(), this.missingIdentityOnly(), this.noStandardAddressOnly(), this.openMarriageOnly(), this.includeInactive()].filter(Boolean).length +
+      [this.netMin(), this.netMax(), this.perCapitaMin(), this.perCapitaMax()].filter((v) => v !== null).length,
+  );
 
   private readonly query = computed<BeneficiaryListQuery>(() => ({
-    // FC-FIX-1: «غير نشطة» needs the inactive rows - the API drops them first unless asked.
-    includeInactive: this.includeInactive() || this.statusFilter() === 'Inactive',
+    includeInactive: this.includeInactive() || (this.selection()['status'] ?? []).includes('Inactive'),
     searchText: this.appliedSearch(),
-    caseTypeId: this.caseTypeFilter() || undefined,
-    priorityId: this.priorityFilter() || undefined,
     incomeStatusId: this.incomeFilter() || undefined,
     educationStatusId: this.educationFilter() || undefined,
     hasOrphans: this.orphansOnly() || undefined,
     // Health data (plan §6): only ever sent by a holder of Members.Health — a 403 otherwise.
     hasDisabledMember: (this.canHealth() && this.disabledOnly()) || undefined,
     sort: this.sort() || undefined,
-    status: (this.statusFilter() || undefined) as FamilyStatus | undefined,
-    governorateId: this.governorateFilter() || undefined,
     needRootId: this.needRootFilter() || undefined,
     researcherOpinion: this.opinionFilter() || undefined,
-    hasOpenNeeds: this.openNeedsOnly() || undefined,
-    hasWaitingLines: this.waitingLinesOnly() || undefined,
     missingIdentity: this.missingIdentityOnly() || undefined,
-    centerId: (this.governorateFilter() && this.centerFilter()) || undefined,
-    villageId: (this.centerFilter() && this.villageFilter()) || undefined,
     noStandardAddress: this.noStandardAddressOnly() || undefined,
     netIncomeMin: this.netMin() ?? undefined,
     netIncomeMax: this.netMax() ?? undefined,
@@ -152,51 +197,133 @@ export class BeneficiariesListPage {
     hasOpenMarriageNeed: this.openMarriageOnly() || undefined,
   }));
 
-  protected readonly paging = new PagingQuery(() => this.query(), { firstPage: 0, total: (): number => this.total() });
-  protected readonly families = httpResource<readonly BeneficiarySummary[]>(() => ({
-    url: '/api/families',
-    params: new HttpParams({ fromObject: { ...beneficiaryListParams(this.query()), ...this.paging.params() } }),
-  }));
-  protected readonly items = computed(() => (this.families.hasValue() ? this.families.value() : undefined) ?? []);
-  protected readonly total = computed(() => totalCount(this.families.headers(), this.items().length));
-
-  /** The drawer's family (`?open=`) is read by id — never the whole list. */
-  protected readonly openFamily = httpResource<BeneficiarySummary>(() => {
-    const id = this.drawer.id();
-    return id ? `/api/families/${id}` : undefined;
+  /** The list's filter params: the query + every facet group as a comma list. The facets route takes exactly these. */
+  private readonly filterParams = computed<Record<string, string | number | boolean>>(() => {
+    const params = beneficiaryListParams(this.query());
+    for (const [group, values] of Object.entries(this.selection())) {
+      const key = GROUP_PARAM[group];
+      if (key && values.length) params[key] = values.join(',');
+    }
+    return params;
   });
 
-  protected readonly socialStatuses = rxResource({ stream: () => this.lookupsApi.socialStatusLookups(true) });
+  protected readonly paging = new PagingQuery(() => this.filterParams(), { firstPage: 0, total: (): number => this.total() });
+
+  // ─── M3: one stream - debounce 250 ms, list + facets together, a stale pair cancelled ───────────────────────────
+  private readonly reloadTick = signal(0);
+  protected readonly loading = signal(true);
+  private lastFacets: FamilyFacets | null = null;
+  private readonly wantFacets = computed(() => !this.narrow() || this.sheetOpen());
+  private readonly request = computed(() => ({
+    filters: this.filterParams(),
+    page: this.paging.params(),
+    facets: this.wantFacets(),
+    tick: this.reloadTick(),
+  }));
+  private readonly result = toSignal(
+    toObservable(this.request).pipe(
+      debounceTime(250),
+      tap(() => this.loading.set(true)),
+      switchMap((r) =>
+        forkJoin({
+          list: this.api.pageWith({ ...r.filters, ...r.page }),
+          facets: r.facets ? this.api.facets(r.filters) : of(this.lastFacets),
+        }).pipe(
+          map((x) => ({ ...x, error: false })),
+          catchError(() => of({ list: null, facets: this.lastFacets, error: true })),
+        ),
+      ),
+      tap((x) => {
+        this.loading.set(false);
+        if (x.facets) this.lastFacets = x.facets;
+      }),
+    ),
+    { initialValue: null },
+  );
+  protected readonly items = computed(() => this.result()?.list?.items ?? []);
+  protected readonly total = computed(() => this.result()?.list?.totalCount ?? 0);
+  protected readonly failed = computed(() => this.result()?.error === true);
+  protected readonly counts = computed<FacetCounts>(() => this.result()?.facets?.facets ?? {});
+
+  // ─── the facet groups ────────────────────────────────────────────────────────────────────────────────────────────
   private readonly caseTypes = rxResource({ stream: () => this.lookupsApi.caseTypeLookups(true) });
   private readonly priorities = rxResource({ stream: () => this.lookupsApi.priorityLookups(true) });
+  private readonly governorates = rxResource({ stream: () => this.caseApi.picker('governorates') });
+  private readonly oneGovernorate = computed(() => {
+    const g = this.selection()['governorate'] ?? [];
+    return g.length === 1 ? g[0] : null;
+  });
+  private readonly oneCenter = computed(() => {
+    const c = this.selection()['center'] ?? [];
+    return this.oneGovernorate() && c.length === 1 ? c[0] : null;
+  });
+  private readonly centers = rxResource({
+    params: () => this.oneGovernorate() ?? undefined,
+    stream: ({ params }) => this.caseApi.picker('centers', params),
+  });
+  private readonly villages = rxResource({
+    params: () => this.oneCenter() ?? undefined,
+    stream: ({ params }) => this.caseApi.picker('villages', params),
+  });
+  private static active(items: readonly { id: string; nameAr: string; isActive?: boolean }[] | undefined): { value: string; label: string }[] {
+    return (items ?? []).filter((i) => i.isActive !== false).map((i) => ({ value: i.id, label: i.nameAr }));
+  }
+  protected readonly groups = computed<readonly FacetGroup[]>(() => {
+    const groups: FacetGroup[] = [
+      { key: 'status', label: 'الحالة', options: (Object.keys(FAMILY_STATUS_LABELS) as FamilyStatus[]).map((value) => ({ value, label: householdStatusLabel(value) })) },
+      {
+        key: 'priority',
+        label: 'الأولوية',
+        options: [...(this.priorities.hasValue() ? this.priorities.value() : [])].sort((a, b) => a.rank - b.rank).filter((p) => p.isActive).map((p) => ({ value: p.id, label: p.nameAr })),
+      },
+      { key: 'governorate', label: 'المحافظة', options: BeneficiariesListPage.active(this.governorates.hasValue() ? this.governorates.value() : []) },
+    ];
+    if (this.oneGovernorate()) groups.push({ key: 'center', label: 'المركز', options: BeneficiariesListPage.active(this.centers.hasValue() ? this.centers.value() : []) });
+    if (this.oneCenter()) groups.push({ key: 'village', label: 'القرية', options: BeneficiariesListPage.active(this.villages.hasValue() ? this.villages.value() : []) });
+    groups.push(
+      { key: 'caseType', label: 'نوع الحالة', options: BeneficiariesListPage.active(this.caseTypes.hasValue() ? this.caseTypes.value() : []), collapsed: true },
+      { key: 'sponsored', label: 'الكفالة', options: [{ value: 'yes', label: 'مكفول' }, { value: 'no', label: 'غير مكفول' }] },
+      { key: 'needs', label: 'الاحتياجات', options: [{ value: 'open', label: 'مفتوحة' }, { value: 'waiting', label: 'بها انتظار' }] },
+      { key: 'income', label: 'الدخل', options: [{ value: 'negativeNet', label: 'صافي سالب' }, { value: 'noIncome', label: 'بلا دخل' }], collapsed: true },
+    );
+    return groups;
+  });
+
+  // ─── KPIs (unfiltered) ───────────────────────────────────────────────────────────────────────────────────────────
+  private readonly allFacets = rxResource({ params: () => this.reloadTick(), stream: () => this.api.facets({ includeInactive: true }) });
+  private readonly waitingCounts = rxResource({ stream: () => this.needsApi.waitingCounts() });
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const f = this.allFacets.hasValue() ? this.allFacets.value() : null;
+    const w = this.waitingCounts.hasValue() ? this.waitingCounts.value() : null;
+    const n = (v: number | undefined | null) => (v === undefined || v === null ? '—' : String(v));
+    return [
+      { key: 'total', label: 'إجمالي المستفيدين', value: n(f?.total) },
+      { key: 'active', label: 'نشطون', value: n(f?.facets['status']?.['Active']) },
+      { key: 'waiting', label: 'قائمة انتظار', value: n(f?.facets['status']?.['Waiting']), tone: 'warn' },
+      { key: 'waitingPeople', label: 'أفراد في الانتظار', value: n(w?.beneficiaries), tone: 'warn' },
+      { key: 'openNeeds', label: 'احتياجات مفتوحة', value: n(f?.facets['needs']?.['open']), detail: 'مستفيدون لديهم احتياج مفتوح' },
+      { key: 'sponsored', label: 'مستفيدون مكفولون', value: n(f?.facets['sponsored']?.['yes']), tone: 'accent' },
+    ];
+  });
+
+  // ─── «فلاتر إضافية» options ───────────────────────────────────────────────────────────────────────────────────────
   private readonly incomes = rxResource({ stream: () => this.familyLookups.picker('income', true) });
   private readonly educations = rxResource({ stream: () => this.familyLookups.picker('education', true) });
-
+  private readonly needRoots = rxResource({ stream: () => this.needsApi.pickerTree() });
   private static filterOptions(all: string, items: readonly { id: string; nameAr: string; isActive: boolean }[]): readonly FieldOption[] {
     return [{ value: '', label: all }, ...items.map((i) => ({ value: i.id, label: i.isActive ? i.nameAr : `${i.nameAr} (غير مفعّل)` }))];
   }
-  protected readonly caseTypeFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل الأنواع', (this.caseTypes.hasValue() ? this.caseTypes.value() : undefined) ?? []));
-  protected readonly priorityFilterOptions = computed(() =>
-    BeneficiariesListPage.filterOptions('كل الأولويات', [...((this.priorities.hasValue() ? this.priorities.value() : undefined) ?? [])].sort((a, b) => a.rank - b.rank)),
-  );
-  protected readonly incomeFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل حالات الدخل', (this.incomes.hasValue() ? this.incomes.value() : undefined) ?? []));
-  protected readonly educationFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل حالات التعليم', (this.educations.hasValue() ? this.educations.value() : undefined) ?? []));
-  private readonly governorates = rxResource({ stream: () => this.caseApi.picker('governorates') });
-  private readonly needRoots = rxResource({ stream: () => this.needsApi.pickerTree() });
-  private readonly waitingCounts = rxResource({ stream: () => this.needsApi.waitingCounts() });
-  protected readonly waiting = computed(() => (this.waitingCounts.hasValue() ? this.waitingCounts.value() : undefined) ?? null);
-  protected readonly statusFilterOptions: readonly FieldOption[] = [
-    { value: '', label: 'كل الحالات' },
-    ...(Object.entries(FAMILY_STATUS_LABELS) as [FamilyStatus, string][]).map(([value, label]) => ({ value, label })),
-  ];
-  protected readonly governorateFilterOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل المحافظات' },
-    ...((this.governorates.hasValue() ? this.governorates.value() : undefined) ?? []).map((g) => ({ value: g.id, label: g.nameAr })),
-  ]);
+  protected readonly incomeFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل حالات الدخل', this.incomes.hasValue() ? this.incomes.value() : []));
+  protected readonly educationFilterOptions = computed(() => BeneficiariesListPage.filterOptions('كل حالات التعليم', this.educations.hasValue() ? this.educations.value() : []));
   protected readonly needRootFilterOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الاحتياجات' },
-    ...((this.needRoots.hasValue() ? this.needRoots.value() : undefined) ?? []).map((r) => ({ value: r.id, label: r.nameAr })),
+    ...(this.needRoots.hasValue() ? this.needRoots.value() : []).map((r) => ({ value: r.id, label: r.nameAr })),
   ]);
+  protected readonly needCategoryFilterOptions = computed<readonly FieldOption[]>(() => {
+    const roots = this.needRoots.hasValue() ? this.needRoots.value() : [];
+    const root = roots.find((r) => r.id === this.needRootFilter());
+    return [{ value: '', label: 'كل البنود' }, ...(root ? selectableUnder(root) : []).map((f) => ({ value: f.node.id, label: f.path }))];
+  });
   protected readonly opinionFilterOptions: readonly FieldOption[] = [
     { value: '', label: 'كل آراء الباحث' },
     ...RESEARCHER_OPINIONS.map(([value, label]) => ({ value, label })),
@@ -208,38 +335,6 @@ export class BeneficiariesListPage {
     { value: 'netIncome', label: 'الترتيب: صافي الدخل' },
     { value: 'openNeedsCost', label: 'الترتيب: تكلفة الاحتياجات المفتوحة' },
   ];
-
-  // FC-FIX-2 (W-H2): the centre and village pickers follow the chosen governorate / centre; the item picker the chosen root.
-  private readonly centers = rxResource({
-    params: () => this.governorateFilter() || undefined,
-    stream: ({ params }) => this.caseApi.picker('centers', params),
-  });
-  private readonly villages = rxResource({
-    params: () => this.centerFilter() || undefined,
-    stream: ({ params }) => this.caseApi.picker('villages', params),
-  });
-  protected readonly centerFilterOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل المراكز' },
-    ...(this.centers.hasValue() ? this.centers.value() : []).map((c) => ({ value: c.id, label: c.nameAr })),
-  ]);
-  protected readonly villageFilterOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل القرى' },
-    ...(this.villages.hasValue() ? this.villages.value() : []).map((v) => ({ value: v.id, label: v.nameAr })),
-  ]);
-  protected readonly needCategoryFilterOptions = computed<readonly FieldOption[]>(() => {
-    const roots = this.needRoots.hasValue() ? this.needRoots.value() : [];
-    const root = roots.find((r) => r.id === this.needRootFilter());
-    return [{ value: '', label: 'كل البنود' }, ...(root ? selectableUnder(root) : []).map((f) => ({ value: f.node.id, label: f.path }))];
-  });
-  protected setGovernorate(id: string): void {
-    this.governorateFilter.set(id);
-    this.centerFilter.set('');
-    this.villageFilter.set('');
-  }
-  protected setCenter(id: string): void {
-    this.centerFilter.set(id);
-    this.villageFilter.set('');
-  }
   protected setNeedRoot(id: string): void {
     this.needRootFilter.set(id);
     this.needCategoryFilter.set('');
@@ -248,59 +343,63 @@ export class BeneficiariesListPage {
     return typeof v === 'number' && Number.isFinite(v) ? v : null;
   }
 
-  protected socialStatusName(id: string): string {
-    return (this.socialStatuses.hasValue() ? this.socialStatuses.value() : undefined)?.find((s) => s.id === id)?.nameAr ?? '—';
+  // ─── the table ───────────────────────────────────────────────────────────────────────────────────────────────────
+  protected initials(name: string): string {
+    return name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w.charAt(0))
+      .join(' ');
   }
-
+  protected addressText(row: BeneficiarySummary): string {
+    const a = row.standardAddress;
+    return [a?.governorateAr, a?.centerAr, a?.villageAr].filter(Boolean).join(' · ') || row.address || '—';
+  }
   protected readonly rowId = (row: BeneficiarySummary) => row.id;
   protected readonly cellText = (row: BeneficiarySummary, key: string): string => {
     switch (key) {
-      case 'familyNumber':
-        return row.familyNumber;
-      case 'fullNameAr':
-        return row.nameAr;
-      case 'head':
-        return row.head ? row.head.fullNameAr : '—';
-      case 'members':
-        return `${row.membersCount} / ${row.declaredHouseholdSize ?? '—'}`;
-      case 'socialStatus':
-        return row.head?.socialStatusAr ?? '—';
-      case 'caseType':
-        return caseTypeNames(row);
+      case 'beneficiary':
+        return `${row.nameAr} ${row.familyNumber}`;
+      case 'status':
+        return familyStatusLabel(row.status);
       case 'priority':
         return row.priority?.nameAr ?? '—';
-      case 'income':
-        return row.incomeStatus?.nameAr ?? '—';
+      case 'address':
+        return this.addressText(row);
+      case 'caseType':
+        return caseTypeNames(row);
+      case 'members':
+        return `${row.membersCount} / ${row.declaredHouseholdSize ?? '—'}`;
       case 'net':
         return row.totals ? money(row.totals.netIncome) : '—';
       case 'openNeeds':
         return row.totals ? String(row.totals.openNeedsCount) : '—';
-      case 'isActive':
-        return row.statusAr;
+      case 'sponsorships':
+        return String(row.activeSponsorships ?? 0);
       default:
         return '';
     }
   };
 
-  // ─── create ───────────────────────────────────────────────────────────────────────────────
+  // ─── create ──────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly createOpen = signal(false);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
     openOnNewParam(() => this.canCreate(), () => true, () => this.createOpen.set(true));
+    // P10: an old `?open=<id>` link (the list's drawer) lands on the household's page.
+    const open = this.route.snapshot.queryParamMap.get('open');
+    if (open) void this.router.navigate(['/beneficiaries', open], { replaceUrl: true });
   }
 
+  /** After register: the new household's page, «البيانات العامة», and the toast (owner revision). */
   protected onCreated(id: string): void {
     this.createOpen.set(false);
-    this.toast.show('تم تسجيل المستفيد والعائل.', 'success');
-    this.families.reload();
+    this.toast.show('تم تسجيل المستفيد والعائل', 'success');
+    this.reloadTick.update((n) => n + 1);
     this.referenceStore.invalidateAll();
-    void this.router.navigate(['/beneficiaries', id]);
-  }
-
-  protected onFamilySaved(): void {
-    this.families.reload();
-    this.openFamily.reload();
+    void this.router.navigate(['/beneficiaries', id, 'general']);
   }
 }
 

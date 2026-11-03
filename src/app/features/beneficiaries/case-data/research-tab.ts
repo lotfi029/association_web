@@ -10,6 +10,7 @@ import { RESEARCHER_OPINIONS, type ResearchRequest } from '@data/beneficiaries/m
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
+import { AmsFormWizard, AmsWizardStep, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
@@ -22,38 +23,51 @@ const EMPTY: ResearchRequest = {
 /** FC W2 (plan §5 «رأي الباحث والمراجع»): information only — saving it changes no status. */
 @Component({
   selector: 'app-family-research-tab',
-  imports: [AmsButton, AmsCard, AmsDate, AmsField],
+  imports: [AmsButton, AmsCard, AmsDate, AmsField, AmsFormWizard, AmsWizardStep],
   template: `
     <ams-card heading="رأي الباحث والمراجع" data-testid="research-card">
-      @if (!editing()) {
-        @if (research.value(); as r) {
-          <dl class="deflist" data-testid="research-view">
-            <dt>اسم الباحث</dt>
-            <dd>{{ r.researcherName || '—' }}</dd>
-            <dt>تاريخ البحث</dt>
-            <dd><ams-date [value]="r.researchDate" /></dd>
-            <dt>رأي الباحث</dt>
-            <dd data-testid="research-opinion">{{ r.researcherOpinionAr ?? '—' }}</dd>
-            <dt>نوع المساعدة المقترحة</dt>
-            <dd>{{ aidText(r.aidInKind, r.aidCash) }}</dd>
-            <dt>ملاحظات الباحث</dt>
-            <dd>{{ r.researcherNotes || '—' }}</dd>
-            <dt>اسم المراجع</dt>
-            <dd>{{ r.reviewerName || '—' }}</dd>
-            <dt>تاريخ المراجعة</dt>
-            <dd><ams-date [value]="r.reviewDate" /></dd>
-            <dt>ملاحظات المراجع</dt>
-            <dd>{{ r.reviewerNotes || '—' }}</dd>
-          </dl>
-        } @else if (research.isLoading()) {
-          <p class="muted">جارٍ التحميل…</p>
-        }
-        @if (canEdit()) {
-          <div class="form-actions">
-            <ams-button variant="secondary" size="sm" (click)="startEdit()" data-testid="research-edit">تعديل</ams-button>
-          </div>
-        }
-      } @else {
+      @if (research.value(); as r) {
+        <dl class="deflist" data-testid="research-view">
+          <dt>اسم الباحث</dt>
+          <dd>{{ r.researcherName || '—' }}</dd>
+          <dt>تاريخ البحث</dt>
+          <dd><ams-date [value]="r.researchDate" /></dd>
+          <dt>رأي الباحث</dt>
+          <dd data-testid="research-opinion">{{ r.researcherOpinionAr ?? '—' }}</dd>
+          <dt>نوع المساعدة المقترحة</dt>
+          <dd>{{ aidText(r.aidInKind, r.aidCash) }}</dd>
+          <dt>ملاحظات الباحث</dt>
+          <dd>{{ r.researcherNotes || '—' }}</dd>
+          <dt>اسم المراجع</dt>
+          <dd>{{ r.reviewerName || '—' }}</dd>
+          <dt>تاريخ المراجعة</dt>
+          <dd><ams-date [value]="r.reviewDate" /></dd>
+          <dt>ملاحظات المراجع</dt>
+          <dd>{{ r.reviewerNotes || '—' }}</dd>
+        </dl>
+      } @else if (research.isLoading()) {
+        <p class="muted">جارٍ التحميل…</p>
+      }
+      @if (canEdit()) {
+        <div class="form-actions">
+          <ams-button variant="secondary" size="sm" (click)="startEdit()" data-testid="research-edit">تعديل</ams-button>
+        </div>
+      }
+    </ams-card>
+
+    <!-- RD2 (§5b.2, M6 edit, no review): رأي الباحث · توصية المراجع; «حفظ الآن» from either step. -->
+    <ams-form-wizard
+      [open]="editing()"
+      (openChange)="editing.set($event)"
+      mode="edit"
+      title="رأي الباحث والمراجع"
+      [steps]="steps"
+      [busy]="busy()"
+      [dirty]="dirty()"
+      testId="research-form"
+      (saved)="save()"
+    >
+      <ng-template amsWizardStep="researcher">
         <div class="case-grid">
           <ams-field label="اسم الباحث" [optional]="true" [value]="draft().researcherName ?? ''" (valueChange)="patch('researcherName', $any($event) || null)" />
           <ams-field label="تاريخ البحث" kind="date" [optional]="true" [maxDate]="today" [value]="draft().researchDate ?? ''" (valueChange)="patch('researchDate', $any($event) || null)" />
@@ -70,6 +84,8 @@ const EMPTY: ResearchRequest = {
           </label>
         </div>
         <ams-field label="ملاحظات الباحث" kind="textarea" [optional]="true" [value]="draft().researcherNotes ?? ''" (valueChange)="patch('researcherNotes', $any($event) || null)" />
+      </ng-template>
+      <ng-template amsWizardStep="reviewer">
         <div class="case-grid">
           <ams-field label="اسم المراجع" [optional]="true" [value]="draft().reviewerName ?? ''" (valueChange)="patch('reviewerName', $any($event) || null)" />
           <ams-field label="تاريخ المراجعة" kind="date" [optional]="true" [maxDate]="today" [value]="draft().reviewDate ?? ''" (valueChange)="patch('reviewDate', $any($event) || null)" />
@@ -78,12 +94,8 @@ const EMPTY: ResearchRequest = {
         @if (error(); as e) {
           <p class="inline-error" role="alert" data-testid="research-error">{{ e }}</p>
         }
-        <div class="form-actions">
-          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save()" data-testid="research-save">حفظ</ams-button>
-          <ams-button variant="ghost" size="sm" (click)="editing.set(false)">إلغاء</ams-button>
-        </div>
-      }
-    </ams-card>
+      </ng-template>
+    </ams-form-wizard>
   `,
   styleUrls: ['../family-shared.scss', './case-data.scss'],
 })
@@ -103,6 +115,12 @@ export class FamilyResearchTab {
   protected readonly research = rxResource({ params: () => this.familyId(), stream: ({ params }) => this.api.research(params) });
 
   protected readonly editing = signal(false);
+  protected readonly steps: readonly WizardStep[] = [
+    { key: 'researcher', title: 'رأي الباحث', optional: true },
+    { key: 'reviewer', title: 'توصية المراجع', optional: true },
+  ];
+  private initial = '';
+  protected readonly dirty = computed(() => this.editing() && JSON.stringify(this.draft()) !== this.initial);
   protected readonly draft = signal<ResearchRequest>(EMPTY);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -128,6 +146,7 @@ export class FamilyResearchTab {
     }
 
     this.error.set(null);
+    this.initial = JSON.stringify(this.draft());
     this.editing.set(true);
   }
 

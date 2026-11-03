@@ -42,6 +42,12 @@ export function beneficiaryListParams(q: BeneficiaryListQuery): Record<string, s
  * `Beneficiaries.Contracts/Beneficiaries/BeneficiaryContracts.cs` and
  * `Beneficiaries.Infrastructure/Endpoints/BeneficiaryEndpoints.cs`.
  */
+/** RD2-R1: `GET /api/families/facets` - the filtered total and, per group, value → count. */
+export interface FamilyFacets {
+  readonly total: number;
+  readonly facets: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BeneficiariesApiService {
   private readonly http = inject(HttpClient);
@@ -58,6 +64,19 @@ export class BeneficiariesApiService {
     return this.http
       .get<readonly BeneficiarySummary[]>('/api/families', { params: beneficiaryListParams(query), observe: 'response' })
       .pipe(map((res) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, res.body?.length ?? 0) })));
+  }
+
+  /** RD2 (A2, M3): one page with raw params (the facet groups as comma lists) and its total. */
+  pageWith(params: Readonly<Record<string, string | number | boolean>>): Observable<{ items: readonly BeneficiarySummary[]; totalCount: number }> {
+    return this.http
+      .get<readonly BeneficiarySummary[]>('/api/families', { params: { ...params }, observe: 'response' })
+      .pipe(map((res) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, res.body?.length ?? 0) })));
+  }
+
+  /** RD2-R1 (P2, M3): the facet counts for EXACTLY the list's query (the same binder on the API) - each group counted
+   * with every other filter applied. Without `Members.Health` the needs/income groups leave out medical rows (M4). */
+  facets(params: Readonly<Record<string, string | number | boolean>>): Observable<FamilyFacets> {
+    return this.http.get<FamilyFacets>('/api/families/facets', { params: { ...params } });
   }
 
   /** `Inventory.Beneficiaries.View`. */

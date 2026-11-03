@@ -2,7 +2,7 @@
 
 ## STATUS
 
-- **Phase:** R5 (beneficiaries screens + forms) next.
+- **Phase:** R6 (sponsors + Finance sponsorships restyle) next.
 - **Branch (both repos):** `claude/ecstatic-darwin-eei3h0` - the session's mandated development branch (see D-1).
 - **Last commit:**
   - web: R4 (this commit), draft PR https://github.com/lotfi029/association_web/pull/23;
@@ -16,7 +16,8 @@
 | R1 | — | `1352db6` | 2026-11-03 | API facets, sponsors list, page size 20, terms; rd2 11/11; API PR #38 (draft) |
 | R2 | `a0e438d` | — | 2026-11-03 | shared UI: dialog, wizard, sheet, facet panel/chips/layout, filter bar, table stack, tabs select, KPI row, contact links, segmented, terms, FacetQuery, page size 20 |
 | R3 | `08efd89` | — | 2026-11-03 | terms (M8, 255 classified lines), routes `/beneficiaries*`, nav group «المستفيدون والكفلاء»; rd2-r3 20/0 |
-| R4 | (this commit) | — | 2026-11-03 | module settings `/beneficiaries/settings/<section>` (14 sections, one `LookupSection` + the moved need tree); main hub notice + redirects; rd2-r4 39/0 |
+| R4 | `9795220` | — | 2026-11-03 | module settings `/beneficiaries/settings/<section>` (14 sections, one `LookupSection` + the moved need tree); main hub notice + redirects; rd2-r4 39/0 |
+| R5 | (this commit) | — | 2026-11-03 | list (KPIs, facets, filter bar/sheet, M3 stream), household page `/beneficiaries/<id>/<tab>`, every module form → M6/M1 (no drawer left); rd2-r5 71/0 |
 
 ## DECISIONS
 
@@ -66,6 +67,19 @@
 | R4-5 | Centres and villages list ALL rows with a «كل المحافظات» / «كل المراكز» option (the old card required a parent first); adding still requires the parent filter (inline error otherwise). The parent's name is the extra column. | v2 §3.1 «parent filter where relevant». |
 | R4-6 | Permission matrix proof uses Admin (View + Update) and the Storekeeper (no `Settings.View` → no nav item, URL → `/not-authorized`). No seeded role holds `Settings.View` without `Update`; the «إضافة» / «تعديل» / «تعطيل» buttons are gated on `Settings.Update` in code (`LookupSection.canUpdate`). Granting a dev override for the proof would change grants (forbidden). | Rule: no grant change. |
 
+| R5-1 | The list's less common filters (income status, education, need root/item, researcher opinion, net and per-capita ranges, missing identity, no address, open marriage need, orphans, disability with Health, inactive) stay under a collapsible «فلاتر إضافية»; the facet groups are the seven of v2 §4.2. | No filter removed (no feature removal); the facets carry the common ones. |
+| R5-2 | KPI «أفراد في الانتظار» (from `/api/families/waiting-counts`) replaces the prompt's «أفراد نشطون». | No API returns an org-wide active-person count; the other five KPIs come from one unfiltered `/api/families/facets`. |
+| R5-3 | «تسجيل مستفيد جديد» keeps an optional «بقية الأفراد» step before «المراجعة» (the old form registered up to 29 others in the same request). | No feature removal; still ONE request. |
+| R5-4 | «بند دخل / مصروف»: the existing whole-list editor moved into ONE M1 md dialog per kind (one PUT replaces the lines, as before), not a dialog per line. | Container-only rule: the API saves the list as a set; a per-line dialog would change the save logic. |
+| R5-5 | «إضافة مرفق»: the drop zone stays on the tab (P12); choosing a file opens an M1 sm dialog for its title. | P12. Upload rules unchanged. |
+| R5-6 | «رأي الباحث» stays optional in the research wizard (the prompt's «text*»). | No validation change (§5b.3). |
+| R5-7 | Overlay focus: `ams-dialog` and `ams-form-wizard` now set `cdkTrapFocusAutoCapture` (focus back to the opener), mark their chosen first element `cdkFocusInitial`; `ams-menu-button` focuses its trigger before emitting a command item, so an overlay opened from a menu returns focus to the menu button. | Proof: every form @1440/@390 «focus back true». |
+| R5-8 | Member rows: the action buttons are hidden at `bp-phone`; a «إجراءات» menu (`ams-menu-button`, every action incl. «تعيين عائلًا») shows there instead. | v2 §5b.2 phone gap. |
+| R5-9 | Finance's sponsorships page now honours `?new=1&familyId=` (it had no `?new` handling): the same form opens with the household preset (its name through Finance's own lookup). | «كفالة جديدة» on the household page opens Finance's form, unchanged. |
+| R5-10 | The household page's tab ids are URL segments (`general · members · money · needs · housing · research · sponsorships · distributions · attachments · history`); an old `?section=<drawer tab id>` and an old list `?open=<id>` still land on the right tab/page. | P10. |
+| R5-11 | `TERMS` adopted in the R4/R5 code (`T.key` in templates); `core/nav/ia.ts` keeps literal labels because the e2e scripts load it with Node's type stripping (no aliased value import possible). `check-terms` counts `TERMS.key` and `T.key`; 4 unused keys dropped; `sponsors` / `personSpecific` land with R6. | |
+| R5-12 | Test note: after the M7 jump, Playwright's stability wait saw the wizard footer button as «detached» (a plain DOM click shows 0 mutations at rest, measured); the proof dispatches those two clicks. | Tooling, not product. |
+
 ## DEVIATIONS
 
 | id | deviation | why |
@@ -90,6 +104,16 @@
 | `/settings?s=ben-lookups` «+ إضافة أولوية» | `/beneficiaries/settings/prio` «+ إضافة» | `e2e/cloud/drw.mjs` |
 | first «+ إضافة» / the case-types card's «+ إضافة» | `ben-settings-add-social` / `ben-settings-add-ct` + `dialog-save` | `e2e/cloud/bsw0b.mjs` |
 | «إلغاء التفعيل» / «غير نشط» | «تعطيل» / «معطّل» (v2 §3.1 wording) | fcw1, bsw2, famw1 |
+| R5: register drawer, `create-save` | wizard `family-create`, steps `address · family · head · headData · members · review`, `wizard-next` / `wizard-save` | famw1, fcw0, fcw2, fcz, bsw1, bsw2 (updated at Z) |
+| `member-save`, `member-status-save` | wizard `member-editor` (`wizard-save`); dialog `member-status-dialog` (`dialog-save`); phone: `member-menu-<BEN_FAM_>` | famw1–3, fcw0 |
+| `family-status-save` | dialog `family-status-panel` (`dialog-save`, `ams-segmented`) | fcw0, bsw* |
+| `head-review` / `head-confirm`, `move-review` / `move-confirm`, `merge-review` / `merge-confirm` | wizards `head-dialog` / `move-wizard` / `merge-wizard` (`wizard-next` → `wizard-save`) | famw2, famw3 |
+| `need-drawer-save` | wizard `need-drawer` (add/edit), dialogs `need-status-dialog` / `need-document-dialog` (`dialog-save`) | fcw1, fcw2, fcz |
+| `housing-save`, `research-save`, `money-save-<kind>` | wizards `housing-form` / `research-form`, dialog `money-dialog-<kind>` | fcw0, fcz |
+| `export-run` | dialog `export-dialog` (`dialog-save`) | exw1 |
+| `ben-delete` (drawer button) | `profile-more` menu → «حذف المستفيد» | bsw4 |
+| list `?open=<id>` drawer, drawer `[role=tab]` | household page `/beneficiaries/<id>/<tab>` (`.ptab[data-tab]`) | every famw/fcw/bsw script |
+| edit info inside the drawer | `profile-more` → «تعديل بيانات المستفيد» (wizard `family-info-wizard`) | fcw0, bsw2 |
 
 ## LABEL CHANGES
 

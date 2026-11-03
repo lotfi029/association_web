@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 // FAM-W: the small classes the family screens share (component-scoped elsewhere in this repo, so each family
 // component lists this file in its styleUrl). Tokens only.
 .inline-error {
@@ -172,4 +174,41 @@ section {
   margin: 0 0 var(--s3);
   font-size: var(--fs-card);
   color: var(--heading);
+}
+
+// RD2 (M6): a wizard's «المراجعة» step - a two-column list of what was entered.
+.review-dl {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  dt {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+  dd {
+    margin: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+}
+
+// RD2 (M1): a dialog's fields, one column.
+.dlg-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+// RD2 (§5b.2): a member row's «⋯» menu on phones, its buttons on wider screens.
+.row-menu {
+  display: none;
+}
+@include bp.bp-phone {
+  .row-menu {
+    display: inline-block;
+  }
+  .row-buttons {
+    display: none;
+  }
 }

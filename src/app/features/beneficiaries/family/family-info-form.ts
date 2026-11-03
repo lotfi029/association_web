@@ -26,11 +26,9 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
       <p class="muted">جارٍ التحميل…</p>
     } @else {
     <div class="formgrid" [attr.data-testid]="testId()">
+      @if (part() !== 'address') {
       <div>
-        <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم العائل" [value]="draft().nameAr" (valueChange)="set('nameAr', $any($event))" />
-        @if (error('nameAr'); as e) {
-          <p class="inline-error">{{ e }}</p>
-        }
+        <ams-field label="اسم المستفيد" hint="يُكتب عادة باسم العائل" [value]="draft().nameAr" [error]="error('nameAr')" (valueChange)="set('nameAr', $any($event))" />
       </div>
       <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
       <ams-field label="الأولوية" kind="select" [optional]="true" [options]="priorityOptions()" [value]="draft().priorityId" (valueChange)="set('priorityId', $any($event) ?? '')" />
@@ -46,14 +44,15 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
         />
       </div>
       <div>
-        <ams-field label="عدد أفراد الأسرة المعلن" kind="number" [step]="1" [minValue]="0" [value]="draft().declaredHouseholdSize" (valueChange)="set('declaredHouseholdSize', $any($event))" />
-        @if (error('declaredHouseholdSize'); as e) {
-          <p class="inline-error">{{ e }}</p>
-        }
+        <ams-field label="عدد أفراد الأسرة المعلن" kind="number" [step]="1" [minValue]="0" [value]="draft().declaredHouseholdSize" [error]="error('declaredHouseholdSize')" (valueChange)="set('declaredHouseholdSize', $any($event))" />
       </div>
+      }
+      @if (part() !== 'data') {
       <div class="span-all">
         <app-address-block [value]="address()" (valueChange)="setAddress($event)" [required]="requireGovernorate()" [showErrors]="showErrors()" [held]="heldAddress()" [heldNames]="heldAddressNames()" />
       </div>
+      }
+      @if (part() !== 'address') {
       <ams-field label="بنك الطعام" kind="select" [optional]="true" [options]="yesNoFoodBank" [value]="yesNo(draft().benefitsFromFoodBank)" (valueChange)="set('benefitsFromFoodBank', fromYesNo($any($event)))" data-testid="family-foodbank" />
       <ams-field label="بطاقة التموين" kind="select" [optional]="true" [options]="yesNoRation" [value]="yesNo(draft().hasRationCard)" (valueChange)="set('hasRationCard', fromYesNo($any($event)))" data-testid="family-rationcard" />
       <ams-field label="حالة الدخل" kind="select" [optional]="true" [options]="incomeOptions()" [value]="draft().incomeStatusId" (valueChange)="set('incomeStatusId', $any($event) ?? '')" />
@@ -70,6 +69,7 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
       </div>
       <ams-field class="span-all" label="مصادر الدخل" [optional]="true" [value]="draft().incomeSources" (valueChange)="set('incomeSources', $any($event))" />
       <ams-field class="span-all" label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="set('notes', $any($event))" />
+      }
     </div>
     }
   `,
@@ -86,6 +86,8 @@ export class FamilyInfoForm {
   readonly testId = input('family-info-form');
   /** FC W2 (D6): registration requires the governorate; an edit does not. */
   readonly requireGovernorate = input(false);
+  /** RD2 (A6 / M6): which part a wizard step shows - the address alone, everything but the address, or all of it. */
+  readonly part = input<'all' | 'address' | 'data'>('all');
   /** FC W2: the address the family holds, and its names (an inactive held value stays shown). */
   readonly heldAddress = input<AddressDraft | null>(null);
   readonly heldAddressNames = input<{ readonly governorate?: string | null; readonly center?: string | null; readonly village?: string | null } | null>(null);

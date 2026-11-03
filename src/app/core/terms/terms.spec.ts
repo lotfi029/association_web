@@ -9,7 +9,7 @@ describe('RD2 terms (A5)', () => {
       expect(value.length).toBeGreaterThan(0);
     }
     expect(TERMS.household).toBe('المستفيد');
-    expect(TERMS.person).toBe('الفرد');
+    expect(TERMS.persons).toBe('الأفراد');
     expect(TERMS.head).toBe('العائل');
   });
 

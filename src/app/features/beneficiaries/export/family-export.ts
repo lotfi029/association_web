@@ -1,13 +1,13 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { TERMS } from '@core/terms/terms';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
 import { downloadFile } from '@core/http/download';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
-import { AmsButton } from '@ui/button/button';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { ToastBus } from '@util/toast-bus';
@@ -37,18 +37,18 @@ export function sectionsParam(chosen: readonly number[], visible: readonly numbe
 
 /**
  * FC W4 (plan §6 «تصدير»): one menu on the family page — the dossier as PDF or Word (`Inventory.Beneficiaries.Export`),
- * «اختيار الأقسام…» (a drawer with the ten sections; «الاحتياجات الطبية» only with Members.Health), the case-study form
+ * «اختيار الأقسام…» (a centred dialog (M1, RD2) with the ten sections; «الاحتياجات الطبية» only with Members.Health), the case-study form
  * filled in, and the blank form (`View`). Every file comes from the server (`no-store`, the Arabic file name in
  * `Content-Disposition`); a 429 (the export rate limit) shows the server's sentence.
  */
 @Component({
   selector: 'app-family-export',
-  imports: [AmsButton, AmsCheckList, AmsDrawer, AmsField, AmsMenuButton],
+  imports: [AmsCheckList, AmsDialog, AmsField, AmsMenuButton],
   template: `
     @if (items().length) {
       <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="family-export" [items]="items()" (selected)="run($event)" />
     }
-    <ams-drawer [open]="sectionsOpen()" title="تصدير ملف المستفيد — اختيار الأقسام" (closed)="sectionsOpen.set(false)">
+    <ams-dialog [open]="sectionsOpen()" (openChange)="sectionsOpen.set($event)" [title]="'تصدير ' + T.householdFile" subtitle="اختيار الأقسام" size="md" saveLabel="تصدير" [busy]="busy()" testId="export-dialog" (saved)="exportChosen()">
       @if (sectionsOpen()) {
         <div class="export-form" data-testid="export-sections">
           <ams-check-list label="الأقسام" [min]="1" [options]="sectionOptions()" [value]="chosen()" (valueChange)="chosen.set($event)" [showErrors]="tried()" />
@@ -56,13 +56,9 @@ export function sectionsParam(chosen: readonly number[], visible: readonly numbe
           @if (error(); as e) {
             <p class="inline-error" role="alert" data-testid="export-error">{{ e }}</p>
           }
-          <div class="form-actions">
-            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="exportChosen()" data-testid="export-run">تصدير</ams-button>
-            <ams-button variant="ghost" size="sm" (click)="sectionsOpen.set(false)">إلغاء</ams-button>
-          </div>
         </div>
       }
-    </ams-drawer>
+    </ams-dialog>
   `,
   styleUrls: ['../family-shared.scss'],
   styles: `
@@ -77,6 +73,7 @@ export function sectionsParam(chosen: readonly number[], visible: readonly numbe
   `,
 })
 export class FamilyExport {
+  protected readonly T = TERMS;
   private readonly http = inject(HttpClient);
   private readonly permissions = inject(PermissionService);
   private readonly errorDisplay = inject(ErrorDisplayService);

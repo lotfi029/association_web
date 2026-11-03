@@ -1,55 +1,97 @@
-<ams-drawer [open]="open()" title="تسجيل مستفيد جديد" (closed)="close()">
-  @if (error(); as e) {
-    <p class="inline-error" role="alert" data-testid="family-create-error">{{ e }}</p>
-  }
+<ams-form-wizard
+  #wz
+  [open]="open()"
+  (openChange)="$event || close()"
+  [title]="T.registerHousehold"
+  subtitle="مستفيد وعائله في طلب واحد"
+  [steps]="steps"
+  [validate]="validate"
+  [errorMap]="errorMap"
+  [busy]="busy()"
+  [dirty]="dirty()"
+  saveLabel="تسجيل المستفيد"
+  testId="family-create"
+  (saved)="save()"
+>
+  <ng-template amsWizardStep="address">
+    <div data-testid="create-step-address">
+      <app-family-info-form [(draft)]="family" part="address" [showErrors]="tried()" [requireGovernorate]="true" testId="family-info-address" />
+    </div>
+  </ng-template>
 
-  <section class="create-part" aria-labelledby="create-part-family" data-testid="create-step-family">
-    <h3 id="create-part-family" class="create-part__title">بيانات المستفيد</h3>
-    <app-family-info-form [(draft)]="family" [showErrors]="tried()" [requireGovernorate]="true" />
-  </section>
+  <ng-template amsWizardStep="family">
+    <div data-testid="create-step-family">
+      <app-family-info-form [(draft)]="family" part="data" [showErrors]="tried()" [requireGovernorate]="true" />
+    </div>
+  </ng-template>
 
-  <section class="create-part" aria-labelledby="create-part-head" data-testid="create-step-head">
-    <h3 id="create-part-head" class="create-part__title">العائل</h3>
-    <p class="muted">العائل هو أول مستفيد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير العائل».</p>
-    <app-member-form
-      testId="member-form-head"
-      [(draft)]="head"
-      [rules]="headRules"
-      [canHealth]="memberLookups.canHealth()"
-      [lookups]="memberLookups.lookups()"
-      [showErrors]="tried()"
-      [serverErrors]="serverFor(-1)"
-      [conflict]="conflictFor(-1)"
-    />
-  </section>
+  <ng-template amsWizardStep="head">
+    <div data-testid="create-step-head">
+      <p class="muted">العائل هو أول فرد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير العائل».</p>
+      <app-member-form testId="member-form-head" part="basic" [(draft)]="head" [rules]="headRules" [showErrors]="tried()" [serverErrors]="serverFor(-1)" />
+      <app-member-form
+        testId="member-form-head-id"
+        part="identity"
+        [(draft)]="head"
+        [rules]="headRules"
+        [showErrors]="tried()"
+        [serverErrors]="serverFor(-1)"
+        [conflict]="conflictFor(-1)"
+      />
+    </div>
+  </ng-template>
 
-  <section class="create-part" aria-labelledby="create-part-members" data-testid="create-step-members">
-    <h3 id="create-part-members" class="create-part__title">بقية الأفراد (اختياري)</h3>
-    <p class="muted">أضفهم الآن أو لاحقًا من ملف المستفيد ({{ members().length }} من {{ maxMembers }}).</p>
-    @for (m of members(); track $index; let i = $index) {
-      <div class="member-block" [attr.data-testid]="'create-member-' + i">
-        <div class="member-block__head">
-          <b>فرد {{ i + 1 }}</b>
-          <ams-button variant="ghost" size="sm" (click)="removeMember(i)">إزالة</ams-button>
+  <ng-template amsWizardStep="headData">
+    <div data-testid="create-step-head-data">
+      <app-member-form testId="member-form-head-edu" part="eduwork" [(draft)]="head" [rules]="headRules" [lookups]="memberLookups.lookups()" [showErrors]="tried()" />
+      <app-member-form testId="member-form-head-health" part="health" [(draft)]="head" [rules]="headRules" [canHealth]="memberLookups.canHealth()" [lookups]="memberLookups.lookups()" />
+    </div>
+  </ng-template>
+
+  <ng-template amsWizardStep="members">
+    <div data-testid="create-step-members">
+      <p class="muted">أضفهم الآن أو لاحقًا من ملف المستفيد ({{ members().length }} من {{ maxMembers }}).</p>
+      @for (m of members(); track $index; let i = $index) {
+        <div class="member-block" [attr.data-testid]="'create-member-' + i">
+          <div class="member-block__head">
+            <b>فرد {{ i + 1 }}</b>
+            <ams-button variant="ghost" size="sm" (click)="removeMember(i)">إزالة</ams-button>
+          </div>
+          <app-member-form
+            [testId]="'member-form-' + i"
+            [draft]="m"
+            (draftChange)="setMember(i, $event)"
+            [rules]="memberRules"
+            [canHealth]="memberLookups.canHealth()"
+            [lookups]="memberLookups.lookups()"
+            [showErrors]="tried()"
+            [serverErrors]="serverFor(i)"
+            [conflict]="conflictFor(i)"
+          />
         </div>
-        <app-member-form
-          [testId]="'member-form-' + i"
-          [draft]="m"
-          (draftChange)="setMember(i, $event)"
-          [rules]="memberRules"
-          [canHealth]="memberLookups.canHealth()"
-          [lookups]="memberLookups.lookups()"
-          [showErrors]="tried()"
-          [serverErrors]="serverFor(i)"
-          [conflict]="conflictFor(i)"
-        />
-      </div>
-    }
-    <ams-button variant="secondary" size="sm" [disabled]="members().length >= maxMembers" (click)="addMember()" data-testid="create-add-member">إضافة فرد</ams-button>
-  </section>
+      }
+      <ams-button variant="secondary" size="sm" [disabled]="members().length >= maxMembers" (click)="addMember()" data-testid="create-add-member">إضافة فرد</ams-button>
+    </div>
+  </ng-template>
 
-  <div class="form-actions">
-    <ams-button variant="primary" [disabled]="busy()" (click)="save()" data-testid="create-save">تسجيل المستفيد</ams-button>
-    <ams-button variant="ghost" (click)="close()">إلغاء</ams-button>
-  </div>
-</ams-drawer>
+  <ng-template amsWizardStep="review">
+    <dl class="review-dl" data-testid="create-review">
+      <dt>اسم المستفيد</dt>
+      <dd>{{ family().nameAr || '—' }}</dd>
+      <dt>نوع الحالة</dt>
+      <dd>{{ caseTypeText() }}</dd>
+      <dt>الأولوية</dt>
+      <dd>{{ priorityText() }}</dd>
+      <dt>الهاتف</dt>
+      <dd><span dir="ltr">{{ family().phone || '—' }}</span></dd>
+      <dt>العنوان</dt>
+      <dd>{{ family().address || (family().governorateId ? 'محدد' : '—') }}</dd>
+      <dt>العائل</dt>
+      <dd>{{ head().fullNameAr || '—' }}</dd>
+      <dt>رقم الهوية</dt>
+      <dd><span dir="ltr">{{ head().nationalId || '—' }}</span></dd>
+      <dt>بقية الأفراد</dt>
+      <dd>{{ members().length }}</dd>
+    </dl>
+  </ng-template>
+</ams-form-wizard>

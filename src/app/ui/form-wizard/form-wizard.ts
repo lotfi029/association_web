@@ -155,7 +155,11 @@ export class AmsFormWizard {
             ? pane.querySelector<HTMLElement>('[aria-invalid="true"], .ams-fgroup--invalid input, .ams-fgroup--invalid select')
             : pane.querySelector<HTMLElement>('input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])');
         this.focusPending = null;
-        (target ?? pane.querySelector<HTMLElement>('h3'))?.focus();
+        const first = target ?? pane.querySelector<HTMLElement>('h3');
+        // `cdkTrapFocusAutoCapture` also focuses on open: point it at the same element.
+        this.host.querySelectorAll('[cdkFocusInitial]').forEach((el) => el.removeAttribute('cdkFocusInitial'));
+        first?.setAttribute('cdkFocusInitial', '');
+        first?.focus();
       });
     });
   }

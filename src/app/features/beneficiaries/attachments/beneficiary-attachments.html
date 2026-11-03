@@ -4,44 +4,35 @@
   </div>
 
   @if (canManage()) {
-    <div class="att__upload" [class.att__upload--busy]="uploading()" data-testid="att-upload">
+    <!-- RD2 (§5b.2): the drop zone stays on the tab; choosing a file opens a small dialog for its title (M1 sm). Rules unchanged. -->
+    <div class="att__upload" data-testid="att-upload">
       @if (full()) {
         <p class="att__note">بلغ المستفيد الحد الأقصى من المرفقات ({{ limit }}). احذف مرفقًا قبل رفع آخر.</p>
       } @else {
-        <ams-field
-          label="عنوان المرفق"
-          [hint]="'حتى ' + titleMax + ' حرفًا'"
-          [disabled]="uploading()"
-          [value]="title()"
-          (valueChange)="title.set($any($event) ?? '')"
-        />
-        @if (titleError(); as msg) {
-          <span class="att__error" role="alert">{{ msg }}</span>
-        }
         @for (k of [dropKey()]; track k) {
           <ams-file-drop
             label="اسحب ملفًا هنا أو اضغط للاختيار (صورة أو PDF أو وورد أو إكسل)"
             [allowedExtensions]="extensions"
             [maxMb]="maxMb"
             [disabled]="uploading()"
-            (fileSelected)="chosen.set($event); uploadError.set(null)"
+            (fileSelected)="pick($event)"
             (cleared)="chosen.set(null)"
           />
+        }
+      }
+    </div>
+    <ams-dialog [(open)]="uploadOpen" title="إضافة مرفق" [subtitle]="chosen()?.name ?? null" size="sm" saveLabel="رفع المرفق" [busy]="uploading()" [dirty]="!!title()" testId="att-upload-dialog" (saved)="upload()" (closed)="cancelUpload()">
+      <div class="dlg-form">
+        <ams-field label="عنوان المرفق" [hint]="'حتى ' + titleMax + ' حرفًا'" [disabled]="uploading()" [value]="title()" [error]="titleError()" (valueChange)="title.set($any($event) ?? '')" />
+        <p class="att__note">الملف: <span dir="ltr">{{ chosen()?.name ?? '—' }}</span></p>
+        @if (uploading() && progress() !== null) {
+          <p class="att__note">جارٍ الرفع… <span class="num" dir="ltr">{{ progress() }}%</span></p>
         }
         @if (uploadError(); as msg) {
           <span class="att__error" role="alert" data-testid="att-upload-error">{{ msg }}</span>
         }
-        <div class="att__actions">
-          <ams-button variant="primary" size="sm" [disabled]="uploading() || !chosen()" (click)="upload()">
-            @if (uploading()) {
-              جارٍ الرفع…@if (progress() !== null) { <span class="num" dir="ltr">{{ progress() }}%</span> }
-            } @else {
-              رفع المرفق
-            }
-          </ams-button>
-        </div>
-      }
-    </div>
+      </div>
+    </ams-dialog>
   }
 
   @if (list.isLoading() && !list.hasValue()) {

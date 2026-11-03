@@ -1,101 +1,70 @@
-<ams-drawer [open]="open()" title="دمج في مستفيد آخر" (closed)="open.set(false)">
-  @if (open()) {
-    <section data-testid="merge-wizard">
-      <h3 class="step-title">1. ما يمنع الدمج</h3>
-      @if (blockersError(); as e) {
-        <p class="inline-error" role="alert">{{ e }}</p>
-        <ams-button variant="ghost" size="sm" (click)="loadBlockers()">إعادة المحاولة</ams-button>
-      } @else if (blockers() === null) {
-        <p class="muted">جارٍ التحقق…</p>
-      } @else if (blockers()!.length) {
-        <p class="field-warning">لا يمكن الدمج قبل إنهاء أو إلغاء ما يلي:</p>
-        <app-blocker-list [blockers]="blockers()!" />
-        <ams-button variant="ghost" size="sm" (click)="loadBlockers()" data-testid="merge-recheck"
-          >إعادة التحقق</ams-button
-        >
-      } @else {
-        <p class="muted" data-testid="merge-no-blockers">لا شيء يمنع الدمج.</p>
-      }
-    </section>
-
-    @if (blockers()?.length === 0) {
-      <section>
-        <h3 class="step-title">2. المستفيد الذي يُدمج فيه</h3>
-        <app-family-target-picker [excludeId]="family().id" (picked)="pickTarget($event)" />
-        @if (tried() && !target()) {
-          <p class="inline-error">اختر المستفيد المستهدف.</p>
-        }
-      </section>
-
-      <section>
-        <h3 class="step-title">
-          3. صلة كل فرد بعائل المستفيد المستهدف ({{ target()?.head?.fullNameAr ?? '—' }})
-        </h3>
-        <app-relations-table
-          testId="merge-relations"
-          caption="صلته بعائل المستفيد المستهدف"
-          [(rows)]="relations"
-          [labels]="labels()"
-          [showErrors]="tried()"
-          [choose]="true"
-        />
-        @if (!relationsComplete()) {
-          <p [class]="tried() ? 'inline-error' : 'muted'" data-testid="merge-relations-hint">اختر صلة القرابة لكل فرد</p>
-        }
-      </section>
-
-      <section>
-        <app-reason-fields [(kind)]="reasonKind" [(text)]="reasonText" [showErrors]="tried()" />
-      </section>
+<ams-form-wizard
+  #wz
+  [(open)]="open"
+  title="دمج في مستفيد آخر"
+  [subtitle]="family().nameAr"
+  [steps]="steps"
+  [validate]="validate"
+  [errorMap]="errorMap"
+  [busy]="busy()"
+  [dirty]="!!target() || !!reasonText()"
+  saveLabel="تأكيد الدمج"
+  testId="merge-wizard"
+  (saved)="confirm()"
+>
+  <ng-template amsWizardStep="blockers">
+    @if (blockersError(); as e) {
+      <p class="inline-error" role="alert">{{ e }}</p>
+      <ams-button variant="ghost" size="sm" (click)="loadBlockers()">إعادة المحاولة</ams-button>
+    } @else if (blockers() === null) {
+      <p class="muted">جارٍ التحقق…</p>
+    } @else if (blockers()!.length) {
+      <p class="field-warning">لا يمكن الدمج قبل إنهاء أو إلغاء ما يلي:</p>
+      <app-blocker-list [blockers]="blockers()!" />
+      <ams-button variant="ghost" size="sm" (click)="loadBlockers()" data-testid="merge-recheck">إعادة التحقق</ams-button>
+    } @else {
+      <p class="muted" data-testid="merge-no-blockers">لا شيء يمنع الدمج.</p>
     }
-
-    @if (reviewing() && target(); as t) {
-      <section class="note" data-testid="merge-summary">
-        <dl class="summary">
-          <dt>المستفيد</dt>
-          <dd>
-            <span dir="ltr">{{ family().familyNumber }}</span> — {{ family().nameAr }}
-          </dd>
-          <dt>تُدمج في</dt>
-          <dd>
-            <span dir="ltr">{{ t.familyNumber }}</span> — {{ t.nameAr }}
-          </dd>
-          <dt>الأفراد المنتقلون</dt>
-          <dd>{{ active().length }}</dd>
-          @for (r of relations(); track r.beneficiaryId) {
-            <dt>{{ labels()[r.beneficiaryId]?.name }}</dt>
-            <dd>{{ relationText(r) }}</dd>
-          }
-          <dt>بعد الدمج</dt>
-          <dd>تصبح هذا المستفيد غير نشطة ولا تُضاف إليها بيانات جديدة.</dd>
-        </dl>
-      </section>
-    }
-
     @if (error(); as e) {
       <p class="inline-error" role="alert" data-testid="merge-error">{{ e }}</p>
     }
+  </ng-template>
 
-    <div class="form-actions">
-      @if (!reviewing()) {
-        <ams-button
-          variant="primary"
-          [disabled]="blocked() || !relationsComplete()"
-          (click)="review()"
-          data-testid="merge-review"
-          >مراجعة</ams-button
-        >
-      } @else {
-        <ams-button
-          variant="danger"
-          [disabled]="busy() || blocked()"
-          (click)="confirm()"
-          data-testid="merge-confirm"
-          >تأكيد الدمج</ams-button
-        >
-        <ams-button variant="ghost" (click)="reviewing.set(false)">تعديل</ams-button>
-      }
-      <ams-button variant="ghost" (click)="open.set(false)">إلغاء</ams-button>
-    </div>
-  }
-</ams-drawer>
+  <ng-template amsWizardStep="target">
+    <app-family-target-picker [excludeId]="family().id" (picked)="pickTarget($event)" />
+    @if (target(); as t) {
+      <p class="muted">المختار: <span dir="ltr">{{ t.familyNumber }}</span> — {{ t.nameAr }}</p>
+    }
+  </ng-template>
+
+  <ng-template amsWizardStep="relations">
+    <p class="muted">صلة كل فرد بعائل المستفيد المستهدف ({{ target()?.head?.fullNameAr ?? '—' }})</p>
+    <app-relations-table testId="merge-relations" caption="صلته بعائل المستفيد المستهدف" [(rows)]="relations" [labels]="labels()" [showErrors]="tried()" [choose]="true" />
+    @if (!relationsComplete()) {
+      <p [class]="tried() ? 'inline-error' : 'muted'" data-testid="merge-relations-hint">اختر صلة القرابة لكل فرد</p>
+    }
+  </ng-template>
+
+  <ng-template amsWizardStep="reason">
+    <app-reason-fields [(kind)]="reasonKind" [(text)]="reasonText" [showErrors]="tried()" />
+  </ng-template>
+
+  <ng-template amsWizardStep="review">
+    @if (target(); as t) {
+      <dl class="review-dl" data-testid="merge-summary">
+        <dt>المستفيد</dt>
+        <dd><span dir="ltr">{{ family().familyNumber }}</span> — {{ family().nameAr }}</dd>
+        <dt>يُدمج في</dt>
+        <dd><span dir="ltr">{{ t.familyNumber }}</span> — {{ t.nameAr }}</dd>
+        <dt>الأفراد المنتقلون</dt>
+        <dd>{{ active().length }}</dd>
+        @for (r of relations(); track r.beneficiaryId) {
+          <dt>{{ labels()[r.beneficiaryId]?.name }}</dt>
+          <dd>{{ relationText(r) }}</dd>
+        }
+        <dt>بعد الدمج</dt>
+        <dd>يصبح هذا المستفيد غير نشط ولا تُضاف إليه بيانات جديدة.</dd>
+      </dl>
+    }
+  </ng-template>
+</ams-form-wizard>

@@ -9,6 +9,7 @@ import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { HOUSING_CHOICES, type Housing, type HousingRequest } from '@data/beneficiaries/models/case-data.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsFormWizard, AmsWizardStep, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { ToastBus } from '@util/toast-bus';
 
@@ -33,49 +34,66 @@ const EMPTY: HousingRequest = {
 /** FC W2 (plan §5 «السكن»): the family's dwelling — every field optional; the Arabic words come from the API on reads. */
 @Component({
   selector: 'app-family-housing-tab',
-  imports: [AmsButton, AmsCard, AmsField],
+  imports: [AmsButton, AmsCard, AmsField, AmsFormWizard, AmsWizardStep],
   template: `
     <ams-card heading="السكن" data-testid="housing-card">
-      @if (!editing()) {
-        @if (housing.value(); as h) {
-          <dl class="deflist" data-testid="housing-view">
-            @for (f of fields; track f.key) {
-              <dt>{{ f.label }}</dt>
-              <dd>{{ arabic(h, f.key) ?? '—' }}</dd>
-            }
-            <dt>عدد الطوابق</dt>
-            <dd class="num">{{ h.floorsCount ?? '—' }}</dd>
-            <dt>عدد الحجرات</dt>
-            <dd class="num">{{ h.roomsCount ?? '—' }}</dd>
-            <dt>ملاحظات</dt>
-            <dd>{{ h.notes || '—' }}</dd>
-          </dl>
-        } @else if (housing.isLoading()) {
-          <p class="muted">جارٍ التحميل…</p>
-        }
-        @if (canEdit()) {
-          <div class="form-actions">
-            <ams-button variant="secondary" size="sm" (click)="startEdit()" data-testid="housing-edit">تعديل</ams-button>
-          </div>
-        }
-      } @else {
-        <div class="case-grid">
+      @if (housing.value(); as h) {
+        <dl class="deflist" data-testid="housing-view">
           @for (f of fields; track f.key) {
+            <dt>{{ f.label }}</dt>
+            <dd>{{ arabic(h, f.key) ?? '—' }}</dd>
+          }
+          <dt>عدد الطوابق</dt>
+          <dd class="num">{{ h.floorsCount ?? '—' }}</dd>
+          <dt>عدد الحجرات</dt>
+          <dd class="num">{{ h.roomsCount ?? '—' }}</dd>
+          <dt>ملاحظات</dt>
+          <dd>{{ h.notes || '—' }}</dd>
+        </dl>
+      } @else if (housing.isLoading()) {
+        <p class="muted">جارٍ التحميل…</p>
+      }
+      @if (canEdit()) {
+        <div class="form-actions">
+          <ams-button variant="secondary" size="sm" (click)="startEdit()" data-testid="housing-edit">تعديل</ams-button>
+        </div>
+      }
+    </ams-card>
+
+    <!-- RD2 (§5b.2, M6 edit, no review): المسكن · الحالة والأجهزة; «حفظ الآن» from either step. -->
+    <ams-form-wizard
+      [open]="editing()"
+      (openChange)="editing.set($event)"
+      mode="edit"
+      title="السكن"
+      [steps]="steps"
+      [validate]="validate"
+      [busy]="busy()"
+      [dirty]="dirty()"
+      testId="housing-form"
+      (saved)="save()"
+    >
+      <ng-template amsWizardStep="dwelling">
+        <div class="case-grid">
+          @for (f of dwellingFields; track f.key) {
             <ams-field [label]="f.label" kind="select" [optional]="true" [options]="options(f.key)" [value]="draft()[f.key] ?? ''" (valueChange)="patch(f.key, $any($event) || null)" [attr.data-testid]="'housing-' + f.key" />
           }
           <ams-field label="عدد الطوابق" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().floorsCount" (valueChange)="patch('floorsCount', $any($event))" />
           <ams-field label="عدد الحجرات" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().roomsCount" (valueChange)="patch('roomsCount', $any($event))" data-testid="housing-rooms" />
         </div>
-        <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes ?? ''" (valueChange)="patch('notes', $any($event) || null)" />
         @if (error(); as e) {
           <p class="inline-error" role="alert" data-testid="housing-error">{{ e }}</p>
         }
-        <div class="form-actions">
-          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save()" data-testid="housing-save">حفظ</ams-button>
-          <ams-button variant="ghost" size="sm" (click)="editing.set(false)">إلغاء</ams-button>
+      </ng-template>
+      <ng-template amsWizardStep="condition">
+        <div class="case-grid">
+          @for (f of conditionFields; track f.key) {
+            <ams-field [label]="f.label" kind="select" [optional]="true" [options]="options(f.key)" [value]="draft()[f.key] ?? ''" (valueChange)="patch(f.key, $any($event) || null)" [attr.data-testid]="'housing-' + f.key" />
+          }
         </div>
-      }
-    </ams-card>
+        <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes ?? ''" (valueChange)="patch('notes', $any($event) || null)" />
+      </ng-template>
+    </ams-form-wizard>
   `,
   styleUrls: ['../family-shared.scss', './case-data.scss'],
 })
@@ -89,6 +107,20 @@ export class FamilyHousingTab {
   readonly readOnly = input(false);
 
   protected readonly fields = CHOICE_FIELDS;
+  protected readonly dwellingFields = CHOICE_FIELDS.filter((f) => f.key === 'dwellingType' || f.key === 'tenure');
+  protected readonly conditionFields = CHOICE_FIELDS.filter((f) => f.key !== 'dwellingType' && f.key !== 'tenure');
+  protected readonly steps: readonly WizardStep[] = [
+    { key: 'dwelling', title: 'المسكن', optional: true },
+    { key: 'condition', title: 'الحالة والأجهزة', optional: true },
+  ];
+  private initial = '';
+  protected readonly dirty = computed(() => this.editing() && JSON.stringify(this.draft()) !== this.initial);
+  protected readonly validate = (key: string): WizardErrors => {
+    if (key !== 'dwelling') return {};
+    const d = this.draft();
+    const bad = [d.floorsCount, d.roomsCount].some((n) => n !== null && (!Number.isInteger(n) || n < 0 || n > 50));
+    return bad ? { _: 'عدد الطوابق والغرف رقم صحيح من 0 إلى 50.' } : {};
+  };
   protected readonly canEdit = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
   protected readonly housing = rxResource({ params: () => this.familyId(), stream: ({ params }) => this.api.housing(params) });
 
@@ -116,6 +148,7 @@ export class FamilyHousingTab {
       bathroom: h.bathroom, roof: h.roof, walls: h.walls, flooring: h.flooring, paint: h.paint,
       overallCondition: h.overallCondition, notes: h.notes,
     } : EMPTY);
+    this.initial = JSON.stringify(this.draft());
     this.error.set(null);
     this.editing.set(true);
   }

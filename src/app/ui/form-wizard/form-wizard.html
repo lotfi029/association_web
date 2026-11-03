@@ -1,7 +1,7 @@
 @if (open()) {
   <div class="ams-wizard-scrim">
     <button type="button" class="ams-backdrop" tabindex="-1" aria-label="إغلاق" (click)="requestClose()"></button>
-    <aside class="ams-wizard" (keydown.escape)="onEscape($event)" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" [attr.data-testid]="testId()" cdkTrapFocus>
+    <aside class="ams-wizard" (keydown.escape)="onEscape($event)" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" [attr.data-testid]="testId()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
       <header class="ams-wizard__head">
         <div class="ams-wizard__titles">
           <h2 [id]="titleId">{{ title() }}</h2>

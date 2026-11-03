@@ -1,4 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { TERMS } from '@core/terms/terms';
 import {
   Component,
   computed,
@@ -23,6 +24,7 @@ import type {
 } from '@data/beneficiaries/models/beneficiary.model';
 import {
   GENDER_LABELS,
+  RELATION_LABELS,
   type FamilyMemberDto,
   type LiveMemberUsage,
   type MemberStatus,
@@ -38,7 +40,9 @@ import { todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
+import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
@@ -47,10 +51,10 @@ import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/
 import { existingMember, familyErrorCode, liveUsages, memberUsages } from '../family-errors';
 import { usageText } from '../beneficiary-errors';
 import { LiveUsageList } from './live-usage-list';
-import { MemberForm, type NationalIdConflict } from './member-form/member-form';
+import { MEMBER_FIELD_PART, MemberForm, type NationalIdConflict } from './member-form/member-form';
 import {
   emptyMember,
-  hasMemberErrors,
+  memberErrors,
   memberDraftOf,
   toMemberInput,
   type MemberDraft,
@@ -79,7 +83,10 @@ const STATUS_VARIANT: Readonly<Record<MemberStatus, PillVariant>> = {
   imports: [
     AmsButton,
     AmsConfirmDialog,
-    AmsDrawer,
+    AmsDialog,
+    AmsFormWizard,
+    AmsWizardStep,
+    AmsMenuButton,
     AmsEmpty,
     AmsField,
     AmsPill,
@@ -260,7 +267,68 @@ export class FamilyMembersTab {
     this.changed.emit();
   }
 
-  // ─── add / edit ─────────────────────────────────────────────────────────────────────────────
+  protected readonly T = TERMS;
+
+  // ─── RD2 (§5b.2): the row's «⋯» menu (phones) - the same actions as its buttons ─────────────────────────────────
+  protected rowMenu(row: FamilyMemberDto): readonly MenuItem[] {
+    const items: MenuItem[] = [];
+    const add = (id: string, label: string) => items.push({ id, label, path: null, query: null });
+    const merged = !!this.merged();
+    if (this.canUpdate()) {
+      add('edit', 'تعديل');
+      if (!row.isHead && row.status === 'Active' && !merged) add('status', 'تسجيل وفاة / ترك الأسرة');
+      if (!row.isHead && row.status !== 'Active' && !merged) add('status', 'إعادة لنشط');
+    }
+    if (this.canUpdate() && row.status === 'Active' && !merged) add(row.isWaiting ? 'unwait' : 'wait', row.isWaiting ? 'إزالة من الانتظار' : 'نقل إلى قائمة الانتظار');
+    if (this.canRestructure() && !row.isHead && row.status === 'Active') {
+      add('head', TERMS.setHead);
+      add('move', 'نقل إلى مستفيد…');
+    }
+    if (this.canDelete() && !row.isHead && !merged) add('delete', 'حذف');
+    return items;
+  }
+
+  protected onRowMenu(row: FamilyMemberDto, id: string): void {
+    if (id === 'edit') this.openEdit(row);
+    else if (id === 'status') this.openStatus(row);
+    else if (id === 'wait') this.startWaiting(row);
+    else if (id === 'unwait') void this.setWaiting(row, false, null);
+    else if (id === 'head') this.openHead(row);
+    else if (id === 'move') this.openMove(row);
+    else if (id === 'delete') void this.deleteMember(row);
+  }
+
+  // ─── add / edit: RD2 (M6) the person wizard ──────────────────────────────────────────────────────────────────────
+  private readonly memberWizard = viewChild<AmsFormWizard>('memberWz');
+  protected readonly memberSteps: readonly WizardStep[] = [
+    { key: 'basic', title: 'البيانات الأساسية' },
+    { key: 'identity', title: 'الهوية' },
+    { key: 'eduwork', title: 'التعليم والعمل', optional: true },
+    { key: 'health', title: 'الصحة', optional: true },
+    { key: 'review', title: 'المراجعة', review: true },
+  ];
+  protected readonly memberErrorMap: Readonly<Record<string, WizardErrorTarget>> = {
+    nid: { step: 'identity', field: 'nationalId' },
+    'Beneficiary.NationalIdInvalid': { step: 'identity', field: 'nationalId' },
+    'Beneficiary.IdNumberRequired': { step: 'identity', field: 'nationalId' },
+    'Beneficiary.IdentityFieldsRequired': { step: 'identity' },
+    'FamilyMember.RelationHeadNotAllowed': { step: 'basic', field: 'relation' },
+    'FamilyMember.EducationStatusNotFound': { step: 'eduwork' },
+    'FamilyMember.WorkStatusNotFound': { step: 'eduwork' },
+    'FamilyMember.LookupInactive': { step: 'eduwork' },
+    'FamilyMember.HealthStatusNotFound': { step: 'health' },
+  };
+  private editorInitial = '';
+  protected readonly editorDirty = computed(() => JSON.stringify(this.draft()) !== this.editorInitial);
+  protected readonly relationText = computed(() => (this.editorRules().head ? TERMS.head : RELATION_LABELS[this.draft().relation as keyof typeof RELATION_LABELS] ?? '—'));
+  protected readonly validateMember = (key: string): WizardErrors => {
+    const errs = Object.fromEntries(
+      Object.entries(memberErrors(this.draft(), this.editorRules())).filter(([field]) => MEMBER_FIELD_PART[field as keyof typeof MEMBER_FIELD_PART] === key),
+    ) as Record<string, string>;
+    if (Object.keys(errs).length) this.editorTried.set(true);
+    return errs;
+  };
+
   protected readonly editorOpen = signal(false);
   /** null = add. */
   protected readonly editing = signal<FamilyMemberDto | null>(null);
@@ -278,6 +346,7 @@ export class FamilyMembersTab {
   protected openAdd(): void {
     this.editing.set(null);
     this.draft.set(emptyMember());
+    this.editorInitial = JSON.stringify(this.draft());
     this.resetEditor();
     this.editorOpen.set(true);
   }
@@ -285,6 +354,7 @@ export class FamilyMembersTab {
   protected openEdit(m: FamilyMemberDto): void {
     this.editing.set(m);
     this.draft.set(memberDraftOf(m));
+    this.editorInitial = JSON.stringify(this.draft());
     this.resetEditor();
     this.editorOpen.set(true);
   }
@@ -300,10 +370,9 @@ export class FamilyMembersTab {
     this.editorOpen.set(false);
   }
 
+  /** The wizard has checked every step. */
   protected async saveMember(): Promise<void> {
-    this.editorTried.set(true);
     const rules = this.editorRules();
-    if (hasMemberErrors(this.draft(), rules)) return;
     const familyId = this.family().id;
     const input = toMemberInput(this.draft(), rules, this.canHealth());
     const m = this.editing();
@@ -333,10 +402,13 @@ export class FamilyMembersTab {
           familyId: otherId,
           canOpen: canOpen('/beneficiaries', (p) => this.permissions.has(p)),
         });
+        this.memberWizard()?.applyServerError({ title: 'nid', detail: message });
       } else if (familyErrorCode(error) === 'FamilyMember.NationalIdRepeated') {
         this.editorNidError.set(message);
+        this.memberWizard()?.applyServerError({ title: 'nid', detail: message });
       } else {
         this.editorError.set(message);
+        this.memberWizard()?.applyServerError({ title: familyErrorCode(error), detail: message });
       }
     } finally {
       this.editorBusy.set(false);

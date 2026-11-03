@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { familyErrorCode } from '../family-errors';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -20,8 +21,8 @@ import {
   type NeedPriority,
 } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
-import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { isMoney } from '@util/money';
@@ -69,106 +70,173 @@ const opts = <K extends string>(labels: Readonly<Record<K, string>>): readonly F
  */
 @Component({
   selector: 'app-need-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsFileDrop],
+  imports: [AmsDialog, AmsFormWizard, AmsWizardStep, AmsField, AmsFileDrop],
   template: `
-    <ams-drawer [open]="mode() !== null" [title]="title()" (closed)="closed.emit()">
-      @if (mode(); as m) {
-        <div class="need-form" data-testid="need-drawer">
-          @switch (m.kind) {
-            @case ('status') {
-              <p class="muted">{{ m.line.categoryPathAr }} — الحالة الحالية: {{ m.line.statusAr }}</p>
-              <ams-field label="الحالة الجديدة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? 'Open')" data-testid="need-status-select" />
-              @if (status() === 'Waiting' || status() === 'Cancelled') {
-                <ams-field label="السبب" kind="textarea" [value]="note()" (valueChange)="note.set($any($event) ?? '')" data-testid="need-status-note" />
-              } @else {
-                <ams-field label="ملاحظة" kind="textarea" [optional]="true" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
-              }
-              @if (status() === 'Waiting') {
-                <div class="waiting-prompt" data-testid="need-waiting-prompt">
-                  <p>هل تريد نقل صاحب الاحتياج إلى قائمة الانتظار أيضًا؟</p>
-                  @if (m.need.beneficiaryId) {
-                    <label class="checkbox-row">
-                      <input type="checkbox" [checked]="markPerson()" (change)="markPerson.set($any($event.target).checked)" data-testid="need-mark-person" />
-                      نقل الفرد «{{ m.need.beneficiaryNameAr }}» إلى قائمة الانتظار
-                    </label>
-                  }
-                  @if (familyActive()) {
-                    <label class="checkbox-row">
-                      <input type="checkbox" [checked]="markFamily()" (change)="markFamily.set($any($event.target).checked)" data-testid="need-mark-family" />
-                      نقل المستفيد إلى قائمة الانتظار
-                    </label>
-                  }
-                </div>
+    @let m = mode();
+    <!-- RD2 (§5b.2): add / edit a line = the M6 wizard; the status change and a document = M1 dialogs. Fields unchanged. -->
+    <ams-form-wizard
+      #wz
+      [open]="m?.kind === 'add' || m?.kind === 'edit'"
+      (openChange)="$event || closed.emit()"
+      [mode]="m?.kind === 'edit' ? 'edit' : 'create'"
+      [title]="title()"
+      [subtitle]="m?.kind === 'edit' ? m.line.categoryPathAr : null"
+      [steps]="wizardSteps()"
+      [validate]="validate"
+      [errorMap]="errorMap"
+      [busy]="busy()"
+      [dirty]="dirty()"
+      testId="need-drawer"
+      (saved)="save()"
+    >
+      <ng-template amsWizardStep="category">
+        <div class="need-form">
+          <ams-field label="الفئة الرئيسية" kind="select" [disabled]="presetNeed()" [options]="rootOptions()" [value]="draft().rootId" [error]="wz.error('rootId')" (valueChange)="setRoot($any($event) ?? '')" data-testid="need-root" />
+          @if (root(); as r) {
+            <p class="muted" data-testid="need-root-rules">لمن: {{ r.targetAr }}{{ r.minAge !== null ? ' · من سن ' + r.minAge : '' }}</p>
+            @if (r.isSensitive) {
+              <p class="muted" data-testid="need-medical-hint">التقرير الطبي والروشتة تُرفع كمستندات للاحتياج بعد الحفظ.</p>
+            }
+            @if (r.target !== 'Family') {
+              <ams-field label="الفرد" kind="select" [disabled]="presetNeed()" [optional]="r.target === 'Either'" [emptyLabel]="r.target === 'Either' ? 'المستفيد' : null" [options]="personOptions()" [value]="draft().beneficiaryId" [error]="wz.error('beneficiaryId')" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="need-person" />
+              @if (excludedPeople().length) {
+                <p class="muted" data-testid="need-excluded">مستبعَد {{ excludedPeople().length }}: {{ excludedText() }}</p>
               }
             }
-            @case ('document') {
-              <ams-file-drop [allowedExtensions]="extensions" [maxMb]="maxMb" (fileSelected)="file.set($event)" (cleared)="file.set(null)" data-testid="need-doc-file" />
-              <ams-field label="نوع المستند" kind="select" [options]="documentTypeOptions()" [value]="documentTypeId()" (valueChange)="documentTypeId.set($any($event) ?? '')" data-testid="need-doc-type" />
-              <ams-field label="البند" kind="select" [optional]="true" [options]="docLineOptions()" [value]="docLineId()" (valueChange)="docLineId.set($any($event) ?? '')" />
-              <ams-field label="العنوان" [optional]="true" [value]="docTitle()" (valueChange)="docTitle.set($any($event) ?? '')" />
-              <ams-field label="تاريخ المستند" kind="date" [optional]="true" [value]="docDate()" (valueChange)="docDate.set($any($event) ?? '')" />
-              <ams-field label="ملاحظة" [optional]="true" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
-            }
-            @default {
-              @if (m.kind === 'add') {
-                <ams-field label="الفئة الرئيسية" kind="select" [disabled]="presetNeed()" [options]="rootOptions()" [value]="draft().rootId" (valueChange)="setRoot($any($event) ?? '')" data-testid="need-root" />
-                @if (root(); as r) {
-                  <p class="muted" data-testid="need-root-rules">لمن: {{ r.targetAr }}{{ r.minAge !== null ? ' · من سن ' + r.minAge : '' }}</p>
-                  @if (r.isSensitive) {
-                    <p class="muted" data-testid="need-medical-hint">التقرير الطبي والروشتة تُرفع كمستندات للاحتياج بعد الحفظ.</p>
-                  }
-                  @if (r.target !== 'Family') {
-                    <ams-field label="الفرد" kind="select" [disabled]="presetNeed()" [optional]="r.target === 'Either'" [emptyLabel]="r.target === 'Either' ? 'المستفيد' : null" [options]="personOptions()" [value]="draft().beneficiaryId" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="need-person" />
-                    @if (excludedPeople().length) {
-                      <p class="muted" data-testid="need-excluded">مستبعَد {{ excludedPeople().length }}: {{ excludedText() }}</p>
-                    }
-                  }
-                  <ams-field label="الحالة" kind="select" [options]="addStatusOptions" [value]="draft().status" (valueChange)="patch('status', $any($event) ?? 'Open')" data-testid="need-add-status" />
-                  @if (draft().status === 'Waiting') {
-                    <div class="waiting-prompt" data-testid="need-waiting-prompt">
-                      <p>هل تريد نقل صاحب الاحتياج إلى قائمة الانتظار أيضًا؟</p>
-                      @if (draft().beneficiaryId) {
-                        <label class="checkbox-row">
-                          <input type="checkbox" [checked]="markPerson()" (change)="markPerson.set($any($event.target).checked)" data-testid="need-mark-person" />
-                          نقل الفرد إلى قائمة الانتظار
-                        </label>
-                      }
-                      @if (familyActive()) {
-                        <label class="checkbox-row">
-                          <input type="checkbox" [checked]="markFamily()" (change)="markFamily.set($any($event.target).checked)" data-testid="need-mark-family" />
-                          نقل المستفيد إلى قائمة الانتظار
-                        </label>
-                      }
-                    </div>
-                  }
+          }
+        </div>
+      </ng-template>
+      <ng-template amsWizardStep="item">
+        <div class="need-form">
+          <ams-field label="البند" kind="select" [disabled]="closedEdit()" [options]="categoryOptions()" [value]="draft().categoryId" [error]="wz.error('categoryId')" (valueChange)="setCategory($any($event) ?? '')" data-testid="need-category" />
+          <ams-field label="الوصف" [disabled]="closedEdit()" [optional]="true" [value]="draft().description" (valueChange)="patch('description', $any($event) ?? '')" data-testid="need-description" />
+        </div>
+      </ng-template>
+      <ng-template amsWizardStep="qty">
+        <div class="need-form">
+          <div class="need-grid">
+            <ams-field label="الكمية" [disabled]="closedEdit()" kind="number" [step]="0.01" [minValue]="0" [value]="draft().quantity" [error]="wz.error('quantity')" (valueChange)="patch('quantity', $any($event))" data-testid="need-quantity" />
+            <ams-field label="الوحدة" [disabled]="closedEdit()" [optional]="true" [value]="draft().unit" (valueChange)="patch('unit', $any($event) ?? '')" />
+            <ams-field label="سعر الوحدة (جنيه)" [disabled]="closedEdit()" kind="number" [step]="0.01" [minValue]="0" [value]="draft().unitCost" [error]="wz.error('unitCost')" (valueChange)="patch('unitCost', $any($event))" data-testid="need-unit-cost" />
+            <ams-field label="التكرار" [disabled]="closedEdit()" kind="select" [options]="frequencyOptions" [value]="draft().frequency" (valueChange)="patch('frequency', $any($event) ?? 'OneTime')" />
+            <ams-field label="الأولوية" [disabled]="closedEdit()" kind="select" [options]="priorityOptions" [value]="draft().priority" (valueChange)="patch('priority', $any($event) ?? 'Normal')" data-testid="need-priority" />
+            <ams-field label="منذ" [disabled]="closedEdit()" kind="date" [optional]="true" [value]="draft().startDate" (valueChange)="patch('startDate', $any($event) ?? '')" />
+            <ams-field label="مطلوب قبل" [disabled]="closedEdit()" kind="date" [optional]="true" [value]="draft().neededBy" (valueChange)="patch('neededBy', $any($event) ?? '')" />
+            <ams-field label="الجهة أو المكان" [disabled]="closedEdit()" [optional]="true" [value]="draft().providerOrPlace" (valueChange)="patch('providerOrPlace', $any($event) ?? '')" />
+          </div>
+          <p class="muted" data-testid="need-line-total">الإجمالي: <b class="num">{{ lineTotal() }}</b></p>
+          @if (m?.kind === 'add') {
+            <ams-field label="الحالة" kind="select" [options]="addStatusOptions" [value]="draft().status" (valueChange)="patch('status', $any($event) ?? 'Open')" data-testid="need-add-status" />
+            @if (draft().status === 'Waiting') {
+              <div class="waiting-prompt" data-testid="need-waiting-prompt">
+                <p>هل تريد نقل صاحب الاحتياج إلى قائمة الانتظار أيضًا؟</p>
+                @if (draft().beneficiaryId) {
+                  <label class="checkbox-row">
+                    <input type="checkbox" [checked]="markPerson()" (change)="markPerson.set($any($event.target).checked)" data-testid="need-mark-person" />
+                    نقل الفرد إلى قائمة الانتظار
+                  </label>
                 }
-              }
-              <ams-field label="البند" kind="select" [disabled]="closedEdit()" [options]="categoryOptions()" [value]="draft().categoryId" (valueChange)="setCategory($any($event) ?? '')" data-testid="need-category" />
-              <ams-field label="الوصف" [disabled]="closedEdit()" [optional]="true" [value]="draft().description" (valueChange)="patch('description', $any($event) ?? '')" data-testid="need-description" />
-              <div class="need-grid">
-                <ams-field label="الكمية" [disabled]="closedEdit()" kind="number" [step]="0.01" [minValue]="0" [value]="draft().quantity" (valueChange)="patch('quantity', $any($event))" data-testid="need-quantity" />
-                <ams-field label="الوحدة" [disabled]="closedEdit()" [optional]="true" [value]="draft().unit" (valueChange)="patch('unit', $any($event) ?? '')" />
-                <ams-field label="سعر الوحدة (جنيه)" [disabled]="closedEdit()" kind="number" [step]="0.01" [minValue]="0" [value]="draft().unitCost" (valueChange)="patch('unitCost', $any($event))" data-testid="need-unit-cost" />
-                <ams-field label="التكرار" [disabled]="closedEdit()" kind="select" [options]="frequencyOptions" [value]="draft().frequency" (valueChange)="patch('frequency', $any($event) ?? 'OneTime')" />
-                <ams-field label="الأولوية" [disabled]="closedEdit()" kind="select" [options]="priorityOptions" [value]="draft().priority" (valueChange)="patch('priority', $any($event) ?? 'Normal')" data-testid="need-priority" />
-                <ams-field label="منذ" [disabled]="closedEdit()" kind="date" [optional]="true" [value]="draft().startDate" (valueChange)="patch('startDate', $any($event) ?? '')" />
-                <ams-field label="مطلوب قبل" [disabled]="closedEdit()" kind="date" [optional]="true" [value]="draft().neededBy" (valueChange)="patch('neededBy', $any($event) ?? '')" />
-                <ams-field label="الجهة أو المكان" [disabled]="closedEdit()" [optional]="true" [value]="draft().providerOrPlace" (valueChange)="patch('providerOrPlace', $any($event) ?? '')" />
+                @if (familyActive()) {
+                  <label class="checkbox-row">
+                    <input type="checkbox" [checked]="markFamily()" (change)="markFamily.set($any($event.target).checked)" data-testid="need-mark-family" />
+                    نقل المستفيد إلى قائمة الانتظار
+                  </label>
+                }
               </div>
-              <p class="muted" data-testid="need-line-total">الإجمالي: <b class="num">{{ lineTotal() }}</b></p>
-              <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch('notes', $any($event) ?? '')" />
             }
+          }
+          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch('notes', $any($event) ?? '')" />
+        </div>
+      </ng-template>
+      <ng-template amsWizardStep="review">
+        <dl class="review-dl" data-testid="need-review">
+          <dt>الفئة الرئيسية</dt>
+          <dd>{{ root()?.nameAr ?? '—' }}</dd>
+          <dt>البند</dt>
+          <dd>{{ categoryText() }}</dd>
+          <dt>لمن</dt>
+          <dd>{{ personText() }}</dd>
+          <dt>الكمية</dt>
+          <dd><span dir="ltr">{{ draft().quantity ?? '—' }}</span> {{ draft().unit }}</dd>
+          <dt>الإجمالي</dt>
+          <dd>{{ lineTotal() }}</dd>
+          @if (m?.kind === 'add') {
+            <dt>الحالة</dt>
+            <dd>{{ draft().status === 'Waiting' ? 'انتظار (غير متاح حاليًا)' : 'مفتوح' }}</dd>
+          }
+        </dl>
+      </ng-template>
+    </ams-form-wizard>
+
+    <ams-dialog
+      [open]="m?.kind === 'status'"
+      (openChange)="$event || closed.emit()"
+      [title]="title()"
+      [subtitle]="m?.kind === 'status' ? m.line.categoryPathAr : null"
+      size="sm"
+      [busy]="busy()"
+      [dirty]="!!note()"
+      testId="need-status-dialog"
+      (saved)="save()"
+    >
+      @if (m?.kind === 'status') {
+        <div class="dlg-form" data-testid="need-drawer">
+          <p class="muted">الحالة الحالية: {{ m.line.statusAr }}</p>
+          <ams-field label="الحالة الجديدة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? 'Open')" data-testid="need-status-select" />
+          @if (status() === 'Waiting' || status() === 'Cancelled') {
+            <ams-field label="السبب" kind="textarea" [value]="note()" (valueChange)="note.set($any($event) ?? '')" data-testid="need-status-note" />
+          } @else {
+            <ams-field label="ملاحظة" kind="textarea" [optional]="true" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
+          }
+          @if (status() === 'Waiting') {
+            <div class="waiting-prompt" data-testid="need-waiting-prompt">
+              <p>هل تريد نقل صاحب الاحتياج إلى قائمة الانتظار أيضًا؟</p>
+              @if (m.need.beneficiaryId) {
+                <label class="checkbox-row">
+                  <input type="checkbox" [checked]="markPerson()" (change)="markPerson.set($any($event.target).checked)" data-testid="need-mark-person" />
+                  نقل الفرد «{{ m.need.beneficiaryNameAr }}» إلى قائمة الانتظار
+                </label>
+              }
+              @if (familyActive()) {
+                <label class="checkbox-row">
+                  <input type="checkbox" [checked]="markFamily()" (change)="markFamily.set($any($event.target).checked)" data-testid="need-mark-family" />
+                  نقل المستفيد إلى قائمة الانتظار
+                </label>
+              }
+            </div>
           }
           @if (error(); as e) {
             <p class="inline-error" role="alert" data-testid="need-drawer-error">{{ e }}</p>
           }
-          <div class="form-actions">
-            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save()" data-testid="need-drawer-save">{{ m.kind === 'document' ? 'رفع' : 'حفظ' }}</ams-button>
-            <ams-button variant="ghost" size="sm" (click)="closed.emit()">إلغاء</ams-button>
-          </div>
         </div>
       }
-    </ams-drawer>
+    </ams-dialog>
+
+    <ams-dialog
+      [open]="m?.kind === 'document'"
+      (openChange)="$event || closed.emit()"
+      [title]="title()"
+      size="md"
+      saveLabel="رفع"
+      [busy]="busy()"
+      [dirty]="!!file()"
+      testId="need-document-dialog"
+      (saved)="save()"
+    >
+      @if (m?.kind === 'document') {
+        <div class="dlg-form" data-testid="need-drawer">
+          <ams-file-drop [allowedExtensions]="extensions" [maxMb]="maxMb" (fileSelected)="file.set($event)" (cleared)="file.set(null)" data-testid="need-doc-file" />
+          <ams-field label="نوع المستند" kind="select" [options]="documentTypeOptions()" [value]="documentTypeId()" (valueChange)="documentTypeId.set($any($event) ?? '')" data-testid="need-doc-type" />
+          <ams-field label="البند" kind="select" [optional]="true" [options]="docLineOptions()" [value]="docLineId()" (valueChange)="docLineId.set($any($event) ?? '')" />
+          <ams-field label="العنوان" [optional]="true" [value]="docTitle()" (valueChange)="docTitle.set($any($event) ?? '')" />
+          <ams-field label="تاريخ المستند" kind="date" [optional]="true" [value]="docDate()" (valueChange)="docDate.set($any($event) ?? '')" />
+          <ams-field label="ملاحظة" [optional]="true" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
+          @if (error(); as e) {
+            <p class="inline-error" role="alert" data-testid="need-drawer-error">{{ e }}</p>
+          }
+        </div>
+      }
+    </ams-dialog>
   `,
   styleUrls: ['../family-shared.scss', './needs.scss'],
 })
@@ -198,6 +266,56 @@ export class NeedDrawer {
 
   private readonly tree = rxResource({ stream: () => this.api.pickerTree() });
   private readonly documentTypes = rxResource({ stream: () => this.caseApi.picker('document-types') });
+
+  // ─── RD2 (§5b.2, M6/M7): الفئة والفرد · البند · الكمية والتكلفة · المراجعة (edit: no category step) ─────────────
+  private readonly wizard = viewChild<AmsFormWizard>('wz');
+  protected readonly wizardSteps = computed<readonly WizardStep[]>(() => [
+    ...(this.mode()?.kind === 'add' ? [{ key: 'category', title: 'الفئة والفرد' }] : []),
+    { key: 'item', title: 'البند' },
+    { key: 'qty', title: 'الكمية والتكلفة' },
+    { key: 'review', title: 'المراجعة', review: true },
+  ]);
+  /** M7: the root's rules (eligibility) land on «الفئة والفرد», the item on «البند», the amounts on «الكمية والتكلفة». */
+  protected readonly errorMap: Readonly<Record<string, WizardErrorTarget>> = {
+    'Need.MinAge': { step: 'category', field: 'beneficiaryId' },
+    'Need.SocialStatus': { step: 'category', field: 'beneficiaryId' },
+    'Need.TargetBeneficiaryOnly': { step: 'category', field: 'beneficiaryId' },
+    'Need.TargetFamilyOnly': { step: 'category', field: 'beneficiaryId' },
+    'Need.BeneficiaryNotInFamily': { step: 'category', field: 'beneficiaryId' },
+    'NeedLine.BeneficiaryNotActive': { step: 'category', field: 'beneficiaryId' },
+    'NeedLine.BeneficiaryNotWaitable': { step: 'qty' },
+    'Need.HealthRequired': { step: 'category', field: 'rootId' },
+    'Need.RootRequired': { step: 'category', field: 'rootId' },
+    'Need.CategoryInactive': { step: 'item', field: 'categoryId' },
+    'Need.CategoryNotSelectable': { step: 'item', field: 'categoryId' },
+    'NeedLine.QuantityInvalid': { step: 'qty', field: 'quantity' },
+    'NeedLine.UnitCostNegative': { step: 'qty', field: 'unitCost' },
+    'Need.NotesTooLong': { step: 'qty' },
+  };
+  protected readonly validate = (key: string): WizardErrors => {
+    const d = this.draft();
+    const m = this.mode();
+    const r = this.root();
+    const errs: Record<string, string> = {};
+    if (key === 'category') {
+      if (!d.rootId) errs['rootId'] = 'اختر الاحتياج.';
+      else if (r?.target === 'Beneficiary' && !d.beneficiaryId) errs['beneficiaryId'] = 'اختر الفرد.';
+    } else if (key === 'item') {
+      if (!d.categoryId) errs['categoryId'] = 'اختر البند.';
+    } else if (key === 'qty') {
+      if (d.quantity === null || d.quantity <= 0 || !isMoney(d.quantity)) errs['quantity'] = 'الكمية رقم موجب بخانتين عشريتين على الأكثر.';
+      if (d.unitCost !== null && !isMoney(d.unitCost)) errs['unitCost'] = 'تكلفة الوحدة رقم غير سالب بخانتين عشريتين على الأكثر.';
+    }
+    void m;
+    return errs;
+  };
+  private initialDraft = JSON.stringify(EMPTY_LINE);
+  protected readonly dirty = computed(() => JSON.stringify(this.draft()) !== this.initialDraft);
+  protected readonly categoryText = computed(() => this.categoryOptions().find((o) => o.value === this.draft().categoryId)?.label ?? '—');
+  protected readonly personText = computed(() => {
+    const id = this.draft().beneficiaryId;
+    return id ? (this.people().find((p) => p.id === id)?.fullNameAr ?? '—') : 'المستفيد';
+  });
 
   protected readonly draft = signal<LineDraft>(EMPTY_LINE);
   protected readonly status = signal<NeedLineStatus>('Open');
@@ -341,6 +459,7 @@ export class NeedDrawer {
       this.draft.set(EMPTY_LINE);
     }
     this.status.set(m?.kind === 'status' ? m.line.status : 'Open');
+    this.initialDraft = JSON.stringify(this.draft());
   }
 
   private doneText(m: NeedDrawerMode, result: unknown): string {
@@ -433,7 +552,9 @@ export class NeedDrawer {
       this.toast.show(this.doneText(m, result), 'success');
       this.saved.emit();
     } catch (error: unknown) {
-      this.error.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      const message = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
+      this.error.set(message);
+      if (m.kind === 'add' || m.kind === 'edit') this.wizard()?.applyServerError({ title: familyErrorCode(error), detail: message });
     } finally {
       this.busy.set(false);
     }

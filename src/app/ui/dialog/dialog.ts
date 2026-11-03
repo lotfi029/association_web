@@ -69,7 +69,10 @@ export class AmsDialog {
         const target = this.danger()
           ? panel.querySelector<HTMLElement>('[data-dialog-cancel] button')
           : panel.querySelector<HTMLElement>('.ams-dialog__body input:not([type=hidden]):not([disabled]), .ams-dialog__body select, .ams-dialog__body textarea, .ams-dialog__body button');
-        (target ?? panel.querySelector<HTMLElement>('[data-dialog-cancel] button'))?.focus();
+        const first = target ?? panel.querySelector<HTMLElement>('[data-dialog-cancel] button');
+        // `cdkTrapFocusAutoCapture` (focus back to the opener on close) also focuses on open: point it at the same element.
+        first?.setAttribute('cdkFocusInitial', '');
+        first?.focus();
       });
     });
   }

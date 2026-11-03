@@ -2,7 +2,7 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, of } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -10,6 +10,8 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
+import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
 import type { SponsorshipPage, SponsorshipRequest, SponsorshipSummary } from '@data/finance/models/sponsorship.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
@@ -123,6 +125,24 @@ export class SponsorshipsPage {
 
   constructor() {
     this.fundScope.ensureLoaded();
+    // RD2 (R5.2): «كفالة جديدة» on a household's page lands here with `?new=1&familyId=` - the same form, the household
+    // preset (its name from Finance's own lookup, `Finance.Sponsorships.Manage`).
+    const familyId = inject(ActivatedRoute).snapshot.queryParamMap.get('familyId');
+    openOnNewParam(() => this.canManage(), () => true, () => void this.openCreateFor(familyId), ['familyId']);
+  }
+
+  private readonly lookups = inject(FinanceLookupsApiService);
+
+  private async openCreateFor(familyId: string | null): Promise<void> {
+    let form = emptyForm();
+    if (familyId) {
+      const rows = await firstValueFrom(this.lookups.beneficiaries({ ids: [familyId] })).catch(() => []);
+      const row = rows.find((r) => r.id === familyId);
+      if (row) form = { ...form, familyId: row.id, beneficiaryLabel: row.fullNameAr };
+    }
+    this.createInitial.set(form);
+    this.createError.set(null);
+    this.showCreate.set(true);
   }
 
   protected readonly list = httpResource<SponsorshipPage>(() => {

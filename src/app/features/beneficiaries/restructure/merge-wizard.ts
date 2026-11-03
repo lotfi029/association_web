@@ -9,6 +9,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -17,8 +18,8 @@ import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
 import type { FamilyReasonKind, RestructureBlocker } from '@data/beneficiaries/models/family-restructure.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
-import { restructureBlockers } from '../family-errors';
+import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
+import { familyErrorCode, restructureBlockers } from '../family-errors';
 import { BlockerList } from './blocker-list';
 import { FamilyTargetPicker } from './family-target-picker';
 import { ReasonFields, reasonTextValid } from './reason-fields';
@@ -34,10 +35,9 @@ import { RelationsTable, type RelationRowLabel } from './relations-table';
  */
 @Component({
   selector: 'app-merge-wizard',
-  imports: [AmsButton, AmsDrawer, BlockerList, FamilyTargetPicker, ReasonFields, RelationsTable],
+  imports: [AmsButton, AmsFormWizard, AmsWizardStep, BlockerList, FamilyTargetPicker, ReasonFields, RelationsTable],
   templateUrl: './merge-wizard.html',
   styleUrl: '../family-shared.scss',
-  host: { style: '--drawer-w: 820px' },
 })
 export class MergeWizard {
   private readonly api = inject(FamilyRestructureApiService);
@@ -73,6 +73,33 @@ export class MergeWizard {
       ]),
     ),
   );
+
+  // ─── RD2 (P12, M6): ما يمنع الدمج · المستفيد المستهدف · صلات الأفراد · السبب · المراجعة ───────────────────────────
+  private readonly wizard = viewChild<AmsFormWizard>('wz');
+  protected readonly steps: readonly WizardStep[] = [
+    { key: 'blockers', title: 'ما يمنع الدمج' },
+    { key: 'target', title: 'المستفيد المستهدف' },
+    { key: 'relations', title: 'صلات الأفراد' },
+    { key: 'reason', title: 'السبب' },
+    { key: 'review', title: 'المراجعة', review: true },
+  ];
+  protected readonly errorMap: Readonly<Record<string, WizardErrorTarget>> = {
+    'Family.MergeOpenLoan': { step: 'blockers', field: '_server' },
+    'Family.MergePendingDocuments': { step: 'blockers', field: '_server' },
+    'Family.TargetInactive': { step: 'target' },
+    'Family.SameFamily': { step: 'target' },
+    'Family.AlreadyMerged': { step: 'target' },
+    'Family.RelationsIncomplete': { step: 'relations' },
+  };
+  protected readonly validate = (key: string): WizardErrors => {
+    let errs: Record<string, string> = {};
+    if (key === 'blockers' && this.blocked()) errs = { _: 'لا يمكن الدمج قبل إنهاء ما يمنعه.' };
+    else if (key === 'target' && !this.target()) errs = { _: 'اختر المستفيد المستهدف.' };
+    else if (key === 'relations' && !this.relationsComplete()) errs = { _: 'اختر صلة القرابة لكل فرد.' };
+    else if (key === 'reason' && !reasonTextValid(this.reasonText())) errs = { reasonText: 'اكتب السبب.' };
+    if (Object.keys(errs).length) this.tried.set(true);
+    return errs;
+  };
 
   constructor() {
     effect(() => {
@@ -152,6 +179,8 @@ export class MergeWizard {
       );
       const fresh = restructureBlockers(error);
       if (fresh.length) this.blockers.set(fresh);
+      const code = familyErrorCode(error);
+      this.wizard()?.applyServerError({ title: code && this.errorMap[code] ? code : 'Family.MergePendingDocuments', detail: this.error() });
     } finally {
       this.busy.set(false);
     }

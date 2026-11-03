@@ -1,0 +1,162 @@
+[
+  {
+    "form": "member-add",
+    "width": 1440,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "status",
+    "width": 1440,
+    "kind": "M1",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "need-add",
+    "width": 1440,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "housing",
+    "width": 1440,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "research",
+    "width": 1440,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "money",
+    "width": 1440,
+    "kind": "M1",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "head-change",
+    "width": 1440,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "edit-info",
+    "width": 1440,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "export",
+    "width": 1440,
+    "kind": "M1",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "attachment",
+    "width": 1440,
+    "kind": "M1",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "member-add",
+    "width": 390,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "status",
+    "width": 390,
+    "kind": "M1",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "need-add",
+    "width": 390,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "housing",
+    "width": 390,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "research",
+    "width": 390,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "money",
+    "width": 390,
+    "kind": "M1",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "head-change",
+    "width": 390,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "edit-info",
+    "width": 390,
+    "kind": "M6",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "export",
+    "width": 390,
+    "kind": "M1",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  },
+  {
+    "form": "attachment",
+    "width": 390,
+    "kind": "M1",
+    "errOk": true,
+    "closed": true,
+    "focus": true
+  }
+]

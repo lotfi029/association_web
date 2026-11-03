@@ -48,3 +48,46 @@ export async function pickGovernorate(scope) {
   await select.locator('option').nth(1).waitFor({ state: 'attached', timeout: 10000 });
   await select.selectOption({ index: 1 });
 }
+
+// RD2 (redesign v2): the household forms are wizards (`ams-form-wizard`) and dialogs (`ams-dialog`); `ams-button` hosts
+// are `display: contents`, so a click goes to the inner <button>.
+/** The inner <button> of the `ams-button` (or menu button) with this test id inside `scope`. */
+export const tidButton = (scope, id) => scope.getByTestId(id).locator('button').first();
+/** Clicks the inner <button> of an `ams-button` by test id. */
+export async function clickTid(scope, id) {
+  await tidButton(scope, id).click();
+}
+/** «التالي» on a wizard. */
+export async function wizardNext(wz) {
+  await tidButton(wz, 'wizard-next').click();
+  await wz.page().waitForTimeout(200);
+}
+/** Walks a wizard with «التالي» to its last step (stops early if a step refuses). */
+export async function wizardToEnd(wz) {
+  for (let i = 0; i < 10 && (await wz.getByTestId('wizard-save').count()) === 0; i++) {
+    const step = await wz.locator('.ams-wizard__pane').getAttribute('data-step');
+    await wizardNext(wz);
+    if ((await wz.getByTestId('wizard-save').count()) === 0 && (await wz.locator('.ams-wizard__pane').getAttribute('data-step')) === step) break;
+  }
+}
+/** Walks to the last step and clicks the wizard's save. */
+export async function wizardSave(wz) {
+  await wizardToEnd(wz);
+  await tidButton(wz, 'wizard-save').click();
+}
+/** The current step key of a wizard. */
+export const wizardStep = (wz) => wz.locator('.ams-wizard__pane').getAttribute('data-step');
+/** Opens a household page tab directly. */
+export async function openTab(page, visitFn, familyId, tab) {
+  await visitFn(page, `/beneficiaries/${familyId}/${tab}`);
+  await page.locator(`section.ptab[data-tab="${tab}"]`).waitFor({ timeout: 10000 });
+}
+/** Closes a wizard / dialog with Escape, confirming «تجاهل» when it asks. */
+export async function closeOverlay(page, box) {
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  for (const id of ['wizard-discard', 'dialog-discard']) {
+    if (await page.getByTestId(id).count()) await page.getByTestId(id).getByRole('button', { name: 'تجاهل' }).click();
+  }
+  await box.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+}

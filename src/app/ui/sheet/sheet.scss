@@ -1,0 +1,91 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--overlay);
+  display: flex;
+  justify-content: flex-end; // RTL: the inline end is the left edge
+}
+
+.ams-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(400px, 100vw);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+}
+
+.ams-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    margin: 0;
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+}
+
+.ams-sheet__close {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.ams-sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.ams-sheet__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--border);
+  background: var(--subsurface);
+}
+
+@include bp.bp-phone {
+  .ams-sheet-scrim {
+    align-items: flex-end;
+  }
+
+  .ams-sheet {
+    width: 100vw;
+    height: auto;
+    max-height: 92dvh;
+    border-radius: var(--r-modal) var(--r-modal) 0 0;
+  }
+}
+
+// The scrim's click-to-close target: a button behind the panel (keyboard users close with Escape or «إغلاق»).
+.ams-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}

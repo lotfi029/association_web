@@ -20,7 +20,7 @@ export interface RelationRowLabel {
 
 /**
  * FAM-W2: every affected member's relation to the (new) head — prefilled, confirmed by the user row by row. Never offers
- * «رب الأسرة»; «أخرى» asks for its text. The API rejects an incomplete list (400 `Family.RelationsIncomplete`); this
+ * «العائل»; «أخرى» asks for its text. The API rejects an incomplete list (400 `Family.RelationsIncomplete`); this
  * table only shows which rows are still incomplete after a first attempt.
  */
 @Component({
@@ -59,7 +59,7 @@ export interface RelationRowLabel {
                 />
                 @if (choose()) {
                   <div class="muted">
-                    كان: {{ labels()[row.beneficiaryId]?.before ?? '—' }} لرب الأسرة السابق
+                    كان: {{ labels()[row.beneficiaryId]?.before ?? '—' }} للعائل السابق
                     <ams-button variant="ghost" size="sm" (click)="keepOld(i)" [attr.data-testid]="'same-relation-' + row.beneficiaryId">نفس الصلة</ams-button>
                   </div>
                 }
@@ -90,7 +90,7 @@ export interface RelationRowLabel {
 export class RelationsTable {
   readonly rows = model.required<readonly RelationDraft[]>();
   readonly labels = input.required<Readonly<Record<string, RelationRowLabel>>>();
-  readonly caption = input('صلته برب الأسرة الجديد');
+  readonly caption = input('صلته بالعائل الجديد');
   readonly showErrors = input(false);
   readonly testId = input('relations-table');
   /** E2: joining ANOTHER family's head — rows start unset; each shows its old relation and «نفس الصلة». */

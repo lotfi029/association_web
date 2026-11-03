@@ -13,6 +13,7 @@ import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import type { BeneficiarySummary } from '@data/reference/models/master-data.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
@@ -30,7 +31,7 @@ interface Row {
   readonly typeAr: string;
 }
 
-const FAMILY = 'الأسرة';
+const FAMILY = 'المستفيد';
 
 /**
  * FC W2 (plan §5 «الدخل والمصروفات»): the family's income and expense lists, grouped by person and «الأسرة», each line
@@ -40,7 +41,7 @@ const FAMILY = 'الأسرة';
  */
 @Component({
   selector: 'app-family-money-tab',
-  imports: [AmsButton, AmsCard, AmsField],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsField],
   template: `
     <div class="money-summary" data-testid="money-summary">
       <span>صافي الدخل: <b class="num" [class.negative]="family().totals.netIncome < 0" data-testid="money-net">{{ fmt(family().totals.netIncome) }}</b></span>
@@ -49,62 +50,61 @@ const FAMILY = 'الأسرة';
     </div>
     @for (kind of kinds; track kind) {
       <ams-card [heading]="kind === 'incomes' ? 'الدخل الشهري' : 'المصروفات الشهرية'" [attr.data-testid]="'money-' + kind">
-        @if (editing() !== kind) {
-          @for (group of groups(kind); track group.who) {
-            <h4 class="money-group">{{ group.who }}</h4>
-            <table class="money-table">
-              <thead><tr><th>النوع</th><th>مرتبط ببند احتياج</th><th>المبلغ</th><th>ملاحظة</th></tr></thead>
-              <tbody>
-                @for (l of group.lines; track l.id) {
-                  <tr [attr.data-testid]="'money-line-' + l.id" [class.excluded]="excluded(l)">
-                    <td>{{ l.typeAr }}</td>
-                    <td>{{ l.isRestricted ? 'مرتبط ببند طبي مخفي' : (l.needLineAr ?? '—') }}</td>
-                    <td class="num">{{ fmt(l.amount) }}</td>
-                    <td>
-                      {{ l.isRestricted ? '—' : (l.note ?? '—') }}
-                      @if (excluded(l)) {
-                        <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          } @empty {
-            <p class="muted">لا توجد بنود.</p>
-          }
-          <p class="money-total" [attr.data-testid]="'money-total-' + kind">الإجمالي: <b class="num">{{ fmt(total(kind)) }}</b></p>
-          @if (canEdit()) {
-            <ams-button variant="secondary" size="sm" [disabled]="editing() !== null" (click)="startEdit(kind)" [attr.data-testid]="'money-edit-' + kind">تعديل</ams-button>
-          }
-        } @else {
-          <div class="money-editor">
-            @for (r of rows(); track r.key; let i = $index) {
-              <div class="money-row" [attr.data-testid]="'money-row-' + i">
-                @if (r.restricted) {
-                  <p class="muted">{{ r.typeAr }} — {{ fmt(r.amount) }} (مرتبط ببند طبي مخفي — يبقى كما هو)</p>
-                } @else {
-                  <ams-field label="لمن" kind="select" [optional]="true" [options]="peopleOptions()" [value]="r.beneficiaryId" (valueChange)="set(i, 'beneficiaryId', $any($event) ?? '')" />
-                  <ams-field label="النوع" kind="select" [options]="typeOptions(kind)" [value]="r.typeId" (valueChange)="set(i, 'typeId', $any($event) ?? '')" />
-                  <ams-field label="مرتبط ببند احتياج" kind="select" [optional]="true" [options]="lineOptions()" [value]="r.needLineId" (valueChange)="set(i, 'needLineId', $any($event) ?? '')" />
-                  <ams-field label="المبلغ (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="r.amount" (valueChange)="set(i, 'amount', $any($event))" />
-                  <ams-field label="ملاحظة" [optional]="true" [value]="r.note" (valueChange)="set(i, 'note', $any($event) ?? '')" />
-                  <ams-button variant="ghost" size="sm" (click)="remove(i)">حذف البند</ams-button>
-                }
-              </div>
-            }
-            <ams-button variant="secondary" size="sm" (click)="add()" [attr.data-testid]="'money-add-' + kind">+ بند</ams-button>
-            <p class="money-total">الإجمالي بعد الحفظ: <b class="num" [attr.data-testid]="'money-live-' + kind">{{ fmt(liveTotal()) }}</b></p>
-            @if (error(); as e) {
-              <p class="inline-error" role="alert" [attr.data-testid]="'money-error-' + kind">{{ e }}</p>
-            }
-            <div class="form-actions">
-              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save(kind)" [attr.data-testid]="'money-save-' + kind">حفظ</ams-button>
-              <ams-button variant="ghost" size="sm" (click)="editing.set(null)">إلغاء</ams-button>
-            </div>
-          </div>
+        @for (group of groups(kind); track group.who) {
+          <h4 class="money-group">{{ group.who }}</h4>
+          <table class="money-table">
+            <thead><tr><th>النوع</th><th>مرتبط ببند احتياج</th><th>المبلغ</th><th>ملاحظة</th></tr></thead>
+            <tbody>
+              @for (l of group.lines; track l.id) {
+                <tr [attr.data-testid]="'money-line-' + l.id" [class.excluded]="excluded(l)">
+                  <td>{{ l.typeAr }}</td>
+                  <td>{{ l.isRestricted ? 'مرتبط ببند طبي مخفي' : (l.needLineAr ?? '—') }}</td>
+                  <td class="num">{{ fmt(l.amount) }}</td>
+                  <td>
+                    {{ l.isRestricted ? '—' : (l.note ?? '—') }}
+                    @if (excluded(l)) {
+                      <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @empty {
+          <p class="muted">لا توجد بنود.</p>
+        }
+        <p class="money-total" [attr.data-testid]="'money-total-' + kind">الإجمالي: <b class="num">{{ fmt(total(kind)) }}</b></p>
+        @if (canEdit()) {
+          <ams-button variant="secondary" size="sm" (click)="startEdit(kind)" [attr.data-testid]="'money-edit-' + kind">تعديل</ams-button>
         }
       </ams-card>
+    }
+
+    <!-- RD2 (§5b.2, M1 md): the lines of one kind, edited in a centred dialog; one PUT replaces them, as before. -->
+    @if (editing(); as kind) {
+      <ams-dialog [open]="true" (openChange)="$event || editing.set(null)" [title]="kind === 'incomes' ? 'بنود الدخل الشهري' : 'بنود المصروفات الشهرية'" [subtitle]="family().nameAr" size="md" [busy]="busy()" [dirty]="moneyDirty()" [testId]="'money-dialog-' + kind" (saved)="save(kind)">
+          <div class="money-editor">
+        @for (r of rows(); track r.key; let i = $index) {
+          <div class="money-row" [attr.data-testid]="'money-row-' + i">
+            @if (r.restricted) {
+              <p class="muted">{{ r.typeAr }} — {{ fmt(r.amount) }} (مرتبط ببند طبي مخفي — يبقى كما هو)</p>
+            } @else {
+              <ams-field label="لمن" kind="select" [optional]="true" [options]="peopleOptions()" [value]="r.beneficiaryId" (valueChange)="set(i, 'beneficiaryId', $any($event) ?? '')" />
+              <ams-field label="النوع" kind="select" [options]="typeOptions(kind)" [value]="r.typeId" (valueChange)="set(i, 'typeId', $any($event) ?? '')" />
+              <ams-field label="مرتبط ببند احتياج" kind="select" [optional]="true" [options]="lineOptions()" [value]="r.needLineId" (valueChange)="set(i, 'needLineId', $any($event) ?? '')" />
+              <ams-field label="المبلغ (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="r.amount" (valueChange)="set(i, 'amount', $any($event))" />
+              <ams-field label="ملاحظة" [optional]="true" [value]="r.note" (valueChange)="set(i, 'note', $any($event) ?? '')" />
+              <ams-button variant="ghost" size="sm" (click)="remove(i)">حذف البند</ams-button>
+            }
+          </div>
+        }
+        <ams-button variant="secondary" size="sm" (click)="add()" [attr.data-testid]="'money-add-' + kind">+ بند</ams-button>
+        <p class="money-total">الإجمالي بعد الحفظ: <b class="num" [attr.data-testid]="'money-live-' + kind">{{ fmt(liveTotal()) }}</b></p>
+        @if (error(); as e) {
+          <p class="inline-error" role="alert" [attr.data-testid]="'money-error-' + kind">{{ e }}</p>
+        }
+          </div>
+      </ams-dialog>
     }
   `,
   styleUrls: ['../family-shared.scss', './case-data.scss'],
@@ -207,9 +207,13 @@ export class FamilyMoneyTab {
         amount: l.amount, note: l.note ?? '', restricted: l.isRestricted, typeAr: l.typeAr,
       })),
     );
+    this.moneyInitial = JSON.stringify(this.rows().map((r) => ({ ...r, key: 0 })));
     this.error.set(null);
     this.editing.set(kind);
   }
+
+  private moneyInitial = '';
+  protected readonly moneyDirty = computed(() => JSON.stringify(this.rows().map((r) => ({ ...r, key: 0 }))) !== this.moneyInitial);
 
   protected add(): void {
     this.rows.set([...this.rows(), { key: this.nextKey++, id: null, beneficiaryId: '', typeId: '', needLineId: '', amount: null, note: '', restricted: false, typeAr: '' }]);

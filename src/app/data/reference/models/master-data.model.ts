@@ -184,6 +184,8 @@ export interface BeneficiarySummary {
   readonly totals: FamilyTotals;
   readonly researcherOpinion: string | null;
   readonly researcherOpinionAr: string | null;
+  /** RD2-R1 (S2): the family's ACTIVE sponsorships, org-wide - a count only (no amounts, no numbers). */
+  readonly activeSponsorships?: number;
 }
 
 /** FC A2: a family's standard address. */

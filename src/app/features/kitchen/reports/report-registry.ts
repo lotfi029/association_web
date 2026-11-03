@@ -168,11 +168,11 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
   {
     key: 'meal-distributions',
     label: 'صرف الوجبات',
-    description: 'كل سطر صرف وجبات — جماعي أو لأسرة محددة.',
+    description: 'كل سطر صرف وجبات — جماعي أو لمستفيد محدد.',
     requires: [],
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'familyId', label: 'الأسرة', kind: 'beneficiary' },
+      { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
       { param: 'mode', label: 'النوع', kind: 'mealDistributionMode' },
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
@@ -184,7 +184,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
       { key: 'mode', label: 'النوع', value: (r: MealDistributionReportRow) => distributionModeLabel(r.mode) },
       { key: 'meal', label: 'الوجبة', value: (r: MealDistributionReportRow, c) => mealName(c, r.mealId) },
       { key: 'qty', label: 'الكمية', value: (r: MealDistributionReportRow) => String(r.qty) },
-      { key: 'beneficiary', label: 'الأسرة', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.familyId) },
+      { key: 'beneficiary', label: 'المستفيد', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.familyId) },
     ],
     fetch: (api, p) => api.mealDistributions(p),
   },
@@ -338,7 +338,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     ],
     fetch: (_api, p, _season, extrasApi) => {
       const { page, pageSize, ...filters } = p as Record<string, unknown> & { page?: number; pageSize?: number };
-      return extrasApi.report(filters as ExtrasReportFilters, page ?? 0, pageSize ?? 50);
+      return extrasApi.report(filters as ExtrasReportFilters, page ?? 0, pageSize ?? 20);
     },
     serverCsv: (extrasApi, p) => {
       const filters: Record<string, unknown> = { ...p };

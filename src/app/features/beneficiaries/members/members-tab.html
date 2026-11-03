@@ -11,13 +11,13 @@
     }
     @if (canRestructure()) {
       <ams-button variant="secondary" size="sm" (click)="openHead()" data-testid="restructure-head"
-        >تغيير رب الأسرة</ams-button
+        >تغيير العائل</ams-button
       >
       <ams-button variant="secondary" size="sm" (click)="openMove()" data-testid="restructure-move"
         >فصل / نقل أفراد</ams-button
       >
       <ams-button variant="ghost" size="sm" (click)="openMerge()" data-testid="restructure-merge"
-        >دمج في أسرة أخرى</ams-button
+        >دمج في مستفيد آخر</ams-button
       >
     }
   </div>
@@ -25,10 +25,10 @@
 
 @if (moved(); as r) {
   <p class="note" role="status" data-testid="move-result">
-    نُقل الأفراد إلى أسرة <span dir="ltr">{{ r.targetFamilyNumber }}</span
+    نُقل الأفراد إلى المستفيد <span dir="ltr">{{ r.targetFamilyNumber }}</span
     >.
     @if (canOpenFamily()) {
-      <a class="chip-link" [routerLink]="['/families', r.targetFamilyId]">فتح الأسرة</a>
+      <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح المستفيد</a>
     }
   </p>
 }
@@ -51,7 +51,7 @@
     <ng-template amsCellTemplate="name" let-row>
       {{ row.fullNameAr }}
       @if (row.isHead) {
-        <ams-pill variant="accent">رب الأسرة</ams-pill>
+        <ams-pill variant="accent">العائل</ams-pill>
       }
       @if (row.nationalId) {
         <div class="muted" dir="ltr">{{ row.nationalId }}</div>
@@ -73,7 +73,7 @@
     <ng-template amsCellTemplate="name" let-row>
       {{ row.fullNameAr }}
       @if (row.isHead) {
-        <ams-pill variant="accent">رب الأسرة</ams-pill>
+        <ams-pill variant="accent">العائل</ams-pill>
       }
       @if (row.nickname) {
         <span class="muted">({{ row.nickname }})</span>
@@ -87,7 +87,11 @@
       }
     </ng-template>
     <ng-template amsCellTemplate="actions" let-row>
-      <div class="cell-actions">
+      @if (rowMenu(row).length) {
+        <!-- RD2 (§5b.2): on phones the row buttons are hidden; every action, «تعيين عائلًا» included, is in «⋯». -->
+        <ams-menu-button class="row-menu" label="إجراءات" icon="menu" variant="secondary" [items]="rowMenu(row)" [testId]="'member-menu-' + row.beneficiaryNumber" (selected)="onRowMenu(row, $event)" />
+      }
+      <div class="cell-actions row-buttons">
         @if (canUpdate()) {
           <ams-button
             variant="ghost"
@@ -132,14 +136,14 @@
             size="sm"
             (click)="openHead(row)"
             [attr.data-testid]="'member-make-head-' + row.beneficiaryNumber"
-            >تعيين ربًّا للأسرة</ams-button
+            >تعيين عائلًا</ams-button
           >
           <ams-button
             variant="ghost"
             size="sm"
             (click)="openMove(row)"
             [attr.data-testid]="'member-move-' + row.beneficiaryNumber"
-            >نقل إلى أسرة…</ams-button
+            >نقل إلى مستفيد…</ams-button
           >
         }
         @if (canDelete() && !row.isHead && !merged()) {
@@ -172,106 +176,88 @@
   </div>
 }
 
-<ams-drawer
-  [open]="editorOpen()"
-  [title]="editing() ? 'تعديل بيانات فرد' : 'إضافة فرد'"
-  (closed)="closeEditor()"
+<ams-form-wizard
+  #memberWz
+  [(open)]="editorOpen"
+  [mode]="editing() ? 'edit' : 'create'"
+  [title]="editing() ? 'تعديل بيانات فرد' : T.addPerson"
+  [subtitle]="family().nameAr"
+  [steps]="memberSteps"
+  [validate]="validateMember"
+  [errorMap]="memberErrorMap"
+  [busy]="editorBusy()"
+  [dirty]="editorDirty()"
+  testId="member-editor"
+  (saved)="saveMember()"
 >
-  @if (editorOpen()) {
+  <ng-template amsWizardStep="basic">
+    <app-member-form testId="member-editor-basic" part="basic" [(draft)]="draft" [rules]="editorRules()" [showErrors]="editorTried()" />
+  </ng-template>
+  <ng-template amsWizardStep="identity">
     <app-member-form
-      testId="member-editor"
+      testId="member-editor-identity"
+      part="identity"
       [(draft)]="draft"
       [rules]="editorRules()"
-      [canHealth]="canHealth()"
-      [lookups]="memberLookups.lookups()"
       [showErrors]="editorTried()"
       [serverErrors]="editorNidError() ? { nationalId: editorNidError()! } : {}"
       [conflict]="editorConflict()"
     />
-    @if (editorError(); as e) {
-      <p class="inline-error" role="alert" data-testid="member-editor-error">{{ e }}</p>
-    }
-    <div class="form-actions">
-      <ams-button
-        variant="primary"
-        [disabled]="editorBusy()"
-        (click)="saveMember()"
-        data-testid="member-save"
-        >حفظ</ams-button
-      >
-      <ams-button variant="ghost" (click)="closeEditor()">إلغاء</ams-button>
-    </div>
-  }
-</ams-drawer>
-
-<ams-drawer [open]="statusOpen()" title="حالة الفرد" (closed)="closeStatus()">
-  @if (statusMember(); as m) {
-    <p>
-      <b>{{ m.fullNameAr }}</b> (<span dir="ltr">{{ m.beneficiaryNumber }}</span
-      >) — {{ m.relationAr }} — الحالة الآن: {{ m.statusAr }}
-    </p>
-    <div class="formgrid" data-testid="member-status-form">
-      <ams-field
-        label="الحالة الجديدة"
-        kind="select"
-        [options]="statusOptions()"
-        [value]="statusTarget()"
-        (valueChange)="setStatusTarget($any($event))"
-      />
-      <ams-field
-        label="التاريخ"
-        kind="date"
-        [maxDate]="today"
-        [value]="statusDate()"
-        (valueChange)="statusDate.set($any($event) ?? '')"
-      />
-      <ams-field
-        label="نوع السبب"
-        kind="select"
-        [options]="reasonOptions"
-        [value]="statusReasonKind()"
-        (valueChange)="statusReasonKind.set($any($event))"
-      />
-      <div>
-        <ams-field
-          label="السبب"
-          kind="textarea"
-          [hint]="'من ' + reasonMin + ' إلى ' + reasonMax + ' حرف'"
-          [value]="statusReason()"
-          (valueChange)="statusReason.set($any($event))"
-        />
-        @if (reasonError(); as e) {
-          <p class="inline-error">{{ e }}</p>
-        }
-      </div>
-    </div>
-    <dl class="summary">
-      <dt>سيُسجَّل</dt>
-      <dd>
-        {{ m.fullNameAr }}:
-        {{
-          statusTarget() === 'Deceased' ? 'متوفى' : statusTarget() === 'Left' ? 'ترك الأسرة' : 'نشط'
-        }}
-      </dd>
+  </ng-template>
+  <ng-template amsWizardStep="eduwork">
+    <app-member-form testId="member-editor-eduwork" part="eduwork" [(draft)]="draft" [rules]="editorRules()" [lookups]="memberLookups.lookups()" />
+  </ng-template>
+  <ng-template amsWizardStep="health">
+    <app-member-form testId="member-editor-health" part="health" [(draft)]="draft" [rules]="editorRules()" [canHealth]="canHealth()" [lookups]="memberLookups.lookups()" />
+  </ng-template>
+  <ng-template amsWizardStep="review">
+    <dl class="review-dl" data-testid="member-review">
+      <dt>الاسم</dt>
+      <dd>{{ draft().fullNameAr || '—' }}</dd>
+      <dt>{{ T.relationToHead }}</dt>
+      <dd>{{ relationText() }}</dd>
+      <dt>رقم الهوية</dt>
+      <dd><span dir="ltr">{{ draft().nationalId || '—' }}</span></dd>
+      <dt>الهاتف</dt>
+      <dd><span dir="ltr">{{ draft().phone || '—' }}</span></dd>
+      <dt>يتيم</dt>
+      <dd>{{ draft().isOrphan ? 'نعم' : 'لا' }}</dd>
+      <dt>المهنة</dt>
+      <dd>{{ draft().occupation || '—' }}</dd>
     </dl>
+  </ng-template>
+</ams-form-wizard>
+
+<ams-dialog
+  [(open)]="statusOpen"
+  [title]="statusTarget() === 'Active' ? 'إعادة الفرد لنشط' : 'وفاة / ترك الأسرة'"
+  [subtitle]="statusMember()?.fullNameAr ?? null"
+  size="sm"
+  [danger]="statusTarget() !== 'Active'"
+  saveLabel="تأكيد"
+  [busy]="statusBusy()"
+  [dirty]="!!statusReason()"
+  testId="member-status-dialog"
+  (saved)="saveStatus()"
+>
+  @if (statusMember(); as m) {
+    <p class="muted">
+      <span dir="ltr">{{ m.beneficiaryNumber }}</span> — {{ m.relationAr }} — الحالة الآن: {{ m.statusAr }}
+    </p>
+    <div class="dlg-form" data-testid="member-status-form">
+      <ams-field label="الحالة الجديدة" kind="select" [options]="statusOptions()" [value]="statusTarget()" (valueChange)="setStatusTarget($any($event))" />
+      <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="statusDate()" (valueChange)="statusDate.set($any($event) ?? '')" />
+      <ams-field label="نوع السبب" kind="select" [options]="reasonOptions" [value]="statusReasonKind()" (valueChange)="statusReasonKind.set($any($event))" />
+      <ams-field label="السبب" kind="textarea" [hint]="'من ' + reasonMin + ' إلى ' + reasonMax + ' حرف'" [value]="statusReason()" [error]="reasonError()" (valueChange)="statusReason.set($any($event))" />
+    </div>
     @if (statusError(); as e) {
       <div class="note" role="alert" data-testid="member-status-error">
         <p class="inline-error">{{ e }}</p>
         <app-live-usage-list [usages]="statusLive()" [familyId]="family().id" />
       </div>
     }
-    <div class="form-actions">
-      <ams-button
-        variant="primary"
-        [disabled]="statusBusy()"
-        (click)="saveStatus()"
-        data-testid="member-status-save"
-        >تأكيد</ams-button
-      >
-      <ams-button variant="ghost" (click)="closeStatus()">إلغاء</ams-button>
-    </div>
   }
-</ams-drawer>
+</ams-dialog>
 
 <ams-confirm-dialog
   title="حذف فرد"
@@ -309,7 +295,7 @@
 
 <ams-reason-dialog
   [(open)]="waitingOpen"
-  title="نقل المستفيد إلى قائمة الانتظار"
+  title="نقل الفرد إلى قائمة الانتظار"
   [description]="waitingFor()?.fullNameAr ?? ''"
   fieldLabel="سبب الانتظار"
   confirmLabel="نقل إلى الانتظار"

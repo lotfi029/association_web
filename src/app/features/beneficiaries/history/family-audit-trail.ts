@@ -16,8 +16,8 @@ export interface FamilyHistoryItem {
 
 /** The API's canonical entity names → Arabic (an unknown name reads «سجل»; a stored name never reaches the screen). */
 export const AUDIT_ENTITY_LABELS: Readonly<Record<string, string>> = {
-  Family: 'الأسرة',
-  Beneficiary: 'مستفيد',
+  Family: 'المستفيد',
+  Beneficiary: 'فرد',
   FamilyCaseType: 'نوع الحالة',
   Attachment: 'مرفق',
   FamilyHousing: 'السكن',

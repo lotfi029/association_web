@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { TERMS } from '@core/terms/terms';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -7,15 +8,17 @@ import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.s
 import type { CreateBeneficiaryCommand } from '@data/beneficiaries/models/beneficiary.model';
 import { GENDER_LABELS, RELATION_LABELS } from '@data/beneficiaries/models/family-member.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { firstValueFrom } from 'rxjs';
 import { existingMember, familyErrorCode, validationMessages } from '../family-errors';
 import { FamilyInfoForm } from '../family/family-info-form';
+import { useFamilyInfoLookups } from '../family/family-info-lookups';
 import { emptyFamilyInfo, familyInfoErrors, toFamilyRequest, type FamilyInfoDraft } from '../family/family-info-model';
 import { MemberForm, type NationalIdConflict } from '../members/member-form/member-form';
 import {
   emptyMember,
   hasMemberErrors,
+  memberErrors,
   repeatedNationalIdIndexes,
   toMemberInput,
   type MemberDraft,
@@ -32,24 +35,56 @@ export const MAX_OTHER_MEMBERS = 29;
 const HEAD_RULES: MemberRules = { mode: 'add', head: true };
 const MEMBER_RULES: MemberRules = { mode: 'add', head: false };
 
+/** RD2 (A6 / M6, plan §5b.2): the register wizard's steps. «بقية الأفراد» is optional (kept - no feature removed). */
+const STEPS: readonly WizardStep[] = [
+  { key: 'address', title: 'العنوان' },
+  { key: 'family', title: TERMS.householdData },
+  { key: 'head', title: TERMS.head },
+  { key: 'headData', title: TERMS.headData, optional: true },
+  { key: 'members', title: `بقية ${TERMS.persons}`, optional: true },
+  { key: 'review', title: 'المراجعة', review: true },
+];
+
+/** M7: a server error → its step and field. `head-nid` / `others-nid` are placed by `placeError` (which person). */
+const ERROR_MAP: Readonly<Record<string, WizardErrorTarget>> = {
+  'head-nid': { step: 'head', field: 'nationalId' },
+  'others-nid': { step: 'members' },
+  'Beneficiary.NationalIdInvalid': { step: 'head', field: 'nationalId' },
+  'Beneficiary.IdNumberRequired': { step: 'head', field: 'nationalId' },
+  'Beneficiary.IdentityFieldsRequired': { step: 'head' },
+  'Family.GovernorateRequired': { step: 'address', field: 'governorateId' },
+  'Family.AddressChainInvalid': { step: 'address', field: 'governorateId' },
+  'Family.AddressInactive': { step: 'address', field: 'governorateId' },
+  'Family.AddressNotFound': { step: 'address', field: 'governorateId' },
+  'Beneficiary.CaseTypeNotFound': { step: 'family', field: 'caseTypeIds' },
+  'Beneficiary.PriorityNotFound': { step: 'family', field: 'priorityId' },
+  'Beneficiary.IncomeStatusNotFound': { step: 'family', field: 'incomeStatusId' },
+  'Family.IncomeNegative': { step: 'family', field: 'monthlyIncome' },
+};
+
 /**
- * FC W1 (ERD rule 1, R12) «تسجيل أسرة جديدة»: ONE form — the family part, the head part (required, relation fixed;
+ * FC W1 (ERD rule 1, R12) «تسجيل مستفيد جديد»: ONE form — the family part, the head part (required, relation fixed;
  * the national id shows the derived date of birth, age and gender as you type) and the optional other people — and ONE
  * `POST /api/families {family, head, beneficiaries}`. Every value stays typed on an error; a national-id error is placed
  * under its own field.
  */
 @Component({
   selector: 'app-family-create',
-  imports: [AmsButton, AmsDrawer, FamilyInfoForm, MemberForm],
+  imports: [AmsButton, AmsFormWizard, AmsWizardStep, FamilyInfoForm, MemberForm],
   templateUrl: './family-create.html',
   styleUrl: '../family-shared.scss',
-  host: { style: '--drawer-w: 880px' },
 })
 export class FamilyCreate {
+  protected readonly T = TERMS;
   private readonly api = inject(BeneficiariesApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly permissions = inject(PermissionService);
   protected readonly memberLookups = useMemberLookups();
+  private readonly infoLookups = useFamilyInfoLookups();
+  private readonly wizard = viewChild<AmsFormWizard>('wz');
+
+  protected readonly steps = STEPS;
+  protected readonly errorMap = ERROR_MAP;
 
   readonly open = input(false);
   readonly closed = output<void>();
@@ -72,6 +107,36 @@ export class FamilyCreate {
   protected readonly relationLabels = RELATION_LABELS;
   protected readonly genderLabels = GENDER_LABELS;
 
+  /** Anything typed (asks «تجاهل التغييرات؟» before closing). */
+  protected readonly dirty = computed(() => {
+    const f = this.family();
+    return !!(f.nameAr || f.governorateId || f.caseTypeIds.length || this.head().fullNameAr || this.head().nationalId || this.members().length);
+  });
+
+  protected readonly caseTypeText = computed(() => {
+    const names = new Map((this.infoLookups.caseTypes.value() ?? []).map((c) => [c.id, c.nameAr]));
+    return this.family().caseTypeIds.map((id) => names.get(id) ?? '—').join('، ') || '—';
+  });
+  protected readonly priorityText = computed(() => {
+    const id = this.family().priorityId;
+    return (id && (this.infoLookups.priorities.value() ?? []).find((p) => p.id === id)?.nameAr) || '—';
+  });
+
+  /** One step's field errors (the wizard marks it «ناقص»); turns the forms' inline messages on once a check failed. */
+  protected readonly validate = (key: string): WizardErrors => {
+    const family = familyInfoErrors(this.family(), true);
+    let errs: Record<string, string> = {};
+    if (key === 'address') errs = family.governorateId ? { governorateId: family.governorateId } : {};
+    else if (key === 'family') errs = Object.fromEntries(Object.entries(family).filter(([k]) => k !== 'governorateId')) as Record<string, string>;
+    else if (key === 'head') errs = memberErrors(this.head(), HEAD_RULES) as Record<string, string>;
+    else if (key === 'members') {
+      const bad = this.members().findIndex((m) => hasMemberErrors(m, MEMBER_RULES));
+      errs = bad >= 0 ? { _: `أكمل بيانات الفرد ${bad + 1}.` } : {};
+    }
+    if (Object.keys(errs).length) this.tried.set(true);
+    return errs;
+  };
+
   protected reset(): void {
     this.family.set(emptyFamilyInfo());
     this.head.set(emptyMember(true));
@@ -91,18 +156,16 @@ export class FamilyCreate {
     this.closed.emit();
   }
 
+  private placeOn(code: string, detail: string): void {
+    this.wizard()?.applyServerError({ title: code, detail });
+  }
+
   protected serverFor(person: number): Partial<Record<MemberField, string>> {
     return this.serverErrors().get(person) ?? {};
   }
 
   protected conflictFor(person: number): NationalIdConflict | null {
     return this.conflicts().get(person) ?? null;
-  }
-
-  private valid(): boolean {
-    return Object.keys(familyInfoErrors(this.family(), true)).length === 0
-      && !hasMemberErrors(this.head(), HEAD_RULES)
-      && this.members().every((m) => !hasMemberErrors(m, MEMBER_RULES));
   }
 
   protected addMember(): void {
@@ -124,10 +187,8 @@ export class FamilyCreate {
     return d.fullNameAr.trim() || '—';
   }
 
-  protected async save(): Promise<void> {
-    this.tried.set(true);
-    if (!this.valid()) return;
-    const canHealth = this.memberLookups.canHealth();
+  /** The wizard has checked every step; ONE request. */
+  protected async save(): Promise<void> {    const canHealth = this.memberLookups.canHealth();
     const command: CreateBeneficiaryCommand = {
       family: toFamilyRequest(this.family()),
       head: toMemberInput(this.head(), HEAD_RULES, canHealth),
@@ -161,9 +222,10 @@ export class FamilyCreate {
             detail: message,
             familyNumber: existing.familyNumber,
             familyId,
-            canOpen: canOpen('/families', (p) => this.permissions.has(p)),
+            canOpen: canOpen('/beneficiaries', (p) => this.permissions.has(p)),
           };
           this.conflicts.set(new Map([[person, conflict]]));
+          this.placeOn(person === -1 ? 'head-nid' : 'others-nid', message);
           return;
         }
       }
@@ -172,10 +234,17 @@ export class FamilyCreate {
       const repeated = repeatedNationalIdIndexes(people);
       if (repeated.length) {
         this.serverErrors.set(new Map(repeated.map((i) => [i - 1, { nationalId: message }])));
+        this.placeOn(repeated[0] === 0 ? 'head-nid' : 'others-nid', message);
         return;
       }
     }
+    if (code && ERROR_MAP[code]) {
+      if (ERROR_MAP[code].field === 'nationalId') this.serverErrors.set(new Map([[-1, { nationalId: message }]]));
+      this.placeOn(code, message);
+      return;
+    }
     const details = validationMessages(error);
     this.error.set(details.length ? details.join(' · ') : message);
+    this.wizard()?.applyServerError({ detail: this.error() });
   }
 }

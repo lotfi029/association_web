@@ -14,7 +14,7 @@ export class StockApiService {
     if (filters.warehouseId) params['warehouseId'] = filters.warehouseId;
     if (filters.supplierId) params['supplierId'] = filters.supplierId;
     params['page'] = String(filters.page ?? 0);
-    params['pageSize'] = String(filters.pageSize ?? 50);
+    params['pageSize'] = String(filters.pageSize ?? 20);
     return this.http.get<StockListPage>('/api/inventory/stock', { params });
   }
 

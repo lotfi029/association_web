@@ -174,4 +174,4 @@ export const NEED_LINE_STATUS_LABELS: Readonly<Record<NeedLineStatus, string>> =
 };
 export const NEED_FREQUENCY_LABELS: Readonly<Record<NeedFrequency, string>> = { OneTime: 'مرة واحدة', Monthly: 'شهري', Yearly: 'سنوي' };
 export const NEED_PRIORITY_LABELS: Readonly<Record<NeedPriority, string>> = { Urgent: 'عاجل', Normal: 'عادي' };
-export const NEED_TARGET_LABELS: Readonly<Record<NeedTarget, string>> = { Family: 'الأسرة', Beneficiary: 'مستفيد', Either: 'أيٌّ منهما' };
+export const NEED_TARGET_LABELS: Readonly<Record<NeedTarget, string>> = { Family: 'المستفيد', Beneficiary: 'فرد', Either: 'أيٌّ منهما' };

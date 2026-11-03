@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 /** The rows-per-page choices every pager offers, and the size a list opens with. */
 export const PAGE_SIZE_OPTIONS: readonly number[] = [20, 50, 100];
-export const DEFAULT_PAGE_SIZE = 50;
+export const DEFAULT_PAGE_SIZE = 20;
 
 export const PAGE_PARAM = 'page';
 export const PAGE_SIZE_PARAM = 'pageSize';
@@ -96,5 +96,41 @@ export class PagingQuery {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+}
+
+/** RD2 (redesign v2, A2): the URL prefix of a list's facet filters - `f.<group>=a,b`. */
+export const FACET_PREFIX = 'f.';
+
+/** `f.<group>=a,b` parameters → group → values (empty values dropped). */
+export function readFacets(params: { readonly keys: readonly string[]; get(key: string): string | null }): Readonly<Record<string, readonly string[]>> {
+  const out: Record<string, readonly string[]> = {};
+  for (const key of params.keys) {
+    if (!key.startsWith(FACET_PREFIX)) continue;
+    const values = (params.get(key) ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+    if (values.length) out[key.slice(FACET_PREFIX.length)] = [...new Set(values)];
+  }
+  return out;
+}
+
+/**
+ * RD2 (A2, plan §4.1): ONE filter state for every width - the desktop facet panel and the tablet/phone bar read and
+ * write the same `f.<group>=a,b` URL parameters, so the same URL gives the same rows everywhere. `set` replaces the whole
+ * selection and sends the list back to page 1 (`page` dropped) in the same navigation. Create it in a field initializer.
+ */
+export class FacetQuery {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+
+  readonly selection = computed(() => readFacets(this.query()));
+
+  set(selection: Readonly<Record<string, readonly string[]>>): void {
+    const queryParams: Record<string, string | null> = { [PAGE_PARAM]: null };
+    for (const key of this.query().keys) if (key.startsWith(FACET_PREFIX)) queryParams[key] = null;
+    for (const [group, values] of Object.entries(selection)) {
+      if (values.length) queryParams[FACET_PREFIX + group] = values.join(',');
+    }
+    void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }

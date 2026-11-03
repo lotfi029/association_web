@@ -57,7 +57,7 @@ export function searchHitLink(hit: SearchHit): { path: string; query: Record<str
       return { path: `/employees/${id}`, query: null };
     case 'family': // FC A1: the API's kind for a family hit
     case 'beneficiary':
-      return { path: `/families/${id}`, query: null };
+      return { path: `/beneficiaries/${id}`, query: null };
     case 'supplier':
       return { path: '/suppliers', query: { open: id } };
     case 'product':

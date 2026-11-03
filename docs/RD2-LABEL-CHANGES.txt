@@ -1,0 +1,765 @@
+core/nav/ia.ts:201
+  - { id: 'distribution', label: 'صرف لأسرة', detail: 'أصناف تخرج لأسرة', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
+  + { id: 'distribution', label: 'صرف لمستفيد', detail: 'أصناف تخرج لمستفيد', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
+core/nav/ia.ts:204
+  - { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من أسرة أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
+  + { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من مستفيد أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
+core/nav/ia.ts:215
+  - tab('distributions', 'الصرف للأسر', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
+  + tab('distributions', 'الصرف للمستفيدين', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
+core/nav/ia.ts:564
+  - tab('ben-lookups', 'البيانات الأساسية للأسر', ['Settings.View'], null, { group: 'الأسر' }),
+  + tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null, { group: 'المستفيدون' }),
+core/nav/quick-actions.ts:21
+  - { id: 'beneficiary', label: 'تسجيل أسرة', icon: 'heart', path: '/beneficiaries', query: { new: '1' }, permission: 'Inventory.Beneficiaries.Create' },
+  + { id: 'beneficiary', label: 'تسجيل مستفيد', icon: 'heart', path: '/beneficiaries', query: { new: '1' }, permission: 'Inventory.Beneficiaries.Create' },
+features/suppliers/drawer/supplier-sponsorships.ts:48
+  - <th>الأسرة</th>
+  + <th>المستفيد</th>
+data/beneficiaries/models/family-member.model.ts:24
+  - Head: 'رب الأسرة',
+  + Head: 'العائل',
+data/beneficiaries/models/need.model.ts:177
+  - export const NEED_TARGET_LABELS: Readonly<Record<NeedTarget, string>> = { Family: 'الأسرة', Beneficiary: 'مستفيد', Either: 'أيٌّ منهما' };
+  + export const NEED_TARGET_LABELS: Readonly<Record<NeedTarget, string>> = { Family: 'المستفيد', Beneficiary: 'فرد', Either: 'أيٌّ منهما' };
+features/beneficiaries/attachments/beneficiary-attachments.html:9
+  - <p class="att__note">بلغت الأسرة الحد الأقصى من المرفقات ({{ limit }}). احذف مرفقًا قبل رفع آخر.</p>
+  + <p class="att__note">بلغ المستفيد الحد الأقصى من المرفقات ({{ limit }}). احذف مرفقًا قبل رفع آخر.</p>
+features/finance/reports/finance-reports-page.ts:105
+  - placeholder="ابحث عن أسرة…"
+  + placeholder="ابحث عن مستفيد…"
+features/finance/reports/finance-reports-page.ts:342
+  - display: (v) => (v ? (this.beneficiaryName(v) ?? '—') : 'كل الأسر'),
+  + display: (v) => (v ? (this.beneficiaryName(v) ?? '—') : 'كل المستفيدين'),
+features/beneficiaries/create/family-create.html:1
+  - <ams-drawer [open]="open()" title="تسجيل أسرة جديدة" (closed)="close()">
+  + <ams-drawer [open]="open()" title="تسجيل مستفيد جديد" (closed)="close()">
+features/beneficiaries/create/family-create.html:7
+  - <h3 id="create-part-family" class="create-part__title">بيانات الأسرة</h3>
+  + <h3 id="create-part-family" class="create-part__title">بيانات المستفيد</h3>
+features/beneficiaries/create/family-create.html:12
+  - <h3 id="create-part-head" class="create-part__title">رب الأسرة</h3>
+  + <h3 id="create-part-head" class="create-part__title">العائل</h3>
+features/beneficiaries/create/family-create.html:13
+  - <p class="muted">رب الأسرة هو أول مستفيد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير رب الأسرة».</p>
+  + <p class="muted">العائل هو أول مستفيد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير العائل».</p>
+features/beneficiaries/create/family-create.html:27
+  - <h3 id="create-part-members" class="create-part__title">بقية المستفيدين (اختياري)</h3>
+  + <h3 id="create-part-members" class="create-part__title">بقية الأفراد (اختياري)</h3>
+features/beneficiaries/create/family-create.html:28
+  - <p class="muted">أضفهم الآن أو لاحقًا من ملف الأسرة ({{ members().length }} من {{ maxMembers }}).</p>
+  + <p class="muted">أضفهم الآن أو لاحقًا من ملف المستفيد ({{ members().length }} من {{ maxMembers }}).</p>
+features/beneficiaries/create/family-create.html:32
+  - <b>مستفيد {{ i + 1 }}</b>
+  + <b>فرد {{ i + 1 }}</b>
+features/beneficiaries/create/family-create.html:48
+  - <ams-button variant="secondary" size="sm" [disabled]="members().length >= maxMembers" (click)="addMember()" data-testid="create-add-member">إضافة مستفيد</ams-bu
+  + <ams-button variant="secondary" size="sm" [disabled]="members().length >= maxMembers" (click)="addMember()" data-testid="create-add-member">إضافة فرد</ams-butto
+features/beneficiaries/create/family-create.html:52
+  - <ams-button variant="primary" [disabled]="busy()" (click)="save()" data-testid="create-save">تسجيل الأسرة</ams-button>
+  + <ams-button variant="primary" [disabled]="busy()" (click)="save()" data-testid="create-save">تسجيل المستفيد</ams-button>
+features/home/home-page.ts:40
+  - dDst: { title: 'أذون صرف للأسر مسودة', tag: 'مسودة', tone: 'neutral' },
+  + dDst: { title: 'أذون صرف للمستفيدين مسودة', tag: 'مسودة', tone: 'neutral' },
+features/finance/reports/finance-report-registry.ts:159
+  - { value: 'beneficiary', label: 'لكل أسرة' },
+  + { value: 'beneficiary', label: 'لكل مستفيد' },
+features/finance/reports/finance-report-registry.ts:264
+  - { key: 'paidOut', label: 'المصروف للأسر', numeric: true },
+  + { key: 'paidOut', label: 'المصروف للمستفيدين', numeric: true },
+features/finance/reports/finance-report-registry.ts:540
+  - description: 'المتوقع والمستحق والمحصَّل والمتبقي والمتأخر ونسبة التحصيل — لكل كفالة أو كافل أو أسرة.',
+  + description: 'المتوقع والمستحق والمحصَّل والمتبقي والمتأخر ونسبة التحصيل — لكل كفالة أو كافل أو مستفيد.',
+features/finance/reports/finance-report-registry.ts:546
+  - { param: 'familyId', label: 'الأسرة', kind: 'beneficiary' },
+  + { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
+features/finance/reports/finance-report-registry.ts:550
+  - const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'الأسرة' : 'الكفالة';
+  + const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'المستفيد' : 'الكفالة';
+features/finance/reports/finance-report-registry.ts:590
+  - description: 'لكل شهر: المطلوب والمحصّل عنه والمتبقي، وغير المسدد حتى اليوم، والمصروف للأسر والمقبوض فعليًا.',
+  + description: 'لكل شهر: المطلوب والمحصّل عنه والمتبقي، وغير المسدد حتى اليوم، والمصروف للمستفيدين والمقبوض فعليًا.',
+features/finance/reports/finance-report-registry.ts:605
+  - { label: 'المصروف للأسر', value: money(t.paidOut) },
+  + { label: 'المصروف للمستفيدين', value: money(t.paidOut) },
+features/finance/reports/finance-report-registry.ts:660
+  - description: 'ما صُرف للأسر المكفولة في فترة، والعكس سطرًا سالبًا بتاريخه، مجمّعًا لكل شهر ولكل أسرة.',
+  + description: 'ما صُرف للمستفيدين المكفولين في فترة، والعكس سطرًا سالبًا بتاريخه، مجمّعًا لكل شهر ولكل مستفيد.',
+features/finance/reports/finance-report-registry.ts:666
+  - { param: 'familyId', label: 'الأسرة', kind: 'beneficiary' },
+  + { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
+features/finance/reports/finance-report-registry.ts:674
+  - metrics: [{ label: 'إجمالي المصروف للأسر', value: money(r.total), detail: period(r.range.from, r.range.to) }],
+  + metrics: [{ label: 'إجمالي المصروف للمستفيدين', value: money(r.total), detail: period(r.range.from, r.range.to) }],
+features/finance/reports/finance-report-registry.ts:682
+  - { key: 'beneficiary', label: 'الأسرة' },
+  + { key: 'beneficiary', label: 'المستفيد' },
+features/finance/reports/finance-report-registry.ts:696
+  - empty: 'لا مصروفات للأسر المكفولة في الفترة.',
+  + empty: 'لا مصروفات للمستفيدين المكفولين في الفترة.',
+features/finance/reports/finance-report-registry.ts:709
+  - title: 'لكل أسرة',
+  + title: 'لكل مستفيد',
+features/finance/reports/finance-report-registry.ts:711
+  - { key: 'beneficiary', label: 'الأسرة' },
+  + { key: 'beneficiary', label: 'المستفيد' },
+features/finance/reports/finance-report-registry.ts:716
+  - empty: 'لا أسر.',
+  + empty: 'لا مستفيدين.',
+features/finance/reports/finance-report-registry.ts:756
+  - { key: 'beneficiary', label: 'الأسرة' },
+  + { key: 'beneficiary', label: 'المستفيد' },
+features/beneficiaries/members/members-tab.ts:221
+  - this.toast.show('تم تغيير رب الأسرة.', 'success');
+  + this.toast.show('تم تغيير العائل.', 'success');
+features/beneficiaries/members/members-tab.ts:237
+  - this.toast.show(isWaiting ? 'أُضيف المستفيد إلى قائمة الانتظار.' : 'أُزيل المستفيد من قائمة الانتظار.', 'success');
+  + this.toast.show(isWaiting ? 'أُضيف الفرد إلى قائمة الانتظار.' : 'أُزيل الفرد من قائمة الانتظار.', 'success');
+features/beneficiaries/members/members-tab.ts:248
+  - this.toast.show(`تم نقل الأفراد إلى أسرة ${result.targetFamilyNumber}.`, 'success');
+  + this.toast.show(`تم نقل الأفراد إلى المستفيد ${result.targetFamilyNumber}.`, 'success');
+features/beneficiaries/members/members-tab.ts:253
+  - this.toast.show(`تم الدمج في أسرة ${target.familyNumber}.`, 'success');
+  + this.toast.show(`تم الدمج في المستفيد ${target.familyNumber}.`, 'success');
+features/beneficiaries/members/member-form/member-form.ts:48
+  - <ams-field label="صلة القرابة برب الأسرة" kind="select" [options]="relationOptions" [value]="draft().relation" (valueChange)="set('relation', $any($event) ?? ''
+  + <ams-field label="الصلة بالعائل" kind="select" [options]="relationOptions" [value]="draft().relation" (valueChange)="set('relation', $any($event) ?? '')" />
+features/beneficiaries/members/member-form/member-form.ts:76
+  - <a class="chip-link" [routerLink]="['/beneficiaries', c.familyId]" target="_blank">فتح أسرة <span dir="ltr">{{ c.familyNumber }}</span></a>
+  + <a class="chip-link" [routerLink]="['/beneficiaries', c.familyId]" target="_blank">فتح المستفيد <span dir="ltr">{{ c.familyNumber }}</span></a>
+features/beneficiaries/members/member-form/member-form-model.ts:107
+  - else if (d.relation === 'Head') errors.relation = 'لا تُختار «رب الأسرة» هنا.';
+  + else if (d.relation === 'Head') errors.relation = 'لا تُختار «العائل» هنا.';
+features/beneficiaries/members/members-tab.html:14
+  - >تغيير رب الأسرة</ams-button
+  + >تغيير العائل</ams-button
+features/beneficiaries/members/members-tab.html:20
+  - >دمج في أسرة أخرى</ams-button
+  + >دمج في مستفيد آخر</ams-button
+features/beneficiaries/members/members-tab.html:28
+  - نُقل الأفراد إلى أسرة <span dir="ltr">{{ r.targetFamilyNumber }}</span
+  + نُقل الأفراد إلى المستفيد <span dir="ltr">{{ r.targetFamilyNumber }}</span
+features/beneficiaries/members/members-tab.html:31
+  - <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح الأسرة</a>
+  + <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح المستفيد</a>
+features/beneficiaries/members/members-tab.html:54
+  - <ams-pill variant="accent">رب الأسرة</ams-pill>
+  + <ams-pill variant="accent">العائل</ams-pill>
+features/beneficiaries/members/members-tab.html:76
+  - <ams-pill variant="accent">رب الأسرة</ams-pill>
+  + <ams-pill variant="accent">العائل</ams-pill>
+features/beneficiaries/members/members-tab.html:135
+  - >تعيين ربًّا للأسرة</ams-button
+  + >تعيين عائلًا</ams-button
+features/beneficiaries/members/members-tab.html:142
+  - >نقل إلى أسرة…</ams-button
+  + >نقل إلى مستفيد…</ams-button
+features/beneficiaries/members/members-tab.html:312
+  - title="نقل المستفيد إلى قائمة الانتظار"
+  + title="نقل الفرد إلى قائمة الانتظار"
+features/beneficiaries/family/family-info-form.ts:30
+  - <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم رب الأسرة" [value]="draft().nameAr" (valueChange)="set('nameAr', $any($event))" />
+  + <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم العائل" [value]="draft().nameAr" (valueChange)="set('nameAr', $any($event))" />
+features/beneficiaries/family/family-info-model.ts:73
+  - if (!d.nameAr.trim()) errors.nameAr = 'اسم الأسرة مطلوب.';
+  + if (!d.nameAr.trim()) errors.nameAr = 'اسم المستفيد مطلوب.';
+features/beneficiaries/needs/needs-tab.ts:47
+  - <ams-card [heading]="n.needNumber + ' — ' + n.rootAr" [subheading]="n.beneficiaryNameAr ?? 'الأسرة'" [attr.data-testid]="'need-card-' + n.needNumber">
+  + <ams-card [heading]="n.needNumber + ' — ' + n.rootAr" [subheading]="n.beneficiaryNameAr ?? 'المستفيد'" [attr.data-testid]="'need-card-' + n.needNumber">
+features/beneficiaries/needs/needs-tab.ts:117
+  - <ams-empty message="لا توجد احتياجات مسجَّلة لهذه الأسرة." />
+  + <ams-empty message="لا توجد احتياجات مسجَّلة لهذا المستفيد." />
+features/beneficiaries/needs/need-drawer.ts:92
+  - نقل المستفيد «{{ m.need.beneficiaryNameAr }}» إلى قائمة الانتظار
+  + نقل الفرد «{{ m.need.beneficiaryNameAr }}» إلى قائمة الانتظار
+features/beneficiaries/needs/need-drawer.ts:98
+  - نقل الأسرة إلى قائمة الانتظار
+  + نقل المستفيد إلى قائمة الانتظار
+features/beneficiaries/needs/need-drawer.ts:121
+  - <ams-field label="المستفيد" kind="select" [disabled]="presetNeed()" [optional]="r.target === 'Either'" [emptyLabel]="r.target === 'Either' ? 'الأسرة' : null" [o
+  + <ams-field label="الفرد" kind="select" [disabled]="presetNeed()" [optional]="r.target === 'Either'" [emptyLabel]="r.target === 'Either' ? 'المستفيد' : null" [op
+features/beneficiaries/needs/need-drawer.ts:133
+  - نقل المستفيد إلى قائمة الانتظار
+  + نقل الفرد إلى قائمة الانتظار
+features/beneficiaries/needs/need-drawer.ts:139
+  - نقل الأسرة إلى قائمة الانتظار
+  + نقل المستفيد إلى قائمة الانتظار
+features/beneficiaries/needs/need-drawer.ts:360
+  - if (m?.kind === 'add' && r?.target === 'Beneficiary' && !d.beneficiaryId) return 'اختر المستفيد.';
+  + if (m?.kind === 'add' && r?.target === 'Beneficiary' && !d.beneficiaryId) return 'اختر الفرد.';
+features/beneficiaries/lookups/beneficiary-lookups-page.html:3
+  - <h1>البيانات الأساسية للأسر</h1>
+  + <h1>البيانات الأساسية للمستفيدين</h1>
+features/beneficiaries/lookups/beneficiary-lookups-page.html:84
+  - <ams-card heading="أولويات الأسر" [subheading]="priorityItems().length + ''" data-testid="priorities-card">
+  + <ams-card heading="أولويات المستفيدين" [subheading]="priorityItems().length + ''" data-testid="priorities-card">
+features/beneficiaries/lookups/beneficiary-lookups-page.html:85
+  - <p class="card-note">تظهر الأولوية لونًا بجانب اسم الأسرة، ويرتّب «ترتيب حسب الأولوية» القائمة من الترتيب 1 فما بعده. لا تُحذف الأولوية؛ يُلغى تفعيلها.</p>
+  + <p class="card-note">تظهر الأولوية لونًا بجانب اسم المستفيد، ويرتّب «ترتيب حسب الأولوية» القائمة من الترتيب 1 فما بعده. لا تُحذف الأولوية؛ يُلغى تفعيلها.</p>
+features/beneficiaries/beneficiary-errors.ts:16
+  - if (error.status === 404 && !display.problemOf(error)) return 'المرفق أو الأسرة غير موجود.';
+  + if (error.status === 404 && !display.problemOf(error)) return 'المرفق أو المستفيد غير موجود.';
+features/beneficiaries/restructure/merge-wizard.html:1
+  - <ams-drawer [open]="open()" title="دمج في أسرة أخرى" (closed)="open.set(false)">
+  + <ams-drawer [open]="open()" title="دمج في مستفيد آخر" (closed)="open.set(false)">
+features/beneficiaries/restructure/merge-wizard.html:23
+  - <h3 class="step-title">2. الأسرة التي تُدمج فيها</h3>
+  + <h3 class="step-title">2. المستفيد الذي يُدمج فيه</h3>
+features/beneficiaries/restructure/merge-wizard.html:26
+  - <p class="inline-error">اختر الأسرة المستهدفة.</p>
+  + <p class="inline-error">اختر المستفيد المستهدف.</p>
+features/beneficiaries/restructure/merge-wizard.html:32
+  - 3. صلة كل فرد برب الأسرة المستهدفة ({{ target()?.head?.fullNameAr ?? '—' }})
+  + 3. صلة كل فرد بعائل المستفيد المستهدف ({{ target()?.head?.fullNameAr ?? '—' }})
+features/beneficiaries/restructure/merge-wizard.html:36
+  - caption="صلته برب الأسرة المستهدفة"
+  + caption="صلته بعائل المستفيد المستهدف"
+features/beneficiaries/restructure/merge-wizard.html:55
+  - <dt>الأسرة</dt>
+  + <dt>المستفيد</dt>
+features/beneficiaries/restructure/merge-wizard.html:70
+  - <dd>تصبح هذه الأسرة غير نشطة ولا تُضاف إليها بيانات جديدة.</dd>
+  + <dd>تصبح هذا المستفيد غير نشطة ولا تُضاف إليها بيانات جديدة.</dd>
+features/beneficiaries/restructure/move-wizard.ts:116
+  - { value: 'new', label: 'أسرة جديدة (فصل)' },
+  + { value: 'new', label: 'مستفيد جديد (فصل)' },
+features/beneficiaries/restructure/move-wizard.ts:117
+  - { value: 'existing', label: 'أسرة قائمة' },
+  + { value: 'existing', label: 'مستفيد قائم' },
+features/beneficiaries/restructure/family-target-picker.ts:17
+  - label="الأسرة المستهدفة"
+  + label="المستفيد المستهدف"
+features/beneficiaries/restructure/family-target-picker.ts:18
+  - hint="ابحث بالاسم أو رقم الأسرة أو اسم/رقم أي فرد — الأسر النشطة غير المدمجة فقط"
+  + hint="ابحث بالاسم أو رقم المستفيد أو اسم/رقم أي فرد — المستفيدون النشطة غير المدمجة فقط"
+features/beneficiaries/restructure/family-target-picker.ts:19
+  - placeholder="ابحث عن أسرة…"
+  + placeholder="ابحث عن مستفيد…"
+features/beneficiaries/restructure/family-target-picker.ts:46
+  - return `${f.nameAr} — ${f.familyNumber} — رب الأسرة: ${f.head?.fullNameAr ?? '—'}`;
+  + return `${f.nameAr} — ${f.familyNumber} — العائل: ${f.head?.fullNameAr ?? '—'}`;
+features/beneficiaries/restructure/head-dialog.html:1
+  - <ams-drawer [open]="open()" title="تغيير رب الأسرة" (closed)="open.set(false)">
+  + <ams-drawer [open]="open()" title="تغيير العائل" (closed)="open.set(false)">
+features/beneficiaries/restructure/head-dialog.html:4
+  - <p class="muted">رب الأسرة الحالي: {{ oldHead()?.fullNameAr ?? '—' }}</p>
+  + <p class="muted">العائل الحالي: {{ oldHead()?.fullNameAr ?? '—' }}</p>
+features/beneficiaries/restructure/head-dialog.html:8
+  - label="رب الأسرة الجديد"
+  + label="العائل الجديد"
+features/beneficiaries/restructure/head-dialog.html:15
+  - <p class="inline-error">اختر رب الأسرة الجديد.</p>
+  + <p class="inline-error">اختر العائل الجديد.</p>
+features/beneficiaries/restructure/head-dialog.html:22
+  - label="ماذا يحدث لرب الأسرة الحالي"
+  + label="ماذا يحدث لالعائل الحالي"
+features/beneficiaries/restructure/head-dialog.html:46
+  - <p class="muted">صلة كل فرد برب الأسرة الجديد — مقترحة، راجعها قبل التأكيد.</p>
+  + <p class="muted">صلة كل فرد بالعائل الجديد — مقترحة، راجعها قبل التأكيد.</p>
+features/beneficiaries/restructure/head-dialog.html:62
+  - تحديث اسم الأسرة إلى اسم رب الأسرة الجديد
+  + تحديث اسم الأسرة إلى اسم العائل الجديد
+features/beneficiaries/restructure/head-dialog.html:68
+  - <dt>رب الأسرة الجديد</dt>
+  + <dt>العائل الجديد</dt>
+features/beneficiaries/restructure/head-dialog.html:70
+  - <dt>رب الأسرة الحالي</dt>
+  + <dt>العائل الحالي</dt>
+features/beneficiaries/restructure/head-dialog.html:72
+  - <dt>اسم الأسرة</dt>
+  + <dt>اسم المستفيد</dt>
+features/beneficiaries/restructure/head-dialog.html:100
+  - >تأكيد تغيير رب الأسرة</ams-button
+  + >تأكيد تغيير العائل</ams-button
+features/beneficiaries/restructure/move-wizard.html:24
+  - لا يمكن نقل كل الأفراد — استخدم الدمج في أسرة أخرى.
+  + لا يمكن نقل كل الأفراد — استخدم الدمج في مستفيد آخر.
+features/beneficiaries/restructure/move-wizard.html:43
+  - <p class="inline-error">اختر الأسرة المستهدفة.</p>
+  + <p class="inline-error">اختر المستفيد المستهدف.</p>
+features/beneficiaries/restructure/move-wizard.html:48
+  - label="رب الأسرة الجديدة"
+  + label="عائل المستفيد الجديد"
+features/beneficiaries/restructure/move-wizard.html:56
+  - <p class="inline-error">اختر رب الأسرة الجديدة.</p>
+  + <p class="inline-error">اختر عائل المستفيد الجديد.</p>
+features/beneficiaries/restructure/move-wizard.html:63
+  - <h3 class="step-title">بيانات الأسرة الجديدة</h3>
+  + <h3 class="step-title">بيانات المستفيد الجديد</h3>
+features/beneficiaries/restructure/move-wizard.html:87
+  - <h3 class="step-title">3. صلة كل منقول برب الأسرة المستهدفة ({{ targetHeadName() }})</h3>
+  + <h3 class="step-title">3. صلة كل منقول بعائل المستفيد المستهدف ({{ targetHeadName() }})</h3>
+features/beneficiaries/restructure/move-wizard.html:90
+  - caption="صلته برب الأسرة المستهدفة"
+  + caption="صلته بعائل المستفيد المستهدف"
+features/beneficiaries/restructure/move-wizard.html:104
+  - <h3 class="step-title">4. رب الأسرة ينتقل — من يصبح ربًّا لهذه الأسرة؟</h3>
+  + <h3 class="step-title">4. العائل ينتقل — من يصبح عائلًا لهذا الأسرة؟</h3>
+features/beneficiaries/restructure/move-wizard.html:107
+  - label="رب الأسرة الجديد لهذه الأسرة"
+  + label="العائل الجديد لهذا المستفيد"
+features/beneficiaries/restructure/move-wizard.html:115
+  - <p class="inline-error">اختر رب الأسرة الجديد لهذه الأسرة.</p>
+  + <p class="inline-error">اختر العائل الجديد لهذا المستفيد.</p>
+features/beneficiaries/restructure/move-wizard.html:120
+  - caption="صلته برب الأسرة الجديد"
+  + caption="صلته بالعائل الجديد"
+features/beneficiaries/restructure/move-wizard.html:146
+  - أسرة <span dir="ltr">{{ existingTarget()?.familyNumber }}</span> —
+  + مستفيد <span dir="ltr">{{ existingTarget()?.familyNumber }}</span> —
+features/beneficiaries/restructure/move-wizard.html:149
+  - أسرة جديدة «{{ newInfo().nameAr }}» — رب الأسرة {{ nameOf(newHeadId()) }}
+  + أسرة جديدة «{{ newInfo().nameAr }}» — العائل {{ nameOf(newHeadId()) }}
+features/beneficiaries/restructure/move-wizard.html:153
+  - <dt>بيانات الأسرة الجديدة</dt>
+  + <dt>بيانات المستفيد الجديد</dt>
+features/beneficiaries/restructure/move-wizard.html:155
+  - {{ infoDiff().length ? 'يختلف عن الأسرة الأصلية: ' + infoDiff().join('، ') : 'لا يختلف شيء عن الأسرة الأصلية' }}
+  + {{ infoDiff().length ? 'يختلف عن المستفيد الأصلي: ' + infoDiff().join('، ') : 'لا يختلف شيء عن المستفيد الأصلية' }}
+features/beneficiaries/restructure/move-wizard.html:163
+  - <dt>رب هذه الأسرة الجديد</dt>
+  + <dt>عائل هذا المستفيد الجديد</dt>
+features/beneficiaries/restructure/move-wizard.html:166
+  - <dt>يبقى في هذه الأسرة</dt>
+  + <dt>يبقى في هذا المستفيد</dt>
+features/beneficiaries/restructure/relations-table.ts:62
+  - كان: {{ labels()[row.beneficiaryId]?.before ?? '—' }} لرب الأسرة السابق
+  + كان: {{ labels()[row.beneficiaryId]?.before ?? '—' }} لالعائل السابق
+features/beneficiaries/restructure/relations-table.ts:93
+  - readonly caption = input('صلته برب الأسرة الجديد');
+  + readonly caption = input('صلته بالعائل الجديد');
+features/finance/sponsorships/dashboard/sponsorship-dashboard.html:59
+  - <span class="sd-fig__label">المصروف للأسر</span>
+  + <span class="sd-fig__label">المصروف للمستفيدين</span>
+features/finance/sponsorships/dashboard/sponsorship-dashboard.html:71
+  - <span class="sd-fig__label">إجمالي المصروف للأسر</span>
+  + <span class="sd-fig__label">إجمالي المصروف للمستفيدين</span>
+features/finance/sponsorships/dashboard/sponsorship-dashboard.html:149
+  - <p class="hint">المبالغ بالجنيه المصري. الدفع مقدمًا يُحسب للشهور القادمة كحالة فقط؛ المبلغ يبقى في الخزينة حتى يصرفه المسؤول للأسرة.</p>
+  + <p class="hint">المبالغ بالجنيه المصري. الدفع مقدمًا يُحسب للشهور القادمة كحالة فقط؛ المبلغ يبقى في الخزينة حتى يصرفه المسؤول للمستفيد.</p>
+features/beneficiaries/list/beneficiaries-list.ts:38
+  - { key: 'fullNameAr', label: 'اسم الأسرة' },
+  + { key: 'fullNameAr', label: 'اسم المستفيد' },
+features/beneficiaries/list/beneficiaries-list.ts:39
+  - { key: 'head', label: 'رب الأسرة' },
+  + { key: 'head', label: 'العائل' },
+features/beneficiaries/list/beneficiaries-list.ts:295
+  - this.toast.show('تم تسجيل الأسرة.', 'success');
+  + this.toast.show('تم تسجيل المستفيد والعائل.', 'success');
+features/beneficiaries/list/beneficiaries-list.html:3
+  - <h1>الأسر</h1>
+  + <h1>المستفيدون</h1>
+features/beneficiaries/list/beneficiaries-list.html:4
+  - <p>الأسرة هي وحدة المساعدة: رقمها يُولَّد تلقائيًا، ولها رب أسرة وأفراد.</p>
+  + <p>الأسرة هي وحدة المساعدة: رقمها يُولَّد تلقائيًا، ولها عائل وأفراد.</p>
+features/beneficiaries/list/beneficiaries-list.html:9
+  - <ams-button variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">تسجيل أسرة</ams-button>
+  + <ams-button variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">تسجيل مستفيد</ams-button>
+features/beneficiaries/list/beneficiaries-list.html:16
+  - <ams-stat-card label="أسر في الانتظار" [value]="w.families" icon="clock" tone="warning" link="/beneficiaries/waiting" data-testid="stat-waiting-families" />
+  + <ams-stat-card label="مستفيدون في الانتظار" [value]="w.families" icon="clock" tone="warning" link="/beneficiaries/waiting" data-testid="stat-waiting-families" /
+features/beneficiaries/list/beneficiaries-list.html:17
+  - <ams-stat-card label="مستفيدون في الانتظار" [value]="w.beneficiaries" icon="users" tone="warning" link="/beneficiaries/waiting" />
+  + <ams-stat-card label="أفراد في الانتظار" [value]="w.beneficiaries" icon="users" tone="warning" link="/beneficiaries/waiting" />
+features/beneficiaries/list/beneficiaries-list.html:27
+  - placeholder="ابحث بالاسم أو رقم الأسرة أو اسم/رقم أي فرد أو رقمه القومي"
+  + placeholder="ابحث بالاسم أو رقم المستفيد أو اسم/رقم أي فرد أو رقمه القومي"
+features/beneficiaries/list/beneficiaries-list.html:37
+  - <ams-field class="filter" aria-label="حالة الأسرة" kind="select" [options]="statusFilterOptions" [value]="statusFilter()" (valueChange)="statusFilter.set($any($
+  + <ams-field class="filter" aria-label="حالة المستفيد" kind="select" [options]="statusFilterOptions" [value]="statusFilter()" (valueChange)="statusFilter.set($any
+features/beneficiaries/list/beneficiaries-list.html:92
+  - <ams-empty message="تعذّر تحميل الأسر." data-testid="families-error" />
+  + <ams-empty message="تعذّر تحميل المستفيدين." data-testid="families-error" />
+features/finance/sponsorships/sponsorships-page.html:5
+  - كفالة بين متبرع (من سجل الموردين والمتبرعين) وأسرة: مبلغ كل فترة، وجدول استحقاقات يُولَّد عند التفعيل. كل دفعة تُسجَّل
+  + كفالة بين متبرع (من سجل الموردين والمتبرعين) ومستفيد: مبلغ كل فترة، وجدول استحقاقات يُولَّد عند التفعيل. كل دفعة تُسجَّل
+features/finance/sponsorships/sponsorships-page.html:55
+  - label="الأسرة"
+  + label="المستفيد"
+features/finance/sponsorships/sponsorships-page.html:91
+  - أسرة <span dir="ltr">{{ row.familyNumber }}</span> —
+  + مستفيد <span dir="ltr">{{ row.familyNumber }}</span> —
+features/beneficiaries/waiting/waiting-list-page.ts:18
+  - const KIND_LABELS: Readonly<Record<WaitingKind, string>> = { family: 'أسر', beneficiary: 'مستفيدون', line: 'بنود احتياج' };
+  + const KIND_LABELS: Readonly<Record<WaitingKind, string>> = { family: 'مستفيدون', beneficiary: 'الأفراد', line: 'بنود احتياج' };
+features/beneficiaries/waiting/waiting-list-page.ts:23
+  - { key: 'familyNumber', label: 'رقم الأسرة' },
+  + { key: 'familyNumber', label: 'رقم المستفيد' },
+features/beneficiaries/waiting/waiting-list-page.ts:24
+  - { key: 'family', label: 'الأسرة' },
+  + { key: 'family', label: 'المستفيد' },
+features/beneficiaries/waiting/waiting-list-page.ts:31
+  - { key: 'person', label: 'المستفيد' },
+  + { key: 'person', label: 'الفرد' },
+features/beneficiaries/waiting/waiting-list-page.ts:32
+  - { key: 'family', label: 'الأسرة' },
+  + { key: 'family', label: 'المستفيد' },
+features/beneficiaries/waiting/waiting-list-page.ts:41
+  - { key: 'family', label: 'الأسرة' },
+  + { key: 'family', label: 'المستفيد' },
+features/beneficiaries/waiting/waiting-list-page.ts:42
+  - { key: 'person', label: 'المستفيد' },
+  + { key: 'person', label: 'الفرد' },
+features/beneficiaries/waiting/waiting-list-page.ts:61
+  - <p>الأسر والمستفيدون وبنود الاحتياج المؤجلة، حسب الأولوية ثم الأقدم.</p>
+  + <p>المستفيدون والأفراد وبنود الاحتياج المؤجلة، حسب الأولوية ثم الأقدم.</p>
+features/finance/sponsorships/sponsorship-drawer.html:51
+  - <dt>الأسرة</dt>
+  + <dt>المستفيد</dt>
+features/finance/sponsorships/sponsorship-drawer.html:56
+  - أسرة <span dir="ltr">{{ d.familyNumber }}</span> —
+  + مستفيد <span dir="ltr">{{ d.familyNumber }}</span> —
+features/finance/sponsorships/sponsorship-drawer.html:62
+  - أسرة <span dir="ltr">{{ d.familyNumber }}</span> —
+  + مستفيد <span dir="ltr">{{ d.familyNumber }}</span> —
+features/finance/sponsorships/sponsorship-drawer.html:75
+  - الأسرة كلها
+  + المستفيد كله
+features/finance/sponsorships/sponsorship-drawer.html:116
+  - <h3 class="spn-section">سجل الأسرة / النقل</h3>
+  + <h3 class="spn-section">سجل المستفيد / النقل</h3>
+features/finance/sponsorships/sponsorship-drawer.html:305
+  - <p class="hint">المبلغ في الخزينة؛ الصرف للأسرة يتم يدويًا من المسؤول.</p>
+  + <p class="hint">المبلغ في الخزينة؛ الصرف للمستفيد يتم يدويًا من المسؤول.</p>
+features/beneficiaries/export/family-export.ts:19
+  - [1, 'بيانات الأسرة'],
+  + [1, 'بيانات المستفيد'],
+features/beneficiaries/export/family-export.ts:28
+  - [10, 'سجل الأسرة'],
+  + [10, 'سجل المستفيد'],
+features/beneficiaries/export/family-export.ts:51
+  - <ams-drawer [open]="sectionsOpen()" title="تصدير ملف الأسرة — اختيار الأقسام" (closed)="sectionsOpen.set(false)">
+  + <ams-drawer [open]="sectionsOpen()" title="تصدير ملف المستفيد — اختيار الأقسام" (closed)="sectionsOpen.set(false)">
+features/beneficiaries/export/family-export.ts:98
+  - item('dossier-pdf', 'ملف الأسرة — بي دي إف', 'كل الأقسام'),
+  + item('dossier-pdf', 'ملف المستفيد — بي دي إف', 'كل الأقسام'),
+features/beneficiaries/export/family-export.ts:99
+  - item('dossier-docx', 'ملف الأسرة — وورد', 'كل الأقسام'),
+  + item('dossier-docx', 'ملف المستفيد — وورد', 'كل الأقسام'),
+features/beneficiaries/export/family-export.ts:100
+  - item('sections', 'اختيار الأقسام…', 'ملف الأسرة بأقسام تختارها'),
+  + item('sections', 'اختيار الأقسام…', 'ملف المستفيد بأقسام تختارها'),
+features/beneficiaries/export/family-export.ts:101
+  - item('form-pdf', 'استمارة بحث الحالة — بي دي إف', 'معبأة ببيانات الأسرة'),
+  + item('form-pdf', 'استمارة بحث الحالة — بي دي إف', 'معبأة ببيانات المستفيد'),
+features/beneficiaries/export/family-export.ts:102
+  - item('form-docx', 'استمارة بحث الحالة — وورد', 'معبأة ببيانات الأسرة'),
+  + item('form-docx', 'استمارة بحث الحالة — وورد', 'معبأة ببيانات المستفيد'),
+features/beneficiaries/export/family-export.ts:143
+  - void this.download(`/api/families/${this.familyId()}/export`, { format, template }, template === 'dossier' ? 'ملف-أسرة' : 'استمارة-بحث-حالة');
+  + void this.download(`/api/families/${this.familyId()}/export`, { format, template }, template === 'dossier' ? 'ملف-مستفيد' : 'استمارة-بحث-حالة');
+features/beneficiaries/export/family-export.ts:158
+  - if (await this.download(`/api/families/${this.familyId()}/export`, params, 'ملف-أسرة')) this.sectionsOpen.set(false);
+  + if (await this.download(`/api/families/${this.familyId()}/export`, params, 'ملف-مستفيد')) this.sectionsOpen.set(false);
+features/finance/sponsorships/sponsorships-page.ts:38
+  - { key: 'beneficiary', label: 'الأسرة' },
+  + { key: 'beneficiary', label: 'المستفيد' },
+features/finance/sponsorships/sponsorships-page.ts:196
+  - row.familyNumber ? `أسرة ${row.familyNumber}` : null,
+  + row.familyNumber ? `مستفيد ${row.familyNumber}` : null,
+features/finance/sponsorships/finance-beneficiary-picker.ts:18
+  - hint="ابحث بالاسم أو رقم الأسرة"
+  + hint="ابحث بالاسم أو رقم المستفيد"
+features/finance/sponsorships/finance-beneficiary-picker.ts:19
+  - placeholder="ابحث عن أسرة…"
+  + placeholder="ابحث عن مستفيد…"
+features/finance/sponsorships/finance-beneficiary-picker.ts:34
+  - readonly label = input('الأسرة');
+  + readonly label = input('المستفيد');
+features/finance/sponsorships/finance-beneficiary-picker.ts:43
+  - this.results().map((b) => ({ id: b.id, label: `أسرة ${b.fullNameAr} — ${b.number}${b.isSuspended ? ' — موقوفة (تنبيه)' : ''}` })),
+  + this.results().map((b) => ({ id: b.id, label: `مستفيد ${b.fullNameAr} — ${b.number}${b.isSuspended ? ' — موقوفة (تنبيه)' : ''}` })),
+features/beneficiaries/profile/beneficiary-profile-page.html:2
+  - <a routerLink="/beneficiaries">الأسر</a>
+  + <a routerLink="/beneficiaries">المستفيدون</a>
+features/beneficiaries/profile/beneficiary-profile-page.html:14
+  - <h1>أسرة <span dir="ltr">{{ b.familyNumber }}</span> — {{ b.nameAr }}</h1>
+  + <h1>مستفيد <span dir="ltr">{{ b.familyNumber }}</span> — {{ b.nameAr }}</h1>
+features/beneficiaries/profile/beneficiary-profile-page.html:21
+  - رب الأسرة: {{ b.head?.fullNameAr ?? '—' }}
+  + العائل: {{ b.head?.fullNameAr ?? '—' }}
+features/beneficiaries/profile/beneficiary-profile-page.html:31
+  - هذه الأسرة مدمجة في
+  + هذا المستفيد مدمجة في
+features/beneficiaries/profile/beneficiary-profile-page.html:33
+  - <a [routerLink]="['/beneficiaries', m.id]">أسرة <span dir="ltr">{{ m.number }}</span></a>
+  + <a [routerLink]="['/beneficiaries', m.id]">مستفيد <span dir="ltr">{{ m.number }}</span></a>
+features/beneficiaries/profile/beneficiary-profile-page.html:35
+  - أسرة <span dir="ltr">{{ m.number }}</span>
+  + مستفيد <span dir="ltr">{{ m.number }}</span>
+features/finance/sponsorships/sponsorship-form.ts:70
+  - label="الأسرة"
+  + label="المستفيد"
+features/finance/sponsorships/sponsorship-form.ts:80
+  - emptyLabel="الأسرة كلها"
+  + emptyLabel="المستفيد كله"
+features/finance/sponsorships/sponsorship-form.ts:87
+  - <p class="hint">اختر الأسرة أولًا.</p>
+  + <p class="hint">اختر المستفيد أولًا.</p>
+features/finance/sponsorships/sponsorship-form.ts:309
+  - if (!f.sponsorId || !f.familyId) return 'اختر الكافل والأسرة.';
+  + if (!f.sponsorId || !f.familyId) return 'اختر الكافل والمستفيد.';
+features/beneficiaries/history/family-history.html:5
+  - <p class="inline-error" role="alert">تعذّر تحميل سجل الأسرة.</p>
+  + <p class="inline-error" role="alert">تعذّر تحميل سجل المستفيد.</p>
+features/beneficiaries/history/family-history.html:7
+  - <ams-empty message="لا تغييرات في تكوين الأسرة بعد." />
+  + <ams-empty message="لا تغييرات في تكوين المستفيد بعد." />
+features/beneficiaries/history/family-history.html:29
+  - >أسرة <span dir="ltr">{{ part.number }}</span
+  + >مستفيد <span dir="ltr">{{ part.number }}</span
+features/beneficiaries/history/family-history.html:33
+  - أسرة <span dir="ltr">{{ part.number }}</span
+  + مستفيد <span dir="ltr">{{ part.number }}</span
+features/beneficiaries/history/family-history.html:54
+  - <h3 class="step-title">أسر مدمجة في هذه الأسرة</h3>
+  + <h3 class="step-title">مستفيدون مدمجون في هذا المستفيد</h3>
+features/beneficiaries/history/family-history.html:60
+  - >أسرة <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}</a
+  + >مستفيد <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}</a
+features/beneficiaries/history/family-history.html:63
+  - أسرة <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}
+  + مستفيد <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}
+features/beneficiaries/history/family-audit-trail.ts:19
+  - Family: 'الأسرة',
+  + Family: 'المستفيد',
+features/beneficiaries/history/family-audit-trail.ts:20
+  - Beneficiary: 'مستفيد',
+  + Beneficiary: 'فرد',
+features/beneficiaries/history/event-summary.ts:22
+  - StaysMember: 'بقي فردًا في الأسرة',
+  + StaysMember: 'بقي فردًا في المستفيد',
+features/beneficiaries/history/event-summary.ts:25
+  - MovedOut: 'انتقل إلى أسرة أخرى',
+  + MovedOut: 'انتقل إلى مستفيد آخر',
+features/beneficiaries/history/event-summary.ts:83
+  - text('رب الأسرة: من '),
+  + text('العائل: من '),
+features/beneficiaries/history/event-summary.ts:91
+  - lines.push([text(`رب الأسرة السابق: ${OLD_HEAD_OUTCOME[outcome]}`)]);
+  + lines.push([text(`العائل السابق: ${OLD_HEAD_OUTCOME[outcome]}`)]);
+features/beneficiaries/history/event-summary.ts:95
+  - lines.push([text(`اسم الأسرة: من «${before}» إلى «${after}»`)]);
+  + lines.push([text(`اسم المستفيد: من «${before}» إلى «${after}»`)]);
+features/beneficiaries/history/event-summary.ts:114
+  - ? 'من أسرة '
+  + ? 'من مستفيد '
+features/beneficiaries/history/event-summary.ts:116
+  - ? 'إلى الأسرة الجديدة '
+  + ? 'إلى المستفيد الجديد '
+features/beneficiaries/history/event-summary.ts:117
+  - : 'إلى أسرة ';
+  + : 'إلى مستفيد ';
+features/beneficiaries/history/event-summary.ts:121
+  - lines.push([text('رب الأسرة الجديد للأسرة الأصلية: '), ...person(obj(p['sourceNewHead']))]);
+  + lines.push([text('العائل الجديد للمستفيد الأصلي: '), ...person(obj(p['sourceNewHead']))]);
+features/beneficiaries/drawer/beneficiary-drawer.ts:73
+  - const HISTORY_TAB: DrawerTab = { id: 'hist', label: 'سجل الأسرة' };
+  + const HISTORY_TAB: DrawerTab = { id: 'hist', label: 'سجل المستفيد' };
+features/beneficiaries/drawer/beneficiary-drawer.ts:281
+  - this.statusError.set('اكتب سبب تغيير حالة الأسرة (3 أحرف على الأقل).');
+  + this.statusError.set('اكتب سبب تغيير حالة المستفيد (3 أحرف على الأقل).');
+features/beneficiaries/drawer/beneficiary-drawer.ts:287
+  - this.toast.show('تم تغيير حالة الأسرة.', 'success');
+  + this.toast.show('تم تغيير حالة المستفيد.', 'success');
+features/beneficiaries/drawer/beneficiary-drawer.ts:305
+  - this.toast.show(d.isActive ? 'تم إيقاف الأسرة.' : 'تم تفعيل الأسرة.', 'success');
+  + this.toast.show(d.isActive ? 'تم إيقاف المستفيد.' : 'تم تفعيل المستفيد.', 'success');
+features/beneficiaries/drawer/beneficiary-drawer.ts:343
+  - this.toast.show('تم حذف الأسرة.', 'success');
+  + this.toast.show('تم حذف المستفيد.', 'success');
+features/finance/transactions/transaction-form.html:71
+  - label="صرف لأسرة (اختياري)"
+  + label="صرف لمستفيد (اختياري)"
+features/finance/transactions/transaction-form.html:72
+  - placeholder="ابحث باسم الأسرة أو رقمها…"
+  + placeholder="ابحث باسم المستفيد أو رقمها…"
+features/beneficiaries/drawer/beneficiary-sponsorships.ts:58
+  - الأسرة كلها
+  + المستفيد كله
+features/beneficiaries/drawer/beneficiary-sponsorships.ts:68
+  - <td colspan="7" class="bs-empty">لا كفالات لهذه الأسرة.</td>
+  + <td colspan="7" class="bs-empty">لا كفالات لهذا المستفيد.</td>
+features/beneficiaries/drawer/beneficiary-drawer.html:18
+  - <dt>رقم الأسرة</dt>
+  + <dt>رقم المستفيد</dt>
+features/beneficiaries/drawer/beneficiary-drawer.html:20
+  - <dt>رب الأسرة</dt>
+  + <dt>العائل</dt>
+features/beneficiaries/drawer/beneficiary-drawer.html:37
+  - <dt>حالة الأسرة</dt>
+  + <dt>حالة المستفيد</dt>
+features/beneficiaries/drawer/beneficiary-drawer.html:39
+  - <dt>الحالة الاجتماعية لرب الأسرة</dt>
+  + <dt>الحالة الاجتماعية للعائل</dt>
+features/beneficiaries/drawer/beneficiary-drawer.html:109
+  - تغيير حالة الأسرة
+  + تغيير حالة المستفيد
+features/beneficiaries/drawer/beneficiary-drawer.html:119
+  - >حذف الأسرة</ams-button
+  + >حذف المستفيد</ams-button
+features/beneficiaries/drawer/beneficiary-drawer.html:135
+  - الأسرة المرتبطة بسجلات لا تُحذف؛ تبقى غير نشطة.
+  + المستفيد المرتبطة بسجلات لا تُحذف؛ تبقى غير نشطة.
+features/beneficiaries/drawer/beneficiary-drawer.html:208
+  - <p class="empty-note">لم يُصرف للأسرة بعد.</p>
+  + <p class="empty-note">لم يُصرف للمستفيدينة بعد.</p>
+features/beneficiaries/drawer/beneficiary-drawer.html:223
+  - >تقرير صرف الوجبات لهذه الأسرة</a
+  + >تقرير صرف الوجبات لهذا المستفيد</a
+features/beneficiaries/drawer/beneficiary-drawer.html:240
+  - title="حذف الأسرة"
+  + title="حذف المستفيد"
+features/beneficiaries/drawer/beneficiary-drawer.html:244
+  - '» نهائيًا مع أفرادها وأنواع حالتها ومرفقاتها، ولا يمكن استرجاعها. تُحذف الأسرة غير النشطة غير المرتبطة بأي سجل فقط.'
+  + '» نهائيًا مع أفرادها وأنواع حالتها ومرفقاتها، ولا يمكن استرجاعها. تُحذف المستفيد غير النشطة غير المرتبطة بأي سجل فقط.'
+features/beneficiaries/drawer/beneficiary-drawer.html:246
+  - confirmLabel="حذف الأسرة"
+  + confirmLabel="حذف المستفيد"
+layout/search/search-dialog.ts:26
+  - <button #trigger type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog" aria-label="ابحث عن موظف أو أسرة أو مستند">
+  + <button #trigger type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog" aria-label="ابحث عن موظف أو مستفيد أو مستند"
+layout/search/search-dialog.ts:28
+  - <span>ابحث عن موظف أو أسرة أو مستند…</span>
+  + <span>ابحث عن موظف أو مستفيد أو مستند…</span>
+features/kitchen/reports/reports-page.ts:26
+  - { value: 'Beneficiaries', label: 'أسر' },
+  + { value: 'Beneficiaries', label: 'مستفيدون' },
+features/kitchen/reports/reports-page.ts:86
+  - { value: '', label: 'كل الأسر' },
+  + { value: '', label: 'كل المستفيدين' },
+features/kitchen/reports/report-registry.ts:171
+  - description: 'كل سطر صرف وجبات — جماعي أو لأسرة محددة.',
+  + description: 'كل سطر صرف وجبات — جماعي أو لمستفيد محدد.',
+features/kitchen/reports/report-registry.ts:175
+  - { param: 'familyId', label: 'الأسرة', kind: 'beneficiary' },
+  + { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
+features/kitchen/reports/report-registry.ts:187
+  - { key: 'beneficiary', label: 'الأسرة', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.familyId) },
+  + { key: 'beneficiary', label: 'المستفيد', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.familyId) },
+features/beneficiaries/case-data/money-tab.ts:33
+  - const FAMILY = 'الأسرة';
+  + const FAMILY = 'المستفيد';
+features/kitchen/reports-season/season-report-page.html:91
+  - label="حصص للأسر"
+  + label="حصص للمستفيدين"
+features/kitchen/reports-season/season-report-page.html:93
+  - [detail]="number(r.summary.uniqueBeneficiaries) + ' أسرة'"
+  + [detail]="number(r.summary.uniqueBeneficiaries) + ' مستفيد'"
+features/kitchen/reports-season/season-report-page.html:365
+  - <ams-metric label="أسر" [value]="number(s.meals.beneficiariesReached)" />
+  + <ams-metric label="مستفيدون" [value]="number(s.meals.beneficiariesReached)" />
+features/inventory/documents/inventory-document-page.ts:34
+  - distribution: { label: 'إذن صرف لأسرة', page: 'invdocs', tab: 'distributions', url: (id) => `/api/inventory/distributions/${id}`, number: 'distributionNumber', 
+  + distribution: { label: 'إذن صرف لمستفيد', page: 'invdocs', tab: 'distributions', url: (id) => `/api/inventory/distributions/${id}`, number: 'distributionNumber'
+features/kitchen/distributions/list/distributions-list.ts:35
+  - const MODE_LABELS: Record<MealDistributionMode, string> = { Bulk: 'جماعي', Beneficiaries: 'أسر' };
+  + const MODE_LABELS: Record<MealDistributionMode, string> = { Bulk: 'جماعي', Beneficiaries: 'مستفيدون' };
+features/kitchen/distributions/list/distributions-list.ts:93
+  - { value: 'Beneficiaries', label: 'أسر' },
+  + { value: 'Beneficiaries', label: 'مستفيدون' },
+features/kitchen/distributions/list/distributions-list.html:4
+  - <p>صرف وجبات جاهزة لأسر محددة أو توزيع جماعي — يُخصَم FEFO عند التأكيد حسب الأقرب انتهاءً.</p>
+  + <p>صرف وجبات جاهزة لمستفيدين محددين أو توزيع جماعي — يُخصَم FEFO عند التأكيد حسب الأقرب انتهاءً.</p>
+features/finance/shared/finance-errors.ts:10
+  - 'Finance.BeneficiaryInactive': 'الأسرة غير نشطة — فعّلها من «الأسر» أو اختر أسرة أخرى.',
+  + 'Finance.BeneficiaryInactive': 'المستفيد غير نشط — فعّله من «المستفيدون» أو اختر مستفيدًا أخرى.',
+features/finance/shared/finance-errors.ts:11
+  - 'Finance.BeneficiaryNotFound': 'الأسرة لم تعد موجودة (ربما حُذفت) — اختر أسرة أخرى.',
+  + 'Finance.BeneficiaryNotFound': 'المستفيد لم يعد موجودًا (ربما حُذف) — اختر مستفيدًا أخرى.',
+features/kitchen/distributions/drawer/distribution-drawer.ts:179
+  - this.beneficiaryOptions.set(rows.map((r) => ({ id: r.id, label: `أسرة ${r.fullNameAr} (${r.number})${r.isSuspended ? ' — موقوفة (تنبيه)' : ''}`, disabled: !r.is
+  + this.beneficiaryOptions.set(rows.map((r) => ({ id: r.id, label: `مستفيد ${r.fullNameAr} (${r.number})${r.isSuspended ? ' — موقوفة (تنبيه)' : ''}`, disabled: !r.
+features/kitchen/distributions/drawer/distribution-drawer.ts:217
+  - this.lineError.set('اختر أسرة لهذا السطر.');
+  + this.lineError.set('اختر مستفيدًا لهذا السطر.');
+features/kitchen/distributions/drawer/distribution-drawer.html:26
+  - <th>الأسرة</th>
+  + <th>المستفيد</th>
+features/kitchen/distributions/drawer/distribution-drawer.html:70
+  - <th>الأسرة</th>
+  + <th>المستفيد</th>
+features/kitchen/distributions/drawer/distribution-drawer.html:106
+  - label="الأسرة"
+  + label="المستفيد"
+features/kitchen-store/kitchen-store-page.html:11
+  - <p>مخازن المطابخ منفصلة عن المخزون الرئيسي (لا تظهر في الأرصدة والصرف للأسر). نفس اللوحة تظهر في وحدة المطبخ («مخزن المطبخ»).</p>
+  + <p>مخازن المطابخ منفصلة عن المخزون الرئيسي (لا تظهر في الأرصدة والصرف للمستفيدين). نفس اللوحة تظهر في وحدة المطبخ («مخزن المطبخ»).</p>
+features/inventory/dashboard/inventory-dashboard-page.html:32
+  - <ams-stat-card label="صرف للأسر هذا الشهر" [value]="num(d.distributionsThisMonth)" [caption]="'لـ ' + num(d.beneficiariesServedThisMonth) + ' أسر'" />
+  + <ams-stat-card label="صرف للمستفيدين هذا الشهر" [value]="num(d.distributionsThisMonth)" [caption]="'لـ ' + num(d.beneficiariesServedThisMonth) + ' أسر'" />
+features/inventory/dashboard/inventory-dashboard-page.ts:22
+  - { key: 'dDst', tab: 'distributions', label: 'أذون صرف للأسر' },
+  + { key: 'dDst', tab: 'distributions', label: 'أذون صرف للمستفيدين' },
+features/inventory/reports/reports-page.ts:129
+  - { value: '', label: 'اختر أسرة' },
+  + { value: '', label: 'اختر مستفيدًا' },
+features/inventory/reports/report-registry.ts:235
+  - description: 'كل صرف لأسرة، حسب المخزن.',
+  + description: 'كل صرف لمستفيد، حسب المخزن.',
+features/inventory/reports/report-registry.ts:243
+  - { param: 'familyId', label: 'الأسرة', kind: 'beneficiary' },
+  + { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
+features/inventory/reports/report-registry.ts:248
+  - { key: 'beneficiary', label: 'الأسرة', value: (r: DistributionReportRow, c) => beneficiaryName(c, r.familyId) },
+  + { key: 'beneficiary', label: 'المستفيد', value: (r: DistributionReportRow, c) => beneficiaryName(c, r.familyId) },
+features/inventory/reports/report-registry.ts:257
+  - label: 'مساعدات أسرة',
+  + label: 'مساعدات مستفيد',
+features/inventory/reports/report-registry.ts:258
+  - description: 'كل ما صُرف لأسرة واحدة — الأسرة حقل مطلوب.',
+  + description: 'كل ما صُرف لمستفيد واحد — المستفيد حقل مطلوب.',
+features/inventory/reports/report-registry.ts:261
+  - { param: 'familyId', label: 'الأسرة', kind: 'beneficiary', required: true },
+  + { param: 'familyId', label: 'المستفيد', kind: 'beneficiary', required: true },
+features/inventory/distributions/list/distributions-list.ts:36
+  - { key: 'beneficiary', label: 'الأسرة' },
+  + { key: 'beneficiary', label: 'المستفيد' },
+features/inventory/distributions/list/distributions-list.ts:195
+  - this.createError.set('الأسرة والمخزن وتاريخ الصرف حقول مطلوبة.');
+  + this.createError.set('المستفيد والمخزن وتاريخ الصرف حقول مطلوبة.');
+features/inventory/distributions/list/distributions-list.html:3
+  - <h1>الصرف للأسر</h1>
+  + <h1>الصرف للمستفيدين</h1>
+features/inventory/distributions/list/distributions-list.html:19
+  - label="الأسرة"
+  + label="المستفيد"
+features/inventory/distributions/drawer/distribution-drawer.ts:87
+  - [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `أسرة ${b.fullNameAr} (${b.number})${b.isSuspended ? ' — موقوفة (تنبيه
+  + [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `مستفيد ${b.fullNameAr} (${b.number})${b.isSuspended ? ' — موقوفة (تنب
+features/inventory/distributions/drawer/distribution-drawer.html:9
+  - <dt>الأسرة</dt>
+  + <dt>المستفيد</dt>
+features/inventory/distributions/drawer/distribution-drawer.html:45
+  - label="الأسرة"
+  + label="المستفيد"
+features/inventory/returns/list/returns-list.ts:39
+  - FromBeneficiary: 'من أسرة',
+  + FromBeneficiary: 'من مستفيد',
+features/inventory/returns/list/returns-list.ts:91
+  - { value: 'FromBeneficiary', label: 'من أسرة' },
+  + { value: 'FromBeneficiary', label: 'من مستفيد' },
+features/inventory/returns/list/returns-list.ts:201
+  - this.createError.set('الأسرة مطلوبة لمرتجع من أسرة.');
+  + this.createError.set('المستفيد مطلوب لمرتجع من مستفيد.');
+features/inventory/returns/list/returns-list.html:4
+  - <p>مرتجع من أسرة يزيد الرصيد؛ مرتجع إلى مورد ينقصه.</p>
+  + <p>مرتجع من مستفيد يزيد الرصيد؛ مرتجع إلى مورد ينقصه.</p>
+features/inventory/returns/list/returns-list.html:27
+  - label="الأسرة"
+  + label="المستفيد"
+features/inventory/returns/list/returns-list.html:61
+  - <p class="hint">لا توجد أذون صرف مؤكدة لهذه الأسرة بعد — بدون إذن مصدر، لن يمكن ربط بنود بالدفعات التي صُرفت فعليًا.</p>
+  + <p class="hint">لا توجد أذون صرف مؤكدة لهذا المستفيد بعد — بدون إذن مصدر، لن يمكن ربط بنود بالدفعات التي صُرفت فعليًا.</p>
+features/inventory/settings/inventory-settings-page.ts:43
+  - description: 'يمنع تأكيد الصرف للأسرة قبل رفع إثبات الاستلام.',
+  + description: 'يمنع تأكيد الصرف للمستفيد قبل رفع إثبات الاستلام.',
+util/enum-labels.ts:34
+  - 'Inventory.Beneficiaries': 'الأسر',
+  + 'Inventory.Beneficiaries': 'المستفيدون',
+util/enum-labels.ts:37
+  - 'Inventory.BeneficiaryAttachments': 'مرفقات الأسر',
+  + 'Inventory.BeneficiaryAttachments': 'مرفقات المستفيدين',
+util/enum-labels.ts:42
+  - 'Inventory.Distributions': 'الصرف للأسر',
+  + 'Inventory.Distributions': 'الصرف للمستفيدين',

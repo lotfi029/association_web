@@ -43,3 +43,9 @@ textarea.ams-field {
   padding-block: var(--s2);
   resize: vertical;
 }
+
+// RD2 (redesign v2, plan §5b.1): a field with a host error (a wizard step check, a server 400/409) has a red border.
+.ams-field[aria-invalid='true'],
+.ams-fgroup--invalid .ams-field {
+  border-color: var(--danger);
+}

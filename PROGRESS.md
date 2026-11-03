@@ -9739,3 +9739,434 @@ always sends `Accept-Language: ar`.
 
 **Gates:** `ng lint` pass · `ng test` 534/534 (75 files) · production build pass (the four budget / unused-import warnings
 are in untouched files) · hex / date / nameen / secret 0.
+
+## RD2-R0 — beneficiaries + sponsors redesign v2: reconnaissance (cloud, claude/ecstatic-darwin-eei3h0)
+
+Plan: `docs/BEN-SPONSOR-REDESIGN-V2-PLAN.md` rev. 3 (+ v1 `BEN-SPONSOR-REDESIGN-PLAN.md`), prototype
+`docs/BEN-SPONSOR-REDESIGN-PROTOTYPE-V2.html`, forms `docs/FORMS-PRESENTATION-OPTIONS.html` (M1/M6). The owner's plan
+revisions M1–M8, S1–S6 and the run's decisions are in `docs/REDESIGN-V2-RUN-STATE.md`. Read-only phase except one API
+fix (below) and the run's tooling.
+
+**Environment.**
+- API master `615ed54` did not build: a committed stash pop left conflict markers in `Beneficiary.cs` and
+  `HealthStatus.cs` (CS8300). API commit `f762945` restores both to the merged side (byte-identical to `acee9a9`). This
+  is DEVIATION DV-1.
+- Bring-up order:
+  1. `cloud-setup.sh` (needed `dotnet tool restore` once for the local `dotnet-ef` manifest);
+  2. `cloud-seed-users.sh`;
+  3. `cloud-kproof-data.sh`;
+  4. `scripts/fc/seed-sample-family.mjs`;
+  5. the new `scripts/fc/seed-many-families.mjs` (API repo, owner revision S6b: N synthetic KPROOF-RD2 families through
+     the API — centres/villages, priorities, case types, statuses, money lines, open/waiting/medical need lines);
+  6. web `ng serve`, with Playwright on `AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium`.
+
+### R0.1 Screens (component · route · gate)
+
+| Screen | Route today | Component |
+|---|---|---|
+| Families list | `/families` (`ia.ts:266-276`, page `bens`, tab `list`) | `features/beneficiaries/list/beneficiaries-list.ts/.html` (`app.pages.ts:58`) |
+| Register | drawer on the list (`?new=1`, quick action `core/nav/quick-actions.ts:21`) | `features/beneficiaries/create/family-create.ts/.html` |
+| Profile | `/families/:guid` (`app.pages.ts:302-306`) → `profile/beneficiary-profile-page` + `drawer/beneficiary-drawer` inline (`amsDrawerPage`) | tabs `drawer/beneficiary-drawer.ts:67-82` (info, members, needs, money, housing, research, fin, dst, att, hist) |
+| Waiting list | `/families?tab=waiting` (`ia.ts:275`) | `features/beneficiaries/waiting/waiting-list-page.ts` |
+| Suppliers (donors) | `/suppliers` (`ia.ts:278-288`) | `features/suppliers/list/suppliers-list.ts`, drawer `drawer/supplier-drawer.ts` (+ `supplier-sponsorships.ts`, the donor tab with per-sponsor grace) |
+| Finance sponsorships | `/finance/sponsorships` (`ia.ts:488-500`, tabs dashboard / sponsorships, `drawerTab`) | `features/finance/sponsorships/sponsorships-page.ts` (create = inline card), `sponsorship-drawer.ts` (amend / suspend / payment inline sections, cancel via reason dialog), `dashboard/sponsorship-dashboard.ts` |
+| Kitchen sponsor bits | season drawer «الرعاة» (`kitchen/seasons/season-drawer.ts:25,87-89,182`), order sponsor (`production/drawer/production-drawer.ts:208-229`), meals sponsor (`meals/list/meals-list.ts:26,40,61-66`), report «الوجبات حسب الراعي» (`kitchen/reports/report-registry.ts:285-299`) | |
+
+### R0.2 Breakpoints
+
+| Mixin | Width |
+|---|---|
+| `bp-tablet` | `max-width: 1180px` (`styles/_breakpoints.scss:7-11`) |
+| `bp-narrow` | 900px (`:14-18`) |
+| `bp-phone` | 560px (`:21-25`) |
+
+The 901–1199 rail is hand-written in `layout/shell/app-sidebar.scss:287-300` and the TS queries are at
+`app-sidebar.ts:30-31`. The prototype→mixin mapping is RUN-STATE P1b, and the 1180–1199 window is P1c.
+`ams-table` has its own 1080px card switch (`ui/table/table.ts:76`).
+
+### R0.3 `ui/` inventory (what R2 builds on, and what is missing)
+
+**Exists:**
+- `ams-table` (columns `{key,label,numeric?,visible?}`, cell templates, card mode under 1080);
+- `ams-paged-table` (forwards templates, not footer/slots);
+- `ams-pager` (`[20,50,100]`);
+- `OverlayStack` / `useOverlay` / `useFocusReturn`;
+- `ams-drawer` (+ `amsDrawerPage`), `ams-confirm-dialog`, `ams-reason-dialog` (centred, 480);
+- `ams-stepper` (display only), `ams-tabs` (no phone select), `ams-page-header`, `ams-stat-card`, `ams-menu-button`;
+- `ams-field` (error text only after blur, no red border, no NID kind), `ams-check-list`, `ams-file-drop`;
+- `util/national-id.ts:59 parseNationalId`.
+
+**Missing:** a bottom sheet, a centred dialog shell, a wizard with navigation, a segmented control, a KPI strip, a
+month-grid component (inline `sponsorship-drawer.html:257-269`), table stack roles, and tabs→select.
+
+**Attachments:** BS-W3/W7 `BlobUrlCache`, `FetchQueue` and failed tiles live in
+`features/beneficiaries/attachments/thumb-loader.ts`.
+
+**Tokens:** the accent family exists (`_tokens.scss:26-32`), so no token is added.
+
+### R0.4 Navigation
+
+`ia.ts` group `الأسر والمستفيدون` (`:262-276`), pages `bens` and `sups`, Finance `fspn` (`:488-500`), Settings tab
+`ben-lookups` (`:551`, `Settings.View`). Legacy redirects: `core/router/legacy-map.ts:47-55`.
+
+### R0.5 Settings inventory (all in ONE section today: `/settings?s=ben-lookups`, `Settings.View`; edits `Settings.Update`)
+
+| Panel | Where | API |
+|---|---|---|
+| Social statuses | `features/beneficiaries/lookups/beneficiary-lookups-page.html:9-44` | `/api/social-statuses` |
+| Case types | `:46-81` | `/api/case-types` |
+| Priorities (name, rank, colour) | `:84-146` | `/api/beneficiary-priorities` |
+| Education / work / health / income statuses | `:149-155` → `family-lookup-card.ts` | `/api/{education,work,health,income}-statuses` |
+| Governorates / centres / villages / document, income, expense types | `:159-169` → `case-lookup-card.ts` | `/api/governorates`, `/centers?governorateId`, `/villages?centerId`, `/document-types`, `/income-types`, `/expense-types` |
+| Needs tree | `:170` → `need-tree-card.ts` | `/api/need-categories` |
+
+`Finance.SponsorshipGraceDays` is global in `?s=finance` (`features/finance/settings/finance-settings-page.ts:39-45`). It
+is also per sponsor in `supplier-sponsorships.ts:75-103` and `sponsorship-drawer.html:409-440`. All of these stay in
+Finance.
+
+**Usage counts («مستخدم في»):** no lookup read returns one. S5 applies: the column is omitted.
+
+### R0.6 Relation «رب الأسرة»
+
+API enum `FamilyRelation.Head = 1` (`Beneficiaries.Domain/FamilyEnums.cs:5-19`; label `:80`). Web
+`RELATION_LABELS.Head` (`data/beneficiaries/models/family-member.model.ts:24`). Display-label change only (P9).
+
+### R0.7 API (filters, defaults, gaps)
+
+- `GET /api/families` (`FamilyEndpoints.cs:28-46`): every filter single-valued (`GetFamiliesQuery`,
+  `FamilyContracts.cs:52-59`); paging through `OptionalPaging` (default 50 with a page).
+- Waiting list: hard-coded 50 (`WaitingList.cs:47-48`).
+- Suppliers: one type filter, no search.
+- R-S2 can't list sponsors with nothing due (`SponsorshipReporting.cs:157`) → P3/M2.
+- No per-supplier kitchen read → P5.
+- No `ThisMonthStatus` on `SponsorshipSummary` → P6/M5.
+
+**Default 50 in the API:** `BuildingBlocks/Pagination/PagedList.cs:38` (`OptionalPaging.DefaultPageSize`) plus
+hard-coded `= 50` in these endpoints:
+- Inventory: `KitchenRequestEndpoints.cs:23`, `StockEndpoints.cs:26,39,48`, `ReportEndpoints.cs:32…176`,
+  `InventoryDocumentsEndpoints.cs:24`, `DocumentContracts.cs:45`;
+- Kitchen: `ProductionRequestEndpoints.cs:42`, `MealBatchEndpoints.cs:25`, `ReportEndpoints.cs:30…151`,
+  `ExtrasReportContracts.cs:11`;
+- Finance: `ReconciliationEndpoints.cs:24`, `LoanEndpoints.cs:72`, `FinanceReportEndpoints.cs:41,126`,
+  `TransactionEndpoints.cs:30,39`, `SponsorshipEndpoints.cs:24`;
+- Hr: `EmployeeEndpoints.cs:31`, `LeaveEndpoints.cs:45`.
+
+### R0.8 / M6 — callers that send `page` without a size
+
+| Where | Calls | Size sent |
+|---|---|---|
+| `src/app/data/**`, `features/**` (web) | families `page()` (`nid-conflict.ts:21` 10, `family-target-picker.ts:57` 20, `family-history.ts:47` 50), stock / batches / kitchen-requests / transactions services, leaves, finance transactions / reconciliations / sponsorships / approvals, report registries, extras, loans / borrowers | **all explicit** (`pageSize` / `size` always set beside `page`) |
+| `e2e/cloud/**` | r2w1/r2w2/r2w5/r2wfu4/d2 raw API calls; rv / uiap / cr3 wire checks | all explicit (`pageSize=` in every URL) |
+| API `scripts/**` | kproof runners, fam/fc seeds | none sends `page` (only explicit `pageSize` calls) |
+
+**Result: zero callers depend on the API default.** Changing it needs no caller change; the web's own defaults are
+changed in R2.
+
+Web hard-coded 50s (R2 page-size gate):
+- `core/paging/paging-query.ts:7` (THE default);
+- `data/inventory/stock-api.service.ts:17`, `kitchen-requests-api.service.ts:14`, `transactions-api.service.ts:30`;
+- `data/kitchen/meal-batches-api.service.ts:12`;
+- `data/finance/transactions-api.service.ts:61`;
+- `features/kitchen/reports/report-registry.ts:341`;
+- `features/kitchen-store/store-section.ts:112`;
+- `features/leaves/page/leaves-page.ts:116`;
+- `features/finance/reports/finance-reports-page.ts:261,266` (`take: 50`);
+- `features/finance/transactions/transaction-form.ts:171,181`;
+- `features/employees/models/employee.model.ts:77`, `features/leaves/models/leave.model.ts:70`.
+
+Not page sizes: `ATTACHMENT_LIMIT`, `MERGED_SHOWN`, the catalogue `SKU_MAX`.
+
+### R0.9 / M8 — labels
+
+Every occurrence is classified in `docs/RD2-TERMS-CLASSIFICATION.md` (by `scripts/rd2/classify-terms.mjs`): 356 lines =
+household 198 · person 13 · head 44 · mixed 5 · leave 96.
+
+API user-facing strings:
+- `ErrorMessages.resx`: «الأسرة» 35, «رب الأسرة» 11, «المستفيد» 21;
+- export: `FamilyDossierModel.cs` 13 / 1 / 1, `CaseStudyForm.cs` 8;
+- Finance CSV headers `FinanceReportEndpoints.cs:353,365,379`;
+- validators `Restructure.cs:25`, `CreateFamily.cs`, `UpdateFamily.cs`;
+- domain labels `FamilyEnums.cs:80,98,129`.
+
+### R0.10 e2e selectors on in-scope pages
+
+| Script | What it covers |
+|---|---|
+| famw1/2/3, fcw0/1/2, fcz, exw1 | family testids (`family-create-open`, `create-*`, `member-*`, `head-*`, `move-*`, `merge-*`, `need-*`, `money-*`, `housing-*`, `research-*`, `family-export`, `export-*`), label texts «رب الأسرة», «أفراد الأسرة», «صلة القرابة برب الأسرة», and `.ams-drawer` / `.ams-reason-dialog` |
+| bsw0b/1/2/3/4 | settings at `/settings?s=ben-lookups`, `.ams-drawer--page [role="tab"]`, «تسجيل أسرة», «حذف الأسرة» |
+| bsw5a/5b | sponsorship drawer / dashboard testids |
+| uiap | `/families` pager. Pre-existing break: `uiap.mjs:71` waits for `/api/beneficiaries?`, which the list no longer calls; fixed when R5 rewrites the list. |
+| w12, uias | generic |
+
+### R0.11 Baseline
+
+`node e2e/cloud/rd2-shots.mjs before` (Admin, real login): 68 shots of the in-scope pages and every profile tab at
+390/768/1100/1440 into `docs/redesign-shots/before/`. **0 overflowing** (`before/sweep.json`).
+
+### Prototype capture (§0.1)
+
+`node scripts/rd2/proto-shots.mjs`: 210 shots (26 routes × 4 widths, facet / «فلاتر» states, every non-Finance form at
+1440 and 390 incl. the wizards' last step) into `docs/redesign-shots/proto-v2/`. The index is
+`docs/redesign-shots/PROTO-V2-INDEX.md`.
+
+### S1 — module-boundary tests
+
+The API has no test or architecture-test project (CLAUDE.md "No tests"; no `*Tests*` project found). The new references
+are Contracts-only (`Beneficiaries.Application` → `Finance.Contracts`, `Finance` → `Kitchen.Contracts` already exists),
+which CLAUDE.md's cross-module rule allows. Nothing to allow-list.
+
+### S3 — every deep link into the family drawer / page today
+
+| Link | File:line | After R3/R5 |
+|---|---|---|
+| list row / `?open=` | `beneficiaries-list.ts:83-85,298` | `/beneficiaries/:id/general` (+ `returnUrl`); `?open=` redirects |
+| global search | `data/reference/discovery-api.service.ts:60` (`/families/${id}`) | `/beneficiaries/:id` |
+| waiting list row | `waiting-list-page.ts:213` (`?section=`) | `/beneficiaries/:id/:tab` |
+| members: moved / merged / NID conflict | `members-tab.ts:255`, `members-tab.html:31`, `member-form.ts:76` | `/beneficiaries/:id` |
+| history (merge parts, merged families) | `family-history.html:28,59` | `/beneficiaries/:id` |
+| profile merged banner | `beneficiary-profile-page.html:33` | `/beneficiaries/:id` |
+| Finance sponsorship drawer (family, transfer history) | `sponsorship-drawer.html:54,127,134` | `/beneficiaries/:id` |
+| Home stat cards (waiting) | `beneficiaries-list.html:16-18` (`/families?tab=waiting`) | `/beneficiaries/waiting` |
+| quick action «تسجيل أسرة» | `quick-actions.ts:21` | `/beneficiaries/new` |
+| old `/beneficiaries/<guid>` | `app.pages.ts:299` | stays (now the canonical path) |
+| inventory / kitchen / finance pickers | names only through `ReferenceStore` (no links) | unchanged |
+
+## RD2-R1 — API (see the API repo's PROGRESS `## RD2-R1`)
+
+Facets and multi-value filters on the families list, the sponsors list (`/api/finance/sponsors` + facets), sponsor dues
+and kitchen summary, `ThisMonthStatus`, the default page size 20, and the Arabic terms. API commit `1352db6`, draft PR
+https://github.com/lotfi029/association_api/pull/38. Runner `rd2` 11/11; facets p95 76 ms without Health over 2,000
+families.
+
+## RD2-R2 — shared web UI (cloud, claude/ecstatic-darwin-eei3h0)
+
+| Piece | Where | What |
+|---|---|---|
+| Dialog (M1) | `ui/dialog` | sm 460 / md 620, a bottom sheet at `bp-phone` (92dvh, primary full width), «حفظ» then «إلغاء», `danger` («حذف نهائي», focus on «إلغاء»), `dirty` → «تجاهل التغييرات؟», Escape when on top, focus returns |
+| Wizard (M6, M7) | `ui/form-wizard` | 800 / 640 / full screen, vertical → horizontal steps, states مطلوب · اختياري · مكتمل · ناقص · قبل الحفظ, per-step check on «التالي», save checks all and jumps, jump rules (create vs edit), «حفظ الآن», review step, `errorMap` + `applyServerError`, slide-in only on open, 100dvh |
+| Field error | `ui/field` + `styles/_field.scss` | `[error]` shows at once, red border, `aria-invalid`, clears on edit |
+| Facet panel | `ui/facet-panel` | desktop-only panel (counts, 0 dimmed, multi-select, «مسح الكل»), chips, layout (results first, panel on the left, hide remembered as `ams.facets.hidden.<employeeId>`) |
+| Filter bar + sheet | `ui/filter-bar`, `ui/sheet` | rail band: 3 inline selects; «فلاتر (n)» → side panel / bottom sheet with every group as a select, «n قيم», «عرض n نتيجة», «مسح كل الفلاتر» |
+| Filter state | `core/paging/paging-query.ts` `FacetQuery` | `f.<group>=a,b` in the URL; a change drops `page` |
+| Page size (A3) | `paging-query.ts` | `DEFAULT_PAGE_SIZE` 20 (employees and leaves too; the data-layer fallbacks 20); `?pageSize=50` honoured |
+| Table (U1) | `ui/table`, `ui/paged-table` | `[stack]` + `stackRole` / `hideAt`; cards only below `bp-phone` for stack tables |
+| Others | `ui/tabs` (phone select, U4), `ui/kpi-row` (U5), `ui/contact-links` (U7), `ui/segmented` | |
+| Terms / media | `core/terms/terms.ts`, `util/media.ts` | one wording map; `DESKTOP_QUERY` 1200 (M1) |
+
+**Gates:**
+- `ng lint`: pass.
+- `ng test --watch=false`: 80 files, 559/559 (new specs: dialog 6, wizard 7, facet panel / chips / bar 5, FacetQuery and page size 3, terms 2, media 2).
+- `ng build --configuration production`: pass.
+- hex / date / NameEn: 0.
+- `node scripts/rd2/check-media.mjs`: 3/3 equal.
+- `git diff master -- src/app/layout/shell/`: empty (M1).
+
+**Not run yet:** `check-terms.mjs` (R3 is the terms pass) and axe on touched pages (no page uses the new pieces until R4/R5).
+
+## RD2-R3 — terms, routes, nav items (cloud, claude/ecstatic-darwin-eei3h0)
+
+**Routes and redirects:**
+- `/beneficiaries` is the list again (IA page `bens`) and `/beneficiaries/waiting` is the waiting list's own page (`bwait`, badge `waiting`).
+- The household page is `/beneficiaries/<guid>[/<tab>]` (`idMatcher(..., withTab)`).
+- `legacy-map.ts`: `/families` → `/beneficiaries`; `/families?tab=waiting` → `/beneficiaries/waiting`; `/families/list` and `/beneficiaries/list` → `/beneficiaries`; `/beneficiaries/needs` → `/beneficiaries`.
+- Detail route: `/families/:id` → `/beneficiaries/:id`. Query kept everywhere.
+- The hub learned `IaPage.tabFromPath`, so a side-list page's section is a path segment (used by R4's `/beneficiaries/settings/:section`).
+
+**Nav (`ia.ts` data only):**
+- The group `bensup` reads «المستفيدون والكفلاء» (icon `handHeart`).
+- The vendor «الموردون والمتبرعون» page moved to «المخزون».
+- «الكفلاء والمتبرعون» and «إعدادات الوحدة» join in R6 / R4.
+- Finance is untouched.
+- `git diff master -- src/app/layout/shell/` is empty.
+
+**Links:** every in-app link to the household goes to `/beneficiaries` (S3 table, PROGRESS RD2-R0). That covers the list rows, the waiting rows, global search, members, history, merged banners, the Finance sponsorship drawer, the Home quick action (`/beneficiaries?new=1`) and the waiting stat cards.
+
+**Terms (M8):** `node scripts/rd2/apply-terms.mjs` changed 255 lines, ONLY rows classified in R0.
+- Pass 1: person → «الفرد».
+- Pass 2: household → «المستفيد»; head → «العائل».
+- Comments, kept phrases (أفراد الأسرة، ترك الأسرة) and loan borrowers were left alone.
+- Every change, old → new with file:line, is listed in `docs/RD2-LABEL-CHANGES.txt` (LABEL CHANGES).
+- Fixed by hand after review: «لالعائل» → «للعائل» (×2), «لهذا الأسرة» → «لهذا المستفيد», «تكوين المستفيد» → «تكوين الأسرة», «رقمها» → «رقمه».
+
+20 random spot checks of «المستفيد» (seed 7):
+
+| # | file:line | before | after | meaning |
+|---|---|---|---|---|
+| 1 | `features/beneficiaries/history/family-history.html:7` | <ams-empty message="لا تغييرات في تكوين الأسرة بعد." /> | <ams-empty message="لا تغييرات في تكوين المستفيد بعد." /> | kept phrase - corrected to «تكوين الأسرة» after review |
+| 2 | `features/beneficiaries/restructure/move-wizard.html:48` | label="رب الأسرة الجديدة" | label="عائل المستفيد الجديد" | head ✓ |
+| 3 | `features/beneficiaries/drawer/beneficiary-drawer.html:223` | >تقرير صرف الوجبات لهذه الأسرة</a | >تقرير صرف الوجبات لهذا المستفيد</a | household ✓ |
+| 4 | `features/finance/reports/finance-report-registry.ts:711` | { key: 'beneficiary', label: 'الأسرة' }, | { key: 'beneficiary', label: 'المستفيد' }, | household ✓ |
+| 5 | `features/beneficiaries/members/members-tab.html:31` | <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح الأسرة</a> | <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح المستفيد</a> | household ✓ |
+| 6 | `features/beneficiaries/needs/need-drawer.ts:139` | نقل الأسرة إلى قائمة الانتظار | نقل المستفيد إلى قائمة الانتظار | household ✓ |
+| 7 | `features/finance/transactions/transaction-form.html:72` | placeholder="ابحث باسم الأسرة أو رقمها…" | placeholder="ابحث باسم المستفيد أو رقمها…" | household ✓ - «رقمها» corrected to «رقمه» after review |
+| 8 | `features/beneficiaries/members/members-tab.ts:248` | this.toast.show(`تم نقل الأفراد إلى أسرة ${result.targetFamilyNumber}.`, 'success'); | this.toast.show(`تم نقل الأفراد إلى المستفيد ${result.targetFamilyNumber}.`, 'success'); | household ✓ |
+| 9 | `features/beneficiaries/list/beneficiaries-list.html:92` | <ams-empty message="تعذّر تحميل الأسر." data-testid="families-error" /> | <ams-empty message="تعذّر تحميل المستفيدين." data-testid="families-error" /> | household ✓ |
+| 10 | `features/finance/reports/finance-report-registry.ts:550` | const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'الأسرة' : | const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'المستفيد' | household ✓ |
+| 11 | `features/beneficiaries/needs/need-drawer.ts:98` | نقل الأسرة إلى قائمة الانتظار | نقل المستفيد إلى قائمة الانتظار | household ✓ |
+| 12 | `features/kitchen/distributions/drawer/distribution-drawer.html:26` | <th>الأسرة</th> | <th>المستفيد</th> | household ✓ |
+| 13 | `features/kitchen/reports/report-registry.ts:187` | { key: 'beneficiary', label: 'الأسرة', value: (r: MealDistributionReportRow, c) => benefic | { key: 'beneficiary', label: 'المستفيد', value: (r: MealDistributionReportRow, c) => benef | household ✓ |
+| 14 | `features/beneficiaries/members/members-tab.html:28` | نُقل الأفراد إلى أسرة <span dir="ltr">{{ r.targetFamilyNumber }}</span | نُقل الأفراد إلى المستفيد <span dir="ltr">{{ r.targetFamilyNumber }}</span | household ✓ |
+| 15 | `features/finance/sponsorships/sponsorship-drawer.html:51` | <dt>الأسرة</dt> | <dt>المستفيد</dt> | household ✓ |
+| 16 | `features/beneficiaries/needs/need-drawer.ts:121` | <ams-field label="المستفيد" kind="select" [disabled]="presetNeed()" [optional]="r.target = | <ams-field label="الفرد" kind="select" [disabled]="presetNeed()" [optional]="r.target ===  | person ✓ (الفرد) |
+| 17 | `features/beneficiaries/case-data/money-tab.ts:33` | const FAMILY = 'الأسرة'; | const FAMILY = 'المستفيد'; | household ✓ |
+| 18 | `features/beneficiaries/members/members-tab.ts:253` | this.toast.show(`تم الدمج في أسرة ${target.familyNumber}.`, 'success'); | this.toast.show(`تم الدمج في المستفيد ${target.familyNumber}.`, 'success'); | household ✓ |
+| 19 | `features/beneficiaries/restructure/merge-wizard.html:36` | caption="صلته برب الأسرة المستهدفة" | caption="صلته بعائل المستفيد المستهدف" | head ✓ |
+| 20 | `features/beneficiaries/waiting/waiting-list-page.ts:24` | { key: 'family', label: 'الأسرة' }, | { key: 'family', label: 'المستفيد' }, | household ✓ |
+
+**Proofs:**
+- `node e2e/cloud/rd2-r3.mjs`: 20 steps, 0 failures.
+  - 7 redirects, including `/families/<guid>` → `/beneficiaries/<guid>`.
+  - The group label and its items; `sups` under «المخزون»; Finance `fspn` kept.
+  - No «رب الأسرة» on the list.
+  - 5 cross-module pickers say «المستفيد»: inventory distribution, inventory return, Finance sponsorship form, report R-S3, kitchen meal distributions. Shots are in `docs/redesign-shots/r3/`.
+  - The Storekeeper's nav.
+- `node scripts/rd2/check-terms.mjs`: 0 old-term hits (the 31 `TERMS` keys are used from R5, where the screens adopt the map).
+
+**Gates:**
+- `ng lint`: pass.
+- `ng test`: 80 files, 559/559 (ia.spec counts 29 pages; event-summary and finance-errors specs carry the new wording).
+- The production build: passes.
+- hex / date / NameEn: 0.
+
+w12 for all roles runs at Z, after R4–R6 add their pages.
+
+## RD2-R4 — module settings moved into «المستفيدون والكفلاء» (cloud, claude/ecstatic-darwin-eei3h0)
+
+**What moved:** Settings → «البيانات الأساسية للمستفيدين» (one long page of cards) is now the module page «إعدادات الوحدة»
+(`bset`, `/beneficiaries/settings/<section>`, layout `side`, gate `Settings.View`), 14 sections in v2 §3.2's groups:
+العنوان الموحّد (gov · centers · villages) · بيانات المستفيد (ct · prio · is) · بيانات الأفراد (social · edu · work · health) ·
+الدخل والمصروفات (inc · exp) · الاحتياجات (tree · doc).
+
+- `features/beneficiaries/settings/lookup-section` is the one panel for every lookup: search, a parent filter for
+  centres / villages, a table (الاسم · الحالة مفعّل/معطّل · code / parent / rank + colour), «إضافة» / «تعديل» in an
+  `ams-dialog` (sm), «تعطيل / تفعيل». No delete anywhere. It saves through the same data services as the old cards.
+- `need-tree-card` moved there; its node form is an `ams-dialog` (md), fields unchanged.
+- Deleted (moved, not copied): `lookups/beneficiary-lookups-page.{ts,html}`, `case-lookup-card.ts`, `family-lookup-card.ts`.
+- The main hub lost the `ben-lookups` tab and shows `IaPage.notice` «إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها» +
+  «فتح إعدادات الوحدة». Redirects: `/settings?s=ben-lookups` and `/beneficiaries/lookups` → `/beneficiaries/settings/gov`
+  (the old `s` dropped, every other query kept); bare `/beneficiaries/settings` settles on `/gov`.
+- Finance settings: `git diff master -- src/app/features/finance/settings` is empty.
+- Decisions R4-1 … R4-6 in RUN-STATE (no hidden-sensitive count from the API; «مستخدم في» omitted, Q1).
+
+**Proofs:**
+- `node e2e/cloud/rd2-r4.mjs`: 39 steps, 0 failures.
+  - 3 redirects; the hub notice and its link; no `ben-lookups` tab; the nav item for Admin.
+  - Same API, by network log (one GET per section): gov `/api/governorates`, centers `/api/centers`, villages
+    `/api/villages`, ct `/api/case-types`, prio `/api/beneficiary-priorities`, is `/api/income-statuses`, social
+    `/api/social-statuses`, edu `/api/education-statuses`, work `/api/work-statuses`, health `/api/health-statuses`,
+    inc `/api/income-types`, exp `/api/expense-types`, tree `/api/need-categories/tree`, doc `/api/document-types`.
+  - Education: empty save → inline «الاسم بالعربية مطلوب.»; add → 201; edit → 204; disable `{"isActive":false}` → 204;
+    enable → 204; no DELETE sent; Escape on a dirty dialog → «تجاهل التغييرات؟».
+  - Centres: «كل المحافظات | القاهرة | الإسكندرية».
+  - Sweep at 390 / 768 / 1100 / 1440: no horizontal overflow; axe: 0 serious.
+  - Permission matrix: the Storekeeper has no `bset` nav item and `/beneficiaries/settings/gov` → `/not-authorized`.
+- Updated older proofs (SELECTOR CHANGES): `drw` (Families case PASS), `fcw1` 48 steps / 0 failures (centre add / edit /
+  disable / enable and the tree root + child through the dialogs). `bsw2` stops before its settings part at the list's
+  register button (renamed in R3) - fixed with the register form in R5. `famw1`, `bsw0b` are re-run at Z.
+
+**Gates:** `ng lint` pass; `ng test` 80 files 560/560 (ia.spec 30 pages + the bset/notice checks; legacy-routes.spec
+follows `tabFromPath` pages and checks the two redirects); production build passes (budget warnings only, listed at Z);
+hex / date / NameEn 0; `git diff master -- src/app/layout/shell/` empty.
+
+## RD2-R5 — beneficiaries screens and forms (cloud, claude/ecstatic-darwin-eei3h0)
+
+**List (`/beneficiaries`, R5.1):**
+- KPIs from one unfiltered `/api/families/facets` + the waiting counts.
+- Search and sort; the seven facet groups (الحالة · الأولوية · المحافظة → المركز → القرية as dependent groups · نوع الحالة · الكفالة · الاحتياجات · الدخل).
+  - Desktop (≥1200): the left panel.
+  - Rail band: three inline selects + «فلاتر».
+  - ≤900: «فلاتر» → the sheet.
+  - One URL state `f.<group>=a,b`.
+- Chips; the result count; columns المستفيد (initials, name, «العائل: …», `BEN_`) · الحالة · الأولوية · العنوان (hide tablet) · أنواع الحالة · الأفراد · صافي الدخل · احتياجات مفتوحة (hide drawer) · كفالات (S2 count); stacked cards below phone; 20 a page.
+- M3: one `toObservable(filters) → debounceTime(250) → switchMap(forkJoin(list, facets))` stream; facets at ≤900 only once the sheet opens.
+- The less common filters stay under «فلاتر إضافية» (R5-1).
+
+**Household page (`/beneficiaries/<id>/<tab>`, R5.2, P10):**
+- Header: initials, name, status, priority, `BEN_`, العائل, address, «منذ».
+- Actions: «تغيير الحالة» (M1), «تصدير ▾», «كفالة جديدة» (Finance's form, `?new=1&familyId=`, R5-9), «المزيد» (تعديل / حذف).
+- 7 KPIs from the stored totals.
+- 10 tabs, each a URL segment (a select on phones); `?section=` and `?open=` are kept (R5-10).
+- The crumb follows `returnUrl` (S3; «قائمة الانتظار» when it came from there).
+- The old `beneficiary-drawer` is deleted: its info tab → `profile/general-tab`, distributions → `profile/distributions-tab`, sponsorships → `profile/sponsorships-tab` (moved).
+
+**Forms (R5.3) — no `ams-drawer` left under `features/beneficiaries` (forms gate: 0 files):**
+
+| form | pattern | steps |
+|---|---|---|
+| تسجيل مستفيد جديد | M6 | العنوان · بيانات المستفيد · العائل · بيانات العائل · بقية الأفراد (اختياري, R5-3) · المراجعة — ONE POST |
+| تعديل بيانات المستفيد | M6 edit | بيانات المستفيد · العنوان · المراجعة |
+| إضافة / تعديل فرد | M6 (edit) | البيانات الأساسية · الهوية · التعليم والعمل · الصحة (note without Health) · المراجعة |
+| تغيير العائل | M6 | العائل الجديد · السبب · صلات الأفراد · المراجعة |
+| فصل / نقل أفراد, دمج | M6 (P12) | their existing numbered sections → steps + المراجعة |
+| بند احتياج (add / edit) | M6 | الفئة والفرد (add only) · البند · الكمية والتكلفة · المراجعة |
+| السكن / رأي الباحث | M6 edit, no review | المسكن · الحالة والأجهزة / رأي الباحث · توصية المراجع |
+| حالة المستفيد, حالة البند, وفاة / ترك | M1 sm (danger for وفاة / ترك) | |
+| مستند احتياج, تصدير (الأقسام), بنود الدخل / المصروفات | M1 md (R5-4) | |
+| إضافة مرفق | drop zone + M1 sm (R5-5) | |
+
+- M7 error maps: register (`head-nid`/`others-nid`, `Beneficiary.NationalIdInvalid`, address codes, lookup codes), member (`nid`, identity, lookups), head change (`HeadMustBeReplaced` / `HasLiveSponsorship` → «السبب» with the `SPN_` list), need line (eligibility → «الفئة والفرد», item, amounts), move / merge.
+- Member rows: the «إجراءات» menu on phones with «تعيين عائلًا» (R5-8).
+- Focus return (R5-7).
+
+**Waiting (`/beneficiaries/waiting`, R5.4):** المستفيدون · الأفراد · بنود الاحتياج as `ams-segmented` with counts, days waited; a row opens the household page on its tab with `returnUrl`.
+
+**Proof `node e2e/cloud/rd2-r5.mjs`: 71 steps, 0 failures** (shots in `docs/redesign-shots/r5/`, per-form results in `forms.json`):
+- Filters, Admin:
+  - 1440: «نشطة» + the first priority → 2 chips, 255 rows = `X-Total-Count` = `/facets` total; list 2 / facets 2 requests for 2 changes (M3); URL `?f.status=Active&f.priority=<id>`.
+  - 1100: no panel, 3 inline selects, 255.
+  - 390: facets asked only on opening the sheet (8 → 9), «عرض 255 نتيجة», 255.
+- Register:
+  - empty «العنوان» → «ناقص»; Escape → closed, focus back on «تسجيل مستفيد».
+  - Duplicate national id → `409 FamilyMember.NationalIdTaken`, the wizard on «العائل» marked «ناقص», the server's sentence under the field (M7).
+  - Fresh id → **one** POST → 201 → `/beneficiaries/<id>/general` + «تم تسجيل المستفيد والعائل».
+- Tabs: 10 URLs; `?section=needs` → needs; `?open=<id>` → the page; crumb back to `/beneficiaries?f.status=Active`.
+- Forms @1440 and @390: member-add, status, need-add, housing, research, money, head-change, edit-info, export, attachment — each the expected M6/M1, empty-save errors where the form has a required field, Escape closes, focus back on the opener (20/20).
+- Sweep 390/768/1100/1440 over the list, three profile tabs and the waiting list: no horizontal overflow. axe 0 serious on the list and the household page.
+- No-Health (Storekeeper): 56 requests over the list, members (+ the add wizard) and needs, **0** health requests.
+
+**Gates:** `ng lint` pass; `ng test` 80 files 560/560; production build passes (initial-bundle budget warning, checked against master at Z); hex / date / NameEn 0; `check-terms` 0 old terms (2 keys land with R6); sidebar diff vs master empty.
+
+**Pending at Z:** the older beneficiaries proofs (famw1–3, fcw0–2, fcz, exw1, bsw1–5) are updated for the SELECTOR CHANGES listed in RUN-STATE and re-run.
+
+## RD2-R6 — sponsors and Finance sponsorships (cloud, claude/ecstatic-darwin-eei3h0)
+
+**«الكفلاء والمتبرعون» (`/sponsors`, IA page `spons` in «المستفيدون والكفلاء», gate `Inventory.Suppliers.View`):**
+- One data path, `data/sponsors/sponsors-api.service.ts`: `/api/finance/sponsors` (+ `/facets`, `/{id}/dues`) and Kitchen's `/api/kitchen/sponsors/{id}/summary` (M2, no `/api/suppliers` fallback for the list).
+- KPIs (counts from one unfiltered `/facets`).
+- Facet groups نوع الكافل · الحالة · المستحقات (only when the server sends the `money` group) · رعاية المطبخ (Kitchen view); the M3 stream as on the beneficiaries list.
+- Columns: الكافل (initials, name, type, «يرعى المطبخ») · الحالة (متأخر / نشط / غير نشط) · التواصل (`ams-contact-links`: tel, WhatsApp, email) · and, with money, كفالات نشطة · الالتزام الشهري · متبقٍ هذا الشهر · متأخرات سابقة · إجمالي المستحق · آخر دفعة. Sorted by the total due (server); 20 a page.
+- «إضافة كافل»: `features/sponsors/form/sponsor-dialog` (M1 md, S4, R6-3).
+
+**The sponsor's page (`/sponsors/<id>/<tab>`):**
+- Header with the contact bar; «تعديل» (the same dialog, with the grace days); «كفالة جديدة» (Finance's form, `?new=1&sponsorId=`); 8 KPIs from the list row.
+- Tabs الكفالات (with «هذا الشهر») · المستحقات · المدفوعات · رعاية المطبخ · البيانات والإعدادات · السجل (R6-1, R6-2).
+
+**Finance (R6-4):** «الكفالات» and «لوحة الكفالات» stay under «الحسابات» at their routes (`fspn`); the list gains «المستفيد › الفرد» and «هذا الشهر»; the form reads «فرد محدد (اختياري)»; `?new=1&familyId|sponsorId` preset the form.
+
+**Proof `node e2e/cloud/rd2-r6.mjs`: 37 steps, 0 failures** (shots in `docs/redesign-shots/r6/`):
+- Filters, Admin: «متبرع فرد» + «نشط» → 2 chips, 9 = `X-Total-Count` = `/facets`; rows sorted 330000 ≥ 21710 ≥ 4000 ≥ 1500 ≥ 70; 1100: the bar, 9; 390: «عرض 9 نتيجة».
+- Dialog:
+  - the type list = «— اختر — | متبرع فرد | متبرع مؤسسي | جهة حكومية | أخرى» (no «مورد»);
+  - empty save → الاسم / النوع / الهاتف errors;
+  - create = `POST /api/suppliers` + `PUT /api/finance/sponsors/<id>/settings` (2 requests), psql grace 3;
+  - S4: the grace PUT intercepted with 500 → the dialog stays with «تم حفظ الكافل؛ تعذّر حفظ أيام المهلة»; retry → psql 5, closed.
+- The sponsor page: 6 tab URLs; الكفالات 60 rows with «هذا الشهر».
+- Nav: `fin` = fov, ftx, floan, fasset, fpay, **fspn**, facc (unchanged); `bensup` = bens, bwait, **spons**, bset.
+- Finance list: «هذا الشهر» column; `?new=1&familyId=<id>` → Finance's form with the household's name.
+- Dashboard «المطلوب هذا الشهر»: tile 49300 = API 49300 = SQL 49300 (Σ Expected of Open installments due this Cairo month, sponsorship status Active / Suspended / Cancelled - the BS-A9 definition).
+- M2 (InventoryManager, no `Finance.Sponsorships.View`): 11 rows, every money field null from the server; no «المستحقات» group, no money column.
+- Sweep 390/768/1100/1440 on the list, the sponsor page and Finance's list: no overflow. axe 0 serious on the list and the sponsor page (after R6-5).
+
+**Gates:** lint pass; 560/560 specs (ia.spec 31 pages); production build passes; hex / date / NameEn 0; `check-terms` 27 keys, 0 unused, 0 old terms; forms gate 0 (beneficiaries + sponsors); sidebar and pager diffs vs master empty.
+
+## RD2-Z — verification (cloud, claude/ecstatic-darwin-eei3h0)
+
+- **Gates:** `ng lint` «All files pass linting»; `ng test` «Test Files 80 passed (80) · Tests 561 passed (561)»; production build «Application bundle generation complete»; hex / date / NameEn gates ok; `git diff --stat master -- src/app/layout/shell/ src/app/ui/pager/` empty.
+- **Acceptance (`rd2-z.mjs`):** «rd2-z: 27 steps, 0 failures» — Admin, Storekeeper (no Health), Accountant, InventoryManager; quotes in `docs/REDESIGN-V2-RUN-REPORT.md` «Acceptance walk».
+- **w12:** «w12: 704 steps, 0 failures».
+- **Phase proofs:** rd2-r4 39/0, «rd2-r5: 71 steps, 0 failures», rd2-r6 37/0, exw1 28/0.
+- **Migrated older proofs (selectors only, `// RD2:` comments; table in RUN-STATE SELECTOR CHANGES):** fcw0 40, fcw1 48, fcw2 57, fcz 24, famw1 68, famw2 62, famw3 36, bsw1 15, bsw2 22, bsw3 26, bsw4 12, bsw5a 23, bsw5b 31 — 0 failures each.
+- **Responsive sweep:** `rd2-shots.mjs after` — 100 page × width shots, 0 overflowing; `docs/REDESIGN-V2-SHOTS.md`.
+- **Fix found at Z:** the wizard reopened on its last step when the host closed it through `open` (`ui/form-wizard/form-wizard.ts`, spec added).
+- **API:** `rd2` 11/11 on a quiet API (Z-7: proof 8 counts log lines and was inflated by concurrent e2e traffic).
+- Blockers: none. Open questions Q1, Q2 (RUN-STATE).

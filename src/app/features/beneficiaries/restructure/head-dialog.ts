@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { TERMS } from '@core/terms/terms';
 import {
   Component,
   computed,
@@ -9,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -25,10 +27,9 @@ import {
 } from '@data/beneficiaries/models/family-restructure.model';
 import { RELATION_LABELS } from '@data/beneficiaries/models/family-member.model';
 import { todayCairo } from '@util/date';
-import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { liveUsages } from '../family-errors';
+import { familyErrorCode, liveUsages } from '../family-errors';
 import { LiveUsageList } from '../members/live-usage-list';
 import { ReasonFields, reasonTextValid } from './reason-fields';
 import { prefillRelations, relationDraftText, relationRowComplete, toRelationInputs, type RelationDraft } from './relation-prefill';
@@ -38,19 +39,47 @@ import { RelationsTable, type RelationRowLabel } from './relations-table';
 export const ADULT_AGE = 18;
 
 /**
- * FAM-W2 (plan §4.3) «تغيير رب الأسرة» — ONE dialog: the new head (an active member), what happens to the old head (stays
+ * FAM-W2 (plan §4.3) «تغيير العائل» — ONE dialog: the new head (an active member), what happens to the old head (stays
  * a member / deceased / left, with a date), the reason, every other active member's relation to the NEW head (prefilled,
  * confirmed — a partial list is the API's 400 `Family.RelationsIncomplete`), «تحديث اسم الأسرة» (on by default), then a
  * summary and the confirm. Typed values survive an error.
  */
 @Component({
   selector: 'app-head-dialog',
-  imports: [AmsButton, AmsDrawer, AmsField, LiveUsageList, ReasonFields, RelationsTable],
+  imports: [AmsFormWizard, AmsWizardStep, AmsField, LiveUsageList, ReasonFields, RelationsTable],
   templateUrl: './head-dialog.html',
   styleUrl: '../family-shared.scss',
-  host: { style: '--drawer-w: 820px' },
 })
 export class HeadDialog {
+  protected readonly T = TERMS;
+  private readonly wizard = viewChild<AmsFormWizard>('wz');
+  /** RD2 (§5b.2, M6): العائل الجديد · السبب · صلات الأفراد · المراجعة. */
+  protected readonly steps: readonly WizardStep[] = [
+    { key: 'newHead', title: TERMS.newHead },
+    { key: 'reason', title: 'السبب' },
+    { key: 'relations', title: 'صلات الأفراد' },
+    { key: 'review', title: 'المراجعة', review: true },
+  ];
+  /** M7: the blockers land on «السبب» (with the `SPN_` links), a bad relation list on «صلات الأفراد». */
+  protected readonly errorMap: Readonly<Record<string, WizardErrorTarget>> = {
+    'FamilyMember.HeadMustBeReplaced': { step: 'reason' },
+    'FamilyMember.HasLiveSponsorship': { step: 'reason' },
+    'reason-blocked': { step: 'reason', field: '_blocked' },
+    'Family.RelationsIncomplete': { step: 'relations' },
+    'Family.NewHeadInvalid': { step: 'newHead', field: 'newHeadId' },
+    'Family.NoActiveHead': { step: 'newHead', field: 'newHeadId' },
+  };
+  protected readonly validate = (key: string): WizardErrors => {
+    let errs: Record<string, string> = {};
+    if (key === 'newHead' && !this.newHead()) errs = { newHeadId: 'اختر العائل الجديد.' };
+    else if (key === 'reason' && !reasonTextValid(this.reasonText())) errs = { reasonText: 'اكتب السبب.' };
+    else if (key === 'relations' && !(this.relations().length === this.active().length - 1 && this.relations().every(relationRowComplete))) {
+      errs = { _: 'أكمل صلة كل فرد بالعائل الجديد.' };
+    }
+    if (Object.keys(errs).length) this.tried.set(true);
+    return errs;
+  };
+
   private readonly api = inject(FamilyRestructureApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
 
@@ -186,10 +215,11 @@ export class HeadDialog {
       this.done.emit();
     } catch (error: unknown) {
       this.reviewing.set(false);
-      this.error.set(
-        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
-      );
+      const message = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
+      this.error.set(message);
       this.live.set(liveUsages(error));
+      const code = familyErrorCode(error);
+      this.wizard()?.applyServerError({ title: code === 'FamilyMember.HasLiveSponsorship' || code === 'FamilyMember.HeadMustBeReplaced' ? 'reason-blocked' : code, detail: message });
     } finally {
       this.busy.set(false);
     }

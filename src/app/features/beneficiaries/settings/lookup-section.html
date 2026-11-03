@@ -1,0 +1,100 @@
+<section class="lookup" [attr.data-testid]="'ben-settings-' + section().id">
+  <header class="lookup__head">
+    <div>
+      <h2 class="lookup__title">{{ section().title }}</h2>
+      <p class="lookup__sub">{{ total() }} قيمة</p>
+    </div>
+    @if (canUpdate()) {
+      <ams-button variant="primary" size="sm" (click)="openAdd()" [attr.data-testid]="'ben-settings-add-' + section().id">+ إضافة</ams-button>
+    }
+  </header>
+
+  <div class="lookup__toolbar">
+    <ams-field class="lookup__search" label="بحث" placeholder="ابحث بالاسم" [value]="search()" (valueChange)="search.set($any($event) ?? '')" />
+    @if (parentKind()) {
+      <ams-field
+        class="lookup__parent"
+        [label]="parentLabel()"
+        kind="select"
+        [optional]="true"
+        [emptyLabel]="'كل ' + (parentKind() === 'governorates' ? 'المحافظات' : 'المراكز')"
+        [options]="parentOptions()"
+        [value]="parentId()"
+        (valueChange)="parentId.set($any($event) ?? '')"
+        [attr.data-testid]="'ben-settings-parent-' + section().id"
+      />
+    }
+  </div>
+
+  @if (list.error()) {
+    <p class="inline-error" role="alert">تعذّر تحميل القائمة.</p>
+  } @else if (list.isLoading() && !list.hasValue()) {
+    <p class="lookup__note">جارٍ التحميل…</p>
+  } @else if (rows().length === 0) {
+    <ams-empty [message]="search() ? 'لا نتائج للبحث.' : 'لا توجد قيم بعد.'" />
+  } @else {
+    <ams-table
+      [columns]="columns()"
+      [rows]="rows()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [interactiveRows]="false"
+      [customizable]="false"
+      [stack]="true"
+      [label]="section().title"
+    >
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'مفعّل' : 'معطّل' }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="extra" let-row>
+        @if (isPriority()) {
+          <span class="lookup__prio"><span dir="ltr">{{ row.rank }}</span> <ams-pill [variant]="priorityVariant(row.colorToken)">{{ row.nameAr }}</ams-pill></span>
+        } @else if (hasCode()) {
+          <span dir="ltr">{{ extra(row) }}</span>
+        } @else {
+          {{ extra(row) }}
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="actions" let-row>
+        @if (canUpdate()) {
+          <span class="lookup__actions">
+            <ams-button variant="ghost" size="sm" (click)="openEdit(row)">تعديل</ams-button>
+            <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(row)">{{ row.isActive ? 'تعطيل' : 'تفعيل' }}</ams-button>
+          </span>
+        }
+      </ng-template>
+    </ams-table>
+  }
+
+  @if (error() && !dialogOpen()) {
+    <p class="inline-error" role="alert">{{ error() }}</p>
+  }
+</section>
+
+<ams-dialog
+  [(open)]="dialogOpen"
+  [title]="dialogTitle()"
+  size="sm"
+  [busy]="busy()"
+  [dirty]="dirty()"
+  [testId]="'ben-settings-form-' + section().id"
+  (saved)="save()"
+>
+  <div class="lookup__form">
+    <ams-field label="الاسم بالعربية" [value]="draft().nameAr" [error]="nameError()" (valueChange)="patch('nameAr', $any($event) ?? '')" />
+    @if (hasCode()) {
+      <ams-field label="كود المحافظة في الرقم القومي" [optional]="true" hint="رقمان" [value]="draft().code" (valueChange)="patch('code', $any($event) ?? '')" />
+    }
+    @if (parentKind() && !editing()) {
+      <p class="lookup__note">{{ parentLabel() }}: {{ parentName() ?? 'اختر من الفلتر أعلى القائمة' }}</p>
+    }
+    @if (isPriority()) {
+      <ams-field label="الترتيب" kind="number" [minValue]="1" [maxValue]="1000" [value]="draft().rank" (valueChange)="patch('rank', $any($event))" />
+      <ams-field label="اللون" kind="select" [options]="toneOptions" [value]="draft().colorToken" (valueChange)="patch('colorToken', $any($event) ?? 'warning')" />
+      <p class="lookup__preview">معاينة: <ams-pill [variant]="priorityVariant(draft().colorToken)">{{ draft().nameAr || 'الأولوية' }}</ams-pill></p>
+    }
+    @if (error()) {
+      <p class="inline-error" role="alert">{{ error() }}</p>
+    }
+  </div>
+</ams-dialog>

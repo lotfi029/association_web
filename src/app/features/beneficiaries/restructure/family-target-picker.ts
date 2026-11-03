@@ -14,9 +14,9 @@ import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/enti
   imports: [AmsEntityPicker],
   template: `
     <ams-entity-picker
-      label="الأسرة المستهدفة"
-      hint="ابحث بالاسم أو رقم الأسرة أو اسم/رقم أي فرد — الأسر النشطة غير المدمجة فقط"
-      placeholder="ابحث عن أسرة…"
+      label="المستفيد المستهدف"
+      hint="ابحث بالاسم أو رقم المستفيد أو اسم/رقم أي فرد — المستفيدون النشطة غير المدمجة فقط"
+      placeholder="ابحث عن مستفيد…"
       [loading]="loading()"
       [options]="options()"
       [selectedLabel]="selected() ? label(selected()!) : null"
@@ -43,7 +43,7 @@ export class FamilyTargetPicker {
   );
 
   protected label(f: BeneficiarySummary): string {
-    return `${f.nameAr} — ${f.familyNumber} — رب الأسرة: ${f.head?.fullNameAr ?? '—'}`;
+    return `${f.nameAr} — ${f.familyNumber} — العائل: ${f.head?.fullNameAr ?? '—'}`;
   }
 
   protected async search(text: string): Promise<void> {

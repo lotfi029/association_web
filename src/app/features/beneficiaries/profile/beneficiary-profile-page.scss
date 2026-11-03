@@ -1,0 +1,119 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  min-width: 0;
+  a {
+    color: var(--text-2);
+    text-decoration: none;
+    &:hover {
+      color: var(--accent-fg);
+    }
+  }
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.phead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s4);
+  flex-wrap: wrap;
+
+  &__avatar {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--r-pill);
+    display: grid;
+    place-items: center;
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    color: var(--accent-fg);
+    font-weight: 700;
+    font-size: var(--fs-card);
+  }
+  &__text {
+    flex: 1 1 280px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+  }
+  &__title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    h1 {
+      margin: 0;
+      font-size: var(--fs-page);
+      color: var(--heading);
+    }
+  }
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+    margin: 0;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  @include bp.bp-phone {
+    &__actions {
+      width: 100%;
+      > * {
+        flex: 1 1 auto;
+      }
+    }
+  }
+}
+
+.ptab {
+  min-width: 0;
+}
+
+.profile-missing,
+.profile-loading {
+  padding: var(--s6);
+  color: var(--text-3);
+  text-align: center;
+}
+
+.delete-refused {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--danger-bd);
+  border-radius: var(--r-card);
+  background: var(--danger-bg);
+  color: var(--text);
+  p {
+    margin: 0;
+  }
+  ul {
+    margin: var(--s2) 0;
+  }
+  &__hint {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+}

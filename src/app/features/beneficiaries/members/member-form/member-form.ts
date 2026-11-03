@@ -1,4 +1,5 @@
 import { Component, computed, input, model } from '@angular/core';
+import { TERMS } from '@core/terms/terms';
 import { RouterLink } from '@angular/router';
 import { GENDER_LABELS, ID_TYPE_LABELS, NON_HEAD_RELATIONS, RELATION_LABELS, type IdType } from '@data/beneficiaries/models/family-member.model';
 import type { FamilyLookupItem } from '@data/beneficiaries/models/beneficiary.model';
@@ -15,6 +16,19 @@ export interface NationalIdConflict {
   readonly familyId: string | null;
   readonly canOpen: boolean;
 }
+
+/** RD2: the steps of the person wizard - البيانات الأساسية · الهوية · التعليم والعمل · الصحة. */
+export type MemberFormPart = 'all' | 'basic' | 'identity' | 'eduwork' | 'health';
+
+/** Which part each client-side error belongs to (the wizard marks that step «ناقص»). */
+export const MEMBER_FIELD_PART: Readonly<Partial<Record<MemberField, Exclude<MemberFormPart, 'all'>>>> = {
+  fullNameAr: 'basic',
+  relation: 'basic',
+  relationOther: 'basic',
+  nationalId: 'identity',
+  dateOfBirth: 'identity',
+  gender: 'identity',
+};
 
 /** Lookup options, keyed by kind; each list may hold inactive rows (a value the member already holds stays pickable). */
 export interface MemberLookups {
@@ -35,31 +49,19 @@ export interface MemberLookups {
   imports: [AmsField, RouterLink],
   template: `
     <div class="formgrid" [attr.data-testid]="testId()">
-      <div>
-        <ams-field label="الاسم" hint="الاسم رباعي كما في البطاقة" [value]="draft().fullNameAr" (valueChange)="set('fullNameAr', $any($event))" />
-        @if (error('fullNameAr'); as e) {
-          <p class="inline-error">{{ e }}</p>
-        }
-      </div>
-      <div>
-        @if (rules().head) {
-          <ams-field label="صلة القرابة" kind="select" [options]="headRelation" [value]="'Head'" [disabled]="true" />
-        } @else {
-          <ams-field label="صلة القرابة برب الأسرة" kind="select" [options]="relationOptions" [value]="draft().relation" (valueChange)="set('relation', $any($event) ?? '')" />
-          @if (error('relation'); as e) {
-            <p class="inline-error">{{ e }}</p>
-          }
-        }
-      </div>
+      @if (shows('basic')) {
+      <ams-field label="الاسم" hint="الاسم رباعي كما في البطاقة" [value]="draft().fullNameAr" [error]="error('fullNameAr')" (valueChange)="set('fullNameAr', $any($event))" />
+      @if (rules().head) {
+        <ams-field label="صلة القرابة" kind="select" [options]="headRelation" [value]="'Head'" [disabled]="true" />
+      } @else {
+        <ams-field [label]="T.relationToHead" kind="select" [options]="relationOptions" [value]="draft().relation" [error]="error('relation')" (valueChange)="set('relation', $any($event) ?? '')" />
+      }
       @if (!rules().head && draft().relation === 'Other') {
-        <div>
-          <ams-field label="صلة القرابة (أخرى)" [value]="draft().relationOther" (valueChange)="set('relationOther', $any($event))" />
-          @if (error('relationOther'); as e) {
-            <p class="inline-error">{{ e }}</p>
-          }
-        </div>
+        <ams-field label="صلة القرابة (أخرى)" [value]="draft().relationOther" [error]="error('relationOther')" (valueChange)="set('relationOther', $any($event))" />
       }
       <ams-field label="اسم الشهرة" [optional]="true" [value]="draft().nickname" (valueChange)="set('nickname', $any($event))" />
+      }
+      @if (shows('identity')) {
       <ams-field label="نوع الهوية" kind="select" [options]="idTypeOptions" [value]="draft().idType" (valueChange)="set('idType', $any($event) ?? 'NationalId')" data-testid="member-id-type" />
       <div>
         <ams-field
@@ -73,7 +75,7 @@ export interface MemberLookups {
           <p class="inline-error" role="alert" data-testid="nid-conflict">
             {{ c.detail }}
             @if (c.canOpen && c.familyId) {
-              <a class="chip-link" [routerLink]="['/families', c.familyId]" target="_blank">فتح أسرة <span dir="ltr">{{ c.familyNumber }}</span></a>
+              <a class="chip-link" [routerLink]="['/beneficiaries', c.familyId]" target="_blank">فتح المستفيد <span dir="ltr">{{ c.familyNumber }}</span></a>
             }
           </p>
         } @else if (error('nationalId'); as e) {
@@ -87,21 +89,13 @@ export interface MemberLookups {
         }
       </div>
       @if (draft().idType !== 'NationalId') {
-        <div>
-          <ams-field label="تاريخ الميلاد" kind="date" startView="year" [value]="draft().dateOfBirth" (valueChange)="set('dateOfBirth', $any($event) ?? '')" />
-          @if (error('dateOfBirth'); as e) {
-            <p class="inline-error">{{ e }}</p>
-          }
-        </div>
-        <div>
-          <ams-field label="النوع" kind="select" [options]="genderOptions" [value]="draft().gender" (valueChange)="set('gender', $any($event) ?? '')" />
-          @if (error('gender'); as e) {
-            <p class="inline-error">{{ e }}</p>
-          }
-        </div>
+        <ams-field label="تاريخ الميلاد" kind="date" startView="year" [value]="draft().dateOfBirth" [error]="error('dateOfBirth')" (valueChange)="set('dateOfBirth', $any($event) ?? '')" />
+        <ams-field label="النوع" kind="select" [options]="genderOptions" [value]="draft().gender" [error]="error('gender')" (valueChange)="set('gender', $any($event) ?? '')" />
       }
-      <ams-field label="الحالة الاجتماعية" kind="select" [optional]="true" [options]="options(lookups().social ?? [], draft().socialStatusId)" [value]="draft().socialStatusId" (valueChange)="set('socialStatusId', $any($event) ?? '')" />
       <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
+      }
+      @if (shows('eduwork')) {
+      <ams-field label="الحالة الاجتماعية" kind="select" [optional]="true" [options]="options(lookups().social ?? [], draft().socialStatusId)" [value]="draft().socialStatusId" (valueChange)="set('socialStatusId', $any($event) ?? '')" />
       <label class="checkbox-row">
         <input type="checkbox" [checked]="draft().isOrphan" (change)="set('isOrphan', $any($event.target).checked)" />
         يتيم
@@ -110,7 +104,8 @@ export interface MemberLookups {
       <ams-field label="تفاصيل التعليم" [optional]="true" [value]="draft().educationDetail" (valueChange)="set('educationDetail', $any($event))" />
       <ams-field label="حالة العمل" kind="select" [optional]="true" [options]="options(lookups().work, draft().workStatusId)" [value]="draft().workStatusId" (valueChange)="set('workStatusId', $any($event) ?? '')" />
       <ams-field label="المهنة" [optional]="true" [value]="draft().occupation" (valueChange)="set('occupation', $any($event))" />
-      @if (canHealth()) {
+      }
+      @if (shows('health') && canHealth()) {
         <ams-field
           label="الحالة الصحية"
           kind="select"
@@ -126,12 +121,18 @@ export interface MemberLookups {
         </label>
         <ams-field class="span-all" label="ملاحظات صحية" kind="textarea" [optional]="true" [value]="draft().healthNotes" (valueChange)="set('healthNotes', $any($event))" />
       }
+      @if (part() === 'health' && !canHealth()) {
+        <p class="muted span-all" data-testid="member-health-hidden">البيانات الصحية مخفية — يمكنك تخطي هذه الخطوة.</p>
+      }
+      @if (shows('eduwork')) {
       <ams-field class="span-all" label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="set('notes', $any($event))" />
+      }
     </div>
   `,
   styleUrl: '../../family-shared.scss',
 })
 export class MemberForm {
+  protected readonly T = TERMS;
   readonly draft = model.required<MemberDraft>();
   readonly rules = input.required<MemberRules>();
   readonly canHealth = input(false);
@@ -141,6 +142,12 @@ export class MemberForm {
   readonly serverErrors = input<Partial<Record<MemberField, string>>>({});
   readonly conflict = input<NationalIdConflict | null>(null);
   readonly testId = input('member-form');
+  /** RD2 (A6 / M6): the part a wizard step shows (`all` = the whole form, as before). */
+  readonly part = input<MemberFormPart>('all');
+
+  protected shows(part: Exclude<MemberFormPart, 'all'>): boolean {
+    return this.part() === 'all' || this.part() === part;
+  }
 
   protected readonly headRelation: readonly FieldOption[] = [{ value: 'Head', label: RELATION_LABELS.Head }];
   protected readonly relationOptions: readonly FieldOption[] = NON_HEAD_RELATIONS.map((r) => ({ value: r, label: RELATION_LABELS[r] }));

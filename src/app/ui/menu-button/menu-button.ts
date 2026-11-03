@@ -71,6 +71,9 @@ export class AmsMenuButton {
 
   protected choose(id: string): void {
     this.open.set(false);
+    // RD2: the command may open an overlay that hands focus back to its opener on close - make that the trigger (the
+    // menu item that was focused is about to disappear).
+    (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>('.ams-menu-button__btn')?.focus();
     this.selected.emit(id);
   }
   /** WEB-7 (C-3): an open menu is the topmost overlay — Escape closes it, not the drawer it sits in. */

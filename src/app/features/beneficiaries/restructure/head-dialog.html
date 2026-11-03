@@ -1,107 +1,76 @@
-<ams-drawer [open]="open()" title="تغيير رب الأسرة" (closed)="open.set(false)">
-  @if (open()) {
-    <section data-testid="head-dialog">
-      <p class="muted">رب الأسرة الحالي: {{ oldHead()?.fullNameAr ?? '—' }}</p>
-      <div class="formgrid">
-        <div>
-          <ams-field
-            label="رب الأسرة الجديد"
-            kind="select"
-            [options]="candidateOptions()"
-            [value]="newHeadId()"
-            (valueChange)="pickNewHead($any($event) ?? '')"
-          />
-          @if (tried() && !newHead()) {
-            <p class="inline-error">اختر رب الأسرة الجديد.</p>
-          }
-          @if (minor()) {
-            <p class="field-warning" data-testid="head-minor">عمره أقل من 18 سنة — تأكيد؟</p>
-          }
-        </div>
-        <ams-field
-          label="ماذا يحدث لرب الأسرة الحالي"
-          kind="select"
-          [options]="outcomeOptions"
-          [value]="outcome()"
-          (valueChange)="outcome.set($any($event))"
-        />
-        @if (outcome() !== 'StaysMember') {
-          <ams-field
-            label="التاريخ"
-            kind="date"
-            [maxDate]="today"
-            [value]="statusDate()"
-            (valueChange)="statusDate.set($any($event) ?? '')"
-          />
-        }
-      </div>
-    </section>
-
-    <section>
-      <app-reason-fields [(kind)]="reasonKind" [(text)]="reasonText" [showErrors]="tried()" />
-    </section>
-
-    @if (newHead()) {
-      <section>
-        <p class="muted">صلة كل فرد برب الأسرة الجديد — مقترحة، راجعها قبل التأكيد.</p>
-        <app-relations-table
-          testId="head-relations"
-          [(rows)]="relations"
-          [labels]="labels()"
-          [showErrors]="tried()"
-        />
-      </section>
-    }
-
-    <label class="checkbox-row">
-      <input
-        type="checkbox"
-        [checked]="updateName()"
-        (change)="updateName.set($any($event.target).checked)"
+<ams-form-wizard
+  #wz
+  [(open)]="open"
+  [title]="T.changeHead"
+  [subtitle]="family().nameAr"
+  [steps]="steps"
+  [validate]="validate"
+  [errorMap]="errorMap"
+  [busy]="busy()"
+  [dirty]="!!newHeadId() || !!reasonText()"
+  saveLabel="تأكيد تغيير العائل"
+  testId="head-dialog"
+  (saved)="confirm()"
+>
+  <ng-template amsWizardStep="newHead">
+    <p class="muted">{{ T.currentHead }}: {{ oldHead()?.fullNameAr ?? '—' }}</p>
+    <div class="dlg-form">
+      <ams-field
+        label="العائل الجديد"
+        kind="select"
+        [options]="candidateOptions()"
+        [value]="newHeadId()"
+        [error]="wz.error('newHeadId')"
+        (valueChange)="pickNewHead($any($event) ?? '')"
+        data-testid="head-new"
       />
-      تحديث اسم الأسرة إلى اسم رب الأسرة الجديد
-    </label>
+      @if (minor()) {
+        <p class="field-warning" data-testid="head-minor">عمره أقل من 18 سنة — تأكيد؟</p>
+      }
+      <ams-field label="ماذا يحدث للعائل الحالي" kind="select" [options]="outcomeOptions" [value]="outcome()" (valueChange)="outcome.set($any($event))" />
+      @if (outcome() !== 'StaysMember') {
+        <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="statusDate()" (valueChange)="statusDate.set($any($event) ?? '')" />
+      }
+    </div>
+  </ng-template>
 
-    @if (reviewing() && newHead(); as h) {
-      <section class="note" data-testid="head-summary">
-        <dl class="summary">
-          <dt>رب الأسرة الجديد</dt>
-          <dd>{{ h.fullNameAr }}</dd>
-          <dt>رب الأسرة الحالي</dt>
-          <dd>{{ oldHead()?.fullNameAr ?? '—' }} — {{ outcomeLabels[outcome()] }}</dd>
-          <dt>اسم الأسرة</dt>
-          <dd>{{ updateName() ? h.fullNameAr : family().nameAr }}</dd>
-          @for (r of relations(); track r.beneficiaryId) {
-            <dt>{{ labels()[r.beneficiaryId]?.name }}</dt>
-            <dd>{{ relationText(r) }}</dd>
-          }
-        </dl>
-      </section>
-    }
-
+  <ng-template amsWizardStep="reason">
+    <app-reason-fields [(kind)]="reasonKind" [(text)]="reasonText" [showErrors]="tried()" />
     @if (error(); as e) {
       <div class="note" role="alert" data-testid="head-error">
         <p class="inline-error">{{ e }}</p>
         <app-live-usage-list [usages]="live()" [familyId]="family().id" />
       </div>
     }
+  </ng-template>
 
-    <div class="form-actions">
-      @if (!reviewing()) {
-        <ams-button variant="primary" (click)="review()" data-testid="head-review"
-          >مراجعة</ams-button
-        >
-      } @else {
-        <ams-button
-          variant="primary"
-          [disabled]="busy()"
-          (click)="confirm()"
-          data-testid="head-confirm"
-          >تأكيد تغيير رب الأسرة</ams-button
-        >
-        <ams-button variant="ghost" (click)="reviewing.set(false)">تعديل</ams-button>
-      }
-      <ams-button variant="ghost" (click)="open.set(false)">إلغاء</ams-button>
-    </div>
-  }
-</ams-drawer>
+  <ng-template amsWizardStep="relations">
+    @if (newHead()) {
+      <p class="muted">صلة كل فرد بالعائل الجديد — مقترحة، راجعها قبل التأكيد.</p>
+      <app-relations-table testId="head-relations" [(rows)]="relations" [labels]="labels()" [showErrors]="tried()" />
+    } @else {
+      <p class="muted">اختر العائل الجديد أولًا.</p>
+    }
+    <label class="checkbox-row">
+      <input type="checkbox" [checked]="updateName()" (change)="updateName.set($any($event.target).checked)" />
+      تحديث اسم المستفيد إلى اسم العائل الجديد
+    </label>
+  </ng-template>
+
+  <ng-template amsWizardStep="review">
+    @if (newHead(); as h) {
+      <dl class="review-dl" data-testid="head-summary">
+        <dt>العائل الجديد</dt>
+        <dd>{{ h.fullNameAr }}</dd>
+        <dt>العائل الحالي</dt>
+        <dd>{{ oldHead()?.fullNameAr ?? '—' }} — {{ outcomeLabels[outcome()] }}</dd>
+        <dt>اسم المستفيد</dt>
+        <dd>{{ updateName() ? h.fullNameAr : family().nameAr }}</dd>
+        @for (r of relations(); track r.beneficiaryId) {
+          <dt>{{ labels()[r.beneficiaryId]?.name }}</dt>
+          <dd>{{ relationText(r) }}</dd>
+        }
+      </dl>
+    }
+  </ng-template>
+</ams-form-wizard>

@@ -11,7 +11,7 @@ import { normalizeNationalId, parseNationalId } from '@util/national-id';
 /**
  * FAM-W1. The one member form's editable state — every value a string or a flag, exactly as typed, so an error never
  * clears it. `mode` decides the rules the API applies: `add` (a new member, gender required) or `edit` (gender may stay
- * empty: the stored value is kept). `head` fixes the relation to «رب الأسرة».
+ * empty: the stored value is kept). `head` fixes the relation to «العائل».
  */
 export interface MemberDraft {
   readonly fullNameAr: string;
@@ -104,7 +104,7 @@ export function memberErrors(d: MemberDraft, rules: MemberRules): Partial<Record
   if (!d.fullNameAr.trim()) errors.fullNameAr = 'اسم الفرد مطلوب.';
   if (!rules.head) {
     if (!d.relation) errors.relation = 'اختر صلة القرابة.';
-    else if (d.relation === 'Head') errors.relation = 'لا تُختار «رب الأسرة» هنا.';
+    else if (d.relation === 'Head') errors.relation = 'لا تُختار «العائل» هنا.';
     else if (d.relation === 'Other' && !d.relationOther.trim()) errors.relationOther = 'اكتب صلة القرابة عند اختيار «أخرى».';
   }
   // FC A1 (ERD rule 3): the same identity rule as the API's IdentityRules.

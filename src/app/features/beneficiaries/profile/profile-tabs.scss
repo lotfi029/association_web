@@ -1,0 +1,146 @@
+@use '../../../../styles/breakpoints' as bp;
+
+.drawer-loading {
+  padding: var(--s6) 0;
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.deflist {
+  display: grid;
+  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+  gap: var(--s3) var(--s4);
+  font-size: 14px;
+  margin: 0 0 var(--s4);
+
+  dt {
+    color: var(--text-2);
+    font-size: 13px;
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    flex-wrap: wrap;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+}
+
+.tab-info,
+.tab-dst {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  width: 100%;
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--s2);
+}
+
+.inline-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.empty-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  width: 100%;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  b {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .meta {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+
+  .end {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+  }
+}
+
+.delete-refused {
+  margin-top: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--danger-bd);
+  border-radius: var(--r-card);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 13px;
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    margin: var(--s2) 0;
+    padding-inline-start: var(--s5);
+  }
+
+  &__hint {
+    color: var(--text-2);
+  }
+}
+
+/* FC W1: «تغيير حالة الأسرة» */
+.status-panel {
+  display: grid;
+  gap: var(--s3);
+  margin-block: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+// RD2: below phone width a label sits above its value (two columns squeeze the values).
+@include bp.bp-phone {
+  .deflist {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    dd {
+      margin-bottom: var(--s2);
+    }
+  }
+}

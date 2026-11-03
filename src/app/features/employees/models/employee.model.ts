@@ -74,7 +74,7 @@ export const EMPLOYMENT_STATUS_LABELS_AR: Record<EmploymentStatus, string> = {
 /** `GetEmployeesValidator` bounds — page is zero-based, pageSize 1..200 (default 50). Mirrored
  * here so the UI offers a sane limit instead of a 400 (G6's rule). */
 export const EMPLOYEES_MAX_PAGE_SIZE = 200;
-export const EMPLOYEES_DEFAULT_PAGE_SIZE = 50;
+export const EMPLOYEES_DEFAULT_PAGE_SIZE = 20;
 
 /** `EmployeeDetail` (`Hr.Contracts/Employees/EmployeeContracts.cs:23-48`), wire shape — all 24
  * properties, read verbatim. `profileImageFileId` is the authoritative pointer to the live

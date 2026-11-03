@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 .ams-tabs {
   display: flex;
   gap: var(--s5);
@@ -46,5 +48,24 @@
     border-radius: var(--r-pill);
     background: var(--muted);
     color: var(--text-strong);
+  }
+}
+
+// RD2 (U4/D11): the phone select replaces the strip below bp-phone.
+.ams-tabs__select {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@include bp.bp-phone {
+  .ams-tabs__select {
+    display: flex;
+  }
+
+  .ams-tabs--phone-hidden {
+    display: none;
   }
 }

@@ -70,7 +70,7 @@ export function familyInfoOf(b: BeneficiarySummary): FamilyInfoDraft {
 /** The input-shape checks the API's validator also makes; everything else is the server's. */
 export function familyInfoErrors(d: FamilyInfoDraft, requireGovernorate = false): Partial<Record<FamilyInfoField, string>> {
   const errors: Partial<Record<FamilyInfoField, string>> = {};
-  if (!d.nameAr.trim()) errors.nameAr = 'اسم الأسرة مطلوب.';
+  if (!d.nameAr.trim()) errors.nameAr = 'اسم المستفيد مطلوب.';
   if (requireGovernorate && !d.governorateId) errors.governorateId = 'اختر المحافظة.';
   if (d.caseTypeIds.length < CASE_TYPES_MIN) errors.caseTypeIds = 'اختر نوع حالة واحدًا على الأقل.';
   else if (d.caseTypeIds.length > CASE_TYPES_MAX) errors.caseTypeIds = `أنواع الحالة ${CASE_TYPES_MAX} على الأكثر.`;

@@ -1,0 +1,293 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { BeneficiariesPermissions, SettingsPermissions } from '@core/permissions/permissions';
+import type { SocialStatusSummary } from '@data/beneficiaries/models/beneficiary.model';
+import { NEED_TARGET_LABELS, type NeedCategoryNode, type NeedCategoryRequest, type NeedTarget } from '@data/beneficiaries/models/need.model';
+import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
+import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsPill } from '@ui/pill/pill';
+import { isMoney } from '@util/money';
+import { ToastBus } from '@util/toast-bus';
+
+const MAX_LEVEL = 3;
+
+interface Row {
+  readonly node: NeedCategoryNode;
+  readonly root: NeedCategoryNode;
+  readonly hasChildren: boolean;
+}
+
+interface Draft {
+  nameAr: string;
+  target: NeedTarget | '';
+  isSensitive: boolean;
+  minAge: number | null;
+  socialStatusIds: readonly string[];
+  isSelectable: boolean;
+  defaultUnit: string;
+  defaultUnitCost: number | null;
+  sortOrder: number | null;
+}
+
+const EMPTY: Draft = {
+  nameAr: '', target: '', isSensitive: false, minAge: null, socialStatusIds: [], isSelectable: true, defaultUnit: '',
+  defaultUnitCost: null, sortOrder: null,
+};
+
+/** The form is open for: a new root, a new child under `parent`, or the existing `node`. */
+type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly parent: NeedCategoryNode } | { readonly mode: 'edit'; readonly node: NeedCategoryNode };
+
+/**
+ * FC W2 (ERD v4 H1-H6): the needs tree in the families' settings — up to three levels. The rules (for whom, sensitive,
+ * minimum age, social statuses) live on the root only; a child shows «يرث قواعد الجذر» and the root's rules. Add a root
+ * or a child, rename / edit, activate / deactivate — never a delete, never a move. A sensitive branch is shown and
+ * edited only with `Members.Health` (the server drops it otherwise).
+ */
+@Component({
+  selector: 'app-need-tree-card',
+  imports: [AmsButton, AmsCard, AmsCheckList, AmsDialog, AmsField, AmsPill],
+  template: `
+    <ams-card heading="شجرة الاحتياجات" [subheading]="count() + ''" data-testid="need-tree-card">
+      <p class="card-note">ثلاثة مستويات على الأكثر. قواعد الاستحقاق (لمن، صحي، الحد الأدنى للعمر، الحالات الاجتماعية) على الجذر فقط ويرثها ما تحته. لا يُحذف بند؛ يُلغى تفعيله.</p>
+      <div class="rows">
+        @for (r of rows(); track r.node.id) {
+          <div class="row tree-row" [style.padding-inline-start]="(r.node.level - 1) * 24 + 'px'" [attr.data-testid]="'need-node-' + r.node.id">
+            <div class="tree-name">
+              @if (r.hasChildren) {
+                <ams-button variant="ghost" size="sm" [attr.aria-expanded]="isOpen(r.node.id)" (click)="toggleOpen(r.node.id)" [attr.data-testid]="'need-expand-' + r.node.id">{{ isOpen(r.node.id) ? 'طيّ' : 'توسيع' }}</ams-button>
+              }
+              <b>{{ r.node.nameAr }}</b>
+              @if (r.node.isSensitive) {
+                <ams-pill variant="danger">صحي</ams-pill>
+              }
+              @if (!r.node.isSelectable) {
+                <span class="muted-inline">عنوان فقط</span>
+              }
+              <span class="muted-inline">{{ rulesText(r) }}</span>
+            </div>
+            <div class="end">
+              <ams-pill [variant]="r.node.isActive ? 'success' : 'archived'">{{ r.node.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+              @if (canUpdate()) {
+                <ams-button variant="ghost" size="sm" (click)="openEdit(r.node)">تعديل</ams-button>
+                @if (r.node.level < maxLevel) {
+                  <ams-button variant="ghost" size="sm" (click)="openChild(r.node)" [attr.data-testid]="'need-add-child-' + r.node.id">+ فرع</ams-button>
+                }
+                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggleActive(r.node)">{{ r.node.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+              }
+            </div>
+          </div>
+        } @empty {
+          <p class="empty-note">لا توجد بنود بعد.</p>
+        }
+      </div>
+
+      @if (canUpdate()) {
+        <ams-button variant="secondary" size="sm" (click)="openRoot()" data-testid="need-add-root">+ إضافة جذر</ams-button>
+      }
+    </ams-card>
+
+    <!-- RD2 (A6 / M1): the node form is a centred dialog (fields unchanged). -->
+    @if (editing(); as e) {
+      <ams-dialog [open]="true" (openChange)="$event || editing.set(null)" [title]="formTitle(e)" size="md" [busy]="busy()" [dirty]="dirty()" testId="need-tree-form" (saved)="save(e)">
+          <div class="priority-fields">
+            <ams-field label="الاسم بالعربية" [value]="draft().nameAr" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="need-tree-name" />
+            @if (isRootForm(e)) {
+              <ams-field label="لمن" kind="select" [options]="targetOptions" [value]="draft().target" (valueChange)="patch('target', $any($event) ?? '')" data-testid="need-tree-target" />
+              <ams-field label="الحد الأدنى للعمر" kind="number" [step]="1" [minValue]="0" [maxValue]="120" [value]="draft().minAge" (valueChange)="patch('minAge', $any($event))" />
+            }
+            <ams-field label="الوحدة الافتراضية" [optional]="true" [value]="draft().defaultUnit" (valueChange)="patch('defaultUnit', $any($event) ?? '')" />
+            <ams-field label="تكلفة الوحدة الافتراضية (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().defaultUnitCost" (valueChange)="patch('defaultUnitCost', $any($event))" />
+            <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="draft().sortOrder" (valueChange)="patch('sortOrder', $any($event))" />
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" [checked]="draft().isSelectable" (change)="patch('isSelectable', $any($event.target).checked)" />
+            يُختار في بند احتياج (لا لعنوان مجموعة)
+          </label>
+          @if (isRootForm(e)) {
+            @if (canHealth()) {
+              <label class="checkbox-row">
+                <input type="checkbox" [checked]="draft().isSensitive" (change)="patch('isSensitive', $any($event.target).checked)" data-testid="need-tree-sensitive" />
+                احتياج صحي (لا يراه إلا صاحب صلاحية البيانات الصحية)
+              </label>
+            }
+            <ams-check-list label="الحالات الاجتماعية المستحقة (فارغ = الكل)" [options]="statusOptions()" [value]="draft().socialStatusIds" (valueChange)="patch('socialStatusIds', $event)" />
+          }
+          @if (error(); as msg) {
+            <p class="inline-error" role="alert" data-testid="need-tree-error">{{ msg }}</p>
+          }
+      </ams-dialog>
+    }
+  `,
+  styleUrls: ['./need-tree-card.scss', '../family-shared.scss'],
+})
+export class NeedTreeCard {
+  private readonly api = inject(NeedsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly permissions = inject(PermissionService);
+
+  protected readonly maxLevel = MAX_LEVEL;
+  protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
+  protected readonly canHealth = computed(() => this.permissions.has(BeneficiariesPermissions.Members.Health));
+  protected readonly targetOptions: readonly FieldOption[] = (Object.entries(NEED_TARGET_LABELS) as [NeedTarget, string][]).map(([value, label]) => ({ value, label }));
+
+  private readonly tree = rxResource({ stream: () => this.api.tree() });
+  private readonly socialStatuses = httpResource<readonly SocialStatusSummary[]>(() => '/api/social-statuses?includeInactive=true');
+  protected readonly statusOptions = computed<readonly CheckListOption[]>(() =>
+    (this.socialStatuses.value() ?? []).map((s) => ({ value: s.id, label: s.nameAr, disabled: !s.isActive })),
+  );
+  private readonly statusNames = computed(() => new Map((this.socialStatuses.value() ?? []).map((s) => [s.id, s.nameAr])));
+
+  private readonly open = signal<ReadonlySet<string>>(new Set());
+  protected readonly editing = signal<Editing | null>(null);
+  protected readonly draft = signal<Draft>(EMPTY);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly count = computed(() => {
+    const walk = (nodes: readonly NeedCategoryNode[]): number => nodes.reduce((n, c) => n + 1 + walk(c.children), 0);
+    return walk(this.tree.value() ?? []);
+  });
+
+  /** The visible rows: roots, and the children of every open node. */
+  protected readonly rows = computed<readonly Row[]>(() => {
+    const out: Row[] = [];
+    const open = this.open();
+    const walk = (nodes: readonly NeedCategoryNode[], root: NeedCategoryNode | null): void => {
+      for (const n of [...nodes].sort((a, b) => a.sortOrder - b.sortOrder || a.nameAr.localeCompare(b.nameAr, 'ar'))) {
+        const r = root ?? n;
+        out.push({ node: n, root: r, hasChildren: n.children.length > 0 });
+        if (open.has(n.id)) walk(n.children, r);
+      }
+    };
+    walk(this.tree.value() ?? [], null);
+    return out;
+  });
+
+  protected isOpen(id: string): boolean {
+    return this.open().has(id);
+  }
+
+  protected toggleOpen(id: string): void {
+    const next = new Set(this.open());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.open.set(next);
+  }
+
+  protected rulesText(r: Row): string {
+    const root = r.root;
+    const parts = [`لمن: ${root.targetAr ?? '—'}`];
+    if (root.minAge !== null) parts.push(`من سن ${root.minAge}`);
+    if (root.socialStatusIds.length) parts.push(root.socialStatusIds.map((id) => this.statusNames().get(id) ?? '—').join('، '));
+    return r.node.level === 1 ? parts.join(' · ') : `يرث قواعد الجذر (${parts.join(' · ')})`;
+  }
+
+  protected isRootForm(e: Editing): boolean {
+    return e.mode === 'root' || (e.mode === 'edit' && e.node.parentId === null);
+  }
+
+  protected formTitle(e: Editing): string {
+    return e.mode === 'root' ? 'جذر جديد' : e.mode === 'child' ? `فرع جديد تحت «${e.parent.nameAr}»` : `تعديل «${e.node.nameAr}»`;
+  }
+
+  protected patch<K extends keyof Draft>(key: K, value: Draft[K]): void {
+    this.dirty.set(true);
+    this.draft.set({ ...this.draft(), [key]: value });
+  }
+
+  /** RD2: unsaved edits in the node dialog («تجاهل التغييرات؟» on close). */
+  protected readonly dirty = signal(false);
+
+  protected openRoot(): void {
+    this.dirty.set(false);
+    this.start({ mode: 'root' }, { ...EMPTY, target: 'Family' });
+  }
+
+  protected openChild(parent: NeedCategoryNode): void {
+    this.dirty.set(false);
+    this.start({ mode: 'child', parent }, EMPTY);
+  }
+
+  protected openEdit(n: NeedCategoryNode): void {
+    this.dirty.set(false);
+    this.start({ mode: 'edit', node: n }, {
+      nameAr: n.nameAr, target: n.target ?? '', isSensitive: n.isSensitive, minAge: n.minAge, socialStatusIds: n.socialStatusIds,
+      isSelectable: n.isSelectable, defaultUnit: n.defaultUnit ?? '', defaultUnitCost: n.defaultUnitCost, sortOrder: n.sortOrder,
+    });
+  }
+
+  private start(e: Editing, d: Draft): void {
+    this.draft.set(d);
+    this.error.set(null);
+    this.editing.set(e);
+  }
+
+  protected async save(e: Editing): Promise<void> {
+    const d = this.draft();
+    const root = this.isRootForm(e);
+    if (!d.nameAr.trim()) {
+      this.error.set('الاسم بالعربية مطلوب.');
+      return;
+    }
+    if (root && !d.target) {
+      this.error.set('اختر لمن يكون الاحتياج.');
+      return;
+    }
+    if (d.defaultUnitCost !== null && !isMoney(d.defaultUnitCost)) {
+      this.error.set('تكلفة الوحدة رقم غير سالب بخانتين عشريتين على الأكثر.');
+      return;
+    }
+    if (d.minAge !== null && (!Number.isInteger(d.minAge) || d.minAge < 0 || d.minAge > 120)) {
+      this.error.set('الحد الأدنى للعمر رقم صحيح من 0 إلى 120.');
+      return;
+    }
+
+    const request: NeedCategoryRequest = {
+      parentId: e.mode === 'child' ? e.parent.id : e.mode === 'edit' ? e.node.parentId : null,
+      nameAr: d.nameAr.trim(),
+      target: root ? (d.target as NeedTarget) : null,
+      isSensitive: root && d.isSensitive,
+      minAge: root ? d.minAge : null,
+      socialStatusIds: root ? d.socialStatusIds : null,
+      isSelectable: d.isSelectable,
+      defaultUnit: d.defaultUnit.trim() || null,
+      defaultUnitCost: d.defaultUnitCost,
+      sortOrder: d.sortOrder,
+    };
+    await this.run(async () => {
+      if (e.mode === 'edit') await firstValueFrom(this.api.updateCategory(e.node.id, request));
+      else await firstValueFrom(this.api.createCategory(request));
+      if (e.mode === 'child') this.open.set(new Set([...this.open(), e.parent.id]));
+      this.editing.set(null);
+      this.toast.show('تم الحفظ.', 'success');
+    });
+  }
+
+  protected async toggleActive(n: NeedCategoryNode): Promise<void> {
+    await this.run(() => firstValueFrom(this.api.setCategoryActive(n.id, !n.isActive)));
+  }
+
+  private async run(action: () => Promise<unknown>): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await action();
+      this.tree.reload();
+    } catch (error: unknown) {
+      const msg = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
+      if (this.editing()) this.error.set(msg);
+      else this.toast.show(msg, 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

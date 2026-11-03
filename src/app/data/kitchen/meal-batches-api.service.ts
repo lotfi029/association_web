@@ -9,7 +9,7 @@ import type { MealBatchPage, MealBatchSummary } from './models/meal-batch.model'
 export class MealBatchesApiService {
   private readonly http = inject(HttpClient);
 
-  list(kitchenId?: string, mealId?: string, onlyAvailable = true, page = 0, pageSize = 50) {
+  list(kitchenId?: string, mealId?: string, onlyAvailable = true, page = 0, pageSize = 20) {
     const params: Record<string, string | number | boolean> = { onlyAvailable, page, pageSize };
     if (kitchenId) params['kitchenId'] = kitchenId;
     if (mealId) params['mealId'] = mealId;

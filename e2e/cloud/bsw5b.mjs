@@ -190,9 +190,9 @@ try {
   const call0 = rs2Calls[0];
   const due = await lib.api('GET', '/api/finance/reports/sponsorships/sponsors-due', admin);
   const sumDue = Math.round(due.rows.reduce((a, x) => a + x.totalDue, 0) * 100) / 100;
-  proof.check('«عرض الكل» → R-S2 in a new tab: month and fund pre-filled (W-R8); its first 20 = the dashboard\'s; late = the dashboard\'s; page=0&pageSize=50 (K2)',
+  proof.check('«عرض الكل» → R-S2 in a new tab: month and fund pre-filled (W-R8); its first 20 = the dashboard\'s; late = the dashboard\'s; page=0&pageSize=20 (K2; RD2 M6: the default page size is 20)',
     allHref.includes('r=rs2') && monthInput === `${today.slice(5, 7)}/${today.slice(0, 4)}` && fundSelect === '' && JSON.stringify(rs2Names.slice(0, names.length)) === JSON.stringify(names)
-      && amount(rs2Late) === api.lateEarlierMonths && call0?.searchParams.get('page') === '0' && call0?.searchParams.get('pageSize') === '50' && call0?.searchParams.get('month') === today.slice(0, 7),
+      && amount(rs2Late) === api.lateEarlierMonths && call0?.searchParams.get('page') === '0' && call0?.searchParams.get('pageSize') === '20' && call0?.searchParams.get('month') === today.slice(0, 7),
     `${allHref}; month «${monthInput}», fund «${fundSelect}»; rows ${rs2Names.length}; «${rs2Late}»; ${call0?.search}`);
   proof.check('R-S2 total = Σ rows (API, unpaged)', Math.abs(due.total.totalDue - sumDue) < 0.005, `total ${due.total.totalDue}, Σ ${sumDue}, ${due.rows.length} sponsors`);
   await proof.step({ ...ad, page: rs2Page }, 'R-S2 from «عرض الكل»');
@@ -223,7 +223,7 @@ try {
   await csvCheck(ad.page, 'R-S1');
   await visit(ad.page, `/reports?m=finance&r=rs3&${range}`);
   await ad.page.locator('[data-report-view="rs3"]').waitFor();
-  const rs3Total = await text(ad.page.locator('ams-metric', { hasText: 'إجمالي المصروف للأسر' }));
+  const rs3Total = await text(ad.page.locator('ams-metric', { hasText: 'إجمالي المصروف للمستفيدين' } /* RD2: was «للأسر» */));
   proof.check('R-S3: total = paidOutInRange = SQL', amount(rs3Total) === api.paidOutInRange && api.paidOutInRange === rp, `UI «${rs3Total}», API ${api.paidOutInRange}, SQL ${rp}`);
   await proof.step(ad, 'R-S3');
   await csvCheck(ad.page, 'R-S3');

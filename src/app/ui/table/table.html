@@ -59,7 +59,49 @@
         </div>
       </div>
     }
-  } @else if (isNarrow()) {
+  } @else if (cardMode() && stack()) {
+    <!-- RD2 (U1): the stacked mode below bp-phone - one card per row laid out by each column's stackRole. -->
+    <div class="ams-table-cards ams-table-cards--stack">
+      @for (row of rows(); track rowId()(row)) {
+        <div
+          class="ams-table-card ams-table-card--stack"
+          [class.ams-table-card--interactive]="interactiveRows()"
+          [attr.data-row-id]="rowId()(row)"
+          [attr.tabindex]="interactiveRows() ? 0 : null"
+          (click)="onRowClick(row)"
+          (keydown.enter)="onRowEnter($event, row)"
+        >
+          <div class="ams-stack-head">
+            <div class="ams-stack-main">
+              @for (col of stackMain(); track col.key) {
+                <div class="ams-stack-main__cell">
+                  <ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" />
+                </div>
+              }
+            </div>
+            @for (col of stackEnd(); track col.key) {
+              <div class="ams-stack-end"><ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" /></div>
+            }
+          </div>
+          <dl class="ams-stack-body">
+            @for (col of stackBody(); track col.key) {
+              <div class="ams-stack-field" [class.ams-stack-field--wide]="col.stackRole === 'wide'" [attr.data-label]="col.label">
+                <dt>{{ col.label }}</dt>
+                <dd><ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" /></dd>
+              </div>
+            }
+          </dl>
+          @if (stackAction().length) {
+            <div class="ams-stack-actions">
+              @for (col of stackAction(); track col.key) {
+                <ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" />
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  } @else if (cardMode()) {
     <!-- R3: below 900px, a stacked card list instead of a table. -->
     <div class="ams-table-cards">
       @for (row of rows(); track rowId()(row)) {
@@ -157,7 +199,7 @@
               </th>
             }
             @for (col of effectiveColumns(); track col.key) {
-              <th [class.num]="col.numeric">{{ col.label }}</th>
+              <th [class]="hideClass(col)">{{ col.label }}</th>
             }
           </tr>
         </thead>
@@ -189,7 +231,7 @@
                 </td>
               }
               @for (col of effectiveColumns(); track col.key) {
-                <td [class.num]="col.numeric">
+                <td [class]="hideClass(col)">
                   @if (templateFor(col.key); as tpl) {
                     <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row, row: row }" />
                   } @else {
@@ -207,7 +249,7 @@
                 <td class="ams-table-tick"></td>
               }
               @for (col of effectiveColumns(); track col.key) {
-                <td [class.num]="col.numeric">{{ foot[col.key] ?? '' }}</td>
+                <td [class]="hideClass(col)">{{ foot[col.key] ?? '' }}</td>
               }
             </tr>
           </tfoot>
@@ -216,3 +258,11 @@
     </div>
   }
 </div>
+
+<ng-template #cell let-row let-col="col">
+  @if (templateFor(col.key); as tpl) {
+    <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row, row: row }" />
+  } @else {
+    {{ cellText()(row, col.key) }}
+  }
+</ng-template>

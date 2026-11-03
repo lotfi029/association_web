@@ -2,7 +2,7 @@
   <div>
     <h1>الكفالات</h1>
     <p>
-      كفالة بين متبرع (من سجل الموردين والمتبرعين) وأسرة: مبلغ كل فترة، وجدول استحقاقات يُولَّد عند التفعيل. كل دفعة تُسجَّل
+      كفالة بين متبرع (من سجل الموردين والمتبرعين) ومستفيد: مبلغ كل فترة، وجدول استحقاقات يُولَّد عند التفعيل. كل دفعة تُسجَّل
       إيرادًا بانتظار الاعتماد وتُوزَّع على الأقساط الأقدم عند اعتمادها.
     </p>
   </div>
@@ -52,7 +52,7 @@
       (valueChange)="setSponsor($event)"
     />
     <app-finance-beneficiary-picker
-      label="الأسرة"
+      label="المستفيد"
       [value]="beneficiaryFilter()?.id ?? null"
       [selectedLabel]="beneficiaryFilter()?.label ?? null"
       (picked)="setBeneficiary($event)"
@@ -88,7 +88,7 @@
     >
       <ng-template amsCellTemplate="beneficiary" let-row>
         @if (row.familyNumber) {
-          أسرة <span dir="ltr">{{ row.familyNumber }}</span> —
+          مستفيد <span dir="ltr">{{ row.familyNumber }}</span> —
         }
         {{ row.familyNameAr }}
         @if (row.member; as m) {
@@ -104,6 +104,9 @@
         } @else {
           —
         }
+      </ng-template>
+      <ng-template amsCellTemplate="month" let-row>
+        <ams-pill [variant]="monthVariant(row.thisMonthStatus)" [attr.data-testid]="'sponsorship-month-' + row.number">{{ monthLabel(row.thisMonthStatus) }}</ams-pill>
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>

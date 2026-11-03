@@ -67,7 +67,7 @@ export interface LeaveRequestListPage {
  * Since FIX-7 an invalid `kind`/`status` is a 400, not a silently-ignored filter — send only
  * exact enum names or omit the param entirely. */
 export const LEAVES_MAX_PAGE_SIZE = 200;
-export const LEAVES_DEFAULT_PAGE_SIZE = 50;
+export const LEAVES_DEFAULT_PAGE_SIZE = 20;
 
 export interface LeaveListQuery {
   readonly employeeId?: string;

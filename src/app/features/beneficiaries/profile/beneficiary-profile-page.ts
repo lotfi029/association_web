@@ -1,51 +1,121 @@
-import { httpResource } from '@angular/common/http';
-import { Component, computed, inject } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { TERMS } from '@core/terms/terms';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
-import { formatDateOnly } from '@core/date/date';
+import { firstValueFrom, map } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money } from '@core/format/format';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
-import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
-import { AmsDrawerPage } from '@ui/drawer/drawer';
+import { BeneficiariesPermissions, FinancePermissions } from '@core/permissions/permissions';
+import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
+import type { BeneficiarySummary, BeneficiaryUsage } from '@data/beneficiaries/models/beneficiary.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { formatDateOnly } from '@util/date';
+import { ToastBus } from '@util/toast-bus';
+import { AmsButton } from '@ui/button/button';
+import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
-import { BeneficiaryDrawer } from '../drawer/beneficiary-drawer';
-import { caseTypeNames } from '../family/case-type-names';
+import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
+import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
+import { beneficiaryUsages, usageText } from '../beneficiary-errors';
+import { FamilyHousingTab } from '../case-data/housing-tab';
+import { FamilyMoneyTab } from '../case-data/money-tab';
+import { FamilyResearchTab } from '../case-data/research-tab';
+import { FamilyExport } from '../export/family-export';
 import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
+import { FamilyHistory } from '../history/family-history';
+import { FamilyMembersTab } from '../members/members-tab';
+import { FamilyNeedsTab } from '../needs/needs-tab';
+import { FamilyDistributionsTab } from './distributions-tab';
+import { FamilyGeneralTab } from './general-tab';
+import { FamilyInfoWizard } from './family-info-wizard';
+import { FamilyStatusDialog } from './family-status-dialog';
+import { PROFILE_TABS, addressText, profileTabOf, type ProfileTabId } from './profile-text';
+import { FamilySponsorshipsTab } from './sponsorships-tab';
 
 /**
- * FAM-W1 (plan §7): «ملف الأسرة» — «أسرة BEN_x», the family name, the head, the active pill and, for a merged family, the
- * banner «مدمجة في BEN_x» (a link when the caller may open it — V3). Below, every tab of the family drawer inline.
- * D5 (design v2, artboard Beneficiary; plan §1.2 `/families/:id`): the breadcrumb, initials, name,
- * status and household · case types (BS-A2: the row's own names) · social status · number · registration date, then every tab of today's
- * beneficiary drawer inline (`amsDrawerPage`): البيانات (edit, activate), ما صُرف له, and الكفالات (Finance's sponsorship card, only with `Finance.Sponsorships.View`, fund-scoped).
- * A beneficiary the API refuses reads «غير موجود أو خارج نطاقك».
+ * RD2 (redesign v2, R5.2, P10): the household's page - `/beneficiaries/<id>/<tab>`, a real page (no drawer). Header:
+ * initials, name, status, priority, `BEN_`, address, «منذ»; actions «تغيير الحالة» (M1 dialog), «تصدير ▾», «كفالة
+ * جديدة» (Finance's own form, unchanged), «⋯» (تعديل بيانات المستفيد - the M6 wizard; حذف المستفيد - inactive and
+ * unlinked only, Admin). 7 KPIs from the stored totals. Tabs (a bar, a select on phones), each a URL segment; an old
+ * `?section=` (the drawer's tab ids) still opens its tab. The crumb goes back to `returnUrl` (the list with its filters,
+ * S3) when one is given. A household the API refuses reads «غير موجود أو خارج نطاقك».
  */
 @Component({
   selector: 'app-beneficiary-profile-page',
-  imports: [RouterLink, AmsDrawerPage, AmsIcon, AmsPill, BeneficiaryDrawer],
+  imports: [
+    RouterLink,
+    AmsButton,
+    AmsConfirmDialog,
+    AmsIcon,
+    AmsKpiRow,
+    AmsMenuButton,
+    AmsPill,
+    AmsTabs,
+    BeneficiaryAttachments,
+    FamilyDistributionsTab,
+    FamilyExport,
+    FamilyGeneralTab,
+    FamilyHistory,
+    FamilyHousingTab,
+    FamilyInfoWizard,
+    FamilyMembersTab,
+    FamilyMoneyTab,
+    FamilyNeedsTab,
+    FamilyResearchTab,
+    FamilySponsorshipsTab,
+    FamilyStatusDialog,
+  ],
   templateUrl: './beneficiary-profile-page.html',
-  styleUrls: ['../../employees/profile/employee-profile-page.scss', '../family-shared.scss'],
+  styleUrls: ['./beneficiary-profile-page.scss', '../family-shared.scss'],
 })
 export class BeneficiaryProfilePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly lookups = inject(BeneficiaryLookupsApiService);
+  private readonly api = inject(BeneficiariesApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly referenceStore = inject(ReferenceStore);
+  protected readonly permissions = inject(PermissionService);
 
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
+  private readonly tabParam = toSignal(this.route.paramMap.pipe(map((p) => p.get('tab'))), { initialValue: this.route.snapshot.paramMap.get('tab') });
+  private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  /** S3: where the crumb goes back to - the list URL the row was opened from (only an in-app path is followed). */
+  protected readonly returnUrl = computed(() => {
+    const r = this.query().get('returnUrl');
+    return r && r.startsWith('/beneficiaries') ? r : '/beneficiaries';
+  });
+
+  /** The crumb: back to the exact list URL (its filters and page), not just the path. */
+  protected goBack(event: Event): void {
+    event.preventDefault();
+    void this.router.navigateByUrl(this.returnUrl());
+  }
+
+  protected readonly backLabel = computed(() => (this.returnUrl().startsWith('/beneficiaries/waiting') ? TERMS.waitingList : TERMS.households));
+
   protected readonly detail = httpResource<BeneficiarySummary>(() => {
     const id = this.id();
     return id ? `/api/families/${id}` : undefined;
   });
-  /** The role-safe lookups the drawer itself reads (M9 F5/R7). */
-  private readonly socialStatuses = rxResource({ stream: () => this.lookups.socialStatusLookups(true) });
+  protected readonly beneficiary = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
+  protected readonly merged = computed(() => this.beneficiary()?.mergedInto ?? null);
+  protected readonly notFound = computed(() => {
+    const e = this.detail.error() as { status?: number } | undefined;
+    return !!e && (e.status === 404 || e.status === 403);
+  });
 
   protected readonly priorityVariant = priorityVariant;
   protected readonly statusVariant = familyStatusVariant;
   protected readonly statusLabel = familyStatusLabel;
-  protected readonly beneficiary = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
+  protected readonly address = addressText;
+  protected readonly dateOf = formatDateOnly;
   protected readonly initials = computed(() =>
     (this.beneficiary()?.nameAr ?? '')
       .split(/\s+/)
@@ -54,29 +124,104 @@ export class BeneficiaryProfilePage {
       .map((w: string) => w.charAt(0))
       .join(' '),
   );
-  protected readonly meta = computed(() => {
+
+  // ─── permissions ─────────────────────────────────────────────────────────────────────────────────────────────────
+  private has(p: string): boolean {
+    return this.permissions.has(p);
+  }
+  protected readonly canChangeStatus = computed(() => this.has(BeneficiariesPermissions.Beneficiaries.ChangeStatus) && !this.merged());
+  protected readonly canEdit = computed(() => this.has(BeneficiariesPermissions.Beneficiaries.Update) && !this.merged());
+  protected readonly canDelete = computed(() => {
+    const d = this.beneficiary();
+    return !!d && !d.isActive && !this.merged() && this.has(BeneficiariesPermissions.Beneficiaries.Delete);
+  });
+  protected readonly canSponsor = computed(() => this.has(FinancePermissions.Sponsorships.Manage) && !this.merged());
+  protected readonly canSeeSponsorships = computed(() => this.has(FinancePermissions.Sponsorships.View));
+  protected readonly canSeeAttachments = computed(() => this.has(BeneficiariesPermissions.Attachments.View));
+  /** V3: the «مدمج في» link only when the caller may open a household. */
+  protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.has(p)));
+
+  // ─── tabs ────────────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly tabs = computed<readonly TabItem[]>(() =>
+    PROFILE_TABS.filter((t) => (t.id !== 'sponsorships' || this.canSeeSponsorships()) && (t.id !== 'attachments' || this.canSeeAttachments())).map((t) => ({
+      id: t.id,
+      label: t.label,
+      count: null,
+    })),
+  );
+  protected readonly active = computed<ProfileTabId>(() => {
+    const wanted = profileTabOf(this.tabParam()) ?? profileTabOf(this.query().get('section')) ?? 'general';
+    return this.tabs().some((t) => t.id === wanted) ? wanted : 'general';
+  });
+  protected selectTab(id: string): void {
+    const queryParams = { returnUrl: this.query().get('returnUrl') ?? null };
+    void this.router.navigate(['/beneficiaries', this.id(), id], { queryParams, replaceUrl: true });
+  }
+
+  // ─── KPIs (the stored totals) ────────────────────────────────────────────────────────────────────────────────────
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const b = this.beneficiary();
-    if (!b) return '';
+    if (!b) return [];
+    const t = b.totals;
     return [
-      `الأفراد ${b.membersCount} من ${b.declaredHouseholdSize ?? '—'} معلن`,
-      caseTypeNames(b),
-      b.statusAr,
-      b.head?.socialStatusAr ?? '',
-      `مسجّلة منذ ${formatDateOnly(b.registeredOn)}`,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-  });
-  protected readonly notFound = computed(() => {
-    const e = this.detail.error() as { status?: number } | undefined;
-    return !!e && (e.status === 404 || e.status === 403);
+      { key: 'members', label: 'الأفراد', value: String(b.membersCount), detail: `المعلن ${b.declaredHouseholdSize ?? '—'}` },
+      { key: 'net', label: 'صافي الدخل الشهري', value: money(t?.netIncome ?? 0), tone: (t?.netIncome ?? 0) < 0 ? 'danger' : null },
+      { key: 'perCapita', label: 'نصيب الفرد', value: t?.incomePerCapita === null || t?.incomePerCapita === undefined ? '—' : money(t.incomePerCapita) },
+      { key: 'openNeeds', label: 'احتياجات مفتوحة', value: String(t?.openNeedsCount ?? 0) },
+      { key: 'waitingLines', label: 'بنود في الانتظار', value: String(t?.waitingLinesCount ?? 0), tone: (t?.waitingLinesCount ?? 0) > 0 ? 'warn' : null },
+      { key: 'needsCost', label: 'تكلفة الاحتياجات (مرة واحدة)', value: money(t?.openNeedsOneTimeCost ?? 0), detail: `شهريًا ${money(t?.openNeedsMonthlyCost ?? 0)}` },
+      { key: 'sponsorships', label: 'كفالات نشطة', value: String(b.activeSponsorships ?? 0), tone: 'accent' },
+    ];
   });
 
-  private readonly permissions = inject(PermissionService);
-  /** V3: the «مدمجة في» link only when the caller may open a family. */
-  protected readonly canOpenFamily = computed(() => canOpen('/families', (p) => this.permissions.has(p)));
+  // ─── actions ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly statusOpen = signal(false);
+  protected readonly editOpen = signal(false);
+  protected readonly moreItems = computed<readonly MenuItem[]>(() => [
+    ...(this.canEdit() ? [{ id: 'edit', label: TERMS.editHousehold, path: null, query: null }] : []),
+    ...(this.canDelete() ? [{ id: 'delete', label: TERMS.deleteHousehold, detail: 'غير النشط وغير المرتبط بأي سجل فقط', path: null, query: null }] : []),
+  ]);
+  protected onMore(id: string): void {
+    if (id === 'edit') this.editOpen.set(true);
+    else if (id === 'delete') void this.deleteBeneficiary();
+  }
+  /** Finance's own «كفالة جديدة» form, unchanged (its page reads `familyId` to preset the household, R6). */
+  protected openSponsor(): void {
+    void this.router.navigate(['/finance/sponsorships'], { queryParams: { tab: 'sponsorships', new: '1', familyId: this.id() } });
+  }
 
-  protected back(): void {
-    void this.router.navigateByUrl('/families');
+  protected onSaved(): void {
+    this.referenceStore.invalidateAll();
+    this.detail.reload();
+  }
+
+  // ─── delete (BS-A4, BR-007 exception #1) ─────────────────────────────────────────────────────────────────────────
+  private readonly deleteDialog = viewChild.required(AmsConfirmDialog);
+  protected readonly usageText = usageText;
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<string | null>(null);
+  protected readonly deleteUsages = signal<readonly BeneficiaryUsage[]>([]);
+
+  protected async deleteBeneficiary(): Promise<void> {
+    const id = this.id();
+    if (!id || !this.canDelete()) return;
+    this.deleteError.set(null);
+    this.deleteUsages.set([]);
+    if (!(await this.deleteDialog().request())) return;
+    this.deleting.set(true);
+    try {
+      await firstValueFrom(this.api.delete(id));
+      this.deleteDialog().close();
+      this.toast.show('تم حذف المستفيد.', 'success');
+      this.referenceStore.invalidateAll();
+      void this.router.navigate(['/beneficiaries']);
+    } catch (error: unknown) {
+      this.deleteDialog().close();
+      // 409 `Beneficiary.InUse`: the server's sentence plus its rows; 409 `Beneficiary.Active`: its own text.
+      this.deleteUsages.set(beneficiaryUsages(error));
+      this.deleteError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.deleting.set(false);
+    }
   }
 }

@@ -19,10 +19,10 @@ export type SummaryPart =
 export type SummaryLine = readonly SummaryPart[];
 
 const OLD_HEAD_OUTCOME: Readonly<Record<string, string>> = {
-  StaysMember: 'بقي فردًا في الأسرة',
+  StaysMember: 'بقي فردًا في المستفيد',
   Deceased: 'متوفى',
   Left: 'ترك الأسرة',
-  MovedOut: 'انتقل إلى أسرة أخرى',
+  MovedOut: 'انتقل إلى مستفيد آخر',
 };
 
 type Obj = Record<string, unknown>;
@@ -80,7 +80,7 @@ export function eventSummary(event: Pick<FamilyEvent, 'kind' | 'payload'>): read
     case 'HeadChanged': {
       if (obj(p['fromHead']) || obj(p['toHead'])) {
         lines.push([
-          text('رب الأسرة: من '),
+          text('العائل: من '),
           ...person(obj(p['fromHead'])),
           text(' إلى '),
           ...person(obj(p['toHead'])),
@@ -88,11 +88,11 @@ export function eventSummary(event: Pick<FamilyEvent, 'kind' | 'payload'>): read
       }
       const outcome = str(p, 'oldHeadStatus');
       if (outcome && OLD_HEAD_OUTCOME[outcome])
-        lines.push([text(`رب الأسرة السابق: ${OLD_HEAD_OUTCOME[outcome]}`)]);
+        lines.push([text(`العائل السابق: ${OLD_HEAD_OUTCOME[outcome]}`)]);
       const before = str(p, 'familyNameBefore');
       const after = str(p, 'familyNameAfter');
       if (before && after && before !== after)
-        lines.push([text(`اسم الأسرة: من «${before}» إلى «${after}»`)]);
+        lines.push([text(`اسم المستفيد: من «${before}» إلى «${after}»`)]);
       break;
     }
     case 'MembersMovedOut':
@@ -111,14 +111,14 @@ export function eventSummary(event: Pick<FamilyEvent, 'kind' | 'payload'>): read
       if (other) {
         const label =
           event.kind === 'MembersMovedIn' || event.kind === 'MergedFrom'
-            ? 'من أسرة '
+            ? 'من مستفيد '
             : event.kind === 'Split'
-              ? 'إلى الأسرة الجديدة '
-              : 'إلى أسرة ';
+              ? 'إلى المستفيد الجديد '
+              : 'إلى مستفيد ';
         lines.push([text(label), other]);
       }
       if (p['sourceHeadChanged'] === true && obj(p['sourceNewHead']))
-        lines.push([text('رب الأسرة الجديد للأسرة الأصلية: '), ...person(obj(p['sourceNewHead']))]);
+        lines.push([text('العائل الجديد للمستفيد الأصلي: '), ...person(obj(p['sourceNewHead']))]);
       break;
     }
     case 'MemberStatusChanged': {

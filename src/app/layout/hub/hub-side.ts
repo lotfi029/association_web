@@ -58,6 +58,8 @@ export interface HubSideGroup {
                 [routerLink]="item.link.path"
                 [queryParams]="item.link.query"
                 [attr.data-report]="item.report ?? null"
+                [attr.data-section]="item.report ? null : item.id"
+                [attr.aria-current]="item.id === active() ? 'page' : null"
               >
                 <span>{{ item.label }}</span>
                 @if (item.hint) {

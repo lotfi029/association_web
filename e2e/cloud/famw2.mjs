@@ -12,7 +12,7 @@
 //      buttons, and the target's history lists it under «أسر مدمجة».
 // Every page step: zero 403, zero visible GUIDs. Test data is KPROOF-FAMW2-prefixed; nothing is deleted (BR-007).
 import { api, must } from './api.mjs';
-import { familyHead, member } from './famlib.mjs';
+import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardStep } from './famlib.mjs';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
 const proof = new Proof('famw2');
@@ -50,8 +50,7 @@ const kids = () => [
 ];
 
 const openMembers = async (s, id, { table = true } = {}) => {
-  await visit(s.page, `/families/${id}`);
-  await s.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
+  await openTab(s.page, visit, id, 'members');
   if (table) await s.page.getByTestId('members-table').waitFor();
   else await s.page.waitForTimeout(800);
 };
@@ -68,15 +67,14 @@ try {
   ]);
   const hm = await membersOf(ids.h);
   await openMembers(im, ids.h);
-  await im.page.getByTestId('restructure-head').click();
-  const hd = im.page
-    .getByTestId('head-dialog')
-    .locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
-  await hd
-    .getByLabel('رب الأسرة الجديد', { exact: true })
-    .selectOption(byName(hm, `${TAG} زوجة`).id);
-  await hd.getByLabel('ماذا يحدث لرب الأسرة الحالي').selectOption('Deceased');
+  // RD2: «تغيير العائل» is the wizard `head-dialog` (newHead · reason · relations · review); «رب الأسرة» → «العائل».
+  await clickTid(im.page, 'restructure-head');
+  const hd = im.page.getByTestId('head-dialog');
+  await hd.getByTestId('head-new').locator('select').selectOption(byName(hm, `${TAG} زوجة`).id);
+  await hd.getByLabel('ماذا يحدث للعائل الحالي').selectOption('Deceased');
+  await wizardNext(hd);
   await hd.getByLabel('السبب', { exact: true }).fill('KPROOF وفاة رب الأسرة');
+  await wizardNext(hd);
   const rel = hd.getByTestId('head-relations');
   const relOf = async (n) =>
     rel
@@ -93,7 +91,7 @@ try {
     pre.old === 'Husband' && pre.son === 'Son' && pre.dau === 'Daughter',
     JSON.stringify(pre),
   );
-  await hd.getByTestId('head-review').click();
+  await wizardNext(hd);
   const sum = plainText(await hd.getByTestId('head-summary').innerText());
   proof.check(
     '1b. a summary before the confirm: new head, «متوفى», the family name',
@@ -106,7 +104,7 @@ try {
       (r) =>
         r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.h}/head`),
     ),
-    hd.getByTestId('head-confirm').click(),
+    clickTid(hd, 'wizard-save'),
   ]);
   const hb = JSON.parse(hr.request().postData() ?? '{}');
   proof.check(
@@ -125,7 +123,7 @@ try {
   await im.page
     .getByTestId('members-table')
     .locator(`tr[data-row-id="${byName(hm, `${TAG} زوجة`).id}"]`)
-    .getByText('رب الأسرة')
+    .getByText('العائل')
     .first()
     .waitFor({ timeout: 10000 })
     .catch(() => {});
@@ -136,18 +134,18 @@ try {
       .innerText(),
   );
   proof.check(
-    '1d. the wife is now «رب الأسرة», the old head «متوفى»',
-    wifeRow.includes('رب الأسرة'),
+    '1d. the wife is now «العائل», the old head «متوفى»',
+    wifeRow.includes('العائل'),
     wifeRow.replace(/\s+/g, ' '),
   );
   const events = await must('Admin', 'GET', `/api/beneficiaries/${ids.h}/events`);
   const actor = events.find((e) => e.kind === 'HeadChanged')?.actorNameAr;
-  await im.page.locator('[role="tab"]', { hasText: 'سجل الأسرة' }).click();
-  const ev = im.page.getByTestId('history-event').filter({ hasText: 'رب الأسرة: من' }).first();
+  await openTab(im.page, visit, ids.h, 'history');
+  const ev = im.page.getByTestId('history-event').filter({ hasText: 'العائل: من' }).first();
   await ev.waitFor({ timeout: 10000 });
   const evText = plainText(await ev.innerText());
   proof.check(
-    '1e. «سجل الأسرة»: the change, from → to, the reason and the actor',
+    '1e. «السجل»: the change, from → to, the reason and the actor',
     !!actor &&
       evText.includes(actor) &&
       evText.includes(`${TAG} رب متوفى`) &&
@@ -184,26 +182,28 @@ try {
   ).id;
   await must('Admin', 'POST', `/api/finance/sponsorships/${spn}/activate`);
   await openMembers(im, ids.s);
-  await im.page.getByTestId(`member-move-${son.beneficiaryNumber}`).click();
-  const mw = im.page
-    .getByTestId('move-wizard')
-    .locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
+  // RD2: «نقل» is the wizard `move-wizard` (members · target · relations · reason · review).
+  await clickTid(im.page, `member-move-${son.beneficiaryNumber}`);
+  const mw = im.page.getByTestId('move-wizard');
   await mw.locator(`label[data-member-id="${byName(sm, `${TAG} ابنة`).id}"] input`).check();
-  await mw.getByLabel('رب الأسرة الجديدة', { exact: true }).selectOption(son.id);
-  const sis = await mw
-    .getByTestId('move-relations')
-    .locator(`tr[data-member-id="${byName(sm, `${TAG} ابنة`).id}"] select`)
-    .first()
-    .inputValue();
-  proof.check('2a. split prefill: the daughter becomes «أخت» of the son', sis === 'Sister', sis);
+  await wizardNext(mw);
+  await mw.getByLabel('عائل المستفيد الجديد', { exact: true }).selectOption(son.id);
   await mw.getByTestId('move-new-family-summary').waitFor({ timeout: 10000 });
   proof.check(
     '2a1. E1: «بيانات الأسرة الجديدة» is collapsed (nothing dropped): a summary and «تعديل البيانات», no form',
     (await mw.getByTestId('move-new-family-form').count()) === 0 && (await mw.getByTestId('move-new-family-edit').count()) === 1,
     plainText(await mw.getByTestId('move-new-family-summary').innerText()).replace(/\s+/g, ' '),
   );
+  await wizardNext(mw);
+  const sis = await mw
+    .getByTestId('move-relations')
+    .locator(`tr[data-member-id="${byName(sm, `${TAG} ابنة`).id}"] select`)
+    .first()
+    .inputValue();
+  proof.check('2a. split prefill: the daughter becomes «أخت» of the son', sis === 'Sister', sis);
+  await wizardNext(mw);
   await mw.getByLabel('السبب', { exact: true }).fill('KPROOF استقلال الابن');
-  await mw.getByTestId('move-review').click();
+  await wizardNext(mw);
   await mw.getByTestId('move-summary').waitFor();
   await proof.step(im, 'split summary');
   const [mr] = await Promise.all([
@@ -212,15 +212,15 @@ try {
         r.request().method() === 'POST' &&
         r.url().endsWith(`/api/families/${ids.s}/members/move`),
     ),
-    mw.getByTestId('move-confirm').click(),
+    clickTid(mw, 'wizard-save'),
   ]);
   const moveRes = await mr.json();
   ids.split = moveRes.targetFamilyId;
   const link = im.page.getByTestId('move-result').locator('a');
   await link.waitFor({ timeout: 10000 });
   proof.check(
-    '2b. POST /members/move → 200 with the new family; «فتح الأسرة» links it',
-    mr.status() === 200 && (await link.getAttribute('href')) === `/families/${ids.split}`,
+    '2b. POST /members/move → 200 with the new family; «فتح المستفيد» links it (/beneficiaries/<id>)',
+    mr.status() === 200 && (await link.getAttribute('href')) === `/beneficiaries/${ids.split}`,
     `${mr.status()} ${moveRes.targetFamilyNumber}`,
   );
   let followed = null;
@@ -243,56 +243,62 @@ try {
   const hm2 = (await membersOf(ids.h)).filter((m) => m.status === 'Active');
   const headS = hm2.find((m) => m.isHead);
   await openMembers(im, ids.h);
-  await im.page.getByTestId('restructure-move').click();
-  const mw2 = im.page
-    .getByTestId('move-wizard')
-    .locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
+  await clickTid(im.page, 'restructure-move');
+  const mw2 = im.page.getByTestId('move-wizard');
   await im.page.waitForTimeout(500);
   for (const m of hm2) await mw2.locator(`label[data-member-id="${m.id}"] input`).check();
   await mw2
     .getByTestId('move-everyone')
     .waitFor({ timeout: 5000 })
     .catch(() => {});
+  // RD2: «مراجعة» disabled → the wizard's «التالي» refuses (the step stays, marked «ناقص»).
+  await wizardNext(mw2);
   proof.check(
-    '3a. everyone selected → «استخدم الدمج», «مراجعة» disabled',
-    (await mw2.getByTestId('move-everyone').count()) === 1 &&
-      (await mw2.getByTestId('move-review').locator('button').isDisabled()),
+    '3a. everyone selected → «استخدم الدمج», «التالي» refused',
+    (await mw2.getByTestId('move-everyone').count()) === 1 && (await wizardStep(mw2)) === 'members' &&
+      (await mw2.locator('[data-step-key="members"]').getAttribute('data-step-state')) === 'invalid',
     '',
   );
   // A fresh dialog for 3b: unchecking from «everyone» passes through a one-stayer state, where the only possible new
   // head is picked for the user (ams-field's single-option rule) — a legitimate pick, but not the case being proved.
-  await im.page.keyboard.press('Escape');
-  await im.page.getByTestId('restructure-move').click();
+  await closeOverlay(im.page, mw2);
+  await clickTid(im.page, 'restructure-move');
   await im.page.waitForTimeout(500);
   await mw2.locator(`label[data-member-id="${headS.id}"] input`).check();
+  await wizardNext(mw2);
   await mw2.getByLabel('نوع النقل').selectOption('existing');
-  // E2: a move to an EXISTING family starts with the relation unset — chosen here so «مراجعة» can open.
+  // RD2: the target step needs a target now (the old drawer let «مراجعة» run without one) — family 2 (ids.s), as 3c.
+  await mw2.getByTestId('family-target-picker').getByRole('combobox').fill(`${TAG} أسرة الفصل`);
+  await im.page.getByRole('option', { name: new RegExp(`${TAG} أسرة الفصل`) }).first().click();
+  await wizardNext(mw2);
+  // E2: a move to an EXISTING family starts with the relation unset — chosen here so the step can pass.
+  const unsetHead = await mw2.getByTestId('move-relations').locator(`tr[data-member-id="${headS.id}"] select`).first().inputValue();
+  await wizardNext(mw2);
   proof.check(
-    '3a1. E2: moving to an existing family, the head\'s row starts unset and «مراجعة» is disabled',
-    (await mw2.getByTestId('move-relations').locator(`tr[data-member-id="${headS.id}"] select`).first().inputValue()) === '' &&
-      (await mw2.getByTestId('move-review').locator('button').isDisabled()),
-    '',
+    '3a1. E2: moving to an existing family, the head\'s row starts unset and «التالي» is refused',
+    unsetHead === '' && (await wizardStep(mw2)) === 'relations',
+    unsetHead,
   );
   await mw2.getByTestId('move-relations').locator(`tr[data-member-id="${headS.id}"] select`).first().selectOption('Sister');
-  await mw2.getByLabel('السبب', { exact: true }).fill('KPROOF نقل رب الأسرة');
   let sent = false;
   im.page.on('request', (r) => {
     if (r.method() === 'POST' && r.url().includes('/members/move')) sent = true;
   });
-  await mw2.getByTestId('move-review').click();
+  await wizardNext(mw2);
   await mw2
     .getByTestId('move-source-head')
-    .getByText('اختر رب الأسرة الجديد لهذه الأسرة')
+    .getByText('اختر العائل الجديد لهذا المستفيد')
     .waitFor({ timeout: 5000 })
     .catch(() => {});
   const srcErr = plainText(await mw2.getByTestId('move-source-head').innerText());
+  // RD2: «اختر رب الأسرة الجديد لهذه الأسرة» → «اختر العائل الجديد لهذا المستفيد.».
   proof.check(
-    '3b. the head selected, no replacement chosen → inline «اختر رب الأسرة الجديد لهذه الأسرة», nothing sent',
-    srcErr.includes('اختر رب الأسرة الجديد لهذه الأسرة') && !sent,
+    '3b. the head selected, no replacement chosen → inline «اختر العائل الجديد لهذا المستفيد», nothing sent',
+    srcErr.includes('اختر العائل الجديد لهذا المستفيد') && !sent && (await wizardStep(mw2)) === 'relations',
     srcErr.replace(/\s+/g, ' '),
   );
   await proof.step(im, 'head move needs replacement');
-  await im.page.keyboard.press('Escape');
+  await closeOverlay(im.page, mw2);
   const apiRes = await api('Admin', 'POST', `/api/beneficiaries/${ids.h}/members/move`, {
     beneficiaryIds: [headS.id],
     target: { existingFamilyId: ids.s, newFamily: null },
@@ -324,24 +330,25 @@ try {
     })
   ).id;
   await openMembers(im, ids.m);
-  await im.page.getByTestId('restructure-merge').click();
-  const gw = im.page
-    .getByTestId('merge-wizard')
-    .locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
+  // RD2: «دمج» is the wizard `merge-wizard` (blockers · target · relations · reason · review); «مراجعة» disabled →
+  // «التالي» refused on the step.
+  await clickTid(im.page, 'restructure-merge');
+  const gw = im.page.getByTestId('merge-wizard');
   await gw.getByTestId('merge-blockers').waitFor({ timeout: 10000 });
   const bl = plainText(await gw.getByTestId('merge-blockers').innerText());
+  await wizardNext(gw);
   proof.check(
-    '4a. the draft distribution is listed as a blocker; «مراجعة» disabled',
-    (await gw.locator('[data-code="draftDistribution"]').count()) === 1 &&
-      (await gw.getByTestId('merge-review').locator('button').isDisabled()),
+    '4a. the draft distribution is listed as a blocker; «التالي» refused',
+    (await gw.locator('[data-code="draftDistribution"]').count()) === 1 && (await wizardStep(gw)) === 'blockers',
     bl.replace(/\s+/g, ' '),
   );
   await proof.step(im, 'merge blocked');
   await must('Admin', 'PUT', `/api/inventory/distributions/${dst}/cancel`, {
     reason: 'KPROOF FAM-W2 إلغاء لإتاحة الدمج',
   });
-  await gw.getByTestId('merge-recheck').click();
+  await clickTid(gw, 'merge-recheck');
   await gw.getByTestId('merge-no-blockers').waitFor({ timeout: 10000 });
+  await wizardNext(gw);
   await gw.getByTestId('family-target-picker').getByRole('combobox').fill(`${TAG} أسرة الهدف`);
   await im.page
     .getByRole('option', { name: new RegExp(`${TAG} أسرة الهدف`) })
@@ -352,23 +359,27 @@ try {
   const mHead = mMembers.find((m) => m.isHead);
   const mSon = mMembers.find((m) => m.relation === 'Son');
   const mDau = mMembers.find((m) => m.relation === 'Daughter');
+  await wizardNext(gw);
   const relSel = (m) => gw.getByTestId('merge-relations').locator(`tr[data-member-id="${m.id}"] select`).first();
-  await gw.getByLabel('السبب', { exact: true }).fill('KPROOF دمج أسرتين');
   const unset = await Promise.all(mMembers.map((m) => relSel(m).inputValue()));
+  await wizardNext(gw);
   proof.check(
-    '4b0. E2: every merge row starts unset, «مراجعة» disabled, «اختر صلة القرابة لكل فرد» shown',
-    unset.every((v) => v === '') && (await gw.getByTestId('merge-review').locator('button').isDisabled()) && (await gw.getByTestId('merge-relations-hint').count()) === 1,
+    '4b0. E2: every merge row starts unset, «التالي» refused, «اختر صلة القرابة لكل فرد» shown',
+    unset.every((v) => v === '') && (await wizardStep(gw)) === 'relations' && (await gw.getByTestId('merge-relations-hint').count()) === 1,
     unset.join(','),
   );
-  await gw.getByTestId(`same-relation-${mSon.id}`).click();
+  await clickTid(gw, `same-relation-${mSon.id}`);
   await relSel(mHead).selectOption('Brother');
   await relSel(mDau).selectOption('Granddaughter');
+  const sonRel = await relSel(mSon).inputValue();
+  await wizardNext(gw);
   proof.check(
-    '4b1. E2: «نفس الصلة» sets the old relation («ابن»); with every row chosen «مراجعة» opens',
-    (await relSel(mSon).inputValue()) === 'Son' && !(await gw.getByTestId('merge-review').locator('button').isDisabled()),
-    await relSel(mSon).inputValue(),
+    '4b1. E2: «نفس الصلة» sets the old relation («ابن»); with every row chosen «التالي» goes on',
+    sonRel === 'Son' && (await wizardStep(gw)) === 'reason',
+    sonRel,
   );
-  await gw.getByTestId('merge-review').click();
+  await gw.getByLabel('السبب', { exact: true }).fill('KPROOF دمج أسرتين');
+  await wizardNext(gw);
   await gw.getByTestId('merge-summary').waitFor();
   await proof.step(im, 'merge summary');
   const [gr] = await Promise.all([
@@ -376,9 +387,9 @@ try {
       (r) =>
         r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.m}/merge`),
     ),
-    gw.getByTestId('merge-confirm').click(),
+    clickTid(gw, 'wizard-save'),
   ]);
-  await im.page.waitForURL((u) => u.pathname === `/families/${ids.t}`, { timeout: 10000 });
+  await im.page.waitForURL((u) => u.pathname.startsWith(`/beneficiaries/${ids.t}`), { timeout: 10000 });
   const sentRel = Object.fromEntries((JSON.parse(gr.request().postData() ?? '{}').relations ?? []).map((x) => [x.beneficiaryId, x.relation]));
   const tRel = Object.fromEntries((await membersOf(ids.t)).map((x) => [x.id, x.relation]));
   proof.check(
@@ -388,7 +399,7 @@ try {
       tRel[mHead.id] === 'Brother' && tRel[mSon.id] === 'Son' && tRel[mDau.id] === 'Granddaughter',
     `${gr.status()} sent ${JSON.stringify(Object.values(sentRel))} stored ${[tRel[mHead.id], tRel[mSon.id], tRel[mDau.id]].join(',')}`,
   );
-  await im.page.locator('[role="tab"]', { hasText: 'سجل الأسرة' }).click();
+  await openTab(im.page, visit, ids.t, 'history');
   await im.page.getByTestId('merged-families').waitFor({ timeout: 10000 });
   const mf = plainText(await im.page.getByTestId('merged-families').innerText());
   proof.check(
@@ -406,16 +417,24 @@ try {
     )
     .count();
   proof.check(
-    '4d. the source: banner «مدمجة في» the target, no add / restructure / status / delete / move button',
-    banner.includes('مدمجة في') && writes === 0,
+    // RD2: the banner reads «هذا المستفيد مدمج في مستفيد …» (was «مدمجة في»).
+    '4d. the source: banner «مدمج في» the target, no add / restructure / status / delete / move button',
+    banner.includes('مدمج في') && writes === 0,
     `«${banner}» writes ${writes}`,
   );
-  await im.page.locator('[role="tab"]', { hasText: 'البيانات العامة' }).click();
-  const infoBtns = await im.page.locator('.tab-info .form-actions button').allInnerTexts();
+  // RD2: «تعديل» and the status change moved from the info tab to the page header («تغيير الحالة», «المزيد» menu).
+  await openTab(im.page, visit, ids.m, 'general');
+  const statusBtn = await im.page.getByTestId('family-status-open').count();
+  let moreTexts = [];
+  if (await im.page.getByTestId('profile-more').count()) {
+    await im.page.getByTestId('profile-more').click();
+    moreTexts = await im.page.locator('.ams-menu-button__pop button, .ams-menu-button__pop a').allInnerTexts();
+    await im.page.keyboard.press('Escape');
+  }
   proof.check(
-    '4e. the source info tab: no «تعديل», no «تفعيل/إيقاف»',
-    !infoBtns.some((t) => /تعديل|تفعيل|إيقاف/.test(t)),
-    infoBtns.join(','),
+    '4e. the source page: no «تعديل», no «تغيير الحالة»',
+    statusBtn === 0 && !moreTexts.some((t) => /تعديل|تفعيل|إيقاف/.test(t)),
+    `status ${statusBtn}, more [${moreTexts.join(',')}]`,
   );
   await proof.step(im, 'merged source read-only');
 
@@ -426,27 +445,32 @@ try {
   const xSon = xm.find((m) => m.relation === 'Son');
   const xDau = xm.find((m) => m.relation === 'Daughter');
   await openMembers(im, ids.x);
-  await im.page.getByTestId(`member-move-${xSon.beneficiaryNumber}`).click();
-  const mw3 = im.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
+  await clickTid(im.page, `member-move-${xSon.beneficiaryNumber}`);
+  const mw3 = im.page.getByTestId('move-wizard');
   await im.page.waitForTimeout(500);
   await mw3.locator(`label[data-member-id="${xDau.id}"] input`).check();
+  await wizardNext(mw3);
   await mw3.getByLabel('نوع النقل').selectOption('existing');
   await mw3.getByTestId('family-target-picker').getByRole('combobox').fill(`${TAG} أسرة تستقبل`);
   await im.page.getByRole('option', { name: new RegExp(`${TAG} أسرة تستقبل`) }).first().click();
-  await mw3.getByLabel('السبب', { exact: true }).fill('KPROOF انتقال الأبناء');
+  await wizardNext(mw3);
   const relSel3 = (m) => mw3.getByTestId('move-relations').locator(`tr[data-member-id="${m.id}"] select`).first();
+  const unset5 = [await relSel3(xSon).inputValue(), await relSel3(xDau).inputValue()];
+  await wizardNext(mw3);
   proof.check(
-    '5a. E2: a move to an existing family — both rows unset, «مراجعة» disabled',
-    (await relSel3(xSon).inputValue()) === '' && (await relSel3(xDau).inputValue()) === '' && (await mw3.getByTestId('move-review').locator('button').isDisabled()),
-    '',
+    '5a. E2: a move to an existing family — both rows unset, «التالي» refused',
+    unset5.every((v) => v === '') && (await wizardStep(mw3)) === 'relations',
+    unset5.join(','),
   );
-  await mw3.getByTestId(`same-relation-${xDau.id}`).click();
+  await clickTid(mw3, `same-relation-${xDau.id}`);
   await relSel3(xSon).selectOption('Grandson');
-  await mw3.getByTestId('move-review').click();
+  await wizardNext(mw3);
+  await mw3.getByLabel('السبب', { exact: true }).fill('KPROOF انتقال الأبناء');
+  await wizardNext(mw3);
   await mw3.getByTestId('move-summary').waitFor();
   const [mr3] = await Promise.all([
     im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.x}/members/move`)),
-    mw3.getByTestId('move-confirm').click(),
+    clickTid(mw3, 'wizard-save'),
   ]);
   const yRel = Object.fromEntries((await membersOf(ids.y)).map((x) => [x.id, x.relation]));
   proof.check(
@@ -466,9 +490,10 @@ try {
     await setCt(ctA, 'أ', false);
     const e1Son = (await membersOf(ids.e1)).find((m) => m.relation === 'Son');
     await openMembers(ad, ids.e1);
-    await ad.page.getByTestId(`member-move-${e1Son.beneficiaryNumber}`).click();
-    const w = ad.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
-    await w.getByLabel('رب الأسرة الجديدة', { exact: true }).selectOption(e1Son.id);
+    await clickTid(ad.page, `member-move-${e1Son.beneficiaryNumber}`);
+    const w = ad.page.getByTestId('move-wizard');
+    await wizardNext(w);
+    await w.getByLabel('عائل المستفيد الجديد', { exact: true }).selectOption(e1Son.id);
     await w.getByTestId('move-dropped').waitFor({ timeout: 10000 });
     const note = plainText(await w.getByTestId('move-dropped').innerText());
     const form = w.getByTestId('move-new-family-form');
@@ -481,14 +506,16 @@ try {
     await form.getByRole('group', { name: 'نوع الحالة (من 1 إلى 10)' }).locator('input[type="checkbox"]:not([disabled])').first().check();
     await form.getByLabel('العنوان').fill('KPROOF عنوان جديد');
     await form.getByLabel('الهاتف').fill('0111222333');
+    await wizardNext(w);
+    await wizardNext(w);
     await w.getByLabel('السبب', { exact: true }).fill('KPROOF فصل بقيمة غير مفعّلة');
-    await w.getByTestId('move-review').click();
+    await wizardNext(w);
     const diff = plainText(await w.getByTestId('move-diff').innerText());
     proof.check('6b. E1: the summary lists what differs: العنوان، الهاتف، أنواع الحالة', ['العنوان', 'الهاتف', 'أنواع الحالة'].every((x) => diff.includes(x)), diff);
     await proof.step(ad, 'split with a dropped case type');
     const [r6] = await Promise.all([
       ad.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.e1}/members/move`)),
-      w.getByTestId('move-confirm').click(),
+      clickTid(w, 'wizard-save'),
     ]);
     const body6 = JSON.parse(r6.request().postData() ?? '{}').target?.newFamily ?? {};
     const res6 = await r6.json().catch(() => ({}));
@@ -508,19 +535,22 @@ try {
     ids.e2 = await family(`${TAG} أسرة سباق`, familyHead(`${TAG} رب ق`), kids(), { caseTypeIds: [ctB] });
     const e2Son = (await membersOf(ids.e2)).find((m) => m.relation === 'Son');
     await openMembers(ad, ids.e2);
-    await ad.page.getByTestId(`member-move-${e2Son.beneficiaryNumber}`).click();
-    const w2 = ad.page.getByTestId('move-wizard').locator('xpath=ancestor::*[contains(@class,"ams-drawer")][1]');
-    await w2.getByLabel('رب الأسرة الجديدة', { exact: true }).selectOption(e2Son.id);
-    await w2.getByTestId('move-new-family-edit').click();
+    await clickTid(ad.page, `member-move-${e2Son.beneficiaryNumber}`);
+    const w2 = ad.page.getByTestId('move-wizard');
+    await wizardNext(w2);
+    await w2.getByLabel('عائل المستفيد الجديد', { exact: true }).selectOption(e2Son.id);
+    await clickTid(w2, 'move-new-family-edit');
     const form2 = w2.getByTestId('move-new-family-form');
     await form2.getByLabel('العنوان').fill('KPROOF عنوان مكتوب');
+    await wizardNext(w2);
+    await wizardNext(w2);
     await w2.getByLabel('السبب', { exact: true }).fill('KPROOF سباق إلغاء التفعيل');
-    await w2.getByTestId('move-review').click();
+    await wizardNext(w2);
     await w2.getByTestId('move-summary').waitFor();
     await setCt(ctB, 'ب', false);
     const [r7] = await Promise.all([
       ad.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${ids.e2}/members/move`)),
-      w2.getByTestId('move-confirm').click(),
+      clickTid(w2, 'wizard-save'),
     ]);
     const b7 = await r7.json().catch(() => ({}));
     const stepErr = w2.getByTestId('move-new-family-error');
@@ -532,7 +562,7 @@ try {
       `${r7.status()} ${b7.title} «${se}»`,
     );
     await proof.step(ad, 'split refused, step shows the sentence');
-    await ad.page.keyboard.press('Escape');
+    await closeOverlay(ad.page, w2);
   } finally {
     await setCt(ctA, 'أ', true);
     await setCt(ctB, 'ب', true);
@@ -547,18 +577,17 @@ try {
     ['restructure-merge', 'merge'],
   ]) {
     await lay.page.setViewportSize({ width: 1440, height: 900 });
-    await lay.page.getByTestId(btn).click();
-    await lay.page.locator('.ams-drawer').last().waitFor();
+    await clickTid(lay.page, btn);
+    await lay.page.locator('.ams-wizard').last().waitFor();
     await lay.page.waitForTimeout(400);
-    await proof.sweep(lay, `famw2-${name}`, { drawer: '.ams-drawer' });
+    await proof.sweep(lay, `famw2-${name}`, { drawer: '.ams-wizard' });
     await proof.axe(lay, `${name} dialog`);
-    const latin = await latinWords(lay.page, '.ams-drawer', { allow: ['KPROOF', 'FAMW2', tag] });
+    const latin = await latinWords(lay.page, '.ams-wizard', { allow: ['KPROOF', 'FAMW2', tag] });
     proof.check(`${name} dialog: Arabic only`, latin.length === 0, latin.join(', ') || 'none');
-    await lay.page.keyboard.press('Escape');
-    await lay.page.waitForTimeout(300);
+    await closeOverlay(lay.page, lay.page.locator('.ams-wizard'));
   }
   await lay.page.setViewportSize({ width: 1440, height: 900 });
-  await lay.page.locator('[role="tab"]', { hasText: 'سجل الأسرة' }).click();
+  await openTab(lay.page, visit, ids.h, 'history');
   await lay.page.getByTestId('family-history').waitFor();
   await proof.sweep(lay, 'famw2-history');
   await proof.axe(lay, 'history tab');

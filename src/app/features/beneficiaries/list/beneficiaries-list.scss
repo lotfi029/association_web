@@ -1,31 +1,66 @@
-.inline-error {
-  margin: 0 var(--s5) var(--s3);
-  font-size: 13px;
-  color: var(--danger);
-}
+@use '../../../../styles/breakpoints' as bp;
 
-.form-actions {
-  display: flex;
-  gap: var(--s2);
-  padding: 0 var(--s5) var(--s5);
+ams-kpi-row {
+  display: block;
+  margin-bottom: var(--s4);
 }
 
 .toolbar {
   display: flex;
   align-items: center;
-  gap: var(--s4);
+  gap: var(--s3);
   padding: var(--s3) var(--s5) 0;
   flex-wrap: wrap;
 }
 
+ams-filter-bar {
+  display: block;
+  padding: var(--s3) var(--s5) 0;
+}
+
 .searchbox {
   height: 36px;
-  min-width: 220px;
+  min-width: 200px;
   flex: 1;
 }
 
-.filter {
+.sortbox {
   min-width: 170px;
+}
+
+@include bp.bp-phone {
+  .searchbox,
+  .sortbox {
+    min-width: 0;
+    width: 100%;
+    flex-basis: 100%;
+  }
+}
+
+// RD2: the less common filters (no filter removed by the facet panel).
+.more-filters {
+  margin: var(--s3) var(--s5) 0;
+  font-size: var(--fs-sm);
+  summary {
+    cursor: pointer;
+    color: var(--text-2);
+  }
+  &__n {
+    margin-inline-start: var(--s1);
+    color: var(--accent);
+  }
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: var(--s3);
+    margin-top: var(--s3);
+  }
+  &__checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s4);
+    margin-top: var(--s3);
+  }
 }
 
 .checkbox-row {
@@ -36,6 +71,18 @@
   cursor: pointer;
 }
 
+.resultbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5);
+  &__count {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+}
+
 .loading {
   padding: var(--s8) var(--s5);
   text-align: center;
@@ -43,25 +90,50 @@
   font-size: 14px;
 }
 
-// FAM-W1: the family row's badges, the head's national id and the «تطابق» line.
-.badges {
+// The «المستفيد» cell: initials, name, the head and the number.
+.who {
   display: inline-flex;
-  gap: var(--s1);
-  margin-inline-start: var(--s2);
-  vertical-align: middle;
+  align-items: flex-start;
+  gap: var(--s2);
+  min-width: 0;
+  &__avatar {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 160px;
+  }
+  &__name {
+    color: var(--text-strong);
+  }
+  &__sub {
+    font-size: 12px;
+    color: var(--text-3);
+  }
 }
 
-.matched,
-.sub {
-  margin-top: var(--s1);
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.matched {
   font-size: 12px;
   color: var(--text-3);
 }
 
-// FC W3: the waiting counts above the list.
-.list-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--s3);
-  margin-bottom: var(--s4);
+.neg {
+  color: var(--danger);
 }

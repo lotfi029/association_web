@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { lastPage, PagingQuery, readPage, readPageSize } from './paging-query';
+import { DEFAULT_PAGE_SIZE, FacetQuery, lastPage, PagingQuery, readFacets, readPage, readPageSize } from './paging-query';
 
 describe('paging-query helpers', () => {
   it('reads a 1-based page; anything else is page 1', () => {
@@ -63,8 +63,11 @@ describe('PagingQuery', () => {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     }));
-    p.changed({ page: 1, pageSize: 50 });
+    // RD2 (A3): the default is 20 now - 20 is dropped from the URL, 50 is kept.
+    p.changed({ page: 1, pageSize: 20 });
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: null, pageSize: null } }));
+    p.changed({ page: 1, pageSize: 50 });
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: null, pageSize: 50 } }));
   });
 
   it('does not navigate when nothing changed', () => {
@@ -79,7 +82,7 @@ describe('PagingQuery', () => {
     expect(navigate).not.toHaveBeenCalled();
     status.set('Draft');
     TestBed.tick();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: null, pageSize: 20 } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: null, pageSize: null } }));
   });
 
   it('brings a URL page past the end back to the last page once the total is known (none while loading)', () => {
@@ -92,7 +95,7 @@ describe('PagingQuery', () => {
     expect(navigate).not.toHaveBeenCalled();
     total.set(30);
     TestBed.tick();
-    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: 2, pageSize: 20 } }));
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: 2, pageSize: null } }));
   });
 
   it('ignores filters that settle before ready() — a reload keeps its page while the scope loads', () => {
@@ -107,5 +110,47 @@ describe('PagingQuery', () => {
     kitchen.set('k-2');
     TestBed.tick();
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RD2 page size (A3)', () => {
+  it('a list opens at 20 rows; 20, 50 and 100 are offered', () => {
+    expect(DEFAULT_PAGE_SIZE).toBe(20);
+    expect(readPageSize(null, DEFAULT_PAGE_SIZE)).toBe(20);
+    expect(readPageSize('50', DEFAULT_PAGE_SIZE)).toBe(50);
+  });
+});
+
+describe('RD2 FacetQuery (A2)', () => {
+  let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let navigate: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    query = new BehaviorSubject(convertToParamMap({ page: '3', 'f.status': 'Active,Waiting', 'f.priority': 'p1', 'f.empty': '', q: 'x' }));
+    navigate = vi.fn(() => Promise.resolve(true));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Router, useValue: { navigate } },
+        { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable(), snapshot: { queryParamMap: query.value } } },
+      ],
+    });
+  });
+
+  it('reads f.<group>=a,b into the selection (empty groups dropped)', () => {
+    expect(readFacets(query.value)).toEqual({ status: ['Active', 'Waiting'], priority: ['p1'] });
+    const f = TestBed.runInInjectionContext(() => new FacetQuery());
+    expect(f.selection()).toEqual({ status: ['Active', 'Waiting'], priority: ['p1'] });
+  });
+
+  it('writes the whole selection back, removes the old groups and goes to page 1 (URL round trip)', () => {
+    const f = TestBed.runInInjectionContext(() => new FacetQuery());
+    f.set({ status: ['Suspended'], governorate: ['g1', 'g2'] });
+    expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { page: null, 'f.status': 'Suspended', 'f.priority': null, 'f.empty': null, 'f.governorate': 'g1,g2' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    }));
+    query.next(convertToParamMap({ 'f.status': 'Suspended', 'f.governorate': 'g1,g2' }));
+    expect(readFacets(query.value)).toEqual({ status: ['Suspended'], governorate: ['g1', 'g2'] });
   });
 });

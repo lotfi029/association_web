@@ -45,7 +45,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
           <thead>
             <tr>
               <th>الكفالة</th>
-              <th>الأسرة</th>
+              <th>المستفيد</th>
               <th class="num">المبلغ</th>
               <th class="num">المحصَّل</th>
               <th class="num">المتأخر</th>

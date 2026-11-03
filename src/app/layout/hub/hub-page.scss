@@ -24,3 +24,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// RD2 (A4): «… انتقلت إلى وحدتها» under the header of a hub a section moved out of.
+.hub__notice {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--info-bd);
+  border-radius: var(--r-card);
+  background: var(--info-bg);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}

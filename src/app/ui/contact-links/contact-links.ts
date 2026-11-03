@@ -1,0 +1,58 @@
+import { Component, computed, input } from '@angular/core';
+import { AmsIcon } from '@ui/icon/icon';
+import { telHref, waHref } from '@util/phone';
+
+/**
+ * RD2 (redesign v2, v1 U7/D4): call / WhatsApp / e-mail for a sponsor - `compact` = icon buttons (a table row), else
+ * labelled buttons (the profile's contact bar). A number the strict normalisers refuse shows «—» (BS-W5b phone rule).
+ */
+@Component({
+  selector: 'ams-contact-links',
+  imports: [AmsIcon],
+  template: `
+    @if (tel() || wa() || email()) {
+      <span class="ams-contact" [class.ams-contact--compact]="compact()">
+        @if (tel(); as h) {
+          <a class="ams-contact__btn" [href]="h" [attr.aria-label]="'اتصال ' + (name() ?? '')" data-testid="contact-call" (click)="$event.stopPropagation()">
+            <ams-icon name="send" [size]="14" />@if (!compact()) {<span>اتصال</span>}
+          </a>
+        }
+        @if (wa(); as h) {
+          <a class="ams-contact__btn" [href]="h" target="_blank" rel="noopener" [attr.aria-label]="'واتساب ' + (name() ?? '')" data-testid="contact-wa" (click)="$event.stopPropagation()">
+            <ams-icon name="external" [size]="14" />@if (!compact()) {<span>واتساب</span>}
+          </a>
+        }
+        @if (email(); as e) {
+          <a class="ams-contact__btn" [href]="'mailto:' + e" [attr.aria-label]="'بريد ' + (name() ?? '')" data-testid="contact-mail" (click)="$event.stopPropagation()">
+            <ams-icon name="file" [size]="14" />@if (!compact()) {<span>بريد</span>}
+          </a>
+        }
+        @if (!compact() && phone()) {
+          <span class="ams-contact__num" dir="ltr">{{ phone() }}</span>
+        }
+      </span>
+    } @else {
+      <span class="ams-contact__none">—</span>
+    }
+  `,
+  styles: `
+    .ams-contact { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+    .ams-contact__btn {
+      display: inline-flex; align-items: center; gap: 4px; min-height: 32px; min-width: 32px; justify-content: center;
+      padding: 0 var(--s2); border: 1px solid var(--border-2); border-radius: var(--r-btn); color: var(--text); text-decoration: none;
+      font-size: var(--fs-sm); background: var(--surface);
+    }
+    .ams-contact__btn:hover { background: var(--hover); }
+    .ams-contact--compact .ams-contact__btn { padding: 0; width: 32px; }
+    .ams-contact__num { font-size: var(--fs-sm); color: var(--text-2); }
+    .ams-contact__none { color: var(--text-3); }
+  `,
+})
+export class AmsContactLinks {
+  readonly phone = input<string | null>(null);
+  readonly email = input<string | null>(null);
+  readonly name = input<string | null>(null);
+  readonly compact = input(false);
+  protected readonly tel = computed(() => telHref(this.phone()));
+  protected readonly wa = computed(() => waHref(this.phone()));
+}

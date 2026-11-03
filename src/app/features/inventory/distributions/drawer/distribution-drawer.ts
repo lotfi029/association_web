@@ -84,7 +84,7 @@ export class DistributionDrawer {
   protected readonly proofRequired = computed(() => this.detail.value()?.requiresProof ?? false);
 
   protected readonly beneficiaryOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `أسرة ${b.fullNameAr} (${b.number})${b.isSuspended ? ' — موقوفة (تنبيه)' : ''}` })),
+    [...this.referenceStore.activeBeneficiaries().values()].map((b) => ({ value: b.id, label: `مستفيد ${b.fullNameAr} (${b.number})${b.isSuspended ? ' — موقوفة (تنبيه)' : ''}` })),
   );
   /** W1 (M9.5 G3): the header edit offers only the caller's own operable warehouses (the list page's create form
    * does the same) — a Storekeeper never sees a warehouse they can't write to. W2: never a kitchen store. */

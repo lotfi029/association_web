@@ -15,6 +15,8 @@ type Loader = () => Promise<Type<unknown>>;
  * may reach every feature (the boundary rule); `layout/hub/hub-page.ts` stays feature-agnostic and only receives
  * these loaders through route data. Every screen of the old router appears here once — nothing is dropped (D-4).
  */
+const BEN_SETTINGS = () => import('@features/beneficiaries/settings/beneficiary-settings-page').then((m) => m.BeneficiarySettingsPage);
+
 const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // HR
   emps: {
@@ -56,8 +58,17 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Beneficiaries & suppliers
   bens: {
     list: () => import('@features/beneficiaries/list/beneficiaries-list').then((m) => m.BeneficiariesListPage),
+  },
+  bwait: {
     waiting: () => import('@features/beneficiaries/waiting/waiting-list-page').then((m) => m.WaitingListPage),
   },
+  spons: {
+    list: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
+  },
+  // RD2 (A4): one body for every section - it reads the section from the path.
+  bset: Object.fromEntries(
+    ['gov', 'centers', 'villages', 'ct', 'prio', 'is', 'social', 'edu', 'work', 'health', 'inc', 'exp', 'tree', 'doc'].map((id) => [id, BEN_SETTINGS]),
+  ),
   sups: {
     list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),
     catalogue: () => import('@features/suppliers/catalogue/supplier-catalogue-page').then((m) => m.SupplierCataloguePage),
@@ -144,7 +155,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     warehouses: () => import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
     'contribution-kinds': () => import('@features/inventory/contribution-kinds/contribution-kinds-page').then((m) => m.ContributionKindsPage),
     inventory: () => import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
-    'ben-lookups': () => import('@features/beneficiaries/lookups/beneficiary-lookups-page').then((m) => m.BeneficiaryLookupsPage),
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () => import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
     'asset-categories': () => import('@features/finance/settings/asset-categories-list').then((m) => m.AssetCategoriesList),
@@ -217,19 +227,27 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];
   for (const group of IA_GROUPS) {
-    for (const page of group.pages) routes.push(hubRoute(page));
+    for (const page of group.pages) {
+      routes.push(hubRoute(page));
+      if (page.tabFromPath) routes.push(hubRouteAt(page, `${page.path.slice(1)}/:section`));
+    }
   }
   return routes;
 }
 
 function hubRoute(page: IaPage): Route {
+  return hubRouteAt(page, page.path.slice(1));
+}
+
+/** RD2 (A4): a `tabFromPath` page also answers at `<path>/:section`. */
+function hubRouteAt(page: IaPage, path: string): Route {
   const loaders = LOADERS[page.id];
   const union = [...new Set(page.tabs.flatMap((t) => t.anyOf))] as Permission[];
   const context = page.tabs.find((t) => t.context)?.context;
   const side = page.id === 'reports' ? { sideEntries: REPORT_ENTRIES, sideParam: 'r', sideLinks: REPORT_LINKS } : {};
   const data: HubRouteData & { context?: string } = { pageId: page.id, loaders, ...side, ...(context ? { context } : {}) };
   return {
-    path: page.path.slice(1),
+    path,
     pathMatch: 'full',
     canMatch: [permissionGuard(union)],
     component: HubPage,
@@ -250,13 +268,19 @@ export function missingLoaders(): string[] {
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** `<prefix>/<guid>` only — so an old `<prefix>/<word>` URL never lands on a detail page (the redirects own those). */
-function idMatcher(prefix: string): UrlMatcher {
+/** `<prefix>/<guid>` only — so an old `<prefix>/<word>` URL never lands on a detail page (the redirects own those).
+ * RD2: with `withTab`, `<prefix>/<guid>/<tab>` too (the household page's tabs are path segments). */
+function idMatcher(prefix: string, withTab = false): UrlMatcher {
   const parts = prefix.split('/');
-  return (segments) =>
-    segments.length === parts.length + 1 && parts.every((p, i) => segments[i].path === p) && GUID.test(segments[parts.length].path)
-      ? { consumed: segments, posParams: { id: segments[parts.length] } }
-      : null;
+  return (segments) => {
+    const extra = segments.length - parts.length;
+    if (!(extra === 1 || (withTab && extra === 2)) || !parts.every((p, i) => segments[i].path === p) || !GUID.test(segments[parts.length].path)) {
+      return null;
+    }
+    const posParams: Record<string, (typeof segments)[number]> = { id: segments[parts.length] };
+    if (extra === 2) posParams['tab'] = segments[parts.length + 1];
+    return { consumed: segments, posParams };
+  };
 }
 
 /** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions. */
@@ -296,13 +320,19 @@ export function detailRoutes(): Route[] {
       loadComponent: () => import('@features/employees/profile/employee-profile-page').then((m) => m.EmployeeProfilePage),
       data: { overrides: LOADERS['emps']['permissions'] },
     },
-    // FC W1: an old /beneficiaries/<guid> link (a family's page) lands on /families/<guid> (legacy-map holds IA pages only).
-    { path: 'beneficiaries/:id', redirectTo: 'families/:id', pathMatch: 'full' },
-    // D5 (Beneficiary): the profile, guarded like the beneficiaries list.
+    // RD2 (redesign v2, P10): the household's page is /beneficiaries/<guid>[/<tab>]; an old /families/<guid> link lands
+    // there (the query - `section`, `returnUrl` - is kept).
+    { path: 'families/:id', redirectTo: 'beneficiaries/:id', pathMatch: 'full' },
     {
-      matcher: idMatcher('families'),
+      matcher: idMatcher('beneficiaries', true),
       canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
       loadComponent: () => import('@features/beneficiaries/profile/beneficiary-profile-page').then((m) => m.BeneficiaryProfilePage),
+    },
+    // RD2 (R6.2): a sponsor's page, /sponsors/<guid>[/<tab>].
+    {
+      matcher: idMatcher('sponsors', true),
+      canMatch: [permissionGuard('Inventory.Suppliers.View')],
+      loadComponent: () => import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
     },
     // D6 (the order page with its meal-cost tab; KitPlan): today's drawers as pages.
     detail('kitchen/production', {

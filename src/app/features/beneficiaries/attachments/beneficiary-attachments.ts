@@ -33,6 +33,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDate } from '@ui/date/date';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsIcon } from '@ui/icon/icon';
@@ -97,6 +98,7 @@ export class InView {
     CdkTrapFocus,
     AmsButton,
     AmsConfirmDialog,
+    AmsDialog,
     AmsDate,
     AmsField,
     AmsFileDrop,
@@ -335,6 +337,23 @@ export class BeneficiaryAttachments {
     return null;
   });
 
+  protected readonly uploadOpen = signal(false);
+
+  protected pick(file: File): void {
+    this.chosen.set(file);
+    this.uploadError.set(null);
+    this.triedUpload.set(false);
+    this.uploadOpen.set(true);
+  }
+
+  /** The dialog closed without uploading: the drop zone forgets the file. */
+  protected cancelUpload(): void {
+    if (this.uploading()) return;
+    this.chosen.set(null);
+    this.title.set('');
+    this.dropKey.update((k) => k + 1);
+  }
+
   protected async upload(): Promise<void> {
     if (this.uploading()) return;
     this.triedUpload.set(true);
@@ -361,6 +380,7 @@ export class BeneficiaryAttachments {
         });
       });
       this.toast.show('تم رفع المرفق.', 'success');
+      this.uploadOpen.set(false);
       this.title.set('');
       this.chosen.set(null);
       this.triedUpload.set(false);

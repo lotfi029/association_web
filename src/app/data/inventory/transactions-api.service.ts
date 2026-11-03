@@ -27,7 +27,7 @@ export class TransactionsApiService {
     if (filters.productId) params['productId'] = filters.productId;
     if (filters.transactionType) params['transactionType'] = filters.transactionType;
     params['page'] = String(filters.page ?? 0);
-    params['pageSize'] = String(filters.pageSize ?? 50);
+    params['pageSize'] = String(filters.pageSize ?? 20);
     return this.http.get<StockMovementListPage>('/api/inventory/transactions', { params });
   }
 }

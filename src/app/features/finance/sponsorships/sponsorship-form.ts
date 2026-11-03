@@ -1,4 +1,5 @@
 import { httpResource } from '@angular/common/http';
+import { TERMS } from '@core/terms/terms';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
@@ -67,24 +68,24 @@ const MAX_AMOUNT = 100_000_000;
         (valueChange)="pickSponsor($event)"
       />
       <app-finance-beneficiary-picker
-        label="الأسرة"
+        label="المستفيد"
         [value]="form().familyId"
         [selectedLabel]="form().beneficiaryLabel"
         (picked)="pickBeneficiary($event)"
       />
       <div data-testid="sponsorship-member">
         <ams-field
-          label="الفرد المكفول (اختياري)"
+          [label]="T.personSpecific"
           kind="select"
           [optional]="true"
-          emptyLabel="الأسرة كلها"
+          emptyLabel="المستفيد كله"
           [disabled]="!form().familyId"
           [options]="memberOptions()"
           [value]="form().beneficiaryId ?? ''"
           (valueChange)="pickMember($any($event) || null)"
         />
         @if (!form().familyId) {
-          <p class="hint">اختر الأسرة أولًا.</p>
+          <p class="hint">اختر المستفيد أولًا.</p>
         }
         @if (memberError(); as e) {
           <p class="inline-error" data-testid="sponsorship-member-error">{{ e }}</p>
@@ -141,6 +142,7 @@ const MAX_AMOUNT = 100_000_000;
   styleUrl: '../shared/finance.scss',
 })
 export class SponsorshipForm {
+  protected readonly T = TERMS;
   private readonly referenceStore = inject(ReferenceStore);
   protected readonly fundScope = inject(FundScopeStore);
   protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
@@ -306,7 +308,7 @@ export class SponsorshipForm {
 }
 
 function validate(f: SponsorshipFormValue): string | null {
-  if (!f.sponsorId || !f.familyId) return 'اختر الكافل والأسرة.';
+  if (!f.sponsorId || !f.familyId) return 'اختر الكافل والمستفيد.';
   if (!isMoney(f.amount, false)) return 'المبلغ لكل فترة أكبر من صفر، بمنزلتين عشريتين على الأكثر.';
   if (f.amount > MAX_AMOUNT) return 'المبلغ لكل فترة لا يتجاوز 100,000,000.';
   if (f.preset === 'Custom') {

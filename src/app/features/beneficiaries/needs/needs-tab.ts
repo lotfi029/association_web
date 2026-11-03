@@ -44,7 +44,7 @@ import { needStatusVariant } from './need-view';
       <p class="muted" data-testid="need-hidden-medical">{{ hiddenMedical() }} احتياج طبي مخفي</p>
     }
     @for (n of needs.hasValue() ? needs.value() : []; track n.id) {
-      <ams-card [heading]="n.needNumber + ' — ' + n.rootAr" [subheading]="n.beneficiaryNameAr ?? 'الأسرة'" [attr.data-testid]="'need-card-' + n.needNumber">
+      <ams-card [heading]="n.needNumber + ' — ' + n.rootAr" [subheading]="n.beneficiaryNameAr ?? 'المستفيد'" [attr.data-testid]="'need-card-' + n.needNumber">
         <div class="need-head">
           <ams-pill [variant]="statusVariant(n.status)" [attr.data-testid]="'need-status-' + n.needNumber">{{ n.statusAr }}</ams-pill>
           <ams-pill [variant]="n.priority === 'Urgent' ? 'danger' : 'neutral'">{{ n.priorityAr }}</ams-pill>
@@ -114,7 +114,7 @@ import { needStatusVariant } from './need-view';
       </ams-card>
     } @empty {
       @if (!needs.isLoading()) {
-        <ams-empty message="لا توجد احتياجات مسجَّلة لهذه الأسرة." />
+        <ams-empty message="لا توجد احتياجات مسجَّلة لهذا المستفيد." />
       }
     }
 

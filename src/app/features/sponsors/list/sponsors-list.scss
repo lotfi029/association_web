@@ -1,0 +1,108 @@
+@use '../../../../styles/breakpoints' as bp;
+
+ams-kpi-row {
+  display: block;
+  margin-bottom: var(--s4);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5) 0;
+  flex-wrap: wrap;
+}
+
+.bar {
+  display: block;
+  padding: var(--s3) var(--s5) 0;
+}
+
+.searchbox {
+  height: 36px;
+  min-width: 200px;
+  flex: 1;
+}
+
+@include bp.bp-phone {
+  .searchbox {
+    min-width: 0;
+    width: 100%;
+    flex-basis: 100%;
+  }
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.resultbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding: var(--s3) var(--s5);
+  &__count {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+}
+
+.loading {
+  padding: var(--s8) var(--s5);
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+// The «المستفيد» cell: initials, name, the head and the number.
+.who {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  min-width: 0;
+  &__avatar {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 160px;
+  }
+  &__name {
+    color: var(--text-strong);
+  }
+  &__sub {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+}
+
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.matched {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.neg {
+  color: var(--danger);
+}

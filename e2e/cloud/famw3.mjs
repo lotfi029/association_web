@@ -110,8 +110,9 @@ try {
     .waitFor({ state: 'attached', timeout: 10000 });
   const opts = await memberSel.locator('option').allInnerTexts();
   proof.check(
-    '1a. «الفرد المكفول»: «الأسرة كلها» first, then the orphan with «يتيم», then the others (the head included)',
-    opts[0].includes('الأسرة كلها') &&
+    // RD2: the whole-household option reads «المستفيد كله» (was «الأسرة كلها»).
+    '1a. «الفرد المكفول»: «المستفيد كله» first, then the orphan with «يتيم», then the others (the head included)',
+    opts[0].includes('المستفيد كله') &&
       opts[1].includes('ابنة يتيمة') &&
       opts[1].includes('يتيم') &&
       opts.some((o) => o.includes(`${TAG} ابن (`)),
@@ -253,10 +254,11 @@ try {
         .map((t) => plainText(t).replace(/\s+/g, ' '))
         .find((t) => t.includes('ابنة يتيمة')) ?? '';
     proof.check(
-      `3b. ${role}: the list and the drawer read «أسرة ${number} — … — … (ابنة)» with «يتيم» (D2, API familyNumber)`,
-      row.includes(`أسرة ${number} — ${TAG} أسرة أ — ${TAG} ابنة يتيمة (ابنة)`) &&
+      // RD2: the household prefix is «مستفيد BEN_x» (was «أسرة BEN_x»).
+      `3b. ${role}: the list and the drawer read «مستفيد ${number} — … — … (ابنة)» with «يتيم» (D2, API familyNumber)`,
+      row.includes(`مستفيد ${number} — ${TAG} أسرة أ — ${TAG} ابنة يتيمة (ابنة)`) &&
         row.includes('يتيم') &&
-        drawerFamily.includes(`أسرة ${number} — ${TAG} أسرة أ`) &&
+        drawerFamily.includes(`مستفيد ${number} — ${TAG} أسرة أ`) &&
         drawerMember.includes('ابنة يتيمة') &&
         drawerMember.includes('يتيم'),
       `row «${row}» drawer «${drawerFamily}» / «${drawerMember}»`,
@@ -276,19 +278,21 @@ try {
       .click();
     await ad.page.getByRole('tab', { name: 'الصلاحيات' }).first().click();
     const tp = ad.page.locator('.tab-permissions').first();
+    // RD2 (A5): the API's labels now say «المستفيد» for the household («عرض المستفيدين وأفرادهم», «إضافة مستفيد»,
+    // «عرض مرفقات المستفيد»); the check stays «the screen shows the API's own labels», read live from the catalog.
+    const catalog = await must('Admin', 'GET', '/api/permissions/catalog');
+    const labelOf = (p) => (catalog.items ?? catalog).find((x) => x.permission === p)?.labelAr ?? `§${p}`;
+    const want = ['Inventory.Beneficiaries.View', 'Inventory.Beneficiaries.Create', 'Inventory.Beneficiaries.Attachments.View'].map(labelOf);
     await tp
-      .getByText('عرض الأسر', { exact: true })
+      .getByText(want[0], { exact: true })
       .first()
       .waitFor({ timeout: 10000 })
       .catch(() => {});
     const t = plainText(await tp.innerText());
     proof.check(
-      "3c. D3: the role's permissions show the API's family labels («عرض الأسر»، «إضافة أسرة»، «عرض مرفقات الأسرة») and no «المستفيدين / المستفيد» for families",
-      ['عرض الأسر', 'إضافة أسرة', 'عرض مرفقات الأسرة'].every((x) => t.includes(x)) &&
-        !/عرض المستفيدين|إضافة مستفيد|مرفقات المستفيد/.test(t),
-      ['عرض الأسر', 'إضافة أسرة', 'عرض مرفقات الأسرة']
-        .map((x) => `${x}:${t.includes(x)}`)
-        .join(' '),
+      `3c. D3: the role's permissions show the API's household labels (${want.map((x) => `«${x}»`).join('، ')})`,
+      want.every((x) => t.includes(x)) && !/عرض الأسر|إضافة أسرة|مرفقات الأسرة/.test(t),
+      want.map((x) => `${x}:${t.includes(x)}`).join(' '),
     );
     await proof.step(ad, 'role permissions with family labels');
   }

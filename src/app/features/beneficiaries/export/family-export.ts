@@ -1,13 +1,13 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { TERMS } from '@core/terms/terms';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
 import { downloadFile } from '@core/http/download';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
-import { AmsButton } from '@ui/button/button';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { ToastBus } from '@util/toast-bus';
@@ -16,7 +16,7 @@ type Format = 'pdf' | 'docx';
 
 /** The dossier's ten sections (API `FamilyDossierModel`); 5 «الاحتياجات الطبية» only with Members.Health. */
 export const EXPORT_SECTIONS: readonly (readonly [number, string])[] = [
-  [1, 'بيانات الأسرة'],
+  [1, 'بيانات المستفيد'],
   [2, 'المستفيدون (أفراد الأسرة)'],
   [3, 'الدخل والمصروفات الشهرية'],
   [4, 'الاحتياجات'],
@@ -25,7 +25,7 @@ export const EXPORT_SECTIONS: readonly (readonly [number, string])[] = [
   [7, 'رأي الباحث الاجتماعي والمراجع'],
   [8, 'ملخص المساعدات المسجلة'],
   [9, 'المرفقات'],
-  [10, 'سجل الأسرة'],
+  [10, 'سجل المستفيد'],
 ];
 const HEALTH_SECTION = 5;
 
@@ -37,18 +37,18 @@ export function sectionsParam(chosen: readonly number[], visible: readonly numbe
 
 /**
  * FC W4 (plan §6 «تصدير»): one menu on the family page — the dossier as PDF or Word (`Inventory.Beneficiaries.Export`),
- * «اختيار الأقسام…» (a drawer with the ten sections; «الاحتياجات الطبية» only with Members.Health), the case-study form
+ * «اختيار الأقسام…» (a centred dialog (M1, RD2) with the ten sections; «الاحتياجات الطبية» only with Members.Health), the case-study form
  * filled in, and the blank form (`View`). Every file comes from the server (`no-store`, the Arabic file name in
  * `Content-Disposition`); a 429 (the export rate limit) shows the server's sentence.
  */
 @Component({
   selector: 'app-family-export',
-  imports: [AmsButton, AmsCheckList, AmsDrawer, AmsField, AmsMenuButton],
+  imports: [AmsCheckList, AmsDialog, AmsField, AmsMenuButton],
   template: `
     @if (items().length) {
       <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="family-export" [items]="items()" (selected)="run($event)" />
     }
-    <ams-drawer [open]="sectionsOpen()" title="تصدير ملف الأسرة — اختيار الأقسام" (closed)="sectionsOpen.set(false)">
+    <ams-dialog [open]="sectionsOpen()" (openChange)="sectionsOpen.set($event)" [title]="'تصدير ' + T.householdFile" subtitle="اختيار الأقسام" size="md" saveLabel="تصدير" [busy]="busy()" testId="export-dialog" (saved)="exportChosen()">
       @if (sectionsOpen()) {
         <div class="export-form" data-testid="export-sections">
           <ams-check-list label="الأقسام" [min]="1" [options]="sectionOptions()" [value]="chosen()" (valueChange)="chosen.set($event)" [showErrors]="tried()" />
@@ -56,13 +56,9 @@ export function sectionsParam(chosen: readonly number[], visible: readonly numbe
           @if (error(); as e) {
             <p class="inline-error" role="alert" data-testid="export-error">{{ e }}</p>
           }
-          <div class="form-actions">
-            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="exportChosen()" data-testid="export-run">تصدير</ams-button>
-            <ams-button variant="ghost" size="sm" (click)="sectionsOpen.set(false)">إلغاء</ams-button>
-          </div>
         </div>
       }
-    </ams-drawer>
+    </ams-dialog>
   `,
   styleUrls: ['../family-shared.scss'],
   styles: `
@@ -77,6 +73,7 @@ export function sectionsParam(chosen: readonly number[], visible: readonly numbe
   `,
 })
 export class FamilyExport {
+  protected readonly T = TERMS;
   private readonly http = inject(HttpClient);
   private readonly permissions = inject(PermissionService);
   private readonly errorDisplay = inject(ErrorDisplayService);
@@ -95,11 +92,11 @@ export class FamilyExport {
     const item = (id: string, label: string, detail?: string): MenuItem => ({ id, label, detail, path: null, query: null });
     if (this.familyId() && this.canExport()) {
       out.push(
-        item('dossier-pdf', 'ملف الأسرة — بي دي إف', 'كل الأقسام'),
-        item('dossier-docx', 'ملف الأسرة — وورد', 'كل الأقسام'),
-        item('sections', 'اختيار الأقسام…', 'ملف الأسرة بأقسام تختارها'),
-        item('form-pdf', 'استمارة بحث الحالة — بي دي إف', 'معبأة ببيانات الأسرة'),
-        item('form-docx', 'استمارة بحث الحالة — وورد', 'معبأة ببيانات الأسرة'),
+        item('dossier-pdf', 'ملف المستفيد — بي دي إف', 'كل الأقسام'),
+        item('dossier-docx', 'ملف المستفيد — وورد', 'كل الأقسام'),
+        item('sections', 'اختيار الأقسام…', 'ملف المستفيد بأقسام تختارها'),
+        item('form-pdf', 'استمارة بحث الحالة — بي دي إف', 'معبأة ببيانات المستفيد'),
+        item('form-docx', 'استمارة بحث الحالة — وورد', 'معبأة ببيانات المستفيد'),
       );
     }
     if (this.canBlank()) out.push(item('blank-pdf', 'استمارة فارغة — بي دي إف'), item('blank-docx', 'استمارة فارغة — وورد'));
@@ -140,7 +137,7 @@ export class FamilyExport {
         return;
       default: {
         const [template, format] = id.split('-') as ['dossier' | 'form', Format];
-        void this.download(`/api/families/${this.familyId()}/export`, { format, template }, template === 'dossier' ? 'ملف-أسرة' : 'استمارة-بحث-حالة');
+        void this.download(`/api/families/${this.familyId()}/export`, { format, template }, template === 'dossier' ? 'ملف-مستفيد' : 'استمارة-بحث-حالة');
       }
     }
   }
@@ -155,7 +152,7 @@ export class FamilyExport {
     const sections = sectionsParam(chosen, this.visibleSections());
     const params: Record<string, string> = { format: this.format(), template: 'dossier' };
     if (sections) params['sections'] = sections;
-    if (await this.download(`/api/families/${this.familyId()}/export`, params, 'ملف-أسرة')) this.sectionsOpen.set(false);
+    if (await this.download(`/api/families/${this.familyId()}/export`, params, 'ملف-مستفيد')) this.sectionsOpen.set(false);
   }
 
   private async download(url: string, params: Record<string, string>, fallback: string): Promise<boolean> {

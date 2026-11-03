@@ -1,0 +1,307 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-wizard-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 71;
+  background: var(--overlay);
+  display: flex;
+  justify-content: flex-start; // RTL: the inline start is the right edge
+}
+
+.ams-wizard {
+  position: relative;
+  z-index: 1;
+  width: min(800px, 94vw);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+  animation: ams-wizard-in 0.22s ease-out;
+}
+
+@keyframes ams-wizard-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0.6;
+  }
+
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ams-wizard {
+    animation: none;
+  }
+}
+
+.ams-wizard__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5) var(--s3);
+
+  h2 {
+    margin: 0;
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+}
+
+.ams-wizard__subtitle {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.ams-wizard__close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+.ams-wizard__progress {
+  height: 3px;
+  background: var(--border);
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.2s;
+  }
+}
+
+.ams-wizard__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.ams-wizard__steps {
+  flex: none;
+  width: 210px;
+  padding: var(--s3);
+  border-inline-end: 1px solid var(--border);
+  background: var(--subsurface);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ams-wizard__step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s2);
+  border: 0;
+  border-radius: var(--r-input);
+  background: transparent;
+  text-align: start;
+  font: inherit;
+  color: var(--text-2);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &.is-current {
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    color: var(--heading);
+  }
+}
+
+.ams-wizard__num {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-2);
+  font-size: var(--fs-label);
+  font-weight: 700;
+
+  .is-current & {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .is-done & {
+    border-color: var(--success);
+    background: var(--success-bg);
+    color: var(--success);
+  }
+
+  .is-invalid & {
+    border-color: var(--danger);
+    background: var(--danger-bg);
+    color: var(--danger);
+  }
+}
+
+.ams-wizard__step-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ams-wizard__step-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ams-wizard__step-state {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+
+  .is-invalid & {
+    color: var(--danger);
+    font-weight: 600;
+  }
+}
+
+.ams-wizard__pane {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--s4) var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.ams-wizard__pane-title {
+  margin: 0;
+  font-size: var(--fs-card);
+  font-weight: 700;
+  color: var(--heading);
+  outline: none;
+}
+
+.ams-wizard__general-error {
+  margin: 0;
+  padding: var(--s2) var(--s5);
+  background: var(--danger-bg);
+  border-top: 1px solid var(--danger-bd);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ams-wizard__discard {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s2) var(--s5);
+  background: var(--warning-bg);
+  border-top: 1px solid var(--warning-bd);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+
+  span {
+    flex: 1;
+  }
+}
+
+.ams-wizard__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--border);
+  background: var(--subsurface);
+}
+
+.ams-wizard__primary {
+  display: inline-flex;
+}
+
+.ams-wizard__spacer {
+  flex: 1;
+}
+
+// ≤ 900: a 640px panel, the steps a horizontal strip on top (titles only).
+@include bp.bp-narrow {
+  .ams-wizard {
+    width: min(640px, 100vw);
+  }
+
+  .ams-wizard__body {
+    flex-direction: column;
+  }
+
+  .ams-wizard__steps {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border);
+    padding: var(--s2) var(--s3);
+  }
+
+  .ams-wizard__step {
+    width: auto;
+    flex: none;
+    align-items: center;
+  }
+
+  .ams-wizard__step-state {
+    display: none;
+  }
+}
+
+// Phone: full screen, only the current step named, the primary button full width.
+@include bp.bp-phone {
+  .ams-wizard {
+    width: 100vw;
+  }
+
+  .ams-wizard__step:not(.is-current) .ams-wizard__step-title {
+    display: none;
+  }
+
+  .ams-wizard__pane {
+    padding: var(--s3);
+  }
+
+  .ams-wizard__primary {
+    flex: 1 1 100%;
+    flex-direction: column;
+  }
+}
+
+// The scrim's click-to-close target: a button behind the panel (keyboard users close with Escape or «إغلاق»).
+.ams-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}

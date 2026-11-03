@@ -1,0 +1,195 @@
+<nav class="crumbs" aria-label="مسار التنقل">
+  <a [attr.href]="returnUrl()" (click)="goBack($event)" data-testid="sponsor-back">{{ T.sponsors }}</a>
+  <ams-icon name="chevronL" [size]="14" />
+  <span>{{ supplier()?.nameAr ?? '…' }}</span>
+</nav>
+
+@if (notFound()) {
+  <div class="missing" role="status">غير موجود.</div>
+} @else if (supplier(); as s) {
+  <header class="phead" data-testid="sponsor-profile">
+    <span class="phead__avatar" aria-hidden="true">{{ initials() }}</span>
+    <div class="phead__text">
+      <div class="phead__title">
+        <h1>{{ s.nameAr }}</h1>
+        <ams-pill variant="info">{{ typeLabel(s.supplierType) }}</ams-pill>
+        @if (row()?.isLate) {
+          <ams-pill variant="danger" data-testid="sponsor-status">متأخر</ams-pill>
+        } @else {
+          <ams-pill [variant]="s.isActive ? 'success' : 'archived'" data-testid="sponsor-status">{{ s.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+        }
+      </div>
+      <div class="phead__contact">
+        <ams-contact-links [phone]="s.phone" [email]="s.email" [name]="s.nameAr" />
+        @if (s.contactPerson) {
+          <span class="muted">مسؤول التواصل: {{ s.contactPerson }}</span>
+        }
+      </div>
+    </div>
+    <div class="phead__actions">
+      @if (canEdit()) {
+        <ams-button variant="secondary" (click)="editOpen.set(true)" data-testid="sponsor-edit">تعديل</ams-button>
+      }
+      @if (canManage()) {
+        <ams-button variant="primary" (click)="newSponsorship()" data-testid="sponsor-new-sponsorship">كفالة جديدة</ams-button>
+      }
+    </div>
+  </header>
+
+  @if (kpis().length) {
+    <ams-kpi-row [items]="kpis()" label="مؤشرات الكافل" data-testid="sponsor-kpis" />
+  }
+
+  <ams-tabs label="أقسام ملف الكافل" [tabs]="tabs()" [active]="active()" (activeChange)="selectTab($event)" [phoneSelect]="true" selectLabel="القسم" />
+
+  <section class="ptab" [attr.data-tab]="active()">
+    @switch (active()) {
+      @case ('sponsorships') {
+        @if (sponsorships.value()?.length) {
+          <div class="table-wrap">
+            <table class="sp-table" data-testid="sponsor-sponsorships">
+              <thead><tr><th>الرقم</th><th>{{ T.household }}</th><th>المبلغ</th><th>الحالة</th><th>هذا الشهر</th><th>المتبقي</th></tr></thead>
+              <tbody>
+                @for (sp of sponsorships.value(); track sp.id) {
+                  <tr>
+                    <td><a routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: sp.id }" dir="ltr">{{ sp.number }}</a></td>
+                    <td>{{ sp.familyNameAr }}@if (sp.member) { › {{ sp.member.fullNameAr }} }</td>
+                    <td class="num">{{ money(sp.amount) }}</td>
+                    <td><ams-pill [variant]="sp.status === 'Active' ? 'success' : 'archived'">{{ statusLabel(sp.status) }}</ams-pill></td>
+                    <td><ams-pill [variant]="monthVariant(sp.thisMonthStatus)">{{ monthLabel(sp.thisMonthStatus) }}</ams-pill></td>
+                    <td class="num">{{ money(sp.totals.remaining) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else if (sponsorships.isLoading()) {
+          <p class="muted">جارٍ التحميل…</p>
+        } @else {
+          <ams-empty message="لا كفالات لهذا الكافل في صناديقك." />
+        }
+      }
+      @case ('dues') {
+        @if (dues.value(); as d) {
+          <p class="muted">حتى نهاية الشهر القادم (<span dir="ltr">{{ dateOf(d.until) }}</span>) — أيام المهلة {{ d.graceDays }}</p>
+          @if (d.items.length) {
+            <div class="table-wrap">
+              <table class="sp-table" data-testid="sponsor-dues">
+                <thead><tr><th>الكفالة</th><th>{{ T.household }}</th><th>الفترة</th><th>الاستحقاق</th><th>المطلوب</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
+                <tbody>
+                  @for (i of d.items; track i.installmentId) {
+                    <tr [class.late]="i.isOverdue">
+                      <td dir="ltr">{{ i.sponsorshipNumber }}</td>
+                      <td>{{ i.familyNameAr }}@if (i.member) { › {{ i.member.fullNameAr }} }</td>
+                      <td><span dir="ltr">{{ dateOf(i.periodStart) }}</span></td>
+                      <td><span dir="ltr">{{ dateOf(i.dueDate) }}</span>@if (i.isOverdue) { <ams-pill variant="danger">متأخر</ams-pill> }</td>
+                      <td class="num">{{ money(i.expectedAmount) }}</td>
+                      <td class="num">{{ money(i.paidAmount) }}</td>
+                      <td class="num">{{ money(i.remaining) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <ams-empty message="لا مستحقات مفتوحة." />
+          }
+        } @else {
+          <p class="muted">جارٍ التحميل…</p>
+        }
+      }
+      @case ('payments') {
+        @if (capped()) {
+          <p class="muted">تُعرض مدفوعات أول 20 كفالة.</p>
+        }
+        @if (payments().length) {
+          <div class="table-wrap">
+            <table class="sp-table" data-testid="sponsor-payments">
+              <thead><tr><th>المستند</th><th>التاريخ</th><th>الكفالة</th><th>{{ T.household }}</th><th>المبلغ</th><th>الحالة</th></tr></thead>
+              <tbody>
+                @for (p of payments(); track p.transactionId) {
+                  <tr>
+                    <td dir="ltr">{{ p.number }}</td>
+                    <td><span dir="ltr">{{ dateOf(p.date) }}</span></td>
+                    <td dir="ltr">{{ p.sponsorshipNumber }}</td>
+                    <td>{{ p.familyNameAr }}</td>
+                    <td class="num">{{ money(p.amount) }}</td>
+                    <td><ams-pill [variant]="pill(p.status).variant">{{ pill(p.status).label }}</ams-pill></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <ams-empty message="لا مدفوعات مسجلة." />
+        }
+      }
+      @case ('kitchen') {
+        @if (kitchen.value(); as k) {
+          @if (k.meals !== null) {
+            <ams-card heading="الوجبات المرعية">
+              @for (m of k.meals; track m.mealId) {
+                <span class="chip">{{ m.nameAr }} <span dir="ltr">{{ m.code }}</span></span>
+              } @empty {
+                <p class="muted">لا وجبات.</p>
+              }
+            </ams-card>
+          }
+          @if (k.orders !== null) {
+            <ams-card heading="آخر أوامر الإنتاج">
+              @for (o of k.orders; track o.orderId) {
+                <p class="line"><span dir="ltr">{{ o.number }}</span> — {{ o.mealNameAr }} ({{ o.servings }} وجبة) · {{ o.kitchenNameAr }} · <ams-pill [variant]="pill(o.status).variant">{{ pill(o.status).label }}</ams-pill></p>
+              } @empty {
+                <p class="muted">لا أوامر.</p>
+              }
+            </ams-card>
+          }
+          @if (k.seasons !== null) {
+            <ams-card heading="المواسم">
+              @for (se of k.seasons; track se.seasonId) {
+                <p class="line">{{ se.seasonNameAr }} — {{ se.kitchenNameAr }}@if (se.contributionAr) { · {{ se.contributionAr }} }@if (se.pledgedAmount !== null) { · {{ money(se.pledgedAmount) }} }</p>
+              } @empty {
+                <p class="muted">لا مواسم.</p>
+              }
+            </ams-card>
+          }
+        } @else {
+          <p class="muted">جارٍ التحميل…</p>
+        }
+      }
+      @case ('info') {
+        <ams-card heading="البيانات والإعدادات">
+          <dl class="review">
+            <dt>الاسم</dt><dd>{{ s.nameAr }}</dd>
+            <dt>النوع</dt><dd>{{ typeLabel(s.supplierType) }}</dd>
+            <dt>الهاتف</dt><dd><span dir="ltr">{{ s.phone || '—' }}</span></dd>
+            <dt>البريد الإلكتروني</dt><dd><span dir="ltr">{{ s.email || '—' }}</span></dd>
+            <dt>مسؤول التواصل</dt><dd>{{ s.contactPerson || '—' }}</dd>
+            <dt>العنوان</dt><dd>{{ s.address || '—' }}</dd>
+            <dt>ملاحظات</dt><dd>{{ s.notes || '—' }}</dd>
+            @if (canManage()) {
+              <dt>أيام المهلة</dt>
+              <dd data-testid="sponsor-grace-view">@if (grace.value(); as g) { {{ g.graceDays }} يوم{{ g.isDefault ? ' (الافتراضي)' : '' }} } @else { — }</dd>
+            }
+          </dl>
+        </ams-card>
+      }
+      @case ('history') {
+        @if (capped()) {
+          <p class="muted">يشمل أول 20 كفالة.</p>
+        }
+        <ol class="timeline" data-testid="sponsor-history">
+          @for (e of history(); track $index) {
+            <li [attr.data-kind]="e.kind"><span class="timeline__date" dir="ltr">{{ dateOf(e.date) }}</span> {{ e.text }}</li>
+          } @empty {
+            <li class="muted">لا أحداث.</li>
+          }
+        </ol>
+      }
+    }
+  </section>
+
+  <app-sponsor-dialog [(open)]="editOpen" [source]="dialogSource()" [grace]="grace.value() ?? null" (saved)="onSaved()" />
+} @else {
+  <p class="muted">جارٍ التحميل…</p>
+}

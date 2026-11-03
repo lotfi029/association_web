@@ -91,6 +91,9 @@
 | Z-2 | The production build's initial-bundle warning predates the run: master 533.87 kB, this branch 538.89 kB (+5 kB) against a 510 kB budget. Two new component stylesheets pass the 4 kB budget as warnings only (`ui/table/table.scss` 4.35 kB, `ui/form-wizard/form-wizard.scss` 4.18 kB). | Measured in a master worktree; warnings, not errors. |
 | Z-3 | The acceptance walk's «social worker without Health» is the Storekeeper (Beneficiaries.View, no Members.Health, no Settings.View). | No seeded role is exactly that; no grant change allowed. |
 | Z-4 | M6 picker check: the R0 inventory found **no** caller relying on the API's default page size (pickers pass `take`, lists pass `pageSize`); after the 50 → 20 change, `rd2-r3`'s five cross-module pickers still list their options and `rd2-z` proves the three module lists ask for 20. | |
+| Z-6 | A real wizard bug found at Z by the migrated `fcw2`: a host that closes `ams-form-wizard` through its `open` input (the need wizard after a save) left it on its last step, so the next open showed «المراجعة». The wizard now resets to step 0 on that close (spec added). | Product fix, `ui/form-wizard/form-wizard.ts`. |
+| Z-7 | API `rd2 8` (M5) counts `Executed DbCommand` lines in the shared API log; it failed only while the e2e migration was hitting the same API (the inflated side flips: 152/24, then 24/152). A run with no other traffic: **24 = 24** commands, PASS. | Measurement contamination, not an N+1. |
+| Z-8 | Page-size gate: the remaining 50s are R2-6's exceptions plus `sponsor-profile-page.ts:91` (the sponsor's own row found by name, `pageSize: 50` - a lookup, not a pager). | |
 | Z-5 | After-shots are quantized to 256-colour PNGs (41 MB → 14 MB). | Repo size; UI screenshots stay legible. |
 
 ## DEVIATIONS

@@ -146,6 +146,8 @@ export class AmsFormWizard {
           this.confirmingDiscard.set(false);
           this.focusPending = 'first';
         }
+        // A host that closes the wizard through its `open` input (not `close()`) must still get the first step next time.
+        if (!isOpen && this.wasOpen) this.step.set(0);
         this.wasOpen = isOpen;
         if (!isOpen || !this.focusPending) return;
         const pane = this.host.querySelector<HTMLElement>('.ams-wizard__pane');

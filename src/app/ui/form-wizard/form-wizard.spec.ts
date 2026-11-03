@@ -109,6 +109,18 @@ describe('ams-form-wizard (RD2 M6)', () => {
     expect(host.saves).toBe(1);
   });
 
+  it('closed through the host\'s `open` input (a save that closes it), it reopens on the first step', async () => {
+    const { host, fixture, panel, current } = await setup('edit');
+    (panel().querySelector('[data-step-key="edu"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(current()).toBe('edu');
+    host.open.set(false);
+    await settle(fixture);
+    host.open.set(true);
+    await settle(fixture);
+    expect(current()).toBe(host.steps[0].key);
+  });
+
   it('«حفظ» checks every step and jumps to the first invalid one', async () => {
     const { host, fixture, panel, current, stepState } = await setup('edit');
     host.name = 'فاطمة';

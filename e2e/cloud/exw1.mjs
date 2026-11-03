@@ -63,14 +63,14 @@ try {
   await visit(im.page, `/families/${familyId}`);
   const menu = im.page.getByTestId('family-export');
   await menu.click();
-  const actions = await im.page.locator('.ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
+  const actions = await im.page.locator('app-family-export .ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
   proof.check('the menu: dossier ×2, sections, filled form ×2, blank ×2', actions.join(',') === 'dossier-pdf,dossier-docx,sections,form-pdf,form-docx,blank-pdf,blank-docx', actions.join(','));
-  const menuLatin = await latinWords(im.page, '.ams-menu-button__pop', { allow: ALLOW });
+  const menuLatin = await latinWords(im.page, 'app-family-export .ams-menu-button__pop', { allow: ALLOW });
   proof.check('the menu: Arabic only', menuLatin.length === 0, menuLatin.join(', ') || 'none');
   await proof.axe(im, 'export menu open');
 
   const pdf = await exportVia(im.page, 'dossier-pdf', `/api/families/${familyId}/export`);
-  proof.check(`dossier PDF: «${pdf.name}», %PDF`, pdf.name === `ملف-أسرة-${family.familyNumber}.pdf` && pdf.bytes.subarray(0, 4).toString() === '%PDF', pdf.name);
+  proof.check(`dossier PDF: «${pdf.name}», %PDF`, pdf.name === `ملف-مستفيد-${family.familyNumber}.pdf` && pdf.bytes.subarray(0, 4).toString() === '%PDF', pdf.name);
   const headers = await pdf.response.allHeaders();
   proof.check('no-store + X-Export-Number', headers['cache-control'] === 'no-store' && /^EXP-\d{4}-/.test(headers['x-export-number'] ?? ''), `${headers['cache-control']} ${headers['x-export-number']}`);
   await menu.click();
@@ -84,7 +84,7 @@ try {
   const boxes = box.locator('input[type="checkbox"]');
   proof.check('ten sections with Health («الاحتياجات الطبية» offered)', (await boxes.count()) === 10 && ((await box.textContent()) ?? '').includes('الاحتياجات الطبية'), String(await boxes.count()));
   for (let i = 0; i < 10; i++) await boxes.nth(i).uncheck();
-  await box.getByTestId('export-run').click();
+  await im.page.getByTestId('export-dialog').getByTestId('dialog-save').locator('button').click();
   proof.check('no section → refused client-side', ((await box.getByTestId('export-error').textContent().catch(() => '')) ?? '').includes('قسمًا'));
   await boxes.nth(0).check();
   await boxes.nth(2).check();
@@ -95,7 +95,7 @@ try {
   const [secDl, secRes] = await Promise.all([
     im.page.waitForEvent('download', { timeout: 30000 }),
     im.page.waitForResponse((r) => r.url().includes(`/api/families/${familyId}/export`), { timeout: 30000 }),
-    box.getByTestId('export-run').click(),
+    im.page.getByTestId('export-dialog').getByTestId('dialog-save').locator('button').click(),
   ]);
   const secUrl = new URL(secRes.url());
   proof.check('sections=1,3, format docx, template dossier', secUrl.searchParams.get('sections') === '1,3' && secUrl.searchParams.get('format') === 'docx' && secRes.status() === 200, secUrl.search);
@@ -114,7 +114,7 @@ try {
   sk.page.on('response', (r) => { if (r.status() === 403) forbidden.push(r.url()); });
   await visit(sk.page, `/families/${familyId}`);
   await sk.page.getByTestId('family-export').click();
-  const skActions = await sk.page.locator('.ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
+  const skActions = await sk.page.locator('app-family-export .ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
   proof.check('no Export: only the blank form', skActions.join(',') === 'blank-pdf,blank-docx', skActions.join(','));
   const blank = await exportVia(sk.page, 'blank-pdf', '/api/families/export/blank-form');
   proof.check(`blank form: «${blank.name}»`, blank.name === 'استمارة-بحث-حالة-فارغة.pdf' && blank.bytes.subarray(0, 4).toString() === '%PDF', blank.name);
@@ -135,7 +135,7 @@ try {
     await sbox.waitFor();
     const n = await sbox.locator('input[type="checkbox"]').count();
     proof.check('Export without Health: nine sections, no «الاحتياجات الطبية»', n === 9 && !((await sbox.textContent()) ?? '').includes('الاحتياجات الطبية'), String(n));
-    const [dl] = await Promise.all([sx.page.waitForEvent('download', { timeout: 30000 }), sbox.getByTestId('export-run').click()]);
+    const [dl] = await Promise.all([sx.page.waitForEvent('download', { timeout: 30000 }), sx.page.getByTestId('export-dialog').getByTestId('dialog-save').locator('button').click()]);
     const file = await dl.path();
     const text = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' });
     proof.check('the PDF without Health has no medical section', !text.includes('الطبية') && !text.includes('ةيبطلا'), `${text.length} chars`);
@@ -148,7 +148,7 @@ try {
   // ─── 3. list ──────────────────────────────────────────────────────────────────────────────────────────────────────
   await visit(im.page, '/families');
   await im.page.getByTestId('family-export').click();
-  const listActions = await im.page.locator('.ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
+  const listActions = await im.page.locator('app-family-export .ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
   proof.check('the list: the blank form only', listActions.join(',') === 'blank-pdf,blank-docx', listActions.join(','));
   const listDocx = await exportVia(im.page, 'blank-docx', '/api/families/export/blank-form');
   proof.check('blank Word from the list', listDocx.name === 'استمارة-بحث-حالة-فارغة.docx' && listDocx.bytes.subarray(0, 2).toString() === 'PK', listDocx.name);

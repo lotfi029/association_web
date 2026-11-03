@@ -1,0 +1,80 @@
+# Redesign v2 — run report
+
+## Summary
+
+- The beneficiaries («المستفيد» = the household) and sponsors screens follow prototype v2 and decisions A1–A6 at 390 / 768 / 1100 / 1440.
+- A new module group «المستفيدون والكفلاء»: المستفيدون · قائمة الانتظار · الكفلاء والمتبرعون · إعدادات الوحدة.
+- Facet filters (left panel on desktop; filter bar + bottom sheet below it) on one URL state, all lists at 20 rows, and every module form as a stepped side panel (M6) or a centred dialog (M1). No drawer is left in the module.
+- API: facets routes, multi-value filters, the sponsors read, page size 20, Arabic terms — **draft PR https://github.com/lotfi029/association_api/pull/38**.
+- Web: R0–R6 + Z — **draft PR https://github.com/lotfi029/association_web/pull/23**. Both stay draft (never merged, never marked ready). CI: see «CI» at the end.
+
+## Phases
+
+| phase | repo · commit | key proofs |
+|---|---|---|
+| R0 | web `3c5e7eb`, api `f762945` | recon; 210 prototype shots; 68 before-shots (0 overflow); API master build fix (DV-1) |
+| R1 | api `1352db6` | `rd2` runner 11/11 (facets = SQL for 3 combos per list, M4 medical-only family, M5 fixed query count, S6b p95 76 ms / 32 ms over 2,000 families) |
+| R2 | web `a0e438d` | dialog / wizard / facet specs; media spec pinned to the sidebar boundary (M1) |
+| R3 | web `08efd89` | `rd2-r3` 20/0; 255 classified term changes, 20 spot checks |
+| R4 | web `9795220` | `rd2-r4` 39/0 (same API per section, the hub notice, redirects, dialog CRUD, permission matrix) |
+| R5 | web `af37958` | `rd2-r5` 71/0 (filters at 3 widths, register incl. duplicate NID, 20 form checks, no-Health 0 medical requests) |
+| R6 | web `846dd1d` | `rd2-r6` 37/0 (sponsors filters, M2 money gate, S4, dashboard tile = API = SQL) |
+| Z | web (this commit) | see below |
+
+## Decisions A1–A6
+
+| decision | delivered | evidence |
+|---|---|---|
+| A1 sidebar unchanged, one module group | yes | `git diff master -- src/app/layout/shell/` empty; nav `bensup` = bens · bwait · spons · bset |
+| A2 facet filters | yes | `rd2-r5` / `rd2-r6` filters at 1440 / 1100 / 390, same URL = same rows; `docs/redesign-shots/r5/list-*` |
+| A3 20 rows a page | yes | `rd2-z` §8.3 (`pageSize=20` on the list, sponsors and waiting requests); API default 20 (R1) |
+| A4 module settings | yes | `rd2-r4`; `/beneficiaries/settings/<section>`, the Settings hub notice |
+| A5 terms | yes | `check-terms` 0 old terms; R3 LABEL CHANGES; export `ملف-مستفيد-BEN_….pdf` (`exw1`) |
+| A6 forms M6 / M1 | yes | forms gate 0; `rd2-r5` 20 form checks; `docs/redesign-shots/r5/form-*` |
+
+## Forms
+
+| form | pattern | steps | e2e (1440 / 390) |
+|---|---|---|---|
+| تسجيل مستفيد جديد | M6 | العنوان · بيانات المستفيد · العائل · بيانات العائل · بقية الأفراد · المراجعة | ✓ (empty step «ناقص», duplicate NID → «العائل», one POST) |
+| تعديل بيانات المستفيد | M6 edit | بيانات المستفيد · العنوان · المراجعة | ✓ / ✓ |
+| إضافة / تعديل فرد | M6 | البيانات الأساسية · الهوية · التعليم والعمل · الصحة · المراجعة | ✓ / ✓ |
+| تغيير العائل | M6 | العائل الجديد · السبب · صلات الأفراد · المراجعة | ✓ / ✓ |
+| فصل / نقل، دمج | M6 | (their sections) · المراجعة | via the migrated famw2/famw3 |
+| بند احتياج | M6 | الفئة والفرد · البند · الكمية والتكلفة · المراجعة | ✓ / ✓ |
+| السكن، رأي الباحث | M6 edit | 2 steps each | ✓ / ✓ |
+| تغيير حالة المستفيد | M1 sm | | ✓ / ✓ |
+| بنود الدخل / المصروفات | M1 md | | ✓ / ✓ |
+| تصدير (الأقسام) | M1 md | | ✓ / ✓ |
+| إضافة مرفق | drop zone + M1 sm | | ✓ / ✓ |
+| إضافة / تعديل كافل | M1 md | | ✓ (S4) |
+| Settings lookups, needs-tree node | M1 sm / md | | ✓ (`rd2-r4`, `fcw1`) |
+
+## Filters
+
+| list | facet groups | counts = SQL | same URL, same rows |
+|---|---|---|---|
+| المستفيدون | الحالة · الأولوية · المحافظة (→ المركز → القرية) · نوع الحالة · الكفالة · الاحتياجات · الدخل | API `rd2` R1 (3 combos) | `rd2-r5`: 255 at 1440 / 1100 / 390; `rd2-z`: «عالية» + «القاهرة» |
+| الكفلاء والمتبرعون | نوع الكافل · الحالة · المستحقات · رعاية المطبخ | API `rd2` R1 | `rd2-r6`: 9 at 1440 / 1100 / 390 |
+
+## Settings move
+
+| section | old place → new route | permission | proof |
+|---|---|---|---|
+| 14 sections (gov, centers, villages, ct, prio, is, social, edu, work, health, inc, exp, tree, doc) | Settings → «البيانات الأساسية للمستفيدين» → `/beneficiaries/settings/<id>` | `Settings.View` / `Settings.Update` | `rd2-r4` (one GET per section, the same API) |
+
+## Labels
+
+255 classified lines changed in R3 (`docs/RD2-LABEL-CHANGES.txt`), plus R4 / R5 wording listed in RUN-STATE «LABEL CHANGES».
+
+## Responsive sweep
+
+`node e2e/cloud/rd2-shots.mjs after`: see «Z» below; per page and width in `docs/REDESIGN-V2-SHOTS.md`.
+
+## Acceptance walk
+
+See «Z» below.
+
+## Deviations / Blockers / Open questions
+
+See `docs/REDESIGN-V2-RUN-STATE.md` (DEVIATIONS DV-1…DV-3, decisions R2-*/R4-*/R5-*/R6-*, BLOCKERS, OPEN QUESTIONS Q1, Q2).

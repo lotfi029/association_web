@@ -52,6 +52,17 @@ try {
       await sweep(s.page, `family-${t}`);
     }
   }
+  if (phase !== 'before') {
+    // the sponsor with the most sponsorships, every tab of its page
+    const [sres] = await Promise.all([s.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/finance/sponsors'), visit(s.page, '/sponsors')]);
+    const sid = (await sres.json())[0]?.id;
+    if (sid) {
+      for (const t of ['sponsorships', 'dues', 'payments', 'kitchen', 'info', 'history']) {
+        await visit(s.page, `/sponsors/${sid}/${t}`);
+        await sweep(s.page, `sponsor-${t}`);
+      }
+    }
+  }
   await s.context.close();
 } finally {
   await browser.close();

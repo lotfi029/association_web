@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 .drawer-loading {
   padding: var(--s6) 0;
   text-align: center;
@@ -130,4 +132,15 @@
   border: 1px solid var(--border);
   border-radius: var(--r-card);
   background: var(--surface);
+}
+
+// RD2: below phone width a label sits above its value (two columns squeeze the values).
+@include bp.bp-phone {
+  .deflist {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    dd {
+      margin-bottom: var(--s2);
+    }
+  }
 }

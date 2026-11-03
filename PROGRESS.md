@@ -10158,3 +10158,15 @@ hex / date / NameEn 0; `git diff master -- src/app/layout/shell/` empty.
 - Sweep 390/768/1100/1440 on the list, the sponsor page and Finance's list: no overflow. axe 0 serious on the list and the sponsor page (after R6-5).
 
 **Gates:** lint pass; 560/560 specs (ia.spec 31 pages); production build passes; hex / date / NameEn 0; `check-terms` 27 keys, 0 unused, 0 old terms; forms gate 0 (beneficiaries + sponsors); sidebar and pager diffs vs master empty.
+
+## RD2-Z — verification (cloud, claude/ecstatic-darwin-eei3h0)
+
+- **Gates:** `ng lint` «All files pass linting»; `ng test` «Test Files 80 passed (80) · Tests 561 passed (561)»; production build «Application bundle generation complete»; hex / date / NameEn gates ok; `git diff --stat master -- src/app/layout/shell/ src/app/ui/pager/` empty.
+- **Acceptance (`rd2-z.mjs`):** «rd2-z: 27 steps, 0 failures» — Admin, Storekeeper (no Health), Accountant, InventoryManager; quotes in `docs/REDESIGN-V2-RUN-REPORT.md` «Acceptance walk».
+- **w12:** «w12: 704 steps, 0 failures».
+- **Phase proofs:** rd2-r4 39/0, «rd2-r5: 71 steps, 0 failures», rd2-r6 37/0, exw1 28/0.
+- **Migrated older proofs (selectors only, `// RD2:` comments; table in RUN-STATE SELECTOR CHANGES):** fcw0 40, fcw1 48, fcw2 57, fcz 24, famw1 68, famw2 62, famw3 36, bsw1 15, bsw2 22, bsw3 26, bsw4 12, bsw5a 23, bsw5b 31 — 0 failures each.
+- **Responsive sweep:** `rd2-shots.mjs after` — 100 page × width shots, 0 overflowing; `docs/REDESIGN-V2-SHOTS.md`.
+- **Fix found at Z:** the wizard reopened on its last step when the host closed it through `open` (`ui/form-wizard/form-wizard.ts`, spec added).
+- **API:** `rd2` 11/11 on a quiet API (Z-7: proof 8 counts log lines and was inflated by concurrent e2e traffic).
+- Blockers: none. Open questions Q1, Q2 (RUN-STATE).

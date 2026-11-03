@@ -19,7 +19,7 @@
 | R4 | web `9795220` | `rd2-r4` 39/0 (same API per section, the hub notice, redirects, dialog CRUD, permission matrix) |
 | R5 | web `af37958` | `rd2-r5` 71/0 (filters at 3 widths, register incl. duplicate NID, 20 form checks, no-Health 0 medical requests) |
 | R6 | web `846dd1d` | `rd2-r6` 37/0 (sponsors filters, M2 money gate, S4, dashboard tile = API = SQL) |
-| Z | web (this commit) | see below |
+| Z | web `RD2-Z: verification` (this commit; wips `b6ea5a6`…`71bebf0`, wizard fix `d7212a0`) | acceptance 27/0, w12 704/0, 13 migrated proofs 0 failures, 100 shots 0 overflow |
 
 ## Decisions A1–A6
 
@@ -40,7 +40,7 @@
 | تعديل بيانات المستفيد | M6 edit | بيانات المستفيد · العنوان · المراجعة | ✓ / ✓ |
 | إضافة / تعديل فرد | M6 | البيانات الأساسية · الهوية · التعليم والعمل · الصحة · المراجعة | ✓ / ✓ |
 | تغيير العائل | M6 | العائل الجديد · السبب · صلات الأفراد · المراجعة | ✓ / ✓ |
-| فصل / نقل، دمج | M6 | (their sections) · المراجعة | via the migrated famw2/famw3 |
+| فصل / نقل، دمج | M6 | (their sections) · المراجعة | ✓ (famw2 62/0, famw3 36/0) |
 | بند احتياج | M6 | الفئة والفرد · البند · الكمية والتكلفة · المراجعة | ✓ / ✓ |
 | السكن، رأي الباحث | M6 edit | 2 steps each | ✓ / ✓ |
 | تغيير حالة المستفيد | M1 sm | | ✓ / ✓ |
@@ -113,6 +113,34 @@ All were within the window at the four widths.
 
 Every list's dates are dd/mm/yyyy (date gate 0). Money is «1,500.00 ج.م.» (the app's existing `money()`). Codes and numbers are LTR.
 
+## Regression
+
+| check | result |
+|---|---|
+| `ng lint` | All files pass linting |
+| `ng test --watch=false` | 80 files, 561 tests passed |
+| `ng build --configuration production` | passes (the initial-bundle budget warning predates the run: master 533.87 kB, this branch 538.89 kB) |
+| hex / date / NameEn gates | 0 |
+| terms / forms / settings / page-size gates | 0 (Z-8 lists the remaining 50s) |
+| `git diff master -- src/app/layout/shell/ src/app/ui/pager/` | empty |
+| `w12` (every nav page × every role, Arabic only) | 704 steps, 0 failures |
+| `rd2-r4` / `rd2-r5` / `rd2-r6` / `rd2-z` | 39/0 · 71/0 · 37/0 · 27/0 |
+| `exw1` | 28/0 |
+| migrated older proofs (selectors only, `// RD2:`) | fcw0 40 · fcw1 48 · fcw2 57 · fcz 24 · famw1 68 · famw2 62 · famw3 36 · bsw1 15 · bsw2 22 · bsw3 26 · bsw4 12 · bsw5a 23 · bsw5b 31 — 0 failures each |
+| API `rd2` runner | 11/11 (proof 8 on a quiet API — Z-7) |
+
+`fcz` and `famw1` read psql and need `PGPASSWORD=postgres` in the environment.
+
+One bug was found at Z and fixed: a wizard closed through its host's `open` input reopened on «المراجعة» (`ui/form-wizard/form-wizard.ts`, Z-6; spec added, fcw2 checks it).
+
 ## Deviations / Blockers / Open questions
 
-See `docs/REDESIGN-V2-RUN-STATE.md` (DEVIATIONS DV-1…DV-3, decisions R2-*/R4-*/R5-*/R6-*, BLOCKERS, OPEN QUESTIONS Q1, Q2).
+- **Deviations:** DV-1 (API master did not build; fixed in `f762945`), DV-2 (facets on a sibling route), DV-3 (the «التوزيعات والوجبات» tab kept).
+- **Blockers:** none.
+- **Open questions:** Q1 «مستخدم في» counts on the module settings (omitted meanwhile); Q2 a per-sponsor payments and history read (built from the sponsorships' details meanwhile).
+
+Full text in `docs/REDESIGN-V2-RUN-STATE.md`.
+
+## CI
+
+Green on every pushed web head; the API head `1352db6` is green. Both PRs stay draft.

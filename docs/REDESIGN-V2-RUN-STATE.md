@@ -2,10 +2,10 @@
 
 ## STATUS
 
-- **Phase:** Z (final verification) next.
+- **RUN COMPLETE** — R0–R6 and Z done; no blockers.
 - **Branch (both repos):** `claude/ecstatic-darwin-eei3h0` - the session's mandated development branch (see D-1).
 - **Last commit:**
-  - web: R4 (this commit), draft PR https://github.com/lotfi029/association_web/pull/23;
+  - web: `RD2-Z: verification`, draft PR https://github.com/lotfi029/association_web/pull/23;
   - api: `1352db6` (RD2-R1), draft PR https://github.com/lotfi029/association_api/pull/38.
 
 ## PHASES DONE
@@ -19,6 +19,7 @@
 | R4 | `9795220` | — | 2026-11-03 | module settings `/beneficiaries/settings/<section>` (14 sections, one `LookupSection` + the moved need tree); main hub notice + redirects; rd2-r4 39/0 |
 | R5 | `af37958` | — | 2026-11-03 | list (KPIs, facets, filter bar/sheet, M3 stream), household page `/beneficiaries/<id>/<tab>`, every module form → M6/M1 (no drawer left); rd2-r5 71/0 |
 | R6 | `846dd1d` | — | 2026-11-03 | `features/sponsors` list (facets, KPIs, contact links, M2 money gate) + page (6 tabs) + M1 sponsor dialog (S4); Finance list «هذا الشهر», `?new=1&familyId|sponsorId`; rd2-r6 37/0 |
+| Z | `RD2-Z` | — | 2026-11-03 | acceptance rd2-z 27/0, w12 704/0, 13 migrated proofs 0 failures, 100 after-shots 0 overflow, wizard reopen fix (Z-6) |
 
 ## DECISIONS
 
@@ -108,6 +109,7 @@
 
 | error | attempts | files | skipped |
 |---|---|---|---|
+| none | | | |
 
 ## SELECTOR CHANGES
 

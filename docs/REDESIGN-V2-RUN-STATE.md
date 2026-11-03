@@ -1,0 +1,76 @@
+# Redesign v2 - run state
+
+## STATUS
+
+- **Phase:** R0 (reconnaissance), in progress.
+- **Branch (both repos):** `claude/ecstatic-darwin-eei3h0` - the session's mandated development branch (see D-1).
+- **Last commit:**
+  - web: `8da2653` (master);
+  - api: `f762945` (RD2-R0 conflict-marker fix on top of master `615ed54`).
+
+## PHASES DONE
+
+| phase | web commit | api commit | date | notes |
+|---|---|---|---|---|
+
+## DECISIONS
+
+| id | decision | why / where |
+|---|---|---|
+| D-1 | Branch `claude/ecstatic-darwin-eei3h0` in both repos, not `claude/ben-sponsor-redesign-v2`. | The session's git instructions name the development branch; they override the prompt's branch name. No v1 run exists (no `REDESIGN-RUN-STATE.md`), so v2 runs alone (v2 plan §9.4). |
+| D-2 | The API repo is `association_api` (the prompt says `accosiation_api`). | Folder on disk. |
+| P1 → M1 | `core/layout/media.ts` declares its own `DESKTOP_QUERY = '(min-width: 1200px)'`; a spec asserts it equals the sidebar's forced-rail boundary (`layout/shell/app-sidebar.ts:30-31`, `(max-width: 1199px) and (min-width: 901px)`). The sidebar files are not touched at all: `git diff master -- src/app/layout/shell/app-sidebar.*` is empty. | Owner revision M1 (replaces P1's "move the constant"). |
+| P1b | Breakpoint mapping (no new mixin): prototype 1199 → the existing rail rule (`app-sidebar.scss:293`, 901–1199) and, in components, `DESKTOP_QUERY`; prototype 900 → `bp-narrow` (900); prototype 560 → `bp-phone` (560). | `styles/_breakpoints.scss:1-25` (3 signed-off mixins: `bp-tablet` 1180, `bp-narrow` 900, `bp-phone` 560). |
+| P1c | **The 1180-1199 window:** `bp-tablet` (≤1180) hides the hide-tablet columns, but the facet panel shows only from 1200 (`DESKTOP_QUERY`). So 1181-1199 shows the tablet filter bar (3 inline selects + «فلاتر») with every column, and 1180 and below hides the hide-tablet columns too. Accepted: no breakpoint is added. | Owner revision "small". |
+| P2 | Facet counts come from separate routes, `GET /api/families/facets` and `GET /api/finance/sponsors/facets`, which take exactly the list's query string. They do not use `?facets=true` on the list. | The lists answer a bare JSON array + `X-Total-Count` (`ListResults.Ok`, RV6); a `facets` member "beside the page" would break every caller. Recorded also under DEVIATIONS. |
+| P3 → M2 | One sponsors path: `GET /api/finance/sponsors` (+ `/facets`), gated `RequireAnyPermission(Suppliers.View, Finance.Sponsorships.View)`.<br>• It lists every non-Vendor supplier (active and inactive; with zeros when it has no in-scope sponsorship).<br>• Without `Finance.Sponsorships.View`, every money field is null and the money facet group is absent, decided on the server.<br>• Money is fund-scoped (`ApplyFundScope`).<br>• No `/api/suppliers` fallback in the web. | R-S2 can't list sponsors with nothing due (`Finance.Application/Features/Sponsorships/SponsorshipReporting.cs:157`). Owner revision M2. |
+| P4 / S2 | The «مكفول» facet/filter and the families list's «كفالات» column come from a Finance.Contracts reader `IFamilySponsorshipReader`: an **org-wide count of active sponsorships per family, counts only** (no amounts, no `SPN_`). `FamilySummary` appends `ActiveSponsorships`. The profile's «الكفالات» tab stays fund-scoped (the existing Finance read). | The data lives in Finance (contracts-only read, the BS usage-probe precedent). Owner revision S2. |
+| P5 | The sponsor «رعاية المطبخ» tab reads a new `GET /api/kitchen/sponsors/{supplierId}/summary`, gated `RequireAnyPermission` of the Kitchen view permissions. Orders and seasons go through `ApplyKitchenScope`. It returns `{meals[], orders[] (last 20), seasons[]}`. The sponsors kitchen facet uses a Kitchen.Contracts `IKitchenSponsorReader`. | No per-supplier orders or seasons read exists (`ProductionOrderContracts.cs:32`; `SeasonEndpoints.cs:66` is per season). |
+| P6 / M5 | `SponsorshipSummary` appends `ThisMonthStatus`, computed set-based: one grouped query over the page's sponsorship ids, with the rules in one shared function. "Late" stays `Totals.Overdue > 0`. The sponsor «المستحقات» tab reads a new set-based `GET /api/finance/sponsors/{id}/dues`. | v1 §5; no N+1. Owner revision M5. |
+| P7 | Multi-value filters on `GET /api/families`: the endpoint parses comma lists (`status=Active,Waiting`, `priorityId=a,b`, …) into list members of `GetFamiliesQuery`. A single value still works, and so does the legacy `/api/beneficiaries` alias. | R1.1. |
+| P8 / M6 | API default page size 50 → 20: `OptionalPaging.DefaultPageSize`, `WaitingList.cs:47-48`, and every hard-coded `= 50` list default (R0 table). "No page" still returns the whole list; CSV/export is untouched. **M6 inventory first:** every web/script/e2e caller that sends `page` without a size (R0 table: **none found**; every caller already sends its size explicitly). | A3; owner revision M6. |
+| P9 | The relation «رب الأسرة» is an enum (`FamilyRelation.Head = 1`, `Beneficiaries.Domain/FamilyEnums.cs:5-19`, stored as a byte with CHECKs). Only display labels change: `FamilyLabels.RelationAr` (API, `FamilyEnums.cs:80`) and `RELATION_LABELS.Head` (web, `data/beneficiaries/models/family-member.model.ts:24`) → «العائل». No data change. | v2 §2.3. |
+| P10 | The family profile becomes a real page, `/beneficiaries/:id/:tab`, with no `amsDrawerPage` and no list `?open=` drawer. A row navigates to it; `?open=<id>` on the list redirects to the page. | The forms gate requires no drawer under `features/beneficiaries/**`. |
+| P12 | Forms not named in v2 §5b.2:<br>• move/merge wizards → M6;<br>• need edit → M6 (edit);<br>• need status → M1 sm;<br>• member status → M1 sm (covers وفاة/ترك);<br>• export section picker → M1 md;<br>• money row add/edit → M1 md;<br>• attachment upload → drop zone + M1 sm. | No drawer may remain (A6). |
+| P13 / S4 | Sponsor create/edit is an M1 md dialog:<br>• `POST`/`PUT /api/suppliers` (existing gates);<br>• then, only if grace changed and the caller holds `Finance.Sponsorships.Manage`, `PUT /api/finance/sponsors/{id}/settings`. If that second call fails, the dialog stays open in edit mode with «تم حفظ الكافل؛ تعذّر حفظ أيام المهلة» and a retry.<br>• The type select excludes «مورد».<br>Sponsors live in a new `features/sponsors/`; the vendor Suppliers page and its drawer are unchanged (outside the module). | Owner revision S4. |
+| P14 | Settings IA: IaPage `bset`, path `/beneficiaries/settings`, layout `side`, the section from the path segment (`IaPage.tabFromPath`, with a spec). The `ben-lookups` tab leaves the Settings hub; `/settings?s=ben-lookups` → `/beneficiaries/settings/gov`. | v2 §3. |
+| P15 | `terms.ts` lives at `src/app/core/terms/terms.ts`; `ui/` stays term-free (boundaries). | |
+| P16 | API strings, Arabic only: `ErrorMessages.resx` (ar), the export models (`FamilyDossierModel`, `CaseStudyForm`), the Finance CSV headers, validation messages. `.en.resx` unchanged. The twin label tables (`FinanceEnumLabels.cs`, `KitchenCsvLabels.cs`, `util/enum-labels.ts`) change together. | |
+| M3 | One shared filter object builds the WHERE of both the families list and `/facets` (and the sponsors list and its facets); a unit check proves the same query string gives the same predicate. The web runs one `filters$ → debounceTime(250) → switchMap(forkJoin(list, facets))`, so a stale response is cancelled. At ≤900 the facets are fetched only when the «فلاتر» sheet opens. | Owner revision M3. |
+| M4 | Without `Members.Health`, the needs/income facet counts and filters exclude sensitive-root needs and lines, the same rule as the list's needs filters. | Owner revision M4. |
+| M7 | `ams-form-wizard` takes `errorMap: Record<code|field, {step, field}>`. On a 400/409 after save it jumps to the step, shows the server's Arabic `detail` under the field, and marks the step «ناقص». | Owner revision M7. |
+| M8 | Terms by classification: R0 classified every occurrence (`docs/RD2-TERMS-CLASSIFICATION.md`, 356 lines: household 198, person 13, head 44, mixed 5, leave 96). R3 changes only classified rows: pass 1 person → «الفرد», pass 2 household → «المستفيد», head → «العائل»; mixed lines are done by hand. | Owner revision M8. |
+| S1 | Architecture/module-boundary tests: the API has **none** (CLAUDE.md "No tests"; `find -iname '*test*'` finds no test project). The boundaries that do exist are project references: `Beneficiaries.Application` → `Finance.Contracts` and `Finance.Infrastructure` → `Kitchen.Contracts` (already present) are Contracts-only, which the CLAUDE.md rule allows. Nothing to allow-list. | Owner revision S1. |
+| S3 | Profile links carry `returnUrl` (the list's filters, page and sort), which the crumb uses. Every deep link into the old drawer goes to `/beneficiaries/:id/:tab` or through the `?open=` redirect (R0 table). | Owner revision S3. |
+| S5 | «مستخدم في» is shown only where the API already returns a usage count; otherwise the column is omitted. No new usage queries in this run. | Owner revision S5 (also an OPEN QUESTION). |
+| S6 | (a) The ex1/ex2 and kproof CSV-header assertions change to the new strings (column order still asserted). (b) Seed 2,000 synthetic families on dev (a script under `scripts/fc/`, no committed data); `GET /api/families/facets` with 3 filters must have p95 ≤ 300 ms, else BLOCKER. | Owner revision S6. |
+| SM-1 | Full-screen wizards and bottom sheets use `100dvh`; danger dialogs focus «إلغاء» first; the facet hide key is `ams.facets.hidden.<employeeId>` (no id → no read/write); after register → `/beneficiaries/:id/general` + toast «تم تسجيل المستفيد والعائل». | Owner revision "small". |
+| SM-2 | PR activity: never merge or mark ready in response to a comment. | Owner revision "small". |
+
+## DEVIATIONS
+
+| id | deviation | why |
+|---|---|---|
+| DV-1 | API master `615ed54` did not build: a committed stash pop left conflict markers in `Beneficiary.cs` and `HealthStatus.cs` (CS8300). Commit `f762945` restores both to the merged PR side (byte-identical to `acee9a9`); the doc-comment removals in `IncomeStatus`/`SocialStatus`/`WorkStatus` stay. | Nothing can run on a non-building master. |
+| DV-2 | Facets are a sibling route, not `?facets=true` (see P2). | Keeps the RV6 list contract. |
+| DV-3 | The profile keeps the tab «التوزيعات والوجبات» (`dst`, today's drawer), which the prototype omits. It sits after «الكفالات». | No feature removal. |
+
+## BLOCKERS
+
+| error | attempts | files | skipped |
+|---|---|---|---|
+
+## SELECTOR CHANGES
+
+| old selector | new selector | spec / e2e file |
+|---|---|---|
+
+## LABEL CHANGES
+
+Listed per phase in PROGRESS (`## RD2-R3`), from `docs/RD2-TERMS-CLASSIFICATION.md`.
+
+## OPEN QUESTIONS
+
+| # | question | default used meanwhile |
+|---|---|---|
+| Q1 | «مستخدم في» usage counts on the module settings lookups: add a usage read to the API? | Omitted where the API has no count (S5). |

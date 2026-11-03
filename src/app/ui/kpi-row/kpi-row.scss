@@ -20,10 +20,12 @@
 
 .ams-kpi__value {
   font-family: var(--font-num);
-  font-size: var(--fs-kpi);
+  // A long amount («330,000.00 ج.م.») shrinks with the card instead of spilling out of it.
+  font-size: clamp(var(--fs-card), 2.2vw, var(--fs-kpi));
   font-weight: 700;
   color: var(--heading);
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .ams-kpi__label {

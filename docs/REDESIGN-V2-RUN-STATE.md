@@ -2,7 +2,7 @@
 
 ## STATUS
 
-- **Phase:** R6 (sponsors + Finance sponsorships restyle) next.
+- **Phase:** Z (final verification) next.
 - **Branch (both repos):** `claude/ecstatic-darwin-eei3h0` - the session's mandated development branch (see D-1).
 - **Last commit:**
   - web: R4 (this commit), draft PR https://github.com/lotfi029/association_web/pull/23;
@@ -17,7 +17,8 @@
 | R2 | `a0e438d` | — | 2026-11-03 | shared UI: dialog, wizard, sheet, facet panel/chips/layout, filter bar, table stack, tabs select, KPI row, contact links, segmented, terms, FacetQuery, page size 20 |
 | R3 | `08efd89` | — | 2026-11-03 | terms (M8, 255 classified lines), routes `/beneficiaries*`, nav group «المستفيدون والكفلاء»; rd2-r3 20/0 |
 | R4 | `9795220` | — | 2026-11-03 | module settings `/beneficiaries/settings/<section>` (14 sections, one `LookupSection` + the moved need tree); main hub notice + redirects; rd2-r4 39/0 |
-| R5 | (this commit) | — | 2026-11-03 | list (KPIs, facets, filter bar/sheet, M3 stream), household page `/beneficiaries/<id>/<tab>`, every module form → M6/M1 (no drawer left); rd2-r5 71/0 |
+| R5 | `af37958` | — | 2026-11-03 | list (KPIs, facets, filter bar/sheet, M3 stream), household page `/beneficiaries/<id>/<tab>`, every module form → M6/M1 (no drawer left); rd2-r5 71/0 |
+| R6 | (this commit) | — | 2026-11-03 | `features/sponsors` list (facets, KPIs, contact links, M2 money gate) + page (6 tabs) + M1 sponsor dialog (S4); Finance list «هذا الشهر», `?new=1&familyId|sponsorId`; rd2-r6 37/0 |
 
 ## DECISIONS
 
@@ -80,6 +81,12 @@
 | R5-11 | `TERMS` adopted in the R4/R5 code (`T.key` in templates); `core/nav/ia.ts` keeps literal labels because the e2e scripts load it with Node's type stripping (no aliased value import possible). `check-terms` counts `TERMS.key` and `T.key`; 4 unused keys dropped; `sponsors` / `personSpecific` land with R6. | |
 | R5-12 | Test note: after the M7 jump, Playwright's stability wait saw the wizard footer button as «detached» (a plain DOM click shows 0 mutations at rest, measured); the proof dispatches those two clicks. | Tooling, not product. |
 
+| R6-1 | The sponsor's page reads the supplier's own fields from `GET /api/suppliers?includeInactive=true` (no by-id supplier read exists) and its money KPIs from the sponsors list row (`/api/finance/sponsors?search=<name>`, this id picked). The page is gated `Inventory.Suppliers.View` (the nav item's gate, v2 §1). | No new API (no API change in R6). |
+| R6-2 | «المدفوعات» and «السجل» are built from the sponsor's sponsorships read in detail (`GET /api/finance/sponsorships/{id}`, their `payments`), at most 20 (a note says so when capped); «السجل» is the sponsorships' starts/ends and the payments, newest first. | No per-sponsor payments or audit read exists (open question Q2). |
+| R6-3 | The sponsor dialog requires a phone (R6.2 «phone*») - a new form, not a changed one; the API keeps phone optional. Grace days: empty = the default, a typed value is PUT only when it changed (the second request, S4). | |
+| R6-4 | Finance «الكفالات» restyled in place, minimal: column «المستفيد › الفرد», a «هذا الشهر» pill column (`thisMonthStatus`, words in `util/sponsorship-month.ts`, shared with the sponsor page); the form's member field reads «فرد محدد (اختياري)»; same routes, filters, drawer. The page now also honours `?new=1&sponsorId=` (the sponsor page's «كفالة جديدة»). The dashboard is unchanged apart from the shared KPI sizing. | v2 §1 / R6.3: Finance keeps its screens. |
+| R6-5 | Zero-count facet values are read in `--text-3` instead of an opacity (axe colour-contrast on the sponsors list); large money KPIs shrink with their card (`clamp`). | Found by the R6 sweep / axe. |
+
 ## DEVIATIONS
 
 | id | deviation | why |
@@ -125,3 +132,4 @@ R4: lookup rows read «مفعّل / معطّل» with buttons «تعطيل / ت�
 | # | question | default used meanwhile |
 |---|---|---|
 | Q1 | «مستخدم في» usage counts on the module settings lookups: add a usage read to the API? | Omitted where the API has no count (S5). |
+| Q2 | A per-sponsor payments read and a supplier audit/history read for the sponsor page's «المدفوعات» / «السجل»? | Built from the sponsorships' own details, first 20 (R6-2). |

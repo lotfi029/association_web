@@ -1,4 +1,5 @@
 import { httpResource } from '@angular/common/http';
+import { TERMS } from '@core/terms/terms';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
@@ -74,7 +75,7 @@ const MAX_AMOUNT = 100_000_000;
       />
       <div data-testid="sponsorship-member">
         <ams-field
-          label="الفرد المكفول (اختياري)"
+          [label]="T.personSpecific"
           kind="select"
           [optional]="true"
           emptyLabel="المستفيد كله"
@@ -141,6 +142,7 @@ const MAX_AMOUNT = 100_000_000;
   styleUrl: '../shared/finance.scss',
 })
 export class SponsorshipForm {
+  protected readonly T = TERMS;
   private readonly referenceStore = inject(ReferenceStore);
   protected readonly fundScope = inject(FundScopeStore);
   protected readonly searchSuppliers = this.referenceStore.searchSuppliers;

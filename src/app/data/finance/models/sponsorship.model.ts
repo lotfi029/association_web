@@ -86,6 +86,8 @@ export interface SponsorshipSummary {
   readonly member: SponsorshipMemberRef | null;
   /** FAM-A6: the family's `BEN_` number ('' when the family can't be read). */
   readonly familyNumber: string;
+  /** RD2-R1 (M5): this month's state - None / Due / Partial / Paid / Late (one shared rule on the API). */
+  readonly thisMonthStatus?: string | null;
 }
 
 /** FAM-A3 `SponsorshipMemberRef` — the sponsored member of the family. */

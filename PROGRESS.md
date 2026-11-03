@@ -10127,3 +10127,34 @@ hex / date / NameEn 0; `git diff master -- src/app/layout/shell/` empty.
 **Gates:** `ng lint` pass; `ng test` 80 files 560/560; production build passes (initial-bundle budget warning, checked against master at Z); hex / date / NameEn 0; `check-terms` 0 old terms (2 keys land with R6); sidebar diff vs master empty.
 
 **Pending at Z:** the older beneficiaries proofs (famw1–3, fcw0–2, fcz, exw1, bsw1–5) are updated for the SELECTOR CHANGES listed in RUN-STATE and re-run.
+
+## RD2-R6 — sponsors and Finance sponsorships (cloud, claude/ecstatic-darwin-eei3h0)
+
+**«الكفلاء والمتبرعون» (`/sponsors`, IA page `spons` in «المستفيدون والكفلاء», gate `Inventory.Suppliers.View`):**
+- One data path, `data/sponsors/sponsors-api.service.ts`: `/api/finance/sponsors` (+ `/facets`, `/{id}/dues`) and Kitchen's `/api/kitchen/sponsors/{id}/summary` (M2, no `/api/suppliers` fallback for the list).
+- KPIs (counts from one unfiltered `/facets`).
+- Facet groups نوع الكافل · الحالة · المستحقات (only when the server sends the `money` group) · رعاية المطبخ (Kitchen view); the M3 stream as on the beneficiaries list.
+- Columns: الكافل (initials, name, type, «يرعى المطبخ») · الحالة (متأخر / نشط / غير نشط) · التواصل (`ams-contact-links`: tel, WhatsApp, email) · and, with money, كفالات نشطة · الالتزام الشهري · متبقٍ هذا الشهر · متأخرات سابقة · إجمالي المستحق · آخر دفعة. Sorted by the total due (server); 20 a page.
+- «إضافة كافل»: `features/sponsors/form/sponsor-dialog` (M1 md, S4, R6-3).
+
+**The sponsor's page (`/sponsors/<id>/<tab>`):**
+- Header with the contact bar; «تعديل» (the same dialog, with the grace days); «كفالة جديدة» (Finance's form, `?new=1&sponsorId=`); 8 KPIs from the list row.
+- Tabs الكفالات (with «هذا الشهر») · المستحقات · المدفوعات · رعاية المطبخ · البيانات والإعدادات · السجل (R6-1, R6-2).
+
+**Finance (R6-4):** «الكفالات» and «لوحة الكفالات» stay under «الحسابات» at their routes (`fspn`); the list gains «المستفيد › الفرد» and «هذا الشهر»; the form reads «فرد محدد (اختياري)»; `?new=1&familyId|sponsorId` preset the form.
+
+**Proof `node e2e/cloud/rd2-r6.mjs`: 37 steps, 0 failures** (shots in `docs/redesign-shots/r6/`):
+- Filters, Admin: «متبرع فرد» + «نشط» → 2 chips, 9 = `X-Total-Count` = `/facets`; rows sorted 330000 ≥ 21710 ≥ 4000 ≥ 1500 ≥ 70; 1100: the bar, 9; 390: «عرض 9 نتيجة».
+- Dialog:
+  - the type list = «— اختر — | متبرع فرد | متبرع مؤسسي | جهة حكومية | أخرى» (no «مورد»);
+  - empty save → الاسم / النوع / الهاتف errors;
+  - create = `POST /api/suppliers` + `PUT /api/finance/sponsors/<id>/settings` (2 requests), psql grace 3;
+  - S4: the grace PUT intercepted with 500 → the dialog stays with «تم حفظ الكافل؛ تعذّر حفظ أيام المهلة»; retry → psql 5, closed.
+- The sponsor page: 6 tab URLs; الكفالات 60 rows with «هذا الشهر».
+- Nav: `fin` = fov, ftx, floan, fasset, fpay, **fspn**, facc (unchanged); `bensup` = bens, bwait, **spons**, bset.
+- Finance list: «هذا الشهر» column; `?new=1&familyId=<id>` → Finance's form with the household's name.
+- Dashboard «المطلوب هذا الشهر»: tile 49300 = API 49300 = SQL 49300 (Σ Expected of Open installments due this Cairo month, sponsorship status Active / Suspended / Cancelled - the BS-A9 definition).
+- M2 (InventoryManager, no `Finance.Sponsorships.View`): 11 rows, every money field null from the server; no «المستحقات» group, no money column.
+- Sweep 390/768/1100/1440 on the list, the sponsor page and Finance's list: no overflow. axe 0 serious on the list and the sponsor page (after R6-5).
+
+**Gates:** lint pass; 560/560 specs (ia.spec 31 pages); production build passes; hex / date / NameEn 0; `check-terms` 27 keys, 0 unused, 0 old terms; forms gate 0 (beneficiaries + sponsors); sidebar and pager diffs vs master empty.

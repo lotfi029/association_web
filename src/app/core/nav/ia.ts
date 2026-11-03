@@ -303,6 +303,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [tab('waiting', 'قائمة الانتظار', ['Inventory.Beneficiaries.View'], null, { badgeKeys: ['waiting'] })],
       },
       {
+        // RD2 (R6, v2 §1): sponsors and donors - every non-vendor supplier with its sponsorship money (Finance's read, M2).
+        id: 'spons',
+        label: 'الكفلاء والمتبرعون',
+        icon: 'handCoins',
+        path: '/sponsors',
+        tabParam: 'tab',
+        tabs: [tab('list', 'الكفلاء والمتبرعون', ['Inventory.Suppliers.View'], null)],
+      },
+      {
         // RD2 (A4, plan §3): the module's own settings - moved from Settings → «البيانات الأساسية للمستفيدين» (that tab
         // is gone; its URLs redirect here). Each section is a path segment (`/beneficiaries/settings/<id>`).
         id: 'bset',

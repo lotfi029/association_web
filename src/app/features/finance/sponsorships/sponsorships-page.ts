@@ -12,11 +12,13 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
+import { ReferenceLookupsApiService } from '@data/reference/services/reference-lookups-api.service';
 import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
 import type { SponsorshipPage, SponsorshipRequest, SponsorshipSummary } from '@data/finance/models/sponsorship.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumOptions } from '@util/enum-labels';
+import { monthStatusLabel, monthStatusVariant } from '@util/sponsorship-month';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -37,12 +39,13 @@ import { periodText, periodicityLabel, round2, sponsorshipStatusPill } from './s
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
   { key: 'sponsor', label: 'الكافل' },
-  { key: 'beneficiary', label: 'المستفيد' },
+  { key: 'beneficiary', label: 'المستفيد › الفرد' },
   { key: 'amount', label: 'المبلغ / الفترة', numeric: true },
   { key: 'preset', label: 'الدورية' },
   { key: 'period', label: 'الفترة' },
   { key: 'received', label: 'المحصَّل', numeric: true },
   { key: 'overdue', label: 'المتأخر', numeric: true },
+  { key: 'month', label: 'هذا الشهر' },
   { key: 'status', label: 'الحالة' },
 ];
 
@@ -73,6 +76,8 @@ const COLUMNS: readonly TableColumn[] = [
   styleUrls: ['../shared/finance.scss', './sponsorships.scss'],
 })
 export class SponsorshipsPage {
+  protected readonly monthLabel = monthStatusLabel;
+  protected readonly monthVariant = monthStatusVariant;
   private readonly api = inject(SponsorshipsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -127,14 +132,22 @@ export class SponsorshipsPage {
     this.fundScope.ensureLoaded();
     // RD2 (R5.2): «كفالة جديدة» on a household's page lands here with `?new=1&familyId=` - the same form, the household
     // preset (its name from Finance's own lookup, `Finance.Sponsorships.Manage`).
-    const familyId = inject(ActivatedRoute).snapshot.queryParamMap.get('familyId');
-    openOnNewParam(() => this.canManage(), () => true, () => void this.openCreateFor(familyId), ['familyId']);
+    const q = inject(ActivatedRoute).snapshot.queryParamMap;
+    const familyId = q.get('familyId');
+    const sponsorId = q.get('sponsorId');
+    openOnNewParam(() => this.canManage(), () => true, () => void this.openCreateFor(familyId, sponsorId), ['familyId', 'sponsorId']);
   }
 
   private readonly lookups = inject(FinanceLookupsApiService);
+  private readonly referenceLookups = inject(ReferenceLookupsApiService);
 
-  private async openCreateFor(familyId: string | null): Promise<void> {
+  private async openCreateFor(familyId: string | null, sponsorId: string | null = null): Promise<void> {
     let form = emptyForm();
+    if (sponsorId) {
+      const rows = await firstValueFrom(this.referenceLookups.supplierLookup({ ids: [sponsorId], activeOnly: false })).catch(() => []);
+      const row = rows.find((r) => r.id === sponsorId);
+      if (row) form = { ...form, sponsorId: row.id, sponsorLabel: row.nameAr };
+    }
     if (familyId) {
       const rows = await firstValueFrom(this.lookups.beneficiaries({ ids: [familyId] })).catch(() => []);
       const row = rows.find((r) => r.id === familyId);
@@ -211,6 +224,8 @@ export class SponsorshipsPage {
         return row.number;
       case 'sponsor':
         return row.sponsorNameAr;
+      case 'month':
+        return monthStatusLabel(row.thisMonthStatus);
       case 'beneficiary':
         return [
           row.familyNumber ? `مستفيد ${row.familyNumber}` : null,

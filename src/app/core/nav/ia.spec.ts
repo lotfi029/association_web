@@ -8,10 +8,10 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
-  it('has the design sidebar: Home + 26 module pages in 5 groups + Reports + Settings = 30 (R2W0: +3 Finance; RD2: + قائمة الانتظار, إعدادات الوحدة)', () => {
-    expect(IA_PAGES.length).toBe(30);
+  it('has the design sidebar: Home + 26 module pages in 5 groups + Reports + Settings = 31 (R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة)', () => {
+    expect(IA_PAGES.length).toBe(31);
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(30);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(31);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
   });
 

@@ -105,6 +105,9 @@
           —
         }
       </ng-template>
+      <ng-template amsCellTemplate="month" let-row>
+        <ams-pill [variant]="monthVariant(row.thisMonthStatus)" [attr.data-testid]="'sponsorship-month-' + row.number">{{ monthLabel(row.thisMonthStatus) }}</ams-pill>
+      </ng-template>
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
       </ng-template>

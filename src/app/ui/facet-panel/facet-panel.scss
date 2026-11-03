@@ -83,8 +83,10 @@
     gap: 2px;
   }
 
-  li.is-zero {
-    opacity: 0.55;
+  // A value with no result stays selectable, read in the muted text colour (an opacity would fail contrast).
+  li.is-zero .ams-facets__olabel,
+  li.is-zero .ams-facets__count {
+    color: var(--text-3);
   }
 
   label {

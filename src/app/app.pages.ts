@@ -62,6 +62,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   bwait: {
     waiting: () => import('@features/beneficiaries/waiting/waiting-list-page').then((m) => m.WaitingListPage),
   },
+  spons: {
+    list: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
+  },
   // RD2 (A4): one body for every section - it reads the section from the path.
   bset: Object.fromEntries(
     ['gov', 'centers', 'villages', 'ct', 'prio', 'is', 'social', 'edu', 'work', 'health', 'inc', 'exp', 'tree', 'doc'].map((id) => [id, BEN_SETTINGS]),
@@ -324,6 +327,12 @@ export function detailRoutes(): Route[] {
       matcher: idMatcher('beneficiaries', true),
       canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
       loadComponent: () => import('@features/beneficiaries/profile/beneficiary-profile-page').then((m) => m.BeneficiaryProfilePage),
+    },
+    // RD2 (R6.2): a sponsor's page, /sponsors/<guid>[/<tab>].
+    {
+      matcher: idMatcher('sponsors', true),
+      canMatch: [permissionGuard('Inventory.Suppliers.View')],
+      loadComponent: () => import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
     },
     // D6 (the order page with its meal-cost tab; KitPlan): today's drawers as pages.
     detail('kitchen/production', {

@@ -1,0 +1,91 @@
+<div class="pagehead">
+  <div>
+    <h1>{{ T.sponsors }}</h1>
+    <p>كل من يكفل أو يتبرع للجمعية، مرتبين بما عليهم من مستحقات.</p>
+  </div>
+  <div class="pagehead__actions">
+    @if (canCreate()) {
+      <ams-button variant="primary" (click)="dialogOpen.set(true)" data-testid="sponsor-create-open">إضافة كافل</ams-button>
+    }
+  </div>
+</div>
+
+<ams-kpi-row [items]="kpis()" label="مؤشرات الكفلاء" data-testid="sponsors-kpis" />
+
+<ng-template #searchBox>
+  <input class="ams-field searchbox" aria-label="بحث" placeholder="ابحث بالاسم أو الهاتف أو مسؤول التواصل" [value]="searchText()" (input)="typed($any($event.target).value)" data-testid="sponsor-search" />
+</ng-template>
+
+<ams-facet-layout [desktop]="desktop()" [(hidden)]="facetsHidden" [storageKey]="userId()">
+  <ams-card [flush]="true">
+    @if (desktop()) {
+      <div class="toolbar">
+        <ng-container *ngTemplateOutlet="searchBox" />
+        <ams-button variant="ghost" size="sm" (click)="facetsHidden.set(!facetsHidden())" data-testid="facets-toggle">{{ facetsHidden() ? 'إظهار الفلاتر' : 'إخفاء الفلاتر' }}</ams-button>
+      </div>
+    } @else {
+      <ams-filter-bar class="bar" [groups]="groups()" [selected]="selection()" [counts]="counts()" [total]="total()" [inline]="!narrow()" [(sheetOpen)]="sheetOpen" (selectedChange)="setSelection($event)">
+        <ng-container *ngTemplateOutlet="searchBox" />
+      </ams-filter-bar>
+    }
+    <div class="resultbar">
+      <span class="resultbar__count" data-testid="sponsors-count"><span dir="ltr">{{ total() }}</span> كافل</span>
+      <ams-facet-chips [groups]="groups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
+    </div>
+
+    @if (loading() && !items().length) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (failed()) {
+      <ams-empty message="تعذّر تحميل الكفلاء." />
+    } @else if (items().length === 0) {
+      <ams-empty [message]="chosenCount() || searchText() ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد كفلاء بعد.'" />
+    } @else {
+      <ams-paged-table
+        data-testid="sponsors-table"
+        label="الكفلاء والمتبرعون"
+        [stack]="true"
+        [columns]="columns()"
+        [rows]="items()"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="total()"
+        (pageChanged)="paging.changed($event)"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        (rowClicked)="open($event.id)"
+      >
+        <ng-template amsCellTemplate="sponsor" let-row>
+          <span class="who">
+            <span class="who__avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
+            <span class="who__text">
+              <b>{{ row.nameAr }}</b>
+              <span class="who__sub">{{ typeLabel(row.supplierType) }}@if (row.contactPerson) { · {{ row.contactPerson }} }</span>
+              @if (row.sponsorsKitchen) {
+                <ams-pill variant="info">يرعى المطبخ</ams-pill>
+              }
+            </span>
+          </span>
+        </ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          @if (row.isLate) {
+            <ams-pill variant="danger" [attr.data-testid]="'sponsor-late-' + row.id">متأخر</ams-pill>
+          } @else {
+            <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+          }
+        </ng-template>
+        <ng-template amsCellTemplate="contact" let-row>
+          <ams-contact-links [phone]="row.phone" [email]="row.email" [name]="row.nameAr" [compact]="true" />
+        </ng-template>
+        <ng-template amsCellTemplate="totalDue" let-row>
+          <b [class.neg]="(row.lateEarlierMonths ?? 0) > 0">{{ cellText(row, 'totalDue') }}</b>
+        </ng-template>
+      </ams-paged-table>
+    }
+  </ams-card>
+
+  <div amsFacetPanel>
+    <ams-facet-panel [groups]="groups()" [selected]="selection()" [counts]="counts()" (selectedChange)="setSelection($event)" />
+  </div>
+</ams-facet-layout>
+
+<app-sponsor-dialog [(open)]="dialogOpen" (saved)="onSaved($event)" />

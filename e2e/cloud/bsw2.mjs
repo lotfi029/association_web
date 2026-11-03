@@ -139,7 +139,11 @@ try {
     ]);
     const rows = await r.json();
     await im.page.locator('.loading').waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
-    await im.page.waitForFunction((n) => document.querySelectorAll('tr.ams-table-row').length === n, rows.length, { timeout: 10000 }).catch(() => {});
+    // The table re-rendered with exactly this response's rows (a same-length page would pass a count-only wait).
+    await im.page.waitForFunction((nums) => {
+      const got = [...document.querySelectorAll('tr.ams-table-row td:first-child')].map((td) => /BEN_\d+/.exec(td.textContent)?.[0]);
+      return got.length === nums.length && got.every((g, i) => g === nums[i]);
+    }, rows.map((b) => b.familyNumber), { timeout: 10000 }).catch(() => {});
     const ui = (await im.page.locator('tr.ams-table-row td:first-child').allInnerTexts()).map((t) => /BEN_\d+/.exec(plainText(t))?.[0] ?? plainText(t).trim());
     return { ui, search: new URL(r.url()).search };
   };

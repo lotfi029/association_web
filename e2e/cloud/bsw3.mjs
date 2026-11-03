@@ -11,7 +11,7 @@
 // 5. the Storekeeper (View only) sees the list and no upload or remove, with 0 × 403.
 // Test data: KPROOF- names; files generated here (UTF-8 names), Arabic typed by Playwright; the only deletes are the
 // approved attachment removes on this proof's own KPROOF beneficiary.
-import { familyHead } from './famlib.mjs';
+import { closeOverlay, familyHead } from './famlib.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -109,25 +109,29 @@ try {
   await tab.waitFor();
   const upload = im.page.getByTestId('att-upload');
   const fileInput = upload.locator('input[type="file"]');
-  const titleInput = upload.getByLabel('عنوان المرفق');
-  const uploadButton = upload.getByRole('button', { name: /رفع المرفق|جارٍ الرفع/ });
+  // RD2: choosing a file opens the dialog `att-upload-dialog` (title «عنوان المرفق», save «رفع المرفق»); the inline title
+  // field and button are gone.
+  const upDlg = im.page.getByTestId('att-upload-dialog');
+  const titleInput = upDlg.getByLabel('عنوان المرفق');
+  const uploadButton = upDlg.getByTestId('dialog-save').locator('button');
 
   // Throttled upload (CDP, ~1 MB/s up): the busy state and the progress are observable on a real request.
   const cdp = await im.context.newCDPSession(im.page);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: -1, uploadThroughput: 1024 * 1024 });
-  await titleInput.fill(`KPROOF-صورة الهوية ${tag}`);
   await fileInput.setInputFiles(asFile(files.png));
+  await titleInput.fill(`KPROOF-صورة الهوية ${tag}`);
   const busy = { texts: new Set(), samples: 0, titleDisabled: false, dropDisabled: false, buttonDisabled: false };
   const [pngRes] = await Promise.all([
     im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${familyId}/attachments`), { timeout: 60000 }),
     (async () => {
       await uploadButton.click();
+      // RD2: the dialog keeps its «رفع المرفق» label while busy (no «جارٍ الرفع…» text without upload progress); the busy
+      // state is read from the disabled save button.
       for (let i = 0; i < 12; i++) {
         await im.page.waitForTimeout(250);
-        const text = plainText(await uploadButton.innerText()).replace(/\s+/g, ' ').trim();
-        if (!text.includes('جارٍ الرفع')) break;
-        busy.texts.add(text);
+        if (!(await upDlg.count()) || !(await uploadButton.isDisabled())) break;
+        busy.texts.add(plainText(await uploadButton.innerText()).replace(/\s+/g, ' ').trim());
         busy.samples++;
         busy.titleDisabled ||= await titleInput.isDisabled();
         busy.dropDisabled ||= (await upload.locator('.ams-file-drop--disabled').count()) === 1;
@@ -139,8 +143,8 @@ try {
   const texts = [...busy.texts];
   // The app's HttpClient runs on Angular's default fetch backend, which reports no upload progress: «جارٍ الرفع…», no %.
   proof.check(
-    'while uploading (5 MB at ~1 MB/s): «جارٍ الرفع…», the title, the file drop and the button disabled (one upload at a time)',
-    busy.samples >= 2 && texts.every((t) => t.startsWith('جارٍ الرفع…')) && busy.titleDisabled && busy.dropDisabled && busy.buttonDisabled,
+    'while uploading (5 MB at ~1 MB/s): the title, the file drop and the «رفع المرفق» button disabled (one upload at a time)',
+    busy.samples >= 2 && busy.titleDisabled && busy.dropDisabled && busy.buttonDisabled,
     `«${texts.join(' / ')}» over ${busy.samples} samples (${busy.samples * 250} ms+); disabled title ${busy.titleDisabled}, drop ${busy.dropDisabled}, button ${busy.buttonDisabled}`,
   );
   proof.check('png upload → 200 {id}, multipart title + file', pngRes.status() === 200 && (pngRes.request().headers()['content-type'] ?? '').startsWith('multipart/form-data'), `${pngRes.status()} ${(pngRes.request().headers()['content-type'] ?? '').slice(0, 30)}`);
@@ -150,8 +154,9 @@ try {
   const natural = await thumb.evaluate((img) => `${img.naturalWidth}x${img.naturalHeight}`);
   proof.check('the thumbnail is an authenticated blob: URL that decodes (64x48)', src.startsWith('blob:') && natural === '64x48', `${src.slice(0, 30)}… ${natural}`);
 
-  await titleInput.fill(`KPROOF-شهادة الميلاد ${tag}`);
+  await upDlg.waitFor({ state: 'detached', timeout: 10000 });
   await fileInput.setInputFiles(asFile(files.pdf));
+  await titleInput.fill(`KPROOF-شهادة الميلاد ${tag}`);
   const [pdfRes] = await Promise.all([
     im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${familyId}/attachments`)),
     uploadButton.click(),
@@ -183,7 +188,7 @@ try {
   await lightbox.waitFor({ state: 'detached' });
   await im.page.waitForTimeout(200);
   const backOnThumb = await thumbButton.evaluate((el) => document.activeElement === el);
-  const stillOnProfile = new URL(im.page.url()).pathname === `/families/${familyId}`;
+  const stillOnProfile = new URL(im.page.url()).pathname.startsWith(`/beneficiaries/${familyId}`);
   proof.check('Escape closes the lightbox only (the page stays), focus back on its thumbnail', backOnThumb && stillOnProfile, `focus on thumb ${backOnThumb}, page ${new URL(im.page.url()).pathname}`);
   const words = await latinWords(im.page, '[data-testid="beneficiary-attachments"]', { allow: [tag] });
   proof.check('attachments tab: Arabic only (file names and the type badges are data / dir=ltr)', words.length === 0, words.join(', ') || 'none');
@@ -194,9 +199,9 @@ try {
   const exeError = plainText(await upload.locator('.ams-file-drop__error').innerText());
   await fileInput.setInputFiles(asFile(files.big));
   const bigError = plainText(await upload.locator('.ams-file-drop__error').innerText());
-  proof.check('an .exe and an 11 MB png are refused client-side, no request', posts.length === before && exeError.includes('امتداد الملف غير مسموح به') && bigError.includes('10 ميجابايت') && (await uploadButton.isDisabled()), `«${exeError.replace(/\s+/g, ' ')}» / «${bigError}», POSTs +${posts.length - before}`);
-  await titleInput.fill(`KPROOF-مزيف ${tag}`);
+  proof.check('an .exe and an 11 MB png are refused client-side, no request', posts.length === before && exeError.includes('امتداد الملف غير مسموح به') && bigError.includes('10 ميجابايت') && (await upDlg.count()) === 0, `«${exeError.replace(/\s+/g, ' ')}» / «${bigError}», POSTs +${posts.length - before}`);
   await fileInput.setInputFiles(asFile(files.fake));
+  await titleInput.fill(`KPROOF-مزيف ${tag}`);
   const [fakeRes] = await Promise.all([
     im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${familyId}/attachments`)),
     uploadButton.click(),
@@ -205,6 +210,7 @@ try {
   const fakeText = plainText(await im.page.getByTestId('att-upload-error').innerText());
   proof.check('a «.pdf» holding MZ bytes → 400 AttachmentContentMismatch, the server Arabic shown, nothing stored', fakeRes.status() === 400 && fakeBody.title === 'Beneficiary.AttachmentContentMismatch' && fakeText === fakeBody.detail && attachmentCount() === 2, `${fakeRes.status()} ${fakeBody.title} «${fakeText}»; psql rows ${attachmentCount()}`);
   await proof.step(im, 'uploads + refusals');
+  await closeOverlay(im.page, upDlg);
 
   // --- 3. remove through the confirm dialog ------------------------------------------------------------------------------
   const deletes = [];
@@ -299,8 +305,9 @@ try {
   const loaded = await lazy.page.locator('.att__thumb img').count();
   proof.check('scrolling down loads the rest (still ≤ 4 in flight, each fetched once)', loaded === total && peak <= 4 && new Set(fetched).size === fetched.length && fetched.length === total, `loaded ${loaded}/${total}, fetches ${fetched.length}, peak ${peak}`);
   await proof.step(lazy, 'thumbnails lazy-loaded');
-  await lazy.page.getByRole('link', { name: 'الأسر' }).first().click();
-  await lazy.page.waitForURL((u) => u.pathname === '/families');
+  // RD2: the sidebar entry is «المستفيدون» (`bens`, /beneficiaries); an in-app navigation, as the old «الأسر» link.
+  await lazy.page.locator('a[data-nav-id="bens"]').first().dispatchEvent('click');
+  await lazy.page.waitForURL((u) => u.pathname === '/beneficiaries');
   await lazy.page.waitForTimeout(300);
   const blobs = await lazy.page.evaluate(() => ({ created: window.__blobs.created.length, revoked: window.__blobs.revoked.length, open: window.__blobs.created.filter((u) => !window.__blobs.revoked.includes(u)).length }));
   proof.check('leaving the page revokes every object URL it created (W-R3)', blobs.created >= total && blobs.revoked === blobs.created && blobs.open === 0, JSON.stringify(blobs));

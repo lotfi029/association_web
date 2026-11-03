@@ -87,32 +87,45 @@ log(`data: active ${active}, linked ${linked} (sponsorship ${sponsorshipId}, ${p
 
 const browser = await launch();
 try {
-  const deleteButton = (page) => page.getByTestId('ben-delete');
+  // RD2: «حذف الأسرة» (`ben-delete`) is now the «المزيد» menu's «حذف المستفيد» item (`profile-more`).
+  const more = (page) => page.getByTestId('profile-more');
+  const deleteItems = async (page) => {
+    if (!(await more(page).count())) return 0;
+    await more(page).click();
+    const n = await page.getByRole('button', { name: /حذف المستفيد/ }).count();
+    await page.keyboard.press('Escape');
+    return n;
+  };
+  const clickDelete = async (page) => {
+    await more(page).click();
+    await page.getByRole('button', { name: /حذف المستفيد/ }).click();
+  };
+  const headerButtons = async (page) => (await page.getByTestId('beneficiary-profile').innerText()).replace(/\s+/g, ' ');
 
   // --- 1. who sees the button ---------------------------------------------------------------------------------------------
   const ad = await login(browser, 'Admin');
   await visit(ad.page, `/families/${active}`);
   await ad.page.getByTestId('beneficiary-profile').waitFor();
-  await ad.page.getByRole('button', { name: 'تعديل', exact: true }).waitFor();
-  proof.check('Admin, an ACTIVE beneficiary: no «حذف الأسرة»', (await deleteButton(ad.page).count()) === 0, 'buttons: ' + (await ad.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
+  await more(ad.page).waitFor();
+  proof.check('Admin, an ACTIVE beneficiary: no «حذف المستفيد»', (await deleteItems(ad.page)) === 0, 'header: ' + (await headerButtons(ad.page)));
   await proof.step(ad, 'active beneficiary');
 
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, `/families/${free}`);
   await im.page.getByTestId('family-status-open').waitFor(); // FC W1: «تغيير حالة الأسرة» replaced «تفعيل»
-  proof.check('InventoryManager, an INACTIVE beneficiary: no «حذف الأسرة» (no Inventory.Beneficiaries.Delete)', (await deleteButton(im.page).count()) === 0, (await im.page.locator('.form-actions').first().innerText()).replace(/\s+/g, ' '));
+  proof.check('InventoryManager, an INACTIVE beneficiary: no «حذف المستفيد» (no Inventory.Beneficiaries.Delete)', (await deleteItems(im.page)) === 0, await headerButtons(im.page));
   await proof.step(im, 'inactive, no delete permission');
   await im.context.close();
 
   // --- 2. 409 InUse --------------------------------------------------------------------------------------------------------
   await visit(ad.page, `/families/${linked}`);
-  await deleteButton(ad.page).waitFor();
-  await deleteButton(ad.page).click();
-  const dialog = ad.page.getByRole('dialog', { name: 'حذف الأسرة' });
+  await more(ad.page).waitFor();
+  await clickDelete(ad.page);
+  const dialog = ad.page.getByRole('dialog', { name: 'حذف المستفيد' });
   await dialog.waitFor();
   const [inUse] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/families/${linked}`)),
-    dialog.getByRole('button', { name: 'حذف الأسرة' }).click(),
+    dialog.getByRole('button', { name: 'حذف المستفيد' }).click(),
   ]);
   const body = await inUse.json();
   const panel = ad.page.getByTestId('ben-delete-error');
@@ -135,20 +148,21 @@ try {
     if (r.method() === 'DELETE') deletes.push(r.url());
   });
   await visit(ad.page, `/families/${free}`);
-  await deleteButton(ad.page).waitFor();
-  await deleteButton(ad.page).click();
+  await more(ad.page).waitFor();
+  await clickDelete(ad.page);
   await dialog.waitFor();
   const desc = plainText(await dialog.locator('p').innerText());
   await dialog.getByRole('button', { name: 'رجوع' }).click();
   await dialog.waitFor({ state: 'detached' });
-  proof.check('«رجوع» keeps the beneficiary: no DELETE, focus back on «حذف الأسرة»', deletes.length === 0 && (await deleteButton(ad.page).evaluate((el) => el.contains(document.activeElement))), `«${desc}»`);
-  await deleteButton(ad.page).click();
+  await ad.page.waitForTimeout(200);
+  proof.check('«رجوع» keeps the beneficiary: no DELETE, focus back on «المزيد» (the menu that opened it)', deletes.length === 0 && (await more(ad.page).evaluate((el) => el.contains(document.activeElement) || el === document.activeElement)), `«${desc}»`);
+  await clickDelete(ad.page);
   await dialog.waitFor();
   const [gone] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/families/${free}`)),
-    dialog.getByRole('button', { name: 'حذف الأسرة' }).click(),
+    dialog.getByRole('button', { name: 'حذف المستفيد' }).click(),
   ]);
-  await ad.page.waitForURL((u) => u.pathname === '/families', { timeout: 10000 });
+  await ad.page.waitForURL((u) => u.pathname === '/beneficiaries', { timeout: 10000 });
   const rows = psql(
     `select (select count(*) from ben."Families" where "Id" = '${free}'), (select count(*) from ben."FamilyCaseTypes" where "FamilyId" = '${free}'), (select count(*) from ben."Attachments" where "FamilyId" = '${free}')`,
   );
@@ -156,7 +170,7 @@ try {
     `select action, old_values -> 'deleteSnapshot' ->> 'fullNameAr', old_values -> 'deleteSnapshot' -> 'attachments' -> 0 ->> 'title', old_values -> 'deleteSnapshot' -> 'caseTypesAr' ->> 0 from shared.audit_logs where entity_name in ('Family', 'Beneficiary') and entity_id = '${free}' and action = 3`,
   );
   proof.check(
-    '«حذف الأسرة» → DELETE 204 → /beneficiaries; psql: beneficiary 0, case types 0, attachments 0; audit Delete row with deleteSnapshot',
+    '«حذف المستفيد» → DELETE 204 → /beneficiaries; psql: beneficiary 0, case types 0, attachments 0; audit Delete row with deleteSnapshot',
     gone.status() === 204 && rows === '0|0|0' && audit.startsWith('3|') && audit.includes(`KPROOF-مرفق للحذف ${tag}`) && audit.includes(caseTypes[0].nameAr),
     `${gone.status()}; psql ${rows}; audit ${audit}`,
   );

@@ -110,7 +110,7 @@ There is 0 horizontal overflow at every width checked (spm-w2: 8 screens × 4 wi
 | gates | hex 0, date 0, NameEn 0, secret 0, terms 0 (27 keys, 0 enum-label twin hits), media ok, forms 0, page-size 0 |
 | dotnet build -warnaserror, format, domain-throws, nameen, resx (0 missing), check-ledgers | all clean |
 | API kproof (spm bs fam fc1 fc2 fc3 fcfix1 fcfix2 rd2 csv1 ex1 ex2 fin5 fin8 fin9 fin10 rv6) | 224/234, then re-runs after the fixes. Left: environment gaps only — bs A6.1 (no kitchen production order), fc1 1.5/1.9 (no pre-FamilyRenameV1 rows), rd2 10 (no 2,000-family seed), rv6 1 (only 7 newly paged lists have ≥ 2 rows in this DB). SPM-caused, fixed: bs A8.4 (column positions), rd2 8 (fixed count), fam A2.1 / bs A3.5 (dev role). ex2 needed dotnet on PATH (passes) |
-| w12 all roles | 724 steps, 3 failures — all the dev role's English description on /roles, since made Arabic; re-run below |
+| w12 all roles | **756 steps, 0 failures** (re-run). The first run had 3 failures, all the runtime dev role's English description on /roles; it is Arabic now |
 | migrated web proofs | bsw0b/1/2/3/4, rd2-r3/r4/r5, exw1, fcw0/1, famw1/2, d7, w11: 0 failures. rd2-r6 37/0 and fcw2 57/0 after the label updates. bsw0: 1 pre-existing failure (transactions register date range; not touched by SPM). rd2-z: «عالية»+«القاهرة» has 0 rows in this DB (seed data). Retired (they drove the replaced installment UI): bsw5a, bsw5b, famw3, fu1, w10 |
 | SPM web proofs | spm-w1 60/0, spm-w2 48/0, spm-w3 65/0, spm-z 51/0 |
 

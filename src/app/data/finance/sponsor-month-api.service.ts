@@ -11,6 +11,7 @@ import type {
   SponsorMonthRow,
   SponsorPastMonth,
   SponsorPaymentRequest,
+  FamilySponsorshipLine,
   SponsorPaymentResult,
   WaitingSponsorshipNeed,
 } from './models/sponsor-month.model';
@@ -53,6 +54,16 @@ export class SponsorMonthApiService {
 
   waiting(page: number, pageSize = 20): Observable<Paged<WaitingSponsorshipNeed>> {
     return this.paged<WaitingSponsorshipNeed>('/api/finance/sponsorship-needs/waiting', { page, pageSize });
+  }
+
+  /** The household's sponsorship lines with their coverage (Finance view; the wizard's step 2 and «تحويل إلى كفالة»). */
+  familyLines(familyId: string): Observable<readonly FamilySponsorshipLine[]> {
+    return this.http.get<readonly FamilySponsorshipLine[]>(`/api/finance/sponsorship-needs/family/${familyId}`);
+  }
+
+  /** «n بانتظار كافل» per household (`{ [familyId]: count }`). */
+  waitingCounts(familyIds: readonly string[]): Observable<Readonly<Record<string, number>>> {
+    return this.http.get<Readonly<Record<string, number>>>('/api/finance/sponsorship-needs/waiting-counts', { params: { familyIds: familyIds.join(',') } });
   }
 
   recordPayment(supplierId: string, body: SponsorPaymentRequest): Observable<SponsorPaymentResult> {

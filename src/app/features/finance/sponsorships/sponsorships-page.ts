@@ -3,23 +3,21 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
-import { todayCairo } from '@core/date/date';
+import { of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
-import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
-import { ReferenceLookupsApiService } from '@data/reference/services/reference-lookups-api.service';
 import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
-import type { SponsorshipPage, SponsorshipRequest, SponsorshipSummary } from '@data/finance/models/sponsorship.model';
+import type { SponsorshipPage, SponsorshipSummary } from '@data/finance/models/sponsorship.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumOptions } from '@util/enum-labels';
-import { monthStatusLabel, monthStatusVariant } from '@util/sponsorship-month';
-import { ToastBus } from '@util/toast-bus';
+import { formatMonth } from '@util/date';
+import { monthStatusLabel, monthStatusVariant, sponsorStatusLabel, sponsorStatusVariant } from '@util/sponsorship-month';
+import { AddHouseholdPreset, AddHouseholdWizard } from './month/add-household-wizard';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -32,21 +30,19 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { safeValue } from '../shared/finance-errors';
 import { FinanceBeneficiaryPicker } from './finance-beneficiary-picker';
 import { SponsorshipDrawer } from './sponsorship-drawer';
-import { errorCode, sponsorshipErrorMessage } from './sponsorship-errors';
-import { SponsorshipForm, SponsorshipFormValue } from './sponsorship-form';
-import { periodText, periodicityLabel, round2, sponsorshipStatusPill } from './sponsorship-view';
+import { sponsorshipErrorMessage } from './sponsorship-errors';
+import { round2, sponsorshipStatusPill } from './sponsorship-view';
 
+/** SPM (UI spec §6): the monthly columns; a legacy (model 1) row reads «سجل قديم». */
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'الرقم' },
+  { key: 'number', label: 'الرقم', stackRole: 'main' },
   { key: 'sponsor', label: 'الكافل' },
   { key: 'beneficiary', label: 'المستفيد › الفرد' },
-  { key: 'amount', label: 'المبلغ / الفترة', numeric: true },
-  { key: 'preset', label: 'الدورية' },
-  { key: 'period', label: 'الفترة' },
-  { key: 'received', label: 'المحصَّل', numeric: true },
-  { key: 'overdue', label: 'المتأخر', numeric: true },
-  { key: 'month', label: 'هذا الشهر' },
-  { key: 'status', label: 'الحالة' },
+  { key: 'need', label: 'بند الاحتياج' },
+  { key: 'amount', label: 'المبلغ الشهري', numeric: true },
+  { key: 'start', label: 'من شهر' },
+  { key: 'month', label: 'هذا الشهر', stackRole: 'end' },
+  { key: 'status', label: 'الحالة', hideAt: 'tablet' },
 ];
 
 /**
@@ -70,17 +66,20 @@ const COLUMNS: readonly TableColumn[] = [
     AmsCellTemplateDirective,
     FinanceBeneficiaryPicker,
     SponsorshipDrawer,
-    SponsorshipForm,
+    AddHouseholdWizard,
   ],
   templateUrl: './sponsorships-page.html',
   styleUrls: ['../shared/finance.scss', './sponsorships.scss'],
 })
 export class SponsorshipsPage {
-  protected readonly monthLabel = monthStatusLabel;
-  protected readonly monthVariant = monthStatusVariant;
+  /** «هذا الشهر»: a Monthly row's sponsor status (UI spec §1); a legacy row keeps its old words. */
+  protected readonly monthLabel = (r: SponsorshipSummary) => (r.model === 2 ? sponsorStatusLabel(r.thisMonthStatus) : monthStatusLabel(r.thisMonthStatus));
+  protected readonly monthVariant = (r: SponsorshipSummary) => (r.model === 2 ? sponsorStatusVariant(r.thisMonthStatus) : monthStatusVariant(r.thisMonthStatus));
+  protected readonly formatMonth = formatMonth;
+  /** D-18 (S2): `?model=1` - the dashboard's «كفالات بنظام قديم» link, passed to the list API as `model`. */
+  protected readonly modelFilter = signal<1 | 2 | null>(null);
   private readonly api = inject(SponsorshipsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly fundScope = inject(FundScopeStore);
   private readonly router = inject(Router);
@@ -135,27 +134,10 @@ export class SponsorshipsPage {
     const q = inject(ActivatedRoute).snapshot.queryParamMap;
     const familyId = q.get('familyId');
     const sponsorId = q.get('sponsorId');
-    openOnNewParam(() => this.canManage(), () => true, () => void this.openCreateFor(familyId, sponsorId), ['familyId', 'sponsorId']);
-  }
-
-  private readonly lookups = inject(FinanceLookupsApiService);
-  private readonly referenceLookups = inject(ReferenceLookupsApiService);
-
-  private async openCreateFor(familyId: string | null, sponsorId: string | null = null): Promise<void> {
-    let form = emptyForm();
-    if (sponsorId) {
-      const rows = await firstValueFrom(this.referenceLookups.supplierLookup({ ids: [sponsorId], activeOnly: false })).catch(() => []);
-      const row = rows.find((r) => r.id === sponsorId);
-      if (row) form = { ...form, sponsorId: row.id, sponsorLabel: row.nameAr };
-    }
-    if (familyId) {
-      const rows = await firstValueFrom(this.lookups.beneficiaries({ ids: [familyId] })).catch(() => []);
-      const row = rows.find((r) => r.id === familyId);
-      if (row) form = { ...form, familyId: row.id, beneficiaryLabel: row.fullNameAr };
-    }
-    this.createInitial.set(form);
-    this.createError.set(null);
-    this.showCreate.set(true);
+    const needLineId = q.get('needLineId');
+    const model = q.get('model');
+    if (model === '1' || model === '2') this.modelFilter.set(Number(model) as 1 | 2);
+    openOnNewParam(() => this.canManage(), () => true, () => this.openCreate({ familyId, sponsorId, needLineId }), ['familyId', 'sponsorId', 'needLineId']);
   }
 
   protected readonly list = httpResource<SponsorshipPage>(() => {
@@ -165,13 +147,17 @@ export class SponsorshipsPage {
     if (this.beneficiaryFilter()) params['familyId'] = this.beneficiaryFilter()!.id;
     if (this.beneficiaryFilter() && this.memberFilter()) params['beneficiaryId'] = this.memberFilter();
     if (this.overdueOnly()) params['overdueOnly'] = true;
+    const model = this.modelFilter();
+    if (model) params['model'] = model;
     return { url: '/api/finance/sponsorships', params };
   });
   protected readonly listError = computed(() => {
     const error = this.list.error();
     return error ? sponsorshipErrorMessage(error, this.errorDisplay) : null;
   });
-  protected readonly rows = computed(() => safeValue(this.list)?.items ?? []);
+  protected readonly rows = computed(() => {
+    return safeValue(this.list)?.items ?? [];
+  });
   protected readonly totalCount = computed(() => safeValue(this.list)?.totalCount ?? 0);
 
   protected readonly metrics = computed(() => {
@@ -225,7 +211,11 @@ export class SponsorshipsPage {
       case 'sponsor':
         return row.sponsorNameAr;
       case 'month':
-        return monthStatusLabel(row.thisMonthStatus);
+        return this.monthLabel(row);
+      case 'need':
+        return row.model === 2 ? (row.needCategoryNameAr ?? 'بدون بند') : 'سجل قديم';
+      case 'start':
+        return row.model === 2 ? formatMonth(row.startMonth) : '—';
       case 'beneficiary':
         return [
           row.familyNumber ? `مستفيد ${row.familyNumber}` : null,
@@ -235,15 +225,7 @@ export class SponsorshipsPage {
           .filter(Boolean)
           .join(' — ');
       case 'amount':
-        return money(row.amount);
-      case 'preset':
-        return periodicityLabel(row);
-      case 'period':
-        return periodText(row);
-      case 'received':
-        return money(row.totals.received);
-      case 'overdue':
-        return row.totals.overdue > 0 ? money(row.totals.overdue) : '—';
+        return money(row.monthlyAmount ?? row.amount);
       case 'status':
         return sponsorshipStatusPill(row.status).label;
       default:
@@ -251,41 +233,20 @@ export class SponsorshipsPage {
     }
   };
 
-  // ─── new sponsorship ──────────────────────────────────────────────────────────────────────
+  // ─── new sponsorship (SPM: the Monthly model, plan §4.3) ──────────────────────────────────
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Sponsorships.Manage));
-  protected readonly showCreate = signal(false);
-  protected readonly createInitial = signal<SponsorshipFormValue>(emptyForm());
-  protected readonly creating = signal(false);
-  protected readonly createError = signal<string | null>(null);
-  protected readonly createErrorCode = signal<string | null>(null);
+  protected readonly createOpen = signal(false);
+  protected readonly createPreset = signal<AddHouseholdPreset | null>(null);
 
-  protected toggleCreate(): void {
-    if (this.showCreate()) {
-      this.showCreate.set(false);
-      return;
-    }
-    this.createInitial.set(emptyForm());
-    this.createError.set(null);
-    this.showCreate.set(true);
+  protected openCreate(preset: AddHouseholdPreset | null = null): void {
+    if (!this.canManage()) return;
+    this.createPreset.set(preset);
+    this.createOpen.set(true);
   }
 
-  protected async create(request: SponsorshipRequest): Promise<void> {
-    if (!this.canManage()) return;
-    this.creating.set(true);
-    this.createError.set(null);
-    this.createErrorCode.set(null);
-    try {
-      const { id } = await firstValueFrom(this.api.create(request));
-      this.toast.show('أُنشئت الكفالة مسودة. فعّلها لتوليد جدول الشهور.', 'success');
-      this.showCreate.set(false);
-      this.list.reload();
-      this.drawer.open(id);
-    } catch (error: unknown) {
-      this.createError.set(sponsorshipErrorMessage(error, this.errorDisplay));
-      this.createErrorCode.set(errorCode(error));
-    } finally {
-      this.creating.set(false);
-    }
+  protected created(c: { readonly id: string }): void {
+    this.list.reload();
+    this.drawer.open(c.id);
   }
 
   protected onChanged(): void {
@@ -293,24 +254,3 @@ export class SponsorshipsPage {
   }
 }
 
-function emptyForm(): SponsorshipFormValue {
-  // BS-A5: open-ended by default — no end date; the schedule grows a year ahead.
-  return {
-    sponsorId: null,
-    sponsorLabel: null,
-    familyId: null,
-    beneficiaryLabel: null,
-    fundId: '',
-    categoryId: '',
-    amount: null,
-    preset: 'Monthly',
-    intervalUnit: 'Month',
-    intervalCount: 1,
-    startDate: todayCairo(),
-    endDate: '',
-    purpose: '',
-    notes: '',
-    beneficiaryId: null,
-    memberLabel: null,
-  };
-}

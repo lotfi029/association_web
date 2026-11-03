@@ -1,42 +1,25 @@
 <div class="pagehead">
   <div>
     <h1>الكفالات</h1>
-    <p>
-      كفالة بين متبرع (من سجل الموردين والمتبرعين) ومستفيد: مبلغ كل فترة، وجدول استحقاقات يُولَّد عند التفعيل. كل دفعة تُسجَّل
-      إيرادًا بانتظار الاعتماد وتُوزَّع على الأقساط الأقدم عند اعتمادها.
-    </p>
+    <p>نفس الصفحة والفلاتر الحالية — المبلغ الشهري بدل الأقساط، وعمود «هذا الشهر» من شهر الكافل.</p>
   </div>
   @if (canManage()) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="toggleCreate()">{{ showCreate() ? 'إغلاق' : 'كفالة جديدة' }}</ams-button>
+      <ams-button variant="primary" (click)="openCreate()" data-testid="spn-new">كفالة جديدة</ams-button>
     </div>
   }
 </div>
 
-@if (showCreate()) {
-  <ams-card heading="كفالة جديدة" subheading="تبدأ مسودة — الجدول يُولَّد عند التفعيل">
-    <app-sponsorship-form
-      [initial]="createInitial()"
-      submitLabel="إنشاء الكفالة"
-      [busy]="creating()"
-      [error]="createError()"
-      [errorCode]="createErrorCode()"
-      (submitted)="create($event)"
-    />
-  </ams-card>
-}
-
 <div class="spn-metrics" data-testid="spn-metrics">
   <ams-metric label="كفالات نشطة" [value]="metrics().active" [detail]="caption('من ' + metrics().count)" />
-  <ams-metric label="المحصَّل" [value]="money(metrics().received)" [detail]="caption('كل الفترات')" />
-  <ams-metric label="المتبقي" [value]="money(metrics().remaining)" [detail]="caption('غير المسدد من المستحق — المفتوحة حتى اليوم')" />
-  <ams-metric
-    label="المتأخر"
-    [value]="money(metrics().overdue)"
-    [detail]="caption(metrics().overdueCount > 0 ? metrics().overdueCount + ' كفالة متأخرة بعد مهلة كافلها' : 'بعد مهلة كل كافل')"
-    [trend]="metrics().overdueCount > 0 ? 'warn' : 'neutral'"
-  />
 </div>
+
+@if (modelFilter() === 1) {
+  <p class="note" data-testid="spn-model-filter">
+    تُعرض الكفالات بنظام قديم فقط (في الصفحة المعروضة).
+    <a class="btn-link" href="/finance/sponsorships?tab=sponsorships" (click)="$event.preventDefault(); modelFilter.set(null)">عرض الكل</a>
+  </p>
+}
 
 <ams-card [flush]="true">
   <div class="filters" data-testid="sponsorship-filters">
@@ -92,21 +75,25 @@
         }
         {{ row.familyNameAr }}
         @if (row.member; as m) {
-          <span class="spn-member">— {{ m.fullNameAr }} ({{ m.relationAr }})</span>
+          <span class="spn-member">› {{ m.fullNameAr }} ({{ m.relationAr }})</span>
           @if (m.isOrphan) {
             <ams-pill variant="info">يتيم</ams-pill>
           }
+        } @else {
+          <small class="spn-member spn-member--all">كل الأسرة</small>
         }
       </ng-template>
-      <ng-template amsCellTemplate="overdue" let-row>
-        @if (row.totals.overdue > 0) {
-          <ams-pill variant="danger">{{ money(row.totals.overdue) }}</ams-pill>
+      <ng-template amsCellTemplate="need" let-row>
+        @if (row.model !== 2) {
+          <ams-pill variant="neutral">سجل قديم</ams-pill>
+        } @else if (row.needCategoryNameAr) {
+          {{ row.needCategoryNameAr }}
         } @else {
-          —
+          <ams-pill variant="neutral">بدون بند</ams-pill>
         }
       </ng-template>
       <ng-template amsCellTemplate="month" let-row>
-        <ams-pill [variant]="monthVariant(row.thisMonthStatus)" [attr.data-testid]="'sponsorship-month-' + row.number">{{ monthLabel(row.thisMonthStatus) }}</ams-pill>
+        <ams-pill [variant]="monthVariant(row)" [attr.data-testid]="'sponsorship-month-' + row.number">{{ monthLabel(row) }}</ams-pill>
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
@@ -114,5 +101,7 @@
     </ams-paged-table>
   </ams-card>
 }
+
+<app-add-household-wizard [(open)]="createOpen" title="كفالة جديدة" [full]="true" [preset]="createPreset()" (saved)="created($event)" />
 
 <app-sponsorship-drawer [sponsorshipId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

@@ -1,4 +1,7 @@
 import { httpResource } from '@angular/common/http';
+import { SponsorMonthApiService } from '@data/finance/sponsor-month-api.service';
+import { formatMonth } from '@util/date';
+import { currentMonthIso, monthField, monthIso } from './month/spm-shared';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { canOpen } from '@core/nav/ia';
@@ -122,7 +125,12 @@ export class SponsorshipDrawer {
   protected readonly canRecord = computed(() => this.permissions.has(FinancePermissions.Sponsorships.RecordPayment));
   protected readonly canApprove = computed(() => this.permissions.has(FinancePermissions.Transactions.Approve));
   protected readonly canViewTransactions = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
-  protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canManage() ? [...BASE_TABS, SETTINGS_TAB] : BASE_TABS));
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => {
+    // SPM: a Monthly row has no schedule (a converted one keeps its old installments, read-only).
+    const d = safeValue(this.detail);
+    const base = this.monthly() && (!d || d.installments.length === 0) ? BASE_TABS.filter((t) => t.id !== 'sch') : BASE_TABS;
+    return this.canManage() ? [...base, SETTINGS_TAB] : base;
+  });
   protected readonly activeTabId = signal('info');
   protected readonly busy = signal(false);
   /** FAM-W3 (V3): a family name is a link only when the caller may open the families page. */
@@ -137,6 +145,85 @@ export class SponsorshipDrawer {
     const id = this.sponsorshipId();
     return id ? `/api/finance/sponsorships/${id}` : undefined;
   });
+  // ─── SPM: the Monthly model (plan §4.3) ───────────────────────────────────────────────────
+  private readonly monthApi = inject(SponsorMonthApiService);
+  /** SPM: the detail read carries the monthly fields itself (`model`, monthly amount, months, need line). */
+  protected readonly row = computed(() => safeValue(this.detail) ?? null);
+  /** Model 2: month-based actions only; no legacy payment (the API answers 409 `Sponsorship.ModelMonthly`). */
+  protected readonly monthly = computed(() => this.row()?.model === 2);
+  protected readonly formatMonth = formatMonth;
+  protected readonly monthField = monthField;
+  protected readonly monthAmend = signal<{ amount: number | null; fromMonth: string | null }>({ amount: null, fromMonth: null });
+  protected readonly pauseMonth = signal<string | null>(null);
+  protected readonly resumeMonth = signal<string | null>(null);
+  protected readonly lastMonth = signal<string | null>(null);
+
+  protected async submitMonthAmend(): Promise<void> {
+    const d = this.manageable('Active', 'Suspended');
+    if (!d || !this.monthly()) return;
+    const a = this.monthAmend();
+    if (!isMoney(a.amount, false)) {
+      this.error.set('أدخل مبلغًا أكبر من صفر.');
+      return;
+    }
+    if (!a.fromMonth) {
+      this.error.set('اختر الشهر.');
+      return;
+    }
+    const amount = a.amount;
+    const from = a.fromMonth;
+    await this.run(() => firstValueFrom(this.monthApi.amend(d.id, amount, from)), `عُدّل المبلغ الشهري إلى ${money(amount)} من ${formatMonth(from)}.`);
+  }
+
+  protected async pauseMonthly(): Promise<void> {
+    const d = this.manageable('Active');
+    const from = this.pauseMonth();
+    if (!d || !this.monthly()) return;
+    if (!from) {
+      this.error.set('اختر الشهر.');
+      return;
+    }
+    await this.run(() => firstValueFrom(this.monthApi.pause(d.id, from)), `أُوقفت الكفالة مؤقتًا من ${formatMonth(from)}.`);
+  }
+
+  protected async resumeMonthly(): Promise<void> {
+    const d = this.manageable('Suspended');
+    const month = this.resumeMonth();
+    if (!d || !this.monthly()) return;
+    if (!month) {
+      this.error.set('اختر الشهر.');
+      return;
+    }
+    await this.run(() => firstValueFrom(this.monthApi.resume(d.id, month)), `استُؤنفت الكفالة من ${formatMonth(month)}.`);
+  }
+
+  protected async endMonthly(kind: 'end' | 'cancel'): Promise<void> {
+    const d = this.manageable('Active', 'Suspended');
+    const last = this.lastMonth();
+    if (!d || !this.monthly()) return;
+    if (!last) {
+      this.error.set('اختر آخر شهر.');
+      return;
+    }
+    this.reasonTitle.set(kind === 'end' ? 'إنهاء الكفالة' : 'إلغاء الكفالة');
+    this.reasonConfirm.set(kind === 'end' ? 'إنهاء الكفالة' : 'إلغاء الكفالة');
+    const reason = await this.reasonDialog().request();
+    if (reason === null) return;
+    await this.run(
+      () => firstValueFrom(kind === 'end' ? this.monthApi.end(d.id, last, reason) : this.monthApi.cancel(d.id, last, reason)),
+      kind === 'end' ? `انتهت الكفالة بعد ${formatMonth(last)}.` : `أُلغيت الكفالة بعد ${formatMonth(last)}.`,
+    );
+  }
+
+  protected setMonthAmend(key: 'amount' | 'fromMonth', value: unknown): void {
+    this.monthAmend.update((a) => ({ ...a, [key]: key === 'fromMonth' ? monthIso(value as string | null) : (value as number | null) }));
+  }
+
+  protected setMonthSignal(target: 'pause' | 'resume' | 'last', value: string | null): void {
+    const iso = monthIso(value);
+    (target === 'pause' ? this.pauseMonth : target === 'resume' ? this.resumeMonth : this.lastMonth).set(iso);
+  }
+
   protected readonly detailError = computed(() => {
     const error = this.detail.error();
     return error ? sponsorshipErrorMessage(error, this.errorDisplay) : null;
@@ -167,6 +254,10 @@ export class SponsorshipDrawer {
       untracked(() => {
         this.amend.set({ amount: d.amount, effectiveDate: this.today < d.startDate ? d.startDate : this.today, makeOpenEnded: false });
         this.suspendFrom.set(this.today);
+        this.monthAmend.set({ amount: d.amount, fromMonth: currentMonthIso() });
+        this.pauseMonth.set(currentMonthIso());
+        this.resumeMonth.set(currentMonthIso());
+        this.lastMonth.set(currentMonthIso());
         // One period's amount; more is allowed (an advance), the API allocates it at approval.
         this.payment.update((p) => ({ ...p, amount: d.amount, date: this.today }));
       });
@@ -321,7 +412,7 @@ export class SponsorshipDrawer {
   // ─── payments ─────────────────────────────────────────────────────────────────────────────
   protected readonly canPay = computed(() => {
     const d = safeValue(this.detail);
-    return !!d && this.canRecord() && (d.status === 'Active' || d.status === 'Suspended');
+    return !!d && this.canRecord() && !this.monthly() && (d.status === 'Active' || d.status === 'Suspended');
   });
   protected readonly payment = signal<PaymentForm>({ amount: null, accountId: '', date: '', method: '', reference: '', notes: '' });
   protected readonly paymentError = signal<string | null>(null);

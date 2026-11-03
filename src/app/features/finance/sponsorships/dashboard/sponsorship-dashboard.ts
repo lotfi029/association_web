@@ -1,154 +1,428 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { formatDateRange, todayCairo } from '@core/date/date';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { of } from 'rxjs';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
-import type { SponsorDueRow, SponsorshipDashboard } from '@data/finance/models/sponsorship.model';
+import type { SponsorMonthRow, WaitingSponsorshipNeed } from '@data/finance/models/sponsor-month.model';
+import { SponsorMonthApiService } from '@data/finance/sponsor-month-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
-import { telHref, waHref } from '@util/phone';
+import { formatMonth } from '@util/date';
+import { enumLabel } from '@util/enum-labels';
+import { readJson, writeJson } from '@util/safe-storage';
+import { priorityLabel, priorityTone, sponsorStatusLabel, sponsorStatusVariant } from '@util/sponsorship-month';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsDateRange } from '@ui/field/date-range';
+import { AmsIcon } from '@ui/icon/icon';
+import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
-import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
+import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AddHouseholdPreset, AddHouseholdWizard } from '../month/add-household-wizard';
+import { ApplyBalanceDialog } from '../month/apply-balance-dialog';
+import { ConvertNeedDialog, ConvertTarget } from '../month/convert-need-dialog';
+import { SponsorMonthDetails, reasonTone } from '../month/sponsor-month-details';
+import { SponsorPaymentDialog } from '../month/sponsor-payment-dialog';
+import { shiftMonth } from '../month/spm-shared';
+import { SpmKpi, SpmKpis } from '../month/spm-kpis';
 
-interface Range {
-  readonly from: string;
-  readonly to: string;
-  /** '' = every fund in the caller's scope. */
-  readonly fundId: string;
-}
+const PAGE_SIZE = 20;
+const VIEW_KEY_PREFIX = 'ams.spm.view.';
+/** D-21: the route presets other screens open this tab with; dropped from the URL once used. */
+const PRESET_KEYS = ['addHousehold', 'sponsorId', 'familyId', 'needLineId', 'convert', 'pay', 'sponsor', 'balance'] as const;
+
+const SPONSOR_COLUMNS: readonly TableColumn[] = [
+  { key: 'sponsor', label: 'الكافل', stackRole: 'main' },
+  { key: 'households', label: 'المستفيدون', numeric: true },
+  { key: 'month', label: 'الشهر' },
+  { key: 'required', label: 'المطلوب', numeric: true },
+  { key: 'paid', label: 'المدفوع', numeric: true },
+  { key: 'remaining', label: 'المتبقي', numeric: true },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+  { key: 'balance', label: 'الرصيد', numeric: true, hideAt: 'tablet' },
+  { key: 'last', label: 'آخر دفعة', hideAt: 'tablet' },
+];
+
+const WAITING_COLUMNS: readonly TableColumn[] = [
+  { key: 'family', label: 'المستفيد', stackRole: 'main' },
+  { key: 'line', label: 'البند' },
+  { key: 'need', label: 'مبلغ الاحتياج', numeric: true },
+  { key: 'covered', label: 'المغطّى', numeric: true },
+  { key: 'uncovered', label: 'المتبقي', numeric: true },
+  { key: 'priority', label: 'الأولوية', stackRole: 'end' },
+  { key: 'days', label: 'أيام الانتظار', numeric: true },
+  { key: 'pick', label: 'اختيار كافل', stackRole: 'action' },
+];
 
 /**
- * BS-W5b (BS-A9 D2–D6; Main.dc.html) — «لوحة الكفالات», the first tab of «الكفالات»: `GET
- * /api/finance/sponsorships/dashboard?from&to&fundId` (`Finance.Sponsorships.View`, fund-scoped: an out-of-scope fund is 404).
- * Every figure is the API's (one definition each, API CLAUDE.md `## BS`) — nothing is summed or recomputed here:
- * - «المطلوب هذا الشهر»: the installments due this month (required / collected — an advance for this month included — /
- *   remaining), with how many sponsorships and sponsors;
- * - «متأخرات الشهور السابقة»: late from earlier months (the server's late rule), linking to «الكفالات المتأخرة»;
- * - «الشهر الماضي» and «الفترة المختارة»: paid out to sponsored beneficiaries and collected from sponsors;
- * - the owing sponsors (Q1 (a)): the first 20 by total due, with «اتصال» / «واتساب» (`telHref` / `waHref`, «—» when the
- *   phone can't be dialled), «عرض 20 من N كفيل مستحق عليه» and «عرض الكل» → R-S2 for the same month and fund (W-R1: no
- *   footer row — the full totals are R-S2's).
- * The range defaults to 1 January → today (the API's own default); a range the API refuses (from > to, > 120 months)
- * shows its Arabic text. BS-W7 (C-4): the fund filter follows the header fund — every header switch moves both the form
- * and the applied filter — until the user picks a fund in the filter themselves; from then on it keeps their choice.
- * Only the select's own `valueChange` (user input: `ams-field`'s `model` emits on its own `set`, never when `[value]`
- * changes from code) marks the pick. The report cards and links appear only with `Finance.Reports.View`.
+ * SPM (UI spec §2-§4, §6; plan §4.1) «لوحة الكفالات»: what the sponsors owe for the shown month, what they paid, and who
+ * waits for a sponsor. Reads `GET /api/finance/sponsorships/month` and `/month/sponsors` (`Finance.Sponsorships.View`),
+ * both scoped to the header fund (`fundId`), and `/sponsorship-needs/waiting`. The shown month is the API's rule (plan §2);
+ * the ‹ › switcher views another month by hand (`month`), never stored. Each sponsor row keeps its own shown month in the
+ * default view. The forms («تسجيل دفعة», «خصم من الرصيد», «تحويل إلى كفالة», «إضافة مستفيد لكافل») and «التفاصيل» are
+ * hosted here; other screens open them through the route presets (D-21).
  */
 @Component({
   selector: 'app-sponsorship-dashboard',
-  imports: [AmsButton, AmsCard, AmsDate, AmsDateRange, AmsField, AmsPill, RouterLink],
+  imports: [
+    AmsButton,
+    AmsDate,
+    AmsField,
+    AmsIcon,
+    AmsPager,
+    AmsPill,
+    AmsSegmented,
+    AmsTable,
+    AmsCellTemplateDirective,
+    RouterLink,
+    SpmKpis,
+    SponsorMonthDetails,
+    SponsorPaymentDialog,
+    ApplyBalanceDialog,
+    ConvertNeedDialog,
+    AddHouseholdWizard,
+  ],
   templateUrl: './sponsorship-dashboard.html',
   styleUrls: ['../../shared/finance.scss', './sponsorship-dashboard.scss'],
 })
 export class SponsorshipDashboardPage {
-  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly api = inject(SponsorMonthApiService);
+  private readonly fundScope = inject(FundScopeStore);
   private readonly permissions = inject(PermissionService);
-  protected readonly fundScope = inject(FundScopeStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly money = money;
   protected readonly number = number;
-  protected readonly telHref = telHref;
-  protected readonly waHref = waHref;
-  protected readonly formatDateRange = formatDateRange;
-  protected readonly today = todayCairo();
-  protected readonly canReports = computed(() => this.permissions.has(FinancePermissions.Reports.View));
+  protected readonly formatMonth = formatMonth;
+  protected readonly statusLabel = sponsorStatusLabel;
+  protected readonly statusVariant = sponsorStatusVariant;
+  protected readonly priorityLabel = priorityLabel;
+  protected readonly priorityTone = priorityTone;
+  protected readonly reasonTone = reasonTone;
+  protected readonly sponsorColumns = SPONSOR_COLUMNS;
+  protected readonly waitingColumns = WAITING_COLUMNS;
+  protected readonly pageSize = PAGE_SIZE;
 
-  /** What the form shows, and what was applied («تطبيق»). The fund is the header fund until the user picks one (C-4). */
-  protected readonly draft = signal<Range>({ from: `${this.today.slice(0, 4)}-01-01`, to: this.today, fundId: '' });
-  protected readonly applied = signal<Range | null>(null);
-  protected readonly formError = signal<string | null>(null);
-  /** C-4: set only by the user's own pick in the fund filter (`pickFund`). */
-  private readonly fundPicked = signal(false);
+  protected readonly canPay = computed(() => this.permissions.has(FinancePermissions.Sponsorships.RecordPayment));
+  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Sponsorships.Manage));
+
+  // ─── the month ───────────────────────────────────────────────────────────────────────────
+  /** A month picked with ‹ › (`YYYY-MM-01`), or null = the API's shown month. */
+  protected readonly manualMonth = signal<string | null>(null);
+  private readonly fundId = computed(() => this.fundScope.fundIdParam());
+
+  protected readonly dashboard = rxResource({
+    params: () => (this.fundScope.ready() ? { month: this.manualMonth(), fundId: this.fundId() } : null),
+    stream: ({ params }) => {
+      if (!params) return of(null);
+      const p: Record<string, string> = {};
+      if (params.month) p['month'] = params.month;
+      if (params.fundId) p['fundId'] = params.fundId;
+      return this.api.dashboard(p);
+    },
+  });
+  protected readonly d = computed(() => (this.dashboard.hasValue() ? this.dashboard.value() : null));
+  protected readonly isManual = computed(() => this.manualMonth() !== null);
+
+  protected readonly kpis = computed<readonly SpmKpi[]>(() => {
+    const d = this.d();
+    if (!d) return [];
+    return [
+      { key: 'required', label: 'المطلوب لهذا الشهر', value: money(d.required) },
+      { key: 'available', label: 'المتاح', value: money(d.available), tone: 'ok', detail: `محصّل للشهر ${money(d.paid)} · أرصدة ${money(d.balances)}` },
+      { key: 'remaining', label: 'المتبقي', value: money(d.remaining), tone: d.remaining > 0 ? 'danger' : null },
+      { key: 'with', label: 'مستفيدون لهم كفلاء', value: number(d.householdsWithSponsors), unit: 'مستفيد', tone: 'accent' },
+      {
+        key: 'without',
+        label: 'مستفيدون بلا كافل',
+        value: number(d.householdsWithoutSponsor),
+        unit: 'مستفيد',
+        tone: 'warn',
+        detail: `${number(d.waitingLines)} بند بانتظار كافل`,
+      },
+    ];
+  });
+
+  protected prevMonth(): void {
+    const d = this.d();
+    if (d) this.goMonth(shiftMonth(d.month, -1));
+  }
+
+  protected nextMonth(): void {
+    const d = this.d();
+    if (d) this.goMonth(shiftMonth(d.month, 1));
+  }
+
+  private goMonth(month: string): void {
+    const d = this.d();
+    this.manualMonth.set(d && month === d.defaultMonth ? null : month);
+    this.page.set(1);
+  }
+
+  protected backToDefault(): void {
+    this.manualMonth.set(null);
+    this.page.set(1);
+  }
+
+  // ─── sponsors ────────────────────────────────────────────────────────────────────────────
+  protected readonly viewOptions: readonly SegmentOption[] = [
+    { value: 'cards', label: 'بطاقات' },
+    { value: 'table', label: 'جدول' },
+  ];
+  protected readonly statusOptions: readonly FieldOption[] = [
+    { value: '', label: 'كل الحالات' },
+    { value: 'Paid', label: 'مدفوع' },
+    { value: 'Partial', label: 'جزئي' },
+    { value: 'Unpaid', label: 'لم يدفع' },
+  ];
+  protected readonly sortOptions: readonly FieldOption[] = [
+    { value: 'remaining', label: 'الأعلى متبقيًا' },
+    { value: 'required', label: 'الأعلى مطلوبًا' },
+    { value: 'name', label: 'الاسم' },
+  ];
+  private readonly viewKey = computed(() => {
+    const id = this.permissions.employeeId();
+    return id ? `${VIEW_KEY_PREFIX}${id}` : null;
+  });
+  protected readonly view = signal<'cards' | 'table'>('cards');
+  protected readonly searchText = signal('');
+  private readonly search = signal('');
+  protected readonly status = signal('');
+  protected readonly sort = signal('remaining');
+  protected readonly page = signal(1);
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  protected readonly sponsors = rxResource({
+    params: () =>
+      this.fundScope.ready()
+        ? { month: this.manualMonth(), fundId: this.fundId(), search: this.search(), status: this.status(), sort: this.sort(), page: this.page() }
+        : null,
+    stream: ({ params }) => {
+      if (!params) return of(null);
+      const p: Record<string, string | number> = { sort: params.sort, page: params.page, pageSize: PAGE_SIZE };
+      if (params.month) p['month'] = params.month;
+      if (params.fundId) p['fundId'] = params.fundId;
+      if (params.search) p['search'] = params.search;
+      if (params.status) p['status'] = params.status;
+      return this.api.sponsors(p);
+    },
+  });
+  /** The last page answered: kept while the next one loads, so the cards (and a focused card button) are not torn down on
+   * every search keystroke or page change. */
+  private lastPage: { readonly items: readonly SponsorMonthRow[]; readonly totalCount: number } = { items: [], totalCount: 0 };
+  private readonly page_ = computed(() => {
+    if (this.sponsors.hasValue() && this.sponsors.value()) this.lastPage = this.sponsors.value()!;
+    return this.lastPage;
+  });
+  protected readonly rows = computed(() => this.page_().items);
+  protected readonly total = computed(() => this.page_().totalCount);
+  protected setView(v: string): void {
+    const view = v === 'table' ? 'table' : 'cards';
+    this.view.set(view);
+    const key = this.viewKey();
+    if (key) writeJson(key, view);
+  }
+
+  protected typed(text: string): void {
+    this.searchText.set(text);
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      this.search.set(text.trim());
+      this.page.set(1);
+    }, 300);
+  }
+
+  protected setStatus(v: string | null): void {
+    this.status.set(v ?? '');
+    this.page.set(1);
+  }
+
+  protected setSort(v: string | null): void {
+    this.sort.set(v || 'remaining');
+    this.page.set(1);
+  }
+
+  protected onPage(e: { readonly page: number }): void {
+    this.page.set(e.page);
+  }
+
+  protected typeText(r: SponsorMonthRow): string {
+    return enumLabel('supplierType', r.supplierType);
+  }
+
+  protected initial(name: string): string {
+    return (name.replace(/^KPROOF-/, '').trim()[0] ?? '؟').toUpperCase();
+  }
+
+  protected readonly sponsorId = (r: SponsorMonthRow) => r.supplierId;
+  protected readonly sponsorText = (r: SponsorMonthRow, key: string): string => {
+    switch (key) {
+      case 'sponsor':
+        return r.nameAr;
+      case 'households':
+        return number(r.households);
+      case 'month':
+        return r.monthAr;
+      case 'required':
+        return money(r.required);
+      case 'paid':
+        return money(r.paid);
+      case 'remaining':
+        return money(r.remaining);
+      case 'status':
+        return sponsorStatusLabel(r.status);
+      case 'balance':
+        return money(r.balance);
+      default:
+        return '';
+    }
+  };
+
+  // ─── waiting needs ───────────────────────────────────────────────────────────────────────
+  protected readonly waitingPage = signal(1);
+  protected readonly waiting = rxResource({
+    params: () => ({ page: this.waitingPage() }),
+    stream: ({ params }) => this.api.waiting(params.page, PAGE_SIZE),
+  });
+  protected readonly waitingRows = computed(() => (this.waiting.hasValue() ? this.waiting.value().items : []));
+  protected readonly waitingTotal = computed(() => (this.waiting.hasValue() ? this.waiting.value().totalCount : 0));
+  protected readonly waitingId = (w: WaitingSponsorshipNeed) => w.lineId;
+  protected readonly waitingText = (w: WaitingSponsorshipNeed, key: string): string => {
+    switch (key) {
+      case 'family':
+        return `${w.familyNameAr} ${w.familyNumber}`;
+      case 'line':
+        return w.categoryNameAr;
+      case 'need':
+        return money(w.needAmount);
+      case 'covered':
+        return money(w.covered);
+      case 'uncovered':
+        return money(w.uncovered);
+      case 'priority':
+        return priorityLabel(w.priority);
+      case 'days':
+        return number(w.waitingDays);
+      default:
+        return '';
+    }
+  };
+
+  // ─── dialogs ─────────────────────────────────────────────────────────────────────────────
+  protected readonly detailsOpen = signal(false);
+  protected readonly detailsId = signal<string | null>(null);
+  protected readonly paymentOpen = signal(false);
+  protected readonly paymentSponsor = signal<SponsorMonthRow | null>(null);
+  /** «تسجيل دفعة» from the details: the details reopen after the save (spec §4). */
+  private reopenDetailsAfterPayment = false;
+  protected readonly balanceOpen = signal(false);
+  protected readonly balanceSponsor = signal<SponsorMonthRow | null>(null);
+  protected readonly convertOpen = signal(false);
+  protected readonly convertTarget = signal<ConvertTarget | null>(null);
+  protected readonly wizardOpen = signal(false);
+  protected readonly wizardPreset = signal<AddHouseholdPreset | null>(null);
+
+  protected openDetails(r: SponsorMonthRow | string): void {
+    this.detailsId.set(typeof r === 'string' ? r : r.supplierId);
+    this.detailsOpen.set(true);
+  }
+
+  protected openPayment(r: SponsorMonthRow | null, fromDetails = false): void {
+    if (!this.canPay()) return;
+    this.reopenDetailsAfterPayment = fromDetails;
+    if (fromDetails) this.detailsOpen.set(false);
+    this.paymentSponsor.set(r);
+    this.paymentOpen.set(true);
+  }
+
+  protected openBalance(r: SponsorMonthRow, fromDetails = false): void {
+    if (!this.canManage()) return;
+    if (fromDetails) this.detailsOpen.set(false);
+    this.balanceSponsor.set(r);
+    this.balanceOpen.set(true);
+  }
+
+  protected openConvert(target: ConvertTarget): void {
+    if (!this.canManage()) return;
+    this.convertTarget.set(target);
+    this.convertOpen.set(true);
+  }
+
+  protected openWizard(preset: AddHouseholdPreset | null, fromDetails = false): void {
+    if (!this.canManage()) return;
+    if (fromDetails) this.detailsOpen.set(false);
+    this.wizardPreset.set(preset);
+    this.wizardOpen.set(true);
+  }
+
+  /** Any money or sponsorship change: re-read the month, the cards and the waiting list. */
+  protected refresh(): void {
+    this.clearPresets();
+    this.dashboard.reload();
+    this.sponsors.reload();
+    this.waiting.reload();
+  }
+
+  protected afterPayment(): void {
+    this.refresh();
+    if (this.reopenDetailsAfterPayment && this.paymentSponsor()) {
+      this.reopenDetailsAfterPayment = false;
+      this.openDetails(this.paymentSponsor()!);
+    }
+  }
+
+  /** A dialog closed: drop the route presets that opened it (`replaceUrl`). */
+  protected clearPresets(): void {
+    const q = this.route.snapshot.queryParamMap;
+    if (!PRESET_KEYS.some((k) => q.has(k))) return;
+    const drop = Object.fromEntries(PRESET_KEYS.map((k) => [k, null]));
+    void this.router.navigate([], { relativeTo: this.route, queryParams: drop, queryParamsHandling: 'merge', replaceUrl: true });
+  }
 
   constructor() {
     this.fundScope.ensureLoaded();
+    // The remembered view (per employee; no id → nothing read).
     effect(() => {
-      if (!this.fundScope.ready()) return;
-      const header = this.fundScope.fundIdParam() ?? '';
+      const key = this.viewKey();
       untracked(() => {
-        const applied = this.applied();
-        if (!applied) {
-          const first = { ...this.draft(), fundId: header };
-          this.draft.set(first);
-          this.applied.set(first);
-          return;
-        }
-        if (this.fundPicked()) return;
-        if (this.draft().fundId !== header) this.draft.update((d) => ({ ...d, fundId: header }));
-        if (applied.fundId !== header) this.applied.set({ ...applied, fundId: header });
+        if (key) this.view.set(readJson<string>(key, 'cards') === 'table' ? 'table' : 'cards');
       });
+    });
+    this.applyPresets();
+    inject(DestroyRef).onDestroy(() => {
+      if (this.searchTimer) clearTimeout(this.searchTimer);
     });
   }
 
-  /** C-4: the fund filter's own `valueChange` — the user's pick; the header no longer moves the filter. */
-  protected pickFund(fundId: string): void {
-    this.fundPicked.set(true);
-    this.setDraft('fundId', fundId);
-  }
-
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الصناديق' },
-    ...this.fundScope.funds().map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
-
-  protected setDraft<K extends keyof Range>(key: K, value: Range[K]): void {
-    this.draft.update((d) => ({ ...d, [key]: value }));
-  }
-
-  protected apply(): void {
-    const d = this.draft();
-    if (!d.from || !d.to) {
-      this.formError.set('اختر تاريخي البداية والنهاية.');
+  /** D-21: `?addHousehold=1&sponsorId=&familyId=&needLineId=` · `?convert=<lineId>&familyId=` · `?pay=` · `?sponsor=` · `?balance=`. */
+  private applyPresets(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const guid = (v: string | null) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+    if (q.get('addHousehold') === '1') {
+      this.openWizard({ sponsorId: guid(q.get('sponsorId')), familyId: guid(q.get('familyId')), needLineId: guid(q.get('needLineId')) });
       return;
     }
-    if (d.to < d.from) {
-      this.formError.set('تاريخ النهاية يجب أن يكون في تاريخ البداية أو بعده.');
+    const convert = guid(q.get('convert'));
+    const familyId = guid(q.get('familyId'));
+    if (convert && familyId) {
+      this.openConvert({ lineId: convert, familyId });
       return;
     }
-    this.formError.set(null);
-    this.applied.set({ ...d });
+    const sponsor = guid(q.get('sponsor'));
+    if (sponsor) {
+      this.openDetails(sponsor);
+      return;
+    }
+    const pay = guid(q.get('pay'));
+    const balance = guid(q.get('balance'));
+    if (pay || balance) {
+      // These forms need the sponsor's month row first.
+      this.api.sponsorMonth((pay ?? balance)!).subscribe({
+        next: (detail) => (pay ? this.openPayment(detail.sponsor) : this.openBalance(detail.sponsor)),
+        error: () => this.clearPresets(),
+      });
+    }
   }
-
-  protected readonly dashboard = httpResource<SponsorshipDashboard>(() => {
-    const a = this.applied();
-    if (!a) return undefined;
-    const params: Record<string, string> = { from: a.from, to: a.to };
-    if (a.fundId) params['fundId'] = a.fundId;
-    return { url: '/api/finance/sponsorships/dashboard', params };
-  });
-  protected readonly data = computed(() => safeValue(this.dashboard));
-  protected readonly loadError = computed(() => {
-    const e = this.dashboard.error();
-    if (!e) return null;
-    if (e instanceof HttpErrorResponse) return e.status === 404 ? NOT_IN_SCOPE : this.errorDisplay.messageFor(e);
-    return 'تعذّر تحميل لوحة الكفالات.';
-  });
-
-  /** «تم تحصيل n% من المطلوب» — the API's two figures, never above 100 on the bar. */
-  protected readonly collectedPercent = computed(() => {
-    const m = this.data()?.currentMonth;
-    if (!m || m.required <= 0) return 0;
-    return Math.round((m.collected / m.required) * 100);
-  });
-  protected readonly barPercent = computed(() => Math.min(100, Math.max(0, this.collectedPercent())));
-
-  // ─── the report links (the hub reads month / fundId / from / to from the query string — W-R8) ─────────────────
-  private readonly fundQuery = computed(() => ({ fundId: this.applied()?.fundId ?? '' }));
-  protected readonly sponsorsDueQuery = computed(() => ({
-    m: 'finance',
-    r: 'rs2',
-    month: (this.data()?.currentMonth.monthStart ?? this.today).slice(0, 7),
-    ...this.fundQuery(),
-  }));
-  protected readonly agingQuery = computed(() => ({ m: 'finance', r: 'aging', ...this.fundQuery() }));
-  protected readonly monthlyQuery = computed(() => ({ m: 'finance', r: 'rs1', from: this.applied()?.from ?? '', to: this.applied()?.to ?? '', ...this.fundQuery() }));
-  protected readonly paidOutQuery = computed(() => ({ m: 'finance', r: 'rs3', from: this.applied()?.from ?? '', to: this.applied()?.to ?? '', ...this.fundQuery() }));
-
-  protected readonly trackSponsor = (_: number, r: SponsorDueRow) => r.sponsorSupplierId;
 }

@@ -1,0 +1,94 @@
+<ams-dialog [(open)]="open" [title]="title()" [subtitle]="subtitle()" size="lg" [showSave]="false" testId="spm-details" (closed)="closed.emit()">
+  @if (detail.isLoading() && !d()) {
+    <p class="hint">جارٍ التحميل…</p>
+  } @else if (detail.error()) {
+    <p class="inline-error" role="alert">تعذّر تحميل بيانات الكافل.</p>
+  } @else if (row(); as r) {
+    <div class="spmd" data-testid="spm-details-body">
+      <p class="spmd-month">
+        <span class="spm-dot" [class]="'spm-dot spm-dot--' + reasonTone(r.monthKind)" aria-hidden="true"></span>
+        <b>{{ r.monthAr }}</b> {{ r.reasonAr }}
+      </p>
+      <app-spm-kpis label="أرقام الكافل" [items]="kpis()" />
+      <div class="spmd-progress">
+        <ams-pill [variant]="statusVariant(r.status)">{{ statusLabel(r.status) }}</ams-pill>
+        <div class="spm-bar" [class.is-full]="r.percent >= 100" role="progressbar" aria-label="نسبة الدفع" [attr.aria-valuenow]="r.percent" aria-valuemin="0" aria-valuemax="100">
+          <i [style.width.%]="r.percent > 100 ? 100 : r.percent"></i>
+        </div>
+        <span class="num" dir="ltr">{{ r.percent }}%</span>
+        @if (r.pendingCredits > 0 || r.pendingPayments > 0) {
+          <span class="spmd-pending">قيد الاعتماد <span class="num">{{ money(r.pendingCredits > 0 ? r.pendingCredits : r.pendingPayments) }}</span></span>
+        }
+      </div>
+      <div class="spm-row-actions spmd-actions">
+        @if (canPay()) {
+          <ams-button variant="primary" size="sm" (click)="pay.emit(r)" data-testid="spm-details-pay">تسجيل دفعة</ams-button>
+        }
+        @if (canManage()) {
+          <ams-button variant="secondary" size="sm" [disabled]="balanceDisabled()" (click)="applyBalance.emit(r)" data-testid="spm-details-balance">خصم من الرصيد</ams-button>
+          <ams-button variant="secondary" size="sm" (click)="addHousehold.emit(r.supplierId)" data-testid="spm-details-add">+ إضافة مستفيد</ams-button>
+        }
+        @if (canOpenSponsor()) {
+          <a class="btn-link" [routerLink]="['/sponsors', r.supplierId]">فتح صفحة الكافل</a>
+        }
+      </div>
+
+      <section aria-label="المستفيدون">
+        <h3 class="spmd-h">المستفيدون الذين يكفلهم في {{ r.monthAr }}</h3>
+        @if (households().length === 0) {
+          <p class="hint">لا يكفل أحدًا في هذا الشهر.</p>
+        } @else {
+          <ams-table
+            label="المستفيدون"
+            [columns]="householdColumns"
+            [rows]="households()"
+            [rowId]="householdId"
+            [cellText]="householdText"
+            [interactiveRows]="false"
+            [customizable]="false"
+            [stack]="true"
+            [footer]="footer()"
+          >
+            <ng-template amsCellTemplate="family" let-row>
+              <b>{{ row.familyNameAr }}</b> · <span class="muted" dir="ltr">{{ row.familyNumber }}</span>
+            </ng-template>
+            <ng-template amsCellTemplate="need" let-row>
+              @if (row.needCategoryNameAr) {
+                {{ row.needCategoryNameAr }} ({{ money(row.needAmount) }})
+              } @else {
+                <ams-pill variant="neutral">بدون بند</ams-pill>
+              }
+            </ng-template>
+            <ng-template amsCellTemplate="open" let-row>
+              @if (canOpenFamily()) {
+                <a class="btn-link" [routerLink]="['/beneficiaries', row.familyId]">فتح المستفيد</a>
+              } @else {
+                —
+              }
+            </ng-template>
+          </ams-table>
+          <p class="spmd-total">الإجمالي <b class="num">{{ money(r.required) }}</b></p>
+        }
+      </section>
+
+      <section aria-label="ما حُسب للشهر">
+        <h3 class="spmd-h">ما حُسب لشهر {{ r.monthAr }}</h3>
+        @if (credits().length === 0) {
+          <p class="hint">لم يُحسب شيء لهذا الشهر بعد.</p>
+        } @else {
+          <ams-table label="ما حُسب للشهر" [columns]="creditColumns" [rows]="credits()" [rowId]="creditId" [cellText]="creditText" [interactiveRows]="false" [customizable]="false" [stack]="true">
+            <ng-template amsCellTemplate="date" let-row><ams-date [value]="row.date" /></ng-template>
+            <ng-template amsCellTemplate="source" let-row>
+              <span class="spmd-tags">
+              <ams-pill [variant]="row.source === 'Balance' ? 'accent' : 'info'">{{ row.source === 'Balance' ? 'من الرصيد' : 'دفعة' }}</ams-pill>
+              @if (row.state === 'Pending') {
+                <ams-pill variant="warning">قيد الاعتماد</ams-pill>
+              }
+              </span>
+            </ng-template>
+          </ams-table>
+        }
+      </section>
+    </div>
+  }
+</ams-dialog>

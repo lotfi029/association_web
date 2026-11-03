@@ -1,0 +1,211 @@
+<ams-form-wizard
+  [(open)]="open"
+  [(step)]="step"
+  [title]="title()"
+  [subtitle]="sponsorName()"
+  [steps]="steps"
+  [validate]="validate"
+  [errorMap]="errorMap"
+  [busy]="busy()"
+  [dirty]="dirty()"
+  saveLabel="حفظ الكفالة"
+  testId="spm-add-wizard"
+  (saved)="save()"
+  (closed)="closed.emit()"
+>
+  <ng-template amsWizardStep="who">
+    <p class="hint">من يكفل من</p>
+    <div class="spm-form">
+      <div>
+        <ams-supplier-lookup-picker
+          label="الكافل *"
+          hint="متبرع فرد أو مؤسسة — المورد لا يكون كافلًا"
+          placeholder="ابحث عن كافل…"
+          type="Donor"
+          [search]="searchSuppliers"
+          [selectedLabel]="sponsorName()"
+          [value]="sponsorId()"
+          (valueChange)="pickSponsor($event)"
+        />
+        @if (error('sponsor'); as e) {
+          <p class="inline-error" data-field-error aria-invalid="true">{{ e }}</p>
+        }
+      </div>
+      <div class="spm-form" data-testid="spm-wiz-household">
+        <label class="spm-legend" for="spm-wiz-search">المستفيد *</label>
+        <input
+          id="spm-wiz-search"
+          class="ams-field spm-search"
+          placeholder="ابحث بالاسم أو رقم المستفيد أو القرية"
+          [value]="searchText()"
+          (input)="typed($any($event.target).value)"
+          [attr.aria-invalid]="error('household') ? 'true' : null"
+          data-testid="spm-wiz-search"
+        />
+        @if (error('household'); as e) {
+          <p class="inline-error" data-field-error>{{ e }}</p>
+        }
+        @if (family(); as f) {
+          <p class="hint">المختار: <b>{{ f.nameAr }}</b> · <span dir="ltr">{{ f.number }}</span></p>
+        }
+        @if (searching()) {
+          <p class="hint">جارٍ البحث…</p>
+        }
+        <div class="spm-options spm-options--list" role="radiogroup" aria-label="نتائج البحث">
+          @for (r of results(); track r.id) {
+            <button type="button" role="radio" class="spm-option" [class.is-on]="family()?.id === r.id" [attr.aria-checked]="family()?.id === r.id" (click)="pickFamily(r)" data-testid="spm-wiz-result">
+              <span class="spm-option__head">
+                {{ r.fullNameAr }}
+                @if ((counts()[r.id] ?? 0) > 0) {
+                  <span class="spm-option__end"><ams-pill variant="warning"><span dir="ltr">{{ counts()[r.id] }}</span> بانتظار كافل</ams-pill></span>
+                }
+              </span>
+              <span class="spm-option__meta" dir="ltr">{{ r.number }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template amsWizardStep="line">
+    <p class="hint">احتياج المستفيد</p>
+    <div class="spm-form">
+      <dl class="spm-summary">
+        <div><dt>المستفيد</dt><dd>{{ family()?.nameAr ?? '—' }}</dd></div>
+        <div><dt>الرقم</dt><dd dir="ltr">{{ family()?.number ?? '—' }}</dd></div>
+        <div><dt>العائل</dt><dd>{{ headName() }}</dd></div>
+        <div><dt>الكافل</dt><dd>{{ sponsorName() ?? '—' }}</dd></div>
+      </dl>
+
+      <fieldset class="spm-fieldset" data-testid="spm-wiz-lines">
+        <legend class="spm-legend">بند الاحتياج *</legend>
+        @if (linesLoading()) {
+          <p class="hint">جارٍ التحميل…</p>
+        }
+        <div class="spm-options spm-options--list" role="radiogroup" aria-label="بند الاحتياج" [attr.aria-invalid]="error('line') ? 'true' : null">
+          @for (l of openLines(); track l.lineId) {
+            <button type="button" role="radio" class="spm-option" [class.is-on]="lineChoice() === l.lineId" [attr.aria-checked]="lineChoice() === l.lineId" [attr.data-line]="l.lineId" (click)="pickLine(l.lineId)">
+              <span class="spm-option__head">
+                {{ l.categoryNameAr }} <ams-pill [variant]="statusVariant(l.status)">{{ statusLabel(l.status) }}</ams-pill>
+                <span class="spm-option__end num">{{ money(l.needAmount) }}</span>
+              </span>
+              <span class="spm-option__meta">{{ l.beneficiaryNameAr ?? 'كل الأسرة' }} · مغطّى {{ money(l.covered) }} · غير مغطّى {{ money(l.uncovered) }}</span>
+            </button>
+          }
+          @if (newLine(); as nl) {
+            <button type="button" role="radio" class="spm-option" [class.is-on]="lineChoice() === NEW_LINE" [attr.aria-checked]="lineChoice() === NEW_LINE" (click)="pickLine(NEW_LINE)" data-testid="spm-wiz-new-line">
+              <span class="spm-option__head">
+                {{ nl.categoryNameAr }} <ams-pill variant="accent">جديد</ams-pill>
+                <span class="spm-option__end num">{{ money(nl.monthlyAmount) }}</span>
+              </span>
+              <span class="spm-option__meta">{{ nl.beneficiaryNameAr ?? 'كل الأسرة' }} · يُضاف إلى احتياجات المستفيد عند الحفظ</span>
+            </button>
+          }
+          <button type="button" role="radio" class="spm-option" [class.is-on]="lineChoice() === NO_LINE" [attr.aria-checked]="lineChoice() === NO_LINE" (click)="pickLine(NO_LINE)" data-testid="spm-wiz-no-line">
+            <span class="spm-option__head">بدون بند</span>
+            <span class="spm-option__meta">كفالة غير مرتبطة باحتياج مسجّل</span>
+          </button>
+        </div>
+        @if (error('line'); as e) {
+          <p class="inline-error" data-field-error>{{ e }}</p>
+        }
+        @if (canAddLine() && !addingLine()) {
+          <div class="spm-row-actions">
+            <ams-button variant="secondary" size="sm" (click)="startNewLine()" data-testid="spm-wiz-add-line">+ إضافة بند كفالة جديد</ams-button>
+          </div>
+        }
+        @if (addingLine()) {
+          <div class="spm-inline" data-testid="spm-wiz-inline">
+            <ams-field
+              label="نوع الكفالة *"
+              kind="select"
+              hint="من فئات شجرة الاحتياجات المعلَّمة «قابل للكفالة»."
+              [options]="categoryOptions()"
+              [value]="draftLine().categoryId"
+              (valueChange)="setDraft('categoryId', $any($event) ?? '')"
+              [error]="draftErrors()['categoryId'] || null"
+            />
+            @if (treeLoaded() && categoryOptions().length === 0) {
+              <p class="hint">لا توجد فئات معلَّمة «قابل للكفالة» في شجرة الاحتياجات.</p>
+            }
+            <ams-field label="الفرد" kind="select" [optional]="true" emptyLabel="كل الأسرة" [options]="memberOptions()" [value]="draftLine().beneficiaryId ?? ''" (valueChange)="setDraft('beneficiaryId', $any($event) || null)" />
+            <ams-field label="المبلغ الشهري المطلوب *" kind="number" [step]="0.01" [minValue]="0" [value]="$any(draftLine().amount)" (valueChange)="setDraft('amount', $event)" [error]="draftErrors()['amount'] || null" />
+            <ams-field
+              label="الأولوية"
+              kind="select"
+              [options]="priorityOptions"
+              [value]="draftLine().priority"
+              (valueChange)="setDraft('priority', $any($event) ?? 'Normal')"
+            />
+            <p class="hint">يُسجَّل البند بحالة «انتظار» ويظهر في «احتياجات بانتظار كافل».</p>
+            <div class="spm-inline__actions">
+              <ams-button variant="primary" size="sm" (click)="addDraftLine()" data-testid="spm-wiz-inline-add">إضافة</ams-button>
+              <ams-button variant="ghost" size="sm" (click)="addingLine.set(false)">إلغاء</ams-button>
+            </div>
+          </div>
+        }
+      </fieldset>
+
+      <fieldset class="spm-fieldset" data-testid="spm-wiz-amount">
+        <legend class="spm-legend">المبلغ الشهري *</legend>
+        <div class="spm-options" role="radiogroup" aria-label="المبلغ الشهري">
+          @for (o of amountOptions(); track o.key) {
+            <button type="button" role="radio" class="spm-option" [class.is-on]="amountOption() === o.key" [attr.aria-checked]="amountOption() === o.key" [attr.data-option]="o.key" (click)="amountOption.set(o.key)">
+              <span class="spm-option__head">{{ o.label }}</span>
+              @if (o.value !== null) {
+                <span class="spm-option__meta num">{{ money(o.value) }}</span>
+              }
+            </button>
+          }
+        </div>
+        @if (amountOption() === 'other') {
+          <ams-field label="مبلغ آخر" kind="number" hint="أدخل المبلغ الذي سيدفعه هذا الكافل" [step]="0.01" [minValue]="0" [value]="$any(otherAmount())" (valueChange)="setOther($any($event))" [error]="error('amount')" data-testid="spm-wiz-other" />
+        } @else if (error('amount'); as e) {
+          <p class="inline-error" data-field-error>{{ e }}</p>
+        }
+      </fieldset>
+      <div class="spm-grid">
+        <ams-field label="الفرد" kind="select" [optional]="true" emptyLabel="كل الأسرة" [options]="memberOptions()" [value]="personId() ?? ''" (valueChange)="personId.set($any($event) || null)" [error]="error('person')" />
+        <ams-field label="من شهر *" kind="month" [value]="monthField(startMonth())" (valueChange)="setStart($any($event))" [error]="error('startMonth')" data-testid="spm-wiz-start" />
+        @if (full()) {
+          <ams-field label="إلى شهر" kind="month" placeholder="مفتوحة" hint="فارغ = مفتوحة" [value]="monthField(endMonth())" (valueChange)="setEnd($any($event))" [error]="error('endMonth')" data-testid="spm-wiz-end" />
+          @if (canReadFunds()) {
+            <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundId()" (valueChange)="fundId.set($any($event) ?? ''); categoryId.set('')" [error]="error('fund')" />
+          }
+          <ams-field label="الفئة" kind="select" [options]="categoryChoices()" [value]="categoryId()" (valueChange)="categoryId.set($any($event) ?? '')" />
+        }
+      </div>
+      @if (full()) {
+        <ams-field label="ملاحظات" kind="textarea" [value]="notes()" (valueChange)="notes.set($any($event) ?? '')" [error]="error('notes')" />
+      }
+    </div>
+  </ng-template>
+
+  <ng-template amsWizardStep="review">
+    <p class="hint">تأكيد</p>
+    <div class="spm-form" data-testid="spm-wiz-review">
+      <dl class="spm-review">
+        <dt>الكافل</dt><dd>{{ sponsorName() ?? '—' }}</dd>
+        <dt>المستفيد</dt><dd>{{ family()?.nameAr ?? '—' }} · <span dir="ltr">{{ family()?.number }}</span></dd>
+        <dt>بند الاحتياج</dt><dd>{{ lineText() }}</dd>
+        <dt>المبلغ الشهري</dt><dd class="num">{{ money(amount()) }}</dd>
+        <dt>الفرد</dt><dd>{{ personText() }}</dd>
+        <dt>من شهر</dt><dd>{{ formatMonth(startMonth()) }}</dd>
+        @if (full()) {
+          <dt>إلى شهر</dt><dd>{{ endMonth() ? formatMonth(endMonth()) : 'مفتوحة' }}</dd>
+        }
+      </dl>
+      @if (amountDiffers()) {
+        <p class="spm-warn" role="status" data-testid="spm-wiz-differs">المبلغ يختلف عن مبلغ الاحتياج ({{ money(needAmount()) }}).</p>
+      }
+      @if (hasLine()) {
+        <label class="spm-check">
+          <input type="checkbox" [checked]="markSponsored()" (change)="markSponsored.set($any($event.target).checked)" data-testid="spm-wiz-mark" />
+          تعليم البند «مكفول»
+        </label>
+      }
+      <p class="hint">يظهر المستفيد في «المطلوب منه» ابتداءً من {{ formatMonth(startMonth()) }}. لا يُنشأ جدول أقساط.</p>
+    </div>
+  </ng-template>
+</ams-form-wizard>

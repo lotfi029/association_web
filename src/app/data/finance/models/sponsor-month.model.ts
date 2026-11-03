@@ -183,3 +183,19 @@ export interface CreatedSponsorship {
   readonly id: string;
   readonly number: string;
 }
+
+/** SPM S2: `GET /api/finance/sponsorship-needs/family/{familyId}` - the household's sponsorship lines with their coverage. */
+export interface FamilySponsorshipLine {
+  readonly lineId: string;
+  readonly beneficiaryId: string | null;
+  readonly beneficiaryNameAr: string | null;
+  readonly categoryId: string;
+  readonly categoryNameAr: string;
+  readonly needAmount: number;
+  readonly covered: number;
+  readonly uncovered: number;
+  /** Open / Waiting / InProgress («مكفول») / Fulfilled / Cancelled. */
+  readonly status: string;
+  readonly priority: string;
+  readonly since: string;
+}

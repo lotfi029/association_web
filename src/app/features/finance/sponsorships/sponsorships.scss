@@ -189,3 +189,9 @@
     color: var(--text-3);
   }
 }
+
+// SPM (UI spec §6): «كل الأسرة» on its own line under the household.
+.spn-member--all {
+  display: block;
+  color: var(--text-3);
+}

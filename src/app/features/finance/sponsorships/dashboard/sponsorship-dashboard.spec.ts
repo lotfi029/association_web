@@ -6,12 +6,65 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
+import type { SponsorMonthDashboard, SponsorMonthRow } from '@data/finance/models/sponsor-month.model';
 import { SponsorshipDashboardPage } from './sponsorship-dashboard';
 
-const URL_ = '/api/finance/sponsorships/dashboard';
-const FUNDS = ['f1', 'f2', 'f3'].map((id) => ({ id, code: id.toUpperCase(), nameAr: `صندوق ${id}`, kind: 'General', isActive: true }));
+const MONTH_URL = '/api/finance/sponsorships/month';
+const SPONSORS_URL = '/api/finance/sponsorships/month/sponsors';
+const WAITING_URL = '/api/finance/sponsorship-needs/waiting';
+const FUNDS = ['f1', 'f2'].map((id) => ({ id, code: id.toUpperCase(), nameAr: `صندوق ${id}`, kind: 'General', isActive: true }));
 
-/** Change detection and effects, then the timers they queued (not `whenStable()`: the dashboard request stays open). */
+const DASH: SponsorMonthDashboard = {
+  month: '2026-11-01',
+  monthAr: 'نوفمبر 2026',
+  kind: 'Current',
+  reasonAr: 'الشهر الحالي، ويُعرض التالي بعد يوم 20 إذا اكتمل الدفع',
+  defaultMonth: '2026-11-01',
+  defaultMonthAr: 'نوفمبر 2026',
+  defaultReasonAr: '',
+  switchDay: 20,
+  required: 1500,
+  paid: 1000,
+  balances: 200,
+  available: 1200,
+  remaining: 500,
+  pendingPayments: 0,
+  percent: 67,
+  sponsors: 1,
+  householdsWithSponsors: 2,
+  householdsWithoutSponsor: 1,
+  waitingLines: 3,
+  legacyActive: 2,
+};
+
+const ROW: SponsorMonthRow = {
+  supplierId: 's1',
+  nameAr: 'كافل أ',
+  supplierType: 'DonorIndividual',
+  phone: null,
+  isActive: true,
+  month: '2026-12-01',
+  monthAr: 'ديسمبر 2026',
+  monthKind: 'Next',
+  reasonAr: '',
+  paidMonthAr: 'نوفمبر 2026',
+  required: 1500,
+  households: 2,
+  paid: 1000,
+  pendingCredits: 0,
+  remaining: 500,
+  available: 500,
+  balance: 200,
+  pendingPayments: 300,
+  lastPaymentDate: '2026-11-02',
+  status: 'Partial',
+  statusAr: 'جزئي',
+  percent: 67,
+  graceDays: 10,
+  sponsorships: 2,
+  legacySponsorships: 0,
+};
+
 const settle = async (fixture: ComponentFixture<unknown>) => {
   for (let i = 0; i < 3; i++) {
     TestBed.tick();
@@ -20,28 +73,37 @@ const settle = async (fixture: ComponentFixture<unknown>) => {
   }
 };
 
-/**
- * BS-W7 (C-4): the dashboard's fund filter follows the header fund until the user picks a fund in the filter; after
- * that it keeps their choice. N1: setting the select's `[value]` from code (the follow itself) must not count as a pick,
- * so the follow survives several header switches.
- */
-describe('SponsorshipDashboardPage fund filter (BS-W7 C-4)', () => {
+/** SPM (UI spec §2-§3): the month and the sponsors follow the header fund; the cards show the API's figures; the
+ * «بطاقات | جدول» choice is remembered per employee (`ams.spm.view.<employeeId>`), never without an id. */
+describe('SponsorshipDashboardPage (SPM)', () => {
   const header = signal<string | null>('f1');
+  const employeeId = signal<string | null>('e1');
   let http: HttpTestingController;
   let fixture: ComponentFixture<SponsorshipDashboardPage>;
 
+  const flushAll = () => {
+    for (const r of http.match((x) => x.url === MONTH_URL)) r.flush(DASH);
+    for (const r of http.match((x) => x.url === SPONSORS_URL)) r.flush([ROW], { headers: { 'X-Total-Count': '1' } });
+    for (const r of http.match((x) => x.url === WAITING_URL)) r.flush([], { headers: { 'X-Total-Count': '0' } });
+  };
+
   beforeEach(async () => {
+    // ams-table switches to cards on a narrow viewport; jsdom has no matchMedia.
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     header.set('f1');
+    employeeId.set('e1');
+    try {
+      localStorage.removeItem('ams.spm.view.e1');
+    } catch {
+      // storage unavailable
+    }
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: PermissionService, useValue: { has: () => false } },
-        {
-          provide: FundScopeStore,
-          useValue: { ensureLoaded: () => undefined, ready: signal(true), fundIdParam: header, funds: signal(FUNDS) },
-        },
+        { provide: PermissionService, useValue: { has: () => true, employeeId } },
+        { provide: FundScopeStore, useValue: { ensureLoaded: () => undefined, ready: signal(true), fundIdParam: header, funds: signal(FUNDS), selectedFundId: header, canRead: signal(true) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -55,40 +117,52 @@ describe('SponsorshipDashboardPage fund filter (BS-W7 C-4)', () => {
     document.body.innerHTML = '';
   });
 
-  /** The fund of each dashboard request sent since the last call ('' = no `fundId`, every fund in scope). */
-  const sentFunds = () => http.match((r) => r.url === URL_).map((r) => r.request.params.get('fundId') ?? '');
-  const select = () => fixture.nativeElement.querySelector('[data-testid="dashboard-fund"] select') as HTMLSelectElement;
-
-  it('follows every header switch while the user has not picked (f1 → f2 → f3)', async () => {
-    expect(sentFunds()).toEqual(['f1']);
+  it('sends the header fund on both reads and follows a header switch', async () => {
+    const month = http.match((r) => r.url === MONTH_URL);
+    const sponsors = http.match((r) => r.url === SPONSORS_URL);
+    expect(month.map((r) => r.request.params.get('fundId'))).toEqual(['f1']);
+    expect(sponsors.map((r) => r.request.params.get('fundId'))).toEqual(['f1']);
+    expect(sponsors[0].request.params.get('pageSize')).toBe('20');
+    expect(sponsors[0].request.params.get('sort')).toBe('remaining');
+    expect(sponsors[0].request.params.has('month')).toBe(false);
     header.set('f2');
     await settle(fixture);
-    expect(sentFunds()).toEqual(['f2']);
-    expect(select().value).toBe('f2');
-    header.set('f3');
-    await settle(fixture);
-    expect(sentFunds()).toEqual(['f3']);
-    expect(select().value).toBe('f3');
+    expect(http.match((r) => r.url === MONTH_URL).map((r) => r.request.params.get('fundId'))).toEqual(['f2']);
   });
 
-  it('after the user picks a fund in the filter, a header switch no longer moves it', async () => {
-    expect(sentFunds()).toEqual(['f1']);
-    header.set('f2');
+  it('renders the KPIs, the legacy notice and a sponsor card on the next month', async () => {
+    flushAll();
     await settle(fixture);
-    expect(sentFunds()).toEqual(['f2']);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-kpi="required"]')?.textContent).toContain('1,500.00');
+    expect(el.querySelector('[data-kpi="without"]')?.textContent).toContain('3 بند بانتظار كافل');
+    expect(el.querySelector('[data-testid="spm-legacy"]')?.textContent).toContain('كفالات بنظام قديم غير محسوبة في الشهر');
+    const card = el.querySelector('[data-testid="spm-card"]') as HTMLElement;
+    expect(card.textContent).toContain('ديسمبر 2026');
+    expect(card.textContent).toContain('دفع نوفمبر 2026 كاملًا');
+    expect(card.textContent).toContain('جزئي');
+    expect(card.querySelector('[data-testid="spm-pending"]')?.textContent).toContain('قيد الاعتماد');
+  });
 
-    // The user's own pick: «كل الصناديق», then «تطبيق».
-    select().value = '';
-    select().dispatchEvent(new Event('change'));
+  it('remembers the view per employee', async () => {
+    flushAll();
     await settle(fixture);
-    const apply = [...fixture.nativeElement.querySelectorAll('button')].find((b) => (b as HTMLButtonElement).textContent?.includes('تطبيق')) as HTMLButtonElement;
-    apply.click();
+    const table = (fixture.nativeElement as HTMLElement).querySelector('[data-segment="table"]') as HTMLButtonElement;
+    table.click();
     await settle(fixture);
-    expect(sentFunds()).toEqual(['']);
+    expect(localStorage.getItem('ams.spm.view.e1')).toBe('"table"');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="spm-table"]')).not.toBeNull();
+  });
 
-    header.set('f3');
+  it('a manual month sends `month` and offers the way back', async () => {
+    flushAll();
     await settle(fixture);
-    expect(sentFunds()).toEqual([]);
-    expect(select().value).toBe('');
+    ((fixture.nativeElement as HTMLElement).querySelector('[data-testid="spm-next"]') as HTMLButtonElement).click();
+    await settle(fixture);
+    const reqs = http.match((r) => r.url === MONTH_URL);
+    expect(reqs.map((r) => r.request.params.get('month'))).toEqual(['2026-12-01']);
+    reqs[0].flush({ ...DASH, month: '2026-12-01', monthAr: 'ديسمبر 2026', kind: 'Manual' });
+    await settle(fixture);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="spm-back-default"]')?.textContent).toContain('العودة إلى نوفمبر 2026');
   });
 });

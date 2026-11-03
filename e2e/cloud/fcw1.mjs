@@ -9,7 +9,7 @@
 //      والمراجع» save and read back. Zero visible GUIDs; Arabic only; axe; the sweep.
 // Test data: KPROOF-FCW1-prefixed; nothing is deleted (BR-007).
 import { must } from './api.mjs';
-import { familyHead, member } from './famlib.mjs';
+import { clickTid, familyHead, member, openTab, wizardSave } from './famlib.mjs';
 import { latinWords, launch, log, login, Proof, visibleGuids, visit } from './login.mjs';
 
 const proof = new Proof('fcw1');
@@ -114,17 +114,21 @@ try {
   ).id;
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, `/families/${familyId}`);
-  await im.page.getByTestId('family-stats').waitFor({ timeout: 15000 });
-  proof.check('stat cards on «البيانات العامة»', (await im.page.getByTestId('stat-members').textContent())?.includes('1') ?? false);
+  // RD2: the drawer's stat cards are the page's KPI row.
+  await im.page.getByTestId('profile-kpis').waitFor({ timeout: 15000 });
+  proof.check('stat cards on «البيانات العامة»', (await im.page.locator('[data-kpi="members"]').textContent())?.includes('1') ?? false);
 
-  await im.page.getByRole('button', { name: 'تعديل', exact: true }).first().click();
-  const info = im.page.getByTestId('family-info-form');
+  // RD2: «تعديل بيانات المستفيد» (the header's «المزيد» menu) opens a wizard; the address is its «address» step.
+  await im.page.getByTestId('profile-more').click();
+  await im.page.getByRole('button', { name: 'تعديل بيانات المستفيد' }).click();
+  const info = im.page.getByTestId('family-info-wizard');
+  await info.locator('[data-step-key="address"]').click();
   await info.getByTestId('address-governorate').locator('select').selectOption(governorates[0].id);
   await info.getByTestId('address-center').locator('select').selectOption(centerId);
   await info.getByTestId('address-detail').locator('input').fill('شارع المدرسة');
   const [putRes] = await Promise.all([
     im.page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === `/api/families/${familyId}`),
-    im.page.getByRole('button', { name: 'حفظ', exact: true }).first().click(),
+    clickTid(info, 'wizard-save-now'),
   ]);
   const putBody = JSON.parse(putRes.request().postData() ?? '{}');
   proof.check('address saved (PUT → 204, governorate + centre)', putRes.status() === 204 && putBody.governorateId === governorates[0].id && putBody.centerId === centerId, String(putRes.status()));
@@ -133,18 +137,20 @@ try {
   proof.check('address shown «محافظة › مركز — تفاصيل»', ((await addr.textContent()) ?? '').includes(`${governorates[0].nameAr} › ${centerName} 2 — شارع المدرسة`), await addr.textContent());
 
   // income / expenses
-  await im.page.locator('[role="tab"]', { hasText: 'الدخل والمصروفات' }).first().click();
+  await openTab(im.page, visit, familyId, 'money');
   const editMoney = async (kind, typeName, amount) => {
-    await im.page.getByTestId(`money-edit-${kind}`).click();
-    await im.page.getByTestId(`money-add-${kind}`).click();
-    const r = im.page.getByTestId('money-row-0');
+    // RD2: the lines are edited in a dialog (`money-dialog-<kind>`), saved with its «حفظ».
+    await clickTid(im.page, `money-edit-${kind}`);
+    const dlg = im.page.getByTestId(`money-dialog-${kind}`);
+    await clickTid(dlg, `money-add-${kind}`);
+    const r = dlg.getByTestId('money-row-0');
     await r.getByLabel('النوع').selectOption({ label: typeName });
     await r.getByLabel('المبلغ (جنيه)').fill(String(amount));
     await r.getByLabel('المبلغ (جنيه)').blur();
     const live = (await im.page.getByTestId(`money-live-${kind}`).textContent()) ?? '';
     const [res] = await Promise.all([
       im.page.waitForResponse((x) => x.request().method() === 'PUT' && new URL(x.url()).pathname === `/api/families/${familyId}/${kind}`),
-      im.page.getByTestId(`money-save-${kind}`).click(),
+      clickTid(dlg, 'dialog-save'),
     ]);
     return { live, res };
   };
@@ -158,8 +164,8 @@ try {
   await proof.step(im, 'money saved');
   const stored = await must('Admin', 'GET', `/api/families/${familyId}`);
   proof.check('stored totals = the API (F8)', stored.totals.totalIncome === 1500 && stored.totals.totalExpenses === 400.5 && stored.totals.netIncome === 1099.5, JSON.stringify(stored.totals));
-  await im.page.locator('[role="tab"]', { hasText: 'البيانات العامة' }).first().click();
-  await im.page.getByTestId('stat-net').filter({ hasText: '1,099.50' }).waitFor({ timeout: 10000 });
+  await openTab(im.page, visit, familyId, 'general');
+  await im.page.locator('[data-kpi="net"]').filter({ hasText: '1,099.50' }).waitFor({ timeout: 10000 });
   proof.check('the stat card shows the stored net', true);
 
   // ERD rule 6: a Left person's line is kept, greyed «لا تُحتسب», and out of the totals.
@@ -170,8 +176,7 @@ try {
       { id: null, beneficiaryId: son, typeId: incomeTypes[1].id, needLineId: null, amount: 300, note: null }],
   });
   await must('Admin', 'POST', `/api/families/${familyId}/beneficiaries/${son}/status`, { status: 'Left', date: null, reason: 'KPROOF غادر', reasonKind: 'Other' });
-  await visit(im.page, `/families/${familyId}`);
-  await im.page.locator('[role="tab"]', { hasText: 'الدخل والمصروفات' }).first().click();
+  await openTab(im.page, visit, familyId, 'money');
   const greyed = im.page.locator('[data-testid^="money-excluded-"]').first();
   await greyed.waitFor({ timeout: 10000 });
   proof.check('the Left son\'s line: «لا تُحتسب»', ((await greyed.textContent()) ?? '').includes('لا تُحتسب'));
@@ -191,24 +196,26 @@ try {
   ).id;
   const otherPuts = [];
   im.page.on('request', (r) => { if (r.method() === 'PUT' && r.url().includes(`/api/families/${otherId}/`)) otherPuts.push(r.url()); });
-  await im.page.getByTestId('money-edit-incomes').click();
-  await im.page.getByTestId('money-save-incomes').waitFor();
-  await im.page.evaluate((id) => { history.pushState({}, '', `/families/${id}`); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, otherId);
+  await clickTid(im.page, 'money-edit-incomes');
+  // RD2: the open edit is the dialog `money-dialog-incomes` (was an inline editor with `money-save-incomes`).
+  await im.page.getByTestId('money-dialog-incomes').waitFor();
+  await im.page.evaluate((id) => { history.pushState({}, '', `/beneficiaries/${id}/money`); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, otherId);
   await im.page.waitForResponse((r) => r.url().includes(`/api/families/${otherId}`), { timeout: 15000 }).catch(() => null);
   await im.page.waitForLoadState('networkidle');
   await im.page.waitForTimeout(500);
-  proof.check('FC-FIX-1 M5: on the second family no edit is open', (await im.page.getByTestId('money-save-incomes').count()) === 0 && otherPuts.length === 0, `${await im.page.getByTestId('money-save-incomes').count()} save buttons, ${otherPuts.length} PUTs`);
-  await visit(im.page, `/families/${familyId}`);
+  proof.check('FC-FIX-1 M5: on the second family no edit is open', (await im.page.getByTestId('money-dialog-incomes').count()) === 0 && otherPuts.length === 0, `${await im.page.getByTestId('money-dialog-incomes').count()} open dialogs, ${otherPuts.length} PUTs`);
 
   // housing
-  await im.page.locator('[role="tab"]', { hasText: 'السكن' }).first().click();
-  await im.page.getByTestId('housing-edit').click();
-  await im.page.getByTestId('housing-dwellingType').locator('select').selectOption('Apartment');
-  await im.page.getByTestId('housing-tenure').locator('select').selectOption('Rented');
-  await im.page.getByTestId('housing-rooms').locator('input').fill('3');
+  // RD2: «تعديل» opens the wizard `housing-form` (dwelling · condition), saved with its «حفظ» on the last step.
+  await openTab(im.page, visit, familyId, 'housing');
+  await clickTid(im.page, 'housing-edit');
+  const hw = im.page.getByTestId('housing-form');
+  await hw.getByTestId('housing-dwellingType').locator('select').selectOption('Apartment');
+  await hw.getByTestId('housing-tenure').locator('select').selectOption('Rented');
+  await hw.getByTestId('housing-rooms').locator('input').fill('3');
   const [hRes] = await Promise.all([
     im.page.waitForResponse((x) => x.request().method() === 'PUT' && new URL(x.url()).pathname === `/api/families/${familyId}/housing`),
-    im.page.getByTestId('housing-save').click(),
+    wizardSave(hw),
   ]);
   proof.check('housing saved (204)', hRes.status() === 204, String(hRes.status()));
   const hv = im.page.getByTestId('housing-view');
@@ -216,22 +223,24 @@ try {
   proof.check('housing read back in Arabic («شقة», «إيجار», 3 rooms)', /شقة/.test((await hv.textContent()) ?? '') && /3/.test((await hv.textContent()) ?? ''));
 
   // research
-  await im.page.locator('[role="tab"]', { hasText: 'رأي الباحث والمراجع' }).first().click();
-  await im.page.getByTestId('research-edit').click();
-  await im.page.getByLabel('اسم الباحث').fill(`${TAG} باحث`);
-  await im.page.getByTestId('research-opinion-select').locator('select').selectOption('Deserving');
-  await im.page.getByTestId('research-aid-kind').check();
+  // RD2: the research tab is «رأي الباحث»; «تعديل» opens the wizard `research-form` (researcher · reviewer).
+  await openTab(im.page, visit, familyId, 'research');
+  await clickTid(im.page, 'research-edit');
+  const rw = im.page.getByTestId('research-form');
+  await rw.getByLabel('اسم الباحث').fill(`${TAG} باحث`);
+  await rw.getByTestId('research-opinion-select').locator('select').selectOption('Deserving');
+  await rw.getByTestId('research-aid-kind').check();
   const [rRes] = await Promise.all([
     im.page.waitForResponse((x) => x.request().method() === 'PUT' && new URL(x.url()).pathname === `/api/families/${familyId}/research`),
-    im.page.getByTestId('research-save').click(),
+    wizardSave(rw),
   ]);
   proof.check('research saved (204)', rRes.status() === 204, String(rRes.status()));
   await im.page.getByTestId('research-opinion').filter({ hasText: 'تستحق' }).waitFor({ timeout: 10000 });
   proof.check('research read back («تستحق»)', true);
   await proof.step(im, 'housing and research');
 
-  for (const tab of ['البيانات العامة', 'الدخل والمصروفات', 'السكن', 'رأي الباحث والمراجع']) {
-    await im.page.locator('[role="tab"]', { hasText: tab }).first().click();
+  for (const [tab, id] of [['البيانات العامة', 'general'], ['الدخل والمصروفات', 'money'], ['السكن', 'housing'], ['رأي الباحث', 'research']]) {
+    await openTab(im.page, visit, familyId, id);
     await im.page.waitForLoadState('networkidle');
     const guids = await visibleGuids(im.page);
     const latin = await latinWords(im.page, 'main', { allow: ALLOW });

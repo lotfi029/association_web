@@ -17,6 +17,8 @@ export interface LegacyRule {
   readonly query?: Readonly<Record<string, string>>;
   /** Applies only when this predicate on the incoming query holds (the one shared path, `/kitchen/meals`). */
   readonly when?: (query: Readonly<Record<string, string>>) => boolean;
+  /** Incoming query parameters that named the old screen and mean nothing on the new one (RD2: the old `s` section). */
+  readonly drop?: readonly string[];
 }
 
 export const LEGACY_RULES: readonly LegacyRule[] = [
@@ -55,7 +57,9 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/beneficiaries/list', to: '/beneficiaries' },
   // BS-W1: Needs are gone (API BS-A1); the old URL lands on the list.
   { from: '/beneficiaries/needs', to: '/beneficiaries', query: {} },
-  { from: '/beneficiaries/lookups', to: '/settings', query: { s: 'ben-lookups' } },
+  // RD2 (A4): the beneficiaries' settings moved out of the main Settings hub into the module («إعدادات الوحدة»).
+  { from: '/beneficiaries/lookups', to: '/beneficiaries/settings/gov' },
+  { from: '/settings', to: '/beneficiaries/settings/gov', when: (q) => q['s'] === 'ben-lookups', drop: ['s'] },
 
   // Kitchen
   { from: '/kitchen/dashboard', to: '/kitchen' },
@@ -130,7 +134,8 @@ export function legacyTarget(path: string, query: Readonly<Record<string, string
     .split('/')
     .map((seg) => fill(seg, params))
     .join('/');
-  return { path: to, query: { ...query, ...added } };
+  const kept = Object.fromEntries(Object.entries(query).filter(([k]) => !(rule.drop ?? []).includes(k)));
+  return { path: to, query: { ...kept, ...added } };
 }
 
 /** Same as `legacyTarget` for a full URL string (`/a/b?x=1`); returns the URL itself when it is already current. */

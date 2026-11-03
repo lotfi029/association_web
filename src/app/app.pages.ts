@@ -15,6 +15,8 @@ type Loader = () => Promise<Type<unknown>>;
  * may reach every feature (the boundary rule); `layout/hub/hub-page.ts` stays feature-agnostic and only receives
  * these loaders through route data. Every screen of the old router appears here once — nothing is dropped (D-4).
  */
+const BEN_SETTINGS = () => import('@features/beneficiaries/settings/beneficiary-settings-page').then((m) => m.BeneficiarySettingsPage);
+
 const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // HR
   emps: {
@@ -60,6 +62,10 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   bwait: {
     waiting: () => import('@features/beneficiaries/waiting/waiting-list-page').then((m) => m.WaitingListPage),
   },
+  // RD2 (A4): one body for every section - it reads the section from the path.
+  bset: Object.fromEntries(
+    ['gov', 'centers', 'villages', 'ct', 'prio', 'is', 'social', 'edu', 'work', 'health', 'inc', 'exp', 'tree', 'doc'].map((id) => [id, BEN_SETTINGS]),
+  ),
   sups: {
     list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),
     catalogue: () => import('@features/suppliers/catalogue/supplier-catalogue-page').then((m) => m.SupplierCataloguePage),
@@ -146,7 +152,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     warehouses: () => import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
     'contribution-kinds': () => import('@features/inventory/contribution-kinds/contribution-kinds-page').then((m) => m.ContributionKindsPage),
     inventory: () => import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
-    'ben-lookups': () => import('@features/beneficiaries/lookups/beneficiary-lookups-page').then((m) => m.BeneficiaryLookupsPage),
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () => import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
     'asset-categories': () => import('@features/finance/settings/asset-categories-list').then((m) => m.AssetCategoriesList),

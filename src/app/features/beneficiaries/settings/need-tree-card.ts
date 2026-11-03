@@ -11,6 +11,7 @@ import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { isMoney } from '@util/money';
@@ -52,7 +53,7 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
  */
 @Component({
   selector: 'app-need-tree-card',
-  imports: [AmsButton, AmsCard, AmsCheckList, AmsField, AmsPill],
+  imports: [AmsButton, AmsCard, AmsCheckList, AmsDialog, AmsField, AmsPill],
   template: `
     <ams-card heading="شجرة الاحتياجات" [subheading]="count() + ''" data-testid="need-tree-card">
       <p class="card-note">ثلاثة مستويات على الأكثر. قواعد الاستحقاق (لمن، صحي، الحد الأدنى للعمر، الحالات الاجتماعية) على الجذر فقط ويرثها ما تحته. لا يُحذف بند؛ يُلغى تفعيله.</p>
@@ -88,9 +89,14 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
         }
       </div>
 
-      @if (editing(); as e) {
-        <div class="inline-form" data-testid="need-tree-form">
-          <p class="card-note">{{ formTitle(e) }}</p>
+      @if (canUpdate()) {
+        <ams-button variant="secondary" size="sm" (click)="openRoot()" data-testid="need-add-root">+ إضافة جذر</ams-button>
+      }
+    </ams-card>
+
+    <!-- RD2 (A6 / M1): the node form is a centred dialog (fields unchanged). -->
+    @if (editing(); as e) {
+      <ams-dialog [open]="true" (openChange)="$event || editing.set(null)" [title]="formTitle(e)" size="md" [busy]="busy()" [dirty]="dirty()" testId="need-tree-form" (saved)="save(e)">
           <div class="priority-fields">
             <ams-field label="الاسم بالعربية" [value]="draft().nameAr" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="need-tree-name" />
             @if (isRootForm(e)) {
@@ -117,17 +123,10 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
           @if (error(); as msg) {
             <p class="inline-error" role="alert" data-testid="need-tree-error">{{ msg }}</p>
           }
-          <div class="form-actions">
-            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save(e)" data-testid="need-tree-save">حفظ</ams-button>
-            <ams-button variant="ghost" size="sm" (click)="editing.set(null)">إلغاء</ams-button>
-          </div>
-        </div>
-      } @else if (canUpdate()) {
-        <ams-button variant="secondary" size="sm" (click)="openRoot()" data-testid="need-add-root">+ إضافة جذر</ams-button>
-      }
-    </ams-card>
+      </ams-dialog>
+    }
   `,
-  styleUrls: ['./beneficiary-lookups-page.scss', '../family-shared.scss'],
+  styleUrls: ['./need-tree-card.scss', '../family-shared.scss'],
 })
 export class NeedTreeCard {
   private readonly api = inject(NeedsApiService);
@@ -201,18 +200,25 @@ export class NeedTreeCard {
   }
 
   protected patch<K extends keyof Draft>(key: K, value: Draft[K]): void {
+    this.dirty.set(true);
     this.draft.set({ ...this.draft(), [key]: value });
   }
 
+  /** RD2: unsaved edits in the node dialog («تجاهل التغييرات؟» on close). */
+  protected readonly dirty = signal(false);
+
   protected openRoot(): void {
+    this.dirty.set(false);
     this.start({ mode: 'root' }, { ...EMPTY, target: 'Family' });
   }
 
   protected openChild(parent: NeedCategoryNode): void {
+    this.dirty.set(false);
     this.start({ mode: 'child', parent }, EMPTY);
   }
 
   protected openEdit(n: NeedCategoryNode): void {
+    this.dirty.set(false);
     this.start({ mode: 'edit', node: n }, {
       nameAr: n.nameAr, target: n.target ?? '', isSensitive: n.isSensitive, minAge: n.minAge, socialStatusIds: n.socialStatusIds,
       isSelectable: n.isSelectable, defaultUnit: n.defaultUnit ?? '', defaultUnitCost: n.defaultUnitCost, sortOrder: n.sortOrder,

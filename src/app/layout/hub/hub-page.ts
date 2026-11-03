@@ -1,7 +1,7 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, Type, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -63,7 +63,7 @@ export interface HubRouteData {
  */
 @Component({
   selector: 'app-hub-page',
-  imports: [NgComponentOutlet, AmsMenuButton, AmsPageHeader, AmsTabs, HubSide],
+  imports: [NgComponentOutlet, RouterLink, AmsMenuButton, AmsPageHeader, AmsTabs, HubSide],
   template: `
     @if (page(); as p) {
       @if (p.layout === 'catalog' && sideKey()) {
@@ -96,6 +96,11 @@ export interface HubRouteData {
       } @else if (p.layout === 'side') {
         <div class="hub hub--side" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null" [attr.data-side-ready]="sideReady() ? '' : null">
           <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
+          @if (notice(); as n) {
+            <p class="hub__notice" role="note" data-testid="hub-notice">
+              {{ n.text }} <a [routerLink]="n.link">{{ n.linkLabel }}</a>
+            </p>
+          }
           <div class="hub__split">
             <app-hub-side
               [groups]="sideGroups()"
@@ -164,6 +169,12 @@ export class HubPage {
   });
 
   private readonly has = (p: string) => this.permissions.has(p);
+
+  /** RD2 (A4): the page's «moved» line, for a caller who can open where it points. */
+  protected readonly notice = computed(() => {
+    const n = this.page()?.notice;
+    return n && n.anyOf.some(this.has) ? n : null;
+  });
 
   protected readonly activeTab = computed(() => {
     const page = this.page();
@@ -306,8 +317,8 @@ export class HubPage {
         void this.router.navigateByUrl('/not-authorized', { replaceUrl: true });
         return;
       }
-      // An unknown tab id: settle the URL on the tab actually shown.
-      if (requested !== null && requested !== tab.id) {
+      // An unknown tab id (or, on a `tabFromPath` page, none - its bare path): settle the URL on the tab actually shown.
+      if (requested === null ? !!page.tabFromPath : requested !== tab.id) {
         if (page.tabFromPath) void this.router.navigate([page.path, tab.id], { queryParamsHandling: 'merge', replaceUrl: true });
         else this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: tab.id }, queryParamsHandling: 'merge', replaceUrl: true });
       }

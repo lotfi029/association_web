@@ -1,0 +1,253 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { type Observable, firstValueFrom, map, of } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { SettingsPermissions } from '@core/permissions/permissions';
+import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
+import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
+import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
+import type { CaseLookupItem } from '@data/beneficiaries/models/case-data.model';
+import { AmsButton } from '@ui/button/button';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { AmsPill, PRIORITY_TONE_OPTIONS, priorityVariant } from '@ui/pill/pill';
+import { arabicIncludes } from '@util/arabic-normalize';
+import { ToastBus } from '@util/toast-bus';
+import type { SettingsSection } from './settings-sections';
+
+/** One row of any lookup, normalised (a governorate's code, a priority's rank and colour, a centre's parent). */
+interface Row {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
+  readonly code?: string | null;
+  readonly rank?: number;
+  readonly colorToken?: string;
+  readonly parentId?: string | null;
+  readonly sortOrder?: number;
+}
+
+interface Draft {
+  nameAr: string;
+  code: string;
+  rank: number | null;
+  colorToken: string;
+}
+
+const EMPTY: Draft = { nameAr: '', code: '', rank: null, colorToken: 'warning' };
+
+/**
+ * RD2 (redesign v2, A4/A6, plan §3.1): one lookup section of «إعدادات المستفيدين والكفلاء» - search, a parent filter
+ * where relevant (centres by governorate, villages by centre), a table (الاسم · الحالة مفعّل/معطّل · an extra column),
+ * «إضافة» / «تعديل» in a small centred dialog (M1), «تعطيل / تفعيل». NEVER a delete. Each section saves through the SAME
+ * API as the old Settings → الأسر cards (`/api/<lookup>`), under `Settings.View` / `Settings.Update`. «مستخدم في» is not
+ * shown: no lookup read returns a usage count (S5, an open question).
+ */
+@Component({
+  selector: 'app-lookup-section',
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsEmpty, AmsField, AmsPill, AmsTable],
+  templateUrl: './lookup-section.html',
+  styleUrl: './lookup-section.scss',
+})
+export class LookupSection {
+  private readonly caseApi = inject(CaseDataApiService);
+  private readonly familyApi = inject(FamilyLookupsApiService);
+  private readonly benApi = inject(BeneficiaryLookupsApiService);
+  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly permissions = inject(PermissionService);
+
+  readonly section = input.required<SettingsSection>();
+
+  protected readonly toneOptions: readonly FieldOption[] = PRIORITY_TONE_OPTIONS.map((o) => ({ value: o.value, label: o.label }));
+  protected readonly priorityVariant = priorityVariant;
+  protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
+  protected readonly isPriority = computed(() => this.section().source.kind === 'priority');
+  protected readonly hasCode = computed(() => this.caseKind() === 'governorates');
+  protected readonly caseKind = computed(() => {
+    const s = this.section().source;
+    return s.kind === 'case' ? s.lookup : null;
+  });
+  protected readonly parentKind = computed(() => (this.caseKind() === 'centers' ? 'governorates' : this.caseKind() === 'villages' ? 'centers' : null));
+  protected readonly parentLabel = computed(() => (this.caseKind() === 'centers' ? 'المحافظة' : 'المركز'));
+  protected readonly extraLabel = computed(() => (this.hasCode() ? 'كود الرقم القومي' : this.isPriority() ? 'الترتيب واللون' : this.parentKind() ? this.parentLabel() : null));
+
+  protected readonly search = signal('');
+  protected readonly parentId = signal('');
+
+  private readonly parents = rxResource({
+    params: () => this.parentKind(),
+    stream: ({ params }) => (params ? this.caseApi.adminList(params) : of([] as readonly CaseLookupItem[])),
+  });
+  protected readonly parentOptions = computed<readonly FieldOption[]>(() =>
+    (this.parents.value() ?? []).map((p) => ({ value: p.id, label: p.isActive ? p.nameAr : `${p.nameAr} (معطّل)` })),
+  );
+  private readonly parentNames = computed(() => new Map((this.parents.value() ?? []).map((p) => [p.id, p.nameAr])));
+
+  protected readonly list = rxResource({
+    params: () => ({ section: this.section(), parent: this.parentId() || null }),
+    stream: ({ params }) => this.load(params.section, params.parent),
+  });
+  protected readonly rows = computed(() => {
+    const q = this.search().trim();
+    const all = this.list.value() ?? [];
+    return q ? all.filter((r) => arabicIncludes(r.nameAr, q) || (r.code ?? '').includes(q)) : all;
+  });
+  protected readonly total = computed(() => (this.list.value() ?? []).length);
+
+  private load(section: SettingsSection, parent: string | null): Observable<readonly Row[]> {
+    const s = section.source;
+    switch (s.kind) {
+      case 'case':
+        return this.caseApi.adminList(s.lookup, parent);
+      case 'family':
+        return this.familyApi.list(s.lookup);
+      case 'social':
+        return this.benApi.socialStatuses(true);
+      case 'caseType':
+        return this.benApi.caseTypes(true);
+      case 'priority':
+        return this.benApi.priorities(true).pipe(map((rows) => [...rows].sort((a, b) => a.rank - b.rank)));
+      default:
+        return of([]);
+    }
+  }
+
+  protected readonly columns = computed<readonly TableColumn[]>(() => [
+    { key: 'name', label: 'الاسم', stackRole: 'main' },
+    { key: 'status', label: 'الحالة', stackRole: 'end' },
+    ...(this.extraLabel() ? [{ key: 'extra', label: this.extraLabel() ?? '' } as TableColumn] : []),
+    ...(this.canUpdate() ? [{ key: 'actions', label: 'إجراءات', stackRole: 'action' } as TableColumn] : []),
+  ]);
+  protected readonly rowId = (r: Row): string => r.id;
+  protected readonly cellText = (r: Row, key: string): string => (key === 'name' ? r.nameAr : key === 'extra' ? this.extra(r) : '');
+  protected readonly parentName = computed(() => (this.parentId() ? (this.parentNames().get(this.parentId()) ?? null) : null));
+
+  protected extra(r: Row): string {
+    if (this.hasCode()) return r.code ?? '—';
+    if (this.parentKind()) return (r.parentId && this.parentNames().get(r.parentId)) || '—';
+    return '';
+  }
+
+  // ─── the dialog ──────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly dialogOpen = signal(false);
+  protected readonly editing = signal<Row | null>(null);
+  protected readonly draft = signal<Draft>(EMPTY);
+  protected readonly dirty = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly nameError = signal<string | null>(null);
+  protected readonly dialogTitle = computed(() => `${this.editing() ? 'تعديل' : 'إضافة'} ${this.section().item}`);
+
+  protected openAdd(): void {
+    this.editing.set(null);
+    const rank = Math.max(0, ...(this.list.value() ?? []).map((r) => r.rank ?? 0)) + 1;
+    this.draft.set({ ...EMPTY, rank: this.isPriority() ? rank : null });
+    this.openDialog();
+  }
+
+  protected openEdit(r: Row): void {
+    this.editing.set(r);
+    this.draft.set({ nameAr: r.nameAr, code: r.code ?? '', rank: r.rank ?? null, colorToken: r.colorToken ?? 'warning' });
+    this.openDialog();
+  }
+
+  private openDialog(): void {
+    this.error.set(null);
+    this.nameError.set(null);
+    this.dirty.set(false);
+    this.dialogOpen.set(true);
+  }
+
+  protected patch<K extends keyof Draft>(key: K, value: Draft[K]): void {
+    this.dirty.set(true);
+    this.draft.set({ ...this.draft(), [key]: value });
+  }
+
+  protected async save(): Promise<void> {
+    const d = this.draft();
+    const name = d.nameAr.trim();
+    this.nameError.set(name ? null : 'الاسم بالعربية مطلوب.');
+    if (!name) return;
+    if (this.hasCode() && d.code.trim() && !/^\d{2}$/.test(d.code.trim())) {
+      this.error.set('كود المحافظة رقمان.');
+      return;
+    }
+    if (this.isPriority() && (d.rank === null || !Number.isInteger(d.rank) || d.rank < 1 || d.rank > 1000)) {
+      this.error.set('الترتيب رقم صحيح من 1 إلى 1000.');
+      return;
+    }
+    if (this.parentKind() && !this.editing() && !this.parentId()) {
+      this.error.set(`اختر ${this.parentLabel()} أولًا.`);
+      return;
+    }
+    const row = this.editing();
+    await this.run(async () => {
+      await firstValueFrom(row ? this.update(row, name, row.isActive) : this.create(name));
+      this.dialogOpen.set(false);
+      this.toast.show(row ? 'تم الحفظ.' : 'تمت الإضافة.', 'success');
+    });
+  }
+
+  protected async toggle(r: Row): Promise<void> {
+    await this.run(() => firstValueFrom(this.update(r, r.nameAr, !r.isActive)));
+  }
+
+  private create(name: string): Observable<unknown> {
+    const s = this.section().source;
+    const d = this.draft();
+    switch (s.kind) {
+      case 'case':
+        return this.caseApi.create(s.lookup, { nameAr: name, parentId: this.parentId() || null, code: d.code.trim() || null });
+      case 'family':
+        return this.familyApi.create(s.lookup, { nameAr: name });
+      case 'social':
+        return this.benApi.createSocialStatus({ nameAr: name });
+      case 'caseType':
+        return this.benApi.createCaseType({ nameAr: name });
+      case 'priority':
+        return this.benApi.createPriority({ nameAr: name, rank: d.rank ?? 1, colorToken: d.colorToken });
+      default:
+        return of(null);
+    }
+  }
+
+  private update(r: Row, name: string, isActive: boolean): Observable<unknown> {
+    const s = this.section().source;
+    const d = this.draft();
+    const editing = this.editing()?.id === r.id;
+    switch (s.kind) {
+      case 'case':
+        return this.caseApi.update(s.lookup, r.id, { nameAr: name, sortOrder: r.sortOrder ?? null, code: editing ? d.code.trim() || null : (r.code ?? null), isActive });
+      case 'family':
+        return this.familyApi.update(s.lookup, r.id, { nameAr: name, isActive });
+      case 'social':
+        return this.benApi.updateSocialStatus(r.id, { nameAr: name, isActive });
+      case 'caseType':
+        return this.benApi.updateCaseType(r.id, { nameAr: name, isActive });
+      case 'priority':
+        return this.benApi.updatePriority(r.id, {
+          nameAr: name, rank: editing ? (d.rank ?? r.rank ?? 1) : (r.rank ?? 1), colorToken: editing ? d.colorToken : (r.colorToken ?? 'warning'), isActive,
+        });
+      default:
+        return of(null);
+    }
+  }
+
+  private async run(action: () => Promise<unknown>): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await action();
+      this.list.reload();
+    } catch (error: unknown) {
+      this.error.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

@@ -61,14 +61,15 @@ try {
   await write('job title create', '/api/', () => vis(s.page.getByRole('button', { name: 'حفظ' })).click());
   await proof.step(s, 'job title created');
 
-  await visit(s.page, '/settings?s=ben-lookups');
-  await s.page.getByRole('button', { name: '+ إضافة' }).first().click();
+  // RD2-R4: both lookups are sections of «إعدادات الوحدة», each with its own «+ إضافة» and a small dialog.
+  await visit(s.page, '/beneficiaries/settings/social');
+  await s.page.getByTestId('ben-settings-add-social').click();
   await vis(s.page.getByLabel('الاسم بالعربية')).fill(`KPROOF-حالة ${tag}`);
-  await write('social status create', '/api/social-statuses', () => vis(s.page.getByRole('button', { name: 'حفظ' })).click());
-  // FAM-W1 added four family lookup cards after «أنواع الحالات»: its own «+ إضافة», not the page's last one.
-  await s.page.locator('ams-card', { hasText: 'أنواع الحالات' }).getByRole('button', { name: '+ إضافة' }).click();
+  await write('social status create', '/api/social-statuses', () => vis(s.page.getByTestId('dialog-save')).click());
+  await visit(s.page, '/beneficiaries/settings/ct');
+  await s.page.getByTestId('ben-settings-add-ct').click();
   await vis(s.page.getByLabel('الاسم بالعربية')).fill(`KPROOF-نوع ${tag}`);
-  await write('case type create', '/api/case-types', () => vis(s.page.getByRole('button', { name: 'حفظ' })).click());
+  await write('case type create', '/api/case-types', () => vis(s.page.getByTestId('dialog-save')).click());
   await arabicOnly('beneficiary lookups');
   await proof.step(s, 'social status + case type created');
 

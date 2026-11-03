@@ -2,10 +2,10 @@
 
 ## STATUS
 
-- **Phase:** R3 (terms, routes, nav) next.
+- **Phase:** R5 (beneficiaries screens + forms) next.
 - **Branch (both repos):** `claude/ecstatic-darwin-eei3h0` - the session's mandated development branch (see D-1).
 - **Last commit:**
-  - web: `8da2653` (master);
+  - web: R4 (this commit), draft PR https://github.com/lotfi029/association_web/pull/23;
   - api: `1352db6` (RD2-R1), draft PR https://github.com/lotfi029/association_api/pull/38.
 
 ## PHASES DONE
@@ -14,7 +14,9 @@
 |---|---|---|---|---|
 | R0 | `3c5e7eb` | `f762945` | 2026-11-03 | recon, prototype 210 shots, before 68 shots (0 overflow) |
 | R1 | — | `1352db6` | 2026-11-03 | API facets, sponsors list, page size 20, terms; rd2 11/11; API PR #38 (draft) |
-| R2 | (this commit) | — | 2026-11-03 | shared UI: dialog, wizard, sheet, facet panel/chips/layout, filter bar, table stack, tabs select, KPI row, contact links, segmented, terms, FacetQuery, page size 20 |
+| R2 | `a0e438d` | — | 2026-11-03 | shared UI: dialog, wizard, sheet, facet panel/chips/layout, filter bar, table stack, tabs select, KPI row, contact links, segmented, terms, FacetQuery, page size 20 |
+| R3 | `08efd89` | — | 2026-11-03 | terms (M8, 255 classified lines), routes `/beneficiaries*`, nav group «المستفيدون والكفلاء»; rd2-r3 20/0 |
+| R4 | (this commit) | — | 2026-11-03 | module settings `/beneficiaries/settings/<section>` (14 sections, one `LookupSection` + the moved need tree); main hub notice + redirects; rd2-r4 39/0 |
 
 ## DECISIONS
 
@@ -57,6 +59,13 @@
 | R2-5 | Settings shell (v2 §3.1): built in R4 from the existing `layout/hub` side list; U6 (page header + overflow) is the existing `ams-page-header` + `ams-menu-button «⋯»`; U8 (month grid) is R6; U9 (gallery) and U10 (sticky footer, now the wizard footer) are R5. | Each is built where its first consumer lands. |
 | R2-6 | Page-size exceptions kept at 50 (not pagers): `take: 50` lookups (Finance reports, transaction form - pickers, M6), `store-section.ts:112` (a store's embedded open-request summary), `leaves-page.ts:116` (the pending-leaves summary), `transactions-api.service.ts approvals(page, size = 50)` (the badge/queue read). | Not list pagers. |
 
+| R4-1 | One `LookupSection` component replaces the three old card components (case / family / beneficiary lookups) and the inline social/case-type/priority panels; `need-tree-card` moved to `features/beneficiaries/settings/` with its form in `ams-dialog` (md). The old `beneficiary-lookups-page` and its two card files are deleted (a move, not a copy). | v2 §3.1 - one panel shape for every lookup; the API calls are the same services (proof: network log, 14/14 sections). |
+| R4-2 | The section is the path segment (`IaPage.tabFromPath`, R3); a bare `/beneficiaries/settings` settles on `/gov` (the hub's settle effect now also fires for a `tabFromPath` page with no segment). | Real links in the side list; one URL per section. |
+| R4-3 | Old URLs: `/settings?s=ben-lookups` (a conditional legacy rule, the `s` param dropped through a new `LegacyRule.drop`) and `/beneficiaries/lookups` → `/beneficiaries/settings/gov`. The main hub shows `IaPage.notice` «إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها» + «فتح إعدادات الوحدة» (only with `Settings.View`). | v2 §3.3. |
+| R4-4 | No «n فئة حساسة مخفية» line on the tree: `/api/need-categories/tree` returns every node to `Settings.View` (sensitive ones flagged «صحي»), and no API count of hidden ones exists. The tree keeps its own Health rule (the «صحي» checkbox only with `Members.Health`). | The API gives no hidden count; nothing is hidden from a settings admin. |
+| R4-5 | Centres and villages list ALL rows with a «كل المحافظات» / «كل المراكز» option (the old card required a parent first); adding still requires the parent filter (inline error otherwise). The parent's name is the extra column. | v2 §3.1 «parent filter where relevant». |
+| R4-6 | Permission matrix proof uses Admin (View + Update) and the Storekeeper (no `Settings.View` → no nav item, URL → `/not-authorized`). No seeded role holds `Settings.View` without `Update`; the «إضافة» / «تعديل» / «تعطيل» buttons are gated on `Settings.Update` in code (`LookupSection.canUpdate`). Granting a dev override for the proof would change grants (forbidden). | Rule: no grant change. |
+
 ## DEVIATIONS
 
 | id | deviation | why |
@@ -74,10 +83,18 @@
 
 | old selector | new selector | spec / e2e file |
 |---|---|---|
+| `/settings?s=ben-lookups` + `case-lookup-<kind>`, `case-lookup-parent-<kind>`, `case-lookup-add-<kind>`, `case-lookup-save-<kind>`, `.row`, `.rename` | `/beneficiaries/settings/<id>` + `ben-settings-<id>`, `ben-settings-parent-<id>`, `ben-settings-add-<id>`, dialog `ben-settings-form-<id>` → `dialog-save`, `tbody tr`, «تعديل» in the dialog | `e2e/cloud/fcw1.mjs` |
+| `need-tree-save`, tree form inside `need-tree-card` | dialog `need-tree-form` → `dialog-save` (fields keep `need-tree-name` / `need-tree-target`) | `e2e/cloud/fcw1.mjs` |
+| `priorities-card`, `priority-row`, `priority-form`, `.preview` | `ben-settings-prio`, `tbody tr`, `ben-settings-form-prio`, `.lookup__preview` | `e2e/cloud/bsw2.mjs` |
+| `lookup-card-education`, `.row` | `ben-settings-edu`, `ben-settings-add-edu`, `ben-settings-form-edu`, `tbody tr` | `e2e/cloud/famw1.mjs` |
+| `/settings?s=ben-lookups` «+ إضافة أولوية» | `/beneficiaries/settings/prio` «+ إضافة» | `e2e/cloud/drw.mjs` |
+| first «+ إضافة» / the case-types card's «+ إضافة» | `ben-settings-add-social` / `ben-settings-add-ct` + `dialog-save` | `e2e/cloud/bsw0b.mjs` |
+| «إلغاء التفعيل» / «غير نشط» | «تعطيل» / «معطّل» (v2 §3.1 wording) | fcw1, bsw2, famw1 |
 
 ## LABEL CHANGES
 
 Listed per phase in PROGRESS (`## RD2-R3`), from `docs/RD2-TERMS-CLASSIFICATION.md`.
+R4: lookup rows read «مفعّل / معطّل» with buttons «تعطيل / تفعيل» (was «نشط / غير نشط», «إلغاء التفعيل»); «إعادة تسمية» → «تعديل» (a dialog).
 
 ## OPEN QUESTIONS
 

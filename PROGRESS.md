@@ -10029,3 +10029,41 @@ families.
 - hex / date / NameEn: 0.
 
 w12 for all roles runs at Z, after R4–R6 add their pages.
+
+## RD2-R4 — module settings moved into «المستفيدون والكفلاء» (cloud, claude/ecstatic-darwin-eei3h0)
+
+**What moved:** Settings → «البيانات الأساسية للمستفيدين» (one long page of cards) is now the module page «إعدادات الوحدة»
+(`bset`, `/beneficiaries/settings/<section>`, layout `side`, gate `Settings.View`), 14 sections in v2 §3.2's groups:
+العنوان الموحّد (gov · centers · villages) · بيانات المستفيد (ct · prio · is) · بيانات الأفراد (social · edu · work · health) ·
+الدخل والمصروفات (inc · exp) · الاحتياجات (tree · doc).
+
+- `features/beneficiaries/settings/lookup-section` is the one panel for every lookup: search, a parent filter for
+  centres / villages, a table (الاسم · الحالة مفعّل/معطّل · code / parent / rank + colour), «إضافة» / «تعديل» in an
+  `ams-dialog` (sm), «تعطيل / تفعيل». No delete anywhere. It saves through the same data services as the old cards.
+- `need-tree-card` moved there; its node form is an `ams-dialog` (md), fields unchanged.
+- Deleted (moved, not copied): `lookups/beneficiary-lookups-page.{ts,html}`, `case-lookup-card.ts`, `family-lookup-card.ts`.
+- The main hub lost the `ben-lookups` tab and shows `IaPage.notice` «إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها» +
+  «فتح إعدادات الوحدة». Redirects: `/settings?s=ben-lookups` and `/beneficiaries/lookups` → `/beneficiaries/settings/gov`
+  (the old `s` dropped, every other query kept); bare `/beneficiaries/settings` settles on `/gov`.
+- Finance settings: `git diff master -- src/app/features/finance/settings` is empty.
+- Decisions R4-1 … R4-6 in RUN-STATE (no hidden-sensitive count from the API; «مستخدم في» omitted, Q1).
+
+**Proofs:**
+- `node e2e/cloud/rd2-r4.mjs`: 39 steps, 0 failures.
+  - 3 redirects; the hub notice and its link; no `ben-lookups` tab; the nav item for Admin.
+  - Same API, by network log (one GET per section): gov `/api/governorates`, centers `/api/centers`, villages
+    `/api/villages`, ct `/api/case-types`, prio `/api/beneficiary-priorities`, is `/api/income-statuses`, social
+    `/api/social-statuses`, edu `/api/education-statuses`, work `/api/work-statuses`, health `/api/health-statuses`,
+    inc `/api/income-types`, exp `/api/expense-types`, tree `/api/need-categories/tree`, doc `/api/document-types`.
+  - Education: empty save → inline «الاسم بالعربية مطلوب.»; add → 201; edit → 204; disable `{"isActive":false}` → 204;
+    enable → 204; no DELETE sent; Escape on a dirty dialog → «تجاهل التغييرات؟».
+  - Centres: «كل المحافظات | القاهرة | الإسكندرية».
+  - Sweep at 390 / 768 / 1100 / 1440: no horizontal overflow; axe: 0 serious.
+  - Permission matrix: the Storekeeper has no `bset` nav item and `/beneficiaries/settings/gov` → `/not-authorized`.
+- Updated older proofs (SELECTOR CHANGES): `drw` (Families case PASS), `fcw1` 48 steps / 0 failures (centre add / edit /
+  disable / enable and the tree root + child through the dialogs). `bsw2` stops before its settings part at the list's
+  register button (renamed in R3) - fixed with the register form in R5. `famw1`, `bsw0b` are re-run at Z.
+
+**Gates:** `ng lint` pass; `ng test` 80 files 560/560 (ia.spec 30 pages + the bset/notice checks; legacy-routes.spec
+follows `tabFromPath` pages and checks the two redirects); production build passes (budget warnings only, listed at Z);
+hex / date / NameEn 0; `git diff master -- src/app/layout/shell/` empty.

@@ -17,7 +17,7 @@ const CASES = [
     post: '/api/inventory/units-of-measure', code: 'Domain.ValueOutOfRange', detail: 'قيمة خارج المدى المسموح.' },
   { module: 'Suppliers', url: '/suppliers', open: 'إضافة مورد أو متبرع', fields: [['الاسم بالعربية', NAME]], save: 'حفظ',
     post: '/api/suppliers', code: 'Domain.IdRequired', detail: 'معرّف مطلوب غير موجود.' },
-  { module: 'Families', url: '/settings?s=ben-lookups', open: '+ إضافة أولوية', fields: [['الاسم بالعربية', NAME], ['الترتيب', '99']], save: 'حفظ',
+  { module: 'Families', url: '/beneficiaries/settings/prio', open: '+ إضافة', fields: [['الاسم بالعربية', NAME], ['الترتيب', '99']], save: 'حفظ',
     post: '/api/beneficiary-priorities', code: 'Domain.ValueRequired', detail: 'قيمة مطلوبة غير موجودة.' },
   { module: 'Kitchen', url: '/kitchen/meals', open: 'وجبة جديدة', fields: [['الاسم بالعربية', NAME], ['عدد الحصص في الدفعة', '10'], ['صلاحية العرض (ساعة)', '4']], save: 'حفظ',
     post: '/api/meals', code: 'Domain.NumberRequired', detail: 'الرقم مطلوب.' },

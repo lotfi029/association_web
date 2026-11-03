@@ -29,60 +29,68 @@ let familyId = null;
 try {
   // ─── 1. Settings ──────────────────────────────────────────────────────────────────────────────────────────────────
   const ad = await login(browser, 'Admin');
-  await visit(ad.page, '/settings?s=ben-lookups');
-  const kinds = ['governorates', 'centers', 'villages', 'income-types', 'expense-types', 'document-types'];
-  for (const k of kinds) await ad.page.getByTestId(`case-lookup-${k}`).waitFor({ timeout: 15000 });
-  proof.check('six case lookup cards', true);
+  // RD2-R4: the six case lookups and the tree are sections of «إعدادات الوحدة» (/beneficiaries/settings/<id>).
+  const sections = { governorates: 'gov', centers: 'centers', villages: 'villages', 'income-types': 'inc', 'expense-types': 'exp', 'document-types': 'doc' };
+  for (const id of Object.values(sections)) {
+    await visit(ad.page, `/beneficiaries/settings/${id}`);
+    await ad.page.getByTestId(`ben-settings-${id}`).waitFor({ timeout: 15000 });
+  }
+  proof.check('six case lookup sections', true);
+  await visit(ad.page, '/beneficiaries/settings/tree');
   await ad.page.getByTestId('need-tree-card').waitFor();
-  proof.check('the needs tree card', true);
+  proof.check('the needs tree section', true);
   await proof.step(ad, 'settings «الأسر»');
 
-  const centers = ad.page.getByTestId('case-lookup-centers');
-  await centers.getByTestId('case-lookup-parent-centers').locator('select').selectOption({ label: governorates[0].nameAr });
-  await centers.getByTestId('case-lookup-add-centers').click();
+  await visit(ad.page, '/beneficiaries/settings/centers');
+  const centers = ad.page.getByTestId('ben-settings-centers');
+  await centers.getByTestId('ben-settings-parent-centers').locator('select').selectOption({ label: governorates[0].nameAr });
+  await centers.getByTestId('ben-settings-add-centers').click();
+  const centerForm = ad.page.getByTestId('ben-settings-form-centers');
   const centerName = `${TAG} مركز`;
-  await centers.getByLabel('الاسم بالعربية').fill(centerName);
+  await centerForm.getByLabel('الاسم بالعربية').fill(centerName);
   const [addRes] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/centers'),
-    centers.getByTestId('case-lookup-save-centers').click(),
+    centerForm.getByTestId('dialog-save').click(),
   ]);
   const sentCenter = JSON.parse(addRes.request().postData() ?? '{}');
   proof.check('centre added under the chosen governorate (POST /api/centers → 201)', addRes.status() === 201 && sentCenter.parentId === governorates[0].id, `${addRes.status()} parent ${sentCenter.parentId === governorates[0].id}`);
-  const row = centers.locator('.row', { hasText: centerName });
+  const row = centers.locator('tr', { hasText: centerName });
   await row.waitFor();
-  await row.getByRole('button', { name: 'إعادة تسمية' }).click();
-  await centers.locator('.rename').getByLabel('الاسم').fill(`${centerName} 2`);
+  await row.getByRole('button', { name: 'تعديل' }).click();
+  await centerForm.getByLabel('الاسم بالعربية').fill(`${centerName} 2`);
   const [renRes] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname.startsWith('/api/centers/')),
-    centers.locator('.rename').getByRole('button', { name: 'حفظ' }).click(),
+    centerForm.getByTestId('dialog-save').click(),
   ]);
   proof.check('centre renamed (PUT → 204)', renRes.status() === 204, String(renRes.status()));
-  const renamed = centers.locator('.row', { hasText: `${centerName} 2` });
+  const renamed = centers.locator('tr', { hasText: `${centerName} 2` });
   await renamed.waitFor();
-  await renamed.getByRole('button', { name: 'إلغاء التفعيل' }).click();
-  await renamed.getByText('غير نشط').waitFor();
+  await renamed.getByRole('button', { name: 'تعطيل' }).click();
+  await renamed.getByText('معطّل').waitFor();
   await renamed.getByRole('button', { name: 'تفعيل' }).click();
-  await renamed.getByText('نشط', { exact: true }).waitFor();
+  await renamed.getByText('مفعّل', { exact: true }).waitFor();
   proof.check('centre deactivated and activated again (no delete button)', (await renamed.getByRole('button', { name: /حذف/ }).count()) === 0);
   const centerId = JSON.parse((await addRes.text()) || '{}').id;
 
+  await visit(ad.page, '/beneficiaries/settings/tree');
   const tree = ad.page.getByTestId('need-tree-card');
+  const treeForm = ad.page.getByTestId('need-tree-form');
   await tree.getByTestId('need-add-root').click();
   const rootName = `${TAG} جذر`;
-  await tree.getByTestId('need-tree-name').locator('input').fill(rootName);
-  await tree.getByTestId('need-tree-target').locator('select').selectOption('Family');
+  await treeForm.getByTestId('need-tree-name').locator('input').fill(rootName);
+  await treeForm.getByTestId('need-tree-target').locator('select').selectOption('Family');
   const [rootRes] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/need-categories'),
-    tree.getByTestId('need-tree-save').click(),
+    treeForm.getByTestId('dialog-save').click(),
   ]);
   proof.check('needs tree: root added (201, target Family)', rootRes.status() === 201 && JSON.parse(rootRes.request().postData()).target === 'Family', String(rootRes.status()));
   const rootId = (await rootRes.json()).id;
   await tree.getByTestId(`need-add-child-${rootId}`).click();
-  await tree.getByTestId('need-tree-name').locator('input').fill(`${TAG} فرع`);
-  proof.check('child form has no root rules (no «لمن»)', (await tree.getByTestId('need-tree-target').count()) === 0);
+  await treeForm.getByTestId('need-tree-name').locator('input').fill(`${TAG} فرع`);
+  proof.check('child form has no root rules (no «لمن»)', (await treeForm.getByTestId('need-tree-target').count()) === 0);
   const [childRes] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/need-categories'),
-    tree.getByTestId('need-tree-save').click(),
+    treeForm.getByTestId('dialog-save').click(),
   ]);
   const childBody = JSON.parse(childRes.request().postData());
   proof.check('needs tree: child added (201, parent = root, no target)', childRes.status() === 201 && childBody.parentId === rootId && childBody.target === null, String(childRes.status()));

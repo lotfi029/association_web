@@ -99,6 +99,9 @@ export interface IaPage {
   /** RD2 (redesign v2, A4): the section is the path segment after `path` (`/beneficiaries/settings/:section`), not a
    * query parameter - a side-list page whose links are real paths. */
   readonly tabFromPath?: boolean;
+  /** RD2 (A4): a line under the page header pointing at a section that moved to a module's own page - shown only to a
+   * caller holding one of `anyOf`. */
+  readonly notice?: { readonly text: string; readonly linkLabel: string; readonly link: string; readonly anyOf: readonly Permission[] };
   readonly tabs: readonly IaTab[];
 }
 
@@ -298,6 +301,35 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         // FC W3: persons, households and need lines waiting (one list, three kinds).
         tabs: [tab('waiting', 'قائمة الانتظار', ['Inventory.Beneficiaries.View'], null, { badgeKeys: ['waiting'] })],
+      },
+      {
+        // RD2 (A4, plan §3): the module's own settings - moved from Settings → «البيانات الأساسية للمستفيدين» (that tab
+        // is gone; its URLs redirect here). Each section is a path segment (`/beneficiaries/settings/<id>`).
+        id: 'bset',
+        label: 'إعدادات الوحدة',
+        title: 'إعدادات المستفيدين والكفلاء',
+        subtitle: 'القوائم التي تُختار منها بيانات المستفيدين. التعطيل لا يحذف شيئًا.',
+        icon: 'settings',
+        path: '/beneficiaries/settings',
+        tabParam: 's',
+        layout: 'side',
+        tabFromPath: true,
+        tabs: [
+          tab('gov', 'المحافظات', ['Settings.View'], null, { group: 'العنوان الموحّد' }),
+          tab('centers', 'المراكز والأقسام', ['Settings.View'], null, { group: 'العنوان الموحّد' }),
+          tab('villages', 'القرى والشياخات', ['Settings.View'], null, { group: 'العنوان الموحّد' }),
+          tab('ct', 'أنواع الحالة', ['Settings.View'], null, { group: 'بيانات المستفيد' }),
+          tab('prio', 'الأولويات', ['Settings.View'], null, { group: 'بيانات المستفيد' }),
+          tab('is', 'حالات الدخل', ['Settings.View'], null, { group: 'بيانات المستفيد' }),
+          tab('social', 'الحالة الاجتماعية', ['Settings.View'], null, { group: 'بيانات الأفراد' }),
+          tab('edu', 'التعليم', ['Settings.View'], null, { group: 'بيانات الأفراد' }),
+          tab('work', 'العمل', ['Settings.View'], null, { group: 'بيانات الأفراد' }),
+          tab('health', 'الحالة الصحية', ['Settings.View'], null, { group: 'بيانات الأفراد' }),
+          tab('inc', 'أنواع الدخل', ['Settings.View'], null, { group: 'الدخل والمصروفات' }),
+          tab('exp', 'أنواع المصروفات', ['Settings.View'], null, { group: 'الدخل والمصروفات' }),
+          tab('tree', 'شجرة الاحتياجات', ['Settings.View'], null, { group: 'الاحتياجات' }),
+          tab('doc', 'أنواع المستندات', ['Settings.View'], null, { group: 'الاحتياجات' }),
+        ],
       },
     ],
   },
@@ -551,6 +583,12 @@ export const IA_GROUPS: readonly IaGroup[] = [
         subtitle: 'سياسات وقوائم النظام. التغيير يسري على المستندات الجديدة.',
         tabParam: 's',
         layout: 'side',
+        notice: {
+          text: 'إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها.',
+          linkLabel: 'فتح إعدادات الوحدة',
+          link: '/beneficiaries/settings/gov',
+          anyOf: ['Settings.View'],
+        },
         // D-11: each section keeps its old page's guard. «كلمة المرور» first, so a bare /settings is still the old
         // password-policy page for whoever held it.
         tabs: [
@@ -561,7 +599,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
           tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null, { group: 'المخزون' }),
           tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),
-          tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null, { group: 'المستفيدون' }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, { group: 'الحسابات' }),
           tab('asset-categories', 'فئات الأصول', ['Finance.Assets.View'], null, { group: 'الحسابات' }),

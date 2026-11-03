@@ -12,7 +12,7 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'r
 const BEFORE = [
   ['families', '/families'], ['waiting', '/families?tab=waiting'], ['suppliers', '/suppliers'],
   ['sponsorships', '/finance/sponsorships?tab=sponsorships'], ['sponsorship-dashboard', '/finance/sponsorships?tab=dashboard'],
-  ['settings-ben-lookups', '/settings?s=ben-lookups'], ['settings-finance', '/settings?s=finance'],
+  ['settings-ben-lookups', '/beneficiaries/settings/gov'], ['settings-finance', '/settings?s=finance'],
 ];
 const AFTER = [
   ['beneficiaries', '/beneficiaries'], ['waiting', '/beneficiaries/waiting'], ['sponsors', '/sponsors'],

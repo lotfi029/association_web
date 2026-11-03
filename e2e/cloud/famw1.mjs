@@ -232,24 +232,26 @@ try {
 
   // ─── 8. settings lookup: add, hold, deactivate ───────────────────────────────────────────────────────────────────
   const eduName = `${TAG} دبلوم فني متقدم`;
-  await visit(ad.page, '/settings?s=ben-lookups');
-  const card = ad.page.getByTestId('lookup-card-education');
-  await card.getByRole('button', { name: '+ إضافة' }).click();
-  await card.getByLabel('الاسم بالعربية').fill(eduName);
+  // RD2-R4: «إعدادات الوحدة» → التعليم; add is a small dialog.
+  await visit(ad.page, '/beneficiaries/settings/edu');
+  const card = ad.page.getByTestId('ben-settings-edu');
+  await ad.page.getByTestId('ben-settings-add-edu').click();
+  const eduForm = ad.page.getByTestId('ben-settings-form-edu');
+  await eduForm.getByLabel('الاسم بالعربية').fill(eduName);
   await Promise.all([
     ad.page.waitForResponse((x) => x.request().method() === 'POST' && x.url().endsWith('/api/education-statuses')),
-    card.getByRole('button', { name: 'حفظ' }).click(),
+    eduForm.getByTestId('dialog-save').click(),
   ]);
   await card.getByText(eduName).waitFor({ timeout: 10000 });
   const edu = (await must('Admin', 'GET', '/api/education-statuses?includeInactive=true')).find((e) => e.nameAr === eduName);
   const wife = membersA.find((m) => m.fullNameAr === `${TAG} زوجة`);
   await must('Admin', 'PUT', `/api/beneficiaries/${familyA}/members/${wife.id}`, { ...member(wife.fullNameAr, 'Wife', { gender: 'Female' }), educationStatusId: edu.id });
-  const eduRow = card.locator('.row', { hasText: eduName });
+  const eduRow = card.locator('tbody tr', { hasText: eduName });
   await Promise.all([
     ad.page.waitForResponse((x) => x.request().method() === 'PUT' && x.url().endsWith(`/api/education-statuses/${edu.id}`)),
-    eduRow.getByRole('button', { name: 'إلغاء التفعيل' }).click(),
+    eduRow.getByRole('button', { name: 'تعطيل' }).click(),
   ]);
-  await eduRow.getByText('غير نشط').waitFor({ timeout: 10000 });
+  await eduRow.getByText('معطّل').waitFor({ timeout: 10000 });
   await proof.step(ad, 'education status added + deactivated');
   await visit(im.page, `/families/${familyA}`);
   await im.page.locator('[role="tab"]', { hasText: 'أفراد الأسرة' }).click();
@@ -356,7 +358,7 @@ try {
   await proof.sweep(lay, 'famw1-member-drawer', { drawer: '.ams-drawer' });
   await proof.axe(lay, 'member drawer');
   await lay.page.keyboard.press('Escape');
-  await visit(lay.page, '/settings?s=ben-lookups');
+  await visit(lay.page, '/beneficiaries/settings/edu');
   await proof.sweep(lay, 'famw1-lookups');
   await proof.axe(lay, 'settings lookups');
   const latin = await latinWords(lay.page, 'body', { allow: ['KPROOF', 'FAMW', 'FAMW0', tag] });

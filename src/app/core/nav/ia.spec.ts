@@ -8,10 +8,10 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
-  it('has the design sidebar: Home + 26 module pages in 5 groups + Reports + Settings = 29 (R2W0: +3 Finance; RD2: + قائمة الانتظار)', () => {
-    expect(IA_PAGES.length).toBe(29);
+  it('has the design sidebar: Home + 26 module pages in 5 groups + Reports + Settings = 30 (R2W0: +3 Finance; RD2: + قائمة الانتظار, إعدادات الوحدة)', () => {
+    expect(IA_PAGES.length).toBe(30);
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(29);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(30);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
   });
 
@@ -106,7 +106,12 @@ describe('IA (D1)', () => {
 /** D2 (design v2): the side-list hubs and Home's quick actions. */
 describe('IA (D2)', () => {
   it('lays out Settings as a side list and Reports as a catalog (UIA-R); every Settings section sits under a module group (D-11)', () => {
-    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['settings']);
+    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'settings']);
+    // RD2 (A4): the beneficiaries' settings moved out of the main hub into the module; a notice there points at them.
+    expect(page('settings').tabs.some((t) => t.id === 'ben-lookups')).toBe(false);
+    expect(page('settings').notice?.link).toBe('/beneficiaries/settings/gov');
+    expect(page('bset').tabFromPath).toBe(true);
+    expect(page('bset').tabs.every((t) => !!t.group && t.anyOf.join() === 'Settings.View')).toBe(true);
     expect(IA_PAGES.filter((p) => p.layout === 'catalog').map((p) => p.id)).toEqual(['reports']);
     // UIA-R: each report category's icon is the sidebar icon of its module.
     expect(page('reports').tabs.map((t) => REPORT_CATEGORY_ICON[t.id])).toEqual(['package', 'chef', 'wallet']);

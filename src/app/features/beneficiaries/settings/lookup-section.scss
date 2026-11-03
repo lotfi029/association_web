@@ -1,0 +1,50 @@
+@use '../../../../styles/breakpoints' as bp;
+
+.lookup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.lookup__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.lookup__title {
+  margin: 0;
+  font-size: var(--fs-card);
+}
+.lookup__sub,
+.lookup__note,
+.lookup__preview {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+.lookup__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  > * {
+    flex: 1 1 220px;
+    max-width: 320px;
+  }
+  @include bp.bp-phone {
+    > * {
+      max-width: none;
+    }
+  }
+}
+.lookup__actions,
+.lookup__prio {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.lookup__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}

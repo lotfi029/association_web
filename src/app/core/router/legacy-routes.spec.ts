@@ -6,14 +6,23 @@ import { OLD_ROUTES, OldRoute } from './legacy-routes.fixture';
 /** Old paths that are not IA pages and keep living at the same URL. */
 const KEPT = ['/login', '/change-password', '/not-authorized', '/design-system', '/kitchen/production/:orderId/report', '/kitchen/plans/:planId/report', '/kitchen/seasons/:seasonId/report'];
 
+/** RD2 (A4): the IA page a target path opens - its own path, or `<path>/<section>` of a `tabFromPath` page. */
+function pageAt(path: string): { page: IaPage; section: string | null } | null {
+  const exact = IA_PAGES.find((p) => p.path === path);
+  if (exact) return { page: exact, section: null };
+  const owner = IA_PAGES.find((p) => p.tabFromPath && path.startsWith(p.path + '/') && !path.slice(p.path.length + 1).includes('/'));
+  return owner ? { page: owner, section: path.slice(owner.path.length + 1) } : null;
+}
+
 const sample = (path: string) => path.replace(/:(\w+)/g, (_, name: string) => (name === 'key' ? 'current-stock' : `x-${name}`));
 
 function landing(old: OldRoute, query: Record<string, string> = {}): { page: IaPage; tab: IaTab; query: Record<string, string> } {
   const path = sample(old.path);
   const target = legacyTarget(path, query) ?? { path, query };
-  const page = IA_PAGES.find((p) => p.path === target.path);
-  if (!page) throw new Error(`${old.path} → ${target.path}: no IA page`);
-  const tabId = target.query[page.tabParam];
+  const at = pageAt(target.path);
+  if (!at) throw new Error(`${old.path} → ${target.path}: no IA page`);
+  const page = at.page;
+  const tabId = at.section ?? target.query[page.tabParam];
   const tab = tabId ? page.tabs.find((t) => t.id === tabId) : page.tabs[0];
   if (!tab) throw new Error(`${old.path} → ${target.path}?${page.tabParam}=${tabId}: no such tab`);
   return { page, tab, query: { ...target.query } };
@@ -50,6 +59,13 @@ describe('legacy routes (D1)', () => {
     });
   }
 
+  it('RD2 (A4): the old beneficiaries settings land on «إعدادات الوحدة», the old section param dropped', () => {
+    expect(legacyUrl('/settings?s=ben-lookups')).toBe('/beneficiaries/settings/gov');
+    expect(legacyUrl('/settings?s=ben-lookups&x=1')).toBe('/beneficiaries/settings/gov?x=1');
+    expect(legacyUrl('/beneficiaries/lookups')).toBe('/beneficiaries/settings/gov');
+    expect(legacyUrl('/settings?s=finance')).toBe('/settings?s=finance');
+  });
+
   it('carries every other query parameter (filters, a request to issue from, report filters)', () => {
     expect(legacyUrl('/inventory/kitchen-issues?fromRequestId=r1&kitchenId=k1&requestNumber=KR_1')).toBe(
       '/inventory/kitchen-requests?fromRequestId=r1&kitchenId=k1&requestNumber=KR_1&tab=issues',
@@ -75,7 +91,7 @@ describe('legacy routes (D1)', () => {
 
   it('points every rule at an IA page (or a kept route)', () => {
     for (const rule of LEGACY_RULES) {
-      expect(IA_PAGES.some((p) => p.path === rule.to), rule.from).toBe(true);
+      expect(pageAt(rule.to) !== null, rule.from).toBe(true);
     }
   });
 

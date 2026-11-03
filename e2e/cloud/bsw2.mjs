@@ -157,18 +157,20 @@ try {
   ad.page.on('request', (req) => {
     if (req.method() === 'PUT' && new URL(req.url()).pathname === `/api/families/${familyId}`) puts.push(req.postData() ?? '');
   });
-  await visit(ad.page, '/settings?s=ben-lookups');
-  const card = ad.page.getByTestId('priorities-card');
+  // RD2-R4: the priorities are a section of «إعدادات الوحدة»; add/edit is a small dialog.
+  await visit(ad.page, '/beneficiaries/settings/prio');
+  const card = ad.page.getByTestId('ben-settings-prio');
   await card.waitFor();
-  const seeded = (await card.getByTestId('priority-row').allInnerTexts()).map((t) => plainText(t).replace(/\s+/g, ' ').trim());
-  proof.check('settings: «أولويات الأسر» lists the priorities by rank', seeded.length >= 3 && seeded[0].startsWith('1 عالية'), seeded.slice(0, 3).join(' | '));
-  await card.getByRole('button', { name: '+ إضافة أولوية' }).click();
-  const form = card.getByTestId('priority-form');
+  const rowsOf = () => card.locator('tbody tr');
+  const seeded = (await rowsOf().allInnerTexts()).map((t) => plainText(t).replace(/\s+/g, ' ').trim());
+  proof.check('settings: «الأولويات» lists the priorities by rank', seeded.length >= 3 && seeded[0].startsWith('عالية') && seeded[0].includes(' 1 '), seeded.slice(0, 3).join(' | '));
+  await ad.page.getByTestId('ben-settings-add-prio').click();
+  const form = ad.page.getByTestId('ben-settings-form-prio');
   await form.getByLabel('الاسم بالعربية').fill(`KPROOF-أولوية ${tag}`);
   await form.getByLabel('الترتيب').fill('1');
   const [taken] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/beneficiary-priorities'),
-    form.getByRole('button', { name: 'حفظ' }).click(),
+    form.getByTestId('dialog-save').click(),
   ]);
   const takenText = await form.getByRole('alert').innerText();
   const takenBody = await taken.json();
@@ -176,10 +178,10 @@ try {
   const freeRank = Math.max(...(await api('GET', '/api/beneficiary-priorities?includeInactive=true')).map((p) => p.rank)) + 1;
   await form.getByLabel('الترتيب').fill(String(freeRank));
   await form.getByLabel('اللون').selectOption({ label: 'أزرق' });
-  const preview = await form.locator('.preview .ams-pill').getAttribute('class');
+  const preview = await form.locator('.lookup__preview .ams-pill').getAttribute('class');
   const [created] = await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/beneficiary-priorities'),
-    form.getByRole('button', { name: 'حفظ' }).click(),
+    form.getByTestId('dialog-save').click(),
   ]);
   newPriority = (await created.json()).id;
   const stored = psql(`select "NameAr", "Rank", "ColorToken", "IsActive" from ben."BeneficiaryPriorities" where "Id" = '${newPriority}'`);
@@ -194,14 +196,14 @@ try {
     address: ben.address, notes: ben.notes, incomeStatusId: ben.incomeStatus?.id ?? null, monthlyIncome: ben.monthlyIncome,
     incomeSources: ben.incomeSources,
   });
-  const row = card.getByTestId('priority-row').filter({ hasText: `KPROOF-أولوية ${tag}` });
+  const row = rowsOf().filter({ hasText: `KPROOF-أولوية ${tag}` }).first();
   await Promise.all([
     ad.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes(`/api/beneficiary-priorities/${newPriority}`)),
-    row.getByRole('button', { name: 'إلغاء التفعيل' }).click(),
+    row.getByRole('button', { name: 'تعطيل' }).click(),
   ]);
-  await row.getByText('غير نشط', { exact: true }).waitFor({ timeout: 10000 }).catch(() => {});
+  await row.getByText('معطّل', { exact: true }).waitFor({ timeout: 10000 }).catch(() => {});
   const rowText = plainText(await row.innerText());
-  proof.check('deactivate: the row reads «غير نشط», no delete button, psql IsActive = f', rowText.includes('غير نشط') && (await row.getByRole('button', { name: /حذف/ }).count()) === 0 && psql(`select "IsActive" from ben."BeneficiaryPriorities" where "Id" = '${newPriority}'`) === 'f', rowText.replace(/\s+/g, ' '));
+  proof.check('deactivate: the row reads «معطّل», no delete button, psql IsActive = f', rowText.includes('معطّل') && (await row.getByRole('button', { name: /حذف/ }).count()) === 0 && psql(`select "IsActive" from ben."BeneficiaryPriorities" where "Id" = '${newPriority}'`) === 'f', rowText.replace(/\s+/g, ' '));
 
   await visit(ad.page, `/families/${familyId}`);
   const pill = ad.page.getByTestId('profile-priority');
@@ -227,8 +229,8 @@ try {
 
   // --- 4. the Storekeeper ------------------------------------------------------------------------------------------------
   const sk = await login(browser, 'Storekeeper');
-  await visit(sk.page, '/settings?s=ben-lookups');
-  const skCards = await sk.page.getByTestId('priorities-card').count();
+  await visit(sk.page, '/beneficiaries/settings/prio');
+  const skCards = await sk.page.getByTestId('ben-settings-prio').count();
   proof.check('Storekeeper: no priorities card (no Settings.View)', skCards === 0, new URL(sk.page.url()).pathname + new URL(sk.page.url()).search);
   await proof.step(sk, 'settings refused', { allow403: false });
   await visit(sk.page, '/families');

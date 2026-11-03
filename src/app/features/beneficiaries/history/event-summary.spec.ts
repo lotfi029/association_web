@@ -23,9 +23,9 @@ describe('event summary (FAM-W2)', () => {
       },
     });
     expect(flat(lines)).toEqual([
-      'رب الأسرة: من أحمد (BEN_FAM_000001) إلى فاطمة (BEN_FAM_000002)',
-      'رب الأسرة السابق: متوفى',
-      'اسم الأسرة: من «أسرة أحمد» إلى «أسرة فاطمة»',
+      'العائل: من أحمد (BEN_FAM_000001) إلى فاطمة (BEN_FAM_000002)',
+      'العائل السابق: متوفى',
+      'اسم المستفيد: من «أسرة أحمد» إلى «أسرة فاطمة»',
     ]);
   });
 
@@ -44,8 +44,8 @@ describe('event summary (FAM-W2)', () => {
     });
     expect(flat(lines)).toEqual([
       'الأفراد المنقولون: علي (BEN_FAM_000010)، سارة (BEN_FAM_000011)',
-      'إلى الأسرة الجديدة [BEN_0099]',
-      'رب الأسرة الجديد للأسرة الأصلية: منى (BEN_FAM_000012)',
+      'إلى المستفيد الجديد [BEN_0099]',
+      'العائل الجديد للمستفيد الأصلي: منى (BEN_FAM_000012)',
     ]);
     const family = lines[1].find((p) => p.kind === 'family');
     expect(family).toEqual({ kind: 'family', id: 'f2', number: 'BEN_0099', nameAr: 'أسرة علي' });
@@ -83,6 +83,6 @@ describe('event summary (FAM-W2)', () => {
         members: [{ Id: '1', MemberNumber: 'BEN_FAM_000020', FullNameAr: 'هند' }],
       },
     });
-    expect(flat(lines)).toEqual(['الأفراد المنضمون: هند (BEN_FAM_000020)', 'من أسرة [BEN_0007]']);
+    expect(flat(lines)).toEqual(['الأفراد المنضمون: هند (BEN_FAM_000020)', 'من مستفيد [BEN_0007]']);
   });
 });

@@ -47,11 +47,14 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // Suppliers & beneficiaries
   { from: '/suppliers/list', to: '/suppliers' },
   { from: '/suppliers/catalogue', to: '/suppliers', query: { tab: 'catalogue' } },
-  // FC W1: the families page is /families now (a family = الأسرة, a person = المستفيد); every old URL still lands.
-  { from: '/beneficiaries', to: '/families' },
-  { from: '/beneficiaries/list', to: '/families' },
-  // BS-W1: Needs are gone (API BS-A1); the old URL lands on the family list.
-  { from: '/beneficiaries/needs', to: '/families', query: {} },
+  // RD2 (redesign v2, A5/P10): the household list is /beneficiaries again («المستفيدون»), the waiting list its own page;
+  // the FC-era /families URLs land there (the `tab=waiting` one on the waiting page). Query parameters are kept.
+  { from: '/families', to: '/beneficiaries/waiting', when: (q) => q['tab'] === 'waiting' },
+  { from: '/families', to: '/beneficiaries' },
+  { from: '/families/list', to: '/beneficiaries' },
+  { from: '/beneficiaries/list', to: '/beneficiaries' },
+  // BS-W1: Needs are gone (API BS-A1); the old URL lands on the list.
+  { from: '/beneficiaries/needs', to: '/beneficiaries', query: {} },
   { from: '/beneficiaries/lookups', to: '/settings', query: { s: 'ben-lookups' } },
 
   // Kitchen

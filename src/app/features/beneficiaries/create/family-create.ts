@@ -33,7 +33,7 @@ const HEAD_RULES: MemberRules = { mode: 'add', head: true };
 const MEMBER_RULES: MemberRules = { mode: 'add', head: false };
 
 /**
- * FC W1 (ERD rule 1, R12) «تسجيل أسرة جديدة»: ONE form — the family part, the head part (required, relation fixed;
+ * FC W1 (ERD rule 1, R12) «تسجيل مستفيد جديد»: ONE form — the family part, the head part (required, relation fixed;
  * the national id shows the derived date of birth, age and gender as you type) and the optional other people — and ONE
  * `POST /api/families {family, head, beneficiaries}`. Every value stays typed on an error; a national-id error is placed
  * under its own field.
@@ -161,7 +161,7 @@ export class FamilyCreate {
             detail: message,
             familyNumber: existing.familyNumber,
             familyId,
-            canOpen: canOpen('/families', (p) => this.permissions.has(p)),
+            canOpen: canOpen('/beneficiaries', (p) => this.permissions.has(p)),
           };
           this.conflicts.set(new Map([[person, conflict]]));
           return;

@@ -2,7 +2,7 @@
   @if (events.isLoading() && !events.hasValue()) {
     <p class="muted">جارٍ التحميل…</p>
   } @else if (events.error()) {
-    <p class="inline-error" role="alert">تعذّر تحميل سجل الأسرة.</p>
+    <p class="inline-error" role="alert">تعذّر تحميل سجل المستفيد.</p>
   } @else if (rows().length === 0) {
     <ams-empty message="لا تغييرات في تكوين الأسرة بعد." />
   } @else {
@@ -25,12 +25,12 @@
                   }
                   @case ('family') {
                     @if (canOpenFamily()) {
-                      <a [routerLink]="['/families', part.id]"
-                        >أسرة <span dir="ltr">{{ part.number }}</span
+                      <a [routerLink]="['/beneficiaries', part.id]"
+                        >مستفيد <span dir="ltr">{{ part.number }}</span
                         >{{ part.nameAr ? ' — ' + part.nameAr : '' }}</a
                       >
                     } @else {
-                      أسرة <span dir="ltr">{{ part.number }}</span
+                      مستفيد <span dir="ltr">{{ part.number }}</span
                       >{{ part.nameAr ? ' — ' + part.nameAr : '' }}
                     }
                   }
@@ -51,16 +51,16 @@
 @if (merged.value(); as m) {
   @if (m.totalCount > 0) {
     <section data-testid="merged-families">
-      <h3 class="step-title">أسر مدمجة في هذه الأسرة</h3>
+      <h3 class="step-title">مستفيدون مدمجون في هذا المستفيد</h3>
       <ul class="blockers">
         @for (f of m.items; track f.id) {
           <li>
             @if (canOpenFamily()) {
-              <a [routerLink]="['/families', f.id]"
-                >أسرة <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}</a
+              <a [routerLink]="['/beneficiaries', f.id]"
+                >مستفيد <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}</a
               >
             } @else {
-              أسرة <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}
+              مستفيد <span dir="ltr">{{ f.familyNumber }}</span> — {{ f.nameAr }}
             }
           </li>
         }

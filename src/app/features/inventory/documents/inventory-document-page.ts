@@ -31,7 +31,7 @@ interface DocKind {
 
 export const INVENTORY_DOC_KINDS: Readonly<Record<string, DocKind>> = {
   receipt: { label: 'إذن استلام', page: 'invdocs', tab: 'receipts', url: (id) => `/api/inventory/receipts/${id}`, number: 'receiptNumber', date: 'receiptDate', warehouse: 'warehouseId' },
-  distribution: { label: 'إذن صرف لأسرة', page: 'invdocs', tab: 'distributions', url: (id) => `/api/inventory/distributions/${id}`, number: 'distributionNumber', date: 'distributionDate', warehouse: 'warehouseId' },
+  distribution: { label: 'إذن صرف لمستفيد', page: 'invdocs', tab: 'distributions', url: (id) => `/api/inventory/distributions/${id}`, number: 'distributionNumber', date: 'distributionDate', warehouse: 'warehouseId' },
   transfer: { label: 'تحويل مخزني', page: 'invdocs', tab: 'transfers', url: (id) => `/api/inventory/transfers/${id}`, number: 'transferNumber', date: 'dispatchDate', warehouse: 'sourceWarehouseId' },
   adjustment: { label: 'تسوية مخزنية', page: 'invdocs', tab: 'adjustments', url: (id) => `/api/inventory/adjustments/${id}`, number: 'adjustmentNumber', date: 'adjustmentDate', warehouse: 'warehouseId' },
   return: { label: 'مرتجع', page: 'invdocs', tab: 'returns', url: (id) => `/api/inventory/returns/${id}`, number: 'returnNumber', date: 'returnDate', warehouse: 'warehouseId' },

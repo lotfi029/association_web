@@ -15,8 +15,8 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
   template: `
     <ams-entity-picker
       [label]="label()"
-      hint="ابحث بالاسم أو رقم الأسرة"
-      placeholder="ابحث عن أسرة…"
+      hint="ابحث بالاسم أو رقم المستفيد"
+      placeholder="ابحث عن مستفيد…"
       [options]="options()"
       [loading]="searching()"
       [value]="value()"
@@ -31,7 +31,7 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 export class FinanceBeneficiaryPicker {
   private readonly lookups = inject(FinanceLookupsApiService);
 
-  readonly label = input('الأسرة');
+  readonly label = input('المستفيد');
   readonly value = input<string | null>(null);
   readonly selectedLabel = input<string | null>(null);
   readonly disabled = input(false);
@@ -40,7 +40,7 @@ export class FinanceBeneficiaryPicker {
   private readonly results = signal<readonly FinanceBeneficiaryLookupItem[]>([]);
   protected readonly searching = signal(false);
   protected readonly options = computed<readonly EntityPickerOption[]>(() =>
-    this.results().map((b) => ({ id: b.id, label: `أسرة ${b.fullNameAr} — ${b.number}${b.isSuspended ? ' — موقوفة (تنبيه)' : ''}` })),
+    this.results().map((b) => ({ id: b.id, label: `مستفيد ${b.fullNameAr} — ${b.number}${b.isSuspended ? ' — موقوفة (تنبيه)' : ''}` })),
   );
   private searchSeq = 0;
 

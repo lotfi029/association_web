@@ -35,8 +35,8 @@ import { caseTypeNames } from '../family/case-type-names';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'familyNumber', label: 'الرقم' },
-  { key: 'fullNameAr', label: 'اسم الأسرة' },
-  { key: 'head', label: 'رب الأسرة' },
+  { key: 'fullNameAr', label: 'اسم المستفيد' },
+  { key: 'head', label: 'العائل' },
   { key: 'members', label: 'الأفراد (مسجَّل / معلن)' },
   { key: 'socialStatus', label: 'الحالة الاجتماعية' },
   { key: 'caseType', label: 'نوع الحالة' },
@@ -82,7 +82,7 @@ export class BeneficiariesListPage {
 
   /** D5: a row opens «ملف الأسرة»; `?open=<id>` deep links keep the drawer. */
   protected openProfile(id: string): void {
-    void this.router.navigate(['/families', id]);
+    void this.router.navigate(['/beneficiaries', id]);
   }
 
   protected readonly includeInactive = signal(false);
@@ -292,10 +292,10 @@ export class BeneficiariesListPage {
 
   protected onCreated(id: string): void {
     this.createOpen.set(false);
-    this.toast.show('تم تسجيل الأسرة.', 'success');
+    this.toast.show('تم تسجيل المستفيد والعائل.', 'success');
     this.families.reload();
     this.referenceStore.invalidateAll();
-    void this.router.navigate(['/families', id]);
+    void this.router.navigate(['/beneficiaries', id]);
   }
 
   protected onFamilySaved(): void {

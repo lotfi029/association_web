@@ -127,7 +127,7 @@ export class FamilyMembersTab {
       this.permissions.has(BeneficiariesPermissions.Beneficiaries.Restructure) && !this.merged(),
   );
   protected readonly canOpenFamily = computed(() =>
-    canOpen('/families', (p) => this.permissions.has(p)),
+    canOpen('/beneficiaries', (p) => this.permissions.has(p)),
   );
   protected readonly canHealth = this.memberLookups.canHealth;
 
@@ -218,7 +218,7 @@ export class FamilyMembersTab {
   }
 
   protected afterHead(): void {
-    this.toast.show('تم تغيير رب الأسرة.', 'success');
+    this.toast.show('تم تغيير العائل.', 'success');
     this.reloadAll();
   }
 
@@ -234,7 +234,7 @@ export class FamilyMembersTab {
   protected async setWaiting(m: FamilyMemberDto, isWaiting: boolean, reason: string | null): Promise<void> {
     try {
       await firstValueFrom(this.api.setWaiting(this.family().id, m.id, { isWaiting, reason }));
-      this.toast.show(isWaiting ? 'أُضيف المستفيد إلى قائمة الانتظار.' : 'أُزيل المستفيد من قائمة الانتظار.', 'success');
+      this.toast.show(isWaiting ? 'أُضيف الفرد إلى قائمة الانتظار.' : 'أُزيل الفرد من قائمة الانتظار.', 'success');
       this.reloadAll();
     } catch (error: unknown) {
       this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
@@ -245,14 +245,14 @@ export class FamilyMembersTab {
 
   protected afterMove(result: MoveResult): void {
     this.moved.set(result);
-    this.toast.show(`تم نقل الأفراد إلى أسرة ${result.targetFamilyNumber}.`, 'success');
+    this.toast.show(`تم نقل الأفراد إلى المستفيد ${result.targetFamilyNumber}.`, 'success');
     this.reloadAll();
   }
 
   protected afterMerge(target: BeneficiarySummary): void {
-    this.toast.show(`تم الدمج في أسرة ${target.familyNumber}.`, 'success');
+    this.toast.show(`تم الدمج في المستفيد ${target.familyNumber}.`, 'success');
     this.changed.emit();
-    void this.router.navigate(['/families', target.id]);
+    void this.router.navigate(['/beneficiaries', target.id]);
   }
 
   private reloadAll(): void {
@@ -331,7 +331,7 @@ export class FamilyMembersTab {
           detail: message,
           familyNumber: existing.familyNumber,
           familyId: otherId,
-          canOpen: canOpen('/families', (p) => this.permissions.has(p)),
+          canOpen: canOpen('/beneficiaries', (p) => this.permissions.has(p)),
         });
       } else if (familyErrorCode(error) === 'FamilyMember.NationalIdRepeated') {
         this.editorNidError.set(message);

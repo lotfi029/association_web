@@ -37,7 +37,7 @@ const COUNT_ROWS: Readonly<
 > = {
   leave: { title: 'طلبات إجازة قيد المراجعة', tag: 'إجازات', tone: 'info' },
   dRcv: { title: 'أذون استلام مسودة', tag: 'مسودة', tone: 'neutral' },
-  dDst: { title: 'أذون صرف للأسر مسودة', tag: 'مسودة', tone: 'neutral' },
+  dDst: { title: 'أذون صرف للمستفيدين مسودة', tag: 'مسودة', tone: 'neutral' },
   dTrf: { title: 'تحويلات مسودة', tag: 'مسودة', tone: 'neutral' },
   dAdj: { title: 'تسويات مسودة', tag: 'مسودة', tone: 'neutral' },
   openReq: { title: 'طلبات مطابخ مفتوحة', tag: 'طلب مطبخ', tone: 'info' },

@@ -89,13 +89,13 @@ const opts = <K extends string>(labels: Readonly<Record<K, string>>): readonly F
                   @if (m.need.beneficiaryId) {
                     <label class="checkbox-row">
                       <input type="checkbox" [checked]="markPerson()" (change)="markPerson.set($any($event.target).checked)" data-testid="need-mark-person" />
-                      نقل المستفيد «{{ m.need.beneficiaryNameAr }}» إلى قائمة الانتظار
+                      نقل الفرد «{{ m.need.beneficiaryNameAr }}» إلى قائمة الانتظار
                     </label>
                   }
                   @if (familyActive()) {
                     <label class="checkbox-row">
                       <input type="checkbox" [checked]="markFamily()" (change)="markFamily.set($any($event.target).checked)" data-testid="need-mark-family" />
-                      نقل الأسرة إلى قائمة الانتظار
+                      نقل المستفيد إلى قائمة الانتظار
                     </label>
                   }
                 </div>
@@ -118,7 +118,7 @@ const opts = <K extends string>(labels: Readonly<Record<K, string>>): readonly F
                     <p class="muted" data-testid="need-medical-hint">التقرير الطبي والروشتة تُرفع كمستندات للاحتياج بعد الحفظ.</p>
                   }
                   @if (r.target !== 'Family') {
-                    <ams-field label="المستفيد" kind="select" [disabled]="presetNeed()" [optional]="r.target === 'Either'" [emptyLabel]="r.target === 'Either' ? 'الأسرة' : null" [options]="personOptions()" [value]="draft().beneficiaryId" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="need-person" />
+                    <ams-field label="الفرد" kind="select" [disabled]="presetNeed()" [optional]="r.target === 'Either'" [emptyLabel]="r.target === 'Either' ? 'المستفيد' : null" [options]="personOptions()" [value]="draft().beneficiaryId" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="need-person" />
                     @if (excludedPeople().length) {
                       <p class="muted" data-testid="need-excluded">مستبعَد {{ excludedPeople().length }}: {{ excludedText() }}</p>
                     }
@@ -130,13 +130,13 @@ const opts = <K extends string>(labels: Readonly<Record<K, string>>): readonly F
                       @if (draft().beneficiaryId) {
                         <label class="checkbox-row">
                           <input type="checkbox" [checked]="markPerson()" (change)="markPerson.set($any($event.target).checked)" data-testid="need-mark-person" />
-                          نقل المستفيد إلى قائمة الانتظار
+                          نقل الفرد إلى قائمة الانتظار
                         </label>
                       }
                       @if (familyActive()) {
                         <label class="checkbox-row">
                           <input type="checkbox" [checked]="markFamily()" (change)="markFamily.set($any($event.target).checked)" data-testid="need-mark-family" />
-                          نقل الأسرة إلى قائمة الانتظار
+                          نقل المستفيد إلى قائمة الانتظار
                         </label>
                       }
                     </div>
@@ -357,7 +357,7 @@ export class NeedDrawer {
     const m = this.mode();
     const r = this.root();
     if (m?.kind === 'add' && !d.rootId) return 'اختر الاحتياج.';
-    if (m?.kind === 'add' && r?.target === 'Beneficiary' && !d.beneficiaryId) return 'اختر المستفيد.';
+    if (m?.kind === 'add' && r?.target === 'Beneficiary' && !d.beneficiaryId) return 'اختر الفرد.';
     if (!d.categoryId) return 'اختر البند.';
     if (d.quantity === null || d.quantity <= 0 || !isMoney(d.quantity)) return 'الكمية رقم موجب بخانتين عشريتين على الأكثر.';
     if (d.unitCost !== null && !isMoney(d.unitCost)) return 'تكلفة الوحدة رقم غير سالب بخانتين عشريتين على الأكثر.';

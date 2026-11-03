@@ -9962,3 +9962,70 @@ families.
 - `git diff master -- src/app/layout/shell/`: empty (M1).
 
 **Not run yet:** `check-terms.mjs` (R3 is the terms pass) and axe on touched pages (no page uses the new pieces until R4/R5).
+
+## RD2-R3 — terms, routes, nav items (cloud, claude/ecstatic-darwin-eei3h0)
+
+**Routes and redirects:**
+- `/beneficiaries` is the list again (IA page `bens`) and `/beneficiaries/waiting` is the waiting list's own page (`bwait`, badge `waiting`).
+- The household page is `/beneficiaries/<guid>[/<tab>]` (`idMatcher(..., withTab)`).
+- `legacy-map.ts`: `/families` → `/beneficiaries`; `/families?tab=waiting` → `/beneficiaries/waiting`; `/families/list` and `/beneficiaries/list` → `/beneficiaries`; `/beneficiaries/needs` → `/beneficiaries`.
+- Detail route: `/families/:id` → `/beneficiaries/:id`. Query kept everywhere.
+- The hub learned `IaPage.tabFromPath`, so a side-list page's section is a path segment (used by R4's `/beneficiaries/settings/:section`).
+
+**Nav (`ia.ts` data only):**
+- The group `bensup` reads «المستفيدون والكفلاء» (icon `handHeart`).
+- The vendor «الموردون والمتبرعون» page moved to «المخزون».
+- «الكفلاء والمتبرعون» and «إعدادات الوحدة» join in R6 / R4.
+- Finance is untouched.
+- `git diff master -- src/app/layout/shell/` is empty.
+
+**Links:** every in-app link to the household goes to `/beneficiaries` (S3 table, PROGRESS RD2-R0). That covers the list rows, the waiting rows, global search, members, history, merged banners, the Finance sponsorship drawer, the Home quick action (`/beneficiaries?new=1`) and the waiting stat cards.
+
+**Terms (M8):** `node scripts/rd2/apply-terms.mjs` changed 255 lines, ONLY rows classified in R0.
+- Pass 1: person → «الفرد».
+- Pass 2: household → «المستفيد»; head → «العائل».
+- Comments, kept phrases (أفراد الأسرة، ترك الأسرة) and loan borrowers were left alone.
+- Every change, old → new with file:line, is listed in `docs/RD2-LABEL-CHANGES.txt` (LABEL CHANGES).
+- Fixed by hand after review: «لالعائل» → «للعائل» (×2), «لهذا الأسرة» → «لهذا المستفيد», «تكوين المستفيد» → «تكوين الأسرة», «رقمها» → «رقمه».
+
+20 random spot checks of «المستفيد» (seed 7):
+
+| # | file:line | before | after | meaning |
+|---|---|---|---|---|
+| 1 | `features/beneficiaries/history/family-history.html:7` | <ams-empty message="لا تغييرات في تكوين الأسرة بعد." /> | <ams-empty message="لا تغييرات في تكوين المستفيد بعد." /> | kept phrase - corrected to «تكوين الأسرة» after review |
+| 2 | `features/beneficiaries/restructure/move-wizard.html:48` | label="رب الأسرة الجديدة" | label="عائل المستفيد الجديد" | head ✓ |
+| 3 | `features/beneficiaries/drawer/beneficiary-drawer.html:223` | >تقرير صرف الوجبات لهذه الأسرة</a | >تقرير صرف الوجبات لهذا المستفيد</a | household ✓ |
+| 4 | `features/finance/reports/finance-report-registry.ts:711` | { key: 'beneficiary', label: 'الأسرة' }, | { key: 'beneficiary', label: 'المستفيد' }, | household ✓ |
+| 5 | `features/beneficiaries/members/members-tab.html:31` | <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح الأسرة</a> | <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح المستفيد</a> | household ✓ |
+| 6 | `features/beneficiaries/needs/need-drawer.ts:139` | نقل الأسرة إلى قائمة الانتظار | نقل المستفيد إلى قائمة الانتظار | household ✓ |
+| 7 | `features/finance/transactions/transaction-form.html:72` | placeholder="ابحث باسم الأسرة أو رقمها…" | placeholder="ابحث باسم المستفيد أو رقمها…" | household ✓ - «رقمها» corrected to «رقمه» after review |
+| 8 | `features/beneficiaries/members/members-tab.ts:248` | this.toast.show(`تم نقل الأفراد إلى أسرة ${result.targetFamilyNumber}.`, 'success'); | this.toast.show(`تم نقل الأفراد إلى المستفيد ${result.targetFamilyNumber}.`, 'success'); | household ✓ |
+| 9 | `features/beneficiaries/list/beneficiaries-list.html:92` | <ams-empty message="تعذّر تحميل الأسر." data-testid="families-error" /> | <ams-empty message="تعذّر تحميل المستفيدين." data-testid="families-error" /> | household ✓ |
+| 10 | `features/finance/reports/finance-report-registry.ts:550` | const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'الأسرة' : | const head = r.groupBy === 'sponsor' ? 'الكافل' : r.groupBy === 'beneficiary' ? 'المستفيد' | household ✓ |
+| 11 | `features/beneficiaries/needs/need-drawer.ts:98` | نقل الأسرة إلى قائمة الانتظار | نقل المستفيد إلى قائمة الانتظار | household ✓ |
+| 12 | `features/kitchen/distributions/drawer/distribution-drawer.html:26` | <th>الأسرة</th> | <th>المستفيد</th> | household ✓ |
+| 13 | `features/kitchen/reports/report-registry.ts:187` | { key: 'beneficiary', label: 'الأسرة', value: (r: MealDistributionReportRow, c) => benefic | { key: 'beneficiary', label: 'المستفيد', value: (r: MealDistributionReportRow, c) => benef | household ✓ |
+| 14 | `features/beneficiaries/members/members-tab.html:28` | نُقل الأفراد إلى أسرة <span dir="ltr">{{ r.targetFamilyNumber }}</span | نُقل الأفراد إلى المستفيد <span dir="ltr">{{ r.targetFamilyNumber }}</span | household ✓ |
+| 15 | `features/finance/sponsorships/sponsorship-drawer.html:51` | <dt>الأسرة</dt> | <dt>المستفيد</dt> | household ✓ |
+| 16 | `features/beneficiaries/needs/need-drawer.ts:121` | <ams-field label="المستفيد" kind="select" [disabled]="presetNeed()" [optional]="r.target = | <ams-field label="الفرد" kind="select" [disabled]="presetNeed()" [optional]="r.target ===  | person ✓ (الفرد) |
+| 17 | `features/beneficiaries/case-data/money-tab.ts:33` | const FAMILY = 'الأسرة'; | const FAMILY = 'المستفيد'; | household ✓ |
+| 18 | `features/beneficiaries/members/members-tab.ts:253` | this.toast.show(`تم الدمج في أسرة ${target.familyNumber}.`, 'success'); | this.toast.show(`تم الدمج في المستفيد ${target.familyNumber}.`, 'success'); | household ✓ |
+| 19 | `features/beneficiaries/restructure/merge-wizard.html:36` | caption="صلته برب الأسرة المستهدفة" | caption="صلته بعائل المستفيد المستهدف" | head ✓ |
+| 20 | `features/beneficiaries/waiting/waiting-list-page.ts:24` | { key: 'family', label: 'الأسرة' }, | { key: 'family', label: 'المستفيد' }, | household ✓ |
+
+**Proofs:**
+- `node e2e/cloud/rd2-r3.mjs`: 20 steps, 0 failures.
+  - 7 redirects, including `/families/<guid>` → `/beneficiaries/<guid>`.
+  - The group label and its items; `sups` under «المخزون»; Finance `fspn` kept.
+  - No «رب الأسرة» on the list.
+  - 5 cross-module pickers say «المستفيد»: inventory distribution, inventory return, Finance sponsorship form, report R-S3, kitchen meal distributions. Shots are in `docs/redesign-shots/r3/`.
+  - The Storekeeper's nav.
+- `node scripts/rd2/check-terms.mjs`: 0 old-term hits (the 31 `TERMS` keys are used from R5, where the screens adopt the map).
+
+**Gates:**
+- `ng lint`: pass.
+- `ng test`: 80 files, 559/559 (ia.spec counts 29 pages; event-summary and finance-errors specs carry the new wording).
+- The production build: passes.
+- hex / date / NameEn: 0.
+
+w12 for all roles runs at Z, after R4–R6 add their pages.

@@ -12,6 +12,7 @@ import type { Permission } from '@core/permissions/permissions';
 /** The nav icons (a subset of `ui/icon`'s names — `core` may not import `ui`; the sidebar checks the assignment). */
 export type IaIcon =
   | 'house'
+  | 'clock'
   | 'users'
   | 'calendar'
   | 'building'
@@ -95,6 +96,9 @@ export interface IaPage {
   /** BS-W6: the tab a URL with no tab but `?open=` / `?new=` lands on (the tab that hosts the drawer) — so a link from
    * before a dashboard tab was put first keeps opening its record. */
   readonly drawerTab?: string;
+  /** RD2 (redesign v2, A4): the section is the path segment after `path` (`/beneficiaries/settings/:section`), not a
+   * query parameter - a side-list page whose links are real paths. */
+  readonly tabFromPath?: boolean;
   readonly tabs: readonly IaTab[];
 }
 
@@ -194,10 +198,10 @@ export const IA_GROUPS: readonly IaGroup[] = [
         actionsLabel: 'مستند جديد',
         actions: [
           { id: 'receipt', label: 'إذن استلام', detail: 'تبرع أو توريد يدخل المخزن', tab: 'receipts', permission: 'Inventory.Receipts.Create' },
-          { id: 'distribution', label: 'صرف لأسرة', detail: 'أصناف تخرج لأسرة', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
+          { id: 'distribution', label: 'صرف لمستفيد', detail: 'أصناف تخرج لمستفيد', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
           { id: 'transfer', label: 'تحويل', detail: 'نقل أصناف بين مخزنين', tab: 'transfers', permission: 'Inventory.Transfers.Create' },
           { id: 'adjustment', label: 'تسوية', detail: 'تصحيح الرصيد بعد الجرد', tab: 'adjustments', permission: 'Inventory.Adjustments.Create' },
-          { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من أسرة أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
+          { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من مستفيد أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
         ],
         tabs: [
           // D8 (DA-1): «الكل» — the union list, every kind the caller may read (its own list's permission each).
@@ -208,7 +212,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
             'warehouse',
           ),
           tab('receipts', 'الاستلام', ['Inventory.Receipts.View'], 'warehouse', { badgeKeys: ['dRcv'] }),
-          tab('distributions', 'الصرف للأسر', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
+          tab('distributions', 'الصرف للمستفيدين', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
           tab('transfers', 'التحويلات', ['Inventory.Transfers.View'], 'warehouse', { badgeKeys: ['dTrf'] }),
           tab('adjustments', 'التسويات', ['Inventory.Adjustments.View'], 'warehouse', { badgeKeys: ['dAdj'] }),
           tab('returns', 'المرتجعات', ['Inventory.Returns.View'], 'warehouse'),
@@ -255,27 +259,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('categories-units', 'التصنيفات والوحدات', ['Inventory.Categories.View'], 'warehouse'),
         ],
       },
-    ],
-  },
-  {
-    id: 'bensup',
-    label: 'الأسر والموردون',
-    icon: 'heart',
-    pages: [
       {
-        id: 'bens',
-        label: 'الأسر والمستفيدون',
-        icon: 'handHeart',
-        path: '/families',
-        tabParam: 'tab',
-        // BS-W1: «الاحتياجات» removed with the API's Needs (BS-A1); /beneficiaries/needs redirects to the list.
-        tabs: [
-          tab('list', 'الأسر', ['Inventory.Beneficiaries.View'], null),
-          // FC W3: families, persons and need lines waiting (one list, three kinds).
-          tab('waiting', 'قائمة الانتظار', ['Inventory.Beneficiaries.View'], null, { badgeKeys: ['waiting'] }),
-        ],
-      },
-      {
+        // RD2 (A1): the vendor Suppliers page (outside the beneficiaries module) moved here from «الأسر والموردون».
         id: 'sups',
         label: 'الموردون والمتبرعون',
         icon: 'truck',
@@ -285,6 +270,34 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('list', 'الموردون والمتبرعون', ['Inventory.Suppliers.View'], null),
           tab('catalogue', 'حسب الصنف', ['Inventory.Suppliers.View'], null, { allOf: ['Inventory.SupplierProducts.View'] }),
         ],
+      },
+    ],
+  },
+  {
+    // RD2 (redesign v2, A1/A5): the module group «المستفيدون والكفلاء» - المستفيدون · قائمة الانتظار · الكفلاء والمتبرعون ·
+    // إعدادات الوحدة (the last two land in R6 / R4). The group id stays `bensup` (pins, proofs). The vendor Suppliers page
+    // moved to «المخزون»; Finance keeps «الكفالات» and «لوحة الكفالات».
+    id: 'bensup',
+    label: 'المستفيدون والكفلاء',
+    icon: 'handHeart',
+    pages: [
+      {
+        id: 'bens',
+        label: 'المستفيدون',
+        title: 'المستفيدون',
+        icon: 'handHeart',
+        path: '/beneficiaries',
+        tabParam: 'tab',
+        tabs: [tab('list', 'المستفيدون', ['Inventory.Beneficiaries.View'], null)],
+      },
+      {
+        id: 'bwait',
+        label: 'قائمة الانتظار',
+        icon: 'clock',
+        path: '/beneficiaries/waiting',
+        tabParam: 'tab',
+        // FC W3: persons, households and need lines waiting (one list, three kinds).
+        tabs: [tab('waiting', 'قائمة الانتظار', ['Inventory.Beneficiaries.View'], null, { badgeKeys: ['waiting'] })],
       },
     ],
   },
@@ -548,7 +561,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
           tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null, { group: 'المخزون' }),
           tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),
-          tab('ben-lookups', 'البيانات الأساسية للأسر', ['Settings.View'], null, { group: 'الأسر' }),
+          tab('ben-lookups', 'البيانات الأساسية للمستفيدين', ['Settings.View'], null, { group: 'المستفيدون' }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, { group: 'الحسابات' }),
           tab('asset-categories', 'فئات الأصول', ['Finance.Assets.View'], null, { group: 'الحسابات' }),

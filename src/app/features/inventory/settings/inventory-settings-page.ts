@@ -40,7 +40,7 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: {
     label: 'إلزام إثبات الاستلام',
     group: 'الصرف',
-    description: 'يمنع تأكيد الصرف للأسرة قبل رفع إثبات الاستلام.',
+    description: 'يمنع تأكيد الصرف للمستفيد قبل رفع إثبات الاستلام.',
   },
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: {
     label: 'حد اعتماد التسويات',

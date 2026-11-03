@@ -35,7 +35,7 @@ import { periodText, periodicityLabel, round2, sponsorshipStatusPill } from './s
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
   { key: 'sponsor', label: 'الكافل' },
-  { key: 'beneficiary', label: 'الأسرة' },
+  { key: 'beneficiary', label: 'المستفيد' },
   { key: 'amount', label: 'المبلغ / الفترة', numeric: true },
   { key: 'preset', label: 'الدورية' },
   { key: 'period', label: 'الفترة' },
@@ -193,7 +193,7 @@ export class SponsorshipsPage {
         return row.sponsorNameAr;
       case 'beneficiary':
         return [
-          row.familyNumber ? `أسرة ${row.familyNumber}` : null,
+          row.familyNumber ? `مستفيد ${row.familyNumber}` : null,
           row.familyNameAr,
           row.member ? `${row.member.fullNameAr} (${row.member.relationAr})` : null,
         ]

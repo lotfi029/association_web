@@ -16,7 +16,7 @@ type Format = 'pdf' | 'docx';
 
 /** The dossier's ten sections (API `FamilyDossierModel`); 5 «الاحتياجات الطبية» only with Members.Health. */
 export const EXPORT_SECTIONS: readonly (readonly [number, string])[] = [
-  [1, 'بيانات الأسرة'],
+  [1, 'بيانات المستفيد'],
   [2, 'المستفيدون (أفراد الأسرة)'],
   [3, 'الدخل والمصروفات الشهرية'],
   [4, 'الاحتياجات'],
@@ -25,7 +25,7 @@ export const EXPORT_SECTIONS: readonly (readonly [number, string])[] = [
   [7, 'رأي الباحث الاجتماعي والمراجع'],
   [8, 'ملخص المساعدات المسجلة'],
   [9, 'المرفقات'],
-  [10, 'سجل الأسرة'],
+  [10, 'سجل المستفيد'],
 ];
 const HEALTH_SECTION = 5;
 
@@ -48,7 +48,7 @@ export function sectionsParam(chosen: readonly number[], visible: readonly numbe
     @if (items().length) {
       <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="family-export" [items]="items()" (selected)="run($event)" />
     }
-    <ams-drawer [open]="sectionsOpen()" title="تصدير ملف الأسرة — اختيار الأقسام" (closed)="sectionsOpen.set(false)">
+    <ams-drawer [open]="sectionsOpen()" title="تصدير ملف المستفيد — اختيار الأقسام" (closed)="sectionsOpen.set(false)">
       @if (sectionsOpen()) {
         <div class="export-form" data-testid="export-sections">
           <ams-check-list label="الأقسام" [min]="1" [options]="sectionOptions()" [value]="chosen()" (valueChange)="chosen.set($event)" [showErrors]="tried()" />
@@ -95,11 +95,11 @@ export class FamilyExport {
     const item = (id: string, label: string, detail?: string): MenuItem => ({ id, label, detail, path: null, query: null });
     if (this.familyId() && this.canExport()) {
       out.push(
-        item('dossier-pdf', 'ملف الأسرة — بي دي إف', 'كل الأقسام'),
-        item('dossier-docx', 'ملف الأسرة — وورد', 'كل الأقسام'),
-        item('sections', 'اختيار الأقسام…', 'ملف الأسرة بأقسام تختارها'),
-        item('form-pdf', 'استمارة بحث الحالة — بي دي إف', 'معبأة ببيانات الأسرة'),
-        item('form-docx', 'استمارة بحث الحالة — وورد', 'معبأة ببيانات الأسرة'),
+        item('dossier-pdf', 'ملف المستفيد — بي دي إف', 'كل الأقسام'),
+        item('dossier-docx', 'ملف المستفيد — وورد', 'كل الأقسام'),
+        item('sections', 'اختيار الأقسام…', 'ملف المستفيد بأقسام تختارها'),
+        item('form-pdf', 'استمارة بحث الحالة — بي دي إف', 'معبأة ببيانات المستفيد'),
+        item('form-docx', 'استمارة بحث الحالة — وورد', 'معبأة ببيانات المستفيد'),
       );
     }
     if (this.canBlank()) out.push(item('blank-pdf', 'استمارة فارغة — بي دي إف'), item('blank-docx', 'استمارة فارغة — وورد'));
@@ -140,7 +140,7 @@ export class FamilyExport {
         return;
       default: {
         const [template, format] = id.split('-') as ['dossier' | 'form', Format];
-        void this.download(`/api/families/${this.familyId()}/export`, { format, template }, template === 'dossier' ? 'ملف-أسرة' : 'استمارة-بحث-حالة');
+        void this.download(`/api/families/${this.familyId()}/export`, { format, template }, template === 'dossier' ? 'ملف-مستفيد' : 'استمارة-بحث-حالة');
       }
     }
   }
@@ -155,7 +155,7 @@ export class FamilyExport {
     const sections = sectionsParam(chosen, this.visibleSections());
     const params: Record<string, string> = { format: this.format(), template: 'dossier' };
     if (sections) params['sections'] = sections;
-    if (await this.download(`/api/families/${this.familyId()}/export`, params, 'ملف-أسرة')) this.sectionsOpen.set(false);
+    if (await this.download(`/api/families/${this.familyId()}/export`, params, 'ملف-مستفيد')) this.sectionsOpen.set(false);
   }
 
   private async download(url: string, params: Record<string, string>, fallback: string): Promise<boolean> {

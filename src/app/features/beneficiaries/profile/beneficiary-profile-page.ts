@@ -74,9 +74,9 @@ export class BeneficiaryProfilePage {
 
   private readonly permissions = inject(PermissionService);
   /** V3: the «مدمجة في» link only when the caller may open a family. */
-  protected readonly canOpenFamily = computed(() => canOpen('/families', (p) => this.permissions.has(p)));
+  protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.permissions.has(p)));
 
   protected back(): void {
-    void this.router.navigateByUrl('/families');
+    void this.router.navigateByUrl('/beneficiaries');
   }
 }

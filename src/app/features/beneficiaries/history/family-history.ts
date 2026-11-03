@@ -38,7 +38,7 @@ export class FamilyHistory {
     (this.events.value() ?? []).map((e) => ({ event: e, lines: eventSummary(e) })),
   );
   protected readonly canOpenFamily = computed(() =>
-    canOpen('/families', (p) => this.permissions.has(p)),
+    canOpen('/beneficiaries', (p) => this.permissions.has(p)),
   );
 
   protected readonly merged = rxResource({

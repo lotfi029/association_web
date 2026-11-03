@@ -30,7 +30,7 @@ interface Row {
   readonly typeAr: string;
 }
 
-const FAMILY = 'الأسرة';
+const FAMILY = 'المستفيد';
 
 /**
  * FC W2 (plan §5 «الدخل والمصروفات»): the family's income and expense lists, grouped by person and «الأسرة», each line

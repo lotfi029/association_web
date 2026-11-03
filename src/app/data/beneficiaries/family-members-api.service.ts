@@ -20,7 +20,7 @@ export class FamilyMembersApiService {
     return this.http.post<{ id: string }>(`/api/families/${familyId}/beneficiaries`, member);
   }
 
-  /** 204. The head's relation stays «رب الأسرة» here. */
+  /** 204. The head's relation stays «العائل» here. */
   update(familyId: string, beneficiaryId: string, member: FamilyMemberInput) {
     return this.http.put<void>(`/api/families/${familyId}/beneficiaries/${beneficiaryId}`, member);
   }

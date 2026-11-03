@@ -27,7 +27,7 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
     } @else {
     <div class="formgrid" [attr.data-testid]="testId()">
       <div>
-        <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم رب الأسرة" [value]="draft().nameAr" (valueChange)="set('nameAr', $any($event))" />
+        <ams-field label="اسم الأسرة" hint="يُكتب عادة باسم العائل" [value]="draft().nameAr" (valueChange)="set('nameAr', $any($event))" />
         @if (error('nameAr'); as e) {
           <p class="inline-error">{{ e }}</p>
         }

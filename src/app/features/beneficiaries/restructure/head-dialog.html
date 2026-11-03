@@ -1,25 +1,25 @@
-<ams-drawer [open]="open()" title="تغيير رب الأسرة" (closed)="open.set(false)">
+<ams-drawer [open]="open()" title="تغيير العائل" (closed)="open.set(false)">
   @if (open()) {
     <section data-testid="head-dialog">
-      <p class="muted">رب الأسرة الحالي: {{ oldHead()?.fullNameAr ?? '—' }}</p>
+      <p class="muted">العائل الحالي: {{ oldHead()?.fullNameAr ?? '—' }}</p>
       <div class="formgrid">
         <div>
           <ams-field
-            label="رب الأسرة الجديد"
+            label="العائل الجديد"
             kind="select"
             [options]="candidateOptions()"
             [value]="newHeadId()"
             (valueChange)="pickNewHead($any($event) ?? '')"
           />
           @if (tried() && !newHead()) {
-            <p class="inline-error">اختر رب الأسرة الجديد.</p>
+            <p class="inline-error">اختر العائل الجديد.</p>
           }
           @if (minor()) {
             <p class="field-warning" data-testid="head-minor">عمره أقل من 18 سنة — تأكيد؟</p>
           }
         </div>
         <ams-field
-          label="ماذا يحدث لرب الأسرة الحالي"
+          label="ماذا يحدث للعائل الحالي"
           kind="select"
           [options]="outcomeOptions"
           [value]="outcome()"
@@ -43,7 +43,7 @@
 
     @if (newHead()) {
       <section>
-        <p class="muted">صلة كل فرد برب الأسرة الجديد — مقترحة، راجعها قبل التأكيد.</p>
+        <p class="muted">صلة كل فرد بالعائل الجديد — مقترحة، راجعها قبل التأكيد.</p>
         <app-relations-table
           testId="head-relations"
           [(rows)]="relations"
@@ -59,17 +59,17 @@
         [checked]="updateName()"
         (change)="updateName.set($any($event.target).checked)"
       />
-      تحديث اسم الأسرة إلى اسم رب الأسرة الجديد
+      تحديث اسم المستفيد إلى اسم العائل الجديد
     </label>
 
     @if (reviewing() && newHead(); as h) {
       <section class="note" data-testid="head-summary">
         <dl class="summary">
-          <dt>رب الأسرة الجديد</dt>
+          <dt>العائل الجديد</dt>
           <dd>{{ h.fullNameAr }}</dd>
-          <dt>رب الأسرة الحالي</dt>
+          <dt>العائل الحالي</dt>
           <dd>{{ oldHead()?.fullNameAr ?? '—' }} — {{ outcomeLabels[outcome()] }}</dd>
-          <dt>اسم الأسرة</dt>
+          <dt>اسم المستفيد</dt>
           <dd>{{ updateName() ? h.fullNameAr : family().nameAr }}</dd>
           @for (r of relations(); track r.beneficiaryId) {
             <dt>{{ labels()[r.beneficiaryId]?.name }}</dt>
@@ -97,7 +97,7 @@
           [disabled]="busy()"
           (click)="confirm()"
           data-testid="head-confirm"
-          >تأكيد تغيير رب الأسرة</ams-button
+          >تأكيد تغيير العائل</ams-button
         >
         <ams-button variant="ghost" (click)="reviewing.set(false)">تعديل</ams-button>
       }

@@ -45,7 +45,7 @@ export interface MemberLookups {
         @if (rules().head) {
           <ams-field label="صلة القرابة" kind="select" [options]="headRelation" [value]="'Head'" [disabled]="true" />
         } @else {
-          <ams-field label="صلة القرابة برب الأسرة" kind="select" [options]="relationOptions" [value]="draft().relation" (valueChange)="set('relation', $any($event) ?? '')" />
+          <ams-field label="الصلة بالعائل" kind="select" [options]="relationOptions" [value]="draft().relation" (valueChange)="set('relation', $any($event) ?? '')" />
           @if (error('relation'); as e) {
             <p class="inline-error">{{ e }}</p>
           }
@@ -73,7 +73,7 @@ export interface MemberLookups {
           <p class="inline-error" role="alert" data-testid="nid-conflict">
             {{ c.detail }}
             @if (c.canOpen && c.familyId) {
-              <a class="chip-link" [routerLink]="['/families', c.familyId]" target="_blank">فتح أسرة <span dir="ltr">{{ c.familyNumber }}</span></a>
+              <a class="chip-link" [routerLink]="['/beneficiaries', c.familyId]" target="_blank">فتح المستفيد <span dir="ltr">{{ c.familyNumber }}</span></a>
             }
           </p>
         } @else if (error('nationalId'); as e) {

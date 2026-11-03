@@ -3,7 +3,7 @@
   [title]="beneficiary()?.nameAr ?? ''"
   [tabs]="tabs()"
   [(activeTabId)]="activeTabId"
-  [pageLink]="familyId() ? '/families/' + familyId() : null"
+  [pageLink]="familyId() ? '/beneficiaries/' + familyId() : null"
   (closed)="onClose()"
 >
   @if (!beneficiary()) {
@@ -15,9 +15,9 @@
           @if (!editingInfo()) {
             <app-family-stats [totals]="d.totals" />
             <dl class="deflist">
-              <dt>رقم الأسرة</dt>
+              <dt>رقم المستفيد</dt>
               <dd dir="ltr">{{ d.familyNumber }}</dd>
-              <dt>رب الأسرة</dt>
+              <dt>العائل</dt>
               <dd data-testid="ben-head">
                 @if (d.head; as h) {
                   {{ h.fullNameAr }} · <span dir="ltr">{{ h.beneficiaryNumber }}</span>
@@ -34,9 +34,9 @@
               </dd>
               <dt>الهاتف</dt>
               <dd dir="ltr">{{ d.phone || '—' }}</dd>
-              <dt>حالة الأسرة</dt>
+              <dt>حالة المستفيد</dt>
               <dd data-testid="ben-family-status">{{ d.statusAr }}{{ d.statusReason ? ' — ' + d.statusReason : '' }}</dd>
-              <dt>الحالة الاجتماعية لرب الأسرة</dt>
+              <dt>الحالة الاجتماعية للعائل</dt>
               <dd>{{ d.head?.socialStatusAr || '—' }}</dd>
               <dt>نوع الحالة</dt>
               <dd data-testid="ben-case-types">{{ caseTypeNames(d) }}</dd>
@@ -106,7 +106,7 @@
                   (click)="startStatus()"
                   data-testid="family-status-open"
                 >
-                  تغيير حالة الأسرة
+                  تغيير حالة المستفيد
                 </ams-button>
               }
               @if (canDelete() && !merged()) {
@@ -116,7 +116,7 @@
                   [disabled]="deleting()"
                   (click)="deleteBeneficiary()"
                   data-testid="ben-delete"
-                  >حذف الأسرة</ams-button
+                  >حذف المستفيد</ams-button
                 >
               }
             </div>
@@ -132,7 +132,7 @@
                     }
                   </ul>
                   <p class="delete-refused__hint">
-                    الأسرة المرتبطة بسجلات لا تُحذف؛ تبقى غير نشطة.
+                    المستفيد المرتبطة بسجلات لا تُحذف؛ تبقى غير نشطة.
                   </p>
                 }
               </div>
@@ -205,7 +205,7 @@
                       </div>
                     </div>
                   } @empty {
-                    <p class="empty-note">لم يُصرف للأسرة بعد.</p>
+                    <p class="empty-note">لم يُصرف للمستفيدينة بعد.</p>
                   }
                 </div>
               }
@@ -220,7 +220,7 @@
                 routerLink="/reports"
                 [queryParams]="{ m: 'kitchen', r: 'meal-distributions', 'f.familyId': d.id }"
                 data-testid="ben-meals-link"
-                >تقرير صرف الوجبات لهذه الأسرة</a
+                >تقرير صرف الوجبات لهذا المستفيد</a
               >
             </p>
           }
@@ -237,12 +237,12 @@
 </ams-drawer>
 
 <ams-confirm-dialog
-  title="حذف الأسرة"
+  title="حذف المستفيد"
   [description]="
     'ستُحذف «' +
     (beneficiary()?.nameAr ?? '') +
-    '» نهائيًا مع أفرادها وأنواع حالتها ومرفقاتها، ولا يمكن استرجاعها. تُحذف الأسرة غير النشطة غير المرتبطة بأي سجل فقط.'
+    '» نهائيًا مع أفرادها وأنواع حالتها ومرفقاتها، ولا يمكن استرجاعها. تُحذف المستفيد غير النشطة غير المرتبطة بأي سجل فقط.'
   "
-  confirmLabel="حذف الأسرة"
+  confirmLabel="حذف المستفيد"
   [busy]="deleting()"
 />

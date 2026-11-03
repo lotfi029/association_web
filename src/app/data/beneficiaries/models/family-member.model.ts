@@ -21,7 +21,7 @@ export type FamilyRelation =
 
 /** The API's own words (`FamilyLabels.RelationAr`). */
 export const RELATION_LABELS: Readonly<Record<FamilyRelation, string>> = {
-  Head: 'رب الأسرة',
+  Head: 'العائل',
   Husband: 'زوج',
   Wife: 'زوجة',
   Son: 'ابن',

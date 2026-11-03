@@ -15,21 +15,21 @@ import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { formatDateOnly } from '@util/date';
 import { totalCount } from '@util/server-paging';
 
-const KIND_LABELS: Readonly<Record<WaitingKind, string>> = { family: 'أسر', beneficiary: 'مستفيدون', line: 'بنود احتياج' };
+const KIND_LABELS: Readonly<Record<WaitingKind, string>> = { family: 'المستفيدون', beneficiary: 'الأفراد', line: 'بنود احتياج' };
 
 const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
   family: [
     { key: 'priority', label: 'الأولوية' },
-    { key: 'familyNumber', label: 'رقم الأسرة' },
-    { key: 'family', label: 'الأسرة' },
+    { key: 'familyNumber', label: 'رقم المستفيد' },
+    { key: 'family', label: 'المستفيد' },
     { key: 'since', label: 'منذ' },
     { key: 'days', label: 'أيام الانتظار', numeric: true },
     { key: 'reason', label: 'السبب' },
   ],
   beneficiary: [
     { key: 'priority', label: 'الأولوية' },
-    { key: 'person', label: 'المستفيد' },
-    { key: 'family', label: 'الأسرة' },
+    { key: 'person', label: 'الفرد' },
+    { key: 'family', label: 'المستفيد' },
     { key: 'since', label: 'منذ' },
     { key: 'days', label: 'أيام الانتظار', numeric: true },
     { key: 'reason', label: 'السبب' },
@@ -38,8 +38,8 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     { key: 'linePriority', label: 'الأولوية' },
     { key: 'need', label: 'الاحتياج' },
     { key: 'category', label: 'البند' },
-    { key: 'family', label: 'الأسرة' },
-    { key: 'person', label: 'المستفيد' },
+    { key: 'family', label: 'المستفيد' },
+    { key: 'person', label: 'الفرد' },
     { key: 'since', label: 'منذ' },
     { key: 'days', label: 'أيام الانتظار', numeric: true },
     { key: 'reason', label: 'السبب' },
@@ -58,7 +58,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     <div class="pagehead">
       <div>
         <h1>قائمة الانتظار</h1>
-        <p>الأسر والمستفيدون وبنود الاحتياج المؤجلة، حسب الأولوية ثم الأقدم.</p>
+        <p>المستفيدون والأفراد وبنود الاحتياج المؤجلة، حسب الأولوية ثم الأقدم.</p>
       </div>
     </div>
     <ams-card [flush]="true">
@@ -210,6 +210,6 @@ export class WaitingListPage {
   protected open(row: WaitingItem): void {
     // FC-FIX-2: a line opens «الاحتياجات», a person «أفراد الأسرة», a family its page.
     const section = row.kind === 'line' ? 'needs' : row.kind === 'beneficiary' ? 'members' : null;
-    void this.router.navigate(['/families', row.familyId], { queryParams: section ? { section } : {} });
+    void this.router.navigate(['/beneficiaries', row.familyId], { queryParams: section ? { section } : {} });
   }
 }

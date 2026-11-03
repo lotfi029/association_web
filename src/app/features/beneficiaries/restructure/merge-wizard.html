@@ -1,4 +1,4 @@
-<ams-drawer [open]="open()" title="دمج في أسرة أخرى" (closed)="open.set(false)">
+<ams-drawer [open]="open()" title="دمج في مستفيد آخر" (closed)="open.set(false)">
   @if (open()) {
     <section data-testid="merge-wizard">
       <h3 class="step-title">1. ما يمنع الدمج</h3>
@@ -20,20 +20,20 @@
 
     @if (blockers()?.length === 0) {
       <section>
-        <h3 class="step-title">2. الأسرة التي تُدمج فيها</h3>
+        <h3 class="step-title">2. المستفيد الذي يُدمج فيه</h3>
         <app-family-target-picker [excludeId]="family().id" (picked)="pickTarget($event)" />
         @if (tried() && !target()) {
-          <p class="inline-error">اختر الأسرة المستهدفة.</p>
+          <p class="inline-error">اختر المستفيد المستهدف.</p>
         }
       </section>
 
       <section>
         <h3 class="step-title">
-          3. صلة كل فرد برب الأسرة المستهدفة ({{ target()?.head?.fullNameAr ?? '—' }})
+          3. صلة كل فرد بعائل المستفيد المستهدف ({{ target()?.head?.fullNameAr ?? '—' }})
         </h3>
         <app-relations-table
           testId="merge-relations"
-          caption="صلته برب الأسرة المستهدفة"
+          caption="صلته بعائل المستفيد المستهدف"
           [(rows)]="relations"
           [labels]="labels()"
           [showErrors]="tried()"
@@ -52,7 +52,7 @@
     @if (reviewing() && target(); as t) {
       <section class="note" data-testid="merge-summary">
         <dl class="summary">
-          <dt>الأسرة</dt>
+          <dt>المستفيد</dt>
           <dd>
             <span dir="ltr">{{ family().familyNumber }}</span> — {{ family().nameAr }}
           </dd>
@@ -67,7 +67,7 @@
             <dd>{{ relationText(r) }}</dd>
           }
           <dt>بعد الدمج</dt>
-          <dd>تصبح هذه الأسرة غير نشطة ولا تُضاف إليها بيانات جديدة.</dd>
+          <dd>تصبح هذا المستفيد غير نشطة ولا تُضاف إليها بيانات جديدة.</dd>
         </dl>
       </section>
     }

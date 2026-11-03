@@ -8,10 +8,10 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
-  it('has the design sidebar: Home + 25 module pages in 5 groups + Reports + Settings = 28 (R2W0: +3 Finance)', () => {
-    expect(IA_PAGES.length).toBe(28);
+  it('has the design sidebar: Home + 26 module pages in 5 groups + Reports + Settings = 29 (R2W0: +3 Finance; RD2: + قائمة الانتظار)', () => {
+    expect(IA_PAGES.length).toBe(29);
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(29);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
   });
 
@@ -50,7 +50,7 @@ describe('IA (D1)', () => {
 
   it('FAM-W1 (V3): canOpen decides a cross-module link by the target page / tab', () => {
     const storekeeper = holder('Inventory.Beneficiaries.View');
-    expect(canOpen('/families/abc', storekeeper)).toBe(true);
+    expect(canOpen('/beneficiaries/abc', storekeeper)).toBe(true);
     expect(canOpen('/finance/sponsorships', storekeeper)).toBe(false);
     expect(canOpen('/finance/sponsorships?tab=sponsorships&open=x', holder('Finance.Sponsorships.View'), 'sponsorships')).toBe(true);
     expect(canOpen('/no-such-page', storekeeper)).toBe(false);

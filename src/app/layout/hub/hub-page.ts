@@ -151,9 +151,12 @@ export class HubPage {
   protected readonly page = signal<IaPage | null>(IA_PAGES.find((p) => p.id === this.data.pageId) ?? null);
   protected readonly multi = computed(() => (this.page()?.tabs.length ?? 0) > 1);
 
-  protected readonly requested = toSignal(this.route.queryParamMap.pipe(map((q) => q.get(this.page()?.tabParam ?? 'tab'))), {
-    initialValue: this.route.snapshot.queryParamMap.get(this.page()?.tabParam ?? 'tab'),
-  });
+  // RD2 (A4): a `tabFromPath` page reads its section from the path (`<path>/:section`), the others from the query.
+  protected readonly requested = this.page()?.tabFromPath
+    ? toSignal(this.route.paramMap.pipe(map((p) => p.get('section'))), { initialValue: this.route.snapshot.paramMap.get('section') })
+    : toSignal(this.route.queryParamMap.pipe(map((q) => q.get(this.page()?.tabParam ?? 'tab'))), {
+        initialValue: this.route.snapshot.queryParamMap.get(this.page()?.tabParam ?? 'tab'),
+      });
 
   /** BS-W6: a URL opening a record (`?open=` / `?new=`) with no tab lands on the page's `drawerTab`. */
   private readonly opensRecord = toSignal(this.route.queryParamMap.pipe(map((q) => q.has('open') || q.has('new'))), {
@@ -223,7 +226,11 @@ export class HubPage {
       const label = t.group ?? '';
       let g = groups.find((x) => x.label === label);
       if (!g) groups.push((g = { label, items: [] }));
-      g.items.push({ id: t.id, label: t.label, tabId: t.id, query: { [page.tabParam]: t.id } });
+      g.items.push(
+        page.tabFromPath
+          ? { id: t.id, label: t.label, tabId: t.id, query: {}, link: { path: `${page.path}/${t.id}`, query: null } }
+          : { id: t.id, label: t.label, tabId: t.id, query: { [page.tabParam]: t.id } },
+      );
     }
     return groups;
   });
@@ -301,7 +308,8 @@ export class HubPage {
       }
       // An unknown tab id: settle the URL on the tab actually shown.
       if (requested !== null && requested !== tab.id) {
-        this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: tab.id }, queryParamsHandling: 'merge', replaceUrl: true });
+        if (page.tabFromPath) void this.router.navigate([page.path, tab.id], { queryParamsHandling: 'merge', replaceUrl: true });
+        else this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: tab.id }, queryParamsHandling: 'merge', replaceUrl: true });
       }
       // UIA-R: the catalog loads no report screen; one loads when a report (`r`) is opened.
       if (page.layout === 'catalog' && !this.sideKey()) return;

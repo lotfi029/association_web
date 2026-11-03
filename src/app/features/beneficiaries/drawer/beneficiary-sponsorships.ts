@@ -55,7 +55,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
                       <ams-pill variant="info">يتيم</ams-pill>
                     }
                   } @else {
-                    الأسرة كلها
+                    المستفيد كله
                   }
                 </td>
                 <td class="num">{{ money(s.amount) }} / {{ enumLabel('sponsorshipPreset', s.preset) }}</td>
@@ -65,7 +65,7 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
               </tr>
             } @empty {
               <tr>
-                <td colspan="7" class="bs-empty">لا كفالات لهذه الأسرة.</td>
+                <td colspan="7" class="bs-empty">لا كفالات لهذا المستفيد.</td>
               </tr>
             }
           </tbody>

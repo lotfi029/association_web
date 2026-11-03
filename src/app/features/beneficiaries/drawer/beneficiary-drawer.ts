@@ -70,7 +70,7 @@ const MEMBERS_TAB: DrawerTab = { id: 'members', label: 'أفراد الأسرة'
 /** FAM-W1: the existing reads — the family's distributions, and its meal lines through the kitchen report. */
 const DST_TAB: DrawerTab = { id: 'dst', label: 'التوزيعات والوجبات' };
 /** BS-W3: «المرفقات» — only with `Inventory.Beneficiaries.Attachments.View`. */
-const HISTORY_TAB: DrawerTab = { id: 'hist', label: 'سجل الأسرة' };
+const HISTORY_TAB: DrawerTab = { id: 'hist', label: 'سجل المستفيد' };
 const ATTACHMENTS_TAB: DrawerTab = { id: 'att', label: 'المرفقات' };
 /** FC W2 (plan §5): the case study — income and expenses, housing, the researcher's and reviewer's opinion. */
 /** FC W3: the family's needs, lines and documents. */
@@ -278,13 +278,13 @@ export class BeneficiaryDrawer {
     const status = this.statusDraft();
     const reason = this.statusReason().trim();
     if (status !== 'Active' && reason.length < 3) {
-      this.statusError.set('اكتب سبب تغيير حالة الأسرة (3 أحرف على الأقل).');
+      this.statusError.set('اكتب سبب تغيير حالة المستفيد (3 أحرف على الأقل).');
       return;
     }
     this.togglingActive.set(true);
     try {
       await firstValueFrom(this.api.setStatus(id, { status, reason: status === 'Active' ? null : reason }));
-      this.toast.show('تم تغيير حالة الأسرة.', 'success');
+      this.toast.show('تم تغيير حالة المستفيد.', 'success');
       this.statusEditing.set(false);
       this.referenceStore.invalidateAll();
       this.saved.emit();
@@ -302,7 +302,7 @@ export class BeneficiaryDrawer {
     this.togglingActive.set(true);
     try {
       await firstValueFrom(this.api.setActive(id, !d.isActive));
-      this.toast.show(d.isActive ? 'تم إيقاف الأسرة.' : 'تم تفعيل الأسرة.', 'success');
+      this.toast.show(d.isActive ? 'تم إيقاف المستفيد.' : 'تم تفعيل المستفيد.', 'success');
       this.referenceStore.invalidateAll();
       this.saved.emit();
     } catch (error: unknown) {
@@ -340,10 +340,10 @@ export class BeneficiaryDrawer {
     try {
       await firstValueFrom(this.api.delete(id));
       this.deleteDialog().close();
-      this.toast.show('تم حذف الأسرة.', 'success');
+      this.toast.show('تم حذف المستفيد.', 'success');
       this.referenceStore.invalidateAll();
       this.saved.emit();
-      void this.router.navigate(['/families']);
+      void this.router.navigate(['/beneficiaries']);
     } catch (error: unknown) {
       this.deleteDialog().close();
       // 409 `Beneficiary.InUse`: the server's sentence plus its rows; 409 `Beneficiary.Active`: its own text.

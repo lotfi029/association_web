@@ -113,8 +113,8 @@ export class MoveWizard {
 
   protected readonly targetKind = signal<MoveTargetKind>('new');
   protected readonly targetOptions: readonly FieldOption[] = [
-    { value: 'new', label: 'أسرة جديدة (فصل)' },
-    { value: 'existing', label: 'أسرة قائمة' },
+    { value: 'new', label: 'مستفيد جديد (فصل)' },
+    { value: 'existing', label: 'مستفيد قائم' },
   ];
   protected readonly existingTarget = signal<BeneficiarySummary | null>(null);
   protected readonly newHeadId = signal('');

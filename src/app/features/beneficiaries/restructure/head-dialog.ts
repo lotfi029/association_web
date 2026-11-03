@@ -38,7 +38,7 @@ import { RelationsTable, type RelationRowLabel } from './relations-table';
 export const ADULT_AGE = 18;
 
 /**
- * FAM-W2 (plan §4.3) «تغيير رب الأسرة» — ONE dialog: the new head (an active member), what happens to the old head (stays
+ * FAM-W2 (plan §4.3) «تغيير العائل» — ONE dialog: the new head (an active member), what happens to the old head (stays
  * a member / deceased / left, with a date), the reason, every other active member's relation to the NEW head (prefilled,
  * confirmed — a partial list is the API's 400 `Family.RelationsIncomplete`), «تحديث اسم الأسرة» (on by default), then a
  * summary and the confirm. Typed values survive an error.

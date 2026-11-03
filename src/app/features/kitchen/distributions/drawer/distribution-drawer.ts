@@ -176,7 +176,7 @@ export class DistributionDrawer {
     this.beneficiarySearching.set(true);
     firstValueFrom(this.lookups.searchBeneficiaries(search)).then(
       (rows) => {
-        this.beneficiaryOptions.set(rows.map((r) => ({ id: r.id, label: `أسرة ${r.fullNameAr} (${r.number})${r.isSuspended ? ' — موقوفة (تنبيه)' : ''}`, disabled: !r.isActive })));
+        this.beneficiaryOptions.set(rows.map((r) => ({ id: r.id, label: `مستفيد ${r.fullNameAr} (${r.number})${r.isSuspended ? ' — موقوفة (تنبيه)' : ''}`, disabled: !r.isActive })));
         this.beneficiarySearching.set(false);
       },
       () => this.beneficiarySearching.set(false),
@@ -214,7 +214,7 @@ export class DistributionDrawer {
       return;
     }
     if (d.mode === 'Beneficiaries' && !f.familyId) {
-      this.lineError.set('اختر أسرة لهذا السطر.');
+      this.lineError.set('اختر مستفيدًا لهذا السطر.');
       return;
     }
     this.addingLine.set(true);

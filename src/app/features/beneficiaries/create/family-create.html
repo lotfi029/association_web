@@ -1,16 +1,16 @@
-<ams-drawer [open]="open()" title="تسجيل أسرة جديدة" (closed)="close()">
+<ams-drawer [open]="open()" title="تسجيل مستفيد جديد" (closed)="close()">
   @if (error(); as e) {
     <p class="inline-error" role="alert" data-testid="family-create-error">{{ e }}</p>
   }
 
   <section class="create-part" aria-labelledby="create-part-family" data-testid="create-step-family">
-    <h3 id="create-part-family" class="create-part__title">بيانات الأسرة</h3>
+    <h3 id="create-part-family" class="create-part__title">بيانات المستفيد</h3>
     <app-family-info-form [(draft)]="family" [showErrors]="tried()" [requireGovernorate]="true" />
   </section>
 
   <section class="create-part" aria-labelledby="create-part-head" data-testid="create-step-head">
-    <h3 id="create-part-head" class="create-part__title">رب الأسرة</h3>
-    <p class="muted">رب الأسرة هو أول مستفيد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير رب الأسرة».</p>
+    <h3 id="create-part-head" class="create-part__title">العائل</h3>
+    <p class="muted">العائل هو أول مستفيد يُسجَّل في الأسرة؛ يمكن تغييره لاحقًا من «تغيير العائل».</p>
     <app-member-form
       testId="member-form-head"
       [(draft)]="head"
@@ -24,12 +24,12 @@
   </section>
 
   <section class="create-part" aria-labelledby="create-part-members" data-testid="create-step-members">
-    <h3 id="create-part-members" class="create-part__title">بقية المستفيدين (اختياري)</h3>
-    <p class="muted">أضفهم الآن أو لاحقًا من ملف الأسرة ({{ members().length }} من {{ maxMembers }}).</p>
+    <h3 id="create-part-members" class="create-part__title">بقية الأفراد (اختياري)</h3>
+    <p class="muted">أضفهم الآن أو لاحقًا من ملف المستفيد ({{ members().length }} من {{ maxMembers }}).</p>
     @for (m of members(); track $index; let i = $index) {
       <div class="member-block" [attr.data-testid]="'create-member-' + i">
         <div class="member-block__head">
-          <b>مستفيد {{ i + 1 }}</b>
+          <b>فرد {{ i + 1 }}</b>
           <ams-button variant="ghost" size="sm" (click)="removeMember(i)">إزالة</ams-button>
         </div>
         <app-member-form
@@ -45,11 +45,11 @@
         />
       </div>
     }
-    <ams-button variant="secondary" size="sm" [disabled]="members().length >= maxMembers" (click)="addMember()" data-testid="create-add-member">إضافة مستفيد</ams-button>
+    <ams-button variant="secondary" size="sm" [disabled]="members().length >= maxMembers" (click)="addMember()" data-testid="create-add-member">إضافة فرد</ams-button>
   </section>
 
   <div class="form-actions">
-    <ams-button variant="primary" [disabled]="busy()" (click)="save()" data-testid="create-save">تسجيل الأسرة</ams-button>
+    <ams-button variant="primary" [disabled]="busy()" (click)="save()" data-testid="create-save">تسجيل المستفيد</ams-button>
     <ams-button variant="ghost" (click)="close()">إلغاء</ams-button>
   </div>
 </ams-drawer>

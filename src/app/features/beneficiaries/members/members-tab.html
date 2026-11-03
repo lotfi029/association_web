@@ -11,13 +11,13 @@
     }
     @if (canRestructure()) {
       <ams-button variant="secondary" size="sm" (click)="openHead()" data-testid="restructure-head"
-        >تغيير رب الأسرة</ams-button
+        >تغيير العائل</ams-button
       >
       <ams-button variant="secondary" size="sm" (click)="openMove()" data-testid="restructure-move"
         >فصل / نقل أفراد</ams-button
       >
       <ams-button variant="ghost" size="sm" (click)="openMerge()" data-testid="restructure-merge"
-        >دمج في أسرة أخرى</ams-button
+        >دمج في مستفيد آخر</ams-button
       >
     }
   </div>
@@ -25,10 +25,10 @@
 
 @if (moved(); as r) {
   <p class="note" role="status" data-testid="move-result">
-    نُقل الأفراد إلى أسرة <span dir="ltr">{{ r.targetFamilyNumber }}</span
+    نُقل الأفراد إلى المستفيد <span dir="ltr">{{ r.targetFamilyNumber }}</span
     >.
     @if (canOpenFamily()) {
-      <a class="chip-link" [routerLink]="['/families', r.targetFamilyId]">فتح الأسرة</a>
+      <a class="chip-link" [routerLink]="['/beneficiaries', r.targetFamilyId]">فتح المستفيد</a>
     }
   </p>
 }
@@ -51,7 +51,7 @@
     <ng-template amsCellTemplate="name" let-row>
       {{ row.fullNameAr }}
       @if (row.isHead) {
-        <ams-pill variant="accent">رب الأسرة</ams-pill>
+        <ams-pill variant="accent">العائل</ams-pill>
       }
       @if (row.nationalId) {
         <div class="muted" dir="ltr">{{ row.nationalId }}</div>
@@ -73,7 +73,7 @@
     <ng-template amsCellTemplate="name" let-row>
       {{ row.fullNameAr }}
       @if (row.isHead) {
-        <ams-pill variant="accent">رب الأسرة</ams-pill>
+        <ams-pill variant="accent">العائل</ams-pill>
       }
       @if (row.nickname) {
         <span class="muted">({{ row.nickname }})</span>
@@ -132,14 +132,14 @@
             size="sm"
             (click)="openHead(row)"
             [attr.data-testid]="'member-make-head-' + row.beneficiaryNumber"
-            >تعيين ربًّا للأسرة</ams-button
+            >تعيين عائلًا</ams-button
           >
           <ams-button
             variant="ghost"
             size="sm"
             (click)="openMove(row)"
             [attr.data-testid]="'member-move-' + row.beneficiaryNumber"
-            >نقل إلى أسرة…</ams-button
+            >نقل إلى مستفيد…</ams-button
           >
         }
         @if (canDelete() && !row.isHead && !merged()) {
@@ -309,7 +309,7 @@
 
 <ams-reason-dialog
   [(open)]="waitingOpen"
-  title="نقل المستفيد إلى قائمة الانتظار"
+  title="نقل الفرد إلى قائمة الانتظار"
   [description]="waitingFor()?.fullNameAr ?? ''"
   fieldLabel="سبب الانتظار"
   confirmLabel="نقل إلى الانتظار"

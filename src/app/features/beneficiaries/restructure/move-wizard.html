@@ -21,7 +21,7 @@
       }
       @if (everyone()) {
         <p class="field-warning" data-testid="move-everyone">
-          لا يمكن نقل كل الأفراد — استخدم الدمج في أسرة أخرى.
+          لا يمكن نقل كل الأفراد — استخدم الدمج في مستفيد آخر.
         </p>
       }
     </section>
@@ -40,12 +40,12 @@
       @if (targetKind() === 'existing') {
         <app-family-target-picker [excludeId]="family().id" (picked)="pickTarget($event)" />
         @if (tried() && !existingTarget()) {
-          <p class="inline-error">اختر الأسرة المستهدفة.</p>
+          <p class="inline-error">اختر المستفيد المستهدف.</p>
         }
       } @else {
         <div class="formgrid">
           <ams-field
-            label="رب الأسرة الجديدة"
+            label="عائل المستفيد الجديد"
             kind="select"
             [options]="newHeadOptions()"
             [value]="newHeadId()"
@@ -53,14 +53,14 @@
           />
         </div>
         @if (tried() && !newHeadId()) {
-          <p class="inline-error">اختر رب الأسرة الجديدة.</p>
+          <p class="inline-error">اختر عائل المستفيد الجديد.</p>
         }
       }
     </section>
 
     @if (targetKind() === 'new' && newHeadId()) {
       <section data-testid="move-new-family">
-        <h3 class="step-title">بيانات الأسرة الجديدة</h3>
+        <h3 class="step-title">بيانات المستفيد الجديد</h3>
         @if (!infoReady()) {
           <p class="muted">جارٍ التحميل…</p>
         } @else {
@@ -84,10 +84,10 @@
 
     @if (moved().length) {
       <section>
-        <h3 class="step-title">3. صلة كل منقول برب الأسرة المستهدفة ({{ targetHeadName() }})</h3>
+        <h3 class="step-title">3. صلة كل منقول بعائل المستفيد المستهدف ({{ targetHeadName() }})</h3>
         <app-relations-table
           testId="move-relations"
-          caption="صلته برب الأسرة المستهدفة"
+          caption="صلته بعائل المستفيد المستهدف"
           [(rows)]="relations"
           [labels]="labels()"
           [showErrors]="tried()"
@@ -101,10 +101,10 @@
 
     @if (headMoves() && !everyone()) {
       <section data-testid="move-source-head">
-        <h3 class="step-title">4. رب الأسرة ينتقل — من يصبح ربًّا لهذه الأسرة؟</h3>
+        <h3 class="step-title">4. العائل ينتقل — من يصبح عائلًا لهذا المستفيد؟</h3>
         <div class="formgrid">
           <ams-field
-            label="رب الأسرة الجديد لهذه الأسرة"
+            label="العائل الجديد لهذا المستفيد"
             kind="select"
             [options]="sourceHeadOptions()"
             [value]="sourceNewHeadId()"
@@ -112,12 +112,12 @@
           />
         </div>
         @if (tried() && !sourceNewHeadId()) {
-          <p class="inline-error">اختر رب الأسرة الجديد لهذه الأسرة.</p>
+          <p class="inline-error">اختر العائل الجديد لهذا المستفيد.</p>
         }
         @if (sourceNewHeadId()) {
           <app-relations-table
             testId="move-source-relations"
-            caption="صلته برب الأسرة الجديد"
+            caption="صلته بالعائل الجديد"
             [(rows)]="sourceRelations"
             [labels]="labels()"
             [showErrors]="tried()"
@@ -143,16 +143,16 @@
           <dt>إلى</dt>
           <dd>
             @if (targetKind() === 'existing') {
-              أسرة <span dir="ltr">{{ existingTarget()?.familyNumber }}</span> —
+              مستفيد <span dir="ltr">{{ existingTarget()?.familyNumber }}</span> —
               {{ existingTarget()?.nameAr }}
             } @else {
-              أسرة جديدة «{{ newInfo().nameAr }}» — رب الأسرة {{ nameOf(newHeadId()) }}
+              أسرة جديدة «{{ newInfo().nameAr }}» — العائل {{ nameOf(newHeadId()) }}
             }
           </dd>
           @if (targetKind() === 'new') {
-            <dt>بيانات الأسرة الجديدة</dt>
+            <dt>بيانات المستفيد الجديد</dt>
             <dd data-testid="move-diff">
-              {{ infoDiff().length ? 'يختلف عن الأسرة الأصلية: ' + infoDiff().join('، ') : 'لا يختلف شيء عن الأسرة الأصلية' }}
+              {{ infoDiff().length ? 'يختلف عن المستفيد الأصلي: ' + infoDiff().join('، ') : 'لا يختلف شيء عن المستفيد الأصلية' }}
             </dd>
           }
           @for (r of relations(); track r.beneficiaryId) {
@@ -160,10 +160,10 @@
             <dd>{{ relationText(r) }}</dd>
           }
           @if (headMoves()) {
-            <dt>رب هذه الأسرة الجديد</dt>
+            <dt>عائل هذا المستفيد الجديد</dt>
             <dd>{{ nameOf(sourceNewHeadId()) }}</dd>
           }
-          <dt>يبقى في هذه الأسرة</dt>
+          <dt>يبقى في هذا المستفيد</dt>
           <dd>{{ staying().length }}</dd>
         </dl>
       </section>

@@ -56,7 +56,7 @@
       <ams-card heading="الشهر الماضي" [subheading]="formatDateRange(d.lastMonth.monthStart, d.lastMonth.monthEnd)" data-testid="tile-last-month">
         <div class="sd-figures sd-figures--two">
           <div class="sd-fig">
-            <span class="sd-fig__label">المصروف للأسر</span>
+            <span class="sd-fig__label">المصروف للمستفيدين</span>
             <span class="sd-fig__value" data-testid="last-paid-out">{{ money(d.lastMonth.paidOut) }}</span>
           </div>
           <div class="sd-fig">
@@ -68,7 +68,7 @@
       <ams-card heading="الفترة المختارة" [subheading]="formatDateRange(d.range.from, d.range.to)" data-testid="tile-range">
         <div class="sd-figures sd-figures--two">
           <div class="sd-fig">
-            <span class="sd-fig__label">إجمالي المصروف للأسر</span>
+            <span class="sd-fig__label">إجمالي المصروف للمستفيدين</span>
             <span class="sd-fig__value" data-testid="range-paid-out">{{ money(d.paidOutInRange) }}</span>
           </div>
           <div class="sd-fig">
@@ -146,7 +146,7 @@
         عرض <span class="num" dir="ltr">{{ number(d.sponsors.length) }}</span> من <span class="num" dir="ltr">{{ number(d.sponsorsTotal) }}</span> كفيل مستحق عليه
       </p>
     </ams-card>
-    <p class="hint">المبالغ بالجنيه المصري. الدفع مقدمًا يُحسب للشهور القادمة كحالة فقط؛ المبلغ يبقى في الخزينة حتى يصرفه المسؤول للأسرة.</p>
+    <p class="hint">المبالغ بالجنيه المصري. الدفع مقدمًا يُحسب للشهور القادمة كحالة فقط؛ المبلغ يبقى في الخزينة حتى يصرفه المسؤول للمستفيد.</p>
 
     @if (canReports()) {
       <section class="sd-reports" aria-label="التقارير">

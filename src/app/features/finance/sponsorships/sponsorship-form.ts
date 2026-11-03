@@ -67,7 +67,7 @@ const MAX_AMOUNT = 100_000_000;
         (valueChange)="pickSponsor($event)"
       />
       <app-finance-beneficiary-picker
-        label="الأسرة"
+        label="المستفيد"
         [value]="form().familyId"
         [selectedLabel]="form().beneficiaryLabel"
         (picked)="pickBeneficiary($event)"
@@ -77,14 +77,14 @@ const MAX_AMOUNT = 100_000_000;
           label="الفرد المكفول (اختياري)"
           kind="select"
           [optional]="true"
-          emptyLabel="الأسرة كلها"
+          emptyLabel="المستفيد كله"
           [disabled]="!form().familyId"
           [options]="memberOptions()"
           [value]="form().beneficiaryId ?? ''"
           (valueChange)="pickMember($any($event) || null)"
         />
         @if (!form().familyId) {
-          <p class="hint">اختر الأسرة أولًا.</p>
+          <p class="hint">اختر المستفيد أولًا.</p>
         }
         @if (memberError(); as e) {
           <p class="inline-error" data-testid="sponsorship-member-error">{{ e }}</p>
@@ -306,7 +306,7 @@ export class SponsorshipForm {
 }
 
 function validate(f: SponsorshipFormValue): string | null {
-  if (!f.sponsorId || !f.familyId) return 'اختر الكافل والأسرة.';
+  if (!f.sponsorId || !f.familyId) return 'اختر الكافل والمستفيد.';
   if (!isMoney(f.amount, false)) return 'المبلغ لكل فترة أكبر من صفر، بمنزلتين عشريتين على الأكثر.';
   if (f.amount > MAX_AMOUNT) return 'المبلغ لكل فترة لا يتجاوز 100,000,000.';
   if (f.preset === 'Custom') {

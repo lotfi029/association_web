@@ -18,7 +18,7 @@
 | R3 | `08efd89` | — | 2026-11-03 | terms (M8, 255 classified lines), routes `/beneficiaries*`, nav group «المستفيدون والكفلاء»; rd2-r3 20/0 |
 | R4 | `9795220` | — | 2026-11-03 | module settings `/beneficiaries/settings/<section>` (14 sections, one `LookupSection` + the moved need tree); main hub notice + redirects; rd2-r4 39/0 |
 | R5 | `af37958` | — | 2026-11-03 | list (KPIs, facets, filter bar/sheet, M3 stream), household page `/beneficiaries/<id>/<tab>`, every module form → M6/M1 (no drawer left); rd2-r5 71/0 |
-| R6 | (this commit) | — | 2026-11-03 | `features/sponsors` list (facets, KPIs, contact links, M2 money gate) + page (6 tabs) + M1 sponsor dialog (S4); Finance list «هذا الشهر», `?new=1&familyId|sponsorId`; rd2-r6 37/0 |
+| R6 | `846dd1d` | — | 2026-11-03 | `features/sponsors` list (facets, KPIs, contact links, M2 money gate) + page (6 tabs) + M1 sponsor dialog (S4); Finance list «هذا الشهر», `?new=1&familyId|sponsorId`; rd2-r6 37/0 |
 
 ## DECISIONS
 
@@ -86,6 +86,12 @@
 | R6-3 | The sponsor dialog requires a phone (R6.2 «phone*») - a new form, not a changed one; the API keeps phone optional. Grace days: empty = the default, a typed value is PUT only when it changed (the second request, S4). | |
 | R6-4 | Finance «الكفالات» restyled in place, minimal: column «المستفيد › الفرد», a «هذا الشهر» pill column (`thisMonthStatus`, words in `util/sponsorship-month.ts`, shared with the sponsor page); the form's member field reads «فرد محدد (اختياري)»; same routes, filters, drawer. The page now also honours `?new=1&sponsorId=` (the sponsor page's «كفالة جديدة»). The dashboard is unchanged apart from the shared KPI sizing. | v2 §1 / R6.3: Finance keeps its screens. |
 | R6-5 | Zero-count facet values are read in `--text-3` instead of an opacity (axe colour-contrast on the sponsors list); large money KPIs shrink with their card (`clamp`). | Found by the R6 sweep / axe. |
+
+| Z-1 | Money reads «1,500.00 ج.م.» (the app's existing `money()` formatter), not the prompt's «1,500 ج.م». | Changing the shared money formatter is app-wide and outside the redesign's scope; every screen stays consistent. |
+| Z-2 | The production build's initial-bundle warning predates the run: master 533.87 kB, this branch 538.89 kB (+5 kB) against a 510 kB budget. Two new component stylesheets pass the 4 kB budget as warnings only (`ui/table/table.scss` 4.35 kB, `ui/form-wizard/form-wizard.scss` 4.18 kB). | Measured in a master worktree; warnings, not errors. |
+| Z-3 | The acceptance walk's «social worker without Health» is the Storekeeper (Beneficiaries.View, no Members.Health, no Settings.View). | No seeded role is exactly that; no grant change allowed. |
+| Z-4 | M6 picker check: the R0 inventory found **no** caller relying on the API's default page size (pickers pass `take`, lists pass `pageSize`); after the 50 → 20 change, `rd2-r3`'s five cross-module pickers still list their options and `rd2-z` proves the three module lists ask for 20. | |
+| Z-5 | After-shots are quantized to 256-colour PNGs (41 MB → 14 MB). | Repo size; UI screenshots stay legible. |
 
 ## DEVIATIONS
 

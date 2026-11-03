@@ -69,11 +69,49 @@
 
 ## Responsive sweep
 
-`node e2e/cloud/rd2-shots.mjs after`: see «Z» below; per page and width in `docs/REDESIGN-V2-SHOTS.md`.
+`node e2e/cloud/rd2-shots.mjs after`: **100 page × width shots, 0 overflowing** (document scrollWidth ≤ window width). The pages are:
+
+- the beneficiaries list, the waiting list, the sponsors list;
+- Finance's sponsorships list and dashboard;
+- two module-settings sections, the Settings hub and Finance settings;
+- the 10 household tabs and the 6 sponsor tabs.
+
+Each was taken at 390 / 768 / 1100 / 1440. `docs/REDESIGN-V2-SHOTS.md` shows each page next to the prototype v2. The household's general tab and the sponsor's info tab were taken again after the Z phone fix (label above value); all 8 are within the window.
+
+Per-phase sweeps:
+- `rd2-r4`: settings;
+- `rd2-r5`: the list, three household tabs, the waiting list;
+- `rd2-r6`: sponsors, the sponsor page, Finance's list.
+
+All were within the window at the four widths.
+
+| page group | 390 | 768 | 1100 | 1440 |
+|---|---|---|---|---|
+| beneficiaries list, waiting list | ✓ | ✓ | ✓ | ✓ |
+| household page, 10 tabs | ✓ | ✓ | ✓ | ✓ |
+| sponsors list, sponsor page (6 tabs) | ✓ | ✓ | ✓ | ✓ |
+| Finance sponsorships + dashboard | ✓ | ✓ | ✓ | ✓ |
+| module settings, Settings hub, Finance settings | ✓ | ✓ | ✓ | ✓ |
 
 ## Acceptance walk
 
-See «Z» below.
+`node e2e/cloud/rd2-z.mjs`: **27 steps, 0 failures** (plan v2 §8). The no-Health role is the Storekeeper: no seeded role is exactly «social worker without Health».
+
+| item | role | result (quoted) |
+|---|---|---|
+| 1 sidebar unchanged, the group + «إعدادات الوحدة» | Admin | «the sidebar component files: no diff vs master — empty»; «المستفيدون والكفلاء · ["bens","bwait","spons","bset"]» |
+| 2 filters on the left, «عالية» + «القاهرة» | Admin | «2 chips, 74 rows (X-Total-Count 74)»; «panel x 32, table x 301» |
+| 2 same rows at 1100 / 768 / 390 | Admin | 1100: «74»; 768: «74»; 390: «sheet bottom 844, «عرض 74 نتيجة»» |
+| 2b Finance keeps its sponsorships | Admin | fin = «["fov","ftx","floan","fasset","fpay","fspn","facc"]»; both old routes open as-is; grace days still in Finance settings |
+| 3 20 rows a page | Admin | `/api/families?pageSize=20`, `/api/finance/sponsors?pageSize=20`, `/api/waiting-list?pageSize=20` |
+| 4 wording | Admin | «no «رب الأسرة» / «الأسر والمستفيدون» / «تسجيل أسرة» on 8 screens — none»; the household page says «العائل» and «أفراد الأسرة»; the inventory picker says «المستفيد»; the export file is `ملف-مستفيد-BEN_….pdf` (`exw1`) |
+| 5 settings | Admin | the hub shows the banner and no beneficiaries section; `/settings?s=ben-lookups` → `/beneficiaries/settings/gov` |
+| 6 roles | Storekeeper | no «إعدادات الوحدة» (`["bens","bwait","spons"]`); «no health request … 177 requests» |
+| 6 roles | Accountant | Finance «الكفالات» yes, the beneficiaries module no (`[]`) |
+| 6 roles | InventoryManager | sponsors listed with no money (server-side) |
+| 7 forms | Admin | `rd2-r5`: 20 form checks @1440/@390 (M6 / M1, field errors on an empty save, Escape closes, focus back) |
+
+Every list's dates are dd/mm/yyyy (date gate 0). Money is «1,500.00 ج.م.» (the app's existing `money()`). Codes and numbers are LTR.
 
 ## Deviations / Blockers / Open questions
 

@@ -1,7 +1,7 @@
 # Sponsorships by month — run state
 
 ## STATUS
-- Phase: S3/S4 (web forms + dashboard in progress); S0, S1, S2 done; S5 sponsor page / household / settings / F4 done
+- Phase: **Z done - run complete.** Report: `docs/SPONSORSHIP-MONTHLY-RUN-REPORT.md`.
 - Branch (web / api): `claude/sponsorship-monthly` / `claude/sponsorship-monthly` (from master: PRs #23/#38 are merged, so master contains `claude/ecstatic-darwin-eei3h0` — D-1)
 - Draft PRs (web / api): https://github.com/lotfi029/association_web/pull/24 / https://github.com/lotfi029/association_api/pull/39
 - Last commit (web / api): `c3d61af` SPM-S0: run docs / —
@@ -13,24 +13,26 @@
 | S1 | `docs/SPONSORSHIP-MONTHLY-MIGRATION.md` | `902d43c` | 2026-11-03 | convert-proof 7/7 (M5 caps, M4 pending, M2 refusal); dev conversion 41 rows, difference 0, legacy md5 unchanged |
 | S2 | `d52fa46` (data layer + contract) | `55739b9`, `72206bb` | 2026-11-03 | spm 16/16; regression spm+bs+fam 97/98 (bs A6.1 env) |
 | S4/S5 part | `f3447bd`, `efa1637` | — | 2026-11-03 | spm-w3 65/0; lint/build/hex/date/terms 0 |
+| S3/S4 | `41fb07a` | `7206b4a`, `d10833b` | 2026-11-03 | spm-w1 60/0, spm-w2 48/0 |
+| Z | `bfe6986` … `86e64e9` + report | `0b23d99`, `434d6af` | 2026-11-03 | spm 17/17 (quiet 26 = 26), spm-z 51/0, ng test 566/566, prod build ok; regressions in the report |
 
 ## COVERAGE (plan §0)
 | # | requirement | status | proof |
 |---|---|---|---|
-| R1 | need on the household | todo | |
-| R2 | need → sponsorship, amount editable | todo | |
-| R3 | add a household to a sponsor from the dashboard | todo | |
-| R4 | manage from Finance | todo | |
-| R5 | everything manual | todo | |
-| R6 | payment split month / balance | todo | |
-| R7 | dashboard totals | todo | |
-| R8 | card per sponsor | todo | |
-| R9 | shown month rule | todo | |
-| R10 | sponsor details | todo | |
-| R11 | responsive | todo | |
-| R12 | sponsorships stay in Finance | todo | |
-| R13 | forms / page size / terms | todo | |
-| R14 | existing data kept, difference 0 | todo | |
+| R1 | need on the household | done | spm 11; spm-w3; spm-z 1 |
+| R2 | need → sponsorship, amount editable | done | spm 11; spm-w1; spm-z 1 |
+| R3 | add a household to a sponsor from the dashboard | done | spm-w1; spm-z 2 |
+| R4 | manage from Finance | done | spm 10; rd2-r6; spm-z 9 |
+| R5 | everything manual | done | spm 12, 16 |
+| R6 | payment split month / balance | done | spm 5-9; spm-w1; spm-z 4, 6 |
+| R7 | dashboard totals | done | spm 3, 4; spm-w2 |
+| R8 | card per sponsor | done | spm-w2; spm-z 4 |
+| R9 | shown month rule | done | spm 1, 2; spm-z 5 |
+| R10 | sponsor details | done | spm-z 7 |
+| R11 | responsive | done | spm-w2/w3; spm-z 10 (0 overflow) |
+| R12 | sponsorships stay in Finance | done | spm-w3; rd2-r6 |
+| R13 | forms / page size / terms | done | gates forms/page-size/terms/date/hex 0 |
+| R14 | existing data kept, difference 0 | done | migration report difference 0; convert-proof 7/7; dev 41 rows |
 
 ## PERMISSION MATRIX (owner revision M6; enforced in the UI (hidden) and the API)
 | action / screen | permission |
@@ -131,9 +133,17 @@ Rule: a writer of installments/allocations is legacy-only (runs only for Model 1
 ## SELECTOR / LABEL CHANGES
 | old | new | file |
 |---|---|---|
+| CSV header ends with «تاريخ البدء,تاريخ الانتهاء,مفتوحة» | the three at positions 11-13, then «المبلغ الشهري (نظام الشهر)», «كفالات نظام الشهر» | API scripts/kproof/proofs/bs.mjs (A8.4) |
+| role-claims invariant over every Beneficiaries.Update role | skips the runtime dev role `SPM-DEV-SocialWorker` (no Health on purpose) | API scripts/kproof/proofs/fam.mjs (A2.1) |
+| sponsor dialog empty save «الهاتف مطلوب» | no phone error; hint «يفضل إضافة رقم للتواصل» (F3) | e2e/cloud/rd2-r6.mjs |
+| sponsor tabs dues / payments / history | month / months / ledger (F2; old ids redirect) | e2e/cloud/rd2-r6.mjs |
+| `/api/finance/sponsorships/dashboard` + `current-required` | `/api/finance/sponsorships/month` + `[data-kpi="required"]` | e2e/cloud/rd2-r6.mjs |
+| «لمن: الأسرة» | «لمن: المستفيد» (F4) | e2e/cloud/fcw2.mjs |
+| bsw5a, bsw5b, famw3, fu1, w10 | retired (they drove the replaced installment form / dashboard / tiles); successors spm-w1/w2/z + API spm 10/17 | e2e/cloud/*.mjs (exit 0 unless AMS_RUN_RETIRED=1) |
 
 ## OPEN QUESTIONS
 | # | question | default used |
 |---|---|---|
 | Q1 | Plan §2 says grace "default 10"; the existing global default is 0 (BS-A9 D1a). | Kept the existing setting (0); set `Finance.SponsorshipGraceDays` = 10 in Finance settings if wanted. |
+| Q3 | A converted (Model 2) sponsorship keeps its old installments in the drawer's schedule tab (read-only history); the legacy payment form is hidden. | Kept as history (plan §7.4). |
 | Q2 | UI spec «BEN_ · village» in the wizard search: the finance household lookup returns name + number only. | Number shown; village shown where the API returns it (sponsorship needs lines carry `villageNameAr`). |

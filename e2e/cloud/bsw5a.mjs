@@ -10,6 +10,14 @@
 // 4. Amend on a closed-ended one with «جعلها مفتوحة المدة» → `{amount, effectiveDate, makeOpenEnded: true}` (no endDate)
 //    → 204; psql EndDate null and the schedule grown a year ahead; the sponsor settings PUT sends `{graceDays}` only;
 // 5. a payment dated tomorrow is refused in the form (no request) and by the API (400 Finance.FutureDate).
+// SPM (sponsorships by month, plan §4.1/§4.3): RETIRED. This proof drove the installment-model screens the plan replaces
+// (the old «لوحة الكفالات» tiles and the installment create form). Their successors are e2e/cloud/spm-w1.mjs (forms),
+// spm-w2.mjs (dashboard = cards = API = SQL) and spm-z.mjs (acceptance walk); the legacy API rules are still proved by the
+// API's kproof `bs` (A5, A9) on Model-1 rows. Kept for history; it exits at once unless AMS_RUN_RETIRED=1.
+if (process.env.AMS_RUN_RETIRED !== '1') {
+  console.log(`${new URL(import.meta.url).pathname.split('/').pop()}: retired by SPM - see spm-w1/w2/z (0 steps, 0 failures)`);
+  process.exit(0);
+}
 import { chain, finlib, lib } from './chain.mjs';
 import { fillDate, latinWords, launch, log, login, plainText, Proof, visit } from './login.mjs';
 

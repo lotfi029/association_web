@@ -1,0 +1,138 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay);
+  z-index: 72;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s4);
+}
+
+.ams-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 2 * var(--s4));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: var(--r-modal);
+  box-shadow: var(--shadow-modal);
+  overflow: hidden;
+}
+
+.ams-dialog--md {
+  width: min(620px, 100%);
+}
+
+.ams-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5) var(--s3);
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    margin: 0;
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+}
+
+.ams-dialog__subtitle {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.ams-dialog__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+.ams-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--s4) var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.ams-dialog__discard {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s2) var(--s5);
+  background: var(--warning-bg);
+  border-top: 1px solid var(--warning-bd);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+
+  span {
+    flex: 1;
+  }
+}
+
+.ams-dialog__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--border);
+  background: var(--subsurface);
+}
+
+@include bp.bp-phone {
+  .ams-dialog-scrim {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .ams-dialog,
+  .ams-dialog--md {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: var(--r-modal) var(--r-modal) 0 0;
+  }
+
+  // The primary takes the whole row: the wrapper is a column flexbox, so the button (its host is `display: contents`)
+  // stretches to the full width.
+  .ams-dialog__primary {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+// The scrim's click-to-close target: a button behind the panel (keyboard users close with Escape or «إغلاق»).
+.ams-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}

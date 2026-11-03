@@ -1,0 +1,103 @@
+import { InteractivityChecker } from '@angular/cdk/a11y';
+import { Component, signal, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AmsDialog } from './dialog';
+
+@Component({
+  imports: [AmsDialog],
+  template: `<button type="button" id="opener" (click)="open.set(true)">فتح</button>
+    <ams-dialog [(open)]="open" title="تغيير الحالة" subtitle="أسرة محمد أحمد" [danger]="danger()" [dirty]="dirty()" (saved)="saves = saves + 1" (closed)="closes = closes + 1">
+      <input id="reason" aria-label="السبب" />
+    </ams-dialog>`,
+})
+class Host {
+  readonly open = signal(false);
+  readonly danger = signal(false);
+  readonly dirty = signal(false);
+  saves = 0;
+  closes = 0;
+  readonly dialog = viewChild.required(AmsDialog);
+}
+
+const settle = async (fixture: { detectChanges(): void; whenStable(): Promise<unknown> }) => {
+  fixture.detectChanges();
+  await fixture.whenStable();
+  await new Promise((r) => setTimeout(r, 0));
+  fixture.detectChanges();
+};
+
+/** RD2 (A6 / M1): the centred dialog - modal, named, Escape when on top, first focus, «تجاهل التغييرات؟», danger focus. */
+describe('ams-dialog (RD2 M1)', () => {
+  beforeEach(() => {
+    const focusable = (el: HTMLElement) => !(el as HTMLButtonElement).disabled && (el.tabIndex >= 0 || el instanceof HTMLButtonElement || el instanceof HTMLInputElement);
+    TestBed.configureTestingModule({
+      providers: [{ provide: InteractivityChecker, useValue: { isFocusable: focusable, isTabbable: focusable, isVisible: () => true, isDisabled: () => false } }],
+    });
+  });
+  afterEach(() => document.body.querySelectorAll('[role="dialog"]').forEach((e) => e.remove()));
+
+  async function setup() {
+    const fixture = TestBed.createComponent(Host);
+    document.body.append(fixture.nativeElement);
+    fixture.detectChanges();
+    (document.getElementById('opener') as HTMLButtonElement).click();
+    await settle(fixture);
+    return { fixture, host: fixture.componentInstance, dialog: () => document.querySelector<HTMLElement>('[role="dialog"]') };
+  }
+
+  it('is a named modal with the title, the subtitle and «حفظ» first, «إلغاء» second', async () => {
+    const { dialog } = await setup();
+    const d = dialog()!;
+    expect(d.getAttribute('aria-modal')).toBe('true');
+    expect(document.getElementById(d.getAttribute('aria-labelledby')!)?.textContent).toContain('تغيير الحالة');
+    expect(d.textContent).toContain('أسرة محمد أحمد');
+    const foot = [...d.querySelectorAll('.ams-dialog__foot button')].map((b) => b.textContent?.trim());
+    expect(foot).toEqual(['حفظ', 'إلغاء']);
+  });
+
+  it('focuses the first field on open', async () => {
+    await setup();
+    expect(document.activeElement?.id).toBe('reason');
+  });
+
+  it('emits saved on «حفظ» and stays open (the caller closes after a good save)', async () => {
+    const { fixture, host, dialog } = await setup();
+    (dialog()!.querySelector('.ams-dialog__primary button') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(host.saves).toBe(1);
+    expect(dialog()).not.toBeNull();
+  });
+
+  it('Escape closes it and emits closed', async () => {
+    const { fixture, host, dialog } = await setup();
+    dialog()!.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(fixture);
+    expect(dialog()).toBeNull();
+    expect(host.closes).toBe(1);
+  });
+
+  it('with unsaved edits a close asks «تجاهل التغييرات؟» first', async () => {
+    const { fixture, host, dialog } = await setup();
+    host.dirty.set(true);
+    await settle(fixture);
+    (dialog()!.querySelector('.ams-dialog__close') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(dialog()!.textContent).toContain('تجاهل التغييرات؟');
+    (dialog()!.querySelector('[data-testid="dialog-discard"] button') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(dialog()).toBeNull();
+  });
+
+  it('a danger dialog says «حذف نهائي» and focuses «إلغاء» first', async () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.danger.set(true);
+    document.body.append(fixture.nativeElement);
+    fixture.detectChanges();
+    fixture.componentInstance.open.set(true);
+    await settle(fixture);
+    const d = document.querySelector('[role="dialog"]')!;
+    expect(d.querySelector('.ams-dialog__primary')?.textContent?.trim()).toBe('حذف نهائي');
+    expect(document.activeElement?.textContent?.trim()).toBe('إلغاء');
+  });
+});

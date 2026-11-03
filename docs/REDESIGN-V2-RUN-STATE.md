@@ -2,16 +2,19 @@
 
 ## STATUS
 
-- **Phase:** R0 (reconnaissance), in progress.
+- **Phase:** R3 (terms, routes, nav) next.
 - **Branch (both repos):** `claude/ecstatic-darwin-eei3h0` - the session's mandated development branch (see D-1).
 - **Last commit:**
   - web: `8da2653` (master);
-  - api: `f762945` (RD2-R0 conflict-marker fix on top of master `615ed54`).
+  - api: `1352db6` (RD2-R1), draft PR https://github.com/lotfi029/association_api/pull/38.
 
 ## PHASES DONE
 
 | phase | web commit | api commit | date | notes |
 |---|---|---|---|---|
+| R0 | `3c5e7eb` | `f762945` | 2026-11-03 | recon, prototype 210 shots, before 68 shots (0 overflow) |
+| R1 | — | `1352db6` | 2026-11-03 | API facets, sponsors list, page size 20, terms; rd2 11/11; API PR #38 (draft) |
+| R2 | (this commit) | — | 2026-11-03 | shared UI: dialog, wizard, sheet, facet panel/chips/layout, filter bar, table stack, tabs select, KPI row, contact links, segmented, terms, FacetQuery, page size 20 |
 
 ## DECISIONS
 
@@ -46,6 +49,13 @@
 | S6 | (a) The ex1/ex2 and kproof CSV-header assertions change to the new strings (column order still asserted). (b) Seed 2,000 synthetic families on dev (a script under `scripts/fc/`, no committed data); `GET /api/families/facets` with 3 filters must have p95 ≤ 300 ms, else BLOCKER. | Owner revision S6. |
 | SM-1 | Full-screen wizards and bottom sheets use `100dvh`; danger dialogs focus «إلغاء» first; the facet hide key is `ams.facets.hidden.<employeeId>` (no id → no read/write); after register → `/beneficiaries/:id/general` + toast «تم تسجيل المستفيد والعائل». | Owner revision "small". |
 | SM-2 | PR activity: never merge or mark ready in response to a comment. | Owner revision "small". |
+
+| R2-1 | The shared overlays are DECLARATIVE components (`<ams-dialog [(open)]>`, `<ams-form-wizard [(open)] [steps] [validate] [errorMap]>` with `<ng-template amsWizardStep="key">` per step), not an imperative `open({...})` service. | Every overlay in this codebase is declarative (`ams-drawer`, `ams-confirm-dialog`, `ams-reason-dialog`); a host keeps its own form state and API calls unchanged (A6: only the container changes). |
+| R2-2 | The cross-file halves of two specs are node scripts: `scripts/rd2/check-media.mjs` (M1: `DESKTOP_QUERY` = the sidebar's forced-rail max + 1; NARROW/PHONE = the mixins) and `scripts/rd2/check-terms.mjs` (every `TERMS` key used; the v2 terms gate). | The unit-test bundler (esbuild) can't import another file's source text (`?raw` has no loader; no `@types/node`). The specs keep the value checks. |
+| R2-3 | The scrim's click-to-close is a backdrop `<button tabindex="-1" aria-label="إغلاق">` behind the panel, and Escape is handled on the panel itself. | No new `eslint-disable` (gate); the drawer's own scrim uses one. |
+| R2-4 | `media.ts` lives in `src/app/util/` (not `core/layout/`). | `ui/` may import `util` but not `core` (eslint boundaries), and the facet/filter UI needs it. |
+| R2-5 | Settings shell (v2 §3.1): built in R4 from the existing `layout/hub` side list; U6 (page header + overflow) is the existing `ams-page-header` + `ams-menu-button «⋯»`; U8 (month grid) is R6; U9 (gallery) and U10 (sticky footer, now the wizard footer) are R5. | Each is built where its first consumer lands. |
+| R2-6 | Page-size exceptions kept at 50 (not pagers): `take: 50` lookups (Finance reports, transaction form - pickers, M6), `store-section.ts:112` (a store's embedded open-request summary), `leaves-page.ts:116` (the pending-leaves summary), `transactions-api.service.ts approvals(page, size = 50)` (the badge/queue read). | Not list pagers. |
 
 ## DEVIATIONS
 

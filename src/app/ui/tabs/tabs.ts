@@ -15,7 +15,18 @@ export interface TabItem {
 @Component({
   selector: 'ams-tabs',
   template: `
-    <div class="ams-tabs" role="tablist" [attr.aria-label]="label()">
+    @if (phoneSelect()) {
+      <!-- RD2 (U4/D11): below bp-phone the tabs are one select «القسم» (the tablist is hidden there by CSS). -->
+      <label class="ams-tabs__select">
+        <span>{{ selectLabel() }}</span>
+        <select class="ams-field" data-testid="tabs-select" (change)="active.set($any($event.target).value)">
+          @for (tab of tabs(); track tab.id) {
+            <option [value]="tab.id" [selected]="tab.id === active()">{{ tab.label }}@if (tab.count !== null && tab.count !== undefined) { ({{ tab.count }})}</option>
+          }
+        </select>
+      </label>
+    }
+    <div class="ams-tabs" [class.ams-tabs--phone-hidden]="phoneSelect()" role="tablist" [attr.aria-label]="label()">
       @for (tab of tabs(); track tab.id; let i = $index) {
         <button
           #tabButton
@@ -51,6 +62,9 @@ export class AmsTabs {
   /** R2W2: a tab strip nested inside a hub page (a card's sections) — its ids get this prefix (no clash with the
    * page's `tab-<id>`) and it carries `data-inner-tab-id` instead of `data-tab-id` (the page's tabs only). */
   readonly idPrefix = input('');
+  /** RD2 (U4): below `bp-phone` show a select instead of the tab strip (a page with many tabs - the family page). */
+  readonly phoneSelect = input(false);
+  readonly selectLabel = input('القسم');
 
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 

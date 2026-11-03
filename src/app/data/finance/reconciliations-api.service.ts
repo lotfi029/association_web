@@ -20,7 +20,7 @@ export class ReconciliationsApiService {
   private readonly base = '/api/finance/reconciliations';
 
   list(filters: { readonly accountId?: string | null; readonly status?: string | null; readonly page?: number; readonly size?: number } = {}) {
-    const params: Record<string, string | number> = { page: filters.page ?? 1, size: filters.size ?? 50 };
+    const params: Record<string, string | number> = { page: filters.page ?? 1, size: filters.size ?? 20 };
     if (filters.accountId) params['accountId'] = filters.accountId;
     if (filters.status) params['status'] = filters.status;
     return this.http.get<ReconciliationPage>(this.base, { params });

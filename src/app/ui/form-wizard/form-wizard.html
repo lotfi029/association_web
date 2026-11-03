@@ -1,0 +1,95 @@
+@if (open()) {
+  <div class="ams-wizard-scrim">
+    <button type="button" class="ams-backdrop" tabindex="-1" aria-label="إغلاق" (click)="requestClose()"></button>
+    <aside class="ams-wizard" (keydown.escape)="onEscape($event)" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" [attr.data-testid]="testId()" cdkTrapFocus>
+      <header class="ams-wizard__head">
+        <div class="ams-wizard__titles">
+          <h2 [id]="titleId">{{ title() }}</h2>
+          <p class="ams-wizard__subtitle">
+            @if (subtitle()) {
+              <span>{{ subtitle() }} · </span>
+            }
+            <span data-testid="wizard-step-count">الخطوة <span dir="ltr">{{ step() + 1 }}</span> من <span dir="ltr">{{ steps().length }}</span></span>
+          </p>
+        </div>
+        <button type="button" class="ams-wizard__close" aria-label="إغلاق" [disabled]="busy()" (click)="requestClose()">
+          <ams-icon name="x" [size]="18" />
+        </button>
+      </header>
+      <div class="ams-wizard__progress" role="progressbar" aria-label="التقدّم" [attr.aria-valuenow]="progress()" aria-valuemin="0" aria-valuemax="100">
+        <i [style.width.%]="progress()"></i>
+      </div>
+
+      <div class="ams-wizard__body">
+        <nav class="ams-wizard__steps" aria-label="الخطوات">
+          @for (s of steps(); track s.key; let i = $index) {
+            @let state = stateOf(s, i);
+            <button
+              type="button"
+              class="ams-wizard__step"
+              [class.is-current]="i === step()"
+              [class.is-done]="state === 'done'"
+              [class.is-invalid]="state === 'invalid'"
+              [attr.aria-current]="i === step() ? 'step' : null"
+              [attr.data-step-key]="s.key"
+              [attr.data-step-state]="state"
+              (click)="jump(i)"
+            >
+              <span class="ams-wizard__num" aria-hidden="true">
+                @if (state === 'done') {
+                  <ams-icon name="check" [size]="12" />
+                } @else {
+                  <span dir="ltr">{{ i + 1 }}</span>
+                }
+              </span>
+              <span class="ams-wizard__step-text">
+                <span class="ams-wizard__step-title">{{ s.title }}</span>
+                <small class="ams-wizard__step-state">{{ stateLabel(state) }}</small>
+              </span>
+            </button>
+          }
+        </nav>
+
+        <section class="ams-wizard__pane" [attr.data-step]="current().key">
+          <h3 class="ams-wizard__pane-title" tabindex="-1">{{ current().title }}</h3>
+          @if (currentTemplate(); as tpl) {
+            <ng-container *ngTemplateOutlet="tpl" />
+          }
+        </section>
+      </div>
+
+      @if (generalError(); as msg) {
+        <p class="ams-wizard__general-error" role="alert" data-testid="wizard-error">{{ msg }}</p>
+      }
+      @if (confirmingDiscard()) {
+        <div class="ams-wizard__discard" role="alert" data-testid="wizard-discard">
+          <span>تجاهل التغييرات؟</span>
+          <ams-button variant="danger" size="sm" (click)="close()">تجاهل</ams-button>
+          <ams-button variant="secondary" size="sm" (click)="keepEditing()">متابعة التعديل</ams-button>
+        </div>
+      }
+
+      <footer class="ams-wizard__foot">
+        <span class="ams-wizard__primary">
+          @if (isLast()) {
+            <ams-button variant="primary" [disabled]="busy()" (click)="save()" data-testid="wizard-save">
+              <ams-icon name="check" [size]="14" />{{ saveLabel() }}
+            </ams-button>
+          } @else {
+            <ams-button variant="primary" [disabled]="busy()" (click)="next()" data-testid="wizard-next">
+              التالي<ams-icon name="chevronL" [size]="14" />
+            </ams-button>
+          }
+        </span>
+        @if (step() > 0) {
+          <ams-button variant="secondary" [disabled]="busy()" (click)="back()" data-testid="wizard-back">السابق</ams-button>
+        }
+        <span class="ams-wizard__spacer"></span>
+        @if (mode() === 'edit' && !isLast()) {
+          <ams-button variant="ghost" [disabled]="busy()" (click)="save()" data-testid="wizard-save-now">حفظ الآن</ams-button>
+        }
+        <ams-button variant="ghost" [disabled]="busy()" (click)="requestClose()" data-testid="wizard-cancel">إلغاء</ams-button>
+      </footer>
+    </aside>
+  </div>
+}

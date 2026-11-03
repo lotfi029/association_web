@@ -11,7 +11,7 @@ export class KitchenRequestsApiService {
     const params: Record<string, string> = {};
     if (filters.kitchenId) params['kitchenId'] = filters.kitchenId;
     params['page'] = String(filters.page ?? 0);
-    params['pageSize'] = String(filters.pageSize ?? 50);
+    params['pageSize'] = String(filters.pageSize ?? 20);
     return this.http.get<OpenKitchenRequestPage>('/api/inventory/kitchen-requests', { params });
   }
 }

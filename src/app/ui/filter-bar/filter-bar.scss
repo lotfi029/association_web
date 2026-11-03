@@ -1,0 +1,30 @@
+.ams-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ams-filter-bar__select {
+  width: auto;
+  min-width: 140px;
+  max-width: 200px;
+}
+
+.ams-filter-bar__n {
+  margin-inline-start: 2px;
+}
+
+.ams-filter-bar__row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ams-filter-bar__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}

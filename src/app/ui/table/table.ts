@@ -27,6 +27,12 @@ export interface TableColumn {
   readonly numeric?: boolean;
   /** Initial visibility; the column-customization popover can still toggle it. */
   readonly visible?: boolean;
+  /** RD2 (redesign v2, U1): this column's place in a stacked card (only with `[stack]="true"`, below `bp-phone`):
+   * `main` = the card's title (no label), `end` = the top corner, `wide` = a full-width field, `action` = the footer. */
+  readonly stackRole?: 'main' | 'end' | 'wide' | 'action';
+  /** RD2 (U1): hide this column at and below a width - `tablet` (`bp-tablet`, 1180), `drawer` (`bp-narrow`, 900) or
+   * `phone` (`bp-phone`, 560, i.e. left out of the stacked card). */
+  readonly hideAt?: 'tablet' | 'drawer' | 'phone';
 }
 
 /**
@@ -101,6 +107,9 @@ export class AmsTable<T> implements AfterContentInit {
   readonly label = input('جدول البيانات');
   /** UIA-R: false hides the column-customization button (a report's several small tables). */
   readonly customizable = input(true);
+  /** RD2 (U1): the stacked mode - a table down to `bp-phone` (columns with `hideAt` drop out on the way), then a card per
+   * row laid out by `stackRole`. Off (the default) keeps the 1080px card switch every other table uses. */
+  readonly stack = input(false);
 
   @ContentChildren(AmsCellTemplateDirective)
   private cellTemplateList!: QueryList<AmsCellTemplateDirective<T>>;
@@ -137,19 +146,35 @@ export class AmsTable<T> implements AfterContentInit {
   // UIA-R: `screen` — on paper the table stays a table (A4 is narrower than the card threshold).
   private readonly mediaQuery = window.matchMedia(`screen and (max-width: ${CARD_BREAKPOINT_PX}px)`);
   protected readonly isNarrow = signal(this.mediaQuery.matches);
+  // RD2 (U1): the stacked mode's card switch is `bp-phone` (560px, `styles/_breakpoints.scss`).
+  private readonly phoneQuery = window.matchMedia('screen and (max-width: 560px)');
+  protected readonly isPhone = signal(this.phoneQuery.matches);
+  protected readonly cardMode = computed(() => (this.stack() ? this.isPhone() : this.isNarrow()));
+  /** The stacked card's fields, in their role groups. */
+  protected readonly stackMain = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'main'));
+  protected readonly stackEnd = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'end'));
+  protected readonly stackBody = computed(() =>
+    this.effectiveColumns().filter((c) => !c.stackRole || c.stackRole === 'wide').filter((c) => c.hideAt !== 'phone'),
+  );
+  protected readonly stackAction = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'action'));
 
   private readonly focusReturn = inject(FocusReturn);
 
   constructor() {
     const listener = (event: MediaQueryListEvent) => this.isNarrow.set(event.matches);
     this.mediaQuery.addEventListener('change', listener);
-    inject(DestroyRef).onDestroy(() => this.mediaQuery.removeEventListener('change', listener));
+    const phoneListener = (event: MediaQueryListEvent) => this.isPhone.set(event.matches);
+    this.phoneQuery.addEventListener('change', phoneListener);
+    inject(DestroyRef).onDestroy(() => {
+      this.mediaQuery.removeEventListener('change', listener);
+      this.phoneQuery.removeEventListener('change', phoneListener);
+    });
     // CW-6 / C-3: after every render (a reload's new rows included), hand focus back to the row a closed overlay was
     // opened from, if focus was lost (`ui/overlay/focus-return.ts`).
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     afterRenderEffect(() => {
       this.rows();
-      this.isNarrow();
+      this.cardMode();
       this.focusReturn.claim(host);
     });
   }
@@ -213,6 +238,11 @@ export class AmsTable<T> implements AfterContentInit {
       next.add(id);
     }
     this.selectedIds.set(next);
+  }
+
+  /** RD2 (U1): the column's hide-at class (`styles` hide it with the shared breakpoint mixins). */
+  protected hideClass(col: TableColumn): string {
+    return [col.numeric ? 'num' : '', col.hideAt ? `ams-col--hide-${col.hideAt}` : ''].filter(Boolean).join(' ');
   }
 
   protected isSelected(id: string): boolean {

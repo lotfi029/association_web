@@ -338,7 +338,7 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     ],
     fetch: (_api, p, _season, extrasApi) => {
       const { page, pageSize, ...filters } = p as Record<string, unknown> & { page?: number; pageSize?: number };
-      return extrasApi.report(filters as ExtrasReportFilters, page ?? 0, pageSize ?? 50);
+      return extrasApi.report(filters as ExtrasReportFilters, page ?? 0, pageSize ?? 20);
     },
     serverCsv: (extrasApi, p) => {
       const filters: Record<string, unknown> = { ...p };

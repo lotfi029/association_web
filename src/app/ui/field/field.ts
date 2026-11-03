@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, model, signal } from '@angular/core';
+import { Component, computed, effect, input, model, signal, untracked } from '@angular/core';
 import type { ValidationError } from '@angular/forms/signals';
 import { AmsDateInput } from './date-input';
 
@@ -25,7 +25,7 @@ export interface FieldOption {
   selector: 'ams-field',
   imports: [AmsDateInput],
   template: `
-    <div class="ams-fgroup">
+    <div class="ams-fgroup" [class.ams-fgroup--invalid]="!!shownError()">
       @if (label()) {
         <label [for]="inputId">{{ label() }}</label>
       }
@@ -36,6 +36,8 @@ export interface FieldOption {
       @if (kind() === 'textarea') {
         <textarea
           class="ams-field"
+          [attr.aria-invalid]="shownError() ? 'true' : null"
+          [attr.aria-describedby]="shownError() ? inputId + '-err' : null"
           [id]="inputId"
           [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [placeholder]="placeholder()"
@@ -55,6 +57,8 @@ export interface FieldOption {
         -->
         <select
           class="ams-field"
+          [attr.aria-invalid]="shownError() ? 'true' : null"
+          [attr.aria-describedby]="shownError() ? inputId + '-err' : null"
           [id]="inputId"
           [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [disabled]="disabled()"
@@ -80,12 +84,14 @@ export interface FieldOption {
           [maxDate]="maxDate()"
           [startView]="startView()"
           [value]="$any(value()) ?? ''"
-          (valueChange)="value.set($any($event))"
+          (valueChange)="onDateChange($event)"
           (blurred)="touched.set(true)"
         />
       } @else {
         <input
           class="ams-field"
+          [attr.aria-invalid]="shownError() ? 'true' : null"
+          [attr.aria-describedby]="shownError() ? inputId + '-err' : null"
           [attr.dir]="kind() === 'time' ? 'ltr' : null"
           [id]="inputId"
           [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
@@ -102,7 +108,7 @@ export interface FieldOption {
       }
 
       @if (errorText(); as msg) {
-        <span class="ams-fgroup__error">{{ msg }}</span>
+        <span class="ams-fgroup__error" [id]="inputId + '-err'" [attr.data-field-error]="shownError() ? '' : null">{{ msg }}</span>
       }
     </div>
   `,
@@ -147,6 +153,11 @@ export class AmsField<TValue extends string | number | null = string> {
   readonly value = model<TValue>('' as TValue);
   readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
   readonly disabled = input(false);
+  /** RD2 (redesign v2, plan §5b.1): an error message from the host (a wizard step's check, a server 400/409) - shown at
+   * once (no blur needed) with a red border and `aria-invalid`, and hidden again as soon as the user edits the field. */
+  readonly error = input<string | null>(null);
+  private readonly editedSinceError = signal(false);
+  protected readonly shownError = computed(() => (this.editedSinceError() ? null : this.error()));
 
   /** The `Field` directive auto-binds `errors` the instant a required-but-empty field is
    * created — before the user has touched it. Signal Forms has no `touched` input on the
@@ -164,6 +175,11 @@ export class AmsField<TValue extends string | number | null = string> {
 
   constructor() {
     // W1 (G6): a required select with exactly one option picks it (the model gets the id, not only the view).
+    // RD2: a new host error shows again even if the user edited after the previous one.
+    effect(() => {
+      this.error();
+      untracked(() => this.editedSinceError.set(false));
+    });
     effect(() => {
       if (this.kind() !== 'select' || this.optional() || this.disabled()) return;
       const options = this.options();
@@ -175,6 +191,8 @@ export class AmsField<TValue extends string | number | null = string> {
 
   protected get errorText(): () => string | null {
     return () => {
+      const own = this.shownError();
+      if (own) return own;
       if (!this.touched()) return null;
       const list = this.errors();
       if (list.length === 0) return null;
@@ -187,6 +205,7 @@ export class AmsField<TValue extends string | number | null = string> {
   }
 
   protected onInput(event: Event): void {
+    if (this.error()) this.editedSinceError.set(true);
     const target = event.target as HTMLInputElement | HTMLTextAreaElement;
     if (this.kind() === 'number') {
       // M9 F14/C5: clearing the field must produce a real `null`, not `numeric ?? ''` collapsing
@@ -202,7 +221,13 @@ export class AmsField<TValue extends string | number | null = string> {
 
   /** `''` (the reserved sentinel — see `FieldOption.value`'s own doc) becomes `null`, not the
    * empty string, so a "بدون مدير"-style option round-trips to a real `null` in the write body. */
+  protected onDateChange(value: string): void {
+    if (this.error()) this.editedSinceError.set(true);
+    this.value.set(value as unknown as TValue);
+  }
+
   protected onSelectChange(event: Event): void {
+    if (this.error()) this.editedSinceError.set(true);
     const target = event.target as HTMLSelectElement;
     this.value.set((target.value === '' ? null : target.value) as TValue);
   }

@@ -269,3 +269,78 @@ tbody tr:last-child td {
     white-space: nowrap;
   }
 }
+
+// ─── RD2 (redesign v2, U1): hide-at columns and the stacked card ─────────────────────────────────────────────────
+@include bp.bp-tablet {
+  .ams-col--hide-tablet {
+    display: none;
+  }
+}
+
+@include bp.bp-narrow {
+  .ams-col--hide-drawer {
+    display: none;
+  }
+}
+
+.ams-table-cards--stack {
+  gap: var(--s2);
+}
+
+.ams-table-card--stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+
+  &.ams-table-card--interactive {
+    cursor: pointer;
+  }
+}
+
+.ams-stack-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.ams-stack-main {
+  min-width: 0;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.ams-stack-end {
+  flex: none;
+}
+
+.ams-stack-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s3);
+  margin: 0;
+
+  dt {
+    font-size: var(--fs-label);
+    color: var(--text-3);
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+}
+
+.ams-stack-field--wide {
+  grid-column: 1 / -1;
+}
+
+.ams-stack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  border-top: 1px solid var(--border);
+  padding-top: var(--s2);
+}

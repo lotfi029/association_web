@@ -1,0 +1,68 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--s3);
+}
+
+.ams-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.ams-kpi__value {
+  font-family: var(--font-num);
+  font-size: var(--fs-kpi);
+  font-weight: 700;
+  color: var(--heading);
+  line-height: 1.2;
+}
+
+.ams-kpi__label {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.ams-kpi__detail {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+
+.ams-kpi--warn {
+  background: var(--warning-bg);
+  border-color: var(--warning-bd);
+
+  .ams-kpi__value {
+    color: var(--warning);
+  }
+}
+
+.ams-kpi--danger .ams-kpi__value {
+  color: var(--danger);
+}
+
+.ams-kpi--accent .ams-kpi__value {
+  color: var(--accent);
+}
+
+@include bp.bp-phone {
+  .ams-kpis {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--s1);
+  }
+
+  .ams-kpi {
+    flex: 0 0 150px;
+    scroll-snap-align: start;
+  }
+}

@@ -40,7 +40,7 @@ export class TransactionsApiService {
     set('needsReview', filters.needsReview);
     set('search', filters.search?.trim());
     set('page', filters.page ?? 1);
-    set('size', filters.size ?? 50);
+    set('size', filters.size ?? 20);
     return params;
   }
 

@@ -1,0 +1,54 @@
+@if (open()) {
+  <div class="ams-dialog-scrim">
+    <button type="button" class="ams-backdrop" tabindex="-1" aria-label="إغلاق" (click)="requestClose()"></button>
+    <div
+      class="ams-dialog" (keydown.escape)="onEscape($event)"
+      [class.ams-dialog--md]="size() === 'md'"
+      [class.ams-dialog--danger]="danger()"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="titleId"
+      [attr.data-testid]="testId()"
+      cdkTrapFocus
+    >
+      <header class="ams-dialog__head">
+        <div class="ams-dialog__titles">
+          <h2 [id]="titleId">{{ title() }}</h2>
+          @if (subtitle()) {
+            <p class="ams-dialog__subtitle">{{ subtitle() }}</p>
+          }
+        </div>
+        <button type="button" class="ams-dialog__close" aria-label="إغلاق" [disabled]="busy()" (click)="requestClose()">
+          <ams-icon name="x" [size]="18" />
+        </button>
+      </header>
+      <div class="ams-dialog__body">
+        <ng-content />
+      </div>
+      @if (confirmingDiscard()) {
+        <div class="ams-dialog__discard" role="alert" data-testid="dialog-discard">
+          <span>تجاهل التغييرات؟</span>
+          <ams-button variant="danger" size="sm" (click)="close(true)">تجاهل</ams-button>
+          <ams-button variant="secondary" size="sm" (click)="keepEditing()">متابعة التعديل</ams-button>
+        </div>
+      }
+      <footer class="ams-dialog__foot">
+        @if (showSave()) {
+          <span class="ams-dialog__primary">
+            <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onSave()" data-testid="dialog-save">
+              {{ primaryLabel() }}
+            </ams-button>
+          </span>
+          <span data-dialog-cancel>
+            <ams-button variant="secondary" [disabled]="busy()" (click)="requestClose()" data-testid="dialog-cancel">{{ cancelLabel() }}</ams-button>
+          </span>
+        } @else {
+          <span data-dialog-cancel>
+            <ams-button variant="secondary" (click)="close(true)" data-testid="dialog-cancel">إغلاق</ams-button>
+          </span>
+        }
+        <ng-content select="[amsDialogFooter]" />
+      </footer>
+    </div>
+  </div>
+}

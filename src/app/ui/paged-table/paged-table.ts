@@ -29,8 +29,14 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
       (selectedIdsChange)="selectedIds.set($event)"
       [forwardedTemplates]="cellTemplateDirs()"
       [interactiveRows]="interactiveRows()"
+      [stack]="stack()"
+      [label]="label()"
+      [customizable]="customizable()"
       (rowClicked)="rowClicked.emit($event)"
-    />
+    >
+      <ng-content select="[amsTableToolbar]" ngProjectAs="[amsTableToolbar]" />
+      <ng-content select="[amsTableEmpty]" ngProjectAs="[amsTableEmpty]" />
+    </ams-table>
 
     <ams-pager
       [page]="page()"
@@ -52,6 +58,10 @@ export class AmsPagedTable<T> {
   readonly rowClicked = output<T>();
   /** C-6: forwarded to `ams-table` — false where the host binds no `(rowClicked)`. */
   readonly interactiveRows = input(true);
+  /** RD2 (U1): forwarded to `ams-table` - the stacked card mode with per-column `stackRole` / `hideAt`. */
+  readonly stack = input(false);
+  readonly label = input('جدول البيانات');
+  readonly customizable = input(true);
   protected readonly cellTemplateDirs = contentChildren<AmsCellTemplateDirective<T>>(AmsCellTemplateDirective);
 
   readonly page = input.required<number>();

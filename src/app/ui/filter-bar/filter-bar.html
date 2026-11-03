@@ -1,0 +1,42 @@
+<div class="ams-filter-bar" data-testid="filter-bar">
+  <ng-content />
+  @if (inline()) {
+    @for (g of inlineGroups(); track g.key) {
+      <select class="ams-field ams-filter-bar__select" [attr.aria-label]="g.label" [attr.data-filter-group]="g.key" (change)="onSelect(g.key, $event)">
+        <option value="" [selected]="valueOf(g.key) === ''">{{ g.label }}: الكل</option>
+        @if (valueOf(g.key) === '__many') {
+          <option value="__many" selected disabled>{{ g.label }}: {{ selected()[g.key]!.length }} قيم</option>
+        }
+        @for (o of g.options; track o.value) {
+          <option [value]="o.value" [selected]="valueOf(g.key) === o.value">{{ optionLabel(g.key, o.value, o.label) }}</option>
+        }
+      </select>
+    }
+  }
+  <ams-button variant="secondary" (click)="openSheet()" data-testid="filters-open">
+    <ams-icon name="sliders" [size]="15" />فلاتر @if (chosen() > 0) {<span class="ams-filter-bar__n" dir="ltr">({{ chosen() }})</span>}
+  </ams-button>
+</div>
+
+<ams-sheet [(open)]="sheetOpen" title="فلاتر" testId="filters-sheet">
+  @for (g of groups(); track g.key) {
+    <label class="ams-filter-bar__row">
+      <span>{{ g.label }}</span>
+      <select class="ams-field" [attr.data-filter-group]="g.key" (change)="onSelect(g.key, $event)">
+        <option value="" [selected]="valueOf(g.key) === ''">الكل</option>
+        @if (valueOf(g.key) === '__many') {
+          <option value="__many" selected disabled>{{ selected()[g.key]!.length }} قيم</option>
+        }
+        @for (o of g.options; track o.value) {
+          <option [value]="o.value" [selected]="valueOf(g.key) === o.value">{{ optionLabel(g.key, o.value, o.label) }}</option>
+        }
+      </select>
+    </label>
+  }
+  <div amsSheetFooter class="ams-filter-bar__foot">
+    <ams-button variant="primary" (click)="sheetOpen.set(false)" data-testid="filters-apply">
+      عرض @if (total() !== null) {<span dir="ltr">{{ total() }}</span>} نتيجة
+    </ams-button>
+    <ams-button variant="ghost" (click)="selectedChange.emit({})" data-testid="filters-clear">مسح كل الفلاتر</ams-button>
+  </div>
+</ams-sheet>

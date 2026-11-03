@@ -9930,3 +9930,35 @@ which CLAUDE.md's cross-module rule allows. Nothing to allow-list.
 | quick action «تسجيل أسرة» | `quick-actions.ts:21` | `/beneficiaries/new` |
 | old `/beneficiaries/<guid>` | `app.pages.ts:299` | stays (now the canonical path) |
 | inventory / kitchen / finance pickers | names only through `ReferenceStore` (no links) | unchanged |
+
+## RD2-R1 — API (see the API repo's PROGRESS `## RD2-R1`)
+
+Facets and multi-value filters on the families list, the sponsors list (`/api/finance/sponsors` + facets), sponsor dues
+and kitchen summary, `ThisMonthStatus`, the default page size 20, and the Arabic terms. API commit `1352db6`, draft PR
+https://github.com/lotfi029/association_api/pull/38. Runner `rd2` 11/11; facets p95 76 ms without Health over 2,000
+families.
+
+## RD2-R2 — shared web UI (cloud, claude/ecstatic-darwin-eei3h0)
+
+| Piece | Where | What |
+|---|---|---|
+| Dialog (M1) | `ui/dialog` | sm 460 / md 620, a bottom sheet at `bp-phone` (92dvh, primary full width), «حفظ» then «إلغاء», `danger` («حذف نهائي», focus on «إلغاء»), `dirty` → «تجاهل التغييرات؟», Escape when on top, focus returns |
+| Wizard (M6, M7) | `ui/form-wizard` | 800 / 640 / full screen, vertical → horizontal steps, states مطلوب · اختياري · مكتمل · ناقص · قبل الحفظ, per-step check on «التالي», save checks all and jumps, jump rules (create vs edit), «حفظ الآن», review step, `errorMap` + `applyServerError`, slide-in only on open, 100dvh |
+| Field error | `ui/field` + `styles/_field.scss` | `[error]` shows at once, red border, `aria-invalid`, clears on edit |
+| Facet panel | `ui/facet-panel` | desktop-only panel (counts, 0 dimmed, multi-select, «مسح الكل»), chips, layout (results first, panel on the left, hide remembered as `ams.facets.hidden.<employeeId>`) |
+| Filter bar + sheet | `ui/filter-bar`, `ui/sheet` | rail band: 3 inline selects; «فلاتر (n)» → side panel / bottom sheet with every group as a select, «n قيم», «عرض n نتيجة», «مسح كل الفلاتر» |
+| Filter state | `core/paging/paging-query.ts` `FacetQuery` | `f.<group>=a,b` in the URL; a change drops `page` |
+| Page size (A3) | `paging-query.ts` | `DEFAULT_PAGE_SIZE` 20 (employees and leaves too; the data-layer fallbacks 20); `?pageSize=50` honoured |
+| Table (U1) | `ui/table`, `ui/paged-table` | `[stack]` + `stackRole` / `hideAt`; cards only below `bp-phone` for stack tables |
+| Others | `ui/tabs` (phone select, U4), `ui/kpi-row` (U5), `ui/contact-links` (U7), `ui/segmented` | |
+| Terms / media | `core/terms/terms.ts`, `util/media.ts` | one wording map; `DESKTOP_QUERY` 1200 (M1) |
+
+**Gates:**
+- `ng lint`: pass.
+- `ng test --watch=false`: 80 files, 559/559 (new specs: dialog 6, wizard 7, facet panel / chips / bar 5, FacetQuery and page size 3, terms 2, media 2).
+- `ng build --configuration production`: pass.
+- hex / date / NameEn: 0.
+- `node scripts/rd2/check-media.mjs`: 3/3 equal.
+- `git diff master -- src/app/layout/shell/`: empty (M1).
+
+**Not run yet:** `check-terms.mjs` (R3 is the terms pass) and axe on touched pages (no page uses the new pieces until R4/R5).

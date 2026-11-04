@@ -16,5 +16,19 @@ for (const k of keys) {
 const hits = rg(['-n', 'رب الأسرة|الأسر والمستفيدون|تسجيل أسرة', 'src', '--glob', '!*.spec.ts']).split('\n').filter(Boolean)
   .filter((l) => !l.startsWith('src/app/core/terms/terms.ts') && !l.startsWith('src/app/core/router/legacy-map.ts'));
 for (const h of hits) console.log(`[check-terms] old term: ${h}`);
-console.log(`[check-terms] ${keys.length} keys, ${bad} unused; ${hits.length} old-term hits`);
-process.exit(bad || hits.length ? 1 : 0);
+// SPM F4: the API's enum label twins (when the API repo sits next to this one) - NeedTarget is «المستفيد» / «فرد», the
+// relation is «العائل»; the web twin NEED_TARGET_LABELS is checked too.
+const apiRoot = process.env.AMS_API_DIR ?? root + '../association_api/';
+const twins = [
+  [apiRoot + 'src/Modules/Beneficiaries/Beneficiaries.Domain/Needs/NeedEnums.cs', /NeedTarget\.(Family|Beneficiary) => "(الأسرة|مستفيد)"/],
+  [apiRoot + 'src/Modules/Beneficiaries/Beneficiaries.Domain/FamilyEnums.cs', /رب الأسرة/],
+  [root + 'src/app/data/beneficiaries/models/need.model.ts', /(Family|Beneficiary): '(الأسرة|مستفيد)'/],
+];
+let twinHits = 0;
+for (const [file, re] of twins) {
+  let text = '';
+  try { text = readFileSync(file, 'utf8'); } catch { console.log(`[check-terms] skipped (not found): ${file}`); continue; }
+  if (re.test(text)) { console.log(`[check-terms] old term in ${file}`); twinHits++; }
+}
+console.log(`[check-terms] ${keys.length} keys, ${bad} unused; ${hits.length} old-term hits; ${twinHits} enum-label twin hits`);
+process.exit(bad || hits.length || twinHits ? 1 : 0);

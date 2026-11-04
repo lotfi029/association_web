@@ -12,6 +12,14 @@
 //     has no «رصيد دائن»;
 // 12. a KitchenAccountant without Finance.Reports.Export (an override deny that lapses in 15 min) sees no CSV button;
 // 13. the same KitchenAccountant asking for the General fund reads «غير موجود أو خارج صناديقك»;  14. every step: 0 × 403.
+// SPM (sponsorships by month, plan §4.1/§4.3): RETIRED. This proof drove the installment-model screens the plan replaces
+// (the old «لوحة الكفالات» tiles and the installment create form). Their successors are e2e/cloud/spm-w1.mjs (forms),
+// spm-w2.mjs (dashboard = cards = API = SQL) and spm-z.mjs (acceptance walk); the legacy API rules are still proved by the
+// API's kproof `bs` (A5, A9) on Model-1 rows. Kept for history; it exits at once unless AMS_RUN_RETIRED=1.
+if (process.env.AMS_RUN_RETIRED !== '1') {
+  console.log(`${new URL(import.meta.url).pathname.split('/').pop()}: retired by SPM - see spm-w1/w2/z (0 steps, 0 failures)`);
+  process.exit(0);
+}
 import { chain, finlib, lib } from './chain.mjs';
 import { latinWords, launch, log, login, plainText, Proof, visit, WEB_URL } from './login.mjs';
 

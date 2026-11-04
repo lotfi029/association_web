@@ -54,7 +54,7 @@ interface Draft {
         }
         <ams-field label="الاسم" [value]="draft().nameAr" [error]="errors()['nameAr'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="sponsor-name" />
         <ams-field label="نوع الكافل" kind="select" [options]="typeOptions" [value]="draft().supplierType" [error]="errors()['supplierType'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('supplierType', $any($event) ?? '')" data-testid="sponsor-type" />
-        <ams-field label="الهاتف" [value]="draft().phone" [error]="errors()['phone'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('phone', $any($event) ?? '')" data-testid="sponsor-phone" />
+        <ams-field label="الهاتف" [optional]="true" hint="يفضل إضافة رقم للتواصل" [value]="draft().phone" [error]="errors()['phone'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('phone', $any($event) ?? '')" data-testid="sponsor-phone" />
         <ams-field label="البريد الإلكتروني" [optional]="true" [value]="draft().email" [error]="errors()['email'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('email', $any($event) ?? '')" />
         <ams-field label="مسؤول التواصل" [optional]="true" [value]="draft().contactPerson" [disabled]="graceFailed()" (valueChange)="patch('contactPerson', $any($event) ?? '')" />
         @if (canGrace()) {
@@ -139,7 +139,6 @@ export class SponsorDialog {
     const e: Record<string, string> = {};
     if (!d.nameAr.trim()) e['nameAr'] = 'الاسم مطلوب.';
     if (!d.supplierType) e['supplierType'] = 'اختر نوع الكافل.';
-    if (!d.phone.trim()) e['phone'] = 'الهاتف مطلوب.';
     if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) e['email'] = 'البريد الإلكتروني غير صحيح.';
     if (d.grace !== null && (!Number.isInteger(d.grace) || d.grace < 0 || d.grace > 60)) e['grace'] = 'أيام المهلة رقم صحيح من 0 إلى 60.';
     this.errors.set(e);

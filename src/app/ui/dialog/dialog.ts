@@ -9,7 +9,7 @@ let dialogIds = 0;
 
 /**
  * RD2 (redesign v2, A6 / M1, plan §5b.1): the centred dialog for every SHORT form (six fields or fewer) and every confirm
- * of the module. `sm` 460 / `md` 620 on a scrim; below `bp-phone` a bottom sheet, full width, at most 92% of the
+ * of the module. `sm` 460 / `md` 620 / `lg` 880 on a scrim; below `bp-phone` a bottom sheet, full width, at most 92% of the
  * viewport (`dvh`, keyboard-safe), the primary button full width.
  *
  * Header: title + subtitle (the record) + ✕. Body: projected, scrolls inside the dialog. Footer: the primary button
@@ -32,7 +32,8 @@ export class AmsDialog {
   readonly open = model(false);
   readonly title = input.required<string>();
   readonly subtitle = input<string | null>(null);
-  readonly size = input<'sm' | 'md'>('sm');
+  /** `lg` (~880px): a read view with tables (SPM «التفاصيل»). */
+  readonly size = input<'sm' | 'md' | 'lg'>('sm');
   readonly danger = input(false);
   readonly saveLabel = input<string | null>(null);
   readonly cancelLabel = input('إلغاء');

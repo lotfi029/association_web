@@ -88,6 +88,15 @@ export interface SponsorshipSummary {
   readonly familyNumber: string;
   /** RD2-R1 (M5): this month's state - None / Due / Partial / Paid / Late (one shared rule on the API). */
   readonly thisMonthStatus?: string | null;
+  /** SPM (plan §4.3): 1 legacy (installments) / 2 monthly. */
+  readonly model?: 1 | 2;
+  readonly monthlyAmount?: number | null;
+  readonly startMonth?: string | null;
+  readonly endMonth?: string | null;
+  readonly needLineId?: string | null;
+  readonly needCategoryNameAr?: string | null;
+  /** The month `thisMonthStatus` is about («نوفمبر 2026» - the sponsor's shown month). */
+  readonly thisMonthAr?: string | null;
 }
 
 /** FAM-A3 `SponsorshipMemberRef` — the sponsored member of the family. */
@@ -145,6 +154,15 @@ export interface SponsorshipDetail {
   readonly member: SponsorshipMemberRef | null;
   /** FAM-A4: the family moves this sponsorship went through; absent before FAM-A4. */
   readonly history?: readonly SponsorshipHistoryItem[] | null;
+  /** SPM: the monthly model's fields (API `SponsorshipDetail`, appended). */
+  readonly model?: 1 | 2;
+  readonly monthlyAmount?: number | null;
+  readonly startMonth?: string | null;
+  readonly endMonth?: string | null;
+  readonly needLineId?: string | null;
+  readonly needCategoryNameAr?: string | null;
+  readonly thisMonthStatus?: string | null;
+  readonly thisMonthAr?: string | null;
   /** FAM-A6: the family's `BEN_` number (last field). */
   readonly familyNumber?: string | null;
 }

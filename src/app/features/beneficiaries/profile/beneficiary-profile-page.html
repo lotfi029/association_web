@@ -89,7 +89,7 @@
         <app-family-research-tab [familyId]="b.id" [readOnly]="!!merged()" (changed)="onSaved()" />
       }
       @case ('sponsorships') {
-        <app-beneficiary-sponsorships [familyId]="b.id" />
+        <app-beneficiary-sponsorships [familyId]="b.id" [readOnly]="!!merged()" />
       }
       @case ('distributions') {
         <app-family-distributions-tab [familyId]="b.id" />

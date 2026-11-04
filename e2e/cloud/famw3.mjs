@@ -9,6 +9,12 @@
 //   5. A sponsored son split into a new family → the detail's «سجل الأسرة / النقل» says it moved, both families named.
 //   6. The family's «الكفالات» tab names the member; the global search shows the matched member in its detail line.
 // Every page step: zero 403, zero visible GUIDs. KPROOF-FAMW3-prefixed data; nothing deleted (BR-007).
+// SPM (sponsorships by month): RETIRED. This proof drove the installment create form (preset/interval); the person on a Monthly sponsorship is proved by API kproof spm 17 and the wizard «الفرد» by spm-w1/spm-z.
+// Kept for history; it exits at once unless AMS_RUN_RETIRED=1.
+if (process.env.AMS_RUN_RETIRED !== '1') {
+  console.log(`${new URL(import.meta.url).pathname.split('/').pop()}: retired by SPM (0 steps, 0 failures)`);
+  process.exit(0);
+}
 import { api, must } from './api.mjs';
 import { familyHead, member } from './famlib.mjs';
 import { fillDate, launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';

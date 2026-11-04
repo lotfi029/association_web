@@ -4,6 +4,7 @@
     <div
       class="ams-dialog" (keydown.escape)="onEscape($event)"
       [class.ams-dialog--md]="size() === 'md'"
+      [class.ams-dialog--lg]="size() === 'lg'"
       [class.ams-dialog--danger]="danger()"
       role="dialog"
       aria-modal="true"

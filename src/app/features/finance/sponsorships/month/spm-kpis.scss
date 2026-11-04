@@ -1,0 +1,91 @@
+@use '../../../../../styles/breakpoints' as bp;
+
+.spm-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s3);
+
+  @include bp.bp-tablet {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @include bp.bp-narrow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.spm-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+
+  @include bp.bp-narrow {
+    &:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.spm-kpi__label {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.spm-kpi__value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  color: var(--heading);
+
+  small {
+    font-size: var(--fs-sm);
+    color: var(--text-3);
+  }
+}
+
+.spm-kpi__num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(var(--fs-card), 1.7vw, var(--fs-kpi));
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: normal;
+}
+
+.spm-kpi__detail {
+  font-size: var(--fs-label);
+  color: var(--text-3);
+}
+
+.spm-kpi--ok .spm-kpi__num {
+  color: var(--success);
+}
+
+.spm-kpi--accent .spm-kpi__num {
+  color: var(--accent);
+}
+
+.spm-kpi--danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-bd);
+
+  .spm-kpi__num {
+    color: var(--danger);
+  }
+}
+
+.spm-kpi--warn {
+  background: var(--warning-bg);
+  border-color: var(--warning-bd);
+
+  .spm-kpi__num {
+    color: var(--warning);
+  }
+}

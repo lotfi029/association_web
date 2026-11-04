@@ -43,6 +43,13 @@ const SETTING_TEXT: Record<string, SettingText> = {
     editor: 'number',
     order: 2,
   },
+  [FINANCE_SETTING_KEYS.SponsorshipsMonthSwitchDay]: {
+    label: 'يوم الانتقال للشهر التالي',
+    group: 'الكفالات',
+    description: 'بعد هذا اليوم يُعرض الشهر التالي إذا اكتمل دفع الشهر الحالي (من 1 إلى 28).',
+    editor: 'number',
+    order: 3,
+  },
   [FINANCE_SETTING_KEYS.AttachmentMaxMb]: {
     label: 'الحد الأقصى لحجم المرفق (م.ب)',
     group: 'المرفقات',

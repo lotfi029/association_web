@@ -1,160 +1,215 @@
-<div class="sd" data-testid="sponsorship-dashboard">
-  <div class="sd-head">
-    <p class="sd-today">
-      اليوم <ams-date [value]="today" />
-      @if (data(); as d) {
-        · الشهر الحالي <span class="num" dir="ltr">{{ formatDateRange(d.currentMonth.monthStart, d.currentMonth.monthEnd) }}</span>
-      }
-    </p>
-    <div class="sd-filters" data-testid="dashboard-filters">
-      <ams-date-range [from]="draft().from" [to]="draft().to" (fromChange)="setDraft('from', $event)" (toChange)="setDraft('to', $event)" />
-      <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="draft().fundId" (valueChange)="pickFund($any($event) ?? '')" data-testid="dashboard-fund" />
-      <ams-button variant="primary" size="sm" (click)="apply()">تطبيق</ams-button>
+<div class="spm" data-testid="sponsorship-dashboard">
+  <div class="pagehead spm-head">
+    <div>
+      <h1>لوحة الكفالات</h1>
+      <p>ما يجب تحصيله من الكفلاء لهذا الشهر، وما دُفع منه، ومن ينتظر كافلًا.</p>
     </div>
-    @if (formError(); as msg) {
-      <p class="inline-error" role="alert">{{ msg }}</p>
+    @if (canPay() || canManage()) {
+      <div class="pagehead__actions spm-head__actions">
+        @if (canPay()) {
+          <ams-button variant="secondary" (click)="openPayment(null)" data-testid="spm-head-pay">تسجيل دفعة</ams-button>
+        }
+        @if (canManage()) {
+          <ams-button variant="primary" (click)="openWizard(null)" data-testid="spm-head-add">+ إضافة مستفيد لكافل</ams-button>
+        }
+      </div>
     }
   </div>
 
-  @if (dashboard.isLoading() && !dashboard.hasValue()) {
+  @if (dashboard.error()) {
+    <p class="note note--danger" role="alert" data-testid="dashboard-error">تعذّر تحميل لوحة الكفالات.</p>
+  } @else if (!d()) {
     <div class="loading">جارٍ التحميل…</div>
-  } @else if (loadError(); as msg) {
-    <p class="note note--danger" role="alert" data-testid="dashboard-error">{{ msg }}</p>
-  } @else if (data(); as d) {
-    <section class="sd-row sd-row--wide" aria-label="الشهر الحالي">
-      <ams-card heading="المطلوب هذا الشهر" [subheading]="number(d.currentMonth.sponsorships) + ' كفالة · ' + number(d.currentMonth.sponsors) + ' كفلاء'" data-testid="tile-current">
-        <div class="sd-figures">
-          <div class="sd-fig">
-            <span class="sd-fig__label">المطلوب</span>
-            <span class="sd-fig__value" data-testid="current-required">{{ money(d.currentMonth.required) }}</span>
-          </div>
-          <div class="sd-fig">
-            <span class="sd-fig__label">المحصّل</span>
-            <span class="sd-fig__value sd-fig__value--accent" data-testid="current-collected">{{ money(d.currentMonth.collected) }}</span>
-          </div>
-          <div class="sd-fig">
-            <span class="sd-fig__label">المتبقي</span>
-            <span class="sd-fig__value" data-testid="current-remaining">{{ money(d.currentMonth.remaining) }}</span>
-          </div>
-        </div>
-        <div class="sd-bar" role="progressbar" aria-label="نسبة التحصيل من المطلوب" [attr.aria-valuenow]="barPercent()" aria-valuemin="0" aria-valuemax="100">
-          <i [style.width.%]="barPercent()"></i>
-        </div>
-        <p class="sd-caption">تم تحصيل <span class="num" dir="ltr">{{ collectedPercent() }}%</span> من المطلوب · يشمل ما دُفع مقدمًا لهذا الشهر</p>
-      </ams-card>
-
-      <ams-card heading="متأخرات الشهور السابقة" data-testid="tile-late">
-        <span class="sd-fig__value sd-fig__value--warn" data-testid="late-earlier">{{ money(d.lateEarlierMonths) }}</span>
-        <p class="sd-caption">متأخر = شهر بدأ ولم يُسدَّد</p>
-        @if (canReports()) {
-          <a class="sd-link" routerLink="/reports" [queryParams]="agingQuery()">عرض تقرير المتأخرات</a>
-        }
-      </ams-card>
-    </section>
-
-    <section class="sd-row" aria-label="الشهر الماضي والفترة">
-      <ams-card heading="الشهر الماضي" [subheading]="formatDateRange(d.lastMonth.monthStart, d.lastMonth.monthEnd)" data-testid="tile-last-month">
-        <div class="sd-figures sd-figures--two">
-          <div class="sd-fig">
-            <span class="sd-fig__label">المصروف للمستفيدين</span>
-            <span class="sd-fig__value" data-testid="last-paid-out">{{ money(d.lastMonth.paidOut) }}</span>
-          </div>
-          <div class="sd-fig">
-            <span class="sd-fig__label">المحصّل من الكفلاء</span>
-            <span class="sd-fig__value" data-testid="last-collected">{{ money(d.lastMonth.collected) }}</span>
-          </div>
-        </div>
-      </ams-card>
-      <ams-card heading="الفترة المختارة" [subheading]="formatDateRange(d.range.from, d.range.to)" data-testid="tile-range">
-        <div class="sd-figures sd-figures--two">
-          <div class="sd-fig">
-            <span class="sd-fig__label">إجمالي المصروف للمستفيدين</span>
-            <span class="sd-fig__value" data-testid="range-paid-out">{{ money(d.paidOutInRange) }}</span>
-          </div>
-          <div class="sd-fig">
-            <span class="sd-fig__label">إجمالي المحصّل من الكفلاء</span>
-            <span class="sd-fig__value" data-testid="range-collected">{{ money(d.collectedInRange) }}</span>
-          </div>
-        </div>
-      </ams-card>
-    </section>
-
-    <ams-card heading="الكفلاء – المطلوب هذا الشهر" subheading="مرتبة حسب إجمالي المستحق · أول 20 كفيلًا" [flush]="true" data-testid="sponsors-card">
-      @if (canReports()) {
-        <div amsCardActions>
-          <a class="sd-link" routerLink="/reports" [queryParams]="sponsorsDueQuery()" data-testid="sponsors-all">عرض الكل (تقرير المطلوب من الكفلاء)</a>
-        </div>
-      }
-      <div class="table-wrap" tabindex="0" role="region" aria-label="الكفلاء – المطلوب هذا الشهر">
-        <table class="lines sd-table" data-testid="sponsors-table">
-          <thead>
-            <tr>
-              <th>الكفيل</th>
-              <th>تواصل</th>
-              <th class="num">الكفالات</th>
-              <th class="num">المطلوب هذا الشهر</th>
-              <th class="num">المدفوع</th>
-              <th class="num">المتبقي</th>
-              <th class="num">متأخر سابق</th>
-              <th class="num">إجمالي المستحق</th>
-              <th class="num">مدفوع مقدمًا</th>
-              <th>آخر دفعة</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (r of d.sponsors; track r.sponsorSupplierId) {
-              <tr data-testid="sponsor-row">
-                <td>{{ r.sponsorNameAr }}</td>
-                <td class="sd-contact">
-                  @if (telHref(r.phone); as tel) {
-                    <a [href]="tel" data-testid="sponsor-call">اتصال</a>
-                  }
-                  @if (telHref(r.phone) && waHref(r.phone)) {
-                    ·
-                  }
-                  @if (waHref(r.phone); as wa) {
-                    <a [href]="wa" target="_blank" rel="noopener noreferrer" data-testid="sponsor-wa">واتساب</a>
-                  }
-                  @if (!telHref(r.phone) && !waHref(r.phone)) {
-                    —
-                  }
-                </td>
-                <td class="num">{{ number(r.sponsorships) }}</td>
-                <td class="num">{{ money(r.requiredThisMonth) }}</td>
-                <td class="num">{{ money(r.paidThisMonth) }}</td>
-                <td class="num">{{ money(r.remainingThisMonth) }}</td>
-                <td class="num">
-                  @if (r.lateEarlierMonths > 0) {
-                    <ams-pill variant="warning">{{ money(r.lateEarlierMonths) }}</ams-pill>
-                  } @else {
-                    —
-                  }
-                </td>
-                <td class="num"><b>{{ money(r.totalDue) }}</b></td>
-                <td class="num">{{ r.advance > 0 ? money(r.advance) : '—' }}</td>
-                <td><ams-date [value]="r.lastPaymentDate" /></td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="10" class="empty">لا كفلاء عليهم مستحقات.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+  } @else {
+    @let dd = d()!;
+    <section class="spm-card spm-monthbar" aria-label="الشهر المعروض" data-testid="spm-monthbar">
+      <div class="spm-monthbar__nav">
+        <button type="button" class="spm-navbtn" aria-label="الشهر السابق" (click)="prevMonth()" data-testid="spm-prev"><ams-icon name="chevronR" [size]="18" /></button>
+        <h2 class="spm-monthbar__name" data-testid="spm-month-name">{{ dd.monthAr }}</h2>
+        <button type="button" class="spm-navbtn" aria-label="الشهر التالي" (click)="nextMonth()" data-testid="spm-next"><ams-icon name="chevronL" [size]="18" /></button>
       </div>
-      <p class="sd-shown" data-testid="sponsors-shown">
-        عرض <span class="num" dir="ltr">{{ number(d.sponsors.length) }}</span> من <span class="num" dir="ltr">{{ number(d.sponsorsTotal) }}</span> كفيل مستحق عليه
+      <p class="spm-monthbar__reason" data-testid="spm-month-reason">
+        <span [class]="'spm-dot spm-dot--' + (isManual() ? 'manual' : reasonTone(dd.kind))" aria-hidden="true"></span>
+        @if (isManual()) {
+          <span>عرض يدوي لشهر {{ dd.monthAr }} ·</span>
+          <button type="button" class="spm-linkbtn" (click)="backToDefault()" data-testid="spm-back-default">العودة إلى {{ dd.defaultMonthAr }}</button>
+        } @else {
+          <span>{{ dd.reasonAr }}</span>
+        }
       </p>
-    </ams-card>
-    <p class="hint">المبالغ بالجنيه المصري. الدفع مقدمًا يُحسب للشهور القادمة كحالة فقط؛ المبلغ يبقى في الخزينة حتى يصرفه المسؤول للمستفيد.</p>
+    </section>
 
-    @if (canReports()) {
-      <section class="sd-reports" aria-label="التقارير">
-        <a class="sd-report" routerLink="/reports" [queryParams]="monthlyQuery()"><b>ملخص الكفالات الشهري</b><span>المطلوب والمحصّل والمصروف لكل شهر</span></a>
-        <a class="sd-report" routerLink="/reports" [queryParams]="sponsorsDueQuery()"><b>المطلوب من الكفلاء</b><span>كل الكفلاء لشهر تختاره</span></a>
-        <a class="sd-report" routerLink="/reports" [queryParams]="paidOutQuery()"><b>مصروفات الكفالات</b><span>ما صُرف للأسر في فترة</span></a>
-        <a class="sd-report" routerLink="/reports" [queryParams]="agingQuery()"><b>الكفالات المتأخرة</b><span>الشهور التي بدأت ولم تُسدَّد</span></a>
-      </section>
+    @if (dd.legacyActive > 0) {
+      <p class="note spm-legacy" role="status" data-testid="spm-legacy">
+        <a routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', model: 1 }"><span dir="ltr">{{ number(dd.legacyActive) }}</span> كفالات بنظام قديم غير محسوبة في الشهر</a>
+      </p>
     }
+
+    <app-spm-kpis label="أرقام الشهر" [items]="kpis()" data-testid="spm-kpis" />
+
+    <div class="spm-progress" data-testid="spm-progress">
+      <span>تحصيل {{ dd.monthAr }}</span>
+      <div class="spm-bar" [class.is-full]="dd.percent >= 100" role="progressbar" [attr.aria-label]="'تحصيل ' + dd.monthAr" [attr.aria-valuenow]="dd.percent" aria-valuemin="0" aria-valuemax="100">
+        <i [style.width.%]="dd.percent > 100 ? 100 : dd.percent"></i>
+      </div>
+      <b class="num" dir="ltr">{{ dd.percent }}%</b>
+    </div>
   }
+
+  <section class="spm-section" aria-labelledby="spm-sponsors-h" data-testid="spm-sponsors">
+    <div class="spm-section__head">
+      <div>
+        <h2 id="spm-sponsors-h">الكفلاء</h2>
+        <p class="hint">كل كافل بشهره: الحالي، أو التالي إذا دفع وتجاوزنا يوم {{ d()?.switchDay ?? 20 }}</p>
+      </div>
+      <ams-segmented label="طريقة العرض" [options]="viewOptions" [value]="view()" (valueChange)="setView($event)" data-testid="spm-view" />
+    </div>
+    <div class="spm-filters">
+      <input class="ams-field spm-filters__search" aria-label="بحث" placeholder="بحث باسم الكافل أو رقم الهاتف" [value]="searchText()" (input)="typed($any($event.target).value)" data-testid="spm-search" />
+      <ams-field aria-label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="setStatus($any($event))" data-testid="spm-status" />
+      <ams-field aria-label="الترتيب" kind="select" [options]="sortOptions" [value]="sort()" (valueChange)="setSort($any($event))" data-testid="spm-sort" />
+    </div>
+
+    @if (sponsors.error()) {
+      <p class="note note--danger" role="alert">تعذّر تحميل الكفلاء.</p>
+    } @else if (sponsors.isLoading() && rows().length === 0) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (rows().length === 0) {
+      <p class="spm-empty">لا كفلاء لهذا الشهر.</p>
+    } @else if (view() === 'cards') {
+      <div class="spm-cards" data-testid="spm-cards">
+        @for (r of rows(); track r.supplierId) {
+          <article class="spm-card spm-sponsor" [attr.data-sponsor]="r.supplierId" data-testid="spm-card">
+            <header class="spm-sponsor__head">
+              <span class="spm-avatar" aria-hidden="true">{{ initial(r.nameAr) }}</span>
+              <div class="spm-sponsor__who">
+                <b class="spm-sponsor__name">{{ r.nameAr }}</b>
+                <small>{{ typeText(r) }} · <span dir="ltr">{{ r.phone ?? '—' }}</span></small>
+              </div>
+              <ams-pill [variant]="statusVariant(r.status)">{{ statusLabel(r.status) }}</ams-pill>
+            </header>
+            <div class="spm-sponsor__month">
+              @if (r.monthKind === 'Next') {
+                <ams-pill variant="accent">{{ r.monthAr }}</ams-pill>
+                @if (r.paidMonthAr) {
+                  <small class="muted">دفع {{ r.paidMonthAr }} كاملًا</small>
+                }
+              } @else {
+                <ams-pill variant="neutral">{{ r.monthAr }}</ams-pill>
+              }
+            </div>
+            <dl class="spm-figs">
+              <div><dt>المطلوب منه</dt><dd class="num" data-fig="required">{{ money(r.required) }}</dd></div>
+              <div><dt>المستفيدون</dt><dd class="num" data-fig="households">{{ number(r.households) }}</dd></div>
+              <div><dt>المدفوع</dt><dd class="num is-ok" data-fig="paid">{{ money(r.paid) }}</dd></div>
+              <div><dt>المتبقي</dt><dd class="num" [class.is-danger]="r.remaining > 0" data-fig="remaining">{{ money(r.remaining) }}</dd></div>
+            </dl>
+            <div class="spm-sponsor__bar">
+              <div class="spm-bar" [class.is-full]="r.percent >= 100" role="progressbar" aria-label="نسبة الدفع" [attr.aria-valuenow]="r.percent" aria-valuemin="0" aria-valuemax="100">
+                <i [style.width.%]="r.percent > 100 ? 100 : r.percent"></i>
+              </div>
+              <span class="num" dir="ltr">{{ r.percent }}%</span>
+            </div>
+            <footer class="spm-sponsor__foot">
+              <div class="spm-sponsor__bal">
+                <span>الرصيد <b class="num" [class.is-accent]="r.balance > 0">{{ money(r.balance) }}</b></span>
+                <small class="muted">آخر دفعة <ams-date [value]="r.lastPaymentDate" /></small>
+                @if (r.pendingPayments > 0 || r.pendingCredits > 0) {
+                  <small class="spm-pending" data-testid="spm-pending">قيد الاعتماد <span class="num">{{ money(r.pendingPayments > 0 ? r.pendingPayments : r.pendingCredits) }}</span></small>
+                }
+              </div>
+              <div class="spm-sponsor__btns">
+                @if (canPay()) {
+                  <ams-button variant="secondary" size="sm" (click)="openPayment(r)" data-testid="spm-card-pay">تسجيل دفعة</ams-button>
+                }
+                <ams-button variant="primary" size="sm" (click)="openDetails(r)" data-testid="spm-card-details">التفاصيل</ams-button>
+              </div>
+            </footer>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="spm-card spm-card--flush" data-testid="spm-table">
+        <ams-table label="الكفلاء" [columns]="sponsorColumns" [rows]="rows()" [rowId]="sponsorId" [cellText]="sponsorText" [stack]="true" [customizable]="false" (rowClicked)="openDetails($event)">
+          <ng-template amsCellTemplate="sponsor" let-row>
+            <b>{{ row.nameAr }}</b>
+            <small class="muted spm-block">{{ typeText(row) }} · <span dir="ltr">{{ row.phone ?? '—' }}</span></small>
+          </ng-template>
+          <ng-template amsCellTemplate="month" let-row>
+            @if (row.monthKind === 'Next') {
+              <ams-pill variant="accent">{{ row.monthAr }}</ams-pill>
+            } @else {
+              {{ row.monthAr }}
+            }
+          </ng-template>
+          <ng-template amsCellTemplate="paid" let-row><span class="is-ok">{{ money(row.paid) }}</span></ng-template>
+          <ng-template amsCellTemplate="remaining" let-row><span [class.is-danger]="row.remaining > 0">{{ money(row.remaining) }}</span></ng-template>
+          <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="statusVariant(row.status)">{{ statusLabel(row.status) }}</ams-pill></ng-template>
+          <ng-template amsCellTemplate="balance" let-row><span [class.is-accent]="row.balance > 0">{{ money(row.balance) }}</span></ng-template>
+          <ng-template amsCellTemplate="last" let-row><ams-date [value]="row.lastPaymentDate" /></ng-template>
+        </ams-table>
+      </div>
+    }
+    <div class="spm-pagerow">
+      <ams-pager [page]="page()" [pageSize]="pageSize" [totalCount]="total()" [showSize]="false" (pageChanged)="onPage($event)" />
+      @if (total() > 0) {
+        <span class="hint"><span dir="ltr">{{ pageSize }}</span> في الصفحة</span>
+      }
+    </div>
+  </section>
+
+  <section class="spm-section" aria-labelledby="spm-waiting-h" data-testid="spm-waiting">
+    <div class="spm-section__head">
+      <div>
+        <h2 id="spm-waiting-h">احتياجات بانتظار كافل</h2>
+        <p class="hint">بنود الكفالة بحالة «انتظار» · الأولوية ثم أيام الانتظار</p>
+      </div>
+    </div>
+    @if (waiting.error()) {
+      <p class="note note--danger" role="alert">تعذّر تحميل الاحتياجات.</p>
+    } @else if (waiting.isLoading() && waitingRows().length === 0) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (waitingRows().length === 0) {
+      <p class="spm-empty">لا توجد احتياجات بانتظار كافل.</p>
+    } @else {
+      <div class="spm-card spm-card--flush">
+        <ams-table label="احتياجات بانتظار كافل" [columns]="waitingColumns" [rows]="waitingRows()" [rowId]="waitingId" [cellText]="waitingText" [stack]="true" [customizable]="false" [interactiveRows]="false">
+          <ng-template amsCellTemplate="family" let-row>
+            <b>{{ row.familyNameAr }}</b> · <small class="muted" dir="ltr">{{ row.familyNumber }}</small>
+          </ng-template>
+          <ng-template amsCellTemplate="line" let-row>
+            {{ row.categoryNameAr }}
+            @if (row.beneficiaryNameAr) {
+              <small class="muted spm-block">{{ row.beneficiaryNameAr }}</small>
+            }
+          </ng-template>
+          <ng-template amsCellTemplate="covered" let-row><span class="is-ok">{{ money(row.covered) }}</span></ng-template>
+          <ng-template amsCellTemplate="uncovered" let-row><span [class.is-danger]="row.uncovered > 0">{{ money(row.uncovered) }}</span></ng-template>
+          <ng-template amsCellTemplate="priority" let-row><ams-pill [variant]="priorityTone(row.priority)">{{ priorityLabel(row.priority) }}</ams-pill></ng-template>
+          <ng-template amsCellTemplate="pick" let-row>
+            @if (canManage()) {
+              <ams-button variant="secondary" size="sm" (click)="openConvert({ lineId: row.lineId, familyId: row.familyId, familyNameAr: row.familyNameAr })" data-testid="spm-pick-sponsor">اختيار كافل</ams-button>
+            } @else {
+              —
+            }
+          </ng-template>
+        </ams-table>
+      </div>
+      <ams-pager [page]="waitingPage()" [pageSize]="pageSize" [totalCount]="waitingTotal()" [showSize]="false" (pageChanged)="waitingPage.set($event.page)" />
+    }
+  </section>
 </div>
+
+<app-sponsor-month-details
+  [(open)]="detailsOpen"
+  [supplierId]="detailsId()"
+  [month]="manualMonth()"
+  (pay)="openPayment($event, true)"
+  (applyBalance)="openBalance($event, true)"
+  (addHousehold)="openWizard({ sponsorId: $event }, true)"
+  (closed)="clearPresets()"
+/>
+<app-sponsor-payment-dialog [(open)]="paymentOpen" [sponsor]="paymentSponsor()" (saved)="afterPayment()" (closed)="clearPresets()" />
+<app-apply-balance-dialog [(open)]="balanceOpen" [sponsor]="balanceSponsor()" (saved)="refresh()" (closed)="clearPresets()" />
+<app-convert-need-dialog [(open)]="convertOpen" [target]="convertTarget()" (saved)="refresh()" (closed)="clearPresets()" />
+<app-add-household-wizard [(open)]="wizardOpen" [preset]="wizardPreset()" (saved)="refresh()" (closed)="clearPresets()" />

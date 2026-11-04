@@ -11,6 +11,12 @@
 //      «Tajawal» from /fonts/…woff2 (document.fonts.check true, a FontFace «loaded»), and nothing asked Google. (D0, D-7: Plex → Tajawal.)
 // Every UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check; the touched pages
 // get the Latin-word check.
+// SPM (sponsorships by month): RETIRED. This proof drove the list's four installment-total tiles (removed for the monthly list, plan §4.3); the monthly totals are proved by spm-w2 (KPIs = cards = API = SQL).
+// Kept for history; it exits at once unless AMS_RUN_RETIRED=1.
+if (process.env.AMS_RUN_RETIRED !== '1') {
+  console.log(`${new URL(import.meta.url).pathname.split('/').pop()}: retired by SPM (0 steps, 0 failures)`);
+  process.exit(0);
+}
 import { chain, finlib, lib } from './chain.mjs';
 import { atLegacy, latinWords, launch, log, login, Proof, signInOnPage, visit, WEB_URL } from './login.mjs';
 

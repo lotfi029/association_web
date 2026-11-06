@@ -17,6 +17,7 @@ import type { BeneficiarySummary } from '@data/reference/models/master-data.mode
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDate } from '@ui/date/date';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsFormWizard, AmsWizardStep, WizardErrorTarget, WizardErrors, WizardProblem, WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsPill } from '@ui/pill/pill';
@@ -69,7 +70,7 @@ function problemOf(error: unknown): WizardProblem | null {
  */
 @Component({
   selector: 'app-lending-wizard',
-  imports: [AmsField, AmsFileDrop, AmsFormWizard, AmsWizardStep, AmsPill],
+  imports: [AmsDate, AmsField, AmsFileDrop, AmsFormWizard, AmsWizardStep, AmsPill],
   templateUrl: './lending-wizard.html',
   styleUrl: './lending.scss',
 })
@@ -321,6 +322,7 @@ export class LendingWizard {
       case 'period':
         if (this.purpose().trim().length < 2) e['purpose'] = 'اكتب الغرض.';
         if (this.receiverName().trim().length < 2) e['receiver'] = 'اكتب اسم المستلم.';
+        if (!this.historical()) this.lentOn.set(this.today);
         if (!this.lentOn()) e['lentOn'] = 'اختر تاريخ الإعارة.';
         else if (this.lentOn() > this.today) e['lentOn'] = 'تاريخ الإعارة لا يكون بعد اليوم.';
         if (this.periodType() === 'Fixed') {

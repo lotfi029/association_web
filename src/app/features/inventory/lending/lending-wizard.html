@@ -113,14 +113,19 @@
       @if (canHistorical) {
         <label class="full"><input type="checkbox" [checked]="historical()" (change)="setHistorical($any($event.target).checked)" /> إعارة سابقة (إدخال تاريخي)</label>
       }
-      <ams-field
-        label="تاريخ الإعارة"
-        kind="date"
-        [maxDate]="today"
-        [value]="lentOn()"
-        [error]="wizard()?.error('lentOn') ?? null"
-        (valueChange)="lentOn.set($any($event) ?? '')"
-      />
+      <!-- LR-FIX-3: a past date is only for a historical lending (the handover refuses it otherwise); a new one is today. -->
+      @if (historical()) {
+        <ams-field
+          label="تاريخ الإعارة"
+          kind="date"
+          [maxDate]="today"
+          [value]="lentOn()"
+          [error]="wizard()?.error('lentOn') ?? null"
+          (valueChange)="lentOn.set($any($event) ?? '')"
+        />
+      } @else {
+        <p class="full">تاريخ الإعارة: اليوم <ams-date [value]="today" /></p>
+      }
       <ams-field label="نوع المدة" kind="select" [options]="periodOptions" [value]="periodType()" (valueChange)="periodType.set($any($event) ?? 'Fixed')" />
       @if (periodType() === 'Fixed') {
         <ams-field

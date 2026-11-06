@@ -1,11 +1,11 @@
 /**
  * LR (lending & retirement, `docs/LENDING-RETIREMENT-PLAN.md` W1–W4): the API commit the lending screens are built and
  * proved against, set from that commit's route table (`LendingEndpoints.cs`, `FamilyLendingEndpoints.cs`), never from a
- * branch name. API: association_api `claude/lending-retirement-inventory-crd699` @ `1ee3ac8` (LR-FIX-2; draft PR #40).
+ * branch name. API: association_api `claude/lending-retirement-inventory-crd699` @ `6381f21` (LR-FIX-3; PR #40).
  * Coupled release: this web merges and deploys together with that API PR.
  */
 export const LR_BASELINE = {
-  apiCommit: '1ee3ac8',
+  apiCommit: '6381f21',
   routes: [
     'GET /api/inventory/lendable-units',
     'GET /api/inventory/lendable-units/facets',

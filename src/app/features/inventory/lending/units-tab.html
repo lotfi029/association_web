@@ -12,9 +12,9 @@
 
 <div class="filters">
   <ams-field label="بحث" placeholder="رقم الجهاز أو الرقم التسلسلي أو الصنف" [value]="search()" (valueChange)="search.set($any($event) ?? '')" />
-  <ams-field label="الصنف" kind="select" emptyLabel="كل الأصناف" [options]="productOptions()" [value]="productId()" (valueChange)="productId.set($any($event) ?? '')" />
-  <ams-field label="الحالة" kind="select" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
-  <ams-field label="الحالة الفنية" kind="select" emptyLabel="الكل" [options]="conditionOptions" [value]="condition()" (valueChange)="condition.set($any($event) ?? '')" />
+  <ams-field label="الصنف" kind="select" [optional]="true" emptyLabel="كل الأصناف" [options]="productOptions()" [value]="productId()" (valueChange)="productId.set($any($event) ?? '')" />
+  <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
+  <ams-field label="الحالة الفنية" kind="select" [optional]="true" emptyLabel="الكل" [options]="conditionOptions" [value]="condition()" (valueChange)="condition.set($any($event) ?? '')" />
 </div>
 
 @if (units.isLoading() && !units.hasValue()) {

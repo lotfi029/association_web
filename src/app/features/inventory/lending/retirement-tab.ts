@@ -11,6 +11,7 @@ import { drawerParam } from '@core/router/drawer-param';
 import { LendingApiService } from '@data/inventory/lending-api.service';
 import { StockApiService } from '@data/inventory/stock-api.service';
 import type { LendableUnitSummary, RetirementDetail, RetirementSummary } from '@data/inventory/models/lending.model';
+import type { StockLevelItem } from '@data/inventory/models/stock.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
@@ -151,7 +152,31 @@ export class LendingRetirementTab {
   protected readonly reqDisposal = signal('');
   /** LR-FIX-1: quantity lines of ordinary (not lendable) products - `key` = productId|batchId of a stock row. */
   protected readonly reqLines = signal<readonly { key: string; quantity: string }[]>([]);
-  protected readonly reqStock = signal<readonly { key: string; productId: string; batchId: string; quantity: number; label: string }[]>([]);
+  private readonly stockRows = signal<readonly StockLevelItem[]>([]);
+  /** LR-FIX-2: built from the product and donor names once resolved - a product not yet known is never offered (it might
+   * be lendable), and two batches of one product read by donor, not by a running number across products. */
+  protected readonly reqStock = computed(() => {
+    const products = this.ref.products();
+    const suppliers = this.ref.suppliers();
+    const rows = this.stockRows().filter((r) => r.quantity > 0 && products.get(r.productId)?.isLendable === false);
+    const base = rows.map((r) => {
+      const donor = r.supplierId ? (suppliers.get(r.supplierId)?.nameAr ?? '—') : 'بلا متبرع';
+      return `${products.get(r.productId)?.nameAr ?? '—'} — ${donor}`;
+    });
+    const seen = new Map<string, number>();
+    return rows.map((r, i) => {
+      const n = (seen.get(base[i]) ?? 0) + 1;
+      seen.set(base[i], n);
+      const twin = base.filter((b) => b === base[i]).length > 1;
+      return {
+        key: `${r.productId}|${r.batchId}`,
+        productId: r.productId,
+        batchId: r.batchId,
+        quantity: r.quantity,
+        label: `${base[i]}${twin ? ` (${n})` : ''} — الرصيد ${r.quantity}`,
+      };
+    });
+  });
   protected readonly stockOptions = computed<readonly FieldOption[]>(() => this.reqStock().map((r) => ({ value: r.key, label: r.label })));
   protected readonly reqPhoto = signal<File | null>(null);
   protected readonly reqMinutes = signal<File | null>(null);
@@ -180,21 +205,11 @@ export class LendingRetirementTab {
     try {
       const page = await this.stock.listAll(warehouseId);
       if (seq !== this.stockSeq) return;
-      const products = this.ref.products();
-      let batch = 0;
-      this.reqStock.set(
-        page.items
-          .filter((r) => r.quantity > 0 && products.get(r.productId)?.isLendable !== true)
-          .map((r) => ({
-            key: `${r.productId}|${r.batchId}`,
-            productId: r.productId,
-            batchId: r.batchId,
-            quantity: r.quantity,
-            label: `${products.get(r.productId)?.nameAr ?? '—'} — دفعة ${++batch} — الرصيد ${r.quantity}`,
-          })),
-      );
+      this.ref.resolveProducts([...new Set(page.items.map((r) => r.productId))]);
+      this.ref.resolveSuppliers([...new Set(page.items.flatMap((r) => (r.supplierId ? [r.supplierId] : [])))]);
+      this.stockRows.set(page.items);
     } catch {
-      if (seq === this.stockSeq) this.reqStock.set([]);
+      if (seq === this.stockSeq) this.stockRows.set([]);
     }
   }
 

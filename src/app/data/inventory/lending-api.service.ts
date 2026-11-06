@@ -129,7 +129,6 @@ export class LendingApiService {
   changePeriod(id: string, changeType: string, newDate: string | null, reason: string): Observable<void> {
     return this.http.put<void>(`/api/inventory/lendings/${id}/period`, { changeType, newDate, reason });
   }
-  /** Photos or minutes of a retirement request (plan §5). */
   /** LR-FIX-1 «قرض قائم»: units created directly on loan, no stock movement (manager only). */
   createOpeningLending(body: {
     familyId: string;
@@ -153,6 +152,7 @@ export class LendingApiService {
   }): Observable<{ id: string; number: string; warnings: readonly string[] }> {
     return this.http.post<{ id: string; number: string; warnings: readonly string[] }>('/api/inventory/lendings/opening', body);
   }
+  /** Photos or minutes of a retirement request (plan §5). */
   uploadRetirementFile(id: string, file: File, kind: 'Photo' | 'Minutes'): Observable<{ id: string }> {
     const form = new FormData();
     form.append('file', file, file.name);

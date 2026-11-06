@@ -22,6 +22,7 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { CONDITION_OPTIONS } from './lending-shared';
 
 /**
@@ -31,7 +32,7 @@ import { CONDITION_OPTIONS } from './lending-shared';
  */
 @Component({
   selector: 'app-opening-loan-dialog',
-  imports: [AmsDialog, AmsField],
+  imports: [AmsDialog, AmsField, AmsSupplierLookupPicker],
   template: `
     <ams-dialog
       [(open)]="open"
@@ -48,7 +49,7 @@ import { CONDITION_OPTIONS } from './lending-shared';
         @if (family(); as f) {
           <p class="full">
             المستفيد: <b>{{ f.nameAr }}</b> · <span class="ltr">{{ f.familyNumber }}</span>
-            <button type="button" class="linklike" (click)="family.set(null)">تغيير</button>
+            <button type="button" class="linklike" (click)="changeFamily()">تغيير</button>
           </p>
           <ams-field
             label="الفرد المستفيد (اختياري)"
@@ -94,6 +95,17 @@ import { CONDITION_OPTIONS } from './lending-shared';
           [value]="productId()"
           (valueChange)="productId.set($any($event) ?? '')"
         />
+        @if (canPickDonor()) {
+          <ams-supplier-lookup-picker
+            label="المتبرع (اختياري)"
+            hint="الجهة التي تبرعت بالجهاز إن كانت معروفة"
+            placeholder="ابحث عن متبرع…"
+            [search]="searchSuppliers"
+            [selectedLabel]="donorLabel()"
+            [value]="supplierId()"
+            (valueChange)="supplierId.set($event)"
+          />
+        }
         <ams-field
           label="عدد الأجهزة"
           kind="number"
@@ -154,7 +166,7 @@ import { CONDITION_OPTIONS } from './lending-shared';
         />
       </div>
       @if (error(); as e) {
-        <p class="inline-error" aria-invalid="true">{{ e }}</p>
+        <p class="inline-error" role="alert">{{ e }}</p>
       }
     </ams-dialog>
   `,
@@ -185,6 +197,13 @@ export class OpeningLoanDialog {
   protected readonly family = signal<BeneficiarySummary | null>(null);
   protected readonly memberList = signal<readonly FamilyMemberDto[]>([]);
   protected readonly memberId = signal('');
+  protected readonly supplierId = signal<string | null>(null);
+  protected readonly searchSuppliers = this.ref.searchSuppliers;
+  protected readonly canPickDonor = this.ref.canLookupSuppliers;
+  protected readonly donorLabel = computed(() => {
+    const id = this.supplierId();
+    return id ? (this.ref.suppliers().get(id)?.nameAr ?? null) : null;
+  });
   protected readonly warehouseId = signal('');
   protected readonly productId = signal('');
   protected readonly count = signal('1');
@@ -217,6 +236,7 @@ export class OpeningLoanDialog {
   );
 
   private seq = 0;
+  private pickSeq = 0;
 
   constructor() {
     effect(() => {
@@ -242,6 +262,7 @@ export class OpeningLoanDialog {
     this.family.set(null);
     this.memberList.set([]);
     this.memberId.set('');
+    this.supplierId.set(null);
     this.productId.set('');
     this.count.set('1');
     this.condition.set('Good');
@@ -273,13 +294,26 @@ export class OpeningLoanDialog {
   }
 
   protected async pick(f: BeneficiarySummary): Promise<void> {
+    const seq = ++this.pickSeq;
     this.family.set(f);
     this.results.set([]);
+    this.memberList.set([]);
+    this.memberId.set('');
     if (!this.receiverName()) this.receiverName.set(f.head?.fullNameAr ?? f.nameAr);
     if (!this.receiverPhone() && f.phone) this.receiverPhone.set(f.phone);
-    this.memberList.set(
-      await firstValueFrom(this.members.list(f.id)).catch(() => [] as readonly FamilyMemberDto[]),
-    );
+    const list = await firstValueFrom(this.members.list(f.id)).catch(() => [] as readonly FamilyMemberDto[]);
+    // LR-FIX-2: a slower answer for a household picked earlier never overwrites the current one.
+    if (seq === this.pickSeq && this.family()?.id === f.id) this.memberList.set(list);
+  }
+
+  /** «تغيير»: the person and the member list belong to the household being replaced. */
+  protected changeFamily(): void {
+    ++this.pickSeq;
+    this.family.set(null);
+    this.memberList.set([]);
+    this.memberId.set('');
+    this.search.set('');
+    this.results.set([]);
   }
 
   private problem(): string | null {
@@ -324,7 +358,7 @@ export class OpeningLoanDialog {
           needLineId: null,
           warehouseId: this.warehouseId(),
           productId: this.productId(),
-          supplierId: null,
+          supplierId: this.supplierId(),
           count: Number(this.count()),
           serialNumbers: serials.length ? serials : null,
           condition: this.condition(),
@@ -340,6 +374,7 @@ export class OpeningLoanDialog {
         }),
       );
       this.toast.show(`سُجّل القرض القائم ${res.number}`, 'success');
+      for (const w of res.warnings ?? []) this.toast.show(w, 'info');
       this.open.set(false);
       this.created.emit(res.id);
     } catch (e) {

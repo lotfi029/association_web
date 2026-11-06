@@ -11,7 +11,7 @@
 </div>
 
 <div class="filters">
-  <ams-field label="الحالة" kind="select" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
+  <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
 </div>
 
 @if (requests.isLoading() && !requests.hasValue()) {

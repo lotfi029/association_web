@@ -15,8 +15,8 @@
 
 <div class="filters">
   <ams-field label="بحث" placeholder="رقم الإعارة أو اسم المستلم" [value]="search()" (valueChange)="search.set($any($event) ?? '')" />
-  <ams-field label="الحالة" kind="select" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
-  <ams-field label="الموعد" kind="select" emptyLabel="الكل" [options]="dueOptions" [value]="dueFilter()" (valueChange)="dueFilter.set($any($event) ?? '')" />
+  <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
+  <ams-field label="الموعد" kind="select" [optional]="true" emptyLabel="الكل" [options]="dueOptions" [value]="dueFilter()" (valueChange)="dueFilter.set($any($event) ?? '')" />
 </div>
 @if (familyFilter()) {
   <p class="muted">

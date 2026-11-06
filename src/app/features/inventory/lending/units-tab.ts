@@ -150,13 +150,15 @@ export class LendingUnitsTab {
     }
   }
 
-  /** LR-FIX-1: a Retired unit that was reported lost on a loan - «عُثر عليه» brings it back (the API checks the rest). */
-  protected readonly canMarkFound = computed(
-    () =>
-      this.detail()?.unit.status === 'Retired' &&
-      this.permissions.has(this.P.Retirement.Approve) &&
-      this.history().some((e) => e.eventType === 'ReportedLost'),
-  );
+  /** LR-FIX-1/2: a Retired unit whose retirement came from a loss - «عُثر عليه» brings it back. Mirrors the API's rule: the
+   * last status-changing event is the retirement, and the latest of «فُقد» / «عُثر عليه» is «فُقد» (found once is final). */
+  protected readonly canMarkFound = computed(() => {
+    if (this.detail()?.unit.status !== 'Retired' || !this.permissions.has(this.P.Retirement.Approve)) return false;
+    const events = this.history().filter((e) => e.eventType !== 'PeriodChanged');
+    const last = events.at(-1);
+    const lostOrFound = events.filter((e) => e.eventType === 'ReportedLost' || e.eventType === 'Found').at(-1);
+    return last?.eventType === 'Retired' && lostOrFound?.eventType === 'ReportedLost';
+  });
   protected readonly found = signal({ warehouseId: '', condition: 'Good' });
 
   protected familyLabel(id: string): string {
@@ -195,7 +197,11 @@ export class LendingUnitsTab {
     this.dialogError.set(null);
     this.note.set('');
     if (kind === 'condition') this.newCondition.set(this.detail()?.unit.condition ?? 'Good');
-    if (kind === 'found') this.found.set({ warehouseId: this.scope.selectedWarehouseId() ?? this.warehouseOptions()[0]?.value ?? '', condition: 'Good' });
+    if (kind === 'found') {
+      const selected = this.scope.selectedWarehouseId();
+      const inOptions = !!selected && this.warehouseOptions().some((o) => o.value === selected);
+      this.found.set({ warehouseId: inOptions ? selected : (this.warehouseOptions()[0]?.value ?? ''), condition: 'Good' });
+    }
     if (kind === 'register')
       this.reg.set({ productId: this.productId(), warehouseId: this.scope.selectedWarehouseId() ?? '', batchId: '', count: '1', condition: 'Good', serials: '', notes: '', acquiredOn: '' });
     this.dialog.set(kind);

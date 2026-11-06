@@ -3,6 +3,8 @@
 //   2. a lost device: the retirement page says so, offers no «رفض» / «إلغاء الطلب»; once approved, «عُثر عليه» brings it back
 //      (status «متاحة», stock +1);
 //   3. «قرض قائم» (M1, InventoryManager): saved and handed over, the lending page says «قرض قائم عند بدء النظام»;
+//   5. (LR-FIX-2) the «كل الحالات» filter can be chosen again; «عُثر عليه» disappears once found; the opening-loan dialog
+//      offers a donor and «تغيير» clears the household's person;
 //   4. the household page as the Beneficiaries-only viewer: «السجل» filters, the card's person and «طباعة الإقرار» (a PDF
 //      through the household route), the members tab's «عهدة» badge opens the person's items.
 // Run: source the API env (AMS_KPROOF_DB, AMS_TEST_PASSWORD), then `node e2e/cloud/lrfix.mjs`.
@@ -95,11 +97,38 @@ try {
     q(`select "Status" from inv."LendableUnits" where "Id"='${crutches[0].id}'`) === '1' && w.stock(ids.crutch, ids.w1) === s0 + 1, `${s0} → ${w.stock(ids.crutch, ids.w1)}`);
   check('2.6 the unit history shows «عُثر عليه»', (await text(page.getByTestId('lnd-unit-history'))).includes('عُثر عليه'));
 
+  // 5. (LR-FIX-2) a filter goes back to «الكل»; a found unit no longer offers «عُثر عليه»
+  await visit(page, '/inventory/lending?tab=units');
+  const statusFilter = page.locator('.filters').first().getByLabel('الحالة', { exact: true });
+  await statusFilter.selectOption({ label: 'متاح' });
+  await page.waitForTimeout(800);
+  let back = true;
+  try {
+    await statusFilter.selectOption({ label: 'كل الحالات' }, { timeout: 3000 });
+  } catch {
+    back = false;
+  }
+  check('5.1 «كل الحالات» can be chosen again after a status', back && (await statusFilter.inputValue()) === '');
+  await visit(page, `/inventory/lending?tab=units&open=${crutches[0].id}`);
+  await page.getByTestId('lnd-unit-history').waitFor({ timeout: 15000 });
+  check('5.2 a found unit offers no «عُثر عليه»', (await page.getByTestId('lnd-unit-found').count()) === 0);
+
   // 3. «قرض قائم»
   await w.lendable(ids.bed);
   await visit(page, '/inventory/lending?tab=lendings');
   await page.getByTestId('lnd-opening-new').click();
   const od = page.getByTestId('lnd-opening');
+  await od.getByLabel('ابحث عن المستفيد').fill(`أسرة ج ${w.tag}`);
+  await od.getByTestId('lnd-opening-families').locator('label').first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(800);
+  await od.getByTestId('lnd-opening-families').locator('label').first().click();
+  check('5.3 the opening loan offers a donor', (await od.getByLabel('المتبرع (اختياري)').count()) === 1);
+  await od.getByRole('button', { name: 'تغيير' }).click();
+  await page.waitForTimeout(500);
+  const personFields = await od.getByLabel('الفرد المستفيد (اختياري)').count();
+  const searchBox = od.getByLabel('ابحث عن المستفيد');
+  check('5.4 «تغيير» clears the person and the search', personFields === 0 && (await searchBox.count()) === 1 && (await searchBox.inputValue()) === '',
+    `person fields ${personFields}, search boxes ${await searchBox.count()}`);
   await od.getByLabel('ابحث عن المستفيد').fill(`أسرة ج ${w.tag}`);
   await od.getByTestId('lnd-opening-families').locator('label').first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(800);

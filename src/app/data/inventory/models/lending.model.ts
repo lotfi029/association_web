@@ -91,6 +91,8 @@ export interface LendingSummary {
   readonly isHistorical: boolean;
   readonly receiverName: string;
   readonly receiverPhone: string | null;
+  /** LR-FIX-1 «قرض قائم». */
+  readonly isOpening?: boolean;
   readonly handedOverAtUtc: string | null;
 }
 
@@ -234,6 +236,9 @@ export interface RetirementSummary {
   readonly totalValue: number | null;
   readonly sourceReturnId: string | null;
   readonly canDecide: boolean;
+  /** LR-FIX-1: a lost device's line is final (approve only); the request was raised by the caller. */
+  readonly hasLostLines?: boolean;
+  readonly isMine?: boolean;
 }
 
 export interface RetirementLineDetail {
@@ -246,6 +251,7 @@ export interface RetirementLineDetail {
   readonly quantity: number;
   readonly previousUnitStatus: string | null;
   readonly unitValueSnapshot: number | null;
+  readonly isLost?: boolean;
 }
 
 export interface RetirementDetail {
@@ -267,6 +273,9 @@ export interface LendingDashboardRow {
   readonly expectedReturnDate: string | null;
   readonly openUnits: number;
   readonly daysOut: number;
+  /** LR-FIX-1: the household's phone, and the number to call (household first, else the receiver). */
+  readonly familyPhone?: string | null;
+  readonly contactPhone?: string | null;
 }
 
 export interface LendingDashboard {

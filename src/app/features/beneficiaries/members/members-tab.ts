@@ -112,7 +112,7 @@ export class FamilyMembersTab {
   protected readonly memberLookups = useMemberLookups();
 
   readonly family = input.required<BeneficiarySummary>();
-  private readonly familyId = computed(() => this.family().id);
+  protected readonly familyId = computed(() => this.family().id);
   /** A member change moves the family's head / counts / badges — the host reloads it. */
   readonly changed = output<void>();
 

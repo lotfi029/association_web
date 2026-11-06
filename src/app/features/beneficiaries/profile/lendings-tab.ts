@@ -1,6 +1,6 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@util/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -9,7 +9,11 @@ import { BeneficiariesPermissions, InventoryPermissions } from '@core/permission
 import { LendingApiService, openBlob } from '@data/inventory/lending-api.service';
 import type { FamilyLendingEvent, FamilyLendingItem, FamilyLendingSummary, FamilyPledge } from '@data/inventory/models/lending.model';
 import { totalCount } from '@util/server-paging';
+import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.service';
+import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
 import { AmsButton } from '@ui/button/button';
+import { AmsDateRange } from '@ui/field/date-range';
+import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
@@ -19,10 +23,18 @@ const HISTORY_COLUMNS: readonly TableColumn[] = [
   { key: 'lending', label: 'رقم الإعارة' },
   { key: 'unit', label: 'الجهاز' },
   { key: 'product', label: 'الصنف' },
+  { key: 'member', label: 'الفرد', hideAt: 'tablet' },
   { key: 'from', label: 'من' },
   { key: 'to', label: 'إلى' },
   { key: 'days', label: 'المدة', hideAt: 'tablet' },
+  { key: 'condition', label: 'الحالة تسليمًا ← إرجاعًا', hideAt: 'phone' },
   { key: 'outcome', label: 'النتيجة' },
+];
+
+const STATE_OPTIONS: readonly FieldOption[] = [
+  { value: 'all', label: 'الكل' },
+  { value: 'open', label: 'لديه الآن' },
+  { value: 'closed', label: 'أُعيدت أو أُغلقت' },
 ];
 
 /** The due badge of one open item (plan §7.3; Open loans are never overdue - D8). */
@@ -41,7 +53,7 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
  */
 @Component({
   selector: 'app-family-lendings-tab',
-  imports: [AmsButton, AmsKpiRow, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  imports: [AmsButton, AmsDateRange, AmsField, AmsKpiRow, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
   template: `
     <div class="tab-lnd" data-testid="family-lendings">
       <div class="lnd-actions">
@@ -79,7 +91,15 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
                 منذ {{ date(i.lentOn) }} · {{ i.periodType === 'Open' ? 'مفتوحة حتى الإرجاع' : 'حتى ' + date(i.expectedReturnDate) }} ·
                 {{ i.daysWithFamily }} يومًا
               </div>
+              @if (i.beneficiaryId) {
+                <div class="lnd-card__meta" data-testid="family-lending-card-member">الفرد: {{ memberName(i.beneficiaryId) }}</div>
+              }
               <div class="lnd-card__meta">الغرض: {{ i.purpose }} · الحالة عند التسليم: {{ i.conditionOutAr }}</div>
+              @if (pledgeOf(i.lendingId); as p) {
+                <div class="lnd-card__actions">
+                  <button type="button" class="linklike" (click)="download(p)" data-testid="family-lending-card-pledge">طباعة الإقرار</button>
+                </div>
+              }
               @if (canOpenLending()) {
                 <div class="lnd-card__actions">
                   <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'lendings', open: i.lendingId }" dir="ltr">{{ i.lendingNumber }}</a>
@@ -98,8 +118,13 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
       }
 
       <h3 class="lnd-h">السجل</h3>
+      <div class="lnd-filters" data-testid="family-lending-filters">
+        <ams-field label="الحالة" kind="select" [options]="stateOptions" [value]="state()" (valueChange)="setFilter(() => state.set($any($event) ?? 'all'))" />
+        <ams-field label="الفرد" kind="select" emptyLabel="كل الأفراد" [options]="memberOptions()" [value]="memberId()" (valueChange)="setFilter(() => memberId.set($any($event) ?? ''))" />
+        <ams-date-range fromLabel="أُعيرت من" toLabel="إلى" [(from)]="from" [(to)]="to" (fromChange)="page.set(1)" (toChange)="page.set(1)" />
+      </div>
       @if (history.hasValue() && historyRows().length === 0) {
-        <p class="empty-note">لم يُعِد المستفيد أي جهاز بعد.</p>
+        <p class="empty-note">لا بنود بهذه التصفية.</p>
       } @else {
         <ams-paged-table
           label="سجل العهد"
@@ -138,11 +163,7 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
       <ul class="lnd-events">
         @for (p of pledges.value() ?? []; track p.attachmentId) {
           <li>
-            @if (canOpenLending()) {
-              <button type="button" class="linklike" dir="ltr" (click)="download(p)">{{ p.originalName }}</button>
-            } @else {
-              <span dir="ltr">{{ p.originalName }}</span>
-            }
+            <button type="button" class="linklike" dir="ltr" (click)="download(p)">{{ p.originalName }}</button>
             <span class="empty-note"> · <span dir="ltr">{{ p.lendingNumber }}</span> · {{ instant(p.uploadedAtUtc) }}</span>
           </li>
         } @empty {
@@ -158,6 +179,8 @@ export class FamilyLendingsTab {
   private readonly errors = inject(ErrorDisplayService);
   private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly membersApi = inject(FamilyMembersApiService);
 
   readonly familyId = input.required<string>();
   readonly familyNumber = input<string>('');
@@ -178,12 +201,41 @@ export class FamilyLendingsTab {
   }));
   protected readonly openItems = computed(() => (this.open.hasValue() ? this.open.value() : []));
 
+  // LR-FIX-1 (S-M6): «السجل» lists every item - open and closed - with state, person and date filters. `?member=` (the
+  // members tab's «عهدة» badge) presets the person.
+  protected readonly stateOptions = STATE_OPTIONS;
+  protected readonly state = signal('all');
+  protected readonly memberId = signal(this.route.snapshot.queryParamMap.get('member') ?? '');
+  protected readonly from = signal('');
+  protected readonly to = signal('');
   protected readonly page = signal(1);
   protected readonly pageSize = signal(20);
   protected readonly history = httpResource<readonly FamilyLendingItem[]>(() => ({
     url: `/api/families/${this.familyId()}/lendings`,
-    params: { state: 'closed', page: this.page() - 1, pageSize: this.pageSize() },
+    params: {
+      state: this.state(),
+      ...(this.memberId() ? { memberId: this.memberId() } : {}),
+      ...(this.from() ? { from: this.from() } : {}),
+      ...(this.to() ? { to: this.to() } : {}),
+      page: this.page() - 1,
+      pageSize: this.pageSize(),
+    },
   }));
+  private readonly membersRes = httpResource<readonly FamilyMemberDto[]>(() => `/api/families/${this.familyId()}/beneficiaries`);
+  protected readonly memberOptions = computed<readonly FieldOption[]>(() =>
+    (this.membersRes.hasValue() ? this.membersRes.value() : []).map((m) => ({ value: m.id, label: m.fullNameAr })),
+  );
+  protected memberName(id: string | null): string {
+    if (!id) return 'المستفيد كله';
+    return (this.membersRes.hasValue() ? this.membersRes.value() : []).find((m) => m.id === id)?.fullNameAr ?? '—';
+  }
+  protected setFilter(change: () => void): void {
+    change();
+    this.page.set(1);
+  }
+  protected pledgeOf(lendingId: string): FamilyPledge | null {
+    return (this.pledges.hasValue() ? this.pledges.value() : []).find((p) => p.lendingId === lendingId) ?? null;
+  }
   protected readonly historyRows = computed(() => (this.history.hasValue() ? this.history.value() : []));
   protected readonly historyTotal = computed<number>(() => totalCount(this.history.headers(), this.historyRows().length));
   protected readonly rowId = (r: FamilyLendingItem) => r.lendingItemId;
@@ -198,7 +250,11 @@ export class FamilyLendingsTab {
       case 'from':
         return formatDateOnly(r.lentOn);
       case 'to':
-        return formatDateOnly(r.actualEndDate);
+        return r.state === 'open' ? 'لديه الآن' : formatDateOnly(r.actualEndDate);
+      case 'member':
+        return this.memberName(r.beneficiaryId);
+      case 'condition':
+        return r.conditionInAr ? `${r.conditionOutAr} ← ${r.conditionInAr}` : r.conditionOutAr;
       case 'days':
         return `${r.daysWithFamily} يومًا`;
       case 'outcome':
@@ -255,7 +311,8 @@ export class FamilyLendingsTab {
 
   protected async download(p: FamilyPledge): Promise<void> {
     try {
-      openBlob(await firstValueFrom(this.api.file(`/api/inventory/lending-attachments/${p.attachmentId}`)), p.originalName);
+      // LR-FIX-1: through the household route (Beneficiaries.View) - a Beneficiaries-only reader can print it too.
+      openBlob(await firstValueFrom(this.api.file(`/api/families/${this.familyId()}/lendings/attachments/${p.attachmentId}`)), p.originalName);
     } catch (e) {
       this.errors.toastFor(e as HttpErrorResponse);
     }

@@ -2,7 +2,7 @@ import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, formatInstantCairo } from '@util/date';
+import { formatDateOnly, formatInstantCairo, todayCairo } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PagingQuery } from '@core/paging/paging-query';
@@ -36,7 +36,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'timesLent', label: 'مرات الإعارة', hideAt: 'tablet' },
 ];
 
-type DialogKind = 'register' | 'maintenance' | 'condition' | null;
+type DialogKind = 'register' | 'maintenance' | 'condition' | 'found' | null;
 
 /** LR W1 «الأجهزة» (plan §11): units list with filters, the unit page inline (timeline «سجل الجهاز», «لدى: BEN_…» link while on
  * loan), and the M1 dialogs: register from existing stock, maintenance in/out, condition. */
@@ -133,17 +133,31 @@ export class LendingUnitsTab {
     });
   }
 
+  private loadSeq = 0;
+
   private async load(id: string): Promise<void> {
+    const seq = ++this.loadSeq;
     try {
       const [detail, history] = await Promise.all([firstValueFrom(this.api.unit(id)), firstValueFrom(this.api.unitHistory(id))]);
+      if (seq !== this.loadSeq) return; // LR-FIX-1: a slower earlier answer never replaces the open unit
       this.detail.set(detail);
       this.history.set(history.items);
       if (detail.unit.holder) this.ref.resolveBeneficiaries([detail.unit.holder.familyId]);
     } catch (e) {
+      if (seq !== this.loadSeq) return;
       this.detail.set(null);
       this.errors.toastFor(e as HttpErrorResponse);
     }
   }
+
+  /** LR-FIX-1: a Retired unit that was reported lost on a loan - «عُثر عليه» brings it back (the API checks the rest). */
+  protected readonly canMarkFound = computed(
+    () =>
+      this.detail()?.unit.status === 'Retired' &&
+      this.permissions.has(this.P.Retirement.Approve) &&
+      this.history().some((e) => e.eventType === 'ReportedLost'),
+  );
+  protected readonly found = signal({ warehouseId: '', condition: 'Good' });
 
   protected familyLabel(id: string): string {
     const f = this.ref.beneficiaries().get(id);
@@ -152,11 +166,12 @@ export class LendingUnitsTab {
 
   // ─── dialogs ───
   protected readonly dialog = signal<DialogKind>(null);
+  protected readonly today = todayCairo();
   protected readonly busy = signal(false);
   protected readonly dialogError = signal<string | null>(null);
   protected readonly note = signal('');
   protected readonly newCondition = signal('Good');
-  protected readonly reg = signal({ productId: '', warehouseId: '', batchId: '', count: '1', condition: 'Good', serials: '', notes: '' });
+  protected readonly reg = signal({ productId: '', warehouseId: '', batchId: '', count: '1', condition: 'Good', serials: '', notes: '', acquiredOn: '' });
 
   protected readonly batches = httpResource<StockListPage>(() => {
     const r = this.reg();
@@ -180,7 +195,9 @@ export class LendingUnitsTab {
     this.dialogError.set(null);
     this.note.set('');
     if (kind === 'condition') this.newCondition.set(this.detail()?.unit.condition ?? 'Good');
-    if (kind === 'register') this.reg.set({ productId: this.productId(), warehouseId: this.scope.selectedWarehouseId() ?? '', batchId: '', count: '1', condition: 'Good', serials: '', notes: '' });
+    if (kind === 'found') this.found.set({ warehouseId: this.scope.selectedWarehouseId() ?? this.warehouseOptions()[0]?.value ?? '', condition: 'Good' });
+    if (kind === 'register')
+      this.reg.set({ productId: this.productId(), warehouseId: this.scope.selectedWarehouseId() ?? '', batchId: '', count: '1', condition: 'Good', serials: '', notes: '', acquiredOn: '' });
     this.dialog.set(kind);
   }
 
@@ -206,6 +223,7 @@ export class LendingUnitsTab {
               condition: r.condition,
               serialNumbers: serials.length ? serials : null,
               notes: r.notes || null,
+              acquiredOn: r.acquiredOn || null,
             }),
           );
           this.toast.show(`سُجّل ${res.ids.length} جهاز`, 'success');
@@ -215,6 +233,11 @@ export class LendingUnitsTab {
           if (!unit) return;
           await firstValueFrom(this.api.setMaintenance(unit.id, unit.status === 'Available', this.note()));
           this.toast.show(unit.status === 'Available' ? 'دخل الجهاز الصيانة' : 'خرج الجهاز من الصيانة', 'success');
+          break;
+        case 'found':
+          if (!unit) return;
+          await firstValueFrom(this.api.markFound(unit.id, { ...this.found(), note: this.note() }));
+          this.toast.show('عاد الجهاز إلى المخزن', 'success');
           break;
         case 'condition':
           if (!unit) return;

@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { ToastBus } from '@util/toast-bus';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { FamilyRestructureApiService } from '@data/beneficiaries/family-restructure-api.service';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
@@ -81,6 +82,7 @@ export class HeadDialog {
   };
 
   private readonly api = inject(FamilyRestructureApiService);
+  private readonly toast = inject(ToastBus);
   private readonly errorDisplay = inject(ErrorDisplayService);
 
   readonly open = model(false);
@@ -200,7 +202,7 @@ export class HeadDialog {
     this.error.set(null);
     this.live.set([]);
     try {
-      await firstValueFrom(
+      const res = await firstValueFrom(
         this.api.changeHead(this.family().id, {
           newHeadMemberId: this.newHeadId(),
           oldHeadStatus: this.outcome(),
@@ -211,6 +213,7 @@ export class HeadDialog {
           statusDate: this.outcome() === 'StaysMember' ? null : this.statusDate() || null,
         }),
       );
+      for (const w of res?.warnings ?? []) this.toast.show(w, 'info');
       this.open.set(false);
       this.done.emit();
     } catch (error: unknown) {

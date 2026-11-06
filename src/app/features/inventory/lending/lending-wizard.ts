@@ -168,11 +168,14 @@ export class LendingWizard {
       }
       timer = setTimeout(() => void this.searchFamilies(text), 300);
     });
+    // LR-FIX-1: debounced like the household search; a slower earlier answer never replaces a newer one.
+    let unitTimer: ReturnType<typeof setTimeout> | undefined;
     effect(() => {
       const wh = this.warehouseId();
       const text = this.unitSearch();
+      clearTimeout(unitTimer);
       if (!this.open() || !wh) return;
-      untracked(() => void this.searchUnits(wh, text));
+      unitTimer = setTimeout(() => void this.searchUnits(wh, text), 300);
     });
   }
 
@@ -218,12 +221,17 @@ export class LendingWizard {
     }
   }
 
+  private familySeq = 0;
+  private unitSeq = 0;
+
+  /** LR-FIX-1: the families list reads `searchText` (FamilyQueryBinder); `search` was ignored and returned the first 10. */
   private async searchFamilies(text: string): Promise<void> {
+    const seq = ++this.familySeq;
     try {
-      const page = await firstValueFrom(this.families.pageWith({ search: text, page: 0, pageSize: 10 }));
-      this.familyResults.set(page.items);
+      const page = await firstValueFrom(this.families.pageWith({ searchText: text, page: 0, pageSize: 10 }));
+      if (seq === this.familySeq) this.familyResults.set(page.items);
     } catch {
-      this.familyResults.set([]);
+      if (seq === this.familySeq) this.familyResults.set([]);
     }
   }
 
@@ -252,15 +260,16 @@ export class LendingWizard {
     this.needLineId.set(id);
     const line = this.lineList().find((l) => l.id === id);
     if (line?.beneficiaryId && !this.memberId()) this.memberId.set(line.beneficiaryId);
-    if (line && !this.purpose()) this.purpose.set(line.categoryAr);
+    // LR-FIX-1 (D15): the purpose is never prefilled from the need line - a medical category must not reach a free-text field.
   }
 
   private async searchUnits(warehouseId: string, text: string): Promise<void> {
+    const seq = ++this.unitSeq;
     try {
       const page = await firstValueFrom(this.api.units({ warehouseId, status: 'Available', search: text.trim() || null, page: 0, pageSize: 50 }));
-      this.unitResults.set(page.items);
+      if (seq === this.unitSeq) this.unitResults.set(page.items);
     } catch {
-      this.unitResults.set([]);
+      if (seq === this.unitSeq) this.unitResults.set([]);
     }
   }
 
@@ -316,7 +325,7 @@ export class LendingWizard {
         else if (this.lentOn() > this.today) e['lentOn'] = 'تاريخ الإعارة لا يكون بعد اليوم.';
         if (this.periodType() === 'Fixed') {
           if (!this.expected()) e['expected'] = 'اختر تاريخ الإرجاع المتوقع.';
-          else if (this.expected() <= this.lentOn()) e['expected'] = 'تاريخ الإرجاع بعد تاريخ الإعارة.';
+          else if (this.expected() < this.lentOn()) e['expected'] = 'تاريخ الإرجاع لا يسبق تاريخ الإعارة.';
           else if (!this.historical() && this.expected() < this.today) e['expected'] = 'تاريخ الإرجاع المتوقع مضى.';
         }
         break;

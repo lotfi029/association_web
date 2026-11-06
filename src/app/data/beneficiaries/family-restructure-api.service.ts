@@ -17,8 +17,9 @@ import type {
 export class FamilyRestructureApiService {
   private readonly http = inject(HttpClient);
 
+  /** 204, or (LR-FIX-1) 200 `{ warnings }` when an old head who died or left still holds lent units - never blocked. */
   changeHead(familyId: string, request: ChangeHeadRequest) {
-    return this.http.post<void>(`/api/families/${familyId}/head`, request);
+    return this.http.post<{ warnings?: readonly string[] } | null>(`/api/families/${familyId}/head`, request);
   }
 
   moveMembers(familyId: string, request: MoveMembersRequest) {

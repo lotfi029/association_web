@@ -24,6 +24,7 @@
       <ams-button variant="ghost" size="sm" (click)="loadBlockers()" data-testid="merge-recheck">إعادة التحقق</ams-button>
     } @else {
       <p class="muted" data-testid="merge-no-blockers">لا شيء يمنع الدمج.</p>
+      <p class="muted" data-testid="merge-lending-note">العهد المعارة المفتوحة تنتقل إلى المستفيد الباقي.</p>
     }
     @if (error(); as e) {
       <p class="inline-error" role="alert" data-testid="merge-error">{{ e }}</p>

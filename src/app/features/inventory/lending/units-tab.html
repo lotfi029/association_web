@@ -69,6 +69,11 @@
           <ams-button size="sm" variant="ghost" (click)="drawer.close()">إغلاق</ams-button>
         </div>
       }
+      @if (canMarkFound()) {
+        <div class="actions" style="padding: 0 var(--s5) var(--s4)">
+          <ams-button size="sm" variant="primary" (click)="openDialog('found')" data-testid="lnd-unit-found">عُثر عليه</ams-button>
+        </div>
+      }
     </ams-card>
     <ams-card heading="سجل الجهاز" [subheading]="history().length + ' حدث'">
       <ol class="timeline" data-testid="lnd-unit-history">
@@ -95,7 +100,7 @@
 <ams-dialog
   [open]="dialog() !== null"
   (closed)="dialog.set(null)"
-  [title]="dialog() === 'register' ? 'تسجيل وحدات من الرصيد الحالي' : dialog() === 'maintenance' ? 'الصيانة' : 'الحالة الفنية'"
+  [title]="dialog() === 'register' ? 'تسجيل وحدات من الرصيد الحالي' : dialog() === 'maintenance' ? 'الصيانة' : dialog() === 'found' ? 'عُثر على الجهاز' : 'الحالة الفنية'"
   [busy]="busy()"
   saveLabel="حفظ"
   size="md"
@@ -108,9 +113,22 @@
       <ams-field label="الدفعة" kind="select" [options]="batchOptions()" [value]="reg().batchId" (valueChange)="setReg('batchId', $any($event) ?? '')" />
       <ams-field label="عدد الوحدات" kind="number" [value]="reg().count" (valueChange)="setReg('count', $any($event) ?? '')" />
       <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="reg().condition" (valueChange)="setReg('condition', $any($event) ?? 'Good')" />
+      <ams-field
+        label="تاريخ الاستلام (اختياري)"
+        kind="date"
+        [maxDate]="today"
+        hint="متى استلمت الجمعية الأجهزة — يسمح بتسجيل إعارة سابقة بعده"
+        [value]="reg().acquiredOn"
+        (valueChange)="setReg('acquiredOn', $any($event) ?? '')"
+      />
       <ams-field class="full" label="الأرقام التسلسلية (اختياري، رقم لكل وحدة)" kind="textarea" [value]="reg().serials" (valueChange)="setReg('serials', $any($event) ?? '')" />
     </div>
   } @else {
+    @if (dialog() === 'found') {
+      <p class="muted">يعود الجهاز إلى المخزن ويُضاف إلى الرصيد. التالف يدخل الصيانة.</p>
+      <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="found().warehouseId" (valueChange)="found.set({ warehouseId: $any($event) ?? '', condition: found().condition })" />
+      <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="found().condition" (valueChange)="found.set({ warehouseId: found().warehouseId, condition: $any($event) ?? 'Good' })" />
+    }
     @if (dialog() === 'condition') {
       <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="newCondition()" (valueChange)="newCondition.set($any($event) ?? 'Good')" />
     }

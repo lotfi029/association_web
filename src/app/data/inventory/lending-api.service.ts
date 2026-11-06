@@ -76,11 +76,16 @@ export class LendingApiService {
     condition: string;
     serialNumbers: readonly string[] | null;
     notes: string | null;
+    acquiredOn?: string | null;
   }): Observable<{ ids: string[] }> {
     return this.http.post<{ ids: string[] }>('/api/inventory/lendable-units/register', body);
   }
   setMaintenance(id: string, underMaintenance: boolean, note: string): Observable<void> {
     return this.http.put<void>(`/api/inventory/lendable-units/${id}/maintenance`, { underMaintenance, note });
+  }
+  /** LR-FIX-1 «عُثر عليه»: a device retired as lost comes back to a warehouse (Retirement.Approve). */
+  markFound(id: string, body: { warehouseId: string; condition: string; note: string }): Observable<void> {
+    return this.http.post<void>(`/api/inventory/lendable-units/${id}/found`, body);
   }
   setCondition(id: string, condition: string, note: string): Observable<void> {
     return this.http.put<void>(`/api/inventory/lendable-units/${id}/condition`, { condition, note });
@@ -123,6 +128,35 @@ export class LendingApiService {
   }
   changePeriod(id: string, changeType: string, newDate: string | null, reason: string): Observable<void> {
     return this.http.put<void>(`/api/inventory/lendings/${id}/period`, { changeType, newDate, reason });
+  }
+  /** Photos or minutes of a retirement request (plan §5). */
+  /** LR-FIX-1 «قرض قائم»: units created directly on loan, no stock movement (manager only). */
+  createOpeningLending(body: {
+    familyId: string;
+    beneficiaryId: string | null;
+    needLineId: string | null;
+    warehouseId: string;
+    productId: string;
+    supplierId: string | null;
+    count: number;
+    serialNumbers: readonly string[] | null;
+    condition: string;
+    unitValue: number | null;
+    purpose: string;
+    periodType: string;
+    lentOn: string;
+    expectedReturnDate: string | null;
+    receiverName: string;
+    receiverNationalId: string | null;
+    receiverPhone: string | null;
+    notes: string | null;
+  }): Observable<{ id: string; number: string; warnings: readonly string[] }> {
+    return this.http.post<{ id: string; number: string; warnings: readonly string[] }>('/api/inventory/lendings/opening', body);
+  }
+  uploadRetirementFile(id: string, file: File, kind: 'Photo' | 'Minutes'): Observable<{ id: string }> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return this.http.post<{ id: string }>(`/api/inventory/retirement-requests/${id}/attachments`, form, { params: toParams({ kind }) });
   }
   uploadPledge(id: string, file: File): Observable<{ id: string }> {
     const form = new FormData();

@@ -25,6 +25,9 @@
           @if (ls.overdueUnits > 0) {
             <ams-pill variant="danger" data-testid="profile-lending-overdue">متأخر <span dir="ltr">{{ ls.overdueUnits }}</span></ams-pill>
           }
+          @if (ls.openEndedUnits > 0) {
+            <ams-pill variant="neutral" data-testid="profile-lending-open-ended">مفتوحة <span dir="ltr">{{ ls.openEndedUnits }}</span></ams-pill>
+          }
         }
       </div>
       <p class="phead__meta">

@@ -5,6 +5,9 @@
   </div>
   @if (permissions.has(P.Lending.Manage)) {
     <div class="actions">
+      @if (permissions.has(P.Retirement.Approve)) {
+        <ams-button (click)="openingOpen.set(true)" data-testid="lnd-opening-new">قرض قائم</ams-button>
+      }
       <ams-button variant="primary" (click)="wizardOpen.set(true)" data-testid="lnd-new">إعارة جديدة</ams-button>
     </div>
   }
@@ -73,7 +76,9 @@
         @if (d.lending.actualEndDate) {
           <div><dt>تاريخ الانتهاء</dt><dd>{{ formatDate(d.lending.actualEndDate) }}</dd></div>
         }
-        @if (d.lending.isHistorical) {
+        @if (d.lending.isOpening) {
+          <div><dt>إدخال</dt><dd>قرض قائم عند بدء النظام</dd></div>
+        } @else if (d.lending.isHistorical) {
           <div><dt>إدخال</dt><dd>إعارة سابقة (تاريخية)</dd></div>
         }
         @if (d.cancelReason) {
@@ -190,7 +195,7 @@
   @switch (dialog()) {
     @case ('period') {
       <div class="formgrid">
-        <ams-field label="نوع التعديل" kind="select" [options]="changeOptions" [value]="changeType()" (valueChange)="changeType.set($any($event) ?? 'Extend')" />
+        <ams-field label="نوع التعديل" kind="select" [options]="changeOptions()" [value]="changeType()" (valueChange)="changeType.set($any($event) ?? 'Extend')" />
         @if (changeType() !== 'ToOpen') {
           <ams-field label="تاريخ الإرجاع الجديد" kind="date" [minDate]="today" [value]="newDate()" (valueChange)="newDate.set($any($event) ?? '')" />
         }
@@ -234,3 +239,5 @@
 </ams-dialog>
 
 <app-lending-wizard [(open)]="wizardOpen" (created)="created($event)" />
+
+<app-opening-loan-dialog [(open)]="openingOpen" (created)="lendings.reload(); drawer.open($event)" />

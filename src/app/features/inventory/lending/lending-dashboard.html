@@ -23,7 +23,7 @@
                 <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'lendings', open: r.lendingId }" class="ltr">{{ r.number }}</a>
                 <span>{{ r.familyNameAr ?? '—' }} <span class="ltr muted">{{ r.familyNumber ?? '' }}</span></span>
                 <span class="muted">{{ r.expectedReturnDate ? 'حتى ' + formatDate(r.expectedReturnDate) : 'منذ ' + formatDate(r.lentOn) }}</span>
-                <ams-contact-links [phone]="r.receiverPhone" [name]="r.receiverName" [compact]="true" />
+                <ams-contact-links [phone]="r.contactPhone ?? r.receiverPhone" [name]="r.familyNameAr ?? r.receiverName" [compact]="true" />
               </li>
             }
           </ul>

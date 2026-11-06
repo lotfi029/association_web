@@ -25,6 +25,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { CONDITION_OPTIONS, LENDING_STATUS_OPTIONS, RETURN_OUTCOME_OPTIONS, dueBadge, lendingStatusVariant } from './lending-shared';
 import { LendingWizard } from './lending-wizard';
+import { OpeningLoanDialog } from './opening-loan-dialog';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم الإعارة' },
@@ -63,7 +64,7 @@ interface ReturnRow {
  * the M1 dialogs: تعديل المدة · استلام مرتجع · إلغاء · التسليم (pledge upload + print). «إعارة جديدة» opens the M6 wizard. */
 @Component({
   selector: 'app-lending-lendings',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink, LendingWizard],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink, LendingWizard, OpeningLoanDialog],
   templateUrl: './lendings-tab.html',
   styleUrl: './lending.scss',
 })
@@ -80,7 +81,11 @@ export class LendingLendingsTab {
   protected readonly columns = COLUMNS;
   protected readonly statusOptions = LENDING_STATUS_OPTIONS;
   protected readonly dueOptions = DUE_OPTIONS;
-  protected readonly changeOptions = PERIOD_CHANGE_OPTIONS;
+  /** LR-FIX-1: only the changes the API accepts for this period type - Fixed: extend / to open; Open: set an end date. */
+  protected readonly changeOptions = computed<readonly FieldOption[]>(() => {
+    const open = this.detail()?.lending.periodType === 'Open';
+    return PERIOD_CHANGE_OPTIONS.filter((o) => (open ? o.value === 'SetEndDate' : o.value !== 'SetEndDate'));
+  });
   protected readonly conditionOptions = CONDITION_OPTIONS;
   protected readonly outcomeOptions = RETURN_OUTCOME_OPTIONS;
   protected readonly variant = lendingStatusVariant;
@@ -134,6 +139,7 @@ export class LendingLendingsTab {
 
   // ─── wizard ───
   protected readonly wizardOpen = signal(false);
+  protected readonly openingOpen = signal(false);
 
   // ─── the lending page ───
   protected readonly detail = signal<LendingDetail | null>(null);
@@ -158,13 +164,18 @@ export class LendingLendingsTab {
     return f ? `${f.fullNameAr} (${f.number})` : '—';
   }
 
+  private loadSeq = 0;
+
   private async load(id: string): Promise<void> {
+    const seq = ++this.loadSeq;
     try {
       const [d, t] = await Promise.all([firstValueFrom(this.api.lending(id)), firstValueFrom(this.api.timeline(id))]);
+      if (seq !== this.loadSeq) return; // LR-FIX-1: a slower earlier answer never replaces the open lending
       this.detail.set(d);
       this.timeline.set(t);
       this.ref.resolveBeneficiaries([d.lending.familyId]);
     } catch (e) {
+      if (seq !== this.loadSeq) return;
       this.detail.set(null);
       this.errors.toastFor(e as HttpErrorResponse);
     }

@@ -9,6 +9,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { LendingApiService } from '@data/inventory/lending-api.service';
+import { StockApiService } from '@data/inventory/stock-api.service';
 import type { LendableUnitSummary, RetirementDetail, RetirementSummary } from '@data/inventory/models/lending.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -20,6 +21,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
@@ -53,12 +55,13 @@ type DialogKind = 'request' | 'approve' | 'reject' | 'cancel' | null;
  * approve (≠ the requester, server-checked), reject (note required), cancel (the requester, Pending only). */
 @Component({
   selector: 'app-lending-retirement',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
   templateUrl: './retirement-tab.html',
   styleUrl: './lending.scss',
 })
 export class LendingRetirementTab {
   private readonly api = inject(LendingApiService);
+  private readonly stock = inject(StockApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -120,10 +123,15 @@ export class LendingRetirementTab {
     });
   }
 
+  private loadSeq = 0;
+
   private async load(id: string): Promise<void> {
+    const seq = ++this.loadSeq;
     try {
-      this.detail.set(await firstValueFrom(this.api.retirement(id)));
+      const d = await firstValueFrom(this.api.retirement(id));
+      if (seq === this.loadSeq) this.detail.set(d);
     } catch (e) {
+      if (seq !== this.loadSeq) return;
       this.detail.set(null);
       this.errors.toastFor(e as HttpErrorResponse);
     }
@@ -140,11 +148,19 @@ export class LendingRetirementTab {
   protected readonly reqDetails = signal('');
   protected readonly reqUnits = signal<readonly LendableUnitSummary[]>([]);
   protected readonly reqPicked = signal<ReadonlySet<string>>(new Set());
+  protected readonly reqDisposal = signal('');
+  /** LR-FIX-1: quantity lines of ordinary (not lendable) products - `key` = productId|batchId of a stock row. */
+  protected readonly reqLines = signal<readonly { key: string; quantity: string }[]>([]);
+  protected readonly reqStock = signal<readonly { key: string; productId: string; batchId: string; quantity: number; label: string }[]>([]);
+  protected readonly stockOptions = computed<readonly FieldOption[]>(() => this.reqStock().map((r) => ({ value: r.key, label: r.label })));
+  protected readonly reqPhoto = signal<File | null>(null);
+  protected readonly reqMinutes = signal<File | null>(null);
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
     this.scope.warehouseScope().warehouses.filter((w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id)).map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
   private async loadUnits(warehouseId: string): Promise<void> {
+    void this.loadStock(warehouseId);
     try {
       const [a, m] = await Promise.all([
         firstValueFrom(this.api.units({ warehouseId, status: 'Available', page: 0, pageSize: 200 })),
@@ -156,9 +172,64 @@ export class LendingRetirementTab {
     }
   }
 
+  private stockSeq = 0;
+
+  /** The warehouse's stock rows of ordinary products (lendable ones are retired by unit). */
+  private async loadStock(warehouseId: string): Promise<void> {
+    const seq = ++this.stockSeq;
+    try {
+      const page = await this.stock.listAll(warehouseId);
+      if (seq !== this.stockSeq) return;
+      const products = this.ref.products();
+      let batch = 0;
+      this.reqStock.set(
+        page.items
+          .filter((r) => r.quantity > 0 && products.get(r.productId)?.isLendable !== true)
+          .map((r) => ({
+            key: `${r.productId}|${r.batchId}`,
+            productId: r.productId,
+            batchId: r.batchId,
+            quantity: r.quantity,
+            label: `${products.get(r.productId)?.nameAr ?? '—'} — دفعة ${++batch} — الرصيد ${r.quantity}`,
+          })),
+      );
+    } catch {
+      if (seq === this.stockSeq) this.reqStock.set([]);
+    }
+  }
+
   protected changeReqWarehouse(id: string): void {
     this.reqWarehouse.set(id);
     this.reqPicked.set(new Set());
+    this.reqLines.set([]);
+  }
+
+  protected addLine(): void {
+    this.reqLines.update((l) => [...l, { key: '', quantity: '1' }]);
+  }
+
+  protected setLine(i: number, patch: Partial<{ key: string; quantity: string }>): void {
+    this.reqLines.update((l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  }
+
+  protected removeLine(i: number): void {
+    this.reqLines.update((l) => l.filter((_, j) => j !== i));
+  }
+
+  /** The client checks: a stock row, a positive quantity, and the sum per row within its balance. */
+  private linesError(): string | null {
+    const sums = new Map<string, number>();
+    for (const l of this.reqLines()) {
+      const q = Number(l.quantity);
+      if (!l.key) return 'اختر الصنف والدفعة لكل بند كمية.';
+      if (!Number.isFinite(q) || q <= 0) return 'الكمية يجب أن تكون أكبر من صفر.';
+      sums.set(l.key, (sums.get(l.key) ?? 0) + q);
+    }
+    for (const [key, q] of sums) {
+      const row = this.reqStock().find((r) => r.key === key);
+      if (!row || q > row.quantity) return 'الكمية أكبر من رصيد الدفعة في المخزن.';
+    }
+    return null;
   }
 
   protected togglePick(id: string, on: boolean): void {
@@ -179,6 +250,10 @@ export class LendingRetirementTab {
       this.reqReason.set('Damaged');
       this.reqDetails.set('');
       this.reqPicked.set(new Set());
+      this.reqLines.set([]);
+      this.reqDisposal.set('');
+      this.reqPhoto.set(null);
+      this.reqMinutes.set(null);
     }
     this.dialog.set(kind);
   }
@@ -203,16 +278,42 @@ export class LendingRetirementTab {
       const d = this.detail();
       switch (this.dialog()) {
         case 'request': {
+          const lineError = this.linesError();
+          if (lineError) {
+            this.dialogError.set(lineError);
+            return;
+          }
+
+          if (this.reqPicked().size === 0 && this.reqLines().length === 0) {
+            this.dialogError.set('اختر جهازًا أو أضف بند كمية.');
+            return;
+          }
+
           const res = await firstValueFrom(
             this.api.requestRetirement({
               warehouseId: this.reqWarehouse(),
               reason: this.reqReason(),
               details: this.reqDetails().trim() || null,
-              disposalMethod: null,
+              disposalMethod: this.reqDisposal() || null,
               unitIds: [...this.reqPicked()],
-              lines: [],
+              lines: this.reqLines().map((l) => {
+                const row = this.reqStock().find((r) => r.key === l.key)!;
+                return { productId: row.productId, batchId: row.batchId, quantity: Number(l.quantity) };
+              }),
             }),
           );
+          // Photos / minutes go up after the request exists; a failed upload leaves the request and says so.
+          for (const [file, kind] of [
+            [this.reqPhoto(), 'Photo'],
+            [this.reqMinutes(), 'Minutes'],
+          ] as const) {
+            if (!file) continue;
+            try {
+              await firstValueFrom(this.api.uploadRetirementFile(res.id, file, kind));
+            } catch (e) {
+              this.errors.toastFor(e as HttpErrorResponse);
+            }
+          }
           this.toast.show('أُرسل طلب التكهين للاعتماد', 'success');
           this.dialog.set(null);
           this.requests.reload();

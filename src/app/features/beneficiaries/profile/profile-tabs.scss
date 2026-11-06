@@ -160,6 +160,14 @@
   gap: var(--s2);
 }
 
+.lnd-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: flex-end;
+  min-width: 0;
+}
+
 .lnd-h {
   margin: var(--s3) 0 0;
   font-size: 15px;

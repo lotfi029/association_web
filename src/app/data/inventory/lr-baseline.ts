@@ -1,11 +1,11 @@
 /**
  * LR (lending & retirement, `docs/LENDING-RETIREMENT-PLAN.md` W1–W4): the API commit the lending screens are built and
  * proved against, set from that commit's route table (`LendingEndpoints.cs`, `FamilyLendingEndpoints.cs`), never from a
- * branch name. API: association_api `claude/lending-retirement-inventory-crd699` @ `0066716` (L7b; draft PR #40).
+ * branch name. API: association_api `claude/lending-retirement-inventory-crd699` @ `34a3843` (LR-FIX-1; draft PR #40).
  * Coupled release: this web merges and deploys together with that API PR.
  */
 export const LR_BASELINE = {
-  apiCommit: '0066716',
+  apiCommit: '34a3843',
   routes: [
     'GET /api/inventory/lendable-units',
     'GET /api/inventory/lendable-units/facets',
@@ -14,6 +14,7 @@ export const LR_BASELINE = {
     'POST /api/inventory/lendable-units/register',
     'PUT /api/inventory/lendable-units/{id}/maintenance',
     'PUT /api/inventory/lendable-units/{id}/condition',
+    'POST /api/inventory/lendable-units/{id}/found',
     'PUT /api/inventory/products/{id}/lendable',
     'GET /api/inventory/lendings',
     'GET /api/inventory/lendings/dashboard',
@@ -26,6 +27,7 @@ export const LR_BASELINE = {
     'GET /api/inventory/lendings/{id}/timeline',
     'GET /api/inventory/lendings/{id}/pledge.pdf',
     'POST /api/inventory/lendings',
+    'POST /api/inventory/lendings/opening',
     'PUT /api/inventory/lendings/{id}/cancel',
     'PUT /api/inventory/lendings/{id}/handover',
     'PUT /api/inventory/lendings/{id}/period',
@@ -36,6 +38,7 @@ export const LR_BASELINE = {
     'GET /api/inventory/retirement-requests',
     'GET /api/inventory/retirement-requests/{id}',
     'POST /api/inventory/retirement-requests',
+    'POST /api/inventory/retirement-requests/{id}/attachments',
     'PUT /api/inventory/retirement-requests/{id}/approve',
     'PUT /api/inventory/retirement-requests/{id}/reject',
     'PUT /api/inventory/retirement-requests/{id}/cancel',
@@ -43,6 +46,7 @@ export const LR_BASELINE = {
     'GET /api/families/{id}/lendings',
     'GET /api/families/{id}/lendings/events',
     'GET /api/families/{id}/lendings/attachments',
+    'GET /api/families/{id}/lendings/attachments/{attachmentId}',
     'GET /api/families/{id}/lendings/need-links',
     'GET /api/families/{id}/lendings/member-counts',
     'GET /api/families/{id}/lendings/export.csv',

@@ -56,16 +56,21 @@
           <div class="full"><dt>ملاحظة القرار</dt><dd>{{ d.decisionNote }}</dd></div>
         }
       </dl>
+      @if (d.request.hasLostLines && d.request.status === 'Pending') {
+        <p class="muted" style="padding: 0 var(--s5)" data-testid="rtr-lost-note">يحتوي الطلب جهازًا مفقودًا — يُعتمد فقط. إن عُثر عليه لاحقًا يُسجَّل «عُثر عليه» من صفحة الجهاز.</p>
+      }
       <div class="actions cardactions">
         @if (d.request.status === 'Pending') {
           @if (d.request.canDecide) {
             <ams-button size="sm" variant="primary" (click)="openDialog('approve')" data-testid="rtr-approve">اعتماد</ams-button>
-            <ams-button size="sm" variant="danger" (click)="openDialog('reject')" data-testid="rtr-reject">رفض</ams-button>
+            @if (!d.request.hasLostLines) {
+              <ams-button size="sm" variant="danger" (click)="openDialog('reject')" data-testid="rtr-reject">رفض</ams-button>
+            }
           } @else if (permissions.has(P.Retirement.Approve)) {
             <span class="muted">طلبته أنت — يعتمده شخص آخر</span>
           }
-          @if (permissions.has(P.Retirement.Request)) {
-            <ams-button size="sm" (click)="openDialog('cancel')">إلغاء الطلب</ams-button>
+          @if (permissions.has(P.Retirement.Request) && d.request.isMine && !d.request.sourceReturnId) {
+            <ams-button size="sm" (click)="openDialog('cancel')" data-testid="rtr-cancel">إلغاء الطلب</ams-button>
           }
         }
         <ams-button size="sm" variant="ghost" (click)="drawer.close()">إغلاق</ams-button>
@@ -87,7 +92,12 @@
                     —
                   }
                 </td>
-                <td>{{ l.productNameAr }}</td>
+                <td>
+                  {{ l.productNameAr }}
+                  @if (l.isLost) {
+                    <ams-pill variant="danger">مفقود</ams-pill>
+                  }
+                </td>
                 <td>{{ l.quantity }}</td>
                 <td>{{ l.previousUnitStatus ? label('unitStatus', l.previousUnitStatus) : '—' }}</td>
               </tr>
@@ -105,6 +115,7 @@
       <div class="formgrid">
         <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="reqWarehouse()" (valueChange)="changeReqWarehouse($any($event) ?? '')" />
         <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="reqReason()" (valueChange)="reqReason.set($any($event) ?? 'Damaged')" />
+        <ams-field label="طريقة التصرف (اختياري)" kind="select" emptyLabel="بلا تحديد" [options]="disposalOptions" [value]="reqDisposal()" (valueChange)="reqDisposal.set($any($event) ?? '')" />
         <ams-field class="full" label="التفاصيل" kind="textarea" [value]="reqDetails()" (valueChange)="reqDetails.set($any($event) ?? '')" />
       </div>
       <p class="muted">الأجهزة (المتاحة أو في الصيانة) — المختار {{ reqPicked().size }}</p>
@@ -117,6 +128,21 @@
         } @empty {
           <p class="muted">لا أجهزة في هذا المخزن.</p>
         }
+      </div>
+      <p class="muted">أصناف عادية بالكمية (البطاطين وما يشبهها)</p>
+      <div class="stack" data-testid="rtr-lines">
+        @for (l of reqLines(); track $index; let i = $index) {
+          <div class="formgrid">
+            <ams-field label="الصنف والدفعة" kind="select" emptyLabel="اختر" [options]="stockOptions()" [value]="l.key" (valueChange)="setLine(i, { key: $any($event) ?? '' })" />
+            <ams-field label="الكمية" kind="number" [value]="l.quantity" (valueChange)="setLine(i, { quantity: $any($event) ?? '' })" />
+            <ams-button size="sm" variant="ghost" (click)="removeLine(i)">حذف البند</ams-button>
+          </div>
+        }
+        <ams-button size="sm" (click)="addLine()" data-testid="rtr-add-line">إضافة بند كمية</ams-button>
+      </div>
+      <div class="formgrid">
+        <ams-file-drop label="صور (اختياري)" (fileSelected)="reqPhoto.set($event)" (cleared)="reqPhoto.set(null)" />
+        <ams-file-drop label="محضر (اختياري)" (fileSelected)="reqMinutes.set($event)" (cleared)="reqMinutes.set(null)" />
       </div>
     }
     @case ('approve') {

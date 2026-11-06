@@ -137,3 +137,9 @@ ams-filter-bar {
 .neg {
   color: var(--danger);
 }
+
+/* LR-FIX-1: a household with overdue lent units reads red. */
+.lnd-overdue {
+  color: var(--danger);
+  font-weight: 600;
+}

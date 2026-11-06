@@ -1,0 +1,136 @@
+<div class="pagehead">
+  <div>
+    <h1>طلبات التكهين</h1>
+    <p>إخراج جهاز من الخدمة يمر بطلب واعتماد من شخص آخر.</p>
+  </div>
+  @if (permissions.has(P.Retirement.Request)) {
+    <div class="actions">
+      <ams-button variant="primary" (click)="openDialog('request')" data-testid="rtr-new">طلب تكهين</ams-button>
+    </div>
+  }
+</div>
+
+<div class="filters">
+  <ams-field label="الحالة" kind="select" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
+</div>
+
+@if (requests.isLoading() && !requests.hasValue()) {
+  <p class="muted">جارٍ التحميل…</p>
+} @else if (requests.error()) {
+  <ams-empty message="تعذّر تحميل طلبات التكهين." />
+} @else if (rows().length === 0) {
+  <ams-empty message="لا توجد طلبات تكهين." />
+} @else {
+  <ams-paged-table
+    label="طلبات التكهين"
+    [columns]="columns"
+    [rows]="rows()"
+    [rowId]="rowId"
+    [cellText]="cellText"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [totalCount]="total()"
+    (pageChanged)="paging.changed($event)"
+    (rowClicked)="drawer.open($event.id)"
+  >
+    <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+    <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="variant(row.status)">{{ row.statusAr }}</ams-pill></ng-template>
+  </ams-paged-table>
+}
+
+@if (detail(); as d) {
+  <div class="detail" data-testid="rtr-page">
+    <ams-card [heading]="'طلب التكهين ' + d.request.number" [subheading]="d.request.reasonAr">
+      <dl class="kv">
+        <div><dt>الحالة</dt><dd><ams-pill [variant]="variant(d.request.status)">{{ d.request.statusAr }}</ams-pill></dd></div>
+        <div><dt>المخزن</dt><dd>{{ ref.warehouses().get(d.request.warehouseId)?.nameAr ?? '—' }}</dd></div>
+        <div><dt>تاريخ الطلب</dt><dd>{{ formatInstant(d.request.requestedAtUtc) }}</dd></div>
+        @if (d.request.decidedAtUtc) {
+          <div><dt>تاريخ القرار</dt><dd>{{ formatInstant(d.request.decidedAtUtc) }}</dd></div>
+        }
+        <div><dt>طريقة التصرف</dt><dd>{{ d.request.disposalMethodAr ?? '—' }}</dd></div>
+        @if (d.details) {
+          <div class="full"><dt>التفاصيل</dt><dd>{{ d.details }}</dd></div>
+        }
+        @if (d.decisionNote) {
+          <div class="full"><dt>ملاحظة القرار</dt><dd>{{ d.decisionNote }}</dd></div>
+        }
+      </dl>
+      <div class="actions cardactions">
+        @if (d.request.status === 'Pending') {
+          @if (d.request.canDecide) {
+            <ams-button size="sm" variant="primary" (click)="openDialog('approve')" data-testid="rtr-approve">اعتماد</ams-button>
+            <ams-button size="sm" variant="danger" (click)="openDialog('reject')" data-testid="rtr-reject">رفض</ams-button>
+          } @else if (permissions.has(P.Retirement.Approve)) {
+            <span class="muted">طلبته أنت — يعتمده شخص آخر</span>
+          }
+          @if (permissions.has(P.Retirement.Request)) {
+            <ams-button size="sm" (click)="openDialog('cancel')">إلغاء الطلب</ams-button>
+          }
+        }
+        <ams-button size="sm" variant="ghost" (click)="drawer.close()">إغلاق</ams-button>
+      </div>
+    </ams-card>
+    <ams-card heading="البنود" [subheading]="d.lines.length + ' بند'">
+      <div class="tablewrap">
+        <table class="plain">
+          <thead>
+            <tr><th>الجهاز</th><th>الصنف</th><th>الكمية</th><th>الحالة قبل الطلب</th></tr>
+          </thead>
+          <tbody>
+            @for (l of d.lines; track l.id) {
+              <tr>
+                <td>
+                  @if (l.unitId) {
+                    <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'units', open: l.unitId }" class="ltr">{{ l.unitNumber }}</a>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td>{{ l.productNameAr }}</td>
+                <td>{{ l.quantity }}</td>
+                <td>{{ l.previousUnitStatus ? label('unitStatus', l.previousUnitStatus) : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ams-card>
+  </div>
+}
+
+<ams-dialog [open]="dialog() !== null" (closed)="dialog.set(null)" [title]="dialogTitle()" [busy]="busy()" [saveLabel]="dialog() === 'request' ? 'إرسال للاعتماد' : 'حفظ'" size="md" (saved)="save()">
+  @switch (dialog()) {
+    @case ('request') {
+      <div class="formgrid">
+        <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="reqWarehouse()" (valueChange)="changeReqWarehouse($any($event) ?? '')" />
+        <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="reqReason()" (valueChange)="reqReason.set($any($event) ?? 'Damaged')" />
+        <ams-field class="full" label="التفاصيل" kind="textarea" [value]="reqDetails()" (valueChange)="reqDetails.set($any($event) ?? '')" />
+      </div>
+      <p class="muted">الأجهزة (المتاحة أو في الصيانة) — المختار {{ reqPicked().size }}</p>
+      <div class="pickable" data-testid="rtr-units">
+        @for (u of reqUnits(); track u.id) {
+          <label>
+            <input type="checkbox" [checked]="reqPicked().has(u.id)" (change)="togglePick(u.id, $any($event.target).checked)" />
+            <span>{{ u.productNameAr }} · <span class="ltr">{{ u.unitNumber }}</span> · {{ u.statusAr }} · {{ u.conditionAr }}</span>
+          </label>
+        } @empty {
+          <p class="muted">لا أجهزة في هذا المخزن.</p>
+        }
+      </div>
+    }
+    @case ('approve') {
+      <ams-field label="طريقة التصرف" kind="select" emptyLabel="بلا تحديد" [options]="disposalOptions" [value]="disposal()" (valueChange)="disposal.set($any($event) ?? '')" />
+      <ams-field label="ملاحظة (اختياري)" kind="textarea" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
+    }
+    @case ('reject') {
+      <ams-field label="سبب الرفض" kind="textarea" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
+    }
+    @case ('cancel') {
+      <p>إلغاء الطلب يعيد الأجهزة إلى حالتها السابقة.</p>
+    }
+  }
+  @if (dialogError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-dialog>

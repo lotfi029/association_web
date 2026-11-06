@@ -1,0 +1,236 @@
+<div class="pagehead">
+  <div>
+    <h1>الإعارات</h1>
+    <p>كل إعارة بمستفيدها وأجهزتها ومدتها ومرتجعاتها.</p>
+  </div>
+  @if (permissions.has(P.Lending.Manage)) {
+    <div class="actions">
+      <ams-button variant="primary" (click)="wizardOpen.set(true)" data-testid="lnd-new">إعارة جديدة</ams-button>
+    </div>
+  }
+</div>
+
+<div class="filters">
+  <ams-field label="بحث" placeholder="رقم الإعارة أو اسم المستلم" [value]="search()" (valueChange)="search.set($any($event) ?? '')" />
+  <ams-field label="الحالة" kind="select" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
+  <ams-field label="الموعد" kind="select" emptyLabel="الكل" [options]="dueOptions" [value]="dueFilter()" (valueChange)="dueFilter.set($any($event) ?? '')" />
+</div>
+@if (familyFilter()) {
+  <p class="muted">
+    إعارات المستفيد {{ familyName(familyFilter()) }} —
+    <button type="button" class="linklike" (click)="familyFilter.set('')">عرض الكل</button>
+  </p>
+}
+
+@if (lendings.isLoading() && !lendings.hasValue()) {
+  <p class="muted">جارٍ التحميل…</p>
+} @else if (lendings.error()) {
+  <ams-empty message="تعذّر تحميل الإعارات." />
+} @else if (rows().length === 0) {
+  <ams-empty message="لا توجد إعارات مطابقة." />
+} @else {
+  <ams-paged-table
+    label="الإعارات"
+    [columns]="columns"
+    [rows]="rows()"
+    [rowId]="rowId"
+    [cellText]="cellText"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [totalCount]="total()"
+    (pageChanged)="paging.changed($event)"
+    (rowClicked)="drawer.open($event.id)"
+  >
+    <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+    <ng-template amsCellTemplate="due" let-row>
+      @if (due(row); as b) {
+        <ams-pill [variant]="b.variant">{{ b.label }}</ams-pill>
+      } @else {
+        —
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="variant(row.status)">{{ row.statusAr }}</ams-pill></ng-template>
+  </ams-paged-table>
+}
+
+@if (detail(); as d) {
+  <div class="detail" data-testid="lnd-lending-page">
+    <ams-card [heading]="'الإعارة ' + d.lending.number" [subheading]="d.lending.purpose">
+      <dl class="kv">
+        <div><dt>الحالة</dt><dd><ams-pill [variant]="variant(d.lending.status)">{{ d.lending.statusAr }}</ams-pill></dd></div>
+        <div>
+          <dt>المستفيد</dt>
+          <dd><a [routerLink]="['/beneficiaries', d.lending.familyId]" [queryParams]="{ tab: 'lendings' }" data-testid="lnd-family-link">{{ familyName(d.lending.familyId) }}</a></dd>
+        </div>
+        <div><dt>المخزن</dt><dd>{{ ref.warehouses().get(d.lending.warehouseId)?.nameAr ?? '—' }}</dd></div>
+        <div><dt>تاريخ الإعارة</dt><dd>{{ formatDate(d.lending.lentOn) }}</dd></div>
+        <div><dt>المدة</dt><dd>{{ d.lending.periodType === 'Open' ? 'مفتوحة حتى الإرجاع' : 'حتى ' + formatDate(d.lending.expectedReturnDate) }}</dd></div>
+        @if (due(d.lending); as b) {
+          <div><dt>الموعد</dt><dd><ams-pill [variant]="b.variant">{{ b.label }}</ams-pill></dd></div>
+        }
+        <div><dt>المستلم</dt><dd>{{ d.lending.receiverName }}</dd></div>
+        <div><dt>هاتف المستلم</dt><dd class="ltr">{{ d.lending.receiverPhone ?? '—' }}</dd></div>
+        @if (d.lending.actualEndDate) {
+          <div><dt>تاريخ الانتهاء</dt><dd>{{ formatDate(d.lending.actualEndDate) }}</dd></div>
+        }
+        @if (d.lending.isHistorical) {
+          <div><dt>إدخال</dt><dd>إعارة سابقة (تاريخية)</dd></div>
+        }
+        @if (d.cancelReason) {
+          <div class="full"><dt>سبب الإلغاء</dt><dd>{{ d.cancelReason }}</dd></div>
+        }
+        @if (d.notes) {
+          <div class="full"><dt>ملاحظات</dt><dd>{{ d.notes }}</dd></div>
+        }
+      </dl>
+      <div class="actions cardactions">
+        @if (d.lending.status !== 'Draft' && d.lending.status !== 'Cancelled') {
+          <ams-button size="sm" (click)="printPledge()" data-testid="lnd-print-pledge">طباعة الإقرار</ams-button>
+        }
+        @if (permissions.has(P.Lending.Manage)) {
+          @if (d.lending.status === 'Draft') {
+            <ams-button size="sm" variant="primary" (click)="openDialog('handover')" data-testid="lnd-handover">التسليم</ams-button>
+            <ams-button size="sm" (click)="printPledge()">طباعة الإقرار للتوقيع</ams-button>
+            <ams-button size="sm" variant="danger" (click)="openDialog('cancel')">إلغاء المسودة</ams-button>
+          }
+          @if (d.lending.status === 'Active' || d.lending.status === 'PartiallyReturned') {
+            <ams-button size="sm" variant="primary" (click)="openDialog('return')" data-testid="lnd-return">استلام مرتجع</ams-button>
+            <ams-button size="sm" (click)="openDialog('period')" data-testid="lnd-period">تعديل المدة</ams-button>
+          }
+        }
+        <ams-button size="sm" variant="ghost" (click)="drawer.close()">إغلاق</ams-button>
+      </div>
+    </ams-card>
+
+    <ams-card heading="الأجهزة" [subheading]="d.items.length + ' جهاز'">
+      <div class="tablewrap">
+        <table class="plain">
+          <thead>
+            <tr><th>الجهاز</th><th>الصنف</th><th>حالة التسليم</th><th>الإرجاع</th><th>النتيجة</th><th>حالة الجهاز الآن</th></tr>
+          </thead>
+          <tbody>
+            @for (i of d.items; track i.id) {
+              <tr>
+                <td><a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'units', open: i.unitId }" class="ltr">{{ i.unitNumber }}</a></td>
+                <td>{{ i.productNameAr }}@if (i.serialNumber) {<span class="muted ltr"> {{ i.serialNumber }}</span>}</td>
+                <td>{{ i.conditionOutAr }}</td>
+                <td>{{ i.returnedOn ? formatDate(i.returnedOn) : (i.isOpen ? 'لديه الآن' : '—') }}</td>
+                <td>{{ i.outcomeAr ?? '—' }}@if (i.conditionInAr) {<span class="muted"> · {{ i.conditionInAr }}</span>}</td>
+                <td>{{ i.unitStatusAr }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ams-card>
+
+    @if (d.periodChanges.length) {
+      <ams-card heading="تعديلات المدة">
+        <ol class="timeline">
+          @for (c of d.periodChanges; track c.id) {
+            <li>
+              <strong>{{ c.changeTypeAr }}</strong>
+              <div class="when">{{ formatInstant(c.atUtc) }} · {{ c.oldPeriodType === 'Open' ? 'مفتوحة' : formatDate(c.oldDate) }} ← {{ c.newPeriodType === 'Open' ? 'مفتوحة' : formatDate(c.newDate) }}</div>
+              <div class="muted">{{ c.reason }}</div>
+            </li>
+          }
+        </ol>
+      </ams-card>
+    }
+
+    @if (d.returns.length) {
+      <ams-card heading="المرتجعات">
+        <ul class="plainlist">
+          @for (r of d.returns; track r.id) {
+            <li>
+              <span class="ltr">{{ r.number }}</span> — {{ formatDate(r.returnedOn) }} — {{ r.returnedByName }} — {{ r.lines }} جهاز
+              <ams-button size="sm" variant="ghost" (click)="printReturn(r.id, r.number)">طباعة الإيصال</ams-button>
+            </li>
+          }
+        </ul>
+      </ams-card>
+    }
+
+    @if (d.attachments.length) {
+      <ams-card heading="المرفقات">
+        <ul class="plainlist">
+          @for (a of d.attachments; track a.id) {
+            <li>
+              <button type="button" class="linklike" (click)="download(a.id, a.originalName)">{{ a.originalName }}</button>
+              <span class="muted"> · {{ a.kind === 'Pledge' ? 'إقرار' : a.kind === 'Photo' ? 'صورة' : 'محضر' }} · {{ formatInstant(a.uploadedAtUtc) }}</span>
+            </li>
+          }
+        </ul>
+      </ams-card>
+    }
+
+    <ams-card heading="سجل الإعارة" [subheading]="timeline().length + ' حدث'">
+      <ol class="timeline" data-testid="lnd-timeline">
+        @for (e of timeline(); track $index) {
+          <li>
+            <strong>{{ e.kindAr }}</strong>
+            @if (e.unitNumber) {
+              <span class="ltr"> {{ e.unitNumber }}</span>
+            }
+            @if (e.documentNumber) {
+              <span class="ltr"> {{ e.documentNumber }}</span>
+            }
+            <div class="when">{{ formatInstant(e.atUtc) }}</div>
+            @if (e.note) {
+              <div class="muted">{{ e.note }}</div>
+            }
+          </li>
+        }
+      </ol>
+    </ams-card>
+  </div>
+}
+
+<ams-dialog [open]="dialog() !== null" (closed)="dialog.set(null)" [title]="dialogTitle()" [busy]="busy()" [saveLabel]="dialog() === 'cancel' ? 'إلغاء المسودة' : 'حفظ'" size="md" (saved)="save()">
+  @switch (dialog()) {
+    @case ('period') {
+      <div class="formgrid">
+        <ams-field label="نوع التعديل" kind="select" [options]="changeOptions" [value]="changeType()" (valueChange)="changeType.set($any($event) ?? 'Extend')" />
+        @if (changeType() !== 'ToOpen') {
+          <ams-field label="تاريخ الإرجاع الجديد" kind="date" [minDate]="today" [value]="newDate()" (valueChange)="newDate.set($any($event) ?? '')" />
+        }
+        <ams-field class="full" label="السبب" kind="textarea" [value]="reason()" (valueChange)="reason.set($any($event) ?? '')" />
+      </div>
+    }
+    @case ('return') {
+      <div class="formgrid">
+        <ams-field label="تاريخ الإرجاع" kind="date" [maxDate]="today" [value]="returnedOn()" (valueChange)="returnedOn.set($any($event) ?? '')" />
+        <ams-field label="سلّمه" [value]="returnedBy()" (valueChange)="returnedBy.set($any($event) ?? '')" />
+        <ams-field label="مخزن الاستلام" kind="select" [options]="warehouseOptions()" [value]="returnWarehouse()" (valueChange)="returnWarehouse.set($any($event) ?? '')" />
+      </div>
+      <div class="returnrows" data-testid="lnd-return-rows">
+        @for (r of returnRows(); track r.itemId; let i = $index) {
+          <fieldset class="returnrow">
+            <legend>
+              <label><input type="checkbox" [checked]="r.included" (change)="setRow(i, { included: $any($event.target).checked })" /> {{ r.label }}</label>
+            </legend>
+            @if (r.included) {
+              <div class="formgrid">
+                <ams-field label="الحالة عند الإرجاع" kind="select" [options]="conditionOptions" [value]="r.conditionIn" (valueChange)="setRow(i, { conditionIn: $any($event) })" />
+                <ams-field label="النتيجة" kind="select" [options]="outcomeOptions" [value]="r.outcome" (valueChange)="setRow(i, { outcome: $any($event) })" />
+                <ams-field class="full" label="ملاحظة" [value]="r.note" (valueChange)="setRow(i, { note: $any($event) ?? '' })" />
+              </div>
+            }
+          </fieldset>
+        }
+      </div>
+    }
+    @case ('cancel') {
+      <ams-field label="سبب الإلغاء" kind="textarea" [value]="reason()" (valueChange)="reason.set($any($event) ?? '')" />
+    }
+    @case ('handover') {
+      <p class="muted">بالتسليم تخرج الأجهزة من المخزن وتُسجَّل لدى المستفيد. ارفع الإقرار الموقّع (مطلوب إذا كان الإعداد يطلبه).</p>
+      <ams-file-drop label="الإقرار الموقّع (PDF أو صورة)" [allowedExtensions]="['.pdf', '.jpg', '.jpeg', '.png']" (fileSelected)="pledgeFile.set($event)" (cleared)="pledgeFile.set(null)" />
+    }
+  }
+  @if (dialogError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<app-lending-wizard [(open)]="wizardOpen" (created)="created($event)" />

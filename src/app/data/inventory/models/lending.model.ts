@@ -1,0 +1,378 @@
+/** LR (lending & retirement): the API contracts, mirrored field-for-field from association_api
+ * `Inventory.Contracts/Lending/LendingContracts.cs` and `ILendingDirectory.cs`. Enum values travel as names. */
+
+export type UnitStatus = 'Available' | 'OnLoan' | 'UnderMaintenance' | 'PendingRetirement' | 'Retired' | 'Voided';
+export type UnitCondition = 'New' | 'Good' | 'Fair' | 'Poor' | 'Damaged';
+export type LendingStatus = 'Draft' | 'Active' | 'PartiallyReturned' | 'Returned' | 'Cancelled';
+export type PeriodType = 'Fixed' | 'Open';
+export type ReturnOutcome = 'ToStock' | 'ToMaintenance' | 'ToRetirement' | 'Lost';
+
+export interface UnitHolder {
+  readonly lendingId: string;
+  readonly lendingNumber: string;
+  readonly familyId: string;
+  readonly beneficiaryId: string | null;
+  readonly lentOn: string;
+  readonly periodType: PeriodType;
+  readonly expectedReturnDate: string | null;
+}
+
+export interface LendableUnitSummary {
+  readonly id: string;
+  readonly unitNumber: string;
+  readonly productId: string;
+  readonly productNameAr: string;
+  readonly batchId: string;
+  readonly supplierId: string | null;
+  readonly warehouseId: string | null;
+  readonly serialNumber: string | null;
+  readonly status: UnitStatus;
+  readonly statusAr: string;
+  readonly condition: UnitCondition;
+  readonly conditionAr: string;
+  readonly acquiredOn: string;
+  readonly timesLent: number;
+  readonly unitValue: number | null;
+  readonly holder: UnitHolder | null;
+}
+
+export interface LendableUnitDetail {
+  readonly unit: LendableUnitSummary;
+  readonly sourceReceiptId: string | null;
+  readonly notes: string | null;
+}
+
+export interface UnitEventItem {
+  readonly id: string;
+  readonly occurredAtUtc: string;
+  readonly eventType: string;
+  readonly eventTypeAr: string;
+  readonly statusBefore: UnitStatus | null;
+  readonly statusAfter: UnitStatus;
+  readonly conditionBefore: UnitCondition | null;
+  readonly conditionAfter: UnitCondition;
+  readonly warehouseIdBefore: string | null;
+  readonly warehouseId: string | null;
+  readonly familyId: string | null;
+  readonly beneficiaryId: string | null;
+  readonly documentType: string | null;
+  readonly documentId: string | null;
+  readonly documentNumber: string | null;
+  readonly note: string | null;
+  readonly byEmployeeId: string | null;
+}
+
+export interface UnitFacets {
+  readonly total: number;
+  readonly facets: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
+export interface LendingSummary {
+  readonly id: string;
+  readonly number: string;
+  readonly familyId: string;
+  readonly beneficiaryId: string | null;
+  readonly needLineId: string | null;
+  readonly warehouseId: string;
+  readonly purpose: string;
+  readonly periodType: PeriodType;
+  readonly periodTypeAr: string;
+  readonly lentOn: string;
+  readonly expectedReturnDate: string | null;
+  readonly actualEndDate: string | null;
+  readonly status: LendingStatus;
+  readonly statusAr: string;
+  readonly unitCount: number;
+  readonly openUnitCount: number;
+  readonly isOverdue: boolean;
+  readonly isDueSoon: boolean;
+  readonly isOpenFollowUp: boolean;
+  readonly daysOut: number | null;
+  readonly isHistorical: boolean;
+  readonly receiverName: string;
+  readonly receiverPhone: string | null;
+  readonly handedOverAtUtc: string | null;
+}
+
+export interface LendingItemDetail {
+  readonly id: string;
+  readonly unitId: string;
+  readonly unitNumber: string;
+  readonly productId: string;
+  readonly productNameAr: string;
+  readonly serialNumber: string | null;
+  readonly conditionOut: UnitCondition;
+  readonly conditionOutAr: string;
+  readonly notesOut: string | null;
+  readonly returnedOn: string | null;
+  readonly outcome: string | null;
+  readonly outcomeAr: string | null;
+  readonly returnId: string | null;
+  readonly returnNumber: string | null;
+  readonly conditionIn: UnitCondition | null;
+  readonly conditionInAr: string | null;
+  readonly unitStatus: UnitStatus;
+  readonly unitStatusAr: string;
+  readonly isOpen: boolean;
+}
+
+export interface PeriodChangeItem {
+  readonly id: string;
+  readonly changeType: string;
+  readonly changeTypeAr: string;
+  readonly oldPeriodType: PeriodType;
+  readonly oldDate: string | null;
+  readonly newPeriodType: PeriodType;
+  readonly newDate: string | null;
+  readonly reason: string;
+  readonly byEmployeeId: string;
+  readonly atUtc: string;
+}
+
+export interface LendingReturnSummary {
+  readonly id: string;
+  readonly number: string;
+  readonly returnedOn: string;
+  readonly returnedByName: string;
+  readonly warehouseId: string;
+  readonly lines: number;
+}
+
+export interface LendingAttachmentItem {
+  readonly id: string;
+  readonly kind: string;
+  readonly originalName: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly uploadedAtUtc: string;
+}
+
+export interface LendingDetail {
+  readonly lending: LendingSummary;
+  readonly receiverNationalId: string | null;
+  readonly pledgeAttachmentId: string | null;
+  readonly createdByEmployeeId: string;
+  readonly handedOverByEmployeeId: string | null;
+  readonly cancelReason: string | null;
+  readonly notes: string | null;
+  readonly mergedFromFamilyId: string | null;
+  readonly items: readonly LendingItemDetail[];
+  readonly periodChanges: readonly PeriodChangeItem[];
+  readonly returns: readonly LendingReturnSummary[];
+  readonly attachments: readonly LendingAttachmentItem[];
+}
+
+export interface LendingTimelineItem {
+  readonly atUtc: string;
+  readonly kind: string;
+  readonly kindAr: string;
+  readonly unitNumber: string | null;
+  readonly documentNumber: string | null;
+  readonly note: string | null;
+  readonly byEmployeeId: string | null;
+}
+
+export interface CreateLendingCommand {
+  readonly familyId: string;
+  readonly beneficiaryId: string | null;
+  readonly needLineId: string | null;
+  readonly warehouseId: string;
+  readonly purpose: string;
+  readonly periodType: PeriodType;
+  readonly lentOn: string | null;
+  readonly expectedReturnDate: string | null;
+  readonly receiverName: string;
+  readonly receiverNationalId: string | null;
+  readonly receiverPhone: string | null;
+  readonly isHistorical: boolean;
+  readonly notes: string | null;
+  readonly unitIds: readonly string[];
+}
+
+export interface LendingCreated {
+  readonly id: string;
+  readonly number: string;
+  readonly warnings: readonly string[];
+}
+
+export interface LendingPeriodDefault {
+  readonly days: number;
+  readonly dueSoonDays: number;
+  readonly pledgeRequired: boolean;
+}
+
+export interface ReturnLineInput {
+  readonly lendingItemId: string;
+  readonly conditionIn: UnitCondition;
+  readonly outcome: ReturnOutcome;
+  readonly note: string | null;
+}
+
+export interface LendingReturnCreated {
+  readonly id: string;
+  readonly number: string;
+  readonly lendingStatus: LendingStatus;
+  readonly retirementRequestId: string | null;
+  readonly retirementNumber: string | null;
+}
+
+export interface RetirementSummary {
+  readonly id: string;
+  readonly number: string;
+  readonly warehouseId: string;
+  readonly reason: string;
+  readonly reasonAr: string;
+  readonly disposalMethod: string | null;
+  readonly disposalMethodAr: string | null;
+  readonly status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+  readonly statusAr: string;
+  readonly requestedByEmployeeId: string;
+  readonly requestedAtUtc: string;
+  readonly decidedByEmployeeId: string | null;
+  readonly decidedAtUtc: string | null;
+  readonly lines: number;
+  readonly totalValue: number | null;
+  readonly sourceReturnId: string | null;
+  readonly canDecide: boolean;
+}
+
+export interface RetirementLineDetail {
+  readonly id: string;
+  readonly unitId: string | null;
+  readonly unitNumber: string | null;
+  readonly productId: string;
+  readonly productNameAr: string;
+  readonly batchId: string;
+  readonly quantity: number;
+  readonly previousUnitStatus: string | null;
+  readonly unitValueSnapshot: number | null;
+}
+
+export interface RetirementDetail {
+  readonly request: RetirementSummary;
+  readonly details: string | null;
+  readonly decisionNote: string | null;
+  readonly lines: readonly RetirementLineDetail[];
+}
+
+export interface LendingDashboardRow {
+  readonly lendingId: string;
+  readonly number: string;
+  readonly familyId: string;
+  readonly familyNumber: string | null;
+  readonly familyNameAr: string | null;
+  readonly receiverName: string;
+  readonly receiverPhone: string | null;
+  readonly lentOn: string;
+  readonly expectedReturnDate: string | null;
+  readonly openUnits: number;
+  readonly daysOut: number;
+}
+
+export interface LendingDashboard {
+  readonly available: number;
+  readonly onLoan: number;
+  readonly openEnded: number;
+  readonly overdue: number;
+  readonly dueSoon: number;
+  readonly underMaintenance: number;
+  readonly pendingRetirementRequests: number;
+  readonly overdueList: readonly LendingDashboardRow[];
+  readonly dueSoonList: readonly LendingDashboardRow[];
+  readonly openFollowUpList: readonly LendingDashboardRow[];
+}
+
+export interface SupplierLendingUnits {
+  readonly units: number;
+  readonly available: number;
+  readonly onLoan: number;
+  readonly totalLoans: number;
+  readonly householdsServed: number;
+  readonly retired: number;
+  readonly byProduct: readonly { readonly productId: string; readonly productNameAr: string; readonly units: number; readonly onLoan: number; readonly retired: number; readonly timesLent: number }[];
+}
+
+// ─── the beneficiary pages (B1) ─────────────────────────────────────────────────────────────────
+
+export interface FamilyLendingSummary {
+  readonly openUnits: number;
+  readonly overdueUnits: number;
+  readonly openEndedUnits: number;
+  readonly dueSoonUnits: number;
+  readonly totalUnitsEverLent: number;
+  readonly returnedOnTime: number;
+  readonly returnedLate: number;
+  readonly lost: number;
+  readonly returnedDamaged: number;
+  readonly lastLentOn: string | null;
+  readonly lastReturnedOn: string | null;
+}
+
+export interface FamilyLendingItem {
+  readonly lendingId: string;
+  readonly lendingNumber: string;
+  readonly lendingStatus: LendingStatus;
+  readonly lendingItemId: string;
+  readonly unitId: string;
+  readonly unitNumber: string;
+  readonly productId: string;
+  readonly productNameAr: string;
+  readonly serialNumber: string | null;
+  readonly beneficiaryId: string | null;
+  readonly needLineId: string | null;
+  readonly purpose: string;
+  readonly warehouseId: string;
+  readonly lentOn: string;
+  readonly periodType: PeriodType;
+  readonly periodTypeAr: string;
+  readonly expectedReturnDate: string | null;
+  readonly actualEndDate: string | null;
+  readonly daysWithFamily: number;
+  readonly conditionOut: UnitCondition;
+  readonly conditionOutAr: string;
+  readonly conditionIn: UnitCondition | null;
+  readonly conditionInAr: string | null;
+  readonly state: 'open' | 'closed';
+  readonly outcome: string | null;
+  readonly outcomeAr: string | null;
+  readonly returnId: string | null;
+  readonly returnNumber: string | null;
+  readonly isOverdue: boolean;
+  readonly isDueSoon: boolean;
+  readonly isOpenFollowUp: boolean;
+  readonly returnedLate: boolean;
+  readonly canManage: boolean;
+  readonly familyId: string;
+}
+
+export interface FamilyLendingEvent {
+  readonly id: string;
+  readonly atUtc: string;
+  readonly eventType: string;
+  readonly eventTypeAr: string;
+  readonly unitNumber: string;
+  readonly productNameAr: string;
+  readonly documentType: string | null;
+  readonly documentId: string | null;
+  readonly documentNumber: string | null;
+  readonly beneficiaryId: string | null;
+  readonly note: string | null;
+}
+
+export interface FamilyPledge {
+  readonly attachmentId: string;
+  readonly lendingId: string;
+  readonly lendingNumber: string;
+  readonly originalName: string;
+  readonly uploadedAtUtc: string;
+}
+
+export interface NeedLineLendingLink {
+  readonly needLineId: string;
+  readonly lendingId: string;
+  readonly number: string;
+  readonly lentOn: string;
+  readonly status: LendingStatus;
+  readonly statusAr: string;
+  readonly actualEndDate: string | null;
+}

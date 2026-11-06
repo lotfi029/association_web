@@ -43,6 +43,8 @@ export const ENUM_LABELS = {
     'Inventory.KitchenIssues': 'الصرف للمطابخ',
     'Inventory.KitchenReturns': 'مرتجعات المطابخ',
     'Inventory.Products': 'الأصناف',
+    'Inventory.Lending': 'الإعارة والأجهزة',
+    'Inventory.Retirement': 'التكهين',
     'Inventory.PurchaseOrders': 'أوامر الشراء',
     'Inventory.Receipts': 'الاستلام',
     'Inventory.Reports': 'تقارير المخزون',
@@ -354,6 +356,36 @@ export const ENUM_LABELS = {
   borrowerStatus: { NotStarted: 'لم يبدأ', Regular: 'منتظم', Late: 'متأخر', Paid: 'مسدد بالكامل', WrittenOff: 'معفى', Cancelled: 'ملغي', NoFunding: 'بدون تمويل' },
   /** `PayrollDocumentItem.kind`. */
   payrollDocumentKind: { Payment: 'مصروف الصافي', Owed: 'مستحقات علينا' },
+  /** LR: twins of the API's `Inventory.Domain/Lending/LendingEnums.cs` `LendingLabels` (an Arabic change updates both repos). */
+  unitStatus: {
+    Available: 'متاح',
+    OnLoan: 'معار',
+    UnderMaintenance: 'في الصيانة',
+    PendingRetirement: 'بانتظار التكهين',
+    Retired: 'مُكهَّن',
+    Voided: 'ملغى',
+  },
+  unitCondition: { New: 'جديد', Good: 'جيد', Fair: 'مقبول', Poor: 'ضعيف', Damaged: 'تالف' },
+  lendingStatus: {
+    Draft: 'مسودة',
+    Active: 'لدى المستفيد',
+    PartiallyReturned: 'مُعاد جزئيًا',
+    Returned: 'مُعاد',
+    Cancelled: 'ملغاة',
+  },
+  lendingPeriodType: { Fixed: 'لمدة محددة', Open: 'مفتوحة حتى الإرجاع' },
+  periodChangeType: { Extend: 'تمديد', ToOpen: 'تحويل إلى مفتوحة', SetEndDate: 'تحديد تاريخ إرجاع' },
+  returnOutcome: { ToStock: 'إلى المخزن', ToMaintenance: 'إلى الصيانة', ToRetirement: 'للتكهين', Lost: 'مفقود' },
+  retirementReason: {
+    Damaged: 'تالف',
+    Obsolete: 'متقادم',
+    Unusable: 'غير صالح للاستخدام',
+    Lost: 'مفقود',
+    Expired: 'منتهي الصلاحية',
+    Other: 'أخرى',
+  },
+  disposalMethod: { Scrap: 'إتلاف', DonateOut: 'تبرع لجهة أخرى', Sell: 'بيع', ReturnToDonor: 'إرجاع للمتبرع', Other: 'أخرى' },
+  retirementStatus: { Pending: 'بانتظار الاعتماد', Approved: 'معتمد', Rejected: 'مرفوض', Cancelled: 'ملغى' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

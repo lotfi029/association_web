@@ -161,6 +161,16 @@
               (valueChange)="updateLineField('unitValue', $any($event))"
             />
             <ams-field label="ملاحظات (اختياري)" [value]="lineForm().notes" (valueChange)="updateLineField('notes', $any($event))" />
+            @if (isLendable(lineForm().productId)) {
+              <ams-field
+                label="الأرقام التسلسلية (اختياري، رقم في كل سطر)"
+                hint="صنف قابل للإعارة: كل وحدة تُسجَّل جهازًا برقم"
+                kind="textarea"
+                [value]="lineForm().serials"
+                (valueChange)="updateLineField('serials', $any($event) ?? '')"
+                data-testid="receipt-serials"
+              />
+            }
           </div>
           @if (lineError(); as msg) {
             <p class="inline-error">{{ msg }}</p>

@@ -6,7 +6,7 @@ describe('enum-labels registry (W0)', () => {
     expect(enumLabel('permissionModule', 'Finance')).toBe('الحسابات');
     expect(enumLabel('permissionEntity', 'Kitchen.Seasons')).toBe('مواسم المطبخ');
     expect(Object.keys(ENUM_LABELS.permissionModule)).toHaveLength(6);
-    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(58);
+    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(60);
   });
 
   it('copies the FR-017 extras words from KitchenCsvLabels.cs (KXW-0)', () => {

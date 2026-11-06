@@ -29,6 +29,8 @@ export interface StockReceiptItemDetail {
   readonly expiryDate: string | null;
   readonly unitValue: number | null;
   readonly notes: string | null;
+  /** LR (D5): a lendable product's serials, one per unit (optional). */
+  readonly serialNumbers?: readonly string[] | null;
 }
 
 export interface StockReceiptDetail extends StockReceiptSummary {
@@ -59,6 +61,7 @@ export interface AddReceiptItemRequest {
   readonly expiryDate?: string | null;
   readonly unitValue?: number | null;
   readonly notes?: string | null;
+  readonly serialNumbers?: readonly string[] | null;
 }
 
 /** PUT `/api/inventory/receipts/items/{itemId}` — no `productId` (immutable once added, same

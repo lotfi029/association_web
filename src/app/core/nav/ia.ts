@@ -240,6 +240,22 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
+        // LR (plan §11): lending & retirement «الإعارة والتكهين».
+        id: 'lend',
+        label: 'الإعارة',
+        title: 'الإعارة والتكهين',
+        icon: 'repeat',
+        path: '/inventory/lending',
+        tabParam: 'tab',
+        actions: [{ id: 'lending', label: 'إعارة جديدة', detail: 'أجهزة تُسلَّم لمستفيد وتعود', tab: 'lendings', permission: 'Inventory.Lending.Manage' }],
+        tabs: [
+          tab('dash', 'لوحة الإعارة', ['Inventory.Lending.View'], 'warehouse'),
+          tab('lendings', 'الإعارات', ['Inventory.Lending.View'], 'warehouse'),
+          tab('units', 'الأجهزة', ['Inventory.Lending.View'], 'warehouse'),
+          tab('retirement', 'طلبات التكهين', ['Inventory.Retirement.Request', 'Inventory.Retirement.Approve'], 'warehouse'),
+        ],
+      },
+      {
         id: 'stock',
         label: 'الأرصدة والحركات',
         icon: 'layers',

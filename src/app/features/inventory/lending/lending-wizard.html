@@ -1,0 +1,177 @@
+<ams-form-wizard
+  [(open)]="open"
+  [(step)]="step"
+  title="إعارة جديدة"
+  [subtitle]="family()?.nameAr ?? null"
+  [steps]="steps"
+  [validate]="validate"
+  [errorMap]="errorMap"
+  [busy]="busy()"
+  [dirty]="dirty()"
+  [saveLabel]="handNow() ? 'حفظ وتسليم' : 'حفظ مسودة'"
+  testId="lnd-wizard"
+  (saved)="save()"
+>
+  <ng-template amsWizardStep="target">
+    <div class="stack">
+      @if (family(); as f) {
+        <p>
+          المستفيد: <b>{{ f.nameAr }}</b> · <span class="ltr">{{ f.familyNumber }}</span> ·
+          <ams-pill [variant]="f.status === 'Active' ? 'success' : f.status === 'Inactive' ? 'archived' : 'warning'">{{ f.statusAr }}</ams-pill>
+          <button type="button" class="linklike" (click)="family.set(null)">تغيير</button>
+        </p>
+        @if (f.status === 'Suspended') {
+          <p class="warn" data-testid="lnd-suspended-warning">المستفيد موقوف — تُسجَّل الإعارة مع تنبيه.</p>
+        }
+        @if (wizard()?.error('family'); as e) {
+          <p class="inline-error" aria-invalid="true">{{ e }}</p>
+        }
+        @if (summary(); as s) {
+          <div class="strip" data-testid="lnd-commitment-strip" aria-label="سجل الالتزام">
+            <div><span class="muted">لديه الآن</span><b>{{ s.openUnits }}</b></div>
+            <div><span class="muted">متأخرة</span><b>{{ s.overdueUnits }}</b></div>
+            <div><span class="muted">أُعيدت في موعدها</span><b>{{ s.returnedOnTime }}</b></div>
+            <div><span class="muted">أُعيدت متأخرة</span><b>{{ s.returnedLate }}</b></div>
+            <div><span class="muted">فُقدت</span><b>{{ s.lost }}</b></div>
+            <div><span class="muted">أُعيدت تالفة</span><b>{{ s.returnedDamaged }}</b></div>
+          </div>
+        }
+        <ams-field
+          label="الفرد المستفيد (اختياري)"
+          kind="select"
+          emptyLabel="المستفيد كله"
+          [options]="memberOptions()"
+          [value]="memberId()"
+          [error]="wizard()?.error('member') ?? null"
+          (valueChange)="memberId.set($any($event) ?? '')"
+        />
+        <ams-field
+          label="بند الاحتياج (اختياري)"
+          kind="select"
+          emptyLabel="بلا بند"
+          [options]="lineOptions()"
+          [value]="needLineId()"
+          [error]="wizard()?.error('needLine') ?? null"
+          (valueChange)="pickLine($any($event) ?? '')"
+        />
+      } @else {
+        <ams-field label="ابحث عن المستفيد" placeholder="الاسم أو رقم المستفيد" [value]="familySearch()" [error]="wizard()?.error('family') ?? null" (valueChange)="familySearch.set($any($event) ?? '')" />
+        <div class="pickable" role="list" data-testid="lnd-family-results">
+          @for (r of familyResults(); track r.id) {
+            <label role="listitem">
+              <input type="radio" name="lnd-family" (change)="pickFamily(r)" />
+              <span>{{ r.nameAr }} · <span class="ltr">{{ r.familyNumber }}</span> · {{ r.statusAr }}</span>
+            </label>
+          } @empty {
+            @if (familySearch().trim().length >= 2) {
+              <p class="muted">لا نتائج.</p>
+            }
+          }
+        </div>
+      }
+    </div>
+  </ng-template>
+
+  <ng-template amsWizardStep="units">
+    <div class="stack">
+      <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="warehouseId()" [error]="wizard()?.error('warehouse') ?? null" (valueChange)="changeWarehouse($any($event) ?? '')" />
+      <ams-field label="بحث في الأجهزة المتاحة" placeholder="رقم الجهاز أو الرقم التسلسلي أو الصنف" [value]="unitSearch()" (valueChange)="unitSearch.set($any($event) ?? '')" />
+      @if (wizard()?.error('units'); as e) {
+        <p class="inline-error" aria-invalid="true">{{ e }}</p>
+      }
+      <p class="muted">المختار: {{ picked().length }} جهاز</p>
+      <div class="pickable" data-testid="lnd-unit-results">
+        @for (u of unitResults(); track u.id) {
+          <label>
+            <input type="checkbox" [checked]="isPicked(u)" [disabled]="u.condition === 'Damaged'" (change)="toggleUnit(u, $any($event.target).checked)" />
+            <span>
+              {{ u.productNameAr }} · <span class="ltr">{{ u.unitNumber }}</span>
+              @if (u.serialNumber) {
+                · <span class="ltr">{{ u.serialNumber }}</span>
+              }
+              · {{ u.conditionAr }}
+              @if (u.condition === 'Damaged') {
+                <span class="muted"> (تالف — لا يُعار)</span>
+              }
+            </span>
+          </label>
+        } @empty {
+          <p class="muted">لا أجهزة متاحة في هذا المخزن.</p>
+        }
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template amsWizardStep="period">
+    <div class="formgrid">
+      <ams-field class="full" label="الغرض" [value]="purpose()" [error]="wizard()?.error('purpose') ?? null" (valueChange)="purpose.set($any($event) ?? '')" />
+      @if (canHistorical) {
+        <label class="full"><input type="checkbox" [checked]="historical()" (change)="setHistorical($any($event.target).checked)" /> إعارة سابقة (إدخال تاريخي)</label>
+      }
+      <ams-field
+        label="تاريخ الإعارة"
+        kind="date"
+        [maxDate]="today"
+        [value]="lentOn()"
+        [error]="wizard()?.error('lentOn') ?? null"
+        (valueChange)="lentOn.set($any($event) ?? '')"
+      />
+      <ams-field label="نوع المدة" kind="select" [options]="periodOptions" [value]="periodType()" (valueChange)="periodType.set($any($event) ?? 'Fixed')" />
+      @if (periodType() === 'Fixed') {
+        <ams-field
+          label="تاريخ الإرجاع المتوقع"
+          kind="date"
+          [minDate]="historical() ? null : today"
+          [value]="expected()"
+          [hint]="periodDefault() ? 'المدة الافتراضية ' + periodDefault()!.days + ' يومًا' : ''"
+          [error]="wizard()?.error('expected') ?? null"
+          (valueChange)="expected.set($any($event) ?? '')"
+        />
+      }
+      <ams-field label="اسم المستلم" [value]="receiverName()" [error]="wizard()?.error('receiver') ?? null" (valueChange)="receiverName.set($any($event) ?? '')" />
+      <ams-field label="الرقم القومي للمستلم (اختياري)" [value]="receiverNationalId()" (valueChange)="receiverNationalId.set($any($event) ?? '')" />
+      <ams-field label="هاتف المستلم (اختياري)" [value]="receiverPhone()" (valueChange)="receiverPhone.set($any($event) ?? '')" />
+      <ams-field class="full" label="ملاحظات (اختياري)" kind="textarea" [value]="notes()" (valueChange)="notes.set($any($event) ?? '')" />
+    </div>
+  </ng-template>
+
+  <ng-template amsWizardStep="pledge">
+    <div class="stack">
+      <label><input type="radio" name="lnd-hand" [checked]="handNow()" (change)="handNow.set(true)" /> التسليم الآن</label>
+      <label><input type="radio" name="lnd-hand" [checked]="!handNow()" (change)="handNow.set(false)" /> حفظ مسودة (لطباعة الإقرار وتوقيعه أولًا)</label>
+      @if (handNow()) {
+        <p class="muted">
+          @if (periodDefault()?.pledgeRequired && !historical()) {
+            الإقرار الموقّع مطلوب عند التسليم.
+          } @else {
+            الإقرار الموقّع اختياري.
+          }
+        </p>
+        <ams-file-drop label="الإقرار الموقّع (PDF أو صورة)" (fileSelected)="pledgeFile.set($event)" (cleared)="pledgeFile.set(null)" />
+        @if (wizard()?.error('pledge'); as e) {
+          <p class="inline-error" aria-invalid="true">{{ e }}</p>
+        }
+      }
+    </div>
+  </ng-template>
+
+  <ng-template amsWizardStep="review">
+    <dl class="kv">
+      <div><dt>المستفيد</dt><dd>{{ family()?.nameAr ?? '—' }}</dd></div>
+      <div><dt>المخزن</dt><dd>{{ scope.warehouseScope().warehouses.find(w => w.id === warehouseId())?.nameAr ?? '—' }}</dd></div>
+      <div class="full">
+        <dt>الأجهزة</dt>
+        <dd>
+          @for (u of picked(); track u.id) {
+            <div>{{ u.productNameAr }} · <span class="ltr">{{ u.unitNumber }}</span></div>
+          }
+        </dd>
+      </div>
+      <div><dt>الغرض</dt><dd>{{ purpose() }}</dd></div>
+      <div><dt>تاريخ الإعارة</dt><dd>{{ formatDate(lentOn()) }}</dd></div>
+      <div><dt>المدة</dt><dd>{{ periodType() === 'Open' ? 'مفتوحة حتى الإرجاع' : 'حتى ' + formatDate(expected()) }}</dd></div>
+      <div><dt>المستلم</dt><dd>{{ receiverName() }}</dd></div>
+      <div><dt>الحفظ</dt><dd>{{ handNow() ? 'تسليم الآن' : 'مسودة' }}{{ historical() ? ' · إدخال تاريخي' : '' }}</dd></div>
+    </dl>
+  </ng-template>
+</ams-form-wizard>

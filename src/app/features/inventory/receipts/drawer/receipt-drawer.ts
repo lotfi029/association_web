@@ -27,9 +27,11 @@ interface LineFormModel {
   expiryDate: string;
   unitValue: number | null;
   notes: string;
+  /** LR: one serial per line of text (a lendable product only). */
+  serials: string;
 }
 
-const EMPTY_LINE_FORM: LineFormModel = { productId: '', quantity: null, batchNumber: '', expiryDate: '', unitValue: null, notes: '' };
+const EMPTY_LINE_FORM: LineFormModel = { productId: '', quantity: null, batchNumber: '', expiryDate: '', unitValue: null, notes: '', serials: '' };
 
 interface HeaderFormModel {
   supplierId: string;
@@ -197,6 +199,12 @@ export class ReceiptDrawer {
     return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
   });
 
+  /** LR: a lendable product is received as numbered units (D5) - the line can carry their serials. */
+  protected isLendable(productId: string | null | undefined): boolean {
+    const id = productId || this.productOptions()[0]?.value;
+    return !!(id && this.referenceStore.products().get(id)?.isLendable);
+  }
+
   protected async submitLine(): Promise<void> {
     const receiptId = this.receiptId();
     const f = this.lineForm();
@@ -211,6 +219,11 @@ export class ReceiptDrawer {
       this.lineError.set(qtyError);
       return;
     }
+    const serials = this.isLendable(productId) ? f.serials.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : [];
+    if (serials.length && serials.length !== f.quantity) {
+      this.lineError.set(`عدد الأرقام التسلسلية (${serials.length}) يجب أن يساوي الكمية.`);
+      return;
+    }
     const request: AddReceiptItemRequest = {
       productId,
       quantity: f.quantity,
@@ -218,6 +231,7 @@ export class ReceiptDrawer {
       expiryDate: f.expiryDate || null,
       unitValue: f.unitValue,
       notes: f.notes.trim() || null,
+      ...(serials.length ? { serialNumbers: serials } : {}),
     };
     this.addingLine.set(true);
     this.lineError.set(null);

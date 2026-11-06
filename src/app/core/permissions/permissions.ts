@@ -1,5 +1,5 @@
 /**
- * The 204 permission strings the API checks (184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
+ * The 208 permission strings the API checks (LR: +4 Inventory.Lending.* / Inventory.Retirement.*; 184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
  * Inventory.Needs.* −1 Inventory.Distributions.OverrideEntitlement +2 Beneficiaries.Attachments.* +1 Beneficiaries.Delete;
  * FAM-W1: +2 Beneficiaries.Restructure / Members.Health; FC W4: +1 Beneficiaries.Export) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
  * Beneficiaries/Kitchen, added in M0; W0 of the web chain added the 8 Inventory/Kitchen ones the API grew since
@@ -200,6 +200,16 @@ export const InventoryPermissions = {
   PurchaseOrders: {
     View: 'Inventory.PurchaseOrders.View',
     Manage: 'Inventory.PurchaseOrders.Manage',
+  },
+  /** LR (lending & retirement, API PR #40): lendable units, lendings and returns. */
+  Lending: {
+    View: 'Inventory.Lending.View',
+    Manage: 'Inventory.Lending.Manage',
+  },
+  /** LR: retirement «التكهين» - Approve is never the requester (API 409 Retirement.SelfApproval). */
+  Retirement: {
+    Request: 'Inventory.Retirement.Request',
+    Approve: 'Inventory.Retirement.Approve',
   },
 } as const;
 
@@ -449,7 +459,7 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. 204 total: 38
+/** Flattened union of every permission string, for the decoded-token type. 208 total (LR +4): 38
  * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 10 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;
  * BS-W1: −6 Needs/OverrideEntitlement, +3 attachments/delete; FAM-W1: +2 Restructure/Members.Health; FC W4: +1 Export). */
 export type Permission =

@@ -43,6 +43,8 @@ export interface ReferenceProduct {
   readonly unitNameAr: string;
   readonly allowsFractions: boolean;
   readonly isActive: boolean;
+  /** LR: known only from the whole product list (`Inventory.Products.View`); a lookup-resolved product reads false. */
+  readonly isLendable?: boolean;
 }
 
 export interface ReferenceWarehouse {
@@ -482,6 +484,7 @@ export class ReferenceStore {
           unitNameAr: unit?.nameAr ?? '',
           allowsFractions: unit?.allowsFractions ?? false,
           isActive: row.isActive,
+          isLendable: row.isLendable ?? false,
         });
       }
       return normalized;

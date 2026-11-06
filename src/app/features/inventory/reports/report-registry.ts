@@ -18,7 +18,7 @@ import type {
   SupplierHistoryRow,
   TransferReportRow,
 } from '@data/inventory/models/report.model';
-import type { LendingSummary, ProductLendingHistoryRow, RetirementSummary } from '@data/inventory/models/lending.model';
+import type { LendingByDonorRow, LendingSummary, LendingUtilisationRow, ProductLendingHistoryRow, RetirementSummary } from '@data/inventory/models/lending.model';
 import type { ReferenceStore } from '@data/reference/reference-store';
 import { adjustmentReasonLabel } from '../adjustments/list/adjustments-list';
 import { docStatusPill } from '@ui/status-flow/status-flow';
@@ -418,6 +418,55 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'status', label: 'الحالة', value: (r: LendingSummary) => r.statusAr + (r.isOverdue ? ' · متأخرة' : '') },
     ],
     fetch: (api, p) => api.lendingsReport(p),
+  },
+  {
+    key: 'lending-utilisation',
+    label: 'استخدام الأجهزة',
+    description: 'لكل صنف قابل للإعارة: الوحدات، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
+    requires: [],
+    permission: 'Inventory.Lending.View',
+    notPaged: true,
+    filters: [
+      { param: 'from', label: 'من تاريخ', kind: 'date' },
+      { param: 'to', label: 'إلى تاريخ', kind: 'date' },
+      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
+      { param: 'productId', label: 'الصنف', kind: 'product' },
+    ],
+    columns: [
+      { key: 'product', label: 'الصنف', value: (r: LendingUtilisationRow) => r.productNameAr },
+      { key: 'units', label: 'الوحدات', value: (r: LendingUtilisationRow) => number(r.units), csvValue: (r: LendingUtilisationRow) => r.units },
+      { key: 'available', label: 'متاحة', value: (r: LendingUtilisationRow) => number(r.available), csvValue: (r: LendingUtilisationRow) => r.available },
+      { key: 'onLoan', label: 'معارة', value: (r: LendingUtilisationRow) => number(r.onLoan), csvValue: (r: LendingUtilisationRow) => r.onLoan },
+      { key: 'pct', label: 'نسبة المعار', value: (r: LendingUtilisationRow) => `${number(r.onLoanPercent)}٪`, csvValue: (r: LendingUtilisationRow) => r.onLoanPercent },
+      { key: 'maintenance', label: 'في الصيانة', value: (r: LendingUtilisationRow) => number(r.underMaintenance), csvValue: (r: LendingUtilisationRow) => r.underMaintenance },
+      { key: 'retired', label: 'مُكهّنة', value: (r: LendingUtilisationRow) => number(r.retired), csvValue: (r: LendingUtilisationRow) => r.retired },
+      { key: 'timesLent', label: 'مرات الإعارة', value: (r: LendingUtilisationRow) => number(r.timesLent), csvValue: (r: LendingUtilisationRow) => r.timesLent },
+      { key: 'loans', label: 'إعارات الفترة', value: (r: LendingUtilisationRow) => number(r.loansInRange), csvValue: (r: LendingUtilisationRow) => r.loansInRange },
+      { key: 'avg', label: 'متوسط المدة (يوم)', value: (r: LendingUtilisationRow) => (r.averageLoanDays === null ? '—' : number(r.averageLoanDays)), csvValue: (r: LendingUtilisationRow) => r.averageLoanDays },
+    ],
+    fetch: (api, p) => api.lendingUtilisation(p),
+  },
+  {
+    key: 'lending-by-donor',
+    label: 'الأجهزة حسب المتبرع',
+    description: 'لكل متبرع: الأجهزة القابلة للإعارة، والمتاح والمعار والمُكهّن، ومرات الإعارة، وعدد المستفيدين الذين خدمتهم.',
+    requires: [],
+    permission: 'Inventory.Lending.View',
+    notPaged: true,
+    filters: [
+      { param: 'supplierId', label: 'المتبرع', kind: 'supplier' },
+      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
+    ],
+    columns: [
+      { key: 'donor', label: 'المتبرع', value: (r: LendingByDonorRow) => r.supplierNameAr ?? 'غير منسوب' },
+      { key: 'units', label: 'الوحدات', value: (r: LendingByDonorRow) => number(r.units), csvValue: (r: LendingByDonorRow) => r.units },
+      { key: 'available', label: 'متاحة', value: (r: LendingByDonorRow) => number(r.available), csvValue: (r: LendingByDonorRow) => r.available },
+      { key: 'onLoan', label: 'معارة', value: (r: LendingByDonorRow) => number(r.onLoan), csvValue: (r: LendingByDonorRow) => r.onLoan },
+      { key: 'retired', label: 'مُكهّنة', value: (r: LendingByDonorRow) => number(r.retired), csvValue: (r: LendingByDonorRow) => r.retired },
+      { key: 'timesLent', label: 'مرات الإعارة', value: (r: LendingByDonorRow) => number(r.timesLent), csvValue: (r: LendingByDonorRow) => r.timesLent },
+      { key: 'households', label: 'مستفيدون خدمتهم', value: (r: LendingByDonorRow) => number(r.householdsServed), csvValue: (r: LendingByDonorRow) => r.householdsServed },
+    ],
+    fetch: (api, p) => api.lendingByDonor(p),
   },
   {
     key: 'retirements',

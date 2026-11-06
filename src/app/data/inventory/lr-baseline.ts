@@ -20,6 +20,8 @@ export const LR_BASELINE = {
     'GET /api/inventory/lendings/period-default',
     'GET /api/inventory/lendings/suppliers/{id}/units',
     'GET /api/inventory/lendings/products/{id}/history',
+    'GET /api/inventory/lendings/reports/utilisation',
+    'GET /api/inventory/lendings/reports/by-donor',
     'GET /api/inventory/lendings/{id}',
     'GET /api/inventory/lendings/{id}/timeline',
     'GET /api/inventory/lendings/{id}/pledge.pdf',

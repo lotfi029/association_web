@@ -1,7 +1,7 @@
 import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { totalCount } from '@util/server-paging';
-import type { LendingSummary, ProductLendingHistoryRow, RetirementSummary } from './models/lending.model';
+import type { LendingByDonorRow, LendingSummary, LendingUtilisationRow, ProductLendingHistoryRow, RetirementSummary } from './models/lending.model';
 import { Injectable, inject } from '@angular/core';
 import type {
   AdjustmentReportRow,
@@ -34,6 +34,11 @@ function cleanParams(params: Record<string, unknown>): Record<string, string | n
   return out;
 }
 
+/** The params without the named keys (the lending reads take no `export`, and RP4/RP6 no paging). */
+function without(params: Record<string, unknown>, ...keys: readonly string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(params).filter(([k]) => !keys.includes(k)));
+}
+
 /** M8. `/api/inventory/reports/*` — read verbatim from
  * `Inventory.Contracts/Reports/ReportContracts.cs` and
  * `Inventory.Infrastructure/Endpoints/ReportEndpoints.cs`. FR-RPT-001..013. */
@@ -44,8 +49,7 @@ export class InventoryReportsApiService {
   /** LR (RP2/RP5/RP7): the lending lists page with `X-Total-Count` and a body array, at most 200 a page - the CSV export
    * loop's 5000 is clamped here, so it simply takes more pages. `export` is the reports' own flag, not these lists'. */
   private lendingPage<T>(url: string, params: Record<string, unknown>): Observable<ReportPage<T>> {
-    const { export: _export, ...rest } = params;
-    const p = cleanParams(rest);
+    const p = cleanParams(without(params, 'export'));
     if (typeof p['pageSize'] === 'number' && p['pageSize'] > 200) p['pageSize'] = 200;
     return this.http
       .get<T[]>(url, { params: p, observe: 'response' })
@@ -58,6 +62,19 @@ export class InventoryReportsApiService {
 
   retirementsReport(params: Record<string, unknown>): Observable<ReportPage<RetirementSummary>> {
     return this.lendingPage('/api/inventory/retirement-requests', params);
+  }
+
+  /** RP4 / RP6: whole lists (one row per product / donor), not paged. */
+  lendingUtilisation(params: Record<string, unknown>): Observable<ReportPage<LendingUtilisationRow>> {
+    return this.http
+      .get<LendingUtilisationRow[]>('/api/inventory/lendings/reports/utilisation', { params: cleanParams(without(params, 'page', 'pageSize', 'export')) })
+      .pipe(map((items) => ({ items, totalCount: items.length })));
+  }
+
+  lendingByDonor(params: Record<string, unknown>): Observable<ReportPage<LendingByDonorRow>> {
+    return this.http
+      .get<LendingByDonorRow[]>('/api/inventory/lendings/reports/by-donor', { params: cleanParams(without(params, 'page', 'pageSize', 'export')) })
+      .pipe(map((items) => ({ items, totalCount: items.length })));
   }
 
   productLendingHistory(params: Record<string, unknown>): Observable<ReportPage<ProductLendingHistoryRow>> {

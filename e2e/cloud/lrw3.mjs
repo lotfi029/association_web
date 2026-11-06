@@ -4,6 +4,7 @@
 //   1. /sponsors/<donor 1>/lending: units 3 · on loan 1 · retired 1 · households 1 - each equal to psql;
 //   2. Reports «سجل الإعارات» filtered to household A: the one lending, no GUID, Arabic only; its CSV downloads;
 //   3. «سجل إعارات الصنف» (needs the product): the row count = psql; «التكهين»: the approved request listed;
+//   3b. «استخدام الأجهزة» and «الأجهزة حسب المتبرع» render, named;
 //   4. «حركة المخزون»: the lending movements read «إعارة» (not the enum name).
 
 import { join } from 'node:path';
@@ -79,6 +80,14 @@ try {
   const rtrNumber = q(`select "Number" from inv."RetirementRequests" where "Id"='${rtr.id}'`);
   await page.getByText(rtrNumber).first().waitFor({ timeout: 20000 });
   check('3.2 «التكهين» lists the approved request', true, rtrNumber);
+
+  // 3b. RP4 / RP6
+  await visit(page, `/reports?m=inventory&r=lending-utilisation&f.productId=${w.ids.wheelchair}`);
+  await page.getByText(`كرسي متحرك ${w.tag}`).first().waitFor({ timeout: 20000 });
+  check('3.3 «استخدام الأجهزة» lists the product', true);
+  await visit(page, `/reports?m=inventory&r=lending-by-donor&f.supplierId=${w.ids.d1}`);
+  await page.getByText(`مؤسسة الخير ${w.tag}`).first().waitFor({ timeout: 20000 });
+  check('3.4 «الأجهزة حسب المتبرع» names the donor (no id)', (await visibleGuids(page)).length === 0);
 
   // 4. stock movement labels
   await visit(page, `/reports?m=inventory&r=stock-movement&f.productId=${w.ids.wheelchair}`);

@@ -394,3 +394,30 @@ export interface ProductLendingHistoryRow {
   readonly outcome: string | null;
   readonly outcomeAr: string | null;
 }
+
+/** RP4 «استخدام الأجهزة» (`GET /api/inventory/lendings/reports/utilisation`). */
+export interface LendingUtilisationRow {
+  readonly productId: string;
+  readonly productNameAr: string;
+  readonly units: number;
+  readonly available: number;
+  readonly onLoan: number;
+  readonly underMaintenance: number;
+  readonly retired: number;
+  readonly onLoanPercent: number;
+  readonly timesLent: number;
+  readonly loansInRange: number;
+  readonly averageLoanDays: number | null;
+}
+
+/** RP6 «الأجهزة حسب المتبرع» (`GET /api/inventory/lendings/reports/by-donor`); a null supplier = units with no donor. */
+export interface LendingByDonorRow {
+  readonly supplierId: string | null;
+  readonly supplierNameAr: string | null;
+  readonly units: number;
+  readonly available: number;
+  readonly onLoan: number;
+  readonly retired: number;
+  readonly timesLent: number;
+  readonly householdsServed: number;
+}

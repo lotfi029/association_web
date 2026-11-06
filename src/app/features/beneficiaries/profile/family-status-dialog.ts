@@ -1,9 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import { FAMILY_STATUS_LABELS, type BeneficiarySummary, type FamilyStatus } from '@data/beneficiaries/models/beneficiary.model';
+import type { FamilyLendingSummary } from '@data/inventory/models/lending.model';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
@@ -22,6 +23,11 @@ import { ToastBus } from '@util/toast-bus';
         <ams-segmented label="الحالة الجديدة" [options]="options" [value]="draft()" (valueChange)="pick($event)" />
         @if (draft() !== 'Active') {
           <ams-field label="السبب" kind="textarea" [value]="reason()" [error]="reasonError()" (valueChange)="setReason($any($event) ?? '')" data-testid="family-status-reason" />
+        }
+        @if ((draft() === 'Suspended' || draft() === 'Inactive') && openUnits() > 0) {
+          <p class="note" role="note" data-testid="family-status-lending">
+            لدى المستفيد <span dir="ltr">{{ openUnits() }}</span> جهاز معار لم يُعَد بعد — تبقى العهد قائمة حتى تُستلم.
+          </p>
         }
         @if (error(); as e) {
           <p class="inline-error" role="alert">{{ e }}</p>
@@ -46,6 +52,12 @@ export class FamilyStatusDialog {
   protected readonly reasonError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** LR W4: the warning before suspending or deactivating a household that still holds lent units. */
+  private readonly lendingSummary = httpResource<FamilyLendingSummary>(() => {
+    const id = this.family()?.id;
+    return id && this.open() ? `/api/families/${id}/lendings/summary` : undefined;
+  });
+  protected readonly openUnits = computed(() => (this.lendingSummary.hasValue() ? this.lendingSummary.value().openUnits : 0));
   protected readonly dirty = computed(() => this.draft() !== (this.family()?.status ?? 'Active') || !!this.reason());
 
   constructor() {

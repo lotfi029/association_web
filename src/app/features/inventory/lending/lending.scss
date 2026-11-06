@@ -1,0 +1,265 @@
+// LR: one stylesheet for the lending tabs (tokens only - hex-gate).
+:host {
+  display: block;
+}
+
+.pagehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+
+  h1 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  p {
+    margin: var(--s1) 0 0;
+    color: var(--text-3);
+    font-size: 13px;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+
+.formgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s3);
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.detail {
+  margin-top: var(--s4);
+  display: grid;
+  gap: var(--s4);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s2) var(--s4);
+  padding: var(--s4) var(--s5);
+  margin: 0;
+
+  dt {
+    color: var(--text-3);
+    font-size: 12px;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: var(--s3) var(--s5);
+  display: grid;
+  gap: var(--s3);
+
+  li {
+    border-inline-start: 3px solid var(--border);
+    padding-inline-start: var(--s3);
+  }
+
+  .when {
+    color: var(--text-3);
+    font-size: 12px;
+  }
+}
+
+.lines {
+  display: grid;
+  gap: var(--s3);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--s2);
+  align-items: end;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+}
+
+.pickable {
+  display: grid;
+  gap: var(--s2);
+  max-height: 320px;
+  overflow: auto;
+
+  label {
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    padding: var(--s2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-input);
+  }
+}
+
+.warn {
+  padding: var(--s3);
+  border-radius: var(--r-input);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.inline-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.muted {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--s4);
+  margin-top: var(--s4);
+}
+
+.mini {
+  list-style: none;
+  margin: 0;
+  padding: var(--s3) var(--s5);
+  display: grid;
+  gap: var(--s2);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s2);
+    font-size: 13px;
+  }
+}
+
+.cardactions {
+  padding: 0 var(--s5) var(--s4);
+}
+
+.tablewrap {
+  overflow-x: auto;
+  padding: 0 var(--s5) var(--s4);
+}
+
+.plain {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    text-align: start;
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--text-3);
+    font-weight: 600;
+  }
+}
+
+.plainlist {
+  list-style: none;
+  margin: 0;
+  padding: var(--s3) var(--s5);
+  display: grid;
+  gap: var(--s2);
+  font-size: 13px;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+  }
+}
+
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.returnrows {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s3);
+}
+
+.returnrow {
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  padding: var(--s3);
+  margin: 0;
+
+  legend label {
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    font-weight: 600;
+  }
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  font-size: 13px;
+
+  div {
+    display: grid;
+    gap: var(--s1);
+  }
+
+  b {
+    font-size: 16px;
+  }
+}
+
+.stack {
+  display: grid;
+  gap: var(--s3);
+}

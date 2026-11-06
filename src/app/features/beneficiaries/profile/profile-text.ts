@@ -24,6 +24,7 @@ export const PROFILE_TABS = [
   { id: 'research', label: 'رأي الباحث', old: 'research' },
   { id: 'sponsorships', label: 'الكفالات', old: 'fin' },
   { id: 'distributions', label: 'التوزيعات والوجبات', old: 'dst' },
+  { id: 'lendings', label: 'العهد المعارة', old: 'lnd' },
   { id: 'attachments', label: 'المرفقات', old: 'att' },
   { id: 'history', label: 'السجل', old: 'hist' },
 ] as const;

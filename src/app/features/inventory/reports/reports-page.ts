@@ -28,6 +28,9 @@ const TRANSACTION_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: 'Reversal', label: 'عكس حركة' },
   { value: 'KitchenIssue', label: 'صرف للمطبخ' },
   { value: 'KitchenReturn', label: 'استرجاع من مطبخ' },
+  { value: 'LendingOut', label: 'إعارة' },
+  { value: 'LendingReturn', label: 'إرجاع إعارة' },
+  { value: 'Retirement', label: 'تكهين' },
 ];
 const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الأنواع' },
@@ -184,6 +187,7 @@ export class InventoryReportsPage {
   protected readonly canRun = computed(() => {
     const def = this.report();
     if (!def) return false;
+    if (def.permission && !this.permissions.has(def.permission)) return false;
     const applied = this.query.applied();
     return def.requires.every((p) => !!applied[p]);
   });

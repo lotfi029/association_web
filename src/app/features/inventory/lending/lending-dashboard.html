@@ -1,0 +1,34 @@
+<div class="pagehead">
+  <div>
+    <h1>لوحة الإعارة</h1>
+    <p>الأجهزة المعارة للمستفيدين: المتأخرة وقرب موعدها والمفتوحة منذ مدة طويلة، مع هاتف المستلم للمتابعة.</p>
+  </div>
+</div>
+
+@if (data.isLoading() && !data.hasValue()) {
+  <p class="muted">جارٍ التحميل…</p>
+} @else if (data.error()) {
+  <ams-empty message="تعذّر تحميل لوحة الإعارة." />
+} @else {
+  <ams-kpi-row [items]="kpis()" label="مؤشرات الإعارة" />
+  <div class="lists">
+    @for (list of lists(); track list.key) {
+      <ams-card [heading]="list.title" [subheading]="list.rows.length + ' إعارة'" [attr.data-testid]="'lnd-dash-' + list.key">
+        @if (list.rows.length === 0) {
+          <p class="muted" style="padding: var(--s3) var(--s5)">لا يوجد.</p>
+        } @else {
+          <ul class="mini">
+            @for (r of list.rows; track r.lendingId) {
+              <li>
+                <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'lendings', open: r.lendingId }" class="ltr">{{ r.number }}</a>
+                <span>{{ r.familyNameAr ?? '—' }} <span class="ltr muted">{{ r.familyNumber ?? '' }}</span></span>
+                <span class="muted">{{ r.expectedReturnDate ? 'حتى ' + formatDate(r.expectedReturnDate) : 'منذ ' + formatDate(r.lentOn) }}</span>
+                <ams-contact-links [phone]="r.contactPhone ?? r.receiverPhone" [name]="r.familyNameAr ?? r.receiverName" [compact]="true" />
+              </li>
+            }
+          </ul>
+        }
+      </ams-card>
+    }
+  </div>
+}

@@ -132,6 +132,15 @@
             —
           }
         </ng-template>
+        <ng-template amsCellTemplate="lending" let-row>
+          @if ((row.overdueLendingUnits ?? 0) > 0) {
+            <span class="lnd-overdue" [attr.data-testid]="'list-lending-overdue-' + row.familyNumber">
+              <span dir="ltr">{{ row.openLendingUnits ?? 0 }}</span> (متأخر <span dir="ltr">{{ row.overdueLendingUnits }}</span>)
+            </span>
+          } @else {
+            <span dir="ltr">{{ row.openLendingUnits ?? 0 }}</span>
+          }
+        </ng-template>
         <ng-template amsCellTemplate="net" let-row>
           <span [class.neg]="row.totals && row.totals.netIncome < 0">{{ cellText(row, 'net') }}</span>
         </ng-template>

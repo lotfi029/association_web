@@ -23,7 +23,25 @@
               <dd>{{ d.description || '—' }}</dd>
               <dt>الحالة</dt>
               <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+              <dt>قابل للإعارة</dt>
+              <dd data-testid="product-lendable">{{ d.isLendable ? 'نعم' + (d.defaultLoanDays ? ' · المدة الافتراضية ' + d.defaultLoanDays + ' يومًا' : '') : 'لا' }}</dd>
             </dl>
+            @if (permissions.has(InventoryPermissions.Products.Update)) {
+              <div class="lendable-box">
+                @if (!d.isLendable) {
+                  <ams-field label="مدة الإعارة الافتراضية بالأيام (اختياري)" kind="number" [value]="loanDays()" (valueChange)="loanDays.set($any($event) ?? null)" />
+                  <ams-button variant="secondary" size="sm" [disabled]="lendableBusy()" (click)="setLendable(true)" data-testid="product-lendable-on">جعله قابلًا للإعارة</ams-button>
+                  @if (lendableGap()) {
+                    <ams-button variant="primary" size="sm" [disabled]="lendableBusy()" (click)="setLendable(true, true)" data-testid="product-lendable-register">تسجيل الرصيد الحالي وحدات ثم التفعيل</ams-button>
+                  }
+                } @else {
+                  <ams-button variant="ghost" size="sm" [disabled]="lendableBusy()" (click)="setLendable(false)">إيقاف الإعارة</ams-button>
+                }
+                @if (lendableError(); as msg) {
+                  <p class="inline-error">{{ msg }}</p>
+                }
+              </div>
+            }
             <div class="form-actions">
               @if (permissions.has(InventoryPermissions.Products.Update)) {
                 <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>

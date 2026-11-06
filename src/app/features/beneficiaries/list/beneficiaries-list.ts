@@ -50,6 +50,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'net', label: 'صافي الدخل', numeric: true },
   { key: 'openNeeds', label: 'احتياجات مفتوحة', numeric: true, hideAt: 'drawer' },
   { key: 'sponsorships', label: 'كفالات', numeric: true },
+  { key: 'lending', label: 'عهد معارة', numeric: true, hideAt: 'drawer' },
 ];
 
 type SortKey = '' | 'priorityRank' | 'membersCount' | 'netIncome' | 'openNeedsCost';
@@ -65,6 +66,7 @@ const GROUP_PARAM: Readonly<Record<string, string>> = {
   sponsored: 'sponsored',
   needs: 'needs',
   income: 'income',
+  lending: 'lending',
 };
 
 /**
@@ -285,6 +287,17 @@ export class BeneficiariesListPage {
       { key: 'sponsored', label: 'الكفالة', options: [{ value: 'yes', label: 'مكفول' }, { value: 'no', label: 'غير مكفول' }] },
       { key: 'needs', label: 'الاحتياجات', options: [{ value: 'open', label: 'مفتوحة' }, { value: 'waiting', label: 'بها انتظار' }] },
       { key: 'income', label: 'الدخل', options: [{ value: 'negativeNet', label: 'صافي سالب' }, { value: 'noIncome', label: 'بلا دخل' }], collapsed: true },
+      {
+        key: 'lending',
+        label: 'عهد معارة',
+        options: [
+          { value: 'has', label: 'لديه عهدة' },
+          { value: 'overdue', label: 'متأخرة' },
+          { value: 'open-ended', label: 'مفتوحة المدة' },
+          { value: 'none', label: 'بلا عهدة' },
+        ],
+        collapsed: true,
+      },
     );
     return groups;
   });
@@ -377,6 +390,8 @@ export class BeneficiariesListPage {
         return row.totals ? String(row.totals.openNeedsCount) : '—';
       case 'sponsorships':
         return String(row.activeSponsorships ?? 0);
+      case 'lending':
+        return (row.overdueLendingUnits ?? 0) > 0 ? `${row.openLendingUnits ?? 0} (متأخر ${row.overdueLendingUnits})` : String(row.openLendingUnits ?? 0);
       default:
         return '';
     }

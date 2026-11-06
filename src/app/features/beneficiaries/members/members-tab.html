@@ -69,6 +69,11 @@
       @if (row.isWaiting) {
         <ams-pill variant="warning" [attr.data-testid]="'member-waiting-' + row.beneficiaryNumber">قائمة انتظار</ams-pill>
       }
+      @if (lendingCount(row.id) > 0) {
+        <a [routerLink]="['/beneficiaries', familyId(), 'lendings']" [queryParams]="{ member: row.id }" [attr.data-testid]="'member-lending-link-' + row.beneficiaryNumber">
+          <ams-pill variant="accent" [attr.data-testid]="'member-lending-' + row.beneficiaryNumber">عهدة <span dir="ltr">{{ lendingCount(row.id) }}</span></ams-pill>
+        </a>
+      }
     </ng-template>
     <ng-template amsCellTemplate="name" let-row>
       {{ row.fullNameAr }}
@@ -244,6 +249,11 @@
     <p class="muted">
       <span dir="ltr">{{ m.beneficiaryNumber }}</span> — {{ m.relationAr }} — الحالة الآن: {{ m.statusAr }}
     </p>
+    @if (statusTarget() !== 'Active' && lendingCount(m.id) > 0) {
+      <p class="note" role="note" data-testid="member-status-lending">
+        لدى الفرد <span dir="ltr">{{ lendingCount(m.id) }}</span> جهاز معار — تبقى الإعارة على المستفيد، وتُسجَّل الحالة مع تنبيه.
+      </p>
+    }
     <div class="dlg-form" data-testid="member-status-form">
       <ams-field label="الحالة الجديدة" kind="select" [options]="statusOptions()" [value]="statusTarget()" (valueChange)="setStatusTarget($any($event))" />
       <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="statusDate()" (valueChange)="statusDate.set($any($event) ?? '')" />

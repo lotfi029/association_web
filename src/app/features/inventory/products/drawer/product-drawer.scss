@@ -74,3 +74,12 @@
     width: 100px;
   }
 }
+
+.lendable-box {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+}

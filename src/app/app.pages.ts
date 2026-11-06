@@ -45,6 +45,12 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     issues: () => import('@features/inventory/kitchen-issues/list/kitchen-issues-list').then((m) => m.KitchenIssuesListPage),
     returns: () => import('@features/inventory/kitchen-returns/list/kitchen-returns-list').then((m) => m.KitchenReturnsListPage),
   },
+  lend: {
+    dash: () => import('@features/inventory/lending/lending-dashboard').then((m) => m.LendingDashboardTab),
+    lendings: () => import('@features/inventory/lending/lendings-tab').then((m) => m.LendingLendingsTab),
+    units: () => import('@features/inventory/lending/units-tab').then((m) => m.LendingUnitsTab),
+    retirement: () => import('@features/inventory/lending/retirement-tab').then((m) => m.LendingRetirementTab),
+  },
   stock: {
     stock: () => import('@features/inventory/stock/stock-list').then((m) => m.StockPage),
     batches: () => import('@features/inventory/batches/batches-list').then((m) => m.BatchesListPage),

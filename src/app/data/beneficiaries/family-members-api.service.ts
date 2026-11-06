@@ -25,9 +25,10 @@ export class FamilyMembersApiService {
     return this.http.put<void>(`/api/families/${familyId}/beneficiaries/${beneficiaryId}`, member);
   }
 
-  /** 204. 409 `FamilyMember.HeadMustBeReplaced` / `HasLiveSponsorship` / `Family.AlreadyMerged`. */
+  /** 204, or 200 `{ warnings }` (LR R1: a death or leave with open lendings - never refused for that). 409
+   * `FamilyMember.HeadMustBeReplaced` / `HasLiveSponsorship` / `Family.AlreadyMerged`. */
   changeStatus(familyId: string, beneficiaryId: string, request: ChangeMemberStatusRequest) {
-    return this.http.post<void>(`/api/families/${familyId}/beneficiaries/${beneficiaryId}/status`, request);
+    return this.http.post<{ readonly warnings?: readonly string[] } | null>(`/api/families/${familyId}/beneficiaries/${beneficiaryId}/status`, request);
   }
 
   /** FC A1 (rule 12): set or clear the person's waiting flag (Active persons only; a reason when setting). */

@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import { LendingApiService } from '@data/inventory/lending-api.service';
 import { ProductsApiService } from '@data/inventory/products-api.service';
 import type { MinimumStockLevelItem, ProductSummary, UpdateProductRequest } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -85,6 +86,36 @@ export class ProductDrawer {
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
+
+  // ─── LR: «قابل للإعارة» (D7, D-L10) ───
+  private readonly lending = inject(LendingApiService);
+  protected readonly loanDays = signal<number | null>(null);
+  protected readonly lendableBusy = signal(false);
+  protected readonly lendableError = signal<string | null>(null);
+  /** The 409 `Product.LendableUnitsMismatch` - the stock has units with no number yet; offer to register them. */
+  protected readonly lendableGap = signal(false);
+
+  protected async setLendable(isLendable: boolean, registerExisting = false): Promise<void> {
+    const id = this.productId();
+    if (!id) return;
+    this.lendableBusy.set(true);
+    this.lendableError.set(null);
+    try {
+      const res = await firstValueFrom(this.lending.setProductLendable(id, isLendable, this.loanDays(), registerExisting));
+      this.lendableGap.set(false);
+      this.toast.show(
+        isLendable ? (res.registeredUnits ? `صار الصنف قابلًا للإعارة وسُجّلت ${res.registeredUnits} وحدة` : 'صار الصنف قابلًا للإعارة') : 'أُوقفت الإعارة لهذا الصنف',
+        'success',
+      );
+      this.saved.emit();
+    } catch (error: unknown) {
+      const e = error as HttpErrorResponse;
+      this.lendableGap.set(isLendable && (e.error as { title?: string } | null)?.title === 'Product.LendableUnitsMismatch');
+      this.lendableError.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.');
+    } finally {
+      this.lendableBusy.set(false);
+    }
+  }
 
 
   protected startEditInfo(): void {

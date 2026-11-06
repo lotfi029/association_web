@@ -156,7 +156,7 @@
         <ul class="plainlist">
           @for (a of d.attachments; track a.id) {
             <li>
-              <button type="button" class="linklike" (click)="download(a.id, a.originalName)">{{ a.originalName }}</button>
+              <button type="button" class="linklike" dir="ltr" (click)="download(a.id, a.originalName)">{{ a.originalName }}</button>
               <span class="muted"> · {{ a.kind === 'Pledge' ? 'إقرار' : a.kind === 'Photo' ? 'صورة' : 'محضر' }} · {{ formatInstant(a.uploadedAtUtc) }}</span>
             </li>
           }

@@ -189,6 +189,9 @@ export interface BeneficiarySummary {
   readonly researcherOpinionAr: string | null;
   /** RD2-R1 (S2): the family's ACTIVE sponsorships, org-wide - a count only (no amounts, no numbers). */
   readonly activeSponsorships?: number;
+  /** LR (plan §7.2): open lent units of the household, and how many of them are overdue. */
+  readonly openLendingUnits?: number;
+  readonly overdueLendingUnits?: number;
 }
 
 /** FC A2: a family's standard address. */

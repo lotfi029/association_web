@@ -1,0 +1,263 @@
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { formatDateOnly, formatInstantCairo } from '@util/date';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { LendingApiService, openBlob } from '@data/inventory/lending-api.service';
+import type { FamilyLendingEvent, FamilyLendingItem, FamilyLendingSummary, FamilyPledge } from '@data/inventory/models/lending.model';
+import { totalCount } from '@util/server-paging';
+import { AmsButton } from '@ui/button/button';
+import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+
+const HISTORY_COLUMNS: readonly TableColumn[] = [
+  { key: 'lending', label: 'رقم الإعارة' },
+  { key: 'unit', label: 'الجهاز' },
+  { key: 'product', label: 'الصنف' },
+  { key: 'from', label: 'من' },
+  { key: 'to', label: 'إلى' },
+  { key: 'days', label: 'المدة', hideAt: 'tablet' },
+  { key: 'outcome', label: 'النتيجة' },
+];
+
+/** The due badge of one open item (plan §7.3; Open loans are never overdue - D8). */
+function due(i: FamilyLendingItem): { readonly label: string; readonly variant: PillVariant } {
+  if (i.isOverdue) return { label: 'متأخرة', variant: 'danger' };
+  if (i.isDueSoon) return { label: 'قرب الموعد', variant: 'warning' };
+  if (i.isOpenFollowUp) return { label: 'مفتوحة منذ مدة طويلة', variant: 'warning' };
+  return i.periodType === 'Open' ? { label: 'مفتوحة', variant: 'accent' } : { label: 'في الموعد', variant: 'success' };
+}
+
+/**
+ * LR W4 «العهد المعارة» (plan §7.3): what the household holds now and everything it ever borrowed - KPIs from
+ * `/lendings/summary`, «لديه الآن» cards (open items, with the lending's actions for whoever may manage it), «السجل»
+ * (closed items, paged; CSV with the export permission, R11), «الأحداث», «الإقرارات» and «طباعة كشف العهد». Reads only
+ * `/api/families/{id}/lendings*` (Beneficiaries.View) - no unit values reach this page.
+ */
+@Component({
+  selector: 'app-family-lendings-tab',
+  imports: [AmsButton, AmsKpiRow, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  template: `
+    <div class="tab-lnd" data-testid="family-lendings">
+      <div class="lnd-actions">
+        @if (canLend()) {
+          <ams-button variant="primary" size="sm" (click)="newLending()" data-testid="family-lending-new">إعارة جديدة</ams-button>
+        }
+        <ams-button variant="secondary" size="sm" [disabled]="printing()" (click)="printStatement()" data-testid="family-lending-statement">طباعة كشف العهد</ams-button>
+        @if (canExport()) {
+          <ams-button variant="ghost" size="sm" (click)="exportCsv()" data-testid="family-lending-csv">تصدير السجل</ams-button>
+        }
+      </div>
+
+      @if (summary.hasValue()) {
+        <ams-kpi-row [items]="kpis()" label="مؤشرات العهد" />
+      }
+
+      <h3 class="lnd-h">لديه الآن</h3>
+      @if (open.isLoading() && !open.hasValue()) {
+        <p class="empty-note">جارٍ التحميل…</p>
+      } @else {
+        <div class="lnd-cards" data-testid="family-lending-open">
+          @for (i of openItems(); track i.lendingItemId) {
+            <article class="lnd-card">
+              <div class="lnd-card__head">
+                <b>{{ i.productNameAr }}</b>
+                <ams-pill [variant]="badge(i).variant">{{ badge(i).label }}</ams-pill>
+              </div>
+              <div class="lnd-card__meta">
+                <span dir="ltr">{{ i.unitNumber }}</span>
+                @if (i.serialNumber) {
+                  · <span dir="ltr">{{ i.serialNumber }}</span>
+                }
+              </div>
+              <div class="lnd-card__meta">
+                منذ {{ date(i.lentOn) }} · {{ i.periodType === 'Open' ? 'مفتوحة حتى الإرجاع' : 'حتى ' + date(i.expectedReturnDate) }} ·
+                {{ i.daysWithFamily }} يومًا
+              </div>
+              <div class="lnd-card__meta">الغرض: {{ i.purpose }} · الحالة عند التسليم: {{ i.conditionOutAr }}</div>
+              @if (canOpenLending()) {
+                <div class="lnd-card__actions">
+                  <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'lendings', open: i.lendingId }" dir="ltr">{{ i.lendingNumber }}</a>
+                  @if (i.canManage) {
+                    <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'lendings', open: i.lendingId }">استلام مرتجع أو تعديل المدة</a>
+                  }
+                </div>
+              } @else {
+                <div class="lnd-card__meta" dir="ltr">{{ i.lendingNumber }}</div>
+              }
+            </article>
+          } @empty {
+            <p class="empty-note">لا يحمل المستفيد أي جهاز معار الآن.</p>
+          }
+        </div>
+      }
+
+      <h3 class="lnd-h">السجل</h3>
+      @if (history.hasValue() && historyRows().length === 0) {
+        <p class="empty-note">لم يُعِد المستفيد أي جهاز بعد.</p>
+      } @else {
+        <ams-paged-table
+          label="سجل العهد"
+          [columns]="columns"
+          [rows]="historyRows()"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [interactiveRows]="false"
+          [customizable]="false"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [totalCount]="historyTotal()"
+          (pageChanged)="page.set($event.page); pageSize.set($event.pageSize)"
+        >
+          <ng-template amsCellTemplate="lending" let-row><span dir="ltr">{{ row.lendingNumber }}</span></ng-template>
+          <ng-template amsCellTemplate="unit" let-row><span dir="ltr">{{ row.unitNumber }}</span></ng-template>
+        </ams-paged-table>
+      }
+
+      <h3 class="lnd-h">الأحداث</h3>
+      <ol class="lnd-events" data-testid="family-lending-events">
+        @for (e of events(); track e.id) {
+          <li>
+            <b>{{ e.eventTypeAr }}</b> · {{ e.productNameAr }} <span dir="ltr">{{ e.unitNumber }}</span>
+            @if (e.documentNumber) {
+              · <span dir="ltr">{{ e.documentNumber }}</span>
+            }
+            <span class="empty-note"> — {{ instant(e.atUtc) }}</span>
+          </li>
+        } @empty {
+          <li class="empty-note">لا أحداث.</li>
+        }
+      </ol>
+
+      <h3 class="lnd-h">الإقرارات</h3>
+      <ul class="lnd-events">
+        @for (p of pledges.value() ?? []; track p.attachmentId) {
+          <li>
+            @if (canOpenLending()) {
+              <button type="button" class="linklike" dir="ltr" (click)="download(p)">{{ p.originalName }}</button>
+            } @else {
+              <span dir="ltr">{{ p.originalName }}</span>
+            }
+            <span class="empty-note"> · <span dir="ltr">{{ p.lendingNumber }}</span> · {{ instant(p.uploadedAtUtc) }}</span>
+          </li>
+        } @empty {
+          <li class="empty-note">لا إقرارات مرفوعة.</li>
+        }
+      </ul>
+    </div>
+  `,
+  styleUrl: './profile-tabs.scss',
+})
+export class FamilyLendingsTab {
+  private readonly api = inject(LendingApiService);
+  private readonly errors = inject(ErrorDisplayService);
+  private readonly permissions = inject(PermissionService);
+  private readonly router = inject(Router);
+
+  readonly familyId = input.required<string>();
+  readonly familyNumber = input<string>('');
+  readonly readOnly = input(false);
+
+  protected readonly columns = HISTORY_COLUMNS;
+  protected readonly badge = due;
+  protected readonly date = formatDateOnly;
+  protected readonly instant = formatInstantCairo;
+  protected readonly canLend = computed(() => !this.readOnly() && this.permissions.has(InventoryPermissions.Lending.Manage));
+  protected readonly canOpenLending = computed(() => this.permissions.has(InventoryPermissions.Lending.View));
+  protected readonly canExport = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Export));
+
+  protected readonly summary = httpResource<FamilyLendingSummary>(() => `/api/families/${this.familyId()}/lendings/summary`);
+  protected readonly open = httpResource<readonly FamilyLendingItem[]>(() => ({
+    url: `/api/families/${this.familyId()}/lendings`,
+    params: { state: 'open', page: 0, pageSize: 200 },
+  }));
+  protected readonly openItems = computed(() => (this.open.hasValue() ? this.open.value() : []));
+
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal(20);
+  protected readonly history = httpResource<readonly FamilyLendingItem[]>(() => ({
+    url: `/api/families/${this.familyId()}/lendings`,
+    params: { state: 'closed', page: this.page() - 1, pageSize: this.pageSize() },
+  }));
+  protected readonly historyRows = computed(() => (this.history.hasValue() ? this.history.value() : []));
+  protected readonly historyTotal = computed<number>(() => totalCount(this.history.headers(), this.historyRows().length));
+  protected readonly rowId = (r: FamilyLendingItem) => r.lendingItemId;
+  protected readonly cellText = (r: FamilyLendingItem, key: string): string => {
+    switch (key) {
+      case 'lending':
+        return r.lendingNumber;
+      case 'unit':
+        return r.unitNumber;
+      case 'product':
+        return r.productNameAr;
+      case 'from':
+        return formatDateOnly(r.lentOn);
+      case 'to':
+        return formatDateOnly(r.actualEndDate);
+      case 'days':
+        return `${r.daysWithFamily} يومًا`;
+      case 'outcome':
+        return (r.outcomeAr ?? '—') + (r.returnedLate ? ' · متأخرة' : '');
+      default:
+        return '';
+    }
+  };
+
+  protected readonly eventsRes = httpResource<readonly FamilyLendingEvent[]>(() => ({
+    url: `/api/families/${this.familyId()}/lendings/events`,
+    params: { page: 0, pageSize: 50 },
+  }));
+  protected readonly events = computed(() => (this.eventsRes.hasValue() ? this.eventsRes.value() : []));
+  protected readonly pledges = httpResource<readonly FamilyPledge[]>(() => `/api/families/${this.familyId()}/lendings/attachments`);
+
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const s = this.summary.hasValue() ? this.summary.value() : null;
+    if (!s) return [];
+    return [
+      { key: 'open', label: 'لديه الآن', value: String(s.openUnits), tone: 'accent' },
+      { key: 'overdue', label: 'متأخرة', value: String(s.overdueUnits), tone: s.overdueUnits > 0 ? 'danger' : null },
+      { key: 'openEnded', label: 'مفتوحة المدة', value: String(s.openEndedUnits) },
+      { key: 'ever', label: 'إجمالي ما استعاره', value: String(s.totalUnitsEverLent) },
+      { key: 'onTime', label: 'أُعيدت في موعدها', value: String(s.returnedOnTime) },
+      { key: 'late', label: 'أُعيدت متأخرة', value: String(s.returnedLate), tone: s.returnedLate > 0 ? 'warn' : null },
+      { key: 'lost', label: 'مفقودة أو تالفة', value: String(s.lost + s.returnedDamaged), tone: s.lost + s.returnedDamaged > 0 ? 'warn' : null },
+    ];
+  });
+
+  protected newLending(): void {
+    void this.router.navigate(['/inventory/lending'], { queryParams: { tab: 'lendings', new: '1', familyId: this.familyId() } });
+  }
+
+  protected readonly printing = signal(false);
+  protected async printStatement(): Promise<void> {
+    this.printing.set(true);
+    try {
+      openBlob(await firstValueFrom(this.api.file(`/api/families/${this.familyId()}/lendings/statement`)), `كشف-عهد-${this.familyNumber() || 'المستفيد'}.pdf`);
+    } catch (e) {
+      this.errors.toastFor(e as HttpErrorResponse);
+    } finally {
+      this.printing.set(false);
+    }
+  }
+
+  protected async exportCsv(): Promise<void> {
+    try {
+      openBlob(await firstValueFrom(this.api.file(`/api/families/${this.familyId()}/lendings/export.csv`)), `عهد-${this.familyNumber() || 'المستفيد'}.csv`);
+    } catch (e) {
+      this.errors.toastFor(e as HttpErrorResponse);
+    }
+  }
+
+  protected async download(p: FamilyPledge): Promise<void> {
+    try {
+      openBlob(await firstValueFrom(this.api.file(`/api/inventory/lending-attachments/${p.attachmentId}`)), p.originalName);
+    } catch (e) {
+      this.errors.toastFor(e as HttpErrorResponse);
+    }
+  }
+}

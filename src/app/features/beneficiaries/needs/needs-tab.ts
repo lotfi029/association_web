@@ -1,13 +1,15 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
 import { downloadFile } from '@core/http/download';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
+import type { NeedLineLendingLink } from '@data/inventory/models/lending.model';
 import { BeneficiaryAttachmentsApiService } from '@data/beneficiaries/beneficiary-attachments-api.service';
 import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.service';
 import type { Need, NeedDocument, NeedLine } from '@data/beneficiaries/models/need.model';
@@ -34,7 +36,7 @@ import { SponsorshipNeedsSection } from './sponsorship-needs-section';
  */
 @Component({
   selector: 'app-family-needs-tab',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDate, AmsEmpty, AmsPill, NeedDrawer, SponsorshipNeedsSection],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDate, AmsEmpty, AmsPill, NeedDrawer, RouterLink, SponsorshipNeedsSection],
   template: `
     <app-sponsorship-needs-section
       [familyId]="family().id"
@@ -83,8 +85,22 @@ import { SponsorshipNeedsSection } from './sponsorship-needs-section';
                   @if (l.statusNote) {
                     <div class="muted-inline">{{ l.statusNote }}</div>
                   }
+                  @for (k of linksOf(l.id); track k.lendingId) {
+                    <div class="muted-inline" [attr.data-testid]="'need-line-lending-' + l.id">
+                      إعارة
+                      @if (canOpenLending()) {
+                        <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'lendings', open: k.lendingId }" dir="ltr">{{ k.number }}</a>
+                      } @else {
+                        <span dir="ltr">{{ k.number }}</span>
+                      }
+                      · {{ k.statusAr }}
+                    </div>
+                  }
                 </td>
                 <td class="line-actions">
+                  @if (canLend() && (l.status === 'Open' || l.status === 'Waiting' || l.status === 'InProgress')) {
+                    <a class="lend-link" [routerLink]="['/inventory/lending']" [queryParams]="lendFor(n, l)" [attr.data-testid]="'need-line-lend-' + l.id">إعارة</a>
+                  }
                   @if (canEdit()) {
                     <ams-button variant="ghost" size="sm" (click)="mode.set({ kind: 'status', need: n, line: l })" [attr.data-testid]="'need-line-status-' + l.id">الحالة</ams-button>
                     <ams-button variant="ghost" size="sm" (click)="mode.set({ kind: 'edit', need: n, line: l })">تعديل</ams-button>
@@ -173,6 +189,17 @@ export class FamilyNeedsTab {
   protected readonly canManageDocs = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Attachments.Manage));
 
   protected readonly needs = rxResource({ params: () => this.family().id, stream: ({ params }) => this.api.familyNeeds(params) });
+  /** LR W4: the lendings each need line was met by (`/lendings/need-links`), and «إعارة» on an open line (plan §7.3). */
+  private readonly needLinks = httpResource<readonly NeedLineLendingLink[]>(() => `/api/families/${this.family().id}/lendings/need-links`);
+  protected linksOf(lineId: string): readonly NeedLineLendingLink[] {
+    return this.needLinks.hasValue() ? this.needLinks.value().filter((l) => l.needLineId === lineId) : [];
+  }
+  protected readonly canLend = computed(() => !this.readOnly() && this.permissions.has(InventoryPermissions.Lending.Manage));
+  protected readonly canOpenLending = computed(() => this.permissions.has(InventoryPermissions.Lending.View));
+  protected lendFor(n: Need, l: NeedLine): Record<string, string> {
+    return { tab: 'lendings', new: '1', familyId: this.family().id, needLineId: l.id, ...(n.beneficiaryId ? { memberId: n.beneficiaryId } : {}) };
+  }
+
   protected readonly people = rxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
 
   protected readonly mode = signal<NeedDrawerMode | null>(null);

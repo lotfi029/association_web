@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { canOpen } from '@core/nav/ia';
@@ -34,8 +34,13 @@ export class FamilyHistory {
   protected readonly events = httpResource<readonly FamilyEvent[]>(
     () => `/api/families/${this.familyId()}/events`,
   );
+  /** LR W4: «الكل» · «التكوين» · «الإعارة» (the event's `category`). */
+  protected readonly category = signal<'all' | 'structure' | 'lending'>('all');
+  protected readonly hasLending = computed(() => (this.events.value() ?? []).some((e) => e.category === 'lending'));
   protected readonly rows = computed(() =>
-    (this.events.value() ?? []).map((e) => ({ event: e, lines: eventSummary(e) })),
+    (this.events.value() ?? [])
+      .filter((e) => this.category() === 'all' || (e.category ?? 'structure') === this.category())
+      .map((e) => ({ event: e, lines: eventSummary(e) })),
   );
   protected readonly canOpenFamily = computed(() =>
     canOpen('/beneficiaries', (p) => this.permissions.has(p)),

@@ -128,4 +128,7 @@ export interface FamilyEvent {
   readonly actorId: string | null;
   readonly actorNameAr: string | null;
   readonly atUtc: string;
+  /** LR (D-L5): `lending` for the lending events, `structure` for the rest; absent from older payloads. */
+  readonly category?: 'lending' | 'structure';
+  readonly categoryAr?: string;
 }

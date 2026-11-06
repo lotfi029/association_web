@@ -16,6 +16,16 @@
         @if (b.priority; as p) {
           <ams-pill [variant]="priorityVariant(p.colorToken)" data-testid="profile-priority">{{ p.nameAr }}</ams-pill>
         }
+        @if (lendingSummary(); as ls) {
+          @if (ls.openUnits > 0) {
+            <a class="phead__chip" [routerLink]="['/beneficiaries', b.id, 'lendings']" data-testid="profile-lending-chip">
+              <ams-pill variant="accent">لديه <span dir="ltr">{{ ls.openUnits }}</span> جهاز معار</ams-pill>
+            </a>
+          }
+          @if (ls.overdueUnits > 0) {
+            <ams-pill variant="danger" data-testid="profile-lending-overdue">متأخر <span dir="ltr">{{ ls.overdueUnits }}</span></ams-pill>
+          }
+        }
       </div>
       <p class="phead__meta">
         <span dir="ltr">{{ b.familyNumber }}</span>
@@ -93,6 +103,9 @@
       }
       @case ('distributions') {
         <app-family-distributions-tab [familyId]="b.id" />
+      }
+      @case ('lendings') {
+        <app-family-lendings-tab [familyId]="b.id" [familyNumber]="b.familyNumber" [readOnly]="!!merged()" />
       }
       @case ('attachments') {
         <app-beneficiary-attachments [familyId]="b.id" [readOnly]="!!merged()" />

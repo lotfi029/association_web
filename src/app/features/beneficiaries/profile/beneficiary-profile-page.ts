@@ -8,6 +8,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
+import type { FamilyLendingSummary } from '@data/inventory/models/lending.model';
 import { BeneficiariesPermissions, FinancePermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import type { BeneficiarySummary, BeneficiaryUsage } from '@data/beneficiaries/models/beneficiary.model';
@@ -33,6 +34,7 @@ import { FamilyMembersTab } from '../members/members-tab';
 import { FamilyNeedsTab } from '../needs/needs-tab';
 import { FamilyDistributionsTab } from './distributions-tab';
 import { FamilyGeneralTab } from './general-tab';
+import { FamilyLendingsTab } from './lendings-tab';
 import { FamilyInfoWizard } from './family-info-wizard';
 import { FamilyStatusDialog } from './family-status-dialog';
 import { PROFILE_TABS, addressText, profileTabOf, type ProfileTabId } from './profile-text';
@@ -61,6 +63,7 @@ import { FamilySponsorshipsTab } from './sponsorships-tab';
     FamilyDistributionsTab,
     FamilyExport,
     FamilyGeneralTab,
+    FamilyLendingsTab,
     FamilyHistory,
     FamilyHousingTab,
     FamilyInfoWizard,
@@ -105,6 +108,12 @@ export class BeneficiaryProfilePage {
     return id ? `/api/families/${id}` : undefined;
   });
   protected readonly beneficiary = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
+  /** LR W4: the header chips «لديه N جهاز معار» / «متأخر N» (plan §7.3). */
+  private readonly lendingSummaryRes = httpResource<FamilyLendingSummary>(() => {
+    const id = this.id();
+    return id ? `/api/families/${id}/lendings/summary` : undefined;
+  });
+  protected readonly lendingSummary = computed(() => (this.lendingSummaryRes.hasValue() ? this.lendingSummaryRes.value() : null));
   protected readonly merged = computed(() => this.beneficiary()?.mergedInto ?? null);
   protected readonly notFound = computed(() => {
     const e = this.detail.error() as { status?: number } | undefined;
@@ -193,6 +202,7 @@ export class BeneficiaryProfilePage {
   protected onSaved(): void {
     this.referenceStore.invalidateAll();
     this.detail.reload();
+    this.lendingSummaryRes.reload();
   }
 
   // ─── delete (BS-A4, BR-007 exception #1) ─────────────────────────────────────────────────────────────────────────

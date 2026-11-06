@@ -1,4 +1,11 @@
 <section data-testid="family-history">
+  @if (hasLending()) {
+    <div class="history-filter" role="group" aria-label="نوع الأحداث">
+      <button type="button" [class.is-on]="category() === 'all'" [attr.aria-pressed]="category() === 'all'" (click)="category.set('all')">الكل</button>
+      <button type="button" [class.is-on]="category() === 'structure'" [attr.aria-pressed]="category() === 'structure'" (click)="category.set('structure')">التكوين</button>
+      <button type="button" [class.is-on]="category() === 'lending'" [attr.aria-pressed]="category() === 'lending'" (click)="category.set('lending')" data-testid="history-lending">الإعارة</button>
+    </div>
+  }
   @if (events.isLoading() && !events.hasValue()) {
     <p class="muted">جارٍ التحميل…</p>
   } @else if (events.error()) {
@@ -11,6 +18,9 @@
         <li class="timeline__item" [attr.data-kind]="r.event.kind" data-testid="history-event">
           <div class="timeline__head">
             <b>{{ r.event.kindAr }}</b>
+            @if (r.event.category === 'lending') {
+              <span class="history-cat">{{ r.event.categoryAr }}</span>
+            }
             <span class="muted"
               ><ams-date [value]="r.event.atUtc" [time]="true" /> ·
               {{ r.event.actorNameAr ?? 'النظام' }}</span
@@ -41,7 +51,11 @@
               }
             </p>
           }
-          <p class="timeline__reason">السبب: {{ r.event.reasonAr }} — {{ r.event.reasonText }}</p>
+          @if (r.event.category === 'lending') {
+            <p class="timeline__reason">{{ r.event.reasonText }}</p>
+          } @else {
+            <p class="timeline__reason">السبب: {{ r.event.reasonAr }} — {{ r.event.reasonText }}</p>
+          }
         </li>
       }
     </ol>

@@ -120,6 +120,11 @@ export class FamilyMembersTab {
     () => `/api/families/${this.family().id}/beneficiaries`,
   );
   protected readonly rows = computed(() => this.members.value() ?? []);
+  /** LR W4: open lending units per member («عهدة»), and the warning in the death / leave dialog (R1). */
+  protected readonly lendingCounts = httpResource<Readonly<Record<string, number>>>(() => `/api/families/${this.family().id}/lendings/member-counts`);
+  protected lendingCount(memberId: string): number {
+    return (this.lendingCounts.hasValue() ? this.lendingCounts.value()[memberId] : 0) ?? 0;
+  }
 
   protected readonly merged = computed(() => this.family().mergedInto !== null);
   protected readonly canUpdate = computed(() =>
@@ -482,7 +487,7 @@ export class FamilyMembersTab {
     this.statusError.set(null);
     this.statusLive.set([]);
     try {
-      await firstValueFrom(
+      const res = await firstValueFrom(
         this.api.changeStatus(this.family().id, m.id, {
           status: this.statusTarget(),
           date: this.statusDate() || null,
@@ -491,6 +496,7 @@ export class FamilyMembersTab {
         }),
       );
       this.toast.show('تم تسجيل حالة الفرد.', 'success');
+      for (const w of res?.warnings ?? []) this.toast.show(w, 'info');
       this.statusOpen.set(false);
       this.members.reload();
       this.changed.emit();

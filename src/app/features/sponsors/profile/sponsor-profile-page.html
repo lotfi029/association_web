@@ -216,6 +216,25 @@
           <p class="muted">جارٍ التحميل…</p>
         }
       }
+      @case ('lending') {
+        @if (lending.value(); as u) {
+          <ams-kpi-row [items]="lendingKpis()" label="أجهزة المتبرع المعارة" data-testid="sponsor-lending" />
+          <ams-card heading="حسب الصنف">
+            @for (p of u.byProduct; track p.productId) {
+              <p class="line">
+                <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'units' }">{{ p.productNameAr }}</a>
+                — {{ p.units }} وحدة · معارة {{ p.onLoan }} · مُكهّنة {{ p.retired }} · أُعيرت {{ p.timesLent }} مرة
+              </p>
+            } @empty {
+              <p class="muted">لا أجهزة قابلة للإعارة من هذا المتبرع.</p>
+            }
+          </ams-card>
+        } @else if (lending.isLoading()) {
+          <p class="muted">جارٍ التحميل…</p>
+        } @else {
+          <p class="muted">لا أجهزة قابلة للإعارة من هذا المتبرع.</p>
+        }
+      }
       @case ('info') {
         <ams-card heading="البيانات والإعدادات">
           <dl class="review">

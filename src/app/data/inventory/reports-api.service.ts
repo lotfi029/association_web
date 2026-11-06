@@ -1,4 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
+import { Observable, map } from 'rxjs';
+import { totalCount } from '@util/server-paging';
+import type { LendingSummary, ProductLendingHistoryRow, RetirementSummary } from './models/lending.model';
 import { Injectable, inject } from '@angular/core';
 import type {
   AdjustmentReportRow,
@@ -37,6 +40,30 @@ function cleanParams(params: Record<string, unknown>): Record<string, string | n
 @Injectable({ providedIn: 'root' })
 export class InventoryReportsApiService {
   private readonly http = inject(HttpClient);
+
+  /** LR (RP2/RP5/RP7): the lending lists page with `X-Total-Count` and a body array, at most 200 a page - the CSV export
+   * loop's 5000 is clamped here, so it simply takes more pages. `export` is the reports' own flag, not these lists'. */
+  private lendingPage<T>(url: string, params: Record<string, unknown>): Observable<ReportPage<T>> {
+    const { export: _export, ...rest } = params;
+    const p = cleanParams(rest);
+    if (typeof p['pageSize'] === 'number' && p['pageSize'] > 200) p['pageSize'] = 200;
+    return this.http
+      .get<T[]>(url, { params: p, observe: 'response' })
+      .pipe(map((res: HttpResponse<T[]>) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, (res.body ?? []).length) })));
+  }
+
+  lendingsReport(params: Record<string, unknown>): Observable<ReportPage<LendingSummary>> {
+    return this.lendingPage('/api/inventory/lendings', params);
+  }
+
+  retirementsReport(params: Record<string, unknown>): Observable<ReportPage<RetirementSummary>> {
+    return this.lendingPage('/api/inventory/retirement-requests', params);
+  }
+
+  productLendingHistory(params: Record<string, unknown>): Observable<ReportPage<ProductLendingHistoryRow>> {
+    const { productId, ...rest } = params;
+    return this.lendingPage(`/api/inventory/lendings/products/${String(productId)}/history`, rest);
+  }
 
   currentStock(params: Record<string, unknown>) {
     return this.http.get<ReportPage<CurrentStockRow>>('/api/inventory/reports/current-stock', { params: cleanParams(params) });

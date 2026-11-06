@@ -6,7 +6,8 @@ import { catchError, firstValueFrom, map, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import { FinancePermissions, InventoryPermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import { LendingApiService } from '@data/inventory/lending-api.service';
 import { TERMS } from '@core/terms/terms';
 import type { SponsorshipSummary } from '@data/finance/models/sponsorship.model';
 import type { SponsorLedgerLine, SponsorMonthCreditItem, SponsorMonthHousehold, SponsorPastMonth } from '@data/finance/models/sponsor-month.model';
@@ -37,6 +38,7 @@ const TABS = [
   { id: 'months', label: 'الأشهر السابقة', money: true },
   { id: 'ledger', label: 'حركة الرصيد', money: true },
   { id: 'kitchen', label: 'رعاية المطبخ', money: false },
+  { id: 'lending', label: 'أجهزة معارة', money: false },
   { id: 'info', label: 'البيانات والإعدادات', money: false },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
@@ -157,6 +159,28 @@ export class SponsorProfilePage {
     params: () => (this.canKitchen() && this.active() === 'kitchen' ? this.id() : null),
     stream: ({ params }) => (params ? this.sponsorsApi.kitchen(params).pipe(catchError(() => of(null))) : of(null)),
   });
+  /** LR W3 (plan §8): the donor's lendable units - how many, on loan now, retired, how often lent, households served. */
+  private readonly lendingApi = inject(LendingApiService);
+  protected readonly canLending = computed(() =>
+    [InventoryPermissions.Lending.View, SuppliersPermissions.Suppliers.View, FinancePermissions.Sponsorships.View].some((p) => this.permissions.has(p)),
+  );
+  protected readonly lending = rxResource({
+    params: () => (this.canLending() && this.active() === 'lending' ? this.id() : null),
+    stream: ({ params }) => (params ? this.lendingApi.supplierUnits(params).pipe(catchError(() => of(null))) : of(null)),
+  });
+  protected readonly lendingKpis = computed<readonly KpiItem[]>(() => {
+    const u = this.lending.value();
+    if (!u) return [];
+    return [
+      { key: 'units', label: 'وحدات مُتبرَّع بها', value: String(u.units) },
+      { key: 'available', label: 'متاحة', value: String(u.available) },
+      { key: 'onLoan', label: 'معارة الآن', value: String(u.onLoan), tone: 'accent' },
+      { key: 'loans', label: 'مرات الإعارة', value: String(u.totalLoans) },
+      { key: 'households', label: 'مستفيدون خدمتهم', value: String(u.householdsServed) },
+      { key: 'retired', label: 'مُكهّنة', value: String(u.retired) },
+    ];
+  });
+
   protected readonly grace = rxResource({
     params: () => (this.canManage() && (this.active() === 'info' || this.editOpen()) ? this.id() : null),
     stream: ({ params }) => (params ? this.sponsorshipsApi.settings(params).pipe(catchError(() => of(null))) : of(null)),
@@ -346,7 +370,7 @@ export class SponsorProfilePage {
 
   // ─── tabs ────────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly tabs = computed<readonly TabItem[]>(() =>
-    TABS.filter((t) => (!t.money || this.canMoney()) && (t.id !== 'kitchen' || this.canKitchen())).map((t) => ({ id: t.id, label: t.label, count: null })),
+    TABS.filter((t) => (!t.money || this.canMoney()) && (t.id !== 'kitchen' || this.canKitchen()) && (t.id !== 'lending' || this.canLending())).map((t) => ({ id: t.id, label: t.label, count: null })),
   );
   protected readonly active = computed<TabId>(() => {
     const raw = this.tabParam();

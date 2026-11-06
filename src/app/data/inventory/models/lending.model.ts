@@ -376,3 +376,21 @@ export interface NeedLineLendingLink {
   readonly statusAr: string;
   readonly actualEndDate: string | null;
 }
+
+/** RP7 «سجل إعارات الصنف» (`GET /api/inventory/lendings/products/{id}/history`). */
+export interface ProductLendingHistoryRow {
+  readonly lendingId: string;
+  readonly lendingNumber: string;
+  readonly unitId: string;
+  readonly unitNumber: string;
+  readonly familyId: string;
+  readonly lentOn: string;
+  readonly returnedOn: string | null;
+  readonly days: number;
+  readonly conditionOut: UnitCondition;
+  readonly conditionOutAr: string;
+  readonly conditionIn: UnitCondition | null;
+  readonly conditionInAr: string | null;
+  readonly outcome: string | null;
+  readonly outcomeAr: string | null;
+}

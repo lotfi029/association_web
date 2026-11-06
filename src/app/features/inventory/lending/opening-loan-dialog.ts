@@ -54,6 +54,7 @@ import { CONDITION_OPTIONS } from './lending-shared';
             label="الفرد المستفيد (اختياري)"
             kind="select"
             emptyLabel="المستفيد كله"
+          [optional]="true"
             [options]="memberOptions()"
             [value]="memberId()"
             (valueChange)="memberId.set($any($event) ?? '')"

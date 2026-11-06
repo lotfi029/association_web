@@ -58,6 +58,9 @@ try {
   await wiz.waitFor({ timeout: 15000 });
   await wiz.getByLabel('ابحث عن المستفيد').fill(`أسرة أ ${w.tag}`);
   await wiz.getByTestId('lnd-family-results').locator('label').first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(800);
+  const firstHit = plainText(await wiz.getByTestId('lnd-family-results').locator('label').first().innerText());
+  check('2.0 household search by text finds that household (searchText, LR-FIX-1)', firstHit.includes(w.tag) && firstHit.includes('أسرة أ'), firstHit);
   await wiz.getByTestId('lnd-family-results').locator('label').first().click();
   await wiz.getByTestId('lnd-commitment-strip').waitFor({ timeout: 15000 });
   check('2.1 «سجل الالتزام» strip shown for the household', true);

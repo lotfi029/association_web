@@ -1,8 +1,8 @@
 // Linux cloud container only. LR Z: the owner's acceptance walk (docs/LENDING-RETIREMENT-PLAN.md §14, items 1–12) per role -
 // Storekeeper, InventoryManager, Admin and the Beneficiaries-only viewer (`kproof.benviewer`, R10; create it first with the
 // API repo's `tools/proofs/lending/benviewer.mjs`). Data: a fresh KPROOF-LR world (`tools/proofs/lending/lrlib.mjs`).
-// Item 3 needs a loan past its date: the lending is created today and its dates are moved back by SQL - simulated time on
-// KPROOF rows (the unit's own `AcquiredOn` is today, so no API path can make a past loan).
+// Item 3 needs a loan past its date: LR-FIX-1 makes it through the API - a «قرض قائم» (opening loan) dated 40 days ago,
+// due 3 days ago (no SQL date move any more; LR-DEV-Z3 retired).
 // Screenshots: e2e/cloud/out/lrz-*.png (git-ignored; the run report copies the ones it cites).
 
 import { join } from 'node:path';
@@ -65,8 +65,8 @@ try {
   await page.waitForTimeout(500);
   await page.getByTestId('wizard-next').click();
   const purpose = await wiz.getByLabel('الغرض').inputValue();
-  check('A2.0 the purpose is prefilled from the need line', purpose.length > 0, purpose);
-  if (!purpose) await wiz.getByLabel('الغرض').fill('KPROOF-LR تنقل');
+  check('A2.0 the purpose is NOT prefilled from the need line (LR-FIX-1, D15 - a medical category must not reach it)', purpose === '', purpose);
+  await wiz.getByLabel('الغرض').fill('KPROOF-LR تنقل');
   await page.getByTestId('wizard-next').click();
   // «حفظ مسودة» first, print the pledge from the draft, then hand over with the signed copy (item 2's order).
   await wiz.getByText('حفظ مسودة', { exact: false }).first().click();
@@ -129,15 +129,17 @@ try {
   // ─── InventoryManager: items 3, 4b, 6, 7, 11 ───
   const im = await login(browser, 'InventoryManager');
   page = im.page;
-  // 3. a loan past its date (simulated time, see the header) for household B
-  const [wb] = (await w.units(ids.wheelchair, ids.w1)).filter((u) => u.status === 'Available');
-  const lb = await lendApi(t.im, { familyId: ids.famB, receiverPhone: '01011112222' }, [wb.id]);
-  lr.sql(`update inv."Lendings" set "LentOn"='${lr.dayOffset(-40)}', "ExpectedReturnDate"='${lr.dayOffset(-3)}' where "Id"='${lb.id}'`);
+  // 3. a loan past its date for household B - a «قرض قائم» (LR-FIX-1), no SQL
+  const lb = await lr.api('POST', '/api/inventory/lendings/opening', t.im, {
+    familyId: ids.famB, beneficiaryId: null, needLineId: null, warehouseId: ids.w1, productId: ids.wheelchair, supplierId: ids.d1, count: 1,
+    serialNumbers: null, condition: 'Good', unitValue: 2500, purpose: 'KPROOF-LR قرض قائم', periodType: 'Fixed', lentOn: lr.dayOffset(-40),
+    expectedReturnDate: lr.dayOffset(-3), receiverName: 'KPROOF مستلم', receiverNationalId: null, receiverPhone: '01011112222', notes: null,
+  }, [201]);
   await visit(page, '/inventory/lending?tab=dash');
   await page.getByText(lb.number).first().waitFor({ timeout: 15000 });
   const dash = await text(page.locator('main'));
-  check('A3.1 dashboard «متأخرة» lists the loan with a call / WhatsApp link to the receiver\'s phone',
-    dash.includes(lb.number) && (await page.locator('a[href*="1011112222"]').count()) > 0);
+  check('A3.1 dashboard «متأخرة» lists the loan with a call / WhatsApp link to the household\'s phone (LR-FIX-1: household first)',
+    dash.includes(lb.number) && (await page.locator('[data-testid="lnd-dash-overdue"] a[href*="1000000000"]').count()) > 0);
   await visit(page, `/beneficiaries/${ids.famB}`);
   await page.getByTestId('profile-lending-overdue').waitFor({ timeout: 15000 });
   check('A3.2 profile chip «متأخر 1»', (await text(page.getByTestId('profile-lending-overdue'))).includes('متأخر 1'));
@@ -151,6 +153,7 @@ try {
     lines: [{ lendingItemId: od.items[0].id, conditionIn: 'Good', outcome: 'ToStock', note: null }] }, [200, 201]);
   await visit(page, `/beneficiaries/${ids.famC}/lendings`);
   await page.getByTestId('family-lendings').waitFor({ timeout: 15000 });
+  await page.locator('ams-paged-table').getByText(bed.unitNumber).first().waitFor({ timeout: 15000 });
   const famC = await text(page.getByTestId('family-lendings'));
   check('A4.2 Open loan never overdue; once returned «السجل» shows من / إلى and the days',
     openRow.lending.expectedReturnDate === null && openRow.lending.isOverdue === false && famC.includes(bed.unitNumber) && famC.includes('يومًا'));
@@ -166,12 +169,23 @@ try {
   await page.getByText(rtrNo).first().waitFor({ timeout: 15000 });
   check('A6.3 the retirement report lists it with reason and value', (await text(page.locator('main'))).includes(rtrNo));
 
-  // 7. five blankets (a quantity line)
-  const batch = q(`select "BatchId" from inv."Stock" where "ProductId"='${ids.blanket}' and "WarehouseId"='${ids.w1}' and "Quantity">0 limit 1`);
+  // 7. five blankets (a quantity line) - requested in the UI (LR-FIX-1), approved by another person (the Admin)
   const before = w.stock(ids.blanket, ids.w1);
-  const rq = await lr.api('POST', '/api/inventory/retirement-requests', t.sk, { warehouseId: ids.w1, reason: 'Expired', details: 'KPROOF-LR', disposalMethod: null,
-    unitIds: [], lines: [{ productId: ids.blanket, batchId: batch, quantity: 5 }] }, [200, 201]);
-  await lr.api('PUT', `/api/inventory/retirement-requests/${rq.id}/approve`, t.im, { note: null, disposalMethod: 'Scrap' }, [204]);
+  await visit(page, '/inventory/lending?tab=retirement');
+  await page.getByTestId('rtr-new').click();
+  const rdlg = page.getByRole('dialog');
+  await rdlg.getByLabel('المخزن').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
+  await rdlg.getByLabel('السبب').selectOption('Expired');
+  await rdlg.getByLabel('التفاصيل').fill('KPROOF-LR بطاطين منتهية');
+  await rdlg.getByTestId('rtr-add-line').click();
+  const blanketOption = rdlg.getByLabel('الصنف والدفعة').locator('option', { hasText: `بطانية ${w.tag}` }).first();
+  await blanketOption.waitFor({ state: 'attached', timeout: 15000 });
+  await rdlg.getByLabel('الصنف والدفعة').selectOption({ label: (await blanketOption.innerText()).trim() });
+  await rdlg.getByLabel('الكمية').fill('5');
+  await rdlg.getByRole('button', { name: 'إرسال للاعتماد' }).click();
+  await page.getByTestId('rtr-page').waitFor({ timeout: 15000 });
+  const rqId = new URL(page.url()).searchParams.get('open');
+  await lr.api('PUT', `/api/inventory/retirement-requests/${rqId}/approve`, t.admin, { note: null, disposalMethod: 'Scrap' }, [204]);
   check('A7 five blankets retired → stock −5', w.stock(ids.blanket, ids.w1) === before - 5, `${before} → ${w.stock(ids.blanket, ids.w1)}`);
 
   // 11. facet «متأخرة» and the wizard warning
@@ -193,7 +207,8 @@ try {
   await visit(page, `/sponsors/${ids.d1}/lending`);
   const kpi = await text(page.getByTestId('sponsor-lending'));
   const val = (label) => (kpi.match(new RegExp(`(\\d+) ${label}`)) ?? [])[1];
-  check('A8 donor «أجهزة معارة»: 3 units, 2 on loan (A and B), households served 2', val('وحدات مُتبرَّع بها') === '3' && val('معارة الآن') === '2' && val('مستفيدون خدمتهم') === '2', kpi);
+  // LR-FIX-1: B's overdue wheelchair is a «قرض قائم» unit from the same donor - 3 received + 1 opening = 4.
+  check('A8 donor «أجهزة معارة»: 4 units (3 received + 1 opening loan), 2 on loan (A and B), households served 2', val('وحدات مُتبرَّع بها') === '4' && val('معارة الآن') === '2' && val('مستفيدون خدمتهم') === '2', kpi);
   await visit(page, `/reports?m=inventory&r=product-lending-history&f.productId=${ids.wheelchair}`);
   await page.getByText(lendingA ? q(`select "Number" from inv."Lendings" where "Id"='${lendingA}'`) : 'LND_').first().waitFor({ timeout: 15000 });
   check('A9.2 «سجل إعارات الصنف» lists every loan of the product', (await page.locator('table tbody tr').count()) === Number(q(`select count(*) from inv."LendingItems" i join inv."LendableUnits" u on u."Id"=i."UnitId" where u."ProductId"='${ids.wheelchair}' and i."HandedOverAtUtc" is not null`)));

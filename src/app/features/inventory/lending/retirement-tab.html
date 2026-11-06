@@ -115,7 +115,7 @@
       <div class="formgrid">
         <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="reqWarehouse()" (valueChange)="changeReqWarehouse($any($event) ?? '')" />
         <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="reqReason()" (valueChange)="reqReason.set($any($event) ?? 'Damaged')" />
-        <ams-field label="طريقة التصرف (اختياري)" kind="select" emptyLabel="بلا تحديد" [options]="disposalOptions" [value]="reqDisposal()" (valueChange)="reqDisposal.set($any($event) ?? '')" />
+        <ams-field label="طريقة التصرف (اختياري)" kind="select" emptyLabel="بلا تحديد" [optional]="true" [options]="disposalOptions" [value]="reqDisposal()" (valueChange)="reqDisposal.set($any($event) ?? '')" />
         <ams-field class="full" label="التفاصيل" kind="textarea" [value]="reqDetails()" (valueChange)="reqDetails.set($any($event) ?? '')" />
       </div>
       <p class="muted">الأجهزة (المتاحة أو في الصيانة) — المختار {{ reqPicked().size }}</p>
@@ -146,7 +146,7 @@
       </div>
     }
     @case ('approve') {
-      <ams-field label="طريقة التصرف" kind="select" emptyLabel="بلا تحديد" [options]="disposalOptions" [value]="disposal()" (valueChange)="disposal.set($any($event) ?? '')" />
+      <ams-field label="طريقة التصرف" kind="select" emptyLabel="بلا تحديد" [optional]="true" [options]="disposalOptions" [value]="disposal()" (valueChange)="disposal.set($any($event) ?? '')" />
       <ams-field label="ملاحظة (اختياري)" kind="textarea" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
     }
     @case ('reject') {

@@ -120,7 +120,7 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
       <h3 class="lnd-h">السجل</h3>
       <div class="lnd-filters" data-testid="family-lending-filters">
         <ams-field label="الحالة" kind="select" [options]="stateOptions" [value]="state()" (valueChange)="setFilter(() => state.set($any($event) ?? 'all'))" />
-        <ams-field label="الفرد" kind="select" emptyLabel="كل الأفراد" [options]="memberOptions()" [value]="memberId()" (valueChange)="setFilter(() => memberId.set($any($event) ?? ''))" />
+        <ams-field label="الفرد" kind="select" emptyLabel="كل الأفراد" [optional]="true" [options]="memberOptions()" [value]="memberId()" (valueChange)="setFilter(() => memberId.set($any($event) ?? ''))" />
         <ams-date-range fromLabel="أُعيرت من" toLabel="إلى" [(from)]="from" [(to)]="to" (fromChange)="page.set(1)" (toChange)="page.set(1)" />
       </div>
       @if (history.hasValue() && historyRows().length === 0) {

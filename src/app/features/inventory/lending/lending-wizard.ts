@@ -212,7 +212,7 @@ export class LendingWizard {
       const f = await firstValueFrom(this.families.get(familyId));
       await this.pickFamily(f);
       if (memberId && this.memberList().some((m) => m.id === memberId)) this.memberId.set(memberId);
-      if (needLineId && this.lineList().some((l) => l.id === needLineId)) this.needLineId.set(needLineId);
+      if (needLineId && this.lineList().some((l) => l.id === needLineId)) this.pickLine(needLineId);
     } catch (e) {
       this.errors.toastFor(e as HttpErrorResponse);
     }

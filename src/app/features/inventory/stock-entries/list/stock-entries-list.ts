@@ -63,15 +63,16 @@ export class StockEntriesListPage {
   protected readonly statusPill = stockEntryStatusPill;
   protected readonly typeTone = typeTone;
 
-  // ─── filters (INV2-S8: a link presets them — `?type=&purpose=&status=&supplierId=&familyId=&kitchenId=`) ───
+  // ─── filters (INV2-S8: a link presets them — `?type=&purpose=&status=&supplierId=&familyId=&kitchenId=&q=`) ───
   private readonly initial = this.route.snapshot.queryParamMap;
   protected readonly type = signal<string>(isStockEntryType(this.initial.get('type')) ? this.initial.get('type')! : '');
   protected readonly status = signal<string>(STATUSES.includes(this.initial.get('status') ?? '') ? this.initial.get('status')! : '');
   protected readonly purpose = signal<string>(PURPOSES.includes(this.initial.get('purpose') ?? '') ? this.initial.get('purpose')! : '');
   /** A party a link narrowed to (no control of its own — a removable chip). */
   protected readonly party = signal<{ readonly key: 'supplierId' | 'familyId' | 'kitchenId'; readonly id: string } | null>(this.initialParty());
-  protected readonly search = signal<string>('');
-  private readonly searchApplied = signal<string>('');
+  // Z: `?q=` presets the search too (a link to «the entry numbered …», e.g. an old RCV_/DST_ number).
+  protected readonly search = signal<string>((this.initial.get('q') ?? '').trim());
+  private readonly searchApplied = signal<string>((this.initial.get('q') ?? '').trim());
   protected readonly from = signal<string>('');
   protected readonly to = signal<string>('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;

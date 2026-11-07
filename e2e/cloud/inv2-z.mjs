@@ -123,6 +123,7 @@ try {
     await sweepText(s, 'issue view');
 
     // transfer to a RequireReceiving warehouse → InTransit → receive short → Loss
+    const tBefore = Number(sql(`select coalesce(sum("Quantity"),0) from inv."Stock" where "WarehouseId"='${WB}' and "ProductId"='${P}'`));
     await visit(s.page, '/inventory/stock-entries/new?type=Transfer');
     await s.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
     await s.page.getByLabel('من مخزن').selectOption({ label: wName(W) });
@@ -154,7 +155,7 @@ try {
     const lossAny = sql(`select string_agg("Number"||' '||"EntryType"||'/'||"Purpose"||' '||"Status", '; ') from inv."StockEntries" where "SourceEntryId"='${trfId}'`);
     const tStock = sql(`select coalesce(sum("Quantity"),0) from inv."Stock" where "WarehouseId"='${WB}' and "ProductId"='${P}'`);
     const viewTxt = (await s.page.locator('main').innerText()).replace(/\s+/g, ' ');
-    proof.check('1c receive 3 of 5 with a reason → transfer received, target +3, transit Loss entry', trf.status !== 'InTransit' && Number(tStock) === 3 && lossAny.length > 0, `${trf.number} ${trf.status}; target stock ${tStock}; linked ${lossAny || loss}; page mentions loss: ${/خسارة|فاقد|تالف/.test(viewTxt)}`);
+    proof.check('1c receive 3 of 5 with a reason → transfer received, target +3, transit Loss entry', trf.status !== 'InTransit' && Number(tStock) === tBefore + 3 && lossAny.length > 0, `${trf.number} ${trf.status}; target stock ${tBefore} -> ${tStock}; linked ${lossAny || loss}; page mentions loss: ${/خسارة|فاقد|تالف/.test(viewTxt)}`);
     nums.loss = lossAny;
     await shot(s, 'admin-transfer-received');
     await proof.step(s, `transfer ${trf.number} received short`);
@@ -269,8 +270,9 @@ try {
     const claims = await tokenClaims(s.page);
     const nav = await collectNav(s.page);
     const navIds = Object.values(nav.items ?? {}).flat();
-    const hasCounts = claims.permissions.includes('Inventory.StockCounts.View');
-    proof.check(`${step[role]} ${role}: «الجرد» in the nav only with StockCounts.View`, navIds.includes('counts') === hasCounts, `claim ${hasCounts}, nav ${navIds.includes('counts')}`);
+    // The count list admits StockCounts.View or Kitchen.Store.View (a kitchen store's counts, S3-4).
+    const hasCounts = claims.permissions.includes('Inventory.StockCounts.View') || claims.permissions.includes('Kitchen.Store.View');
+    proof.check(`${step[role]} ${role}: «الجرد» in the nav only with StockCounts.View or Kitchen.Store.View`, navIds.includes('counts') === hasCounts, `claim ${hasCounts}, nav ${navIds.includes('counts')}`);
     for (const path of pages) {
       await visit(s.page, path);
       await s.page.waitForTimeout(500);

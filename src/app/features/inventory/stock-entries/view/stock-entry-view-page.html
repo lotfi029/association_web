@@ -197,7 +197,7 @@
               <small class="muted">{{ enumLabel('stockEntryAttachmentKind', a.kind) }} · {{ sizeText(a.sizeBytes) }} · {{ employeeName(a.uploadedByEmployeeId) }} · {{ formatInstantCairo(a.createdAtUtc) }}</small>
             </span>
             <ams-button size="sm" variant="ghost" (click)="download(a)">تنزيل</ams-button>
-            @if (can('Attach')) {
+            @if (canRemoveAttachment(a)) {
               <ams-button size="sm" variant="ghost" (click)="removing.set(a)">إزالة</ams-button>
             }
           </li>
@@ -209,9 +209,9 @@
         <ams-field
           label="نوع المرفق"
           kind="select"
-          [options]="attachmentKindOptions"
+          [options]="attachmentKindOptions()"
           [value]="attachmentKind()"
-          (valueChange)="attachmentKind.set($any($event) ?? 'Proof')"
+          (valueChange)="attachmentKind.set($any($event) ?? (entry()?.status === 'Draft' ? 'Proof' : 'Signature'))"
         />
         <ams-file-drop label="اسحب صورة أو ملف PDF هنا أو اضغط للاختيار" (fileSelected)="pendingFile.set($event)" (cleared)="pendingFile.set(null)" />
         <ams-button variant="primary" size="sm" [disabled]="busy() || !pendingFile()" (click)="upload()">إرفاق</ams-button>

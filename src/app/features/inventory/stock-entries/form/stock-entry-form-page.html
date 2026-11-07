@@ -102,10 +102,9 @@
         @case ('Donation') {
           <ams-supplier-lookup-picker
             label="المتبرع"
-            type="Donor"
             hint="مطلوب — المتبرع الذي ورد منه التبرع"
             placeholder="ابحث عن متبرع…"
-            [search]="searchSuppliers"
+            [search]="searchNonVendors"
             [selectedLabel]="supplierLabel()"
             [value]="header().supplierId"
             (valueChange)="patchHeader({ supplierId: $event })"
@@ -136,7 +135,6 @@
         @case ('SupplierReturn') {
           <ams-supplier-lookup-picker
             label="المورد"
-            type="Vendor"
             placeholder="ابحث عن مورد…"
             [search]="searchSuppliers"
             [selectedLabel]="supplierLabel()"

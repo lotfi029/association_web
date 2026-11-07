@@ -46,6 +46,8 @@ interface KeyValue {
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+
+const ALL_ATTACHMENT_KINDS: readonly FieldOption[] = enumOptions('stockEntryAttachmentKind');
 /**
  * INV2-S7 — one stock entry as a page (prototype `viewPage`): its header, the lines with the actual batch rows they
  * became, the ledger rows it wrote, and its attachments. Every action comes from the API's `allowedActions` (zero 403):
@@ -198,8 +200,14 @@ export class StockEntryViewPage {
   }
 
   // ─── attachments ───
+  // The API (StockEntryAttachments.Allowed): a proof counts at submit, so it is added or removed only while Draft.
   protected readonly attachmentKind = signal<StockEntryAttachmentKind>('Proof');
-  protected readonly attachmentKindOptions: readonly FieldOption[] = enumOptions('stockEntryAttachmentKind');
+  protected readonly attachmentKindOptions = computed<readonly FieldOption[]>(() =>
+    this.entry()?.status === 'Draft' ? ALL_ATTACHMENT_KINDS : ALL_ATTACHMENT_KINDS.filter((o) => o.value !== 'Proof'),
+  );
+  protected canRemoveAttachment(a: StockEntryAttachment): boolean {
+    return this.can('Attach') && (a.kind !== 'Proof' || this.entry()?.status === 'Draft');
+  }
   protected readonly pendingFile = signal<File | null>(null);
   protected readonly removing = signal<StockEntryAttachment | null>(null);
 
@@ -230,6 +238,13 @@ export class StockEntryViewPage {
   }
 
   private async load(id: string): Promise<void> {
+    // A link to another entry reuses this page: nothing from the previous entry survives.
+    if (this.entry()?.id !== id) {
+      this.entry.set(null);
+      this.request.set(null);
+      this.purchaseOrder.set(null);
+      this.actionError.set(null);
+    }
     if (!GUID.test(id)) {
       this.missing.set('غير موجود أو خارج نطاقك.');
       return;
@@ -238,6 +253,7 @@ export class StockEntryViewPage {
       const entry = await firstValueFrom(this.api.get(id));
       this.entry.set(entry);
       this.missing.set(null);
+      if (entry.status !== 'Draft' && this.attachmentKind() === 'Proof') this.attachmentKind.set('Signature');
       void this.loadLinked(entry);
     } catch (error: unknown) {
       this.missing.set(error instanceof HttpErrorResponse && (error.status === 404 || error.status === 403) ? 'غير موجود أو خارج نطاقك.' : 'تعذّر تحميل الحركة.');

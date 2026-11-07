@@ -205,6 +205,9 @@ export class StockEntryFormPage {
 
   // ─── parties ───
   protected readonly searchSuppliers = this.reference.searchSuppliers;
+  /** A donation accepts any non-vendor supplier (API StockEntryRules), wider than the lookup's `Donor` type. */
+  protected readonly searchNonVendors: typeof this.reference.searchSuppliers = async (query) =>
+    (await this.reference.searchSuppliers({ ...query, type: undefined })).filter((r) => r.supplierType !== 'Vendor');
   protected readonly supplierLabel = computed(() => {
     const id = this.header().supplierId;
     return id ? (this.reference.suppliers().get(id)?.nameAr ?? '—') : null;
@@ -323,8 +326,11 @@ export class StockEntryFormPage {
     const warehouseId = this.header().sourceWarehouseId;
     if (!warehouseId || !line.productId) return null;
     const h = this.header();
-    const source = this.purpose() === 'Family' ? h.stockSource : 'Any';
-    const supplier = this.purpose() === 'Family' && h.stockSource === 'Supplier' ? (h.stockSourceSupplierId ?? '') : '';
+    // A supplier return takes only the chosen supplier's batches (API StockEntryRules: BatchNotFound otherwise).
+    const supplierReturn = this.purpose() === 'SupplierReturn';
+    if (supplierReturn && !h.supplierId) return null;
+    const source = this.purpose() === 'Family' ? h.stockSource : supplierReturn ? 'Supplier' : 'Any';
+    const supplier = supplierReturn ? (h.supplierId ?? '') : this.purpose() === 'Family' && h.stockSource === 'Supplier' ? (h.stockSourceSupplierId ?? '') : '';
     return `${warehouseId}|${source}|${supplier}|${line.productId}`;
   }
 
@@ -488,6 +494,10 @@ export class StockEntryFormPage {
   private async prefillFromRequest(requestId: string): Promise<void> {
     try {
       const request: OpenKitchenRequestItem = await firstValueFrom(this.kitchenRequestsApi.get(requestId));
+      if (!['Submitted', 'PartiallyIssued'].includes(request.status)) {
+        this.formError.set(`طلب المطبخ ${request.number} لم يعد مفتوحًا للصرف.`);
+        return;
+      }
       this.patchHeader({ kitchenId: request.kitchenId, kitchenRequestId: request.id });
       const lines = request.lines.filter((l) => l.requestedQty - l.issuedQty > 0).map((l) => this.newLine({ productId: l.productId, quantity: l.requestedQty - l.issuedQty }));
       if (lines.length) this.lines.set(lines);
@@ -498,8 +508,19 @@ export class StockEntryFormPage {
 
   /** A purchase order's outstanding quantities become the lines; its supplier and warehouse the header. */
   private async prefillFromPurchaseOrder(id: string): Promise<void> {
+    // The PO read is gated like the linked-PO resource (zero 403); without it the header link alone is kept.
+    if (!this.has('Inventory.PurchaseOrders.View') && !this.has('Kitchen.Store.View')) {
+      this.type.set('Receipt');
+      this.purpose.set('Purchase');
+      this.patchHeader({ purchaseOrderId: id });
+      return;
+    }
     try {
       const po = await firstValueFrom(this.purchaseOrdersApi.get(id));
+      if (po.status !== 'Sent' && po.status !== 'PartiallyReceived') {
+        this.formError.set(`أمر الشراء ${po.number} ليس مفتوحًا للاستلام.`);
+        return;
+      }
       this.type.set('Receipt');
       this.purpose.set('Purchase');
       this.patchHeader({ supplierId: po.supplierId, targetWarehouseId: po.warehouseId, purchaseOrderId: po.id });
@@ -688,7 +709,8 @@ export class StockEntryFormPage {
       beneficiaryId: party(['Family', 'FamilyReturn']) ? h.beneficiaryId : null,
       kitchenId: purpose === 'Kitchen' ? h.kitchenId : null,
       kitchenRequestId: purpose === 'Kitchen' ? h.kitchenRequestId : null,
-      purchaseOrderId: purpose === 'Purchase' ? h.purchaseOrderId : null,
+      // A PO may link a Purchase or a Donation (P4: migrated donor receipts keep theirs).
+      purchaseOrderId: purpose === 'Purchase' || purpose === 'Donation' ? h.purchaseOrderId : null,
       sourceEntryId: purpose === 'FamilyReturn' ? h.sourceEntryId : null,
       stockSource: purpose === 'Family' ? h.stockSource : null,
       stockSourceSupplierId: purpose === 'Family' && h.stockSource === 'Supplier' ? h.stockSourceSupplierId : null,

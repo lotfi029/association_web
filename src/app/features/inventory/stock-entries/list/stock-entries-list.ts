@@ -150,7 +150,9 @@ export class StockEntriesListPage {
   protected readonly metrics = computed<readonly KpiItem[]>(() => {
     const total = (r: { value(): StockEntryPage | undefined }) => (r.value() ? formatNumber(r.value()!.totalCount) : '—');
     const families = this.familyIssues.value();
-    const served = families ? formatNumber(new Set(families.items.map((e) => e.familyId).filter((id) => !!id)).size) : '—';
+    // Counted from the first 200 issues; more than that reads «n+» rather than an undercount.
+    const distinct = families ? new Set(families.items.map((e) => e.familyId).filter((id) => !!id)).size : 0;
+    const served = families ? `${formatNumber(distinct)}${families.totalCount > families.items.length ? '+' : ''}` : '—';
     return [
       { key: 'month', label: 'حركات هذا الشهر', value: total(this.monthCount) },
       { key: 'drafts', label: 'مسودات مفتوحة', value: total(this.draftCount), tone: (this.draftCount.value()?.totalCount ?? 0) > 0 ? 'warn' : null },

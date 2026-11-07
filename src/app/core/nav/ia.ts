@@ -41,7 +41,9 @@ export type IaIcon =
   | 'store'
   | 'bookOpen'
   | 'monitor'
-  | 'banknote';
+  | 'banknote'
+  // INV2-S7: «حركات المخزون».
+  | 'list';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
 export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
@@ -226,6 +228,41 @@ export const IA_GROUPS: readonly IaGroup[] = [
             badgeKeys: ['openPo'],
           }),
         ],
+      },
+      {
+        // INV2-S7 (plan §3 S7): the one movement document — وارد · منصرف · تحويل. The form and the entry are their own
+        // pages (`/inventory/stock-entries/new`, `/inventory/stock-entries/<id>`); a header action lands on the list
+        // with `?new=1&type=…`, which opens the form page. `invdocs` stays until S8 retires it.
+        id: 'stockentries',
+        label: 'حركات المخزون',
+        title: 'حركات المخزون',
+        subtitle: 'كل ما يدخل ويخرج من المخازن في مكان واحد — وارد، منصرف، تحويل.',
+        icon: 'list',
+        path: '/inventory/stock-entries',
+        tabParam: 'tab',
+        actionsLabel: 'حركة جديدة',
+        actions: [
+          { id: 'receipt', label: 'وارد', detail: 'تبرع، شراء، مرتجع', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Receipt' } },
+          { id: 'issue', label: 'منصرف', detail: 'مستفيد، مطبخ، مورد، تالف', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Issue' } },
+          { id: 'transfer', label: 'تحويل', detail: 'نقل بين مخزنين', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Transfer' } },
+          {
+            id: 'issue-family',
+            label: 'صرف لمستفيد',
+            detail: 'اختصار يفتح المنصرف جاهزًا',
+            tab: 'entries',
+            permission: 'Inventory.StockEntries.Create',
+            query: { type: 'Issue', purpose: 'Family' },
+          },
+          {
+            id: 'issue-kitchen',
+            label: 'صرف لمطبخ',
+            detail: 'اختصار يفتح المنصرف جاهزًا',
+            tab: 'entries',
+            permission: 'Inventory.StockEntries.Create',
+            query: { type: 'Issue', purpose: 'Kitchen' },
+          },
+        ],
+        tabs: [tab('entries', 'الحركات', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse')],
       },
       {
         id: 'kreqs',

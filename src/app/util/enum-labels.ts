@@ -50,6 +50,9 @@ export const ENUM_LABELS = {
     'Inventory.Reports': 'تقارير المخزون',
     'Inventory.Returns': 'المرتجعات',
     'Inventory.Stock': 'الأرصدة',
+    // INV2-S7: the movement document and the count (API `InventoryPermissionSource.DeclareStockEntries`).
+    'Inventory.StockEntries': 'حركات المخزون',
+    'Inventory.StockCounts': 'الجرد',
     'Inventory.SupplierProducts': 'كتالوج الموردين',
     'Inventory.Suppliers': 'الموردون والمتبرعون',
     'Inventory.Transactions': 'سجل الحركات',
@@ -386,6 +389,23 @@ export const ENUM_LABELS = {
   },
   disposalMethod: { Scrap: 'إتلاف', DonateOut: 'تبرع لجهة أخرى', Sell: 'بيع', ReturnToDonor: 'إرجاع للمتبرع', Other: 'أخرى' },
   retirementStatus: { Pending: 'بانتظار الاعتماد', Approved: 'معتمد', Rejected: 'مرفوض', Cancelled: 'ملغى' },
+  // INV2-S7 (plan §2.2): the stock entry. New keys — the API's CSV label tables have no twin yet (S8 reports add one).
+  stockEntryType: { Receipt: 'وارد', Issue: 'منصرف', Transfer: 'تحويل' },
+  stockEntryPurpose: {
+    Donation: 'تبرع',
+    Purchase: 'شراء من مورد',
+    FamilyReturn: 'مرتجع من مستفيد',
+    KitchenReturn: 'مرتجع من مطبخ',
+    Family: 'صرف لمستفيد',
+    Kitchen: 'صرف لمطبخ',
+    SupplierReturn: 'مرتجع إلى مورد',
+    InternalUse: 'استخدام داخلي',
+    Loss: 'تالف / فاقد',
+    Transfer: 'تحويل',
+  },
+  stockEntryStatus: { Draft: 'مسودة', Submitted: 'مُرحّل', InTransit: 'في الطريق', Cancelled: 'ملغي' },
+  stockSource: { Any: 'أي مصدر', Supplier: 'مورد / متبرع', Association: 'مخزون الجمعية' },
+  stockEntryAttachmentKind: { Proof: 'إثبات استلام', Signature: 'توقيع', Other: 'أخرى' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

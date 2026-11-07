@@ -1,5 +1,6 @@
 /**
- * The 208 permission strings the API checks (LR: +4 Inventory.Lending.* / Inventory.Retirement.*; 184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
+ * The 217 permission strings the API checks (INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; the old document
+ * permissions stay until S8 — the API catalog itself is 188 after S6; LR: +4 Inventory.Lending.* / Inventory.Retirement.*; 184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
  * Inventory.Needs.* −1 Inventory.Distributions.OverrideEntitlement +2 Beneficiaries.Attachments.* +1 Beneficiaries.Delete;
  * FAM-W1: +2 Beneficiaries.Restructure / Members.Health; FC W4: +1 Beneficiaries.Export) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
  * Beneficiaries/Kitchen, added in M0; W0 of the web chain added the 8 Inventory/Kitchen ones the API grew since
@@ -162,6 +163,22 @@ export const InventoryPermissions = {
     View: 'Inventory.Adjustments.View',
     Create: 'Inventory.Adjustments.Create',
     Confirm: 'Inventory.Adjustments.Confirm',
+  },
+  /** INV2-S7 (plan §2.7): the one movement document — `Inventory.Contracts/InventoryPermissions.cs` `StockEntries`. The
+   * old document groups above stay until S8 removes their screens (owner A7). */
+  StockEntries: {
+    View: 'Inventory.StockEntries.View',
+    Create: 'Inventory.StockEntries.Create',
+    Submit: 'Inventory.StockEntries.Submit',
+    Receive: 'Inventory.StockEntries.Receive',
+    Cancel: 'Inventory.StockEntries.Cancel',
+    Attach: 'Inventory.StockEntries.Attach',
+  },
+  /** INV2 (plan §2.6): counts and opening balances (they replace adjustments; the page lands in S8). */
+  StockCounts: {
+    View: 'Inventory.StockCounts.View',
+    Create: 'Inventory.StockCounts.Create',
+    Submit: 'Inventory.StockCounts.Submit',
   },
   Stock: {
     View: 'Inventory.Stock.View',

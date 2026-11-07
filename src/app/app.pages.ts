@@ -40,6 +40,10 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     'kitchen-stores': () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
     'purchase-orders': () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
   },
+  // INV2-S7: the stock entries list (the form and the entry are pages — `detailRoutes()`).
+  stockentries: {
+    entries: () => import('@features/inventory/stock-entries/list/stock-entries-list').then((m) => m.StockEntriesListPage),
+  },
   kreqs: {
     requests: () => import('@features/inventory/kitchen-requests/kitchen-requests-list').then((m) => m.KitchenRequestsListPage),
     issues: () => import('@features/inventory/kitchen-issues/list/kitchen-issues-list').then((m) => m.KitchenIssuesListPage),
@@ -289,6 +293,21 @@ function idMatcher(prefix: string, withTab = false): UrlMatcher {
   };
 }
 
+/** INV2-S7: `<prefix>/<guid>/<segment>` only (the stock entry's `/edit`). */
+function idSegmentMatcher(prefix: string, segment: string): UrlMatcher {
+  const parts = prefix.split('/');
+  return (segments) => {
+    if (segments.length !== parts.length + 2 || !parts.every((p, i) => segments[i].path === p)) return null;
+    if (!GUID.test(segments[parts.length].path) || segments[parts.length + 1].path !== segment) return null;
+    return { consumed: segments, posParams: { id: segments[parts.length] } };
+  };
+}
+
+/** INV2-S7: who may open the stock entry form (the API's create gate) and an entry (its read gate). */
+const STOCK_ENTRY_WRITE: readonly Permission[] = ['Inventory.StockEntries.Create', 'Kitchen.Store.Operate'];
+const STOCK_ENTRY_READ: readonly Permission[] = ['Inventory.StockEntries.View', 'Kitchen.Store.View'];
+const STOCK_ENTRY_FORM = () => import('@features/inventory/stock-entries/form/stock-entry-form-page').then((m) => m.StockEntryFormPage);
+
 /** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions. */
 function detail(prefix: string, data: DetailRouteData): Route {
   const [pageId, tabId] = [data.pageId, data.tabId];
@@ -402,6 +421,15 @@ export function detailRoutes(): Route[] {
       missingText: 'غير موجود أو خارج صناديقك.',
       drawer: () => import('@features/finance/payroll/payroll-drawer').then((m) => m.PayrollDrawer),
     }),
+    // INV2-S7: the stock entry form (a full page, `?type=&purpose=&familyId=&kitchenId=&requestId=&sourceEntryId=
+    // &purchaseOrderId=&warehouseId=` prefill it), a Draft's edit, and the entry itself.
+    { path: 'inventory/stock-entries/new', canMatch: [permissionGuard([...STOCK_ENTRY_WRITE])], loadComponent: STOCK_ENTRY_FORM },
+    { matcher: idSegmentMatcher('inventory/stock-entries', 'edit'), canMatch: [permissionGuard([...STOCK_ENTRY_WRITE])], loadComponent: STOCK_ENTRY_FORM },
+    {
+      matcher: idMatcher('inventory/stock-entries'),
+      canMatch: [permissionGuard([...STOCK_ENTRY_READ])],
+      loadComponent: () => import('@features/inventory/stock-entries/view/stock-entry-view-page').then((m) => m.StockEntryViewPage),
+    },
     // D4 (InvDocNew): `/inventory/documents/new?type=<kind>` → that kind's list with its create form open.
     {
       path: 'inventory/documents/new',

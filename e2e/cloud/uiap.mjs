@@ -2,13 +2,15 @@
 // paging for the whole-array lists. Data: e2e/cloud/uia-seed.mjs (KPROOF-UIA). Real /login per role, zero 403, no GUID.
 //   node e2e/cloud/uiap.mjs
 import { launch, login, log, Proof, visit } from './login.mjs';
+import { must } from './api.mjs';
 
 const proof = new Proof('uiap');
 const browser = await launch();
 const q = (url) => new URL(url).searchParams;
 // A list read, not a nav badge's count (`pageSize=1` / `size=1`).
+// INV2-S8: the stock entries list also reads its metrics (a dated, families-served read) — never the page read.
 const wire = (page, path) =>
-  page.waitForResponse((r) => r.url().includes(path) && !/[?&](pageSize|size)=1(&|$)/.test(r.url()) && r.request().method() === 'GET' && r.status() === 200);
+  page.waitForResponse((r) => r.url().includes(path) && !/[?&](pageSize|size)=1(&|$)/.test(r.url()) && !(r.url().includes('/api/inventory/stock-entries?') && /[?&]fromDate=/.test(r.url())) && r.request().method() === 'GET' && r.status() === 200);
 const pager = (page) => page.locator('nav[data-testid="list-pager"]').first();
 const current = async (page) => (await pager(page).locator('[aria-current="page"]').textContent())?.trim();
 const summary = async (page) => (await pager(page).locator('.ams-pager__summary').textContent())?.trim();
@@ -32,40 +34,56 @@ async function reload(page, path) {
 const urlQuery = (page) => new URL(page.url()).search;
 
 try {
-  // ─── Storekeeper: inventory documents (1-based `page` + `size` on the wire) ─────────────────────────────────────────
+  // ─── Storekeeper: stock entries (INV2-S8: was «المستندات» — 1-based `page` + `pageSize` on the wire, default 20) ───
   {
     const s = await login(browser, 'Storekeeper');
-    const docs = '/api/inventory/documents?';
-    const [first] = await Promise.all([wire(s.page, docs), visit(s.page, '/inventory/documents')]);
-    proof.check('documents: opens on page 1 of 50 (wire page=1&size=50)', q(first.url()).get('page') === '1' && q(first.url()).get('size') === '50', first.url());
-    const p3 = await pick(s.page, 'الصفحة 3', docs);
-    proof.check('documents: «الصفحة 3» asks page=3&size=50 and writes ?page=3', q(p3.url()).get('page') === '3' && /[?&]page=3\b/.test(urlQuery(s.page)), `${p3.url()} | ${urlQuery(s.page)}`);
-    proof.check('documents: page 3 shows rows 101–150', (await summary(s.page)) === 'عرض 101–150 من 160', await summary(s.page));
+    const docs = '/api/inventory/stock-entries?';
+    const plain = (x) => (x ?? '').replace(/[,٬]/g, '');
+    // the header warehouse narrows the list: pick KPROOF-MAIN, where uia-seed.mjs keeps its 200 draft receipts
+    const kmain = (await must('Storekeeper', 'GET', '/api/inventory/warehouses/mine')).warehouses.find((w) => w.code === 'KPROOF-MAIN');
+    await visit(s.page, '/inventory/stock-entries');
+    const [first] = await Promise.all([wire(s.page, docs), s.page.locator('#app-shell-warehouse-scope').selectOption(kmain.id)]);
+    const T = (await first.json()).totalCount;
+    await pager(s.page).waitFor({ timeout: 15000 });
+    await s.page.waitForLoadState('networkidle');
+    await s.page.waitForTimeout(800);
+    const last20 = Math.ceil(T / 20);
+    const last50 = Math.ceil(T / 50);
+    log(`stock entries: ${T} in the Storekeeper's scope`);
+    proof.check('stock entries: opens on page 1 of 20 (wire page=1&pageSize=20)', q(first.url()).get('page') === '1' && q(first.url()).get('pageSize') === '20', first.url());
+    proof.check(`stock entries: enough rows for the pager proof (${T} > 150, uia-seed.mjs)`, T > 150, `${T}`);
+    // the strip shows 1 2 … 11 at this size (no «الصفحة 3» button): «اذهب إلى» 3
+    const jump3 = pager(s.page).locator('.ams-pager__jump input');
+    await jump3.fill('3');
+    const [p3] = await Promise.all([wire(s.page, docs), jump3.press('Enter')]);
+    await s.page.waitForTimeout(300);
+    proof.check('stock entries: «اذهب إلى» 3 asks page=3&pageSize=20 and writes ?page=3', q(p3.url()).get('page') === '3' && /[?&]page=3\b/.test(urlQuery(s.page)), `${p3.url()} | ${urlQuery(s.page)}`);
+    proof.check('stock entries: page 3 shows rows 41–60', plain(await summary(s.page)) === `عرض 41–60 من ${T}`, await summary(s.page));
     const r1 = await reload(s.page, docs);
-    proof.check('documents: reload keeps page 3 of 50 (wire and pager)', q(r1.url()).get('page') === '3' && q(r1.url()).get('size') === '50' && (await current(s.page)) === '3', `${r1.url()} current ${await current(s.page)}`);
-    await proof.step(s, 'documents › page 3 of 50, reloaded', { expectUrl: '/inventory/documents' });
-    const z = await size(s.page, 20, docs);
-    proof.check('documents: a size change goes back to page 1 (wire page=1&size=20)', q(z.url()).get('page') === '1' && q(z.url()).get('size') === '20', z.url());
+    proof.check('stock entries: reload keeps page 3 of 20 (wire and pager)', q(r1.url()).get('page') === '3' && q(r1.url()).get('pageSize') === '20' && (await current(s.page)) === '3', `${r1.url()} current ${await current(s.page)}`);
+    await proof.step(s, 'stock entries › page 3 of 20, reloaded', { expectUrl: '/inventory/stock-entries' });
+    const z = await size(s.page, 50, docs);
+    proof.check('stock entries: a size change goes back to page 1 (wire page=1&pageSize=50)', q(z.url()).get('page') === '1' && q(z.url()).get('pageSize') === '50', z.url());
     const go = pager(s.page).locator('.ams-pager__jump input');
     await go.fill('3');
     const [g3] = await Promise.all([wire(s.page, docs), go.press('Enter')]);
-    proof.check('documents: «اذهب إلى» 3 → page=3&size=20; the strip shows 1 2 3 4 … 8', q(g3.url()).get('page') === '3' && (await pager(s.page).locator('.ams-pager__pages li').allInnerTexts()).map((x) => x.trim()).join(' ') === '1 2 3 4 … 8', (await pager(s.page).locator('.ams-pager__pages li').allInnerTexts()).join(' '));
+    proof.check('stock entries: «اذهب إلى» 3 → page=3&pageSize=50', q(g3.url()).get('page') === '3' && q(g3.url()).get('pageSize') === '50', g3.url());
     const r2 = await reload(s.page, docs);
-    proof.check('documents: page 3 of 20 survives a reload (?page=3&pageSize=20)', q(r2.url()).get('page') === '3' && q(r2.url()).get('size') === '20' && /pageSize=20/.test(urlQuery(s.page)), `${r2.url()} | ${urlQuery(s.page)}`);
+    proof.check('stock entries: page 3 of 50 survives a reload (?page=3&pageSize=50)', q(r2.url()).get('page') === '3' && q(r2.url()).get('pageSize') === '50' && /pageSize=50/.test(urlQuery(s.page)), `${r2.url()} | ${urlQuery(s.page)}`);
     const last = await pick(s.page, 'الصفحة الأخيرة', docs);
-    proof.check('documents: «الصفحة الأخيرة» = page 8 of 20', q(last.url()).get('page') === '8' && (await summary(s.page)) === 'عرض 141–160 من 160', `${last.url()} ${await summary(s.page)}`);
+    proof.check(`stock entries: «الصفحة الأخيرة» = page ${last50} of 50`, q(last.url()).get('page') === String(last50) && plain(await summary(s.page)) === `عرض ${(last50 - 1) * 50 + 1}–${T} من ${T}`, `${last.url()} ${await summary(s.page)}`);
     const jump = pager(s.page).locator('.ams-pager__jump input');
     await pick(s.page, 'الصفحة الأولى', docs);
-    await jump.fill('99');
+    await jump.fill('9999');
     const [j] = await Promise.all([wire(s.page, docs), jump.press('Enter')]);
-    proof.check('documents: «اذهب إلى» 99 is clamped to the last page', q(j.url()).get('page') === '8' && (await jump.inputValue()) === '8', `${j.url()} input ${await jump.inputValue()}`);
-    const [out] = await Promise.all([wire(s.page, docs), visit(s.page, '/inventory/documents?page=40&pageSize=20')]);
+    proof.check('stock entries: «اذهب إلى» 9999 is clamped to the last page', q(j.url()).get('page') === String(last50) && (await jump.inputValue()) === String(last50), `${j.url()} input ${await jump.inputValue()}`);
+    const [out] = await Promise.all([wire(s.page, docs), visit(s.page, '/inventory/stock-entries?page=9999&pageSize=20')]);
     await s.page.waitForTimeout(800);
-    proof.check('documents: an out-of-range ?page=40 is brought back to the last page', (await current(s.page)) === '8' && /[?&]page=8\b/.test(urlQuery(s.page)), `first wire ${q(out.url()).get('page')}, now ${urlQuery(s.page)}`);
-    await visit(s.page, '/inventory/documents');
+    proof.check('stock entries: an out-of-range ?page=9999 is brought back to the last page', (await current(s.page)) === String(last20) && new RegExp(`[?&]page=${last20}\\b`).test(urlQuery(s.page)), `first wire ${q(out.url()).get('page')}, now ${urlQuery(s.page)}`);
+    await visit(s.page, '/inventory/stock-entries');
     await proof.sweep(s, 'uiap-documents', { table: true });
-    await proof.axe(s, '/inventory/documents');
-    await proof.step(s, 'documents › sweep + axe', { expectUrl: '/inventory/documents' });
+    await proof.axe(s, '/inventory/stock-entries');
+    await proof.step(s, 'stock entries › sweep + axe', { expectUrl: '/inventory/stock-entries' });
 
     // ─── Storekeeper: beneficiaries (the API answers the whole list; paged on the client) ───────────────────────────────
     const [bl] = await Promise.all([wire(s.page, '/api/beneficiaries?'), visit(s.page, '/families')]);

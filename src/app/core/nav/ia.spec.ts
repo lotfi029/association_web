@@ -8,10 +8,11 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
-  it('has the design sidebar: Home + 26 module pages in 5 groups + Reports + Settings = 32 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة)', () => {
-    expect(IA_PAGES.length).toBe(32);
+  it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34)', () => {
+    expect(IA_PAGES.length).toBe(34);
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(32);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(34);
+    expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'stockentries', 'counts', 'invpo', 'kreqs', 'lend', 'stock', 'products', 'sups']);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
   });
 
@@ -57,9 +58,11 @@ describe('IA (D1)', () => {
   });
 
   it('shows a page when any of its tabs is allowed, and only those tabs', () => {
-    const storekeeper = holder('Inventory.Receipts.View', 'Inventory.Transfers.View');
-    expect(pageAllowed(page('invdocs'), storekeeper)).toBe(true);
-    expect(page('invdocs').tabs.filter((t) => tabAllowed(t, storekeeper)).map((t) => t.id)).toEqual(['all', 'receipts', 'transfers']);
+    const storekeeper = holder('Inventory.StockEntries.View', 'Inventory.PurchaseOrders.View');
+    expect(pageAllowed(page('stockentries'), storekeeper)).toBe(true);
+    expect(pageAllowed(page('counts'), storekeeper)).toBe(false);
+    expect(page('invpo').tabs.filter((t) => tabAllowed(t, storekeeper)).map((t) => t.id)).toEqual(['purchase-orders']);
+    expect(page('kreqs').tabs.filter((t) => tabAllowed(t, storekeeper)).map((t) => t.id)).toEqual(['requests', 'returns']);
     expect(pageAllowed(page('ftx'), storekeeper)).toBe(false);
     expect(pageAllowed(page('home'), storekeeper)).toBe(true);
   });
@@ -88,7 +91,8 @@ describe('IA (D1)', () => {
 
   it('links /kitchen/meals with its tab (the bare path is the old recipes URL)', () => {
     expect(pageLink(page('kmeals'), holder('Kitchen.MealWaste.View'))).toEqual({ path: '/kitchen/meals', query: { tab: 'waste' } });
-    expect(pageLink(page('invdocs'), holder('Inventory.Receipts.View'))).toEqual({ path: '/inventory/documents', query: null });
+    expect(pageLink(page('stockentries'), holder('Inventory.StockEntries.View'))).toEqual({ path: '/inventory/stock-entries', query: null });
+    expect(pageLink(page('invpo'), holder('Inventory.Stock.View'))).toEqual({ path: '/inventory/purchase-orders', query: null });
   });
 
   it('finds the page of a path by the longest prefix', () => {
@@ -97,7 +101,8 @@ describe('IA (D1)', () => {
     expect(pageForPath('/kitchen/plans/abc')?.id).toBe('kprod');
     expect(pageForPath('/kitchen/plans/abc/report')?.id).toBe('kprod');
     expect(pageForPath('/kitchen/seasons/abc/report')?.id).toBe('ksetup');
-    expect(pageForPath('/inventory/documents')?.id).toBe('invdocs');
+    expect(pageForPath('/inventory/stock-counts/abc')?.id).toBe('counts');
+    expect(pageForPath('/inventory/stock-entries/new')?.id).toBe('stockentries');
     expect(pageForPath('/finance')?.id).toBe('fov');
     expect(pageForPath('/login')).toBeNull();
   });
@@ -124,7 +129,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(208); // LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
+    expect(catalog.size).toBe(188); // INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });
@@ -136,7 +141,7 @@ describe('IA (D4)', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     const withActions = IA_PAGES.filter((p) => p.actions?.length);
-    expect(withActions.map((p) => p.id)).toEqual(['invdocs', 'lend', 'kprod', 'kmat', 'ftx', 'floan', 'fasset', 'fpay']);
+    expect(withActions.map((p) => p.id)).toEqual(['stockentries', 'lend', 'kprod', 'kmat', 'ftx', 'floan', 'fasset', 'fpay']);
     for (const p of withActions) {
       for (const a of p.actions!) {
         expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);

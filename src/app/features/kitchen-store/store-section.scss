@@ -115,3 +115,40 @@ ams-card {
     }
   }
 }
+
+// INV2-S8: the receive / count / issue actions are links to the stock entry form and the count page.
+.actlink {
+  height: 38px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  border-radius: var(--r-btn);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--muted);
+  }
+
+  &--primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+
+    &:hover {
+      background: var(--accent-h);
+      border-color: var(--accent-h);
+    }
+  }
+
+  &--sm {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+}

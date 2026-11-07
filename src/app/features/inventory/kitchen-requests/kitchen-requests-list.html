@@ -21,7 +21,7 @@
       @for (r of items(); track r.id) {
         <div class="row">
           <div class="row__main">
-            <b>{{ r.number }}</b>
+            <b dir="ltr">{{ r.number }}</b>
             @if (extraText(r); as x) {
               <ams-pill variant="info" data-testid="request-extra-pill">{{ x }}</ams-pill>
             }
@@ -34,7 +34,7 @@
           </div>
           <div class="row__end">
             <ams-pill [variant]="docStatusPill(r.status).variant">{{ docStatusPill(r.status).label }}</ams-pill>
-            @if (permissions.has(InventoryPermissions.KitchenIssues.Create)) {
+            @if (canIssue() && (r.status === 'Submitted' || r.status === 'PartiallyIssued')) {
               <ams-button variant="secondary" size="sm" (click)="issueFromRequest(r)">صرف من هذا الطلب</ams-button>
             }
             @if (r.status === 'Submitted' && permissions.has(KitchenPermissions.MaterialRequests.Reject)) {

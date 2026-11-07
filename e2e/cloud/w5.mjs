@@ -183,18 +183,27 @@ try {
   await kms.page.screenshot({ path: 'e2e/cloud/out/w5-km-po-print.png' });
   await kms.page.emulateMedia({ media: 'screen' });
   proof.check('W8 KitchenManager: «طباعة التقرير» prints the order under the association header, without the shell', printView.head && !printView.sidebar, JSON.stringify(printView));
+  // INV2-S8: «استلام في المخزن» opens the stock entry form preset from the PO (Receipt / Purchase, its lines);
+  // «حفظ وترحيل» creates and submits the receipt.
+  await pd.getByRole('button', { name: 'استلام في المخزن' }).click();
+  await kms.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('purchaseOrderId') === orderP.purchaseOrderId, { timeout: 15000 });
+  await kms.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
+  await kms.page.waitForTimeout(1500);
   const [received] = await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'PUT' && /\/api\/inventory\/receipts\/[^/]+\/confirm$/.test(r.url())),
-    pd.getByRole('button', { name: 'استلام في المخزن' }).click(),
+    kms.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inventory/stock-entries'),
+    kms.page.locator('[data-testid="se-save-submit"]').click(),
   ]);
+  const receivedId = (await received.json()).id;
   const poAfter = await poll(async () => {
     const p = await lib.api('GET', `/api/inventory/purchase-orders/${orderP.purchaseOrderId}`, km);
     return p.status === 'Received' ? p : null;
   }, 'PO Received');
-  numbers.poReceipt = (await lib.api('GET', `/api/inventory/receipts/${received.url().split('/').at(-2)}`, km)).receiptNumber;
-  proof.check('W8 KitchenManager: send 204 → Sent; «استلام في المخزن» → a confirmed receipt against the PO → Received',
-    sent.status() === 204 && received.status() === 204 && poAfter.status === 'Received', `${numbers.poAuto}: receipt ${numbers.poReceipt}, ${poAfter.status}`);
+  numbers.poReceipt = (await lib.api('GET', `/api/inventory/stock-entries/${receivedId}`, km)).number;
+  proof.check('W8 KitchenManager: send 204 → Sent; «استلام في المخزن» → a submitted receipt against the PO → Received',
+    sent.status() === 204 && received.status() === 201 && poAfter.status === 'Received', `${numbers.poAuto}: receipt ${numbers.poReceipt}, ${poAfter.status}`);
   await proof.step(kms, `W8 PO ${numbers.poAuto} send + print + receive`);
+  await visit(kms.page, `/kitchen/purchase-orders?open=${orderP.purchaseOrderId}`); // INV2-S8: back to the PO drawer
+  await pd.waitFor({ timeout: 15000 });
   await proof.sweep(kms, 'w5-km-po-drawer', { drawer: '.ams-drawer' });
   await latin(kms, 'the PO drawer');
 
@@ -220,13 +229,17 @@ try {
   ]);
   await md.locator('table.lines tbody tr', { hasText: riceName }).waitFor();
   await md.getByRole('button', { name: 'إرسال للمورد' }).click();
-  const rcvInput = md.locator('table.lines tbody tr', { hasText: riceName }).locator('td.count input');
-  await rcvInput.waitFor();
-  await rcvInput.fill('2');
+  // INV2-S8: the partial receipt goes through the stock entry form (preset with the remaining 5, set to 2).
+  await md.getByRole('button', { name: 'استلام في المخزن' }).click();
+  await kms.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('purchaseOrderId') === manualPo, { timeout: 15000 });
+  await kms.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
+  await kms.page.waitForTimeout(1500);
+  await kms.page.locator('main').locator('input[aria-label="الكمية"]').first().fill('2');
   await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'PUT' && /\/api\/inventory\/receipts\/[^/]+\/confirm$/.test(r.url())),
-    md.getByRole('button', { name: 'استلام في المخزن' }).click(),
+    kms.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inventory/stock-entries' && r.status() === 201),
+    kms.page.locator('[data-testid="se-save-submit"]').click(),
   ]);
+  await visit(kms.page, `/kitchen/purchase-orders?open=${manualPo}`);
   await md.getByRole('button', { name: 'إغلاق بما استُلم' }).waitFor();
   await md.getByRole('button', { name: 'إغلاق بما استُلم' }).click();
   await kms.page.locator('.ams-reason-dialog textarea').last().fill('KPROOF W5: المورد لا يوفر الباقي');
@@ -293,15 +306,15 @@ try {
   await pickKitchen(kms.page, f.ids.kitchen);
   for (const r of order1.requests.filter((x) => x.isActive)) {
     const section = kms.page.locator('section.store').first();
-    await section.locator('tr', { hasText: r.number }).getByRole('button', { name: 'صرف من المخزن' }).click();
-    const sd = kms.page.locator('.ams-drawer', { hasText: 'صرف' }).last();
-    await sd.getByRole('button', { name: 'إنشاء إذن صرف' }).click();
-    await sd.getByRole('button', { name: 'تأكيد الصرف' }).waitFor();
+    // INV2-S8: «صرف من المخزن» opens the stock entry form (Issue / Kitchen) preset with the request; «حفظ وترحيل».
+    await section.locator('tr', { hasText: r.number }).locator('a.actlink', { hasText: 'صرف من المخزن' }).click();
+    await kms.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('requestId') === r.id, { timeout: 15000 });
+    await kms.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
+    await kms.page.waitForTimeout(1500);
     await Promise.all([
-      kms.page.waitForResponse((x) => x.request().method() === 'PUT' && /\/api\/inventory\/kitchen-issues\/[^/]+\/confirm$/.test(x.url())),
-      sd.getByRole('button', { name: 'تأكيد الصرف' }).click(),
+      kms.page.waitForResponse((x) => x.request().method() === 'POST' && new URL(x.url()).pathname === '/api/inventory/stock-entries' && x.status() === 201),
+      kms.page.locator('[data-testid="se-save-submit"]').click(),
     ]);
-    await sd.locator('.ams-drawer__close').click();
     const delivery = await poll(async () => (await lib.api('GET', `/api/kitchen-deliveries?kitchenId=${f.ids.kitchen}&status=Pending`, km)).find((x) => x.requestId === r.id), `the delivery of ${r.number}`);
     await visit(kms.page, `/kitchen/deliveries?open=${delivery.id}`);
     await drawer(kms.page).first().getByRole('button', { name: 'تسجيل الاستلام' }).click();

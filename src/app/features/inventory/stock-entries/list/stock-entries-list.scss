@@ -1,0 +1,101 @@
+@use '../../../../../styles/breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--border);
+
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s3);
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__select {
+    width: 160px;
+  }
+
+  &__search {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+
+  @include bp.bp-phone {
+    padding: var(--s3);
+
+    &__select,
+    &__search {
+      width: 100%;
+      flex-basis: 100%;
+    }
+  }
+}
+
+.tone {
+  font-weight: 700;
+
+  &--in {
+    color: var(--success);
+  }
+
+  &--out {
+    color: var(--danger);
+  }
+
+  &--tr {
+    color: var(--info);
+  }
+}
+
+.muted {
+  color: var(--text-3);
+}
+
+.num,
+.typecell {
+  white-space: nowrap;
+}
+
+.inline-error {
+  margin: var(--s4) var(--s5);
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.loading {
+  padding: var(--s8) var(--s5);
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+// INV2-S8: a party filter set by a link (supplier / family / kitchen), removable.
+.partychip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent);
+  }
+}

@@ -46,7 +46,7 @@
         [checked]="createForm().isBatchTracked"
         (change)="updateCreateField('isBatchTracked', $any($event.target).checked)"
       />
-      يُتتبَّع بالدفعة (لا يمكن تغييره بعد الإنشاء)
+      يُتتبَّع بالدفعة — للأصناف ذات تاريخ الصلاحية (الافتراضي بلا دفعات، ولا يمكن تغييره بعد الإنشاء)
     </label>
     @if (createError(); as msg) {
       <p class="inline-error">{{ msg }}</p>

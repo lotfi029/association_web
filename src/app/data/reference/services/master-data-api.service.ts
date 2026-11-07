@@ -49,9 +49,9 @@ export class MasterDataApiService {
     });
   }
 
-  /** `Inventory.Warehouses.View`. */
-  warehouses(includeInactive = false) {
-    return this.http.get<readonly WarehouseSummary[]>('/api/inventory/warehouses', { params: { includeInactive } });
+  /** `Inventory.Warehouses.View`. `kind` Main (the API default) | Kitchen | All (INV2-S8: the reference names). */
+  warehouses(includeInactive = false, kind?: 'Main' | 'Kitchen' | 'All') {
+    return this.http.get<readonly WarehouseSummary[]>('/api/inventory/warehouses', { params: { includeInactive, ...(kind ? { kind } : {}) } });
   }
 
   /** `Kitchen.Kitchens.View`. */

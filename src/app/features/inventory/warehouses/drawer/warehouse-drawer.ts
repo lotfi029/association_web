@@ -173,6 +173,31 @@ export class WarehouseDrawer {
     }
   }
 
+  // ─── INV2-S8 (D2): incoming transfers — received in two steps or on submit ─────────────────────
+  /** The warehouse read's `requireReceiving`, or the value just saved here (until the list reloads). */
+  private readonly receivingChoice = signal<{ readonly id: string; readonly value: boolean } | null>(null);
+  protected readonly requireReceivingSet = computed(() => {
+    const choice = this.receivingChoice();
+    if (choice && choice.id === this.warehouseId()) return choice.value;
+    return this.detail()?.requireReceiving ?? null;
+  });
+  protected readonly savingReceiving = signal(false);
+
+  protected async setRequireReceiving(value: boolean): Promise<void> {
+    const id = this.warehouseId();
+    if (!id) return;
+    this.savingReceiving.set(true);
+    try {
+      await firstValueFrom(this.api.setRequireReceiving(id, value));
+      this.receivingChoice.set({ id, value });
+      this.toast.show(value ? 'التحويلات الواردة إلى هذا المخزن تنتظر تأكيد الاستلام.' : 'التحويلات الواردة تُضاف إلى هذا المخزن عند الترحيل مباشرة.', 'success');
+    } catch (error: unknown) {
+      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.savingReceiving.set(false);
+    }
+  }
+
   // ─── keepers tab ──────────────────────────────────────────────────────────────────────────
   protected readonly keepers = httpResource<readonly WarehouseKeeperItem[]>(() => {
     const id = this.warehouseId();

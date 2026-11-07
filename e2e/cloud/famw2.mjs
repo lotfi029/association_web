@@ -319,16 +319,14 @@ try {
   ids.m = await family(`${TAG} أسرة تُدمج`, familyHead(`${TAG} رب م`), kids());
   ids.t = await family(`${TAG} أسرة الهدف`, familyHead(`${TAG} رب هدف`));
   const wh = (await must('Admin', 'GET', '/api/inventory/warehouses/mine')).warehouses[0];
-  const dst = (
-    await must('Admin', 'POST', '/api/inventory/distributions', {
-      familyId: ids.m,
-      warehouseId: wh.id,
-      distributionDate: today,
-      notes: `${TAG}`,
-      source: 'Any',
-      supplierId: null,
-    })
-  ).id;
+  // INV2-S8: a draft distribution is a Draft stock entry (Issue / Family).
+  const H = { sourceWarehouseId: null, targetWarehouseId: null, supplierId: null, familyId: null, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null, stockSource: null, stockSourceSupplierId: null, reason: null, referenceNumber: null };
+  const dstHeader = { ...H, entryType: 'Issue', purpose: 'Family', postingDate: today, sourceWarehouseId: wh.id, familyId: ids.m, stockSource: 'Any', notes: `${TAG}` };
+  // a Draft needs a line (StockEntry.NoItems): any active, non-lendable product of the catalogue
+  const prods = await must('Admin', 'GET', '/api/inventory/products');
+  const lineProduct = (prods.items ?? prods).find((p) => p.isActive && !p.isLendable && !p.isBatchTracked);
+  const dstLines = [{ productId: lineProduct.id, quantity: 1 }];
+  const dst = (await must('Admin', 'POST', '/api/inventory/stock-entries', { header: dstHeader, lines: dstLines, submit: false })).id;
   await openMembers(im, ids.m);
   // RD2: «دمج» is the wizard `merge-wizard` (blockers · target · relations · reason · review); «مراجعة» disabled →
   // «التالي» refused on the step.
@@ -343,8 +341,11 @@ try {
     bl.replace(/\s+/g, ' '),
   );
   await proof.step(im, 'merge blocked');
-  await must('Admin', 'PUT', `/api/inventory/distributions/${dst}/cancel`, {
-    reason: 'KPROOF FAM-W2 إلغاء لإتاحة الدمج',
+  // INV2-S8: a Draft entry can't be cancelled (only Submitted / InTransit), and is never deleted here (BR-007): the draft
+  // is re-pointed to internal use (no family), which takes it off the family exactly as the old cancel did.
+  await must('Admin', 'PUT', `/api/inventory/stock-entries/${dst}`, {
+    header: { ...dstHeader, purpose: 'InternalUse', familyId: null, stockSource: null, reason: 'KPROOF FAM-W2 لإتاحة الدمج' },
+    lines: dstLines,
   });
   await clickTid(gw, 'merge-recheck');
   await gw.getByTestId('merge-no-blockers').waitFor({ timeout: 10000 });

@@ -41,8 +41,9 @@ try {
 
   // the cross-module pickers say «المستفيد» (shots for PROGRESS)
   const pickers = [
-    ['inventory-distribution', '/inventory/documents?tab=distributions&new=1', 'المستفيد'],
-    ['inventory-return', '/inventory/documents?tab=returns&new=1', 'المستفيد'],
+    // INV2-S8: the distribution / return forms are the stock entry form (Issue/Family, Receipt/FamilyReturn).
+    ['inventory-distribution', '/inventory/stock-entries/new?type=Issue&purpose=Family', 'المستفيد'],
+    ['inventory-return', '/inventory/stock-entries/new?type=Receipt&purpose=FamilyReturn', 'المستفيد'],
     ['finance-sponsorships', '/finance/sponsorships?tab=sponsorships&new=1', 'المستفيد'],
     ['finance-reports-rs3', '/reports?m=finance&r=rs3', 'المستفيد'],
     ['kitchen-meal-distributions', '/kitchen/distributions', 'مستفيد'],

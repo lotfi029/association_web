@@ -208,9 +208,8 @@ try {
   // ── KXW-6 R1 (a)/(a″): the cardamom store part issued → in use, reduceMinimum = quantity → no cancel, no reduce ──
   const issueFor = async (extraId, productId, qty) => {
     const reqId = await lib.waitFor(() => lib.sql1(`select coalesce((select "Id"::text from kit."MaterialRequests" where "SourceExtraId"='${extraId}' and "SourcePurchaseOrderId" is null and "Status" in (2,3) limit 1),'')`), 'extra store request');
-    const issue = (await lib.api('POST', '/api/inventory/kitchen-issues', km, { warehouseId: f.ids.store, kitchenId: f.ids.kitchen, requestId: reqId })).id;
-    await lib.api('POST', `/api/inventory/kitchen-issues/${issue}/items`, km, { productId, quantity: qty, overrideBatchId: null });
-    await lib.api('PUT', `/api/inventory/kitchen-issues/${issue}/confirm`, km, undefined, [204]);
+    // INV2-S8: a kitchen issue is a stock entry (Issue / Kitchen) on the request, Save & Submit.
+    await f.kitchenIssue(reqId, [[productId, qty]], { warehouseId: f.ids.store, token: km });
     await lib.waitFor(async () => (await lib.api('GET', `/api/kitchen/extras/${extraId}`, km)).issuedQty >= qty, 'issued');
   };
   await issueFor(cx.id, cardamom, 2);

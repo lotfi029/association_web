@@ -1,15 +1,15 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, output, resource } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
-import type { AdjustmentSummary } from '@data/inventory/models/adjustment.model';
 import type { KitchenStoreManagedFrom } from '@data/inventory/models/inventory.model';
-import type { KitchenIssueSummary } from '@data/inventory/models/kitchen-issue.model';
 import type { OpenKitchenRequestItem, OpenKitchenRequestPage } from '@data/inventory/models/kitchen-request.model';
 import type { KitchenStoreOverviewItem } from '@data/inventory/models/kitchen-store.model';
-import type { StockReceiptSummary } from '@data/inventory/models/receipt.model';
+import type { StockCountPage } from '@data/inventory/models/stock-count.model';
+import type { StockEntryPage } from '@data/inventory/models/stock-entry.model';
 import { StockApiService } from '@data/inventory/stock-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
@@ -17,36 +17,38 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsPill } from '@ui/pill/pill';
+import { PillVariant } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { enumLabel } from '@util/enum-labels';
 
 export type StoreSide = 'kitchen' | 'inventory';
-export type StoreDocKind = 'receipt' | 'issue' | 'adjustment';
 
-export interface StoreDocOpen {
-  readonly kind: StoreDocKind;
-  readonly id: string;
-}
-
+/** INV2-S8: a store document is a stock entry or a count; each opens its own page. */
 interface StoreDocRow {
-  readonly kind: StoreDocKind;
-  readonly id: string;
+  readonly key: string;
+  readonly link: readonly string[];
+  readonly kindLabel: string;
   readonly number: string;
   readonly date: string | null;
   readonly status: string;
+  readonly statusLabel: string;
+  readonly variant: PillVariant;
 }
 
-const DOC_KIND_LABEL: Record<StoreDocKind, string> = { receipt: 'استلام', issue: 'صرف للمطبخ', adjustment: 'تسوية' };
+const DOC_VARIANT: Readonly<Record<string, PillVariant>> = { Draft: 'archived', Submitted: 'success', InTransit: 'warning', Cancelled: 'danger' };
 
 /**
  * W4 (KS-W1 W2/W3, prototype v3.5 `vKStoreCtx` per-store block): one kitchen store — its six metrics (S9), the
- * managed-from banner when this side may not operate it, the actions (استلام في المخزن / تسوية جرد), the balances, the
+ * managed-from banner when this side may not operate it, the actions (استلام في المخزن / جرد), the balances, the
  * kitchen's open material requests with «صرف من المخزن», and the store's recent documents. Every read is the inventory
  * endpoint the server opens to `Kitchen.Store.View` for a store in the caller's kitchen scope (KS-A1 S8); each is only
- * attempted with the permission its endpoint takes.
+ * attempted with the permission its endpoint takes. INV2-S8: receive / issue open the stock entry form with this store
+ * (`/inventory/stock-entries/new?…&warehouseId=`), «جرد» the count page, and the documents are the store's stock
+ * entries and counts (each opens its own page) — the old receipt / issue / adjustment drawers are gone.
  */
 @Component({
   selector: 'app-store-section',
-  imports: [AmsButton, AmsCard, AmsMetric, AmsPill],
+  imports: [AmsButton, AmsCard, AmsMetric, AmsPill, RouterLink],
   templateUrl: './store-section.html',
   styleUrl: './store-section.scss',
 })
@@ -56,28 +58,30 @@ export class StoreSection {
   protected readonly number = number;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly docStatusPill = docStatusPill;
-  protected readonly docKindLabel = DOC_KIND_LABEL;
 
   readonly store = input.required<KitchenStoreOverviewItem>();
   readonly side = input.required<StoreSide>();
   readonly managedFrom = input.required<KitchenStoreManagedFrom>();
   /** Bumped by the page after a document changes, so the lists reload. */
   readonly version = input(0);
-  readonly receive = output<KitchenStoreOverviewItem>();
-  readonly count = output<KitchenStoreOverviewItem>();
   /** W5: «أمر شراء» — a manual PO for this store. */
   readonly purchase = output<KitchenStoreOverviewItem>();
-  readonly issue = output<{ readonly store: KitchenStoreOverviewItem; readonly request: OpenKitchenRequestItem }>();
-  readonly openDoc = output<StoreDocOpen>();
 
   private readonly storeView = computed(() => this.permissions.has(KitchenPermissions.Store.View));
   private can(inventoryPermission: string): boolean {
     const s = this.store();
     return this.side() === 'kitchen' ? s.canOperateFromKitchen : s.canOperateFromInventory && this.permissions.has(inventoryPermission);
   }
-  protected readonly canReceive = computed(() => this.can(InventoryPermissions.Receipts.Create));
-  protected readonly canCount = computed(() => this.can(InventoryPermissions.Adjustments.Create));
-  protected readonly canIssue = computed(() => this.can(InventoryPermissions.KitchenIssues.Create));
+  protected readonly canReceive = computed(() => this.can(InventoryPermissions.StockEntries.Create));
+  protected readonly canCount = computed(() => this.can(InventoryPermissions.StockCounts.Create));
+  protected readonly canIssue = computed(() => this.can(InventoryPermissions.StockEntries.Create));
+
+  /** The form's / count page's links for this store. */
+  protected readonly receiveQuery = computed(() => ({ type: 'Receipt', purpose: 'Donation', warehouseId: this.store().warehouseId }));
+  protected readonly countQuery = computed(() => ({ warehouseId: this.store().warehouseId }));
+  protected issueQuery(r: OpenKitchenRequestItem): Record<string, string> {
+    return { type: 'Issue', purpose: 'Kitchen', requestId: r.id, kitchenId: r.kitchenId, warehouseId: this.store().warehouseId };
+  }
   protected readonly canPurchase = computed(() => this.can(InventoryPermissions.PurchaseOrders.Manage));
   protected readonly canAny = computed(() => this.canReceive() || this.canCount() || this.canIssue() || this.canPurchase());
 
@@ -109,31 +113,48 @@ export class StoreSection {
 
   protected readonly requests = httpResource<OpenKitchenRequestPage>(() => {
     this.version();
-    return this.any(InventoryPermissions.KitchenIssues.View) ? `/api/inventory/kitchen-requests?kitchenId=${this.store().kitchenId}&page=0&pageSize=50` : undefined;
+    return this.any(InventoryPermissions.StockEntries.View) ? `/api/inventory/kitchen-requests?kitchenId=${this.store().kitchenId}&page=0&pageSize=50` : undefined;
   });
 
-  private readonly receipts = httpResource<readonly StockReceiptSummary[]>(() => {
+  private readonly entries = httpResource<StockEntryPage>(() => {
     this.version();
-    return this.any(InventoryPermissions.Receipts.View) ? `/api/inventory/receipts?warehouseId=${this.store().warehouseId}` : undefined;
+    return this.any(InventoryPermissions.StockEntries.View)
+      ? { url: '/api/inventory/stock-entries', params: { warehouseId: this.store().warehouseId, page: '1', pageSize: '12' } }
+      : undefined;
   });
-  private readonly issues = httpResource<readonly KitchenIssueSummary[]>(() => {
+  private readonly counts = httpResource<StockCountPage>(() => {
     this.version();
-    return this.any(InventoryPermissions.KitchenIssues.View) ? `/api/inventory/kitchen-issues?warehouseId=${this.store().warehouseId}` : undefined;
-  });
-  private readonly adjustments = httpResource<readonly AdjustmentSummary[]>(() => {
-    this.version();
-    return this.any(InventoryPermissions.Adjustments.View) ? `/api/inventory/adjustments?warehouseId=${this.store().warehouseId}` : undefined;
+    return this.any(InventoryPermissions.StockCounts.View)
+      ? { url: '/api/inventory/stock-counts', params: { warehouseId: this.store().warehouseId, page: '1', pageSize: '6' } }
+      : undefined;
   });
 
-  /** The store's documents, Drafts first, then newest numbers — at most 12. */
+  /** The store's documents, Drafts first, then newest dates — at most 12. */
   protected readonly docs = computed<readonly StoreDocRow[]>(() => {
     const rows: StoreDocRow[] = [
-      ...(this.receipts.value() ?? []).map((r) => ({ kind: 'receipt' as const, id: r.id, number: r.receiptNumber, date: r.receiptDate, status: r.status })),
-      ...(this.issues.value() ?? []).map((i) => ({ kind: 'issue' as const, id: i.id, number: i.number, date: null, status: i.status })),
-      ...(this.adjustments.value() ?? []).map((a) => ({ kind: 'adjustment' as const, id: a.id, number: a.adjustmentNumber, date: a.adjustmentDate, status: a.status })),
+      ...(this.entries.hasValue() ? this.entries.value().items : []).map((e) => ({
+        key: `e${e.id}`,
+        link: ['/inventory/stock-entries', e.id],
+        kindLabel: `${enumLabel('stockEntryType', e.entryType)} · ${enumLabel('stockEntryPurpose', e.purpose)}`,
+        number: e.number,
+        date: e.postingDate,
+        status: e.status,
+        statusLabel: enumLabel('stockEntryStatus', e.status),
+        variant: DOC_VARIANT[e.status] ?? 'neutral',
+      })),
+      ...(this.counts.hasValue() ? this.counts.value().items : []).map((c) => ({
+        key: `c${c.id}`,
+        link: ['/inventory/stock-counts', c.id],
+        kindLabel: c.isOpening ? 'رصيد افتتاحي' : 'جرد',
+        number: c.number,
+        date: c.countDate,
+        status: c.status,
+        statusLabel: enumLabel('stockCountStatus', c.status),
+        variant: DOC_VARIANT[c.status] ?? 'neutral',
+      })),
     ];
     return rows
-      .sort((a, b) => Number(b.status === 'Draft') - Number(a.status === 'Draft') || b.number.localeCompare(a.number))
+      .sort((a, b) => Number(b.status === 'Draft') - Number(a.status === 'Draft') || (b.date ?? '').localeCompare(a.date ?? '') || b.number.localeCompare(a.number))
       .slice(0, 12);
   });
 

@@ -11,7 +11,9 @@ import { launch, latinWords, log, login, Proof, visit } from './login.mjs';
 import * as catalogModule from '../../src/app/core/permissions/permissions.ts';
 import { FC_BASELINE as FAM_BASELINE } from '../../src/app/data/reference/fc-baseline.ts';
 // FAM-W1: the API target moved to the families commit (catalog 203); the BS checks below still hold there.
-const BS_BASELINE = { catalog: FAM_BASELINE.catalog };
+// INV2-S8: −29 old inventory document permissions, + the StockEntries/StockCounts ones → 188.
+const BS_BASELINE = { catalog: 188 };
+void FAM_BASELINE;
 
 const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
 const proof = new Proof('bsw1');
@@ -49,6 +51,9 @@ proof.check(
   web.size === BS_BASELINE.catalog && liveSet.size === BS_BASELINE.catalog && onlyWeb.length === 0 && onlyApi.length === 0 && labelEnKeys === 0,
   `web ${web.size}, API ${liveSet.size}, only web [${onlyWeb.join(', ')}], only API [${onlyApi.join(', ')}], labelEn ${labelEnKeys}; ${JSON.stringify(split)}`,
 );
+// INV2-S8: none of the removed document permissions is left, on either side.
+const OLD_DOCS = /^Inventory\.(Receipts|Distributions|Returns|Transfers|Adjustments|KitchenIssues|KitchenReturns)\./;
+proof.check('catalog: no old inventory document permission (INV2-S8)', ![...web, ...liveSet].some((p) => OLD_DOCS.test(p)), [...web, ...liveSet].filter((p) => OLD_DOCS.test(p)).join(', ') || 'none');
 const news = ['Inventory.Beneficiaries.Attachments.View', 'Inventory.Beneficiaries.Attachments.Manage', 'Inventory.Beneficiaries.Delete'];
 proof.check('catalog: the three BS permissions are in, Needs/OverrideEntitlement out', news.every((p) => liveSet.has(p) && web.has(p)) && ![...web].some((p) => p.startsWith('Inventory.Needs.') || p.endsWith('OverrideEntitlement')),
   news.map((p) => `${p} «${live.find((x) => x.permission === p)?.labelAr}»`).join('; '));
@@ -73,21 +78,21 @@ const suppliers = await api('GET', '/api/suppliers');
 const vendor = (suppliers.items ?? suppliers).find((x) => x.isActive && x.supplierType === 'Vendor');
 const kinds = await api('GET', '/api/inventory/contribution-kinds');
 const goods = kinds.find((k) => k.isActive && k.routesToInventory);
-const { id: receiptId } = await api('POST', '/api/inventory/receipts', {
-  supplierId: vendor.id, warehouseId: wh.id, contributionKindId: goods.id, receiptDate: today, notes: `KPROOF BS-W1 ${tag}`,
+// INV2-S8: the old receipt / distribution documents are stock entries now — a submitted Purchase receipt for the stock,
+// a Draft Issue/Family (one FEFO line) for the Storekeeper to post.
+const H = { sourceWarehouseId: null, targetWarehouseId: null, supplierId: null, familyId: null, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null, stockSource: null, stockSourceSupplierId: null, reason: null, referenceNumber: null };
+await api('POST', '/api/inventory/stock-entries', {
+  header: { ...H, entryType: 'Receipt', purpose: 'Purchase', postingDate: today, targetWarehouseId: wh.id, supplierId: vendor.id, notes: `KPROOF BS-W1 ${tag}` },
+  lines: [{ productId: product.id, quantity: 5, unitValue: 10 }],
+  submit: true,
 });
-await api('POST', `/api/inventory/receipts/${receiptId}/items`, { productId: product.id, quantity: 5, unitValue: 10 });
-await api('PUT', `/api/inventory/receipts/${receiptId}/confirm`, {});
+void goods;
 const row = { productId: product.id };
-const { id: distributionId } = await api('POST', '/api/inventory/distributions', {
-  familyId,
-  warehouseId: wh.id,
-  distributionDate: today,
-  notes: `KPROOF BS-W1 ${tag}`,
-  source: 'Any',
-  supplierId: null,
+const { id: distributionId } = await api('POST', '/api/inventory/stock-entries', {
+  header: { ...H, entryType: 'Issue', purpose: 'Family', postingDate: today, sourceWarehouseId: wh.id, familyId, stockSource: 'Any', notes: `KPROOF BS-W1 ${tag}` },
+  lines: [{ productId: row.productId, quantity: 1 }],
+  submit: false,
 });
-await api('POST', `/api/inventory/distributions/${distributionId}/items`, { productId: row.productId, quantity: 1 });
 log(`data: beneficiary ${familyId}, distribution ${distributionId} in ${wh.code}`);
 
 const browser = await launch();
@@ -125,21 +130,22 @@ try {
 
   // --- 3. the Storekeeper confirms with no body ---------------------------------------------------------------------------
   const sk = await login(browser, 'Storekeeper');
-  await visit(sk.page, `/inventory/documents?tab=distributions&open=${distributionId}`);
-  const drawer = sk.page.locator('.ams-drawer:visible').first();
-  await drawer.waitFor({ timeout: 10000 });
+  // INV2-S8: the distribution drawer is gone — the Draft Issue/Family opens on its stock entry page; «ترحيل» posts it.
+  await visit(sk.page, `/inventory/stock-entries/${distributionId}`);
+  const drawer = sk.page.locator('main');
+  await sk.page.locator('[data-testid="se-submit"]').waitFor({ timeout: 10000 });
   const heads = (await drawer.locator('thead th').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
-  proof.check('distribution drawer: no «الاحتياج» column, no override field', !heads.includes('الاحتياج') && (await drawer.getByLabel('سبب تجاوز الاستحقاق (اختياري)').count()) === 0, heads.join(' | '));
-  const words = await latinWords(sk.page, '.ams-drawer');
-  proof.check('distribution drawer: Arabic only', words.length === 0, words.join(', ') || 'none');
+  proof.check('stock entry page: no «الاحتياج» column, no override field', !heads.includes('الاحتياج') && (await drawer.getByLabel('سبب تجاوز الاستحقاق (اختياري)').count()) === 0, heads.join(' | '));
+  const words = await latinWords(sk.page, 'main');
+  proof.check('stock entry page: Arabic only', words.length === 0, words.join(', ') || 'none');
   const [res] = await Promise.all([
-    sk.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/inventory/distributions/${distributionId}/confirm`)),
-    drawer.getByRole('button', { name: 'تأكيد الصرف' }).click(),
+    sk.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/inventory/stock-entries/${distributionId}/submit`)),
+    sk.page.locator('[data-testid="se-submit"]').click(),
   ]);
   const body = res.request().postData();
-  const after = await api('GET', `/api/inventory/distributions/${distributionId}`);
-  proof.check('Storekeeper: «تأكيد الصرف» → PUT …/confirm with no body → 204, Confirmed', res.status() === 204 && (body === null || body === '' || body === 'null') && after.status === 'Confirmed',
-    `${res.status()} body ${JSON.stringify(body)} → ${after.status} ${after.distributionNumber}`);
+  const after = await api('GET', `/api/inventory/stock-entries/${distributionId}`);
+  proof.check('Storekeeper: «ترحيل» → POST …/submit with no body → 200, Submitted', res.status() === 200 && (body === null || body === '' || body === 'null' || body === '{}') && after.status === 'Submitted',
+    `${res.status()} body ${JSON.stringify(body)} → ${after.status} ${after.number}`);
   await proof.step(sk, 'distribution confirmed');
   await sk.context.close();
 } catch (error) {

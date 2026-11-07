@@ -11,4 +11,9 @@ describe('searchHitLink (KXW-3)', () => {
   it('keeps the plan link as it was', () => {
     expect(searchHitLink(hit('production-plan', 'p1'))).toEqual({ path: '/kitchen/plans/p1', query: null });
   });
+
+  it('INV2-S8: opens a stock entry or a count on its own page', () => {
+    expect(searchHitLink(hit('stock-entry', 'e1'))).toEqual({ path: '/inventory/stock-entries/e1', query: null });
+    expect(searchHitLink(hit('stock-count', 'c1'))).toEqual({ path: '/inventory/stock-counts/c1', query: null });
+  });
 });

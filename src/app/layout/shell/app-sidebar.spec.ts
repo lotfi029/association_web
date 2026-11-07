@@ -14,7 +14,7 @@ const link = (id: string, label: string, badge: number | null = null): SidebarPa
 });
 
 const GROUPS: readonly SidebarGroupLinks[] = [
-  { id: 'inv', label: 'المخزون', icon: 'package', pages: [link('invdocs', 'المستندات', 3), link('stock', 'الأرصدة')] },
+  { id: 'inv', label: 'المخزون', icon: 'package', pages: [link('stockentries', 'حركات المخزون', 3), link('stock', 'الأرصدة')] },
   { id: 'kit', label: 'المطبخ', icon: 'chef', pages: [link('ktoday', 'اليوم'), link('kprod', 'الإنتاج'), link('kmeals', 'الوجبات')] },
   { id: null, label: '', icon: 'house', pages: [link('reports', 'التقارير')] },
 ];
@@ -68,14 +68,14 @@ describe('app-sidebar (UIA-S)', () => {
   });
 
   it('keeps every data-nav-id on exactly one element, with pins and a flyout rendered [W3]', () => {
-    const { el, mod, render, flyout } = setup((h) => h.pins.set(['kprod', 'invdocs']));
+    const { el, mod, render, flyout } = setup((h) => h.pins.set(['kprod', 'stockentries']));
     mod('kit').focus();
     render();
     expect(flyout()).not.toBeNull();
     const ids = [...el.querySelectorAll('[data-nav-id]')].map((e) => e.getAttribute('data-nav-id'));
-    expect(ids).toEqual(['home', 'invdocs', 'stock', 'ktoday', 'kprod', 'kmeals', 'reports']);
+    expect(ids).toEqual(['home', 'stockentries', 'stock', 'ktoday', 'kprod', 'kmeals', 'reports']);
     expect(new Set(ids).size).toBe(ids.length);
-    expect([...el.querySelectorAll('[data-pin-nav-id]')].map((e) => e.getAttribute('data-pin-nav-id'))).toEqual(['kprod', 'invdocs']);
+    expect([...el.querySelectorAll('[data-pin-nav-id]')].map((e) => e.getAttribute('data-pin-nav-id'))).toEqual(['kprod', 'stockentries']);
     expect([...el.querySelectorAll('[data-flyout-nav-id]')].map((e) => e.getAttribute('data-flyout-nav-id'))).toEqual(['ktoday', 'kprod', 'kmeals']);
   });
 

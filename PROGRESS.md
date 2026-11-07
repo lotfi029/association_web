@@ -10170,3 +10170,102 @@ hex / date / NameEn 0; `git diff master -- src/app/layout/shell/` empty.
 - **Fix found at Z:** the wizard reopened on its last step when the host closed it through `open` (`ui/form-wizard/form-wizard.ts`, spec added).
 - **API:** `rd2` 11/11 on a quiet API (Z-7: proof 8 counts log lines and was inflated by concurrent e2e traffic).
 - Blockers: none. Open questions Q1, Q2 (RUN-STATE).
+
+## INV2-S7 — stock entries: list, form and view (cloud, claude/festive-mayer-tn3amq)
+
+API side: lotfi029/association_api#41 (`INV2-S2a … S6`). **Release API and web together; never merge one alone.**
+
+- **Built:** «حركات المخزون» — one screen set for receipts, issues and transfers:
+  - the list (`/inventory/stock-entries`: metrics, type segments, filters, `ams-pager`);
+  - the full-page form (`/new`, `/<id>/edit`: type cards, purpose chips, a header per purpose, lines with «المتاح», FEFO preview and the batch, «حفظ وترحيل» / «حفظ كمسودة»);
+  - the view (`/<id>`: actions from `allowedActions`, ledger rows, attachments, cancel / receive / amend).
+- **Supporting changes:**
+  - data service and models: `data/inventory/stock-entries-api.service.ts`, `models/stock-entry.model.ts`;
+  - IA page `stockentries`;
+  - the new `StockEntries.*` / `StockCounts.*` permissions in the mirror; the old ones go in S8;
+  - labels: type, purpose, status, stock source and attachment kind.
+- **Review fixes (`440e3e1`):**
+  - a proof attachment is only offered or removable while Draft;
+  - a supplier return's batch list is filtered by the chosen supplier;
+  - a donation can be from any supplier that is not a vendor, and a supplier return from any supplier;
+  - a Donation keeps its PO link on edit;
+  - the PO prefill is gated like the PO read, and needs Sent or PartiallyReceived;
+  - the kitchen-request prefill needs Submitted or PartiallyIssued;
+  - the view resets when moving to another entry;
+  - «مستفيدون استلموا هذا الشهر» shows «n+» past one page.
+  
+  Deferred: the return prefill does not subtract earlier returns (the API's 409 names the cap).
+- **Gates:**
+  - `ng lint`: «All files pass linting.»
+  - build: «Application bundle generation complete.»
+  - tests: «Test Files 82 passed (82) · Tests 570 passed (570)»
+  - hex / date / NameEn: 0 / 0 / 0
+- **Screenshots:** `docs/inv2-shots/` (1440 / 768 / 390) and the prototype in `docs/inv2-proto-shots/`.
+- **Walkthrough data:** IN-000816 (a donation receipt) and OUT-000530 (a family issue), both submitted through the form.
+
+## INV2-S8 — stock counts, cross-links, old screens removed (cloud, claude/festive-mayer-tn3amq)
+
+Commits: `0073e74` (build), `96d1d90` (review fixes), `28219c5` and `2c46ba7` (e2e proofs, 390px fix). API `b92b20b`:
+the warehouse list returns `requireReceiving`.
+
+- **Built:**
+  - «الجرد»: the list, and the page — new count → load balances → counted / difference → save / submit / cancel; the
+    opening variant has new batch / expiry / value / supplier per row and «إضافة صنف»;
+  - the kitchen returns waiting list with «استلام»;
+  - cross-links: family «صرف» and history (`by-family`), kitchen request → issue, PO «استلام» → Purchase receipt,
+    kitchen-store section, supplier drawer, season and restructure blockers, dashboard, home, quick actions, search;
+  - the warehouse «التحويلات الواردة» toggle;
+  - IA pages `counts` and `invpo`.
+- **Removed:** the 8 old feature folders, 7 services and models, batches-api, and the kitchen-store receipt / issue /
+  adjustment drawers. The legacy redirects cover every old URL, kitchen issue / return `?open=` included. Permission
+  mirror 217 → 188 = API catalog.
+- **Review:** 14 findings, all CONFIRMED and fixed (API RUN-STATE `## REVIEW S8`).
+- **Gates:**
+  - `ng lint`: «All files pass linting.»
+  - build: complete.
+  - tests: «Tests 580 passed (580)», 83 files.
+  - hex / date / NameEn: 0 / 0 / 0.
+- **Live (Playwright):**
+  - CNT-000083 counted 17 against 18 → submitted, stock 18 → 17;
+  - two Draft kitchen returns from the real kitchen flow (IN-000856/857) received through the dialog (204);
+  - prefilled forms from a kitchen request, PO_000281 and a family;
+  - the require-receiving PUT returned 204, and the list read gives `requireReceiving` (191 warehouses, 7 true);
+  - 16 + 3 legacy URLs land right;
+  - a DuplicateLine 409 shows «الصنف «…» (دفعة جديدة) له سطر آخر…» with no GUID;
+  - the storekeeper's nav has no `counts` and no 4xx;
+  - kitchen requests at 390px: scrollWidth 500 → 390.
+- **e2e scripts ported:** 27 scripts.
+  - Pass: bsw1, cr2, d4, famw1, famw2, kxw3, rd2-r3, uia-seed, w12 (KitchenAccountant, Storekeeper), w2, w4, w5, w6.
+  - Failures traced to steps S8 did not touch:
+    - bsw0: the finance calendar;
+    - d1: the beneficiary settings tabs;
+    - d2: the kitchen extras rows;
+    - d5: the beneficiary profile URL;
+    - d8: the beneficiary search hit;
+    - kxw4: the request is not on page 1;
+    - rd2-z: the sidebar diff;
+    - rv: the kitchen plans page size;
+    - uiap: waits for `/api/beneficiaries`;
+    - uias: the pin check;
+    - w1: the `/inventory/stock` table and the G9 `fillDate`.
+  - Each of these, with the unrelated step skipped, passed every inventory step. fu1 is retired (SPM).
+
+## INV2-Z — final verification (cloud, claude/festive-mayer-tn3amq)
+
+- **Acceptance** (`e2e/cloud/inv2-z.mjs`, per role): «inv2-z: 53 steps, 0 failures», «4xx/5xx: none».
+  - Admin:
+    - IN-1285 donation submitted;
+    - OUT-708 family issue, with FEFO;
+    - TRF-37 → InTransit → received 3 of 5, Loss OUT-709;
+    - cancel, then amend → IN-1285-1;
+    - CNT-120 counted through the page, «-1», submitted, stock 12 → 11;
+    - RCV_000001 found by its number, and its old URL lands on it.
+  - InventoryManager: entries, counts and the inventory reports.
+  - Storekeeper: no «الجرد»; no warehouse it doesn't keep is offered.
+  - KitchenManager / Cook: «الجرد» shown, because `Kitchen.Store.View` admits kitchen-store counts.
+  - Every role: zero 403, no Latin outside ltr.
+- **Fixes from Z:**
+  - `05fc6f2`: a signed count difference keeps its minus on the left;
+  - `6f7edee`: the entries list reads `?q=`.
+- **Gates:** lint pass, build complete, 580 tests, hex / date / NameEn 0 / 0 / 0.
+- **Release:** together with API #41 (API `docs/INV2-RELEASE-RUNBOOK.md`). PR #26 stays draft.

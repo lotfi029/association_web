@@ -17,6 +17,7 @@ import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import type { ReportFilterKind, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
+import { enumOptions } from '@util/enum-labels';
 
 const TRANSACTION_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الأنواع' },
@@ -40,16 +41,8 @@ const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: 'Government', label: 'جهة حكومية' },
   { value: 'Other', label: 'أخرى' },
 ];
-const ADJUSTMENT_REASON_OPTIONS: readonly FieldOption[] = [
-  { value: '', label: 'كل الأسباب' },
-  { value: 'Damaged', label: 'تالف' },
-  { value: 'Lost', label: 'مفقود' },
-  { value: 'Expired', label: 'منتهي الصلاحية' },
-  { value: 'PhysicalCountDifference', label: 'فرق جرد فعلي' },
-  { value: 'DataEntryError', label: 'خطأ إدخال بيانات' },
-  { value: 'TransitLoss', label: 'خسارة نقل (تلقائي)' },
-  { value: 'Other', label: 'غير ذلك' },
-];
+/** INV2-S8: the adjustments report reads the stock counts — `CountReason` (the old adjustment names are API aliases). */
+const COUNT_REASON_OPTIONS: readonly FieldOption[] = [{ value: '', label: 'كل الأسباب' }, ...enumOptions('countReason')];
 const TRANSFER_STATUS_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الحالات' },
   { value: 'Draft', label: 'مسودة' },
@@ -114,7 +107,8 @@ export class InventoryReportsPage {
 
   private readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },
-    ...[...this.referenceStore.warehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    // INV2-S8: the warehouse map now names kitchen stores too; the reports' picker stays the main warehouses (active or not).
+    ...[...this.referenceStore.warehouses().values()].filter((w) => !w.isKitchenStore).map((w) => ({ value: w.id, label: w.nameAr })),
   ]);
   private readonly supplierOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الموردين' },
@@ -149,8 +143,8 @@ export class InventoryReportsPage {
         return TRANSACTION_TYPE_OPTIONS;
       case 'supplierType':
         return SUPPLIER_TYPE_OPTIONS;
-      case 'adjustmentReason':
-        return ADJUSTMENT_REASON_OPTIONS;
+      case 'countReason':
+        return COUNT_REASON_OPTIONS;
       case 'transferStatus':
         return TRANSFER_STATUS_OPTIONS;
       default:

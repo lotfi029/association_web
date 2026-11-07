@@ -118,10 +118,8 @@ try {
   // ─── the chain on this kitchen (API): donated goods in the store, a meal with a sponsor, a plan ───────
   const D = await f.product('تبرع W6');
   const E = await f.product('زيت W6');
-  const rc = (await lib.api('POST', '/api/inventory/receipts', km, { supplierId: f.ids.donor, warehouseId: W, contributionKindId: f.ids.goods, receiptDate: lib.today(), referenceNumber: `KPROOF-${tag}`, notes: 'KPROOF W6' })).id;
-  await lib.api('POST', `/api/inventory/receipts/${rc}/items`, km, { productId: D, quantity: 10, batchNumber: null, expiryDate: null, unitValue: null, notes: null });
-  await lib.api('POST', `/api/inventory/receipts/${rc}/items`, km, { productId: E, quantity: 2, batchNumber: null, expiryDate: null, unitValue: 4, notes: null });
-  await lib.api('PUT', `/api/inventory/receipts/${rc}/confirm`, km, undefined, [204]);
+  // INV2-S8: a receipt is a stock entry (Receipt / Donation from the donor), Save & Submit.
+  await f.receipt(W, [[D, 10, null], [E, 2, 4]], { supplierId: f.ids.donor, token: km });
   const M = (await lib.api('POST', '/api/meals', km, { nameAr: `KPROOF-وجبة W6 ${tag}`, yieldServings: 10, shelfLifeHours: 48, sponsorSupplierId: f.ids.donor })).id;
   await lib.api('POST', `/api/meals/${M}/ingredients`, km, { productId: D, quantityPerYield: 1 });
   await lib.api('POST', `/api/meals/${M}/ingredients`, km, { productId: E, quantityPerYield: 0.4 });
@@ -154,9 +152,7 @@ try {
   await poll(async () => (await lib.api('GET', `/api/inventory/purchase-orders/${PO}`, km).catch(() => null)) ?? null, 'the PO');
   await lib.api('PUT', `/api/inventory/purchase-orders/${PO}`, km, { warehouseId: W, supplierId: f.ids.vendor, notes: 'KPROOF W6' }, [204]);
   await lib.api('PUT', `/api/inventory/purchase-orders/${PO}/send`, km, undefined, [204]);
-  const poRc = (await lib.api('POST', '/api/inventory/receipts', km, { supplierId: f.ids.vendor, warehouseId: W, contributionKindId: f.ids.goods, receiptDate: lib.today(), referenceNumber: null, notes: null, purchaseOrderId: PO })).id;
-  await lib.api('POST', `/api/inventory/receipts/${poRc}/items`, km, { productId: E, quantity: 2, batchNumber: null, expiryDate: null, unitValue: 5, notes: null });
-  await lib.api('PUT', `/api/inventory/receipts/${poRc}/confirm`, km, undefined, [204]);
+  await f.receipt(W, [[E, 2, 5]], { supplierId: f.ids.vendor, purchaseOrderId: PO, token: km }); // INV2-S8: a Purchase stock entry on the PO
   numbers.po = (await lib.api('GET', `/api/inventory/purchase-orders/${PO}`, km)).number;
   const withTopUp = await poll(async () => {
     const o = await lib.api('GET', `/api/production-orders/${orderId}`, km);
@@ -166,9 +162,9 @@ try {
   numbers.topUp = withTopUp.requests.find((r) => r.purpose === 'TopUp').number;
   for (const r of withTopUp.requests.filter((x) => x.isActive)) {
     const lines = (await lib.api('GET', `/api/material-requests/${r.id}`, km)).lines;
-    const iss = (await lib.api('POST', '/api/inventory/kitchen-issues', km, { warehouseId: W, kitchenId: K, requestId: r.id })).id;
-    for (const l of lines) if (l.requestedQty - l.issuedQty > 0) await lib.api('POST', `/api/inventory/kitchen-issues/${iss}/items`, km, { productId: l.productId, quantity: l.requestedQty - l.issuedQty, overrideBatchId: null });
-    await lib.api('PUT', `/api/inventory/kitchen-issues/${iss}/confirm`, km, undefined, [204]);
+    // INV2-S8: a kitchen issue is a stock entry (Issue / Kitchen) on the request, Save & Submit.
+    const open = lines.filter((l) => l.requestedQty - l.issuedQty > 0).map((l) => [l.productId, l.requestedQty - l.issuedQty]);
+    await f.entry({ entryType: 'Issue', purpose: 'Kitchen', sourceWarehouseId: W, kitchenId: K, kitchenRequestId: r.id }, open, { token: km });
     const del = await poll(async () => (await lib.api('GET', `/api/kitchen-deliveries?kitchenId=${K}&status=Pending`, km)).find((x) => x.requestId === r.id), 'delivery');
     await lib.api('PUT', `/api/kitchen-deliveries/${del.id}/receive`, km, { lines: null, discrepancyReason: null }, [204]);
   }

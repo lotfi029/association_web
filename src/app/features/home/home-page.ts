@@ -33,13 +33,13 @@ interface HomeTask extends AttentionItem {
 
 /** The labels of the counted attention rows (one per nav badge key), per the tab each count belongs to. */
 const COUNT_ROWS: Readonly<
-  Record<string, { title: string; tag: string; tone: AttentionItem['tagTone'] }>
+  Record<string, { title: string; tag: string; tone: AttentionItem['tagTone']; query?: Readonly<Record<string, string>> }>
 > = {
   leave: { title: 'طلبات إجازة قيد المراجعة', tag: 'إجازات', tone: 'info' },
-  dRcv: { title: 'أذون استلام مسودة', tag: 'مسودة', tone: 'neutral' },
-  dDst: { title: 'أذون صرف للمستفيدين مسودة', tag: 'مسودة', tone: 'neutral' },
-  dTrf: { title: 'تحويلات مسودة', tag: 'مسودة', tone: 'neutral' },
-  dAdj: { title: 'تسويات مسودة', tag: 'مسودة', tone: 'neutral' },
+  // INV2-S8: the stock entries and counts (`query` narrows the list the row opens).
+  dEnt: { title: 'حركات مخزون مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
+  trEnt: { title: 'تحويلات في الطريق', tag: 'في الطريق', tone: 'warning', query: { status: 'InTransit' } },
+  dCnt: { title: 'جرد مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
   openReq: { title: 'طلبات مطابخ مفتوحة', tag: 'طلب مطبخ', tone: 'info' },
   pendKrr: { title: 'مرتجعات مطبخ بانتظار الاستلام', tag: 'مرتجع', tone: 'warning' },
   openPo: { title: 'أوامر شراء مفتوحة', tag: 'شراء', tone: 'accent' },
@@ -306,7 +306,9 @@ export class HomePage {
               tagTone: row.tone,
               link: page.path,
               linkQuery:
-                page.tabs.length > 1 || page.requiresTab ? { [page.tabParam]: t.id } : null,
+                page.tabs.length > 1 || page.requiresTab || row.query
+                  ? { ...(page.tabs.length > 1 || page.requiresTab ? { [page.tabParam]: t.id } : {}), ...(row.query ?? {}) }
+                  : null,
               linkLabel: 'فتح',
             });
           }
@@ -388,7 +390,7 @@ export class HomePage {
   );
 
   private readonly inventoryDrafts = computed(() => {
-    const keys = ['dRcv', 'dDst', 'dTrf', 'dAdj']
+    const keys = ['dEnt', 'dCnt']
       .map((k) => this.badges.count(k))
       .filter((n): n is number => n !== null);
     return keys.length ? keys.reduce((a, b) => a + b, 0) : null;
@@ -412,14 +414,24 @@ export class HomePage {
         path: '/leaves',
         query: null,
       });
-    const drafts = this.inventoryDrafts();
-    if (drafts !== null)
+    // INV2-S8: entries and counts each with its own number and link (a Draft kitchen return is `pendKrr`, not here).
+    const draftEntries = this.badges.count('dEnt');
+    if (draftEntries !== null)
       rows.push({
         id: 'drafts',
-        label: 'مستندات مخزون مسودة',
-        value: number(drafts),
-        path: '/inventory/documents',
-        query: null,
+        label: 'حركات مخزون مسودة',
+        value: number(draftEntries),
+        path: '/inventory/stock-entries',
+        query: { status: 'Draft' },
+      });
+    const draftCounts = this.badges.count('dCnt');
+    if (draftCounts !== null)
+      rows.push({
+        id: 'draftCounts',
+        label: 'جرد مسودة',
+        value: number(draftCounts),
+        path: '/inventory/stock-counts',
+        query: { status: 'Draft' },
       });
     const portions = this.readyPortions();
     if (portions !== null)
@@ -451,7 +463,7 @@ export class HomePage {
     const portions = this.readyPortions();
     if (portions !== null) tiles.push({ label: 'حصص جاهزة', value: number(portions) });
     const drafts = this.inventoryDrafts();
-    if (drafts !== null) tiles.push({ label: 'مستندات مسودة', value: number(drafts) });
+    if (drafts !== null) tiles.push({ label: 'مسودات المخزون', value: number(drafts) });
     return tiles.slice(0, 3);
   });
 }

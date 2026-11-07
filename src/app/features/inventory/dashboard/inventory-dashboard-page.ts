@@ -16,20 +16,28 @@ import { AmsStatCard } from '@ui/stat-card/stat-card';
 
 const has = (perms: PermissionService) => (p: string) => perms.has(p);
 
-/** The draft counts of «مسودات بانتظار التأكيد» — one row per document kind, linking to its tab. */
-const DRAFTS: readonly { key: string; tab: string; label: string }[] = [
-  { key: 'dRcv', tab: 'receipts', label: 'أذون استلام' },
-  { key: 'dDst', tab: 'distributions', label: 'أذون صرف للمستفيدين' },
-  { key: 'dTrf', tab: 'transfers', label: 'تحويلات' },
-  { key: 'dAdj', tab: 'adjustments', label: 'تسويات' },
+/** INV2-S8 — «بانتظار الإجراء»: the open stock entries and counts, each linking to its list filtered (the nav counts). */
+const DRAFTS: readonly { key: string; page: string; tab: string; path: string; query: Readonly<Record<string, string>>; label: string }[] = [
+  { key: 'dEnt', page: 'stockentries', tab: 'entries', path: '/inventory/stock-entries', query: { status: 'Draft' }, label: 'حركات مسودة' },
+  { key: 'trEnt', page: 'stockentries', tab: 'entries', path: '/inventory/stock-entries', query: { status: 'InTransit' }, label: 'تحويلات في الطريق' },
+  { key: 'dCnt', page: 'counts', tab: 'counts', path: '/inventory/stock-counts', query: { status: 'Draft' }, label: 'جرد مسودة' },
+  { key: 'pendKrr', page: 'kreqs', tab: 'returns', path: '/inventory/kitchen-requests', query: { tab: 'returns' }, label: 'مرتجعات مطبخ بانتظار الاستلام' },
 ];
-const CREATE_ICON: Readonly<Record<string, IconName>> = { receipt: 'download', distribution: 'upload', transfer: 'arrowsLR', adjustment: 'clipboard', return: 'cornerDL' };
+const CREATE_ICON: Readonly<Record<string, IconName>> = {
+  receipt: 'download',
+  issue: 'upload',
+  transfer: 'arrowsLR',
+  'issue-family': 'heart',
+  'issue-kitchen': 'chef',
+  count: 'clipboard',
+};
 
 /**
  * D4 (design v2, artboard InvOverview) — «المخزون»: the M5 dashboard (`GET /api/inventory/dashboard`, the caller's kept
  * warehouses) as four stat cards, «تحتاج انتباهك» (below-minimum, expiring —
- * each linking to where it is handled), «مسودات بانتظار التأكيد» and «طلبات المطابخ المفتوحة» from the nav counts, and
- * «إنشاء مستند» — every block and link only with its permission.
+ * each linking to where it is handled), «بانتظار الإجراء» (INV2-S8: draft entries, transfers in transit, draft counts,
+ * kitchen returns waiting) and «طلبات المطابخ المفتوحة» from the nav counts, and «إنشاء حركة» — every block and link only
+ * with its permission.
  */
 @Component({
   selector: 'app-inventory-dashboard-page',
@@ -94,23 +102,28 @@ export class InventoryDashboardPage {
     return rows;
   });
 
-  /** «مسودات بانتظار التأكيد» — the draft counts of the kinds the caller may open. */
+  /** «بانتظار الإجراء» — the counts of the lists the caller may open. */
   protected readonly drafts = computed(() =>
-    DRAFTS.filter((x) => this.tabOpen('invdocs', x.tab))
+    DRAFTS.filter((x) => this.tabOpen(x.page, x.tab))
       .map((x) => ({ ...x, count: this.badges.count(x.key) }))
       .filter((x): x is typeof x & { count: number } => x.count !== null),
   );
   protected readonly draftTotal = computed(() => this.drafts().reduce((s, x) => s + x.count, 0));
+  protected readonly entriesOpen = computed(() => this.tabOpen('stockentries', 'entries'));
 
   /** «طلبات المطابخ المفتوحة». */
   protected readonly kitchenRequests = computed(() => (this.tabOpen('kreqs', 'requests') ? this.badges.count('openReq') : null));
 
-  /** «إنشاء مستند» and the header's «مستند جديد». */
+  /** «إنشاء حركة» and the header's «حركة جديدة»: the stock entry form (the IA actions) and a new count. */
   protected readonly create = computed<readonly (MenuItem & { icon: IconName })[]>(() => {
-    const page = IA_PAGES.find((p) => p.id === 'invdocs');
-    return (page?.actions ?? [])
-      .filter((a) => this.has(a.permission) && this.tabOpen('invdocs', a.tab))
-      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: '/inventory/documents', query: { tab: a.tab, new: '1' }, icon: CREATE_ICON[a.id] ?? 'file' }));
+    const page = IA_PAGES.find((p) => p.id === 'stockentries');
+    const items: (MenuItem & { icon: IconName })[] = (page?.actions ?? [])
+      .filter((a) => this.has(a.permission))
+      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: '/inventory/stock-entries/new', query: { ...(a.query ?? {}) }, icon: CREATE_ICON[a.id] ?? 'file' }));
+    if (this.has('Inventory.StockCounts.Create')) {
+      items.push({ id: 'count', label: 'جرد جديد', detail: 'عدّ الأرصدة ومطابقتها', path: '/inventory/stock-counts/new', query: {}, icon: CREATE_ICON['count'] });
+    }
+    return items;
   });
 
   protected readonly num = number;

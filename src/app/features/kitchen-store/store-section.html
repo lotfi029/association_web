@@ -12,7 +12,7 @@
     <ams-metric label="أوامر بانتظار الشراء" [value]="store().ordersAwaitingPurchase" detail="أوامر إنتاج" />
   </div>
   @if (store().expiredCount > 0) {
-    <p class="banner banner--warn">{{ store().expiredCount }} سطر منتهي الصلاحية في هذا المخزن — سوِّه بتسوية «منتهي الصلاحية».</p>
+    <p class="banner banner--warn">{{ store().expiredCount }} سطر منتهي الصلاحية في هذا المخزن — سوِّه بجرد سببه «منتهي الصلاحية».</p>
   }
   @if (denied(); as msg) {
     <p class="banner banner--info" data-testid="store-readonly">{{ msg }}</p>
@@ -20,10 +20,10 @@
   @if (canReceive() || canCount() || canPurchase()) {
     <div class="actions">
       @if (canReceive()) {
-        <ams-button variant="primary" (click)="receive.emit(store())">استلام في المخزن</ams-button>
+        <a class="actlink actlink--primary" routerLink="/inventory/stock-entries/new" [queryParams]="receiveQuery()" data-testid="store-receive">استلام في المخزن</a>
       }
       @if (canCount()) {
-        <ams-button variant="secondary" (click)="count.emit(store())">تسوية جرد</ams-button>
+        <a class="actlink" routerLink="/inventory/stock-counts/new" [queryParams]="countQuery()" data-testid="store-count">جرد</a>
       }
       @if (canPurchase()) {
         <ams-button variant="secondary" (click)="purchase.emit(store())">أمر شراء</ams-button>
@@ -47,7 +47,7 @@
             @for (row of stockRows(); track row.batchId) {
               <tr>
                 <td><b>{{ productName(row.productId) }}</b></td>
-                <td>{{ referenceStore.batchLabel(row.warehouseId, row.batchId) }}</td>
+                <td><span dir="ltr">{{ referenceStore.batchLabel(row.warehouseId, row.batchId) }}</span></td>
                 <td>{{ expiryText(row.batchId) }}</td>
                 <td class="num">{{ number(row.quantity) }}</td>
               </tr>
@@ -76,13 +76,13 @@
           <tbody>
             @for (r of requests.value()?.items ?? []; track r.id) {
               <tr>
-                <td>{{ r.number }}</td>
+                <td dir="ltr">{{ r.number }}</td>
                 <td>{{ formatDateOnly(r.neededBy) }}</td>
                 <td class="muted">{{ remainingText(r) }}</td>
                 <td><ams-pill [variant]="docStatusPill(r.status).variant">{{ docStatusPill(r.status).label }}</ams-pill></td>
                 <td>
                   @if (canIssue()) {
-                    <ams-button variant="primary" size="sm" (click)="issue.emit({ store: store(), request: r })">صرف من المخزن</ams-button>
+                    <a class="actlink actlink--primary actlink--sm" routerLink="/inventory/stock-entries/new" [queryParams]="issueQuery(r)">صرف من المخزن</a>
                   }
                 </td>
               </tr>
@@ -109,12 +109,12 @@
           </tr>
         </thead>
         <tbody>
-          @for (doc of docs(); track doc.kind + doc.id) {
-            <tr class="clickable" tabindex="0" (click)="openDoc.emit({ kind: doc.kind, id: doc.id })" (keydown.enter)="openDoc.emit({ kind: doc.kind, id: doc.id })">
-              <td>{{ docKindLabel[doc.kind] }}</td>
-              <td>{{ doc.number }}</td>
+          @for (doc of docs(); track doc.key) {
+            <tr>
+              <td>{{ doc.kindLabel }}</td>
+              <td><a [routerLink]="doc.link" dir="ltr">{{ doc.number }}</a></td>
               <td>{{ doc.date ? formatDateOnly(doc.date) : '—' }}</td>
-              <td><ams-pill [variant]="docStatusPill(doc.status).variant">{{ docStatusPill(doc.status).label }}</ams-pill></td>
+              <td><ams-pill [variant]="doc.variant">{{ doc.statusLabel }}</ams-pill></td>
             </tr>
           } @empty {
             <tr>

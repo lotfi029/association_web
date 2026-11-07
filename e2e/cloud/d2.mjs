@@ -28,7 +28,8 @@ const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
 const registry = (rel) =>
   [
     ...readFileSync(new URL(`../../src/app/features/${rel}`, import.meta.url), 'utf8').matchAll(
-      /^ {4}key: '([^']+)',\n(?: {4}path: '[^']+',\n)?(?: {4}permission: '([^']+)',\n)?(?: {4}noCsv: true,\n)? {4}label: '([^']+)'/gm,
+      // INV2-S8: a comment line may sit between `key` and `label` (the adjustments report's note).
+      /^ {4}key: '([^']+)',\n(?: {4}\/\/[^\n]*\n)*(?: {4}path: '[^']+',\n)?(?: {4}permission: '([^']+)',\n)?(?: {4}noCsv: true,\n)? {4}label: '([^']+)'/gm,
     ),
   ].map((m) => ({ key: m[1], permission: m[2] ?? null, label: m[3] }));
 const REPORTS = {
@@ -124,7 +125,9 @@ try {
     const today = await s.page.$$eval('[data-today-id]', (els) => els.map((e) => e.getAttribute('data-today-id')));
     const todayGate = {
       leave: has('HR.Leaves.View'),
-      drafts: ['Inventory.Receipts.View', 'Inventory.Distributions.View', 'Inventory.Transfers.View', 'Inventory.Adjustments.View'].some(has),
+      // INV2-S8: the old per-document drafts are stock-entry drafts and stock-count drafts (two rows).
+      drafts: has('Inventory.StockEntries.View') || has('Kitchen.Store.View'),
+      draftCounts: has('Inventory.StockCounts.View') || has('Kitchen.Store.View'),
       portions: has('Kitchen.Stock.View'),
       fin: has('Finance.Transactions.Approve'),
     };

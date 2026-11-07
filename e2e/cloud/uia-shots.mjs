@@ -14,7 +14,8 @@ mkdirSync(OUT, { recursive: true });
 /** phase → [{ name, role, path, widths, prepare?(page) }] */
 const SHOTS = {
   P: [
-    { name: 'documents', role: 'Storekeeper', path: '/inventory/documents?page=3&pageSize=20', widths: [1440, 1100, 390], pager: true },
+    // INV2-S8: «المستندات» is the stock entries list now (1-based paging, the same pager).
+    { name: 'documents', role: 'Storekeeper', path: '/inventory/stock-entries?page=3&pageSize=20', widths: [1440, 1100, 390], pager: true },
   ],
   // UIA-S: the sidebar. Before (master) has no collapse button and no flyout: the same frames show what it had.
   S: [

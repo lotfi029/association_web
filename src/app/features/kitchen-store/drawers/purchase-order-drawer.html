@@ -86,9 +86,6 @@
               @if (hasEstimates()) {
                 <th class="num">تكلفة تقديرية</th>
               }
-              @if (isOpen() && canManage()) {
-                <th class="num no-print">استلام الآن</th>
-              }
               @if (d.status === 'Draft' && canManage()) {
                 <th class="no-print"></th>
               }
@@ -103,11 +100,6 @@
                 <td class="num">{{ number(remaining(line)) }}</td>
                 @if (hasEstimates()) {
                   <td class="num">{{ line.estimatedUnitCost === null || line.estimatedUnitCost === undefined ? "" : money(line.estimatedUnitCost) }}</td>
-                }
-                @if (isOpen() && canManage()) {
-                  <td class="num count no-print">
-                    <ams-field kind="number" [minValue]="0" [step]="0.001" [value]="receiveQty(line)" (valueChange)="setReceiveQty(line, $any($event))" />
-                  </td>
                 }
                 @if (d.status === 'Draft' && canManage()) {
                   <td class="no-print"><ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeLine(line)">حذف</ams-button></td>
@@ -143,11 +135,6 @@
       </div>
     }
 
-    @if (isOpen() && canManage()) {
-      <div class="formgrid no-print receive">
-        <ams-field label="نوع المساهمة" kind="select" [options]="kindOptions()" [value]="kindId() || (kindOptions()[0]?.value ?? '')" (valueChange)="kindId.set($any($event) ?? '')" />
-      </div>
-    }
     @if (readOnlyNote(); as note) {
       <p class="note">{{ note }}</p>
     }
@@ -159,7 +146,7 @@
         <span>أذونات الاستلام المسودة لهذا الأمر:</span>
         @for (r of draftReceipts(); track r.id) {
           @if (canOpenReceipts()) {
-            <a dir="ltr" [routerLink]="['/inventory/receipts']" [queryParams]="{ open: r.id }">{{ r.number }}</a>
+            <a dir="ltr" [routerLink]="['/inventory/stock-entries', r.id]">{{ r.number }}</a>
           } @else {
             <span dir="ltr">{{ r.number }}</span>
           }
@@ -170,8 +157,8 @@
       @if (d.status === 'Draft' && canManage()) {
         <ams-button variant="primary" [disabled]="busy() || d.lines.length === 0" (click)="send()">إرسال للمورد</ams-button>
       }
-      @if (isOpen() && canManage()) {
-        <ams-button variant="primary" [disabled]="busy()" (click)="receive()">استلام في المخزن</ams-button>
+      @if (canReceive()) {
+        <ams-button variant="primary" data-testid="po-receive" [disabled]="busy()" (click)="receive()">استلام في المخزن</ams-button>
       }
       @if (d.status === 'PartiallyReceived' && canManage()) {
         <ams-button variant="secondary" [disabled]="busy()" (click)="closeShort()">إغلاق بما استُلم</ams-button>

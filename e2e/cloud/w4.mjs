@@ -30,6 +30,10 @@ const stockOf = async (token, warehouseId, productId) =>
   ((await lib.api('GET', `/api/inventory/stock?warehouseId=${warehouseId}&page=0&pageSize=200`, token)).items ?? [])
     .filter((r) => r.productId === productId)
     .reduce((a, r) => a + r.quantity, 0);
+// INV2-S8: the store's write actions are links now (receive / count → the stock entry form / count page; «صرف من
+// المخزن» per open request), no longer drawer buttons.
+const ACTIONS = /^\s*(استلام في المخزن|جرد|صرف من المخزن)\s*$/;
+const actionCount = (section) => section.locator('a.actlink').filter({ hasText: ACTIONS }).count();
 const metricsText = async (section) => (await section.locator('.metrics').innerText()).replace(/\s+/g, ' ').trim();
 
 let adminToken;
@@ -116,8 +120,8 @@ try {
   await sSection.waitFor();
   const sMetrics = await metricsText(sSection);
   proof.check('W2/W3: the kitchen store shows the same six numbers in Kitchen «مخزن المطبخ» and Inventory «مخازن المطابخ»', kMetrics === sMetrics, kMetrics);
-  const kButtons = await kSection.getByRole('button', { name: /استلام في المخزن|تسوية جرد|صرف من المخزن/ }).count();
-  const sButtons = await sSection.getByRole('button', { name: /استلام في المخزن|تسوية جرد|صرف من المخزن/ }).count();
+  const kButtons = await actionCount(kSection); // INV2-S8
+  const sButtons = await actionCount(sSection);
   const sBanner = (await sSection.locator('[data-testid="store-readonly"]').innerText().catch(() => '')).trim();
   proof.check('Mode Kitchen: KitchenManager has the write buttons; the Storekeeper sees «يُدار … من وحدة المطبخ» and none',
     kButtons === 3 && sButtons === 0 && sBanner.includes('من وحدة المطبخ'), `KM ${kButtons}, Storekeeper ${sButtons}, banner «${sBanner}»`);
@@ -128,53 +132,51 @@ try {
   await proof.sweep(kms, 'w4-km-kitchen-store', { table: 'table' });
   await proof.sweep(skp, 'w4-sk-kitchen-stores', { table: 'table' });
 
-  // ─── KitchenManager: receipt into the store, in the UI ──────────────────────────────────────────────
+  // ─── KitchenManager: receipt into the store, in the UI (INV2-S8: the stock entry form, Receipt / Purchase) ─────
   const before = await stockOf(km, f.ids.store, rice);
-  await kSection.getByRole('button', { name: 'استلام في المخزن' }).click();
-  const d = drawer(kms.page);
-  await pick(kms.page, d, vendorName);
-  const kindSelect = d.locator('ams-field', { hasText: 'نوع المساهمة' }).locator('select');
-  await kindSelect.selectOption({ label: 'سلع' }).catch(async () => kindSelect.selectOption({ index: 1 }));
+  await kSection.locator('[data-testid="store-receive"]').click();
+  await kms.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('warehouseId') === f.ids.store, { timeout: 15000 });
+  const form = kms.page.locator('main');
+  await kms.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
+  await form.locator('[data-purpose="Purchase"]').click();
+  await form.locator('[data-purpose="Purchase"][aria-checked="true"]').waitFor({ timeout: 10000 });
+  await kms.page.waitForTimeout(500);
+  await pick(kms.page, form.locator('ams-supplier-lookup-picker'), vendorName);
+  await kms.page.getByLabel('إلى مخزن').selectOption(f.ids.store).catch(() => {});
+  await form.getByPlaceholder('ابحث عن صنف…').first().fill(riceName);
+  await kms.page.getByRole('option', { name: riceName }).first().click();
+  await form.locator('input[aria-label="الكمية"]').first().fill('5');
   const [created] = await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/inventory/receipts')),
-    d.getByRole('button', { name: 'إنشاء المسودة' }).click(),
+    kms.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inventory/stock-entries'),
+    kms.page.locator('[data-testid="se-save-submit"]').click(),
   ]);
   const receiptId = (await created.json()).id;
-  await d.locator('.line-form').waitFor();
-  await pick(kms.page, d.locator('.line-form'), riceName);
-  await d.locator('.line-form ams-field', { hasText: 'الكمية' }).locator('input').fill('5');
-  await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/api/inventory/receipts/${receiptId}/items`)),
-    d.getByRole('button', { name: '+ إضافة البند' }).click(),
-  ]);
-  await d.locator('table.lines tbody tr', { hasText: riceName }).waitFor();
-  const [confirmed] = await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/inventory/receipts/${receiptId}/confirm`)),
-    d.getByRole('button', { name: 'تأكيد الاستلام' }).click(),
-  ]);
-  numbers.receipt = (await lib.api('GET', `/api/inventory/receipts/${receiptId}`, km)).receiptNumber;
+  await kms.page.waitForURL(new RegExp(`/inventory/stock-entries/${receiptId}$`), { timeout: 15000 });
+  const rcv = await lib.api('GET', `/api/inventory/stock-entries/${receiptId}`, km);
+  numbers.receipt = rcv.number;
   const afterReceipt = await stockOf(km, f.ids.store, rice);
-  proof.check('W3 KitchenManager: «استلام في المخزن» → Draft, line, confirm 204 → the store balance +5',
-    created.status() === 201 && confirmed.status() === 204 && afterReceipt === before + 5, `${numbers.receipt}: ${before} → ${afterReceipt}`);
+  proof.check('W3 KitchenManager: «استلام في المخزن» → the form, «حفظ وترحيل» 201 → Submitted, the store balance +5',
+    created.status() === 201 && rcv.status === 'Submitted' && afterReceipt === before + 5, `${numbers.receipt}: ${before} → ${afterReceipt}`);
   await proof.step(kms, `W3 receipt ${numbers.receipt}`);
-  await proof.sweep(kms, 'w4-km-receipt-drawer', { drawer: '.ams-drawer' });
-  await latin(kms, 'the store receipt drawer');
-  await d.locator('.ams-drawer__close').click();
+  await proof.sweep(kms, 'w4-km-receipt-drawer');
+  await latin(kms, 'the store receipt page');
 
-  // ─── KitchenManager: issue the request from the store ───────────────────────────────────────────────
+  // ─── KitchenManager: issue the request from the store (INV2-S8: the form, Issue / Kitchen, preset) ──────────────
+  await visit(kms.page, '/kitchen/store');
+  await pickKitchen(kms.page, f.ids.kitchen);
+  await kSection.waitFor();
   const reqRow = kSection.locator('tr', { hasText: numbers.request });
-  await reqRow.getByRole('button', { name: 'صرف من المخزن' }).click();
+  await reqRow.locator('a.actlink', { hasText: 'صرف من المخزن' }).click();
+  await kms.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('requestId') === request, { timeout: 15000 });
+  await kms.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
+  await kms.page.waitForTimeout(1500);
   const [issueCreated] = await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/inventory/kitchen-issues')),
-    d.getByRole('button', { name: 'إنشاء إذن صرف' }).click(),
+    kms.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inventory/stock-entries'),
+    kms.page.locator('[data-testid="se-save-submit"]').click(),
   ]);
   const issueId = (await issueCreated.json()).id;
-  await d.locator('table.lines tbody tr', { hasText: riceName }).waitFor();
-  const [issueConfirmed] = await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/inventory/kitchen-issues/${issueId}/confirm`)),
-    d.getByRole('button', { name: 'تأكيد الصرف' }).click(),
-  ]);
-  numbers.issue = (await lib.api('GET', `/api/inventory/kitchen-issues/${issueId}`, km)).number;
+  const issue = await lib.api('GET', `/api/inventory/stock-entries/${issueId}`, km);
+  numbers.issue = issue.number;
   // the request's issued quantities follow the issue through an integration event
   let reqAfter = await lib.api('GET', `/api/material-requests/${request}`, km);
   for (let i = 0; i < 20 && reqAfter.status !== 'Issued'; i++) {
@@ -182,31 +184,35 @@ try {
     reqAfter = await lib.api('GET', `/api/material-requests/${request}`, km);
   }
   const afterIssue = await stockOf(km, f.ids.store, rice);
-  proof.check('W3 KitchenManager: «صرف من المخزن» → issue from the store, confirm 204 → request Issued, the store balance −3',
-    issueConfirmed.status() === 204 && reqAfter.status === 'Issued' && afterIssue === afterReceipt - 3, `${numbers.issue} for ${numbers.request} (${reqAfter.status}); ${afterReceipt} → ${afterIssue}`);
+  proof.check('W3 KitchenManager: «صرف من المخزن» → issue from the store, submitted → request Issued, the store balance −3',
+    issueCreated.status() === 201 && issue.status === 'Submitted' && reqAfter.status === 'Issued' && afterIssue === afterReceipt - 3, `${numbers.issue} for ${numbers.request} (${reqAfter.status}); ${afterReceipt} → ${afterIssue}`);
   await proof.step(kms, `W3 issue ${numbers.issue}`);
-  await proof.sweep(kms, 'w4-km-issue-drawer', { drawer: '.ams-drawer' });
-  await d.locator('.ams-drawer__close').click();
+  await proof.sweep(kms, 'w4-km-issue-drawer');
 
-  // ─── KitchenManager: count (adjustment) ─────────────────────────────────────────────────────────────
-  await kSection.getByRole('button', { name: 'تسوية جرد' }).click();
-  const countRow = d.locator('table.lines tbody tr', { hasText: riceName }).first();
+  // ─── KitchenManager: count (INV2-S8: «جرد» → a stock count of the store, one row counted −1, submitted) ──────────
+  await visit(kms.page, '/kitchen/store');
+  await pickKitchen(kms.page, f.ids.kitchen);
+  await kSection.locator('[data-testid="store-count"]').click();
+  await kms.page.locator('[data-testid="stock-count-create"]').click();
+  await kms.page.waitForURL(/\/inventory\/stock-counts\/[0-9a-f-]{36}$/, { timeout: 20000 });
+  const grid = kms.page.locator('[data-testid="stock-count-grid"]');
+  await grid.waitFor({ timeout: 15000 });
+  const countRow = grid.locator('tbody tr', { hasText: riceName }).first();
   await countRow.waitFor();
-  const system = Number((await countRow.locator('td.num').first().innerText()).replace(/[^\d.]/g, ''));
+  const system = Number((await countRow.locator('td.n.num').first().innerText()).replace(/[^\d.]/g, ''));
   await countRow.locator('input').fill(String(system - 1));
-  const [adjConfirm] = await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'PUT' && /\/api\/inventory\/adjustments\/[^/]+\/confirm$/.test(r.url()), { timeout: 15000 }).catch(async (e) => {
-      throw new Error(`no confirm: «${await d.locator('.inline-error').allInnerTexts()}» ${e.message}`);
-    }),
-    d.getByRole('button', { name: 'حفظ وتأكيد التسوية' }).click(),
+  const countId = new URL(kms.page.url()).pathname.split('/').at(-1);
+  const [cntSubmit] = await Promise.all([
+    kms.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/inventory/stock-counts/${countId}/submit`), { timeout: 20000 }),
+    kms.page.locator('[data-testid="sc-submit"]').click(),
   ]);
-  const adjId = adjConfirm.url().split('/').at(-2);
-  numbers.adjustment = (await lib.api('GET', `/api/inventory/adjustments/${adjId}`, km)).adjustmentNumber;
+  numbers.adjustment = (await lib.api('GET', `/api/inventory/stock-counts/${countId}`, km)).number;
   const afterCount = await stockOf(km, f.ids.store, rice);
-  proof.check('W3 KitchenManager: «تسوية جرد» → one counted line, confirm 204 → the store balance −1',
-    adjConfirm.status() === 204 && afterCount === afterIssue - 1, `${numbers.adjustment}: ${afterIssue} → ${afterCount}`);
+  proof.check('W3 KitchenManager: «جرد» → one counted row, submitted → the store balance −1',
+    cntSubmit.status() === 200 && afterCount === afterIssue - 1, `${numbers.adjustment}: ${afterIssue} → ${afterCount}`);
   await proof.step(kms, `W3 count ${numbers.adjustment}`);
-  await d.locator('.ams-drawer__close').click();
+  await visit(kms.page, '/kitchen/store');
+  await pickKitchen(kms.page, f.ids.kitchen);
 
   // ─── Admin switches the mode three times on the dashboard; the buttons follow ───────────────────────
   await visit(adm.page, '/inventory/kitchen-stores');
@@ -230,14 +236,14 @@ try {
       }
       await s.page.locator('section.store', { hasText: storeName }).waitFor();
     }
-    const kCount = await kms.page.locator('section.store', { hasText: storeName }).getByRole('button', { name: /استلام في المخزن|تسوية جرد|صرف من المخزن/ }).count();
-    const sCount = await skp.page.locator('section.store', { hasText: storeName }).getByRole('button', { name: /استلام في المخزن|تسوية جرد|صرف من المخزن/ }).count();
+    const kCount = await actionCount(kms.page.locator('section.store', { hasText: storeName })); // INV2-S8
+    const sCount = await actionCount(skp.page.locator('section.store', { hasText: storeName }));
     const kBanner = (await kms.page.locator('section.store', { hasText: storeName }).locator('[data-testid="store-readonly"]').innerText().catch(() => '')).trim();
     modeFlow.push(`${mode}: PUT ${put.status()}, KM ${kCount}, SK ${sCount}${kBanner ? `, KM banner «${kBanner}»` : ''}`);
     proof.check(`Mode ${mode} (Admin, dashboard): KitchenManager ${kmExpect ? 'operates' : 'reads only'}, Storekeeper ${skExpect ? 'operates' : 'reads only'}`,
       put.status() === 204 && kCount > 0 === kmExpect && sCount > 0 === skExpect && (kmExpect || kBanner.includes('من وحدة المخازن')), modeFlow.at(-1));
   }
-  // (the counts differ by role: the Storekeeper holds Receipts.Create but not Adjustments.Create, and the request is issued)
+  // (the counts differ by role: the Storekeeper's StockEntries / StockCounts permissions, and the request is issued)
   await proof.step(adm, 'mode Inventory → Both → Kitchen');
   await proof.step(kms, 'mode switches (KitchenManager view)');
   await proof.step(skp, 'mode switches (Storekeeper view)');

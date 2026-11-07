@@ -4,7 +4,7 @@
   flex-wrap: wrap;
 
   ams-field {
-    min-width: 220px;
+    min-width: min(220px, 100%);
   }
 }
 
@@ -39,6 +39,7 @@
     flex-direction: column;
     gap: var(--s1);
     min-width: 0;
+    flex: 1 1 240px;
   }
 
   &__end {
@@ -72,6 +73,7 @@
 }
 
 .line {
+  overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--text-2);
   background: var(--subsurface);
@@ -83,4 +85,13 @@
   margin: 0;
   font-size: 13px;
   color: var(--danger);
+}
+
+// INV2-S8: the extra-request pill carries a sentence; at phone width it wraps instead of widening the page (390px).
+.row__main ams-pill {
+  max-width: 100%;
+
+  ::ng-deep .ams-pill {
+    white-space: normal;
+  }
 }

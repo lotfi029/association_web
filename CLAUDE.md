@@ -307,3 +307,29 @@ RELEASE 2 = the PR heads.
   through the server's `detail`, like every module code: never add them to `ar.json`, and a new error helper must fall back
   to `ErrorDisplayService.messageFor` (a form must not rely on `fieldError` alone). Proofs: `error-display.service.spec.ts`,
   `e2e/cloud/drw.mjs`.
+
+## INV2 (web) — stock entries and stock counts (`claude/festive-mayer-tn3amq`, S7 … S8)
+
+The contract is API PR #41 (catalog **188**). **Release API and web together; never merge one alone** (API
+`docs/INV2-RELEASE-RUNBOOK.md`).
+
+- **One movement screen set, one count screen set.**
+  - «حركات المخزون» (`features/inventory/stock-entries`: list, full-page form, view; kitchen returns waiting list) covers
+    every receipt, issue and transfer.
+  - «الجرد» (`features/inventory/stock-counts`: list, page) covers counts and opening balances.
+  - The old document screens are gone. Their URLs live only as redirects (`core/router/legacy-map.ts`); an old
+    `?open=<id>` lands on the same record, because migrated documents keep their id.
+- **Every other screen links into these.** Use the form's query prefills (`purchaseOrderId`, `kitchenRequestId`,
+  `sourceEntryId`, `familyId`, `supplierId`, `warehouseId`, `type`, `purpose`) — never a second form.
+- **Buttons come from `allowedActions`.**
+  - A proof attachment is added or removed only while Draft.
+  - A family history row links to an entry only when its warehouse is in the reader's scope (`by-family` is org-wide;
+    the view is scoped).
+- **Count errors never show ids.** `StockCount.DuplicateLine` / `StockChangedSinceCount` are turned into a sentence with
+  the product's name (`countProblemMessage`, reading `args`).
+  - An untracked opening row takes value and supplier only.
+  - «صافي الفرق» is the signed sum everywhere.
+- **Badges.** `dEnt` = Draft entries minus Draft KitchenReturn (those are `pendKrr`); `dCnt` = Draft counts.
+- **ReferenceStore loads warehouses with `kind=All`**, so kitchen stores have names. Main-warehouse pickers (reports,
+  `activeWarehouses`) still leave kitchen stores out.
+- **Proofs:** the S7/S8 walkthroughs in `docs/inv2-shots/`; the old e2e scripts are ported (`// INV2-S8:`).

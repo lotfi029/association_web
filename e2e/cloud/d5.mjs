@@ -5,8 +5,8 @@
 //   2. (BS-W1: the need lifecycle proof is gone with Needs.)
 //   3. The sponsorship card («الكفالات», Finance, gated): a role holding Finance.Sponsorships.View + the beneficiaries
 //      list sees the fixture's sponsorship; a role without the Finance permission has no such tab.
-//   4. Suppliers — the side panel: «الاستلامات» lists the vendor's receipts (each opens its InvDoc page); «إذن استلام
-//      جديد» opens the receipt form with the supplier preset; the Storekeeper saves a receipt from there.
+//   4. Suppliers — the side panel: «الاستلامات» lists the vendor's receipts (INV2-S8: each opens its stock entry page);
+//      «+ وارد جديد» opens the stock entry form with the supplier preset; the Storekeeper saves a Draft receipt there.
 //   5. Sweep 390/768/1440 + axe; 1440 screenshots; zero 403, no GUID, Arabic only.
 import { chain, finlib, lib } from './chain.mjs';
 import { latinWords, launch, log, login, Proof, ROLES, tokenClaims, visit } from './login.mjs';
@@ -40,7 +40,7 @@ try {
   const product = await f.product('D5');
   const pName = lib.sql1(`select "NameAr" from inv."Products" where "Id"='${product}'`);
   const rcvId = await f.receipt(f.ids.main, [[product, 6, 4]], { token: f.tokens.sk });
-  const rcvNumber = (await lib.api('GET', `/api/inventory/receipts/${rcvId}`, f.tokens.sk)).receiptNumber;
+  const rcvNumber = (await lib.api('GET', `/api/inventory/stock-entries/${rcvId}`, f.tokens.sk)).number; // INV2-S8: a stock entry
   // a Finance sponsorship of the fixture beneficiary by the fixture donor (Accountant, activated)
   const fin = await finlib();
   const ff = await fin.financeFixture(f, { scoped: true });
@@ -126,21 +126,28 @@ try {
   await proof.step(sk, 'supplier panel receipts');
   await shoot(sk, 'd5-supplier-panel', { drawer: '.ams-drawer' });
   await list.locator(`[data-receipt="${rcvNumber}"]`).click();
-  await sk.page.waitForURL(new RegExp(`/inventory/documents/receipt/${rcvId}$`));
-  proof.check('a listed receipt opens its InvDoc page', true);
+  // INV2-S8: a listed receipt opens its stock entry page; «+ وارد جديد» opens the stock entry form preset to the supplier.
+  await sk.page.waitForURL(new RegExp(`/inventory/stock-entries/${rcvId}$`));
+  proof.check('a listed receipt opens its stock entry page', true);
   await visit(sk.page, `/suppliers?open=${f.ids.vendor}`);
   await panel.getByRole('tab', { name: 'الاستلامات' }).click();
   await panel.locator('[data-testid="supplier-new-receipt"]').click();
-  await sk.page.waitForURL((u) => u.pathname === '/inventory/documents' && !u.searchParams.has('new') && !u.searchParams.has('supplier'), { timeout: 15000 });
-  const supSel = sk.page.getByLabel('المورد / المتبرع').first();
-  await supSel.waitFor({ timeout: 10000 });
-  const preset = await supSel.evaluate((el) => el.selectedOptions[0]?.textContent?.trim() ?? '');
-  proof.check('«إذن استلام جديد» opens the receipt form with the supplier preset', preset.startsWith(vendorName), preset);
-  await sk.page.getByLabel('المخزن', { exact: true }).first().selectOption({ label: whName });
-  const [rc] = await Promise.all([resp(sk.page, 'POST', '/api/inventory/receipts'), sk.page.getByRole('button', { name: 'حفظ', exact: true }).first().click()]);
-  const newRcv = await lib.api('GET', `/api/inventory/receipts/${(await rc.json()).id}`, f.tokens.sk);
-  numbers.receiptFromPanel = newRcv.receiptNumber;
-  proof.check(`Storekeeper: receipt ${newRcv.receiptNumber} from the supplier panel, supplier = the vendor`, rc.status() === 201 && newRcv.supplierId === f.ids.vendor);
+  await sk.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('supplierId') === f.ids.vendor, { timeout: 15000 });
+  const form = sk.page.locator('main');
+  await sk.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 10000 });
+  const chosen = form.locator('.ams-entity-picker__chosen').first();
+  await chosen.waitFor({ timeout: 10000 });
+  const preset = (await chosen.innerText()).trim();
+  proof.check('«+ وارد جديد» opens the stock entry form with the supplier preset', preset.startsWith(vendorName), preset);
+  await sk.page.getByLabel('إلى مخزن').selectOption({ label: whName });
+  const productInput = form.getByPlaceholder('ابحث عن صنف…').first();
+  await productInput.fill(pName);
+  await sk.page.getByRole('option', { name: pName }).first().click();
+  await form.locator('input[aria-label="الكمية"]').first().fill('2');
+  const [rc] = await Promise.all([resp(sk.page, 'POST', '/api/inventory/stock-entries'), sk.page.locator('[data-testid="se-save-draft"]').click()]);
+  const newRcv = await lib.api('GET', `/api/inventory/stock-entries/${(await rc.json()).id}`, f.tokens.sk);
+  numbers.receiptFromPanel = newRcv.number;
+  proof.check(`Storekeeper: receipt ${newRcv.number} from the supplier panel, supplier = the vendor`, rc.status() === 201 && newRcv.supplierId === f.ids.vendor && newRcv.entryType === 'Receipt');
   await proof.step(sk, 'receipt from the supplier panel');
   await visit(sk.page, '/suppliers');
   await shoot(sk, 'd5-suppliers', { table: true });

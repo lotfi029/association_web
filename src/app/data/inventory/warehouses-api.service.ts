@@ -35,6 +35,12 @@ export class WarehousesApiService {
     return this.http.put<void>(`/api/inventory/warehouses/${id}/active`, { isActive });
   }
 
+  /** INV2-S8 (D2). `Inventory.Warehouses.Update`. On: a transfer into this warehouse waits «في الطريق» until it is
+   * received; off: it lands at submit. 204. */
+  setRequireReceiving(id: string, requireReceiving: boolean) {
+    return this.http.put<void>(`/api/inventory/warehouses/${id}/require-receiving`, { requireReceiving });
+  }
+
   /** `Inventory.Warehouses.AssignKeeper`. Org-wide administration — never scoped to the caller's
    * own kept warehouses, so the first keeper of a brand-new warehouse can be assigned by anyone
    * holding this permission. */

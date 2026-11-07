@@ -6,7 +6,7 @@ export interface SearchHit {
   readonly id: string;
   readonly labelAr: string;
   readonly detailAr: string | null;
-  /** `employee`, `beneficiary`, `supplier`, `product`, an inventory kind (`receipt` … `kitchen-issue`),
+  /** `employee`, `beneficiary`, `supplier`, `product`, an inventory kind (`stock-entry`, `stock-count` — INV2-S8),
    * `production-order`, `production-plan`, `production-extra` (KXW-3), `sponsorship`, `transaction`. */
   readonly kind: string;
 }
@@ -62,13 +62,11 @@ export function searchHitLink(hit: SearchHit): { path: string; query: Record<str
       return { path: '/suppliers', query: { open: id } };
     case 'product':
       return { path: '/inventory/products', query: { open: id } };
-    case 'receipt':
-    case 'distribution':
-    case 'transfer':
-    case 'adjustment':
-    case 'return':
-    case 'kitchen-issue':
-      return { path: `/inventory/documents/${hit.kind}/${id}`, query: null };
+    // INV2-S8: the API's movement and count kinds (an old document keeps its id, D5).
+    case 'stock-entry':
+      return { path: `/inventory/stock-entries/${id}`, query: null };
+    case 'stock-count':
+      return { path: `/inventory/stock-counts/${id}`, query: null };
     case 'production-order':
       return { path: `/kitchen/production/${id}`, query: null };
     case 'production-plan':

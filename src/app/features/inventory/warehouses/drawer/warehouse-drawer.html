@@ -26,6 +26,24 @@
               <dd>{{ d.notes || '—' }}</dd>
               <dt>الحالة</dt>
               <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+              <dt>التحويلات الواردة</dt>
+              <dd data-testid="warehouse-require-receiving">
+                @if (requireReceivingSet() !== null) {
+                  {{ requireReceivingSet() ? 'تنتظر تأكيد الاستلام في المخزن' : 'تُضاف عند الترحيل مباشرة' }}
+                } @else {
+                  <span class="hint">اختر طريقة استلام التحويلات الواردة إلى هذا المخزن.</span>
+                }
+                @if (permissions.has(InventoryPermissions.Warehouses.Update)) {
+                  <span class="receiving-actions">
+                    <ams-button size="sm" variant="secondary" [disabled]="savingReceiving() || requireReceivingSet() === true" (click)="setRequireReceiving(true)">
+                      تتطلب تأكيد الاستلام
+                    </ams-button>
+                    <ams-button size="sm" variant="ghost" [disabled]="savingReceiving() || requireReceivingSet() === false" (click)="setRequireReceiving(false)">
+                      تُضاف مباشرة
+                    </ams-button>
+                  </span>
+                }
+              </dd>
             </dl>
             <div class="form-actions">
               @if (permissions.has(InventoryPermissions.Warehouses.Update)) {

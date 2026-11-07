@@ -132,26 +132,31 @@
       @case ('rcv') {
         <div class="tab-receipts" data-testid="supplier-receipts">
           @if (canCreateReceipt()) {
-            <a class="linkbtn" routerLink="/inventory/documents" [queryParams]="{ tab: 'receipts', new: '1', supplier: d.id }" data-testid="supplier-new-receipt">
-              + إذن استلام جديد من {{ d.nameAr }}
+            <a class="linkbtn" routerLink="/inventory/stock-entries/new" [queryParams]="newReceiptQuery()" data-testid="supplier-new-receipt">
+              + وارد جديد من {{ d.nameAr }}
             </a>
           }
           @if (receipts.isLoading()) {
             <div class="drawer-loading">جارٍ التحميل…</div>
           } @else if (recentReceipts().length === 0) {
-            <p class="muted">لا استلامات من هذا المورد في مخازنك.</p>
+            <p class="muted">لا وارد من هذا المورد في مخازنك.</p>
           } @else {
             <ul class="rcv-list">
               @for (r of recentReceipts(); track r.id) {
                 <li>
-                  <a [routerLink]="'/inventory/documents/receipt/' + r.id" [attr.data-receipt]="r.receiptNumber">
-                    <b class="num" dir="ltr">{{ r.receiptNumber }}</b>
-                    <span>{{ referenceStore.warehouses().get(r.warehouseId)?.nameAr ?? '—' }} · <ams-date [value]="r.receiptDate" /></span>
+                  <a [routerLink]="['/inventory/stock-entries', r.id]" [attr.data-receipt]="r.number">
+                    <b class="num" dir="ltr">{{ r.number }}</b>
+                    <span>{{ referenceStore.warehouses().get(r.targetWarehouseId ?? '')?.nameAr ?? '—' }} · <ams-date [value]="r.postingDate" /></span>
                     <ams-pill [variant]="statusPill(r.status).variant">{{ statusPill(r.status).label }}</ams-pill>
                   </a>
                 </li>
               }
             </ul>
+            @if (receiptsTotal() > recentReceipts().length) {
+              <a class="linkbtn" routerLink="/inventory/stock-entries" [queryParams]="{ supplierId: d.id, type: 'Receipt' }" data-testid="supplier-all-receipts">
+                كل الوارد من هذا المورد ({{ receiptsTotal() }})
+              </a>
+            }
           }
         </div>
       }

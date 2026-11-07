@@ -1,0 +1,426 @@
+<nav class="crumbs" aria-label="مسار التنقل">
+  <a routerLink="/inventory/stock-entries">حركات المخزون</a>
+  <ams-icon name="chevronL" [size]="14" />
+  @if (editing && loadedEntry(); as entry) {
+    <a [routerLink]="['/inventory/stock-entries', entry.id]"><span dir="ltr">{{ entry.number }}</span></a>
+  }
+</nav>
+
+@if (loadError(); as msg) {
+  <div class="missing" role="status">{{ msg }}</div>
+} @else if (!ready()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else {
+  <header class="head" data-testid="stock-entry-form">
+    <h1>
+      <span [class]="'tone tone--' + typeTone(type())">{{ heading() }}</span>
+      @if (loadedEntry(); as entry) {
+        <span class="head__number" dir="ltr">{{ entry.number }}</span>
+        <ams-pill [variant]="statusPill(entry.status).variant">{{ statusPill(entry.status).label }}</ams-pill>
+      } @else {
+        <ams-pill variant="neutral">جديدة</ams-pill>
+      }
+    </h1>
+    <p>عبّئ الرأس والسطور في نفس الشاشة، ثم «حفظ وترحيل» — نقرة واحدة.</p>
+  </header>
+
+  <ams-card heading="نوع الحركة">
+    <div class="typecards" role="radiogroup" aria-label="نوع الحركة">
+      @for (t of types; track t) {
+        @if (typeAllowed(t)) {
+          <button
+            type="button"
+            role="radio"
+            class="typecard"
+            [class.typecard--on]="type() === t"
+            [attr.aria-checked]="type() === t"
+            [attr.data-type]="t"
+            (click)="setType(t)"
+          >
+            <span [class]="'typecard__icon typecard__icon--' + typeTone(t)" aria-hidden="true">{{ typeCards[t].sign }}</span>
+            <span class="typecard__text">
+              <b>{{ typeCards[t].title }}</b>
+              <small>{{ typeCards[t].detail }}</small>
+            </span>
+          </button>
+        }
+      }
+    </div>
+    @if (purposeChips().length > 1 || type() !== 'Transfer') {
+      <h3 class="chips__title">{{ type() === 'Receipt' ? 'مصدر الوارد' : 'المنصرف إلى' }}</h3>
+      <div class="chips" role="radiogroup" [attr.aria-label]="type() === 'Receipt' ? 'مصدر الوارد' : 'المنصرف إلى'">
+        @for (c of purposeChips(); track c.value) {
+          <button
+            type="button"
+            role="radio"
+            class="chip"
+            [class.chip--on]="purpose() === c.value"
+            [attr.aria-checked]="purpose() === c.value"
+            [attr.data-purpose]="c.value"
+            (click)="setPurpose(c.value)"
+          >
+            {{ c.label }}
+          </button>
+        }
+      </div>
+    }
+  </ams-card>
+
+  <ams-card heading="البيانات الأساسية">
+    <div class="grid3">
+      @if (fields().source) {
+        <ams-field
+          label="من مخزن"
+          kind="select"
+          data-testid="se-source"
+          [options]="movedWarehouseOptions()"
+          [value]="header().sourceWarehouseId ?? ''"
+          (valueChange)="patchHeader({ sourceWarehouseId: $any($event) || null })"
+        />
+      }
+      @if (fields().target) {
+        <ams-field
+          label="إلى مخزن"
+          kind="select"
+          data-testid="se-target"
+          [hint]="type() === 'Transfer' ? 'خطوة واحدة: يُخصم ويُضاف فورًا، إلا إذا كان المخزن المستلم يتطلب تأكيد استلام' : ''"
+          [options]="type() === 'Transfer' ? transferTargetOptions() : movedWarehouseOptions()"
+          [value]="header().targetWarehouseId ?? ''"
+          (valueChange)="patchHeader({ targetWarehouseId: $any($event) || null })"
+        />
+      }
+      <ams-field
+        label="التاريخ"
+        kind="date"
+        data-testid="se-date"
+        [maxDate]="today"
+        [value]="header().postingDate"
+        (valueChange)="patchHeader({ postingDate: $any($event) ?? '' })"
+      />
+
+      @switch (purpose()) {
+        @case ('Donation') {
+          <ams-supplier-lookup-picker
+            label="المتبرع"
+            hint="مطلوب — المتبرع الذي ورد منه التبرع"
+            placeholder="ابحث عن متبرع…"
+            [search]="searchNonVendors"
+            [selectedLabel]="supplierLabel()"
+            [value]="header().supplierId"
+            (valueChange)="patchHeader({ supplierId: $event })"
+          />
+        }
+        @case ('Purchase') {
+          <ams-supplier-lookup-picker
+            label="المورد"
+            type="Vendor"
+            hint="يُنشئ مصروفًا مبدئيًا في الحسابات"
+            placeholder="ابحث عن مورد…"
+            [search]="searchSuppliers"
+            [selectedLabel]="supplierLabel()"
+            [value]="header().supplierId"
+            (valueChange)="patchHeader({ supplierId: $event })"
+          />
+          @if (header().purchaseOrderId) {
+            <div class="linked">
+              <span class="linked__label">أمر الشراء</span>
+              <span class="linked__value"><span dir="ltr">{{ purchaseOrderNumber() }}</span>
+                <button type="button" class="linked__clear" aria-label="إزالة ربط أمر الشراء" (click)="patchHeader({ purchaseOrderId: null })">
+                  <ams-icon name="x" [size]="14" />
+                </button>
+              </span>
+            </div>
+          }
+        }
+        @case ('SupplierReturn') {
+          <ams-supplier-lookup-picker
+            label="المورد"
+            placeholder="ابحث عن مورد…"
+            [search]="searchSuppliers"
+            [selectedLabel]="supplierLabel()"
+            [value]="header().supplierId"
+            (valueChange)="patchHeader({ supplierId: $event })"
+          />
+        }
+        @case ('Family') {
+          <app-entry-family-picker [label]="familyLabel()" [value]="header().familyId" (valueChange)="patchHeader({ familyId: $event, beneficiaryId: null })" />
+          @if (memberOptions().length > 0) {
+            <ams-field
+              label="المستلم من أفراد الأسرة"
+              kind="select"
+              [optional]="true"
+              emptyLabel="بدون تحديد"
+              [options]="memberOptions()"
+              [value]="header().beneficiaryId ?? ''"
+              (valueChange)="patchHeader({ beneficiaryId: $any($event) || null })"
+            />
+          }
+          <ams-field
+            label="مصدر المخزون"
+            kind="select"
+            data-testid="se-stock-source"
+            hint="الدفعات تُخصَّص بالأقدم انتهاءً أولًا من هذا المصدر فقط"
+            [options]="stockSourceOptions()"
+            [value]="header().stockSource"
+            (valueChange)="patchHeader({ stockSource: $any($event) ?? 'Any', stockSourceSupplierId: null })"
+          />
+          @if (header().stockSource === 'Supplier') {
+            <ams-field
+              label="المورد / المتبرع"
+              kind="select"
+              [options]="supplierSourceOptions()"
+              [value]="header().stockSourceSupplierId ?? ''"
+              (valueChange)="patchHeader({ stockSourceSupplierId: $any($event) || null })"
+            />
+          }
+        }
+        @case ('FamilyReturn') {
+          <app-entry-family-picker [label]="familyLabel()" [value]="header().familyId" (valueChange)="patchHeader({ familyId: $event, beneficiaryId: null, sourceEntryId: null })" />
+          @if (memberOptions().length > 0) {
+            <ams-field
+              label="الفرد"
+              kind="select"
+              [optional]="true"
+              emptyLabel="بدون تحديد"
+              [options]="memberOptions()"
+              [value]="header().beneficiaryId ?? ''"
+              (valueChange)="patchHeader({ beneficiaryId: $any($event) || null })"
+            />
+          }
+          <ams-field
+            label="مرتجع من حركة"
+            kind="select"
+            hint="الربط اختياري — المرتبط لا يتجاوز ما صُرف من كل دفعة"
+            [optional]="true"
+            emptyLabel="بدون ربط"
+            [options]="sourceEntryOptions()"
+            [value]="header().sourceEntryId ?? ''"
+            (valueChange)="patchHeader({ sourceEntryId: $any($event) || null })"
+          />
+        }
+        @case ('Kitchen') {
+          <ams-field
+            label="المطبخ"
+            kind="select"
+            data-testid="se-kitchen"
+            hint="يصل إلى المطبخ عند الترحيل"
+            [options]="kitchenOptions()"
+            [value]="header().kitchenId ?? ''"
+            (valueChange)="patchHeader({ kitchenId: $any($event) || null, kitchenRequestId: null })"
+          />
+          <ams-field
+            label="طلب المطبخ"
+            kind="select"
+            [optional]="true"
+            emptyLabel="بدون طلب"
+            [options]="requestOptions()"
+            [value]="header().kitchenRequestId ?? ''"
+            (valueChange)="patchHeader({ kitchenRequestId: $any($event) || null })"
+          />
+        }
+      }
+
+      @if (needsReason()) {
+        <ams-field
+          label="السبب"
+          data-testid="se-reason"
+          [placeholder]="purpose() === 'Loss' ? 'مثال: تلف بسبب الرطوبة' : ''"
+          [value]="header().reason"
+          (valueChange)="patchHeader({ reason: $any($event) ?? '' })"
+        />
+      }
+      <ams-field label="رقم مرجعي (اختياري)" [value]="header().referenceNumber" (valueChange)="patchHeader({ referenceNumber: $any($event) ?? '' })" />
+      <ams-field label="ملاحظات" [value]="header().notes" (valueChange)="patchHeader({ notes: $any($event) ?? '' })" />
+    </div>
+  </ams-card>
+
+  <ams-card [flush]="true">
+    <div class="lines__toolbar">
+      <h2>الأصناف</h2>
+      <ams-button size="sm" (click)="addLine()">
+        <ams-icon name="plus" [size]="14" /> سطر
+      </ams-button>
+    </div>
+    <div class="lines__scroll" tabindex="0" role="region" aria-label="سطور الحركة">
+      <table class="lines">
+        <thead>
+          <tr>
+            <th class="lines__no">#</th>
+            <th class="lines__product">الصنف</th>
+            <th>الوحدة</th>
+            <th class="lines__qty">الكمية</th>
+            @if (isReceipt() && purpose() !== 'FamilyReturn') {
+              <th>رقم الدفعة</th>
+              <th class="lines__date">تاريخ الانتهاء</th>
+              <th class="lines__value">قيمة الوحدة</th>
+            } @else if (purpose() === 'FamilyReturn') {
+              <th class="lines__batch">الدفعة</th>
+            } @else {
+              <th>المتاح</th>
+              <th class="lines__batch">الدفعة</th>
+            }
+            <th class="lines__remove"><span class="sr-only">حذف</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of lines(); track line.key; let i = $index) {
+            <tr>
+              <td class="num muted">{{ i + 1 }}</td>
+              <td>
+                <app-entry-product-picker
+                  [lendable]="isReceipt() && purpose() !== 'FamilyReturn'"
+                  [value]="line.productId"
+                  (valueChange)="patchLine(line.key, { productId: $event, batchId: null })"
+                />
+                @if (isReceipt() && purpose() !== 'FamilyReturn' && isLendable(line)) {
+                  <ams-field
+                    class="serials"
+                    kind="textarea"
+                    label="الأرقام التسلسلية (اختياري، رقم لكل قطعة)"
+                    [value]="line.serials"
+                    (valueChange)="patchLine(line.key, { serials: $any($event) ?? '' })"
+                  />
+                }
+              </td>
+              <td class="muted">{{ unitOf(line) }}</td>
+              <td>
+                <ams-field
+                  kind="number"
+                  aria-label="الكمية"
+                  [step]="stepOf(line)"
+                  [minValue]="0"
+                  [error]="lineError(line)"
+                  [value]="$any(line.quantity)"
+                  (valueChange)="patchLine(line.key, { quantity: $any($event) })"
+                />
+              </td>
+              @if (isReceipt() && purpose() !== 'FamilyReturn') {
+                <td>
+                  <ams-field aria-label="رقم الدفعة" placeholder="تلقائي" [value]="line.batchNumber" (valueChange)="patchLine(line.key, { batchNumber: $any($event) ?? '' })" />
+                </td>
+                <td>
+                  <ams-field kind="date" aria-label="تاريخ الانتهاء" [value]="line.expiryDate" (valueChange)="patchLine(line.key, { expiryDate: $any($event) ?? '' })" />
+                </td>
+                <td>
+                  <ams-field
+                    kind="number"
+                    aria-label="قيمة الوحدة"
+                    placeholder="0"
+                    [step]="0.01"
+                    [minValue]="0"
+                    [value]="$any(line.unitValue)"
+                    (valueChange)="patchLine(line.key, { unitValue: $any($event) })"
+                  />
+                </td>
+              } @else if (purpose() === 'FamilyReturn') {
+                <td>
+                  <ams-field
+                    kind="select"
+                    aria-label="الدفعة"
+                    [optional]="true"
+                    emptyLabel="تلقائي"
+                    [options]="batchSelectOptions(line)"
+                    [value]="line.batchId ?? ''"
+                    (valueChange)="patchLine(line.key, { batchId: $any($event) || null })"
+                  />
+                </td>
+              } @else {
+                <td class="avail">
+                  @if (previewOf(line); as p) {
+                    @if (p.loading) {
+                      <span class="muted">…</span>
+                    } @else if (p.data; as d) {
+                      <b class="num" [class.avail--short]="d.shortfall > 0">{{ formatNumber(d.available) }}</b>
+                      @if (d.shortfall > 0) {
+                        <small class="avail__short">ينقص {{ formatNumber(d.shortfall) }}</small>
+                      }
+                    } @else {
+                      <span class="muted">تعذّر الحساب</span>
+                    }
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td>
+                  @if (canOverrideBatch && line.productId) {
+                    <ams-field
+                      kind="select"
+                      aria-label="الدفعة"
+                      [optional]="true"
+                      emptyLabel="تلقائي (الأقرب انتهاءً)"
+                      [options]="batchSelectOptions(line)"
+                      [value]="line.batchId ?? ''"
+                      (valueChange)="patchLine(line.key, { batchId: $any($event) || null })"
+                    />
+                  } @else if (line.productId) {
+                    <span class="muted">تلقائي (الأقرب انتهاءً)</span>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                  @if (!line.batchId && previewOf(line)?.data; as d) {
+                    @if (previewBatches(d)) {
+                      <small class="fefo">{{ previewBatches(d) }}</small>
+                    }
+                  }
+                </td>
+              }
+              <td>
+                <ams-button variant="ghost" size="sm" [icon]="true" aria-label="حذف السطر" (click)="removeLine(line.key)">
+                  <ams-icon name="x" [size]="14" />
+                </ams-button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="lines__hint">
+      @if (isReceipt() && purpose() !== 'FamilyReturn') {
+        رقم الدفعة اختياري — يُولَّد تلقائيًا للأصناف المتتبَّعة إن تُرك فارغًا. الأصناف غير المتتبَّعة لا تحتاج دفعة.
+      } @else if (purpose() === 'FamilyReturn') {
+        الدفعة «تلقائي» تعيد الكمية إلى الدفعة التي صُرفت منها عند ربط الحركة، أو إلى دفعة الصنف العامة.
+      } @else {
+        الدفعة «تلقائي» = يُصرف الأقرب انتهاءً أولًا ويُقسَّم على أكثر من دفعة إذا لزم. تظهر الدفعات الفعلية بعد الترحيل.
+      }
+    </p>
+
+    @if (formError(); as msg) {
+      <div class="form-error" role="alert" data-testid="se-error">
+        <p>{{ msg }}</p>
+        @for (m of fieldMessages(); track $index) {
+          <p class="form-error__field">{{ m }}</p>
+        }
+      </div>
+    }
+
+    <div class="stickybar">
+      <span class="stickybar__totals">
+        <b>الإجمالي:</b> <span class="num">{{ formatNumber(totalQuantity()) }}</span>
+        <span class="muted">في {{ formatNumber(productCount()) }} صنف</span>
+        @if (isReceipt() && purpose() !== 'FamilyReturn') {
+          <span class="muted">· القيمة</span> <b class="num">{{ totalValueText() }}</b>
+        }
+      </span>
+      <span class="stickybar__actions">
+        @if (editing) {
+          <ams-button variant="danger" [disabled]="saving()" (click)="confirmDelete.set(true)">حذف المسودة</ams-button>
+        }
+        <ams-button data-testid="se-save-draft" [disabled]="saving()" (click)="save(false)">حفظ كمسودة</ams-button>
+        @if (canSubmit()) {
+          <ams-button variant="primary" data-testid="se-save-submit" [disabled]="saving()" (click)="save(true)">
+            <ams-icon name="check" [size]="16" /> حفظ وترحيل
+          </ams-button>
+        }
+      </span>
+    </div>
+  </ams-card>
+
+  <ams-confirm-dialog
+    [(open)]="confirmDelete"
+    title="حذف المسودة"
+    description="تُحذف هذه المسودة ولا تؤثر في المخزون. لا يمكن التراجع."
+    confirmLabel="حذف المسودة"
+    [busy]="saving()"
+    (confirmed)="discard()"
+  />
+}

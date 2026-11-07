@@ -1,5 +1,6 @@
 /**
- * The 208 permission strings the API checks (LR: +4 Inventory.Lending.* / Inventory.Retirement.*; 184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
+ * The 188 permission strings the API checks (INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
+ * document permissions (Receipts, Distributions, Returns, Transfers, Adjustments, KitchenIssues, KitchenReturns) — API S6; LR: +4 Inventory.Lending.* / Inventory.Retirement.*; 184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
  * Inventory.Needs.* −1 Inventory.Distributions.OverrideEntitlement +2 Beneficiaries.Attachments.* +1 Beneficiaries.Delete;
  * FAM-W1: +2 Beneficiaries.Restructure / Members.Health; FC W4: +1 Beneficiaries.Export) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
  * Beneficiaries/Kitchen, added in M0; W0 of the web chain added the 8 Inventory/Kitchen ones the API grew since
@@ -130,38 +131,21 @@ export const InventoryPermissions = {
     /** INV-FIX-1/H2/D2 — the cross-warehouse WRITE grant, `ImpliedBy` `Stock.ViewAllWarehouses`. */
     OperateAll: 'Inventory.Warehouses.OperateAll',
   },
-  Receipts: {
-    View: 'Inventory.Receipts.View',
-    Create: 'Inventory.Receipts.Create',
-    Update: 'Inventory.Receipts.Update',
-    Confirm: 'Inventory.Receipts.Confirm',
-    Cancel: 'Inventory.Receipts.Cancel',
+  /** INV2-S7 (plan §2.7): the one movement document — `Inventory.Contracts/InventoryPermissions.cs` `StockEntries`. It
+   * replaced the receipt, distribution, return, transfer and kitchen-issue groups (removed in S8). */
+  StockEntries: {
+    View: 'Inventory.StockEntries.View',
+    Create: 'Inventory.StockEntries.Create',
+    Submit: 'Inventory.StockEntries.Submit',
+    Receive: 'Inventory.StockEntries.Receive',
+    Cancel: 'Inventory.StockEntries.Cancel',
+    Attach: 'Inventory.StockEntries.Attach',
   },
-  Distributions: {
-    View: 'Inventory.Distributions.View',
-    Create: 'Inventory.Distributions.Create',
-    Update: 'Inventory.Distributions.Update',
-    Confirm: 'Inventory.Distributions.Confirm',
-    Cancel: 'Inventory.Distributions.Cancel',
-    AttachProof: 'Inventory.Distributions.AttachProof',
-  },
-  Returns: {
-    View: 'Inventory.Returns.View',
-    Create: 'Inventory.Returns.Create',
-    Confirm: 'Inventory.Returns.Confirm',
-    Cancel: 'Inventory.Returns.Cancel',
-  },
-  Transfers: {
-    View: 'Inventory.Transfers.View',
-    Create: 'Inventory.Transfers.Create',
-    Dispatch: 'Inventory.Transfers.Dispatch',
-    Receive: 'Inventory.Transfers.Receive',
-    Cancel: 'Inventory.Transfers.Cancel',
-  },
-  Adjustments: {
-    View: 'Inventory.Adjustments.View',
-    Create: 'Inventory.Adjustments.Create',
-    Confirm: 'Inventory.Adjustments.Confirm',
+  /** INV2 (plan §2.6): counts and opening balances (they replaced adjustments). */
+  StockCounts: {
+    View: 'Inventory.StockCounts.View',
+    Create: 'Inventory.StockCounts.Create',
+    Submit: 'Inventory.StockCounts.Submit',
   },
   Stock: {
     View: 'Inventory.Stock.View',
@@ -175,19 +159,6 @@ export const InventoryPermissions = {
   },
   Transactions: {
     View: 'Inventory.Transactions.View',
-  },
-  /** Kitchen K1 (D-KIT-10) — issuing raw materials to a kitchen. Its own document type, not a
-   * warehouse transfer (the destination isn't a warehouse). */
-  KitchenIssues: {
-    View: 'Inventory.KitchenIssues.View',
-    Create: 'Inventory.KitchenIssues.Create',
-    Confirm: 'Inventory.KitchenIssues.Confirm',
-    Cancel: 'Inventory.KitchenIssues.Cancel',
-  },
-  /** K6b (D-KIT-17/18) — receiving raw materials a kitchen returned. */
-  KitchenReturns: {
-    View: 'Inventory.KitchenReturns.View',
-    Receive: 'Inventory.KitchenReturns.Receive',
   },
   Reports: {
     View: 'Inventory.Reports.View',

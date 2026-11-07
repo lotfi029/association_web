@@ -1,5 +1,7 @@
 // RV-WEB live proof: the web follow-ups of the API review fixes (lotfi029/association_api#16, RV1-RV6), through the
 // real /login and the real screens. Data is built through the API (the API repo's KPROOF fixture, UTF-8 from node).
+//   (INV2-S8: the distributions list and the Draft discards of 3-5 are gone with the old documents — the old URLs are
+//   checked to land on the stock entries / counts pages instead.)
 //   1-2. Server paging (API RV6): an Inventory list (distributions) and a Kitchen list (plans) send page=0&pageSize=50,
 //        the pager reads X-Total-Count («عرض 1–n من T» = the header), the next page asks page=1, a size change asks
 //        pageSize=20 from page 0.
@@ -110,40 +112,37 @@ try {
   await proof.step(s, 'login');
 
   // 1-2. paging
-  const distTotal = await pagingCase(s, 'distributions', '/inventory/distributions', '/api/inventory/distributions');
+  // INV2-S8: the distributions list (server paging over a bare array) is gone — the old URL lands on the stock entries
+  // list (Issue / Family), which pages its own `{ items, totalCount }` read.
+  await visit(s.page, '/inventory/distributions');
+  const du = new URL(s.page.url());
+  proof.check('distributions: the old URL → /inventory/stock-entries?type=Issue&purpose=Family', du.pathname === '/inventory/stock-entries' && du.searchParams.get('type') === 'Issue' && du.searchParams.get('purpose') === 'Family', du.pathname + du.search);
+  const distTotal = (await api('GET', '/api/inventory/stock-entries?type=Issue&purpose=Family&page=1&pageSize=1', admin)).totalCount;
   const planTotal = await pagingCase(s, 'kitchen plans', '/kitchen/plans', '/api/production-plans');
   log(`totals: distributions ${distTotal}, plans ${planTotal}`);
 
-  // 3. adjustment discard (no reason)
+  // INV2-S8: 3-5 discarded a Draft adjustment / distribution / return to Cancelled from their drawers. Those drawers are
+  // gone and a Draft stock entry / count is never cancelled (only deleted, BR-007 — not done here): what is left is the
+  // old deep link of each kind landing on its new page (same id, D5). The drafts stay on this run's own KPROOF warehouse.
   const product = await f.product('RV-WEB');
   await f.receipt(f.ids.main, [[product, 5, 10]]);
-  const adj = (await api('POST', '/api/inventory/adjustments', admin, { warehouseId: f.ids.main, adjustmentDate: lib.today(), reason: 'PhysicalCountDifference', reasonText: null })).id;
-  await visit(s.page, `/inventory/adjustments?open=${adj}`);
-  await s.page.getByRole('button', { name: 'إلغاء المسودة' }).waitFor();
-  await proof.step(s, 'adjustment drawer (Draft)', { expectUrl: '/inventory/adjustments' });
-  await latin(s, 'adjustment drawer');
-  await discard(s, null);
-  proof.check('adjustment: discarded → Cancelled', (await api('GET', `/api/inventory/adjustments/${adj}`, admin)).status === 'Cancelled');
-  proof.check('adjustment: pill «ملغي»', (await text(s.page.locator('app-adjustment-drawer'))).includes('ملغي'));
-  await proof.step(s, 'adjustment discarded');
-
-  // 4. distribution discard (reason)
-  const dist = (await api('POST', '/api/inventory/distributions', admin, { familyId: f.ids.beneficiary, warehouseId: f.ids.main, distributionDate: lib.today(), notes: 'KPROOF RV-WEB', source: 'Any', supplierId: null })).id;
-  await visit(s.page, `/inventory/distributions?open=${dist}`);
-  await s.page.getByRole('button', { name: 'إلغاء المسودة' }).waitFor();
-  await latin(s, 'distribution drawer');
-  await discard(s, 'KPROOF RV-WEB: مسودة غير مطلوبة', 'إلغاء الإذن');
-  proof.check('distribution: discarded → Cancelled', (await api('GET', `/api/inventory/distributions/${dist}`, admin)).status === 'Cancelled');
-  await proof.step(s, 'distribution discarded', { expectUrl: '/inventory/distributions' });
-
-  // 5. return discard (reason)
-  const ret = (await api('POST', '/api/inventory/returns', admin, { direction: 'ToSupplier', familyId: null, supplierId: f.ids.vendor, warehouseId: f.ids.main, returnDate: lib.today(), reason: 'KPROOF RV-WEB', sourceDistributionId: null, notes: null })).id;
-  await visit(s.page, `/inventory/returns?open=${ret}`);
-  await s.page.getByRole('button', { name: 'إلغاء المسودة' }).waitFor();
-  await latin(s, 'return drawer');
-  await discard(s, 'KPROOF RV-WEB: مسودة غير مطلوبة', 'إلغاء المرتجع');
-  proof.check('return: discarded → Cancelled', (await api('GET', `/api/inventory/returns/${ret}`, admin)).status === 'Cancelled');
-  await proof.step(s, 'return discarded', { expectUrl: '/inventory/returns' });
+  async function oldLink(label, oldPath, id, newPrefix) {
+    await visit(s.page, `${oldPath}?open=${id}`);
+    const landed = await s.page.waitForURL(new RegExp(`${newPrefix}/${id}$`), { timeout: 15000 }).then(() => true, () => false);
+    const shown = landed && (await s.page.locator('[data-testid="stock-entry-view"], [data-testid="stock-count-view"]').first().waitFor({ timeout: 15000 }).then(() => true, () => false));
+    proof.check(`${label}: ${oldPath}?open=<id> → ${newPrefix}/<id>`, shown, s.page.url());
+    await latin(s, `${label} page`);
+    await proof.step(s, `${label}: old link`, { expectUrl: newPrefix });
+  }
+  // 3. an adjustment is a stock count
+  const adj = (await api('POST', '/api/inventory/stock-counts', admin, { warehouseId: f.ids.main, countDate: lib.today(), isOpening: false, reason: 'Periodic', reasonText: null, notes: 'KPROOF RV-WEB' })).id;
+  await oldLink('adjustment', '/inventory/adjustments', adj, '/inventory/stock-counts');
+  // 4. a distribution is an Issue / Family stock entry
+  const dist = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary, stockSource: 'Any' }, [[product, 1]], { submit: false })).id;
+  await oldLink('distribution', '/inventory/distributions', dist, '/inventory/stock-entries');
+  // 5. a return to a supplier is an Issue / SupplierReturn stock entry
+  const ret = (await f.entry({ entryType: 'Issue', purpose: 'SupplierReturn', sourceWarehouseId: f.ids.main, supplierId: f.ids.vendor, reason: 'KPROOF RV-WEB' }, [[product, 1]], { submit: false })).id;
+  await oldLink('return', '/inventory/returns', ret, '/inventory/stock-entries');
 
   // 6. a Draft order from a plan
   const km = f.tokens.km;

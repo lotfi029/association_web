@@ -8,7 +8,6 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { SettingsPermissions } from '@core/permissions/permissions';
 import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
 import { INVENTORY_SETTING_KEYS, type KitchenStoreManagedFrom } from '@data/inventory/models/inventory.model';
-import type { OpenKitchenRequestItem } from '@data/inventory/models/kitchen-request.model';
 import type { KitchenStoreOverview, KitchenStoreOverviewItem } from '@data/inventory/models/kitchen-store.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel } from '@util/enum-labels';
@@ -18,16 +17,13 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
-import { StoreAdjustmentDrawer } from './drawers/store-adjustment-drawer';
-import { StoreIssueDrawer } from './drawers/store-issue-drawer';
-import { StoreReceiptDrawer } from './drawers/store-receipt-drawer';
-import { StoreDocOpen, StoreSection, StoreSide } from './store-section';
+import { StoreSection, StoreSide } from './store-section';
 
-type Drawer =
-  | { readonly kind: 'receipt'; readonly store: KitchenStoreOverviewItem; readonly id: string | null }
-  | { readonly kind: 'issue'; readonly store: KitchenStoreOverviewItem; readonly request: OpenKitchenRequestItem | null; readonly id: string | null }
-  | { readonly kind: 'adjustment'; readonly store: KitchenStoreOverviewItem; readonly id: string | null }
-  | { readonly kind: 'purchase'; readonly store: KitchenStoreOverviewItem; readonly id: string | null };
+interface Drawer {
+  readonly kind: 'purchase';
+  readonly store: KitchenStoreOverviewItem;
+  readonly id: string | null;
+}
 
 const MODES: readonly KitchenStoreManagedFrom[] = ['Kitchen', 'Inventory', 'Both'];
 
@@ -37,12 +33,13 @@ const MODES: readonly KitchenStoreManagedFrom[] = ['Kitchen', 'Inventory', 'Both
  * store in scope, a kitchen filter) and Kitchen «مخزن المطبخ» (`/kitchen/store`, the header kitchen's stores).
  * `GET /api/inventory/kitchen-stores/overview` (S9) gives the stores, their six counts and this caller's
  * `canOperateFrom…` flags; the managed-from card switches `Inventory.KitchenStoreManagedFrom` for a `Settings.Update`
- * holder (the server enforces it; the web only hides buttons). The receipt / issue / count drawers live in this feature
- * (the inventory screens list main warehouses only, KS-A1 S3) and call the same `/api/inventory/*` endpoints.
+ * holder (the server enforces it; the web only hides buttons). INV2-S8: receive, issue and count open the stock entry form
+ * and the count page with the store filled in (the old receipt / issue / adjustment drawers are gone); the purchase
+ * order drawer stays here.
  */
 @Component({
   selector: 'app-kitchen-store-page',
-  imports: [AmsButton, AmsCard, AmsField, AmsPill, PurchaseOrderDrawer, StoreAdjustmentDrawer, StoreIssueDrawer, StoreReceiptDrawer, StoreSection],
+  imports: [AmsButton, AmsCard, AmsField, AmsPill, PurchaseOrderDrawer, StoreSection],
   templateUrl: './kitchen-store-page.html',
   styleUrl: './kitchen-store-page.scss',
 })
@@ -103,14 +100,6 @@ export class KitchenStorePage {
   // ─── drawers ──────────────────────────────────────────────────────────────────────────────
   protected readonly drawer = signal<Drawer | null>(null);
 
-  protected canOperate(store: KitchenStoreOverviewItem): boolean {
-    return this.side() === 'kitchen' ? store.canOperateFromKitchen : store.canOperateFromInventory;
-  }
-
-  protected openReceipt(store: KitchenStoreOverviewItem): void {
-    this.drawer.set({ kind: 'receipt', store, id: null });
-  }
-
   protected openPurchase(store: KitchenStoreOverviewItem): void {
     this.drawer.set({ kind: 'purchase', store, id: null });
   }
@@ -125,32 +114,7 @@ export class KitchenStorePage {
     if (d) this.drawer.set({ ...d, id });
   }
 
-  protected openCount(store: KitchenStoreOverviewItem): void {
-    this.drawer.set({ kind: 'adjustment', store, id: null });
-  }
-
-  protected openIssue(event: { readonly store: KitchenStoreOverviewItem; readonly request: OpenKitchenRequestItem }): void {
-    this.drawer.set({ kind: 'issue', store: event.store, request: event.request, id: null });
-  }
-
-  protected openDoc(store: KitchenStoreOverviewItem, doc: StoreDocOpen): void {
-    this.drawer.set(doc.kind === 'issue' ? { kind: 'issue', store, request: null, id: doc.id } : { kind: doc.kind, store, id: doc.id });
-  }
-
   protected refresh(): void {
     this.version.update((v) => v + 1);
   }
-
-  protected readonly receiptDrawer = computed(() => {
-    const d = this.drawer();
-    return d?.kind === 'receipt' ? d : null;
-  });
-  protected readonly issueDrawer = computed(() => {
-    const d = this.drawer();
-    return d?.kind === 'issue' ? d : null;
-  });
-  protected readonly adjustmentDrawer = computed(() => {
-    const d = this.drawer();
-    return d?.kind === 'adjustment' ? d : null;
-  });
 }

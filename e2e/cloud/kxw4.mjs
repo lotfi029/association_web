@@ -42,12 +42,15 @@ try {
   const skPill = (await skRow.locator('[data-testid="request-extra-pill"]').innerText()).trim();
   proof.check('W8 Inventory «طلبات المطابخ»: «إضافي · KXR_… · meal · reason» on the extra\'s request', skPill === want, `«${skPill}»`);
   await proof.step(sk, 'Storekeeper: kitchen requests');
-  const issue = (await lib.api('POST', '/api/inventory/kitchen-issues', km, { warehouseId: f.ids.store, kitchenId: f.ids.kitchen, requestId: reqId })).id;
+  // INV2-S8: the kitchen issue drawer (and its «إضافي» pill) is gone — an issue is a stock entry page with no extra
+  // pill. What is left to prove: the old issue URL lands on the entry (same id, D5), with no Latin.
+  const issueEntry = await f.entry({ entryType: 'Issue', purpose: 'Kitchen', sourceWarehouseId: f.ids.store, kitchenId: f.ids.kitchen, kitchenRequestId: reqId }, [[spice, 2]], { submit: false, token: km });
+  const issue = issueEntry.id;
   await visit(sk.page, `/inventory/documents/kitchen-issue/${issue}`);
-  await sk.page.locator('[data-testid="issue-extra-pill"]').waitFor({ timeout: 15000 });
-  const issuePill = (await sk.page.locator('[data-testid="issue-extra-pill"]').innerText()).trim();
+  await sk.page.waitForURL(new RegExp(`/inventory/stock-entries/${issue}$`), { timeout: 15000 });
+  await sk.page.locator('[data-testid="stock-entry-view"]', { hasText: issueEntry.number }).waitFor({ timeout: 15000 });
   const skWords = await latinWords(sk.page, 'main', { allow: [] });
-  proof.check('W8 the issue drawer names its source request with the same pill', issuePill === want && skWords.length === 0, `«${issuePill}», Latin ${skWords.join(', ') || 'none'}`);
+  proof.check('W8 (INV2-S8) the old kitchen issue URL redirects to its stock entry page', skWords.length === 0, `${issueEntry.number}, Latin ${skWords.join(', ') || 'none'}`);
   await proof.step(sk, 'Storekeeper: the issue drawer');
   await sk.context.close();
 

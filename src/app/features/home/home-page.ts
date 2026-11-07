@@ -414,13 +414,23 @@ export class HomePage {
         path: '/leaves',
         query: null,
       });
-    const drafts = this.inventoryDrafts();
-    if (drafts !== null)
+    // INV2-S8: entries and counts each with its own number and link (a Draft kitchen return is `pendKrr`, not here).
+    const draftEntries = this.badges.count('dEnt');
+    if (draftEntries !== null)
       rows.push({
         id: 'drafts',
-        label: 'حركات وجرد مسودة',
-        value: number(drafts),
-        path: this.badges.count('dEnt') !== null ? '/inventory/stock-entries' : '/inventory/stock-counts',
+        label: 'حركات مخزون مسودة',
+        value: number(draftEntries),
+        path: '/inventory/stock-entries',
+        query: { status: 'Draft' },
+      });
+    const draftCounts = this.badges.count('dCnt');
+    if (draftCounts !== null)
+      rows.push({
+        id: 'draftCounts',
+        label: 'جرد مسودة',
+        value: number(draftCounts),
+        path: '/inventory/stock-counts',
         query: { status: 'Draft' },
       });
     const portions = this.readyPortions();

@@ -107,7 +107,8 @@ export class InventoryReportsPage {
 
   private readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },
-    ...[...this.referenceStore.warehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
+    // INV2-S8: the warehouse map now names kitchen stores too; the reports' picker stays the main warehouses (active or not).
+    ...[...this.referenceStore.warehouses().values()].filter((w) => !w.isKitchenStore).map((w) => ({ value: w.id, label: w.nameAr })),
   ]);
   private readonly supplierOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الموردين' },

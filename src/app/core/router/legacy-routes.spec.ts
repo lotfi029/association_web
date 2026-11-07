@@ -84,6 +84,12 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/inventory/receipts?open=d1')).toBe('/inventory/stock-entries?open=d1&type=Receipt');
     expect(legacyUrl('/inventory/adjustments?open=a1')).toBe('/inventory/stock-counts?open=a1');
     expect(legacyUrl('/inventory/kitchen-returns')).toBe('/inventory/kitchen-requests?tab=returns');
+    expect(legacyUrl('/inventory/kitchen-returns?open=r1')).toBe('/inventory/stock-entries?open=r1&type=Receipt&purpose=KitchenReturn');
+    expect(legacyUrl('/inventory/kitchen-requests?tab=issues')).toBe('/inventory/stock-entries?type=Issue&purpose=Kitchen');
+    expect(legacyUrl('/inventory/kitchen-requests?tab=issues&open=i1')).toBe('/inventory/stock-entries?open=i1&type=Issue&purpose=Kitchen');
+    expect(legacyUrl('/inventory/kitchen-requests?tab=returns&open=r1')).toBe('/inventory/stock-entries?open=r1&type=Receipt&purpose=KitchenReturn');
+    expect(legacyUrl('/inventory/kitchen-requests?tab=returns')).toBe('/inventory/kitchen-requests?tab=returns');
+    expect(legacyUrl('/inventory/kitchen-requests')).toBe('/inventory/kitchen-requests');
     expect(legacyUrl('/inventory/kitchen-stores')).toBe('/inventory/purchase-orders?tab=kitchen-stores');
     expect(legacyUrl('/inventory/purchase-orders')).toBe('/inventory/purchase-orders');
     expect(legacyUrl('/inventory/documents')).toBe('/inventory/stock-entries');
@@ -92,6 +98,22 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/inventory/documents?tab=adjustments')).toBe('/inventory/stock-counts');
     expect(legacyUrl('/inventory/documents?tab=purchase-orders')).toBe('/inventory/purchase-orders?tab=purchase-orders');
     expect(legacyUrl('/inventory/documents?tab=kitchen-stores')).toBe('/inventory/purchase-orders?tab=kitchen-stores');
+  });
+
+  it('INV2-S8: the old kitchen issue / return deep links land on a tab guarded like «طلبات المطابخ»', () => {
+    const kitchenRequests = OLD_ROUTES.find((r) => r.path === '/inventory/kitchen-requests')!;
+    const kitchenReturns = OLD_ROUTES.find((r) => r.path === '/inventory/kitchen-returns')!;
+    for (const [old, query] of [
+      [kitchenRequests, { tab: 'issues' }],
+      [kitchenRequests, { tab: 'issues', open: 'abc' }],
+      [kitchenRequests, { tab: 'returns', open: 'abc' }],
+      [kitchenReturns, { open: 'abc' }],
+    ] as const) {
+      const { page, tab, query: landed } = landing(old, { ...query });
+      expect(page.path).toBe('/inventory/stock-entries');
+      expect([...tab.anyOf].sort()).toEqual([...(old.anyOf ?? [])].sort());
+      if ('open' in query) expect(landed['open']).toBe('abc');
+    }
   });
 
   it('leaves current URLs alone', () => {

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { of } from 'rxjs';
@@ -8,6 +8,7 @@ import { InventoryPermissions } from '@core/permissions/permissions';
 import type { FamilyIssueHistoryItem } from '@data/inventory/models/stock-entry.model';
 import { StockEntriesApiService } from '@data/inventory/stock-entries-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsDate } from '@ui/date/date';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
@@ -38,12 +39,21 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = { Draft: 'archived
       @if (canView()) {
         @if (history.isLoading()) {
           <div class="drawer-loading">جارٍ التحميل…</div>
+        } @else if (history.error()) {
+          <p class="empty-note" role="alert" data-testid="ben-issue-history-error">
+            تعذّر تحميل سجل الصرف.
+            <button type="button" class="linklike" (click)="history.reload()">إعادة المحاولة</button>
+          </p>
         } @else {
           <div class="rows">
             @for (dst of history.value() ?? []; track dst.id) {
               <div class="row">
                 <div>
-                  <a [routerLink]="['/inventory/stock-entries', dst.id]"><b dir="ltr">{{ dst.number }}</b></a>
+                  @if (canOpenEntry(dst)) {
+                    <a [routerLink]="['/inventory/stock-entries', dst.id]"><b dir="ltr">{{ dst.number }}</b></a>
+                  } @else {
+                    <b dir="ltr">{{ dst.number }}</b>
+                  }
                   <span class="meta"><ams-date [value]="dst.postingDate" /> · المصدر: {{ sourceOf(dst) }}</span>
                 </div>
                 <div class="end">
@@ -72,6 +82,7 @@ export class FamilyDistributionsTab {
   private readonly api = inject(StockEntriesApiService);
   private readonly permissions = inject(PermissionService);
   private readonly referenceStore = inject(ReferenceStore);
+  private readonly scope = inject(ScopeStore);
 
   readonly familyId = input.required<string>();
 
@@ -82,6 +93,31 @@ export class FamilyDistributionsTab {
     params: () => (this.canView() ? this.familyId() : undefined),
     stream: ({ params }) => (params ? this.api.byFamily(params) : of([] as readonly FamilyIssueHistoryItem[])),
   });
+  private readonly rows = computed(() => (this.history.hasValue() ? this.history.value() : []));
+
+  /** The warehouses the caller may open an entry in (`warehouses/mine`): the history is org-wide, the entry page is not. */
+  private readonly openable = computed<ReadonlySet<string> | 'all'>(() => {
+    const scope = this.scope.warehouseScope();
+    return scope.hasAll ? 'all' : new Set(scope.warehouses.map((w) => w.id));
+  });
+
+  constructor() {
+    effect(() => {
+      if (!this.canView()) return;
+      const suppliers = [...new Set(this.rows().map((r) => r.stockSourceSupplierId).filter((x): x is string => !!x))];
+      untracked(() => {
+        this.scope.ensureWarehouseScopeLoaded();
+        if (suppliers.length) this.referenceStore.resolveSuppliers(suppliers);
+      });
+    });
+  }
+
+  /** A row links to its entry only when the entry's warehouse is in the caller's warehouse scope (else its page is 404). */
+  protected canOpenEntry(row: FamilyIssueHistoryItem): boolean {
+    const openable = this.openable();
+    if (openable === 'all') return true;
+    return !!row.sourceWarehouseId && openable.has(row.sourceWarehouseId);
+  }
 
   protected variant(status: string): PillVariant {
     return STATUS_VARIANT[status] ?? 'neutral';

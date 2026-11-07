@@ -12,6 +12,8 @@ export interface ApiProblemDetails {
   readonly status: number;
   readonly detail?: string;
   readonly errors?: Record<string, readonly string[]>;
+  /** KXF-6/P6: the raw `Error.Args` — machine data (ids, numbers). A screen may read a value it knows; never render it raw. */
+  readonly args?: readonly string[];
 }
 
 export function isApiProblemDetails(value: unknown): value is ApiProblemDetails {

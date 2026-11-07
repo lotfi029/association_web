@@ -35,8 +35,8 @@ export class ContributionKindsApiService {
     return this.http.put<void>(`/api/inventory/contribution-kinds/${id}`, request);
   }
 
-  /** M9 F5/R6 (B1.2-1): the role-safe echo, gated `Inventory.Receipts.View` instead of
-   * `Settings.View` — used by the receipt-creation form, never the admin CRUD screen (which keeps
+  /** M9 F5/R6 (B1.2-1): the role-safe echo, gated `Inventory.StockEntries.View` or `Kitchen.Store.Operate` instead of
+   * `Settings.View` — used by the stock entry (receipt) form, never the admin CRUD screen (which keeps
    * calling `list()` above). */
   lookups(includeInactive = false) {
     return this.http.get<readonly ContributionKindLookupItem[]>('/api/inventory/lookups/contribution-kinds', { params: { includeInactive } });

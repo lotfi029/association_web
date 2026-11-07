@@ -38,7 +38,31 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/inventory/returns', to: '/inventory/stock-entries' },
   { from: '/inventory/kitchen-stores', to: '/inventory/purchase-orders', query: { tab: 'kitchen-stores' } },
   { from: '/inventory/kitchen-issues', to: '/inventory/stock-entries', query: { type: 'Issue', purpose: 'Kitchen' } },
+  // A kitchen return opened by id is its stock entry now (D5: same id) — the list's `?open=` opens it; without an id the
+  // old list is the «مرتجعات المطبخ» tab.
+  {
+    from: '/inventory/kitchen-returns',
+    to: '/inventory/stock-entries',
+    when: (q) => !!q['open'],
+    query: { type: 'Receipt', purpose: 'KitchenReturn' },
+  },
   { from: '/inventory/kitchen-returns', to: '/inventory/kitchen-requests', query: { tab: 'returns' } },
+  // INV2-S8: «طلبات المطابخ»'s old «أذون الصرف للمطبخ» tab is gone (a kitchen issue is an `Issue · Kitchen` stock entry),
+  // and a kitchen return opened from its tab by id is that stock entry. Both keep `open`.
+  {
+    from: '/inventory/kitchen-requests',
+    to: '/inventory/stock-entries',
+    when: (q) => q['tab'] === 'issues',
+    drop: ['tab'],
+    query: { type: 'Issue', purpose: 'Kitchen' },
+  },
+  {
+    from: '/inventory/kitchen-requests',
+    to: '/inventory/stock-entries',
+    when: (q) => q['tab'] === 'returns' && !!q['open'],
+    drop: ['tab'],
+    query: { type: 'Receipt', purpose: 'KitchenReturn' },
+  },
   // INV2-S8: the design-v2 «المستندات» page (D4/D8) and its tabs.
   { from: '/inventory/documents', to: '/inventory/stock-counts', when: (q) => q['tab'] === 'adjustments', drop: ['tab'] },
   { from: '/inventory/documents', to: '/inventory/purchase-orders', when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders' },

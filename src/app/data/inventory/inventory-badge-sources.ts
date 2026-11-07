@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { map } from 'rxjs';
+import { forkJoin, map } from 'rxjs';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 import { KitchenRequestsApiService } from './kitchen-requests-api.service';
@@ -16,7 +16,8 @@ const COUNTS_READ = [InventoryPermissions.StockCounts.View, KitchenPermissions.S
  * allowed to import a `data/<module>` service directly). Every source reuses the exact endpoint + permission its own list
  * page reads — no new API surface. INV2-S8: the stock entries and counts lists are server-paged, so each count is the
  * filter's `totalCount` at `pageSize: 1`:
- * - `dEnt` Draft stock entries, `trEnt` transfers in transit, `pendKrr` kitchen returns waiting (Draft `KitchenReturn`
+ * - `dEnt` Draft stock entries except Draft `KitchenReturn` ones (those are `pendKrr`; the API list has no "not this
+ *   purpose" filter, so it is the Draft total minus the Draft KitchenReturn total), `trEnt` transfers in transit, `pendKrr` kitchen returns waiting (Draft `KitchenReturn`
  *   entries), `dCnt` Draft counts, `openReq` open kitchen requests; `openPo` open purchase orders. */
 export function inventoryBadgeSources(): readonly NavBadgeSource[] {
   const entriesApi = inject(StockEntriesApiService);
@@ -25,7 +26,14 @@ export function inventoryBadgeSources(): readonly NavBadgeSource[] {
   const kitchenRequestsApi = inject(KitchenRequestsApiService);
 
   return [
-    { key: 'dEnt', permission: ENTRIES_READ, load: () => entriesApi.list({ status: 'Draft', pageSize: 1 }).pipe(map((page) => page.totalCount)) },
+    {
+      key: 'dEnt',
+      permission: ENTRIES_READ,
+      load: () =>
+        forkJoin([entriesApi.list({ status: 'Draft', pageSize: 1 }), entriesApi.list({ purpose: 'KitchenReturn', status: 'Draft', pageSize: 1 })]).pipe(
+          map(([all, kitchenReturns]) => Math.max(0, all.totalCount - kitchenReturns.totalCount)),
+        ),
+    },
     { key: 'trEnt', permission: ENTRIES_READ, load: () => entriesApi.list({ status: 'InTransit', pageSize: 1 }).pipe(map((page) => page.totalCount)) },
     {
       key: 'pendKrr',

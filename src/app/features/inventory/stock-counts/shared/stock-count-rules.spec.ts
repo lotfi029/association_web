@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { canCreateCount, countDifference, PICKABLE_COUNT_REASONS, stockCountStatusPill } from './stock-count-rules';
+import {
+  addRowBlock,
+  canCreateCount,
+  countDifference,
+  countProblemMessage,
+  PICKABLE_COUNT_REASONS,
+  productsWithoutBatchRow,
+  stockCountStatusPill,
+  takesNewBatch,
+} from './stock-count-rules';
+
+const P = '11111111-1111-1111-1111-111111111111';
+const B = '22222222-2222-2222-2222-222222222222';
 
 describe('stock count rules (INV2-S8)', () => {
   it('creates with the count permission or the kitchen store side', () => {
@@ -22,5 +34,39 @@ describe('stock count rules (INV2-S8)', () => {
   it('labels the statuses in Arabic', () => {
     expect(stockCountStatusPill('Submitted').label).toBe('مُرحّل');
     expect(stockCountStatusPill('x').variant).toBe('neutral');
+  });
+
+  it('refuses a second (product, no batch) row and a lendable product on an opening count', () => {
+    const rows = [
+      { key: 'a', productId: P, batchId: null },
+      { key: 'b', productId: 'q', batchId: B },
+    ];
+    expect(addRowBlock(rows, P, false)).toEqual({ reason: 'exists', key: 'a' });
+    expect(addRowBlock(rows, 'q', false)).toBeNull();
+    expect(addRowBlock(rows, 'z', true)).toEqual({ reason: 'lendable' });
+    expect([...productsWithoutBatchRow(rows)]).toEqual([P]);
+  });
+
+  it('gives a new batch number / expiry only to an opening row not known to be untracked', () => {
+    expect(takesNewBatch(true, null, true)).toBe(true);
+    expect(takesNewBatch(true, null, undefined)).toBe(true);
+    expect(takesNewBatch(true, null, false)).toBe(false);
+    expect(takesNewBatch(true, B, true)).toBe(false);
+    expect(takesNewBatch(false, null, true)).toBe(false);
+  });
+
+  it('names the product and batch of a count 409, never its id', () => {
+    const name = () => 'أرز';
+    const batch = (_p: string, b: string | null) => (b ? 'الدفعة L-1' : 'بدون دفعة');
+    const dup = countProblemMessage('StockCount.DuplicateLine', [P, B], name, batch)!;
+    expect(dup.message).toContain('«أرز» (الدفعة L-1)');
+    expect(dup.message).not.toContain(P);
+    expect(dup.batchId).toBe(B);
+    expect(countProblemMessage('StockCount.DuplicateLine', [P, '-'], name, batch)!.message).toContain('(بدون دفعة)');
+    const stale = countProblemMessage('StockCount.StockChangedSinceCount', [P], name, batch)!;
+    expect(stale.message).toContain('«أرز»');
+    expect(stale.message).not.toContain(P);
+    expect(countProblemMessage('StockCount.NotDraft', [P], name, batch)).toBeNull();
+    expect(countProblemMessage('StockCount.DuplicateLine', undefined, name, batch)).toBeNull();
   });
 });

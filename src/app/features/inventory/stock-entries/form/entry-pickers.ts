@@ -11,7 +11,8 @@ const TAKE = 30;
 /**
  * INV2-S7: the line's product picker. With `Inventory.Products.View` it searches the active products already in
  * `ReferenceStore` (name or code); a kitchen-side caller (no product list) searches `/api/kitchen/lookups/products`.
- * `lendable` false leaves out lendable products (D12: they are only lent — every Issue and Transfer refuses them).
+ * `lendable` false leaves out lendable products (D12: they are only lent — every Issue and Transfer refuses them);
+ * `exclude` leaves out the given product ids.
  */
 @Component({
   selector: 'app-entry-product-picker',
@@ -38,6 +39,8 @@ export class EntryProductPicker {
   readonly value = model<string | null>(null);
   readonly lendable = input(true);
   readonly disabled = input(false);
+  /** INV2-S8: product ids not offered (a count's products that already have a row). */
+  readonly exclude = input<ReadonlySet<string>>(new Set());
 
   private readonly query = signal('');
   private readonly remote = signal<readonly EntityPickerOption[]>([]);
@@ -52,11 +55,13 @@ export class EntryProductPicker {
   });
 
   protected readonly options = computed<readonly EntityPickerOption[]>(() => {
-    if (!this.local) return this.remote();
+    const exclude = this.exclude();
+    if (!this.local) return this.remote().filter((o) => !exclude.has(o.id));
     const q = this.query().trim();
     const out: EntityPickerOption[] = [];
     for (const p of this.reference.activeProducts().values()) {
       if (!this.lendable() && p.isLendable) continue;
+      if (exclude.has(p.id)) continue;
       if (q && !arabicIncludes(p.nameAr, q)) continue;
       out.push({ id: p.id, label: p.unitNameAr ? `${p.nameAr} — ${p.unitNameAr}` : p.nameAr });
       if (out.length >= TAKE) break;

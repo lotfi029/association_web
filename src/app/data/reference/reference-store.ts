@@ -45,6 +45,9 @@ export interface ReferenceProduct {
   readonly isActive: boolean;
   /** LR: known only from the whole product list (`Inventory.Products.View`); a lookup-resolved product reads false. */
   readonly isLendable?: boolean;
+  /** INV2-S8: known only from the whole product list (`Inventory.Products.View`); a lookup-resolved product leaves it
+   * undefined (unknown). */
+  readonly isBatchTracked?: boolean;
 }
 
 export interface ReferenceWarehouse {
@@ -487,6 +490,7 @@ export class ReferenceStore {
           allowsFractions: unit?.allowsFractions ?? false,
           isActive: row.isActive,
           isLendable: row.isLendable ?? false,
+          isBatchTracked: row.isBatchTracked,
         });
       }
       return normalized;

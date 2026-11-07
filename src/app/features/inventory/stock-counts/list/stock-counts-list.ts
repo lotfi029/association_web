@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { number as formatNumber } from '@core/format/format';
@@ -26,7 +26,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'warehouse', label: 'المخزن', hideAt: 'phone' },
   { key: 'countDate', label: 'التاريخ' },
   { key: 'counted', label: 'المعدود / السطور', numeric: true, hideAt: 'tablet' },
-  { key: 'totalDifference', label: 'إجمالي الفرق', numeric: true },
+  { key: 'totalDifference', label: 'صافي الفرق', numeric: true },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
 ];
 
@@ -110,6 +110,9 @@ export class StockCountsListPage {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      if (this.searchTimer !== null) clearTimeout(this.searchTimer);
+    });
     const open = this.initial.get('open');
     if (open && GUID.test(open)) void this.router.navigate(['/inventory/stock-counts', open], { replaceUrl: true });
     else if (this.initial.get('new') === '1') {

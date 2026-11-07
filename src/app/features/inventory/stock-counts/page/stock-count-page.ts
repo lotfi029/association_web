@@ -34,7 +34,16 @@ import { quantityError, quantityRules } from '@util/quantity';
 import { ToastBus } from '@util/toast-bus';
 import { EntryProductPicker } from '../../stock-entries/form/entry-pickers';
 import { batchText, ledgerTypeLabel } from '../../stock-entries/shared/stock-entry-rules';
-import { PICKABLE_COUNT_REASONS, canCreateCount, countDifference, stockCountStatusPill } from '../shared/stock-count-rules';
+import {
+  PICKABLE_COUNT_REASONS,
+  addRowBlock,
+  canCreateCount,
+  countDifference,
+  countProblemMessage,
+  productsWithoutBatchRow,
+  stockCountStatusPill,
+  takesNewBatch,
+} from '../shared/stock-count-rules';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 20;
@@ -168,6 +177,12 @@ export class StockCountPage {
   protected readonly page = signal(1);
   protected readonly pageSize = signal(PAGE_SIZE);
   protected readonly addProductId = signal<string | null>(null);
+  protected readonly addError = signal<string | null>(null);
+  /** The row a refusal points at (a duplicate add, a server 409 naming a product) — highlighted in the grid. */
+  protected readonly highlightKey = signal<string | null>(null);
+  /** The «إضافة صنف» picker leaves out products that already have a row with no batch (the API refuses a second). */
+  protected readonly addExclude = computed(() => productsWithoutBatchRow(this.rows()));
+  private loadNo = 0;
 
   protected readonly cancelOpen = signal(false);
   protected readonly deleteOpen = signal(false);
@@ -189,8 +204,13 @@ export class StockCountPage {
   protected readonly visible = computed(() => clientPage(this.filteredRows(), this.page(), this.pageSize()));
 
   protected readonly countedLines = computed(() => this.rows().filter((r) => r.counted !== null).length);
-  protected readonly totalDifference = computed(() =>
-    this.rows().reduce((sum, r) => sum + Math.abs(countDifference(r.system, r.counted) ?? 0), 0),
+  /** «صافي الفرق» — the signed Σ (counted − system) over counted rows, the list's figure. */
+  protected readonly netDifference = computed(
+    () => Math.round(this.rows().reduce((sum, r) => sum + (countDifference(r.system, r.counted) ?? 0), 0) * 1000) / 1000,
+  );
+  /** «مجموع الفروق المطلقة» — Σ |counted − system|, the figure the approval threshold reads. */
+  protected readonly absoluteDifference = computed(
+    () => Math.round(this.rows().reduce((sum, r) => sum + Math.abs(countDifference(r.system, r.counted) ?? 0), 0) * 1000) / 1000,
   );
   protected readonly dirty = computed(() => {
     const c = this.count();
@@ -277,10 +297,15 @@ export class StockCountPage {
   }
   protected batchOf(row: CountRow): string {
     if (row.batchId) return batchText(row.batchLabel);
-    return row.batchLabel ? batchText(row.batchLabel) : this.opening() ? 'دفعة جديدة' : 'بدون دفعة';
+    if (row.batchLabel) return batchText(row.batchLabel);
+    return this.isNewBatch(row) ? 'دفعة جديدة' : 'بدون دفعة';
   }
   protected readonly difference = (row: CountRow) => countDifference(row.system, row.counted);
-  protected readonly isNewBatch = (row: CountRow) => this.opening() && row.batchId === null;
+  /** A new batch's number and expiry only for a product not known to be untracked (the API ignores them otherwise). */
+  protected readonly isNewBatch = (row: CountRow) =>
+    takesNewBatch(this.opening(), row.batchId, this.reference.products().get(row.productId)?.isBatchTracked);
+  /** An opening row with no batch takes its value and donor (tracked or not). */
+  protected readonly takesOpeningValue = (row: CountRow) => this.opening() && row.batchId === null;
 
   // ─── create ───
   protected async create(): Promise<void> {
@@ -317,9 +342,19 @@ export class StockCountPage {
 
   // ─── load ───
   private async load(id: string): Promise<void> {
+    const mine = ++this.loadNo;
     if (this.count()?.id !== id) {
       this.count.set(null);
+      this.rows.set([]);
+      this.loadedRows = new Map();
+      this.missing.set(null);
       this.actionError.set(null);
+      this.addError.set(null);
+      this.highlightKey.set(null);
+      this.addProductId.set(null);
+      this.filter.set('');
+      this.onlyCounted.set(false);
+      this.page.set(1);
     }
     if (!GUID.test(id)) {
       this.missing.set('غير موجود أو خارج نطاقك.');
@@ -327,9 +362,11 @@ export class StockCountPage {
     }
     try {
       const c = await firstValueFrom(this.api.get(id));
+      if (mine !== this.loadNo || this.id() !== id) return;
       this.apply(c);
       this.missing.set(null);
     } catch (error: unknown) {
+      if (mine !== this.loadNo || this.id() !== id) return;
       this.missing.set(error instanceof HttpErrorResponse && (error.status === 404 || error.status === 403) ? 'غير موجود أو خارج نطاقك.' : 'تعذّر تحميل الجرد.');
     }
   }
@@ -366,6 +403,7 @@ export class StockCountPage {
   protected patchRow(key: string, patch: Partial<CountRow>): void {
     this.rows.update((rows) => rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
     this.actionError.set(null);
+    if (this.highlightKey() === key) this.highlightKey.set(null);
   }
 
   protected countedError(row: CountRow): string | null {
@@ -385,6 +423,19 @@ export class StockCountPage {
   protected addRow(): void {
     const productId = this.addProductId();
     if (!productId) return;
+    const block = addRowBlock(this.rows(), productId, this.reference.products().get(productId)?.isLendable);
+    if (block?.reason === 'lendable') {
+      this.addError.set(`«${this.productName(productId)}» صنف إعارة — يُجرد بوحداته من شاشة الإعارة، لا هنا.`);
+      return;
+    }
+    if (block?.reason === 'exists') {
+      this.addError.set(`«${this.productName(productId)}» موجود في الجرد — أدخل كميته في سطره (مظلّل أدناه).`);
+      this.showRow(block.key, productId);
+      this.addProductId.set(null);
+      return;
+    }
+    this.addError.set(null);
+    this.highlightKey.set(null);
     this.rows.update((rows) => [
       {
         key: `new-${this.nextKey++}`,
@@ -407,6 +458,14 @@ export class StockCountPage {
     this.page.set(1);
   }
 
+  /** Brings a row into view: the grid filtered to its product, page 1, the row highlighted. */
+  private showRow(key: string, productId: string): void {
+    this.onlyCounted.set(false);
+    this.filter.set(this.productName(productId) === '—' ? '' : this.productName(productId));
+    this.page.set(1);
+    this.highlightKey.set(key);
+  }
+
   protected removeNewRow(key: string): void {
     this.rows.update((rows) => rows.filter((r) => r.key !== key));
   }
@@ -421,15 +480,15 @@ export class StockCountPage {
   }
 
   private lineOf(r: CountRow): StockCountLineInput {
-    const opening = this.isNewBatch(r);
+    const value = this.takesOpeningValue(r);
+    const batch = this.isNewBatch(r);
     return {
       itemId: r.itemId,
       productId: r.itemId ? null : r.productId,
       batchId: r.itemId ? null : r.batchId,
       countedQuantity: r.counted,
-      ...(opening
-        ? { unitValue: r.unitValue, supplierId: r.supplierId, batchNumber: r.batchNumber.trim() || null, expiryDate: r.expiryDate || null }
-        : {}),
+      ...(value ? { unitValue: r.unitValue, supplierId: r.supplierId } : {}),
+      ...(batch ? { batchNumber: r.batchNumber.trim() || null, expiryDate: r.expiryDate || null } : {}),
     };
   }
 
@@ -511,10 +570,34 @@ export class StockCountPage {
     try {
       await action();
     } catch (error: unknown) {
-      this.actionError.set(error instanceof HttpErrorResponse ? this.errors.messageFor(error) : 'حدث خطأ غير متوقع.');
+      this.actionError.set(error instanceof HttpErrorResponse ? this.messageFor(error) : 'حدث خطأ غير متوقع.');
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** A 409 naming a product by id (`args`) reads its name and the row's batch, never the GUID; the row is highlighted. */
+  private messageFor(error: HttpErrorResponse): string {
+    const problem = this.errors.problemOf(error);
+    if (problem) {
+      const named = countProblemMessage(
+        problem.title,
+        problem.args,
+        (id) => this.productName(id),
+        (productId, batchId) => {
+          const row = this.rows().find((r) => r.productId === productId && r.batchId === batchId);
+          if (!row) return batchId ? 'دفعة محددة' : 'بدون دفعة';
+          return row.batchId ? `الدفعة ${this.batchOf(row)}` : this.batchOf(row);
+        },
+      );
+      if (named) {
+        this.reference.resolveProducts([named.productId]);
+        const row = this.rows().find((r) => r.productId === named.productId && (named.batchId === null || r.batchId === named.batchId));
+        if (row) this.showRow(row.key, row.productId);
+        return named.message;
+      }
+    }
+    return this.errors.messageFor(error);
   }
 
   protected readonly rowKey = (row: CountRow) => row.key;

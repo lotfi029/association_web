@@ -125,15 +125,20 @@
         <ams-button size="sm" (click)="fillSystem()">اعتبار غير المعدود مطابقًا للنظام</ams-button>
       }
       <span class="toolbar__totals muted">
-        معدود <b class="num">{{ formatNumber(countedLines()) }}</b> من <b class="num">{{ formatNumber(rows().length) }}</b> · إجمالي الفروق
-        <b class="num">{{ formatNumber(totalDifference()) }}</b>
+        معدود <b class="num">{{ formatNumber(countedLines()) }}</b> من <b class="num">{{ formatNumber(rows().length) }}</b> · صافي الفرق
+        <b class="num" data-testid="sc-net-difference">{{ formatNumber(netDifference()) }}</b> · مجموع الفروق المطلقة
+        <b class="num" data-testid="sc-abs-difference">{{ formatNumber(absoluteDifference()) }}</b>
       </span>
     </div>
     @if (editable() && c.isOpening) {
       <div class="addrow">
-        <app-entry-product-picker class="addrow__picker" [(value)]="addProductId" />
-        <ams-button size="sm" [disabled]="!addProductId()" (click)="addRow()">إضافة صنف</ams-button>
+        <app-entry-product-picker class="addrow__picker" [lendable]="false" [exclude]="addExclude()" [(value)]="addProductId" />
+        <ams-button size="sm" data-testid="sc-add-row" [disabled]="!addProductId()" (click)="addRow()">إضافة صنف</ams-button>
       </div>
+      <p class="addrow__hint muted">تظهر هنا الأصناف التي ليس لها سطر بلا دفعة في هذا الجرد — صنف بدفعات يأخذ سطرًا واحدًا لدفعة جديدة.</p>
+      @if (addError(); as msg) {
+        <p class="note note--warn addrow__note" role="alert" data-testid="sc-add-error">{{ msg }}</p>
+      }
     }
     @if (visible().totalCount === 0) {
       <ams-empty message="لا توجد سطور." />
@@ -160,7 +165,7 @@
           </thead>
           <tbody>
             @for (row of visible().rows; track rowKey(row)) {
-              <tr>
+              <tr [class.row--highlight]="highlightKey() === row.key" [attr.data-highlight]="highlightKey() === row.key ? 'true' : null">
                 <td>
                   <b>{{ productName(row.productId) }}</b>
                   <small class="muted"> {{ unitOf(row.productId) }}</small>
@@ -192,13 +197,18 @@
                   {{ difference(row) === null ? '—' : formatNumber(difference(row)) }}
                 </td>
                 @if (c.isOpening) {
-                  @if (isNewBatch(row) && editable()) {
-                    <td>
-                      <ams-field class="cell" [aria-label]="'رقم الدفعة — ' + productName(row.productId)" [value]="row.batchNumber" (valueChange)="patchRow(row.key, { batchNumber: $any($event) ?? '' })" />
-                    </td>
-                    <td>
-                      <ams-field class="cell" kind="date" [aria-label]="'تاريخ الانتهاء — ' + productName(row.productId)" [value]="row.expiryDate" (valueChange)="patchRow(row.key, { expiryDate: $any($event) ?? '' })" />
-                    </td>
+                  @if (takesOpeningValue(row) && editable()) {
+                    @if (isNewBatch(row)) {
+                      <td>
+                        <ams-field class="cell" [aria-label]="'رقم الدفعة — ' + productName(row.productId)" [value]="row.batchNumber" (valueChange)="patchRow(row.key, { batchNumber: $any($event) ?? '' })" />
+                      </td>
+                      <td>
+                        <ams-field class="cell" kind="date" [aria-label]="'تاريخ الانتهاء — ' + productName(row.productId)" [value]="row.expiryDate" (valueChange)="patchRow(row.key, { expiryDate: $any($event) ?? '' })" />
+                      </td>
+                    } @else {
+                      <td class="muted">—</td>
+                      <td class="muted">—</td>
+                    }
                     <td>
                       <ams-field class="cell qty" kind="number" [aria-label]="'قيمة الوحدة — ' + productName(row.productId)" [minValue]="0" [step]="0.01" [value]="$any(row.unitValue)" (valueChange)="patchRow(row.key, { unitValue: $any($event) ?? null })" />
                     </td>

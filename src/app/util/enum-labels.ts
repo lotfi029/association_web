@@ -29,7 +29,6 @@ export const ENUM_LABELS = {
     'Identity.PasswordPolicy': 'سياسة كلمات المرور',
     'Identity.Roles': 'الأدوار',
     'Settings.Settings': 'الإعدادات العامة',
-    'Inventory.Adjustments': 'التسويات',
     'Inventory.Batches': 'الدفعات',
     'Inventory.Beneficiaries': 'المستفيدون',
     // BS-W1: the API's BS-A3 entity of `Inventory.Beneficiaries.Attachments.*`. The API sends no entity heading; since
@@ -39,16 +38,11 @@ export const ENUM_LABELS = {
     'Inventory.FamilyMembers': 'أفراد الأسرة',
     'Inventory.Categories': 'التصنيفات',
     'Inventory.Dashboard': 'لوحة المخزون',
-    'Inventory.Distributions': 'الصرف للمستفيدين',
-    'Inventory.KitchenIssues': 'الصرف للمطابخ',
-    'Inventory.KitchenReturns': 'مرتجعات المطابخ',
     'Inventory.Products': 'الأصناف',
     'Inventory.Lending': 'الإعارة والأجهزة',
     'Inventory.Retirement': 'التكهين',
     'Inventory.PurchaseOrders': 'أوامر الشراء',
-    'Inventory.Receipts': 'الاستلام',
     'Inventory.Reports': 'تقارير المخزون',
-    'Inventory.Returns': 'المرتجعات',
     'Inventory.Stock': 'الأرصدة',
     // INV2-S7: the movement document and the count (API `InventoryPermissionSource.DeclareStockEntries`).
     'Inventory.StockEntries': 'حركات المخزون',
@@ -56,7 +50,6 @@ export const ENUM_LABELS = {
     'Inventory.SupplierProducts': 'كتالوج الموردين',
     'Inventory.Suppliers': 'الموردون والمتبرعون',
     'Inventory.Transactions': 'سجل الحركات',
-    'Inventory.Transfers': 'التحويلات',
     'Inventory.Units': 'الوحدات',
     'Inventory.Warehouses': 'المخازن',
     'Kitchen.Costing': 'تكلفة الوجبة',
@@ -132,12 +125,6 @@ export const ENUM_LABELS = {
     DistributeOrWaste: 'صرف أو هدر',
     CloseShort: 'إغلاق بما استُلم',
   },
-  /** W2 (DS-W): `DistributionSource` — prototype v3.5 `SRCT`. */
-  distributionSource: {
-    Any: 'أي مصدر (الأقدم انتهاءً أولاً)',
-    Supplier: 'مورد / متبرع',
-    Association: 'مخزون الجمعية (بدون مورد)',
-  },
   /** W2: `Suppliers.Contracts` `SupplierType` (the API's enum names). */
   supplierType: {
     DonorIndividual: 'متبرع فرد',
@@ -167,16 +154,6 @@ export const ENUM_LABELS = {
     Inactive: 'غير نشط',
     Suspended: 'موقوف',
     Terminated: 'منتهي الخدمة',
-  },
-  /** W4 (KS-W1): `Inventory.Domain/Enums/AdjustmentReason.cs` (the inventory adjustments screen's own labels). */
-  adjustmentReason: {
-    Damaged: 'تالف',
-    Lost: 'مفقود',
-    Expired: 'منتهي الصلاحية',
-    PhysicalCountDifference: 'فرق جرد فعلي',
-    DataEntryError: 'خطأ إدخال بيانات',
-    TransitLoss: 'خسارة نقل (تلقائي)',
-    Other: 'غير ذلك',
   },
   /** W5 (KS-A2 P7): `PurchaseOrderSource` — prototype v3.5 `POSRC`. */
   purchaseOrderSource: {
@@ -406,6 +383,18 @@ export const ENUM_LABELS = {
   stockEntryStatus: { Draft: 'مسودة', Submitted: 'مُرحّل', InTransit: 'في الطريق', Cancelled: 'ملغي' },
   stockSource: { Any: 'أي مصدر', Supplier: 'مورد / متبرع', Association: 'مخزون الجمعية' },
   stockEntryAttachmentKind: { Proof: 'إثبات استلام', Signature: 'توقيع', Other: 'أخرى' },
+  // INV2-S8 (plan §2.6): the stock count. `TransitLoss` is system only; `Opening` = an opening balance.
+  countReason: {
+    Periodic: 'جرد دوري',
+    Damaged: 'تالف',
+    Lost: 'مفقود',
+    Expired: 'منتهي الصلاحية',
+    DataEntry: 'خطأ إدخال بيانات',
+    TransitLoss: 'فاقد نقل (تلقائي)',
+    Other: 'غير ذلك',
+    Opening: 'رصيد افتتاحي',
+  },
+  stockCountStatus: { Draft: 'مسودة', Submitted: 'مُرحّل', Cancelled: 'ملغي' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

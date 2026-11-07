@@ -80,3 +80,22 @@
   color: var(--text-3);
   font-size: 14px;
 }
+
+// INV2-S8: a party filter set by a link (supplier / family / kitchen), removable.
+.partychip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent);
+  }
+}

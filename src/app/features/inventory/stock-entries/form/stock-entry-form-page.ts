@@ -117,7 +117,7 @@ const textOrNull = (v: string): string | null => (v.trim() ? v.trim() : null);
  * (product, unit, quantity; for an Issue/Transfer the FEFO «المتاح / الدفعة» from `allocation-preview` and an explicit
  * batch with `Inventory.Batches.OverrideAllocation`; for a Receipt the batch number, expiry and unit value) → totals.
  * «حفظ وترحيل» (`submit: true`, D1) is the primary action; «حفظ كمسودة»; an existing Draft also has «حذف المسودة» (a soft
- * discard). `/new?type=&purpose=&familyId=&kitchenId=&requestId=&sourceEntryId=&purchaseOrderId=&warehouseId=` prefills
+ * discard). `/new?type=&purpose=&familyId=&kitchenId=&requestId=&sourceEntryId=&purchaseOrderId=&supplierId=&warehouseId=` prefills
  * it; `/<id>/edit` edits a Draft. Every server refusal shows its Arabic `detail`.
  */
 @Component({
@@ -187,11 +187,19 @@ export class StockEntryFormPage {
 
   // ─── warehouses ───
   private readonly operable = computed(() => this.scope.warehouseScope().warehouses.filter((w) => w.isActive && w.canOperate));
+  /** INV2-S8: a warehouse a link named (`?warehouseId=`, e.g. a kitchen store's «استلام») that the main-warehouse scope
+   * list doesn't carry — offered as is (the server decides; R1: its name, never the id). */
+  private readonly linkedWarehouseId = guidOrNull(this.route.snapshot.queryParamMap.get('warehouseId'));
   protected readonly movedWarehouseOptions = computed<readonly FieldOption[]>(() => {
     const family = this.purpose() === 'Family';
-    return this.operable()
+    const options = this.operable()
       .filter((w) => !(family && w.isKitchenStore))
       .map((w) => ({ value: w.id, label: w.nameAr }));
+    const linked = this.linkedWarehouseId;
+    if (linked && !family && !options.some((o) => o.value === linked)) {
+      options.push({ value: linked, label: this.reference.warehouses().get(linked)?.nameAr ?? '—' });
+    }
+    return options;
   });
   protected readonly transferTargetOptions = computed<readonly FieldOption[]>(() => {
     const source = this.header().sourceWarehouseId;
@@ -370,6 +378,7 @@ export class StockEntryFormPage {
 
     if (this.editing) void this.loadEntry(this.entryId!);
     else this.applyPrefill();
+    if (this.linkedWarehouseId) this.reference.resolveWarehouses([this.linkedWarehouseId]);
 
     // Defaults: the header warehouse (or the only one) for the moved warehouse, once the scope is in.
     effect(() => {
@@ -480,6 +489,8 @@ export class StockEntryFormPage {
       kitchenRequestId: guidOrNull(q.get('requestId')),
       sourceEntryId: guidOrNull(q.get('sourceEntryId')),
       purchaseOrderId: guidOrNull(q.get('purchaseOrderId')),
+      // INV2-S8: the supplier drawer's «+ وارد» (a Donation / Purchase from that supplier).
+      supplierId: guidOrNull(q.get('supplierId')),
     };
     if (warehouseId) patch[type === 'Receipt' ? 'targetWarehouseId' : 'sourceWarehouseId'] = warehouseId;
     this.patchHeader(patch);

@@ -1,0 +1,33 @@
+<ams-card [flush]="true">
+  @if (entries.isLoading() && !entries.hasValue()) {
+    <div class="ks-loading">جارٍ التحميل…</div>
+  } @else if (entries.error()) {
+    <p class="ks-error" role="alert">تعذّر تحميل مرتجعات المطبخ.</p>
+  } @else if (total() === 0) {
+    <ams-empty message="لا توجد مرتجعات مطبخ بانتظار الاستلام." />
+  } @else {
+    <ams-paged-table
+      data-testid="kitchen-returns-waiting"
+      label="مرتجعات المطبخ بانتظار الاستلام"
+      [stack]="true"
+      [columns]="columns"
+      [rows]="items()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+      (rowClicked)="open($event)"
+    >
+      <ng-template amsCellTemplate="number" let-row>
+        <b dir="ltr">{{ row.number }}</b>
+      </ng-template>
+      <ng-template amsCellTemplate="action" let-row>
+        @if (canReceive()) {
+          <ams-button variant="primary" size="sm" data-testid="krr-receive" (click)="receive(row, $event)">استلام</ams-button>
+        }
+      </ng-template>
+    </ams-paged-table>
+  }
+</ams-card>

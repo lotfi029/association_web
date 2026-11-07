@@ -36,9 +36,10 @@ const BLOCKER_ROUTE: Record<string, { readonly path: string; readonly permission
   DraftMaterialReturn: { path: '/kitchen/returns', permission: KitchenPermissions.MaterialReturns.View, openDoc: true },
   DraftMealDistribution: { path: '/kitchen/distributions', permission: KitchenPermissions.MealDistributions.View, openDoc: true },
   OpenPurchaseOrder: { path: '/kitchen/purchase-orders', permission: KitchenPermissions.Store.View, openDoc: true },
-  PendingReturnReceipt: { path: '/inventory/kitchen-returns', permission: InventoryPermissions.KitchenReturns.View, openDoc: true },
+  // INV2-S8: a kitchen return waiting at the store is a Draft `KitchenReturn` stock entry (the list's `?open=` opens it).
+  PendingReturnReceipt: { path: '/inventory/stock-entries', permission: InventoryPermissions.StockEntries.View, openDoc: true },
   KitchenStock: { path: '/kitchen/returns', permission: KitchenPermissions.MaterialReturns.View, openDoc: false },
-  KitchenStoreStock: { path: '/inventory/transfers', permission: InventoryPermissions.Transfers.View, openDoc: false },
+  KitchenStoreStock: { path: '/inventory/stock-entries', permission: InventoryPermissions.StockEntries.View, openDoc: false },
   MealBatchRemaining: { path: '/kitchen/meal-batches', permission: KitchenPermissions.Stock.View, openDoc: true },
 };
 

@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions, SuppliersPermissions } from '@core/permissions/permissions';
-import type { StockReceiptSummary } from '@data/inventory/models/receipt.model';
+import type { StockEntryPage } from '@data/inventory/models/stock-entry.model';
 import { SupplierProductsApiService } from '@data/suppliers/supplier-products-api.service';
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import type { SupplierProductItem, SupplierSummary, SupplierType, UpdateSupplierRequest } from '@data/suppliers/models/supplier.model';
@@ -16,7 +16,6 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
-import { docStatusPill } from '@ui/status-flow/status-flow';
 import { SupplierSponsorships } from './supplier-sponsorships';
 import { AmsDate } from '@ui/date/date';
 
@@ -80,22 +79,33 @@ export class SupplierDrawer {
   protected readonly canSeeSponsorships = computed(
     () => this.permissions.has(FinancePermissions.Sponsorships.View) && !!this.supplier() && this.supplier()?.supplierType !== 'Vendor',
   );
-  protected readonly canSeeReceipts = computed(() => this.permissions.has(InventoryPermissions.Receipts.View));
-  protected readonly canCreateReceipt = computed(() => this.permissions.has(InventoryPermissions.Receipts.Create));
+  /** INV2-S8: the supplier's receipts are Receipt stock entries (`Inventory.StockEntries.View`; the list narrows to the
+   * caller's warehouses), «+ وارد» opens the form with the supplier (Purchase for a vendor, Donation otherwise). */
+  protected readonly canSeeReceipts = computed(() => this.permissions.has(InventoryPermissions.StockEntries.View));
+  protected readonly canCreateReceipt = computed(() => this.permissions.has(InventoryPermissions.StockEntries.Create));
   protected readonly tabs = computed<readonly DrawerTab[]>(() => [
     ...TABS,
     ...(this.canSeeReceipts() ? [RECEIPTS_TAB] : []),
     ...(this.canSeeSponsorships() ? [SPONSORSHIPS_TAB] : []),
   ]);
 
-  protected readonly receipts = httpResource<readonly StockReceiptSummary[]>(() => {
+  protected readonly receipts = httpResource<StockEntryPage>(() => {
     const id = this.supplierId();
-    return this.activeTabId() === 'rcv' && id && this.canSeeReceipts() ? { url: '/api/inventory/receipts', params: { supplierId: id } } : undefined;
+    return this.activeTabId() === 'rcv' && id && this.canSeeReceipts()
+      ? { url: '/api/inventory/stock-entries', params: { supplierId: id, type: 'Receipt', page: '1', pageSize: '10' } }
+      : undefined;
   });
-  protected readonly recentReceipts = computed(() =>
-    [...(this.receipts.hasValue() ? this.receipts.value() : [])].sort((a, b) => b.receiptDate.localeCompare(a.receiptDate) || b.receiptNumber.localeCompare(a.receiptNumber)).slice(0, 10),
-  );
-  protected readonly statusPill = docStatusPill;
+  protected readonly recentReceipts = computed(() => (this.receipts.hasValue() ? this.receipts.value().items : []));
+  protected readonly receiptsTotal = computed(() => (this.receipts.hasValue() ? this.receipts.value().totalCount : 0));
+  protected readonly newReceiptQuery = computed(() => {
+    const d = this.supplier();
+    return d ? { type: 'Receipt', purpose: d.supplierType === 'Vendor' ? 'Purchase' : 'Donation', supplierId: d.id } : {};
+  });
+  /** A stock entry's status pill (the shared `STATUS_MAP` reads «Submitted» as a kitchen request's). */
+  protected statusPill(status: string): { readonly variant: PillVariant; readonly label: string } {
+    const variant: PillVariant = status === 'Submitted' ? 'success' : status === 'Cancelled' ? 'danger' : status === 'InTransit' ? 'warning' : 'archived';
+    return { variant, label: enumLabel('stockEntryStatus', status) };
+  }
   protected readonly activeTabId = signal('info');
 
   protected supplierTypeLabel(type: string): string {

@@ -58,11 +58,7 @@
       [side]="side()"
       [managedFrom]="o.managedFrom"
       [version]="version()"
-      (receive)="openReceipt($event)"
-      (count)="openCount($event)"
       (purchase)="openPurchase($event)"
-      (issue)="openIssue($event)"
-      (openDoc)="openDoc(store, $event)"
     />
   } @empty {
     <p class="banner">
@@ -71,34 +67,6 @@
   }
 }
 
-<app-store-receipt-drawer
-  [open]="receiptDrawer() !== null"
-  [storeId]="receiptDrawer()?.store?.warehouseId ?? null"
-  [storeName]="receiptDrawer()?.store?.nameAr ?? ''"
-  [receiptId]="receiptDrawer()?.id ?? null"
-  [canOperate]="receiptDrawer() ? canOperate(receiptDrawer()!.store) : false"
-  (closed)="drawer.set(null)"
-  (changed)="refresh()"
-/>
-<app-store-issue-drawer
-  [open]="issueDrawer() !== null"
-  [storeId]="issueDrawer()?.store?.warehouseId ?? null"
-  [storeName]="issueDrawer()?.store?.nameAr ?? ''"
-  [request]="issueDrawer()?.request ?? null"
-  [issueId]="issueDrawer()?.id ?? null"
-  [canOperate]="issueDrawer() ? canOperate(issueDrawer()!.store) : false"
-  (closed)="drawer.set(null)"
-  (changed)="refresh()"
-/>
-<app-store-adjustment-drawer
-  [open]="adjustmentDrawer() !== null"
-  [storeId]="adjustmentDrawer()?.store?.warehouseId ?? null"
-  [storeName]="adjustmentDrawer()?.store?.nameAr ?? ''"
-  [adjustmentId]="adjustmentDrawer()?.id ?? null"
-  [canOperate]="adjustmentDrawer() ? canOperate(adjustmentDrawer()!.store) : false"
-  (closed)="drawer.set(null)"
-  (changed)="refresh()"
-/>
 <app-purchase-order-drawer
   [open]="purchaseDrawer() !== null"
   [poId]="purchaseDrawer()?.id ?? null"

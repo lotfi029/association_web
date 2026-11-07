@@ -20,7 +20,7 @@ import type {
 } from '@data/inventory/models/report.model';
 import type { LendingByDonorRow, LendingSummary, LendingUtilisationRow, ProductLendingHistoryRow, RetirementSummary } from '@data/inventory/models/lending.model';
 import type { ReferenceStore } from '@data/reference/reference-store';
-import { adjustmentReasonLabel } from '../adjustments/list/adjustments-list';
+import { enumLabel } from '@util/enum-labels';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 
 /** Shared across every report column's own `value()` — the one place that knows how to turn an id
@@ -41,7 +41,7 @@ export type ReportFilterKind =
   | 'text'
   | 'transactionType'
   | 'supplierType'
-  | 'adjustmentReason'
+  | 'countReason'
   | 'transferStatus';
 
 export interface ReportFilterDef {
@@ -246,7 +246,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
       { param: 'productId', label: 'الصنف', kind: 'product' },
-      { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
+      // INV2-S8: the endpoint's parameter is `beneficiaryId` (a family id) — `familyId` was never read by the API.
+      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' },
     ],
     columns: [
       { key: 'number', label: 'الرقم', value: (r: DistributionReportRow) => r.distributionNumber },
@@ -301,21 +302,22 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
   },
   {
     key: 'adjustments',
-    label: 'التسويات',
-    description: 'كل تسوية جرد — الفرق الإجمالي وعدد البنود.',
+    // INV2-S8: the report reads the stock counts now (API S4) — the reasons are the count's (old names are aliases).
+    label: 'الجرد والتسويات',
+    description: 'كل جرد — السبب والفرق الإجمالي وعدد البنود.',
     requires: [],
     filters: [
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'reason', label: 'السبب', kind: 'adjustmentReason' },
+      { param: 'reason', label: 'السبب', kind: 'countReason' },
     ],
     columns: [
       { key: 'number', label: 'الرقم', value: (r: AdjustmentReportRow) => r.adjustmentNumber },
       { key: 'warehouse', label: 'المخزن', value: (r: AdjustmentReportRow, c) => warehouseName(c, r.warehouseId) },
       { key: 'date', label: 'التاريخ', value: (r: AdjustmentReportRow) => formatDateOnly(r.adjustmentDate) },
-      { key: 'reason', label: 'السبب', value: (r: AdjustmentReportRow) => adjustmentReasonLabel(r.reason) },
+      { key: 'reason', label: 'السبب', value: (r: AdjustmentReportRow) => enumLabel('countReason', r.reason) },
       { key: 'status', label: 'الحالة', value: (r: AdjustmentReportRow) => docStatusPill(r.status).label },
       { key: 'difference', label: 'إجمالي الفرق', value: (r: AdjustmentReportRow) => number(r.totalDifference), csvValue: (r: AdjustmentReportRow) => r.totalDifference },
       { key: 'lineCount', label: 'عدد البنود', value: (r: AdjustmentReportRow) => String(r.lineCount) },

@@ -33,6 +33,9 @@ const COLUMNS: readonly TableColumn[] = [
 ];
 
 const BASE = '/api/inventory/stock-entries';
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STATUSES: readonly string[] = ['Draft', 'Submitted', 'InTransit', 'Cancelled'];
+const PURPOSES: readonly string[] = ['Donation', 'Purchase', 'FamilyReturn', 'KitchenReturn', 'Family', 'Kitchen', 'SupplierReturn', 'InternalUse', 'Loss', 'Transfer'];
 
 /** One count read: the whole filter's `totalCount` at page size 1. */
 type CountRead = { readonly url: string; readonly params: Record<string, string> } | undefined;
@@ -60,10 +63,13 @@ export class StockEntriesListPage {
   protected readonly statusPill = stockEntryStatusPill;
   protected readonly typeTone = typeTone;
 
-  // ─── filters ───
-  protected readonly type = signal<string>('');
-  protected readonly status = signal<string>('');
-  protected readonly purpose = signal<string>('');
+  // ─── filters (INV2-S8: a link presets them — `?type=&purpose=&status=&supplierId=&familyId=&kitchenId=`) ───
+  private readonly initial = this.route.snapshot.queryParamMap;
+  protected readonly type = signal<string>(isStockEntryType(this.initial.get('type')) ? this.initial.get('type')! : '');
+  protected readonly status = signal<string>(STATUSES.includes(this.initial.get('status') ?? '') ? this.initial.get('status')! : '');
+  protected readonly purpose = signal<string>(PURPOSES.includes(this.initial.get('purpose') ?? '') ? this.initial.get('purpose')! : '');
+  /** A party a link narrowed to (no control of its own — a removable chip). */
+  protected readonly party = signal<{ readonly key: 'supplierId' | 'familyId' | 'kitchenId'; readonly id: string } | null>(this.initialParty());
   protected readonly search = signal<string>('');
   private readonly searchApplied = signal<string>('');
   protected readonly from = signal<string>('');
@@ -77,6 +83,7 @@ export class StockEntriesListPage {
     q: this.searchApplied(),
     from: this.from(),
     to: this.to(),
+    party: this.party(),
     warehouseId: this.scopeStore.selectedWarehouseId(),
   }));
 
@@ -92,6 +99,7 @@ export class StockEntriesListPage {
     if (f.warehouseId) p['warehouseId'] = f.warehouseId;
     if (f.from) p['fromDate'] = f.from;
     if (f.to) p['toDate'] = f.to;
+    if (f.party) p[f.party.key] = f.party.id;
     return p;
   }
 
@@ -179,9 +187,41 @@ export class StockEntriesListPage {
     return items;
   });
 
+  private initialParty(): { readonly key: 'supplierId' | 'familyId' | 'kitchenId'; readonly id: string } | null {
+    for (const key of ['supplierId', 'familyId', 'kitchenId'] as const) {
+      const id = this.initial.get(key);
+      if (id && GUID.test(id)) return { key, id };
+    }
+    return null;
+  }
+
+  /** The chip of a party filter a link set (R1: a name, never the id). */
+  protected readonly partyChip = computed(() => {
+    const party = this.party();
+    if (!party) return null;
+    const name =
+      party.key === 'supplierId'
+        ? this.referenceStore.suppliers().get(party.id)?.nameAr
+        : party.key === 'familyId'
+          ? this.referenceStore.beneficiaries().get(party.id)?.fullNameAr
+          : this.referenceStore.kitchens().get(party.id)?.nameAr;
+    const label = party.key === 'supplierId' ? 'المورد' : party.key === 'familyId' ? 'المستفيد' : 'المطبخ';
+    return `${label}: ${name ?? '—'}`;
+  });
+
   constructor() {
-    // A header action (`?new=1&type=&purpose=`, IA `actions`) opens the form page.
     const query = this.route.snapshot.queryParamMap;
+    // INV2-S8: an old document's deep link (`?open=<id>`, D5 kept the id) opens the entry's page.
+    const open = query.get('open');
+    if (open && GUID.test(open)) {
+      void this.router.navigate(['/inventory/stock-entries', open], { replaceUrl: true });
+      return;
+    }
+    // R1: the party chip's name.
+    const party = this.party();
+    if (party?.key === 'supplierId') this.referenceStore.resolveSuppliers([party.id]);
+    if (party?.key === 'familyId') this.referenceStore.resolveBeneficiaries([party.id]);
+    // A header action (`?new=1&type=&purpose=`, IA `actions`) opens the form page.
     if (query.get('new') === '1') {
       const queryParams: Record<string, string> = {};
       for (const key of ['type', 'purpose', 'familyId', 'kitchenId', 'requestId', 'sourceEntryId', 'purchaseOrderId', 'warehouseId']) {

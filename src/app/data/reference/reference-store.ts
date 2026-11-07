@@ -52,6 +52,8 @@ export interface ReferenceWarehouse {
   readonly code: string;
   readonly nameAr: string;
   readonly isActive: boolean;
+  /** INV2-S8: a kitchen store (named like any warehouse, kept out of `activeWarehouses`' pickers). */
+  readonly isKitchenStore?: boolean;
 }
 
 export interface ReferenceKitchen {
@@ -284,9 +286,9 @@ export class ReferenceStore {
 
   private readonly warehousesWholeCache = new WholeListCache<WarehouseSummary, ReferenceWarehouse>(
     () =>
-      this.permissions.has(InventoryPermissions.Warehouses.View) ? this.masterData.warehouses(true) : emptyOf<WarehouseSummary>(),
+      this.permissions.has(InventoryPermissions.Warehouses.View) ? this.masterData.warehouses(true, 'All') : emptyOf<WarehouseSummary>(),
     (row) => row.id,
-    (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive }),
+    (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive, isKitchenStore: row.isKitchenStore ?? false }),
   );
 
   private readonly kitchenWarehousesBatch = new BatchIdCache<WarehouseLookupItem, ReferenceWarehouse>(
@@ -508,7 +510,9 @@ export class ReferenceStore {
   readonly activeUnits = computed(() => onlyActive(this.units()));
   readonly activeMeals = computed(() => onlyActive(this.meals()));
   readonly activeSuppliers = computed(() => onlyActive(this.suppliers()));
-  readonly activeWarehouses = computed(() => onlyActive(this.warehouses()));
+  /** The active main warehouses (pickers). INV2-S8: `warehouses()` also names the kitchen stores (a kitchen return's or a
+   * kitchen-store entry's warehouse), which the pickers that listed main warehouses only keep leaving out. */
+  readonly activeWarehouses = computed(() => new Map([...onlyActive(this.warehouses())].filter(([, w]) => !w.isKitchenStore)));
   readonly activeKitchens = computed(() => onlyActive(this.kitchens()));
   readonly activeProducts = computed(() => onlyActive(this.products()));
   readonly activeBeneficiaries = computed(() => onlyActive(this.beneficiaries()));

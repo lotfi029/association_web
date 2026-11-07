@@ -43,7 +43,9 @@ export type IaIcon =
   | 'monitor'
   | 'banknote'
   // INV2-S7: «حركات المخزون».
-  | 'list';
+  | 'list'
+  // INV2-S8: «الجرد».
+  | 'scale';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
 export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
@@ -192,47 +194,11 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [tab('overview', 'نظرة عامة', ['Inventory.Dashboard.View'], null)],
       },
       {
-        id: 'invdocs',
-        label: 'المستندات',
-        title: 'مستندات المخزون',
-        subtitle: 'كل الاستلامات والصرف والتحويلات والتسويات والمرتجعات في مكان واحد.',
-        icon: 'file',
-        path: '/inventory/documents',
-        tabParam: 'tab',
-        // D4 (artboard InvDocs «مستند جديد»; InvDocNew): each opens its tab's create form, gated like the tab's «جديد».
-        actionsLabel: 'مستند جديد',
-        actions: [
-          { id: 'receipt', label: 'إذن استلام', detail: 'تبرع أو توريد يدخل المخزن', tab: 'receipts', permission: 'Inventory.Receipts.Create' },
-          { id: 'distribution', label: 'صرف لمستفيد', detail: 'أصناف تخرج لمستفيد', tab: 'distributions', permission: 'Inventory.Distributions.Create' },
-          { id: 'transfer', label: 'تحويل', detail: 'نقل أصناف بين مخزنين', tab: 'transfers', permission: 'Inventory.Transfers.Create' },
-          { id: 'adjustment', label: 'تسوية', detail: 'تصحيح الرصيد بعد الجرد', tab: 'adjustments', permission: 'Inventory.Adjustments.Create' },
-          { id: 'return', label: 'مرتجع', detail: 'أصناف تعود من مستفيد أو إلى مورد', tab: 'returns', permission: 'Inventory.Returns.Create' },
-        ],
-        tabs: [
-          // D8 (DA-1): «الكل» — the union list, every kind the caller may read (its own list's permission each).
-          tab(
-            'all',
-            'الكل',
-            ['Inventory.Receipts.View', 'Inventory.Distributions.View', 'Inventory.Transfers.View', 'Inventory.Adjustments.View', 'Inventory.Returns.View', 'Inventory.KitchenIssues.View', 'Kitchen.Store.View'],
-            'warehouse',
-          ),
-          tab('receipts', 'الاستلام', ['Inventory.Receipts.View'], 'warehouse', { badgeKeys: ['dRcv'] }),
-          tab('distributions', 'الصرف للمستفيدين', ['Inventory.Distributions.View'], 'warehouse', { badgeKeys: ['dDst'] }),
-          tab('transfers', 'التحويلات', ['Inventory.Transfers.View'], 'warehouse', { badgeKeys: ['dTrf'] }),
-          tab('adjustments', 'التسويات', ['Inventory.Adjustments.View'], 'warehouse', { badgeKeys: ['dAdj'] }),
-          tab('returns', 'المرتجعات', ['Inventory.Returns.View'], 'warehouse'),
-          // D-4: the Inventory kitchen-store view and its purchase orders (prototype `ikstore`, `ipos`).
-          tab('kitchen-stores', 'مخازن المطابخ', ['Inventory.Stock.View', 'Kitchen.Store.View'], 'warehouse', { context: 'inventory' }),
-          tab('purchase-orders', 'أوامر الشراء', ['Inventory.PurchaseOrders.View', 'Kitchen.Store.View'], 'warehouse', {
-            context: 'inventory',
-            badgeKeys: ['openPo'],
-          }),
-        ],
-      },
-      {
         // INV2-S7 (plan §3 S7): the one movement document — وارد · منصرف · تحويل. The form and the entry are their own
         // pages (`/inventory/stock-entries/new`, `/inventory/stock-entries/<id>`); a header action lands on the list
-        // with `?new=1&type=…`, which opens the form page. `invdocs` stays until S8 retires it.
+        // with `?new=1&type=…`, which opens the form page. INV2-S8 retired the old «المستندات» page (its URLs redirect
+        // here, `core/router/legacy-map.ts`). The list reads `?status=` / `?type=` / `?purpose=` / `?supplierId=` /
+        // `?familyId=` from links (dashboard, home, supplier drawer) and `?open=<id>` opens the entry.
         id: 'stockentries',
         label: 'حركات المخزون',
         title: 'حركات المخزون',
@@ -262,7 +228,35 @@ export const IA_GROUPS: readonly IaGroup[] = [
             query: { type: 'Issue', purpose: 'Kitchen' },
           },
         ],
-        tabs: [tab('entries', 'الحركات', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse')],
+        tabs: [tab('entries', 'الحركات', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dEnt', 'trEnt'] })],
+      },
+      {
+        // INV2-S8 (plan §2.6, prototype nav «الجرد»): counts and opening balances — the list here, a count is its own
+        // page (`/inventory/stock-counts/new`, `/inventory/stock-counts/<id>`). Old adjustment URLs land here.
+        id: 'counts',
+        label: 'الجرد',
+        title: 'الجرد والأرصدة الافتتاحية',
+        icon: 'scale',
+        path: '/inventory/stock-counts',
+        tabParam: 'tab',
+        tabs: [tab('counts', 'الجرد', ['Inventory.StockCounts.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dCnt'] })],
+      },
+      {
+        // INV2-S8 (prototype nav «أوامر الشراء»): the purchase orders and the Inventory kitchen-store view, the two tabs
+        // the retired «المستندات» page used to carry (D-4: prototype `ipos`, `ikstore`).
+        id: 'invpo',
+        label: 'أوامر الشراء',
+        title: 'أوامر الشراء ومخازن المطابخ',
+        icon: 'store',
+        path: '/inventory/purchase-orders',
+        tabParam: 'tab',
+        tabs: [
+          tab('purchase-orders', 'أوامر الشراء', ['Inventory.PurchaseOrders.View', 'Kitchen.Store.View'], 'warehouse', {
+            context: 'inventory',
+            badgeKeys: ['openPo'],
+          }),
+          tab('kitchen-stores', 'مخازن المطابخ', ['Inventory.Stock.View', 'Kitchen.Store.View'], 'warehouse', { context: 'inventory' }),
+        ],
       },
       {
         id: 'kreqs',
@@ -270,10 +264,12 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'clipboard',
         path: '/inventory/kitchen-requests',
         tabParam: 'tab',
+        // INV2-S8: the kitchen requests (`/api/inventory/kitchen-requests`) and the kitchen returns waiting to be received
+        // (Draft `KitchenReturn` stock entries) — both read with `Inventory.StockEntries.View` or `Kitchen.Store.View`. A
+        // kitchen issue is a stock entry now (`Issue · Kitchen`), so the old «أذون الصرف للمطبخ» tab is gone.
         tabs: [
-          tab('requests', 'طلبات المطابخ', ['Inventory.KitchenIssues.View'], 'warehouse', { badgeKeys: ['openReq'] }),
-          tab('issues', 'أذون الصرف للمطبخ', ['Inventory.KitchenIssues.View'], 'warehouse'),
-          tab('returns', 'مرتجعات المطبخ', ['Inventory.KitchenReturns.View'], 'warehouse', { badgeKeys: ['pendKrr'] }),
+          tab('requests', 'طلبات المطابخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['openReq'] }),
+          tab('returns', 'مرتجعات المطبخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['pendKrr'] }),
         ],
       },
       {

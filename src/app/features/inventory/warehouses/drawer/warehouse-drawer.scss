@@ -110,3 +110,11 @@
     flex: 1;
   }
 }
+
+// INV2-S8: the incoming-transfers choice.
+.receiving-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}

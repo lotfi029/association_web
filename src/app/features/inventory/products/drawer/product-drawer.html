@@ -16,7 +16,8 @@
               <dt>الوحدة</dt>
               <dd>{{ referenceStore.units().get(d.unitOfMeasureId)?.nameAr ?? '—' }}</dd>
               <dt>تتبّع بالدفعة</dt>
-              <dd>{{ d.isBatchTracked ? 'نعم' : 'لا' }}</dd>
+              <!-- INV2-S8 (plan §2): untracked is the default for a new product — its stock is one implicit batch per donor. -->
+              <dd>{{ d.isBatchTracked ? 'نعم — رقم دفعة وتاريخ صلاحية لكل وارد' : 'لا (الافتراضي) — رصيد واحد بلا أرقام دفعات' }}</dd>
               <dt>مدة الصلاحية</dt>
               <dd>{{ d.shelfLifeDays ? d.shelfLifeDays + ' يوم' : '—' }}</dd>
               <dt>الوصف</dt>

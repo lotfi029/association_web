@@ -44,6 +44,11 @@
         (valueChange)="onSearch($any($event) ?? '')"
       />
       <ams-date-range [(from)]="from" [(to)]="to" />
+      @if (partyChip(); as chip) {
+        <button type="button" class="partychip" data-testid="stock-entry-party-chip" [attr.aria-label]="'إزالة التصفية: ' + chip" (click)="party.set(null)">
+          {{ chip }} <span aria-hidden="true">✕</span>
+        </button>
+      }
     </div>
   </div>
 

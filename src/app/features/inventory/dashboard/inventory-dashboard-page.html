@@ -5,7 +5,7 @@
   </div>
   @if (create().length) {
     <div class="pagehead__actions">
-      <ams-menu-button label="مستند جديد" [items]="create()" />
+      <ams-menu-button label="حركة جديدة" [items]="create()" />
     </div>
   }
 </div>
@@ -48,14 +48,16 @@
       @if (drafts().length) {
         <section class="panel panel--flush" aria-labelledby="inv-drafts-h" data-testid="inv-drafts">
           <div class="ov-head">
-            <h2 id="inv-drafts-h">مسودات بانتظار التأكيد</h2>
+            <h2 id="inv-drafts-h">بانتظار الإجراء</h2>
             <span class="ov-count num">{{ draftTotal() }}</span>
-            <a class="ov-more" routerLink="/inventory/documents">كل المستندات<ams-icon name="chevronL" [size]="14" /></a>
+            @if (entriesOpen()) {
+              <a class="ov-more" routerLink="/inventory/stock-entries">كل الحركات<ams-icon name="chevronL" [size]="14" /></a>
+            }
           </div>
           <ul class="ov-rows">
             @for (x of drafts(); track x.key) {
               <li>
-                <a [routerLink]="'/inventory/documents'" [queryParams]="{ tab: x.tab }" [attr.data-draft]="x.tab">
+                <a [routerLink]="x.path" [queryParams]="x.query" [attr.data-draft]="x.key">
                   <span>{{ x.label }}</span>
                   <b class="num">{{ x.count }}</b>
                 </a>
@@ -81,7 +83,7 @@
 
       @if (create().length) {
         <section class="panel" aria-labelledby="inv-new-h">
-          <h2 id="inv-new-h">إنشاء مستند</h2>
+          <h2 id="inv-new-h">إنشاء حركة</h2>
           <div class="ov-create">
             @for (c of create(); track c.id) {
               <a [routerLink]="c.path" [queryParams]="c.query" [attr.data-create]="c.id">

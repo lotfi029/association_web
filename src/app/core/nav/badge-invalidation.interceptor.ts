@@ -10,14 +10,12 @@ import { NavBadgeService } from './nav-badge.service';
  * A key whose source the user can't read is a no-op there (the service checks the permission).
  */
 const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
-  [/^\/api\/inventory\/receipts(\/|$)/, ['dRcv', 'xtrPend', 'xtrAct']],
-  [/^\/api\/inventory\/distributions(\/|$)/, ['dDst']],
-  [/^\/api\/inventory\/transfers(\/|$)/, ['dTrf']],
-  [/^\/api\/inventory\/adjustments(\/|$)/, ['dAdj']],
-  [/^\/api\/inventory\/kitchen-issues(\/|$)/, ['openReq', 'pendDel']],
+  // INV2-S8: one movement document — a stock entry write can move a draft, a transfer in transit, a kitchen return
+  // received, a kitchen request issued (and its delivery), a PO received (and so an extra).
+  [/^\/api\/inventory\/stock-entries(\/|$)/, ['dEnt', 'trEnt', 'pendKrr', 'openReq', 'pendDel', 'openPo', 'xtrPend', 'xtrAct']],
+  [/^\/api\/inventory\/stock-counts(\/|$)/, ['dCnt']],
   [/^\/api\/inventory\/kitchen-requests(\/|$)/, ['openReq', 'readyPo']],
   [/^\/api\/material-requests(\/|$)/, ['openReq', 'readyPo']],
-  [/^\/api\/inventory\/kitchen-return-receipts(\/|$)/, ['pendKrr']],
   [/^\/api\/material-returns(\/|$)/, ['pendKrr']],
   [/^\/api\/kitchen-deliveries(\/|$)/, ['pendDel', 'readyPo']],
   [/^\/api\/meal-distributions(\/|$)/, ['draftKmd', 'expMeals']],
@@ -27,7 +25,7 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/api\/kitchen\/production-requests(\/|$)/, ['readyPo', 'openReq', 'openPo']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyPo', 'xtrPend', 'xtrAct']],
   // KXW-0 (FR-017): an extra write moves both extras badges at once; a PO cancel or a receipt confirm against an
-  // extra's PO (the receipts row above) reaches Kitchen through the outbox (late keys below).
+  // extra's PO (the stock entries row above) reaches Kitchen through the outbox (late keys below).
   [/^\/api\/kitchen\/extras(\/|$)/, ['xtrPend', 'xtrAct']],
   [/^\/api\/leaves(\/|$)/, ['leave']],
   // FC W3: a family / person status, waiting on or off, a need line's status or delete move «قائمة الانتظار».
@@ -47,7 +45,7 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
 const LATE_KEYS = new Set(['readyPo']);
 /** KXW-0 (W5): after a purchase-order or receipt write the extras move through the outbox, so the pair is refreshed
  * again a little later — both together (one `/badge` call per burst). After an extras write they move at once. */
-const LATE_EXTRA_ROUTES = /^\/api\/((inventory\/)?purchase-orders|inventory\/receipts)(\/|$)/;
+const LATE_EXTRA_ROUTES = /^\/api\/((inventory\/)?purchase-orders|inventory\/stock-entries)(\/|$)/;
 const EXTRA_KEYS = ['xtrPend', 'xtrAct'];
 const LATE_MS = 2500;
 

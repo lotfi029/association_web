@@ -29,15 +29,29 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
 
   // Inventory
   { from: '/inventory/dashboard', to: '/inventory' },
-  { from: '/inventory/receipts', to: '/inventory/documents', query: { tab: 'receipts' } },
-  { from: '/inventory/distributions', to: '/inventory/documents', query: { tab: 'distributions' } },
-  { from: '/inventory/transfers', to: '/inventory/documents', query: { tab: 'transfers' } },
-  { from: '/inventory/adjustments', to: '/inventory/documents', query: { tab: 'adjustments' } },
-  { from: '/inventory/returns', to: '/inventory/documents', query: { tab: 'returns' } },
-  { from: '/inventory/kitchen-stores', to: '/inventory/documents', query: { tab: 'kitchen-stores' } },
-  { from: '/inventory/purchase-orders', to: '/inventory/documents', query: { tab: 'purchase-orders' } },
-  { from: '/inventory/kitchen-issues', to: '/inventory/kitchen-requests', query: { tab: 'issues' } },
+  // INV2-S8: the old documents are stock entries / counts now, with the same ids (D5) — the list's `?open=<id>` opens
+  // the entry (or the count). A type / purpose narrows the stock entries list the way the old screen did.
+  { from: '/inventory/receipts', to: '/inventory/stock-entries', query: { type: 'Receipt' } },
+  { from: '/inventory/distributions', to: '/inventory/stock-entries', query: { type: 'Issue', purpose: 'Family' } },
+  { from: '/inventory/transfers', to: '/inventory/stock-entries', query: { type: 'Transfer' } },
+  { from: '/inventory/adjustments', to: '/inventory/stock-counts' },
+  { from: '/inventory/returns', to: '/inventory/stock-entries' },
+  { from: '/inventory/kitchen-stores', to: '/inventory/purchase-orders', query: { tab: 'kitchen-stores' } },
+  { from: '/inventory/kitchen-issues', to: '/inventory/stock-entries', query: { type: 'Issue', purpose: 'Kitchen' } },
   { from: '/inventory/kitchen-returns', to: '/inventory/kitchen-requests', query: { tab: 'returns' } },
+  // INV2-S8: the design-v2 «المستندات» page (D4/D8) and its tabs.
+  { from: '/inventory/documents', to: '/inventory/stock-counts', when: (q) => q['tab'] === 'adjustments', drop: ['tab'] },
+  { from: '/inventory/documents', to: '/inventory/purchase-orders', when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders' },
+  { from: '/inventory/documents', to: '/inventory/stock-entries', when: (q) => q['tab'] === 'receipts', drop: ['tab'], query: { type: 'Receipt' } },
+  { from: '/inventory/documents', to: '/inventory/stock-entries', when: (q) => q['tab'] === 'transfers', drop: ['tab'], query: { type: 'Transfer' } },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/stock-entries',
+    when: (q) => q['tab'] === 'distributions',
+    drop: ['tab'],
+    query: { type: 'Issue', purpose: 'Family' },
+  },
+  { from: '/inventory/documents', to: '/inventory/stock-entries', drop: ['tab'] },
   { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'batches' } },
   { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },
   { from: '/inventory/categories-units', to: '/inventory/products', query: { tab: 'categories-units' } },

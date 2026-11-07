@@ -126,7 +126,7 @@ export class AmsDrawer {
   readonly title = input<string>('');
   readonly tabs = input<readonly DrawerTab[]>([]);
   readonly activeTabId = model<string>('');
-  /** D3/D4: the detail page this drawer's record also has (`/employees/:id`, `/inventory/documents/:type/:id`) — an icon link in the header. */
+  /** D3/D4: the detail page this drawer's record also has (`/employees/:id`, `/kitchen/production/:id`) — an icon link in the header. */
   readonly pageLink = input<string | null>(null);
   readonly closed = output<void>();
 

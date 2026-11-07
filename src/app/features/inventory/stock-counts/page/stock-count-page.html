@@ -1,0 +1,283 @@
+<nav class="crumbs" aria-label="مسار التنقل">
+  <a routerLink="/inventory/stock-counts">الجرد</a>
+  <ams-icon name="chevronL" [size]="14" />
+</nav>
+
+@if (isNew()) {
+  <header class="head">
+    <div class="head__title">
+      <h1>{{ newOpening() ? 'رصيد افتتاحي جديد' : 'جرد جديد' }}</h1>
+      <p>اختر المخزن ثم حمّل أرصدته لتُدخل الكميات المعدودة.</p>
+    </div>
+  </header>
+  @if (!canCreate) {
+    <div class="note note--danger" role="alert">ليست لديك صلاحية إنشاء جرد.</div>
+  } @else {
+    <ams-card heading="بيانات الجرد">
+      <div class="form" data-testid="stock-count-new-form">
+        <ams-field
+          label="النوع"
+          kind="select"
+          [options]="kindOptions"
+          [value]="newOpening() ? 'opening' : 'count'"
+          (valueChange)="newOpening.set($event === 'opening')"
+        />
+        <ams-field
+          label="المخزن"
+          kind="select"
+          hint="المخازن التي تستطيع العمل عليها"
+          [options]="warehouseOptions()"
+          [value]="newWarehouseId() ?? ''"
+          (valueChange)="newWarehouseId.set($any($event) || null)"
+        />
+        <ams-field label="تاريخ الجرد" kind="date" [maxDate]="today" [value]="newDate()" (valueChange)="newDate.set($any($event) ?? '')" />
+        @if (!newOpening()) {
+          <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="newReason()" (valueChange)="newReason.set($any($event) ?? 'Periodic')" />
+        }
+        <ams-field
+          [label]="newReason() === 'Other' && !newOpening() ? 'تفاصيل السبب (مطلوبة)' : 'تفاصيل السبب'"
+          [value]="newReasonText()"
+          (valueChange)="newReasonText.set($any($event) ?? '')"
+        />
+        <ams-field class="form__wide" label="ملاحظات" kind="textarea" [value]="newNotes()" (valueChange)="newNotes.set($any($event) ?? '')" />
+      </div>
+      @if (newOpening()) {
+        <p class="muted">الرصيد الافتتاحي يعرض كل الأصناف النشطة بصفر، ويُدخل لكل صنف كميته ودفعته وقيمته ومصدره.</p>
+      }
+      @if (createError(); as msg) {
+        <p class="note note--danger" role="alert">{{ msg }}</p>
+      }
+      <div class="head__actions">
+        <ams-button variant="primary" data-testid="stock-count-create" [disabled]="creating()" (click)="create()">تحميل الأرصدة وبدء الجرد</ams-button>
+      </div>
+    </ams-card>
+  }
+} @else if (missing(); as msg) {
+  <div class="missing" role="status">{{ msg }}</div>
+} @else if (count(); as c) {
+  <header class="head" data-testid="stock-count-view">
+    <div class="head__title">
+      <h1>
+        <span>{{ c.isOpening ? 'رصيد افتتاحي' : 'جرد' }}</span>
+        <span class="head__number" dir="ltr">{{ c.number }}</span>
+        <ams-pill [variant]="statusPill(c.status).variant">{{ statusPill(c.status).label }}</ams-pill>
+      </h1>
+      <p>{{ reference.warehouses().get(c.warehouseId)?.nameAr ?? '—' }} · {{ formatDateOnly(c.countDate) }}</p>
+    </div>
+    <div class="head__actions">
+      @if (can('Edit')) {
+        <ams-button data-testid="sc-save" [disabled]="busy() || !dirty()" (click)="saveDraft()">حفظ</ams-button>
+      }
+      @if (can('Submit')) {
+        <ams-button variant="primary" data-testid="sc-submit" [disabled]="busy()" (click)="submit()">ترحيل وتعديل الأرصدة</ams-button>
+      }
+      @if (can('Cancel')) {
+        <ams-button variant="danger" data-testid="sc-cancel" [disabled]="busy()" (click)="cancelOpen.set(true)">إلغاء الجرد</ams-button>
+      }
+      @if (can('Delete')) {
+        <ams-button variant="danger" data-testid="sc-delete" [disabled]="busy()" (click)="deleteOpen.set(true)">حذف المسودة</ams-button>
+      }
+    </div>
+  </header>
+
+  @if (actionError(); as msg) {
+    <div class="note note--danger" role="alert" data-testid="sc-action-error">{{ msg }}</div>
+  }
+  @if (c.status === 'Draft') {
+    <div class="note note--info">مسودة — لم تؤثر في الأرصدة بعد. السطر الذي لا تُدخل له كمية لا يدخل الجرد.</div>
+    @if (c.needsSecondConfirmer) {
+      <div class="note note--warn">إجمالي الفروق يتجاوز حد الاعتماد — يرحّل هذا الجرد موظف غير الذي أنشأه.</div>
+    }
+  }
+  @if (c.status === 'Cancelled') {
+    <div class="note note--danger">أُلغي هذا الجرد وكُتبت حركات عكسية. السبب: {{ c.cancelReason ?? '—' }}.</div>
+  }
+
+  <ams-card>
+    <dl class="kv">
+      @for (f of facts(); track f.label) {
+        <div class="kv__item">
+          <dt>{{ f.label }}</dt>
+          <dd>{{ f.value }}</dd>
+        </div>
+      }
+    </dl>
+    @if (editable()) {
+      <div class="form form--header">
+        <ams-field label="تاريخ الجرد" kind="date" [maxDate]="today" [value]="headerDate()" (valueChange)="headerDate.set($any($event) ?? '')" />
+        @if (!c.isOpening) {
+          <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="headerReason()" (valueChange)="headerReason.set($any($event) ?? 'Periodic')" />
+        }
+        <ams-field label="تفاصيل السبب" [value]="headerReasonText()" (valueChange)="headerReasonText.set($any($event) ?? '')" />
+        <ams-field label="ملاحظات" [value]="headerNotes()" (valueChange)="headerNotes.set($any($event) ?? '')" />
+      </div>
+    }
+  </ams-card>
+
+  <ams-card heading="الأصناف والكميات" [flush]="true">
+    <div class="toolbar">
+      <ams-field class="toolbar__search" aria-label="بحث بالصنف أو الدفعة" placeholder="بحث بالصنف أو الدفعة…" [value]="filter()" (valueChange)="filter.set($any($event) ?? '')" />
+      <label class="check">
+        <input type="checkbox" [checked]="onlyCounted()" (change)="onlyCounted.set($any($event.target).checked)" />
+        المعدود فقط
+      </label>
+      @if (editable()) {
+        <ams-button size="sm" (click)="fillSystem()">اعتبار غير المعدود مطابقًا للنظام</ams-button>
+      }
+      <span class="toolbar__totals muted">
+        معدود <b class="num">{{ formatNumber(countedLines()) }}</b> من <b class="num">{{ formatNumber(rows().length) }}</b> · إجمالي الفروق
+        <b class="num">{{ formatNumber(totalDifference()) }}</b>
+      </span>
+    </div>
+    @if (editable() && c.isOpening) {
+      <div class="addrow">
+        <app-entry-product-picker class="addrow__picker" [(value)]="addProductId" />
+        <ams-button size="sm" [disabled]="!addProductId()" (click)="addRow()">إضافة صنف</ams-button>
+      </div>
+    }
+    @if (visible().totalCount === 0) {
+      <ams-empty message="لا توجد سطور." />
+    } @else {
+      <div class="tablewrap">
+        <table class="grid" data-testid="stock-count-grid">
+          <thead>
+            <tr>
+              <th>الصنف</th>
+              <th>الدفعة</th>
+              <th class="n">رصيد النظام</th>
+              <th class="n">المعدود</th>
+              <th class="n">الفرق</th>
+              @if (c.isOpening) {
+                <th>رقم الدفعة</th>
+                <th>الانتهاء</th>
+                <th class="n">قيمة الوحدة</th>
+                <th>المصدر</th>
+              }
+              @if (editable() && c.isOpening) {
+                <th aria-label="إزالة"></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of visible().rows; track rowKey(row)) {
+              <tr>
+                <td>
+                  <b>{{ productName(row.productId) }}</b>
+                  <small class="muted"> {{ unitOf(row.productId) }}</small>
+                </td>
+                <td>
+                  <span dir="ltr">{{ batchOf(row) }}</span>
+                  @if (row.batchExpiry) {
+                    <small class="muted num"> {{ formatDateOnly(row.batchExpiry) }}</small>
+                  }
+                </td>
+                <td class="n num">{{ formatNumber(row.system) }}</td>
+                <td class="n">
+                  @if (editable()) {
+                    <ams-field
+                      class="qty"
+                      kind="number"
+                      [aria-label]="'الكمية المعدودة من ' + productName(row.productId)"
+                      [step]="rules(row).step"
+                      [minValue]="0"
+                      [error]="countedError(row)"
+                      [value]="$any(row.counted)"
+                      (valueChange)="patchRow(row.key, { counted: $any($event) ?? null })"
+                    />
+                  } @else {
+                    <span class="num">{{ row.counted === null ? '—' : formatNumber(row.counted) }}</span>
+                  }
+                </td>
+                <td class="n num" [class.diff--up]="(difference(row) ?? 0) > 0" [class.diff--down]="(difference(row) ?? 0) < 0">
+                  {{ difference(row) === null ? '—' : formatNumber(difference(row)) }}
+                </td>
+                @if (c.isOpening) {
+                  @if (isNewBatch(row) && editable()) {
+                    <td>
+                      <ams-field class="cell" [aria-label]="'رقم الدفعة — ' + productName(row.productId)" [value]="row.batchNumber" (valueChange)="patchRow(row.key, { batchNumber: $any($event) ?? '' })" />
+                    </td>
+                    <td>
+                      <ams-field class="cell" kind="date" [aria-label]="'تاريخ الانتهاء — ' + productName(row.productId)" [value]="row.expiryDate" (valueChange)="patchRow(row.key, { expiryDate: $any($event) ?? '' })" />
+                    </td>
+                    <td>
+                      <ams-field class="cell qty" kind="number" [aria-label]="'قيمة الوحدة — ' + productName(row.productId)" [minValue]="0" [step]="0.01" [value]="$any(row.unitValue)" (valueChange)="patchRow(row.key, { unitValue: $any($event) ?? null })" />
+                    </td>
+                    <td>
+                      <ams-supplier-lookup-picker
+                        class="cell"
+                        placeholder="مخزون الجمعية"
+                        [search]="searchSuppliers"
+                        [selectedLabel]="supplierLabel(row.supplierId)"
+                        [value]="row.supplierId"
+                        (valueChange)="patchRow(row.key, { supplierId: $event })"
+                      />
+                    </td>
+                  } @else {
+                    <td><span dir="ltr">{{ row.batchNumber || '—' }}</span></td>
+                    <td class="num"><ams-date [value]="row.expiryDate || null" /></td>
+                    <td class="n num">{{ formatNumber(row.unitValue) }}</td>
+                    <td>{{ supplierLabel(row.supplierId) ?? 'مخزون الجمعية' }}</td>
+                  }
+                }
+                @if (editable() && c.isOpening) {
+                  <td>
+                    @if (!row.itemId) {
+                      <ams-button size="sm" variant="ghost" (click)="removeNewRow(row.key)">إزالة</ams-button>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ams-pager [page]="page()" [pageSize]="pageSize()" [totalCount]="visible().totalCount" (pageChanged)="page.set($event.page); pageSize.set($event.pageSize)" />
+    }
+  </ams-card>
+
+  @if (c.ledger.length) {
+    <ams-card heading="حركات السجل" [flush]="true">
+      <div class="tablewrap">
+        <table class="grid">
+          <thead>
+            <tr>
+              <th>الصنف</th>
+              <th>النوع</th>
+              <th class="n">الكمية</th>
+              <th>الوقت</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of c.ledger; track l.id) {
+              <tr>
+                <td>{{ productName(l.productId) }}</td>
+                <td>{{ ledgerTypeLabel(l.transactionType) }}</td>
+                <td class="n num" [class.diff--up]="l.quantity > 0" [class.diff--down]="l.quantity < 0">{{ formatNumber(l.quantity) }}</td>
+                <td class="num">{{ formatInstantCairo(l.transactionDate) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ams-card>
+  }
+
+  <ams-reason-dialog
+    [(open)]="cancelOpen"
+    [title]="'إلغاء الجرد ' + c.number"
+    description="تُكتب حركات عكسية تُعيد الأرصدة كما كانت قبل الجرد. لا يمكن التراجع."
+    confirmLabel="تأكيد الإلغاء"
+    (confirmed)="cancel($event)"
+  />
+
+  <ams-confirm-dialog
+    [(open)]="deleteOpen"
+    title="حذف المسودة"
+    description="تُحذف مسودة الجرد ولا تؤثر في الأرصدة. لا يمكن التراجع."
+    confirmLabel="حذف المسودة"
+    [busy]="busy()"
+    (confirmed)="discard()"
+  />
+} @else {
+  <div class="loading">جارٍ التحميل…</div>
+}

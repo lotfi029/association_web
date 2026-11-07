@@ -17,7 +17,8 @@ export interface QuickAction {
 export const QUICK_ACTIONS: readonly QuickAction[] = [
   { id: 'employee', label: 'إضافة موظف', icon: 'users', path: '/employees', query: null, permission: 'HR.Employees.Create' },
   { id: 'leave', label: 'طلب إجازة', icon: 'calendar', path: '/leaves', query: null, permission: 'HR.Leaves.Request' },
-  { id: 'receipt', label: 'إذن استلام', icon: 'download', path: '/inventory/documents', query: { tab: 'receipts' }, permission: 'Inventory.Receipts.Create' },
+  // INV2-S8: the stock entry form, Receipt (the old «إذن استلام»).
+  { id: 'receipt', label: 'وارد جديد', icon: 'download', path: '/inventory/stock-entries/new', query: { type: 'Receipt' }, permission: 'Inventory.StockEntries.Create' },
   { id: 'beneficiary', label: 'تسجيل مستفيد', icon: 'heart', path: '/beneficiaries', query: { new: '1' }, permission: 'Inventory.Beneficiaries.Create' },
   { id: 'material-request', label: 'طلب مواد للمطبخ', icon: 'clipboard', path: '/kitchen/materials', query: { tab: 'requests' }, permission: 'Kitchen.MaterialRequests.Create' },
   { id: 'transaction', label: 'تسجيل حركة مالية', icon: 'wallet', path: '/finance/transactions', query: null, permission: 'Finance.Transactions.Create' },

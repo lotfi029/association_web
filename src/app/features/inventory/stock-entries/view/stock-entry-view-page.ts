@@ -255,6 +255,11 @@ export class StockEntryViewPage {
       this.missing.set(null);
       if (entry.status !== 'Draft' && this.attachmentKind() === 'Proof') this.attachmentKind.set('Signature');
       void this.loadLinked(entry);
+      // INV2-S8: the kitchen returns waiting list's «استلام» lands here with `?receive=1` — the same dialog, once.
+      if (this.route.snapshot.queryParamMap.get('receive') === '1' && entry.allowedActions.includes('Receive') && !this.receiveOpen()) {
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { receive: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        this.openReceive();
+      }
     } catch (error: unknown) {
       this.missing.set(error instanceof HttpErrorResponse && (error.status === 404 || error.status === 403) ? 'غير موجود أو خارج نطاقك.' : 'تعذّر تحميل الحركة.');
     }

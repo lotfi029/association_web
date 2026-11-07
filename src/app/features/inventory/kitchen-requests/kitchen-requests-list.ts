@@ -8,7 +8,8 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import type { OpenKitchenRequestPage } from '@data/inventory/models/kitchen-request.model';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { KitchenPermissions } from '@core/permissions/permissions';
+import { canCreatePurpose } from '../stock-entries/shared/stock-entry-rules';
 import { MaterialRequestsApiService } from '@data/kitchen/material-requests-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { OpenKitchenRequestItem } from '@data/inventory/models/kitchen-request.model';
@@ -24,10 +25,9 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
 
 /** M5 — `/inventory/kitchen-requests` (prototype `dKreq`). Inventory's own read-only view of
  * Kitchen's open material requests (K4) — the set a Storekeeper picks one from to issue against.
- * Creating/submitting a request is Kitchen's own screen (M6). "صرف من هذا الطلب" navigates to
- * `kitchen-issues` with `?fromRequestId=<id>`, which pre-selects the request on that screen's own
- * create form — a plain query param, not `drawerParam()`, since this list has no drawer of its own
- * (a request is read-only from here).
+ * Creating/submitting a request is Kitchen's own screen (M6). INV2-S8: «صرف من هذا الطلب» opens the stock entry form
+ * (`/inventory/stock-entries/new?type=Issue&purpose=Kitchen&requestId=&kitchenId=`), which fills the lines from the
+ * request's unissued remainder — gated like the form's Kitchen purpose (`canCreatePurpose`).
  *
  * W3 (KW-W, prototype v3.5 `oreq` drawer «رفض الطلب»): a Submitted request can be rejected from here
  * (`PUT /api/material-requests/{id}/reject`, `Kitchen.MaterialRequests.Reject` — an Inventory-staff action the API
@@ -48,7 +48,8 @@ export class KitchenRequestsListPage {
   private readonly toast = inject(ToastBus);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly permissions = inject(PermissionService);
-  protected readonly InventoryPermissions = InventoryPermissions;
+  /** «صرف من هذا الطلب»: the form's Kitchen purpose (StockEntries.Create, or Kitchen.Store.Operate on a kitchen store). */
+  protected readonly canIssue = computed(() => canCreatePurpose('Kitchen', (p) => this.permissions.has(p)));
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly rejectingId = signal<string | null>(null);
   protected readonly rejectError = signal<{ readonly id: string; readonly message: string } | null>(null);
@@ -87,11 +88,10 @@ export class KitchenRequestsListPage {
     return this.referenceStore.kitchens().get(kitchenId)?.nameAr ?? '—';
   }
 
-  /** W1 (M9.5 G4): the request's id, kitchen and number travel in the URL, so the issue form locks the kitchen
-   * synchronously — before any network call finishes (the list fetch there is only a fallback for a bare id). */
-  protected issueFromRequest(request: { readonly id: string; readonly kitchenId: string; readonly number: string }): void {
-    void this.router.navigate(['/inventory/kitchen-issues'], {
-      queryParams: { fromRequestId: request.id, kitchenId: request.kitchenId, requestNumber: request.number },
+  /** INV2-S8: the stock entry form, Issue → Kitchen, filled from the request. */
+  protected issueFromRequest(request: { readonly id: string; readonly kitchenId: string }): void {
+    void this.router.navigate(['/inventory/stock-entries/new'], {
+      queryParams: { type: 'Issue', purpose: 'Kitchen', requestId: request.id, kitchenId: request.kitchenId },
     });
   }
 

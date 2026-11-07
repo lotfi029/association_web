@@ -62,6 +62,8 @@ export interface WarehouseSummary {
   readonly kitchenId?: string | null;
   readonly kitchenNameAr?: string | null;
   readonly isKitchenStore?: boolean;
+  /** INV2-S8 (D2): a transfer into it waits in transit until received. */
+  readonly requireReceiving?: boolean;
 }
 
 export interface KitchenSummary {

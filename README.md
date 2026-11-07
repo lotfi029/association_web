@@ -74,7 +74,7 @@ a tab shows only with its old route's own guard (`anyOf` / `allOf`), so the perm
 |---|---|
 | **الرئيسية** | `/home` — greeting, «بحاجة إلى إجراء» (inline leave / finance approvals), quick actions, KPIs, «آخر النشاط» |
 | **الموارد البشرية** `hr` | الموظفون `/employees` (3) · الإجازات والأذونات `/leaves` (1) · الأقسام `/departments` (1) · الأدوار والصلاحيات `/roles` (1) |
-| **المخزون** `inv` | نظرة عامة `/inventory` (1) · المستندات `/inventory/documents` (8: «الكل» + one per kind) · طلبات المطابخ `/inventory/kitchen-requests` (3) · الأرصدة والحركات `/inventory/stock` (3) · الأصناف `/inventory/products` (2) |
+| **المخزون** `inv` | نظرة عامة `/inventory` (1) · حركات المخزون `/inventory/stock-entries` · الجرد `/inventory/stock-counts` · أوامر الشراء ومخازن المطابخ (INV2; the old `/inventory/documents` URLs redirect) · طلبات المطابخ `/inventory/kitchen-requests` (3) · الأرصدة والحركات `/inventory/stock` (3) · الأصناف `/inventory/products` (2) |
 | **المستفيدون والموردون** `bensup` | المستفيدون `/beneficiaries` (1) · الموردون والمتبرعون `/suppliers` (2) |
 | **المطبخ** `kit` | اليوم `/kitchen` (2) · الإنتاج `/kitchen/production` (3: + «المواد الإضافية», no header kitchen) · الوجبات الجاهزة والصرف `/kitchen/meals` (3) · المواد `/kitchen/materials` (5) · مخزن المطبخ والشراء `/kitchen/store` (2) · الوجبات والوصفات `/kitchen/recipes` (1) · المطابخ والطاقم والمواسم `/kitchen/setup` (2) |
 | **الحسابات** `fin` | نظرة عامة `/finance` (1) · الحركات والاعتمادات `/finance/transactions` (4: + التسويات البسيطة، المستحقات المفتوحة) · القرض الحسن `/finance/loans` (4) · الأصول الثابتة `/finance/assets` (3) · الرواتب `/finance/payroll` (1) · الكفالات `/finance/sponsorships` (2: لوحة الكفالات، الكفالات) · الخزائن والبنوك `/finance/accounts` (2) |
@@ -142,7 +142,7 @@ Proofs: `e2e/cloud/bsw0.mjs` … `bsw5b.mjs`.
 
 **Search and activity** (association_api `design-reads`, DA): the topbar search (Ctrl K) reads `GET /api/search` and Home
 «آخر النشاط» `GET /api/activity` — both filtered by the caller's permissions and scope on the server
-(`data/reference/discovery-api.service.ts`); «كل المستندات» reads `GET /api/inventory/documents` (server paging).
+(`data/reference/discovery-api.service.ts`); «حركات المخزون» reads `GET /api/inventory/stock-entries` (server paging; INV2 replaced the documents union).
 
 **Cross-module document chains** (built and live-verified across M3–M7, not merely wired): Inventory
 receipt → distribution; Inventory kitchen-issue → Kitchen delivery (receive short with a reason) →

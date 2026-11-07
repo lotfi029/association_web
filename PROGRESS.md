@@ -10249,3 +10249,23 @@ the warehouse list returns `requireReceiving`.
     - uias: the pin check;
     - w1: the `/inventory/stock` table and the G9 `fillDate`.
   - Each of these, with the unrelated step skipped, passed every inventory step. fu1 is retired (SPM).
+
+## INV2-Z — final verification (cloud, claude/festive-mayer-tn3amq)
+
+- **Acceptance** (`e2e/cloud/inv2-z.mjs`, per role): «inv2-z: 53 steps, 0 failures», «4xx/5xx: none».
+  - Admin:
+    - IN-1285 donation submitted;
+    - OUT-708 family issue, with FEFO;
+    - TRF-37 → InTransit → received 3 of 5, Loss OUT-709;
+    - cancel, then amend → IN-1285-1;
+    - CNT-120 counted through the page, «-1», submitted, stock 12 → 11;
+    - RCV_000001 found by its number, and its old URL lands on it.
+  - InventoryManager: entries, counts and the inventory reports.
+  - Storekeeper: no «الجرد»; no warehouse it doesn't keep is offered.
+  - KitchenManager / Cook: «الجرد» shown, because `Kitchen.Store.View` admits kitchen-store counts.
+  - Every role: zero 403, no Latin outside ltr.
+- **Fixes from Z:**
+  - `05fc6f2`: a signed count difference keeps its minus on the left;
+  - `6f7edee`: the entries list reads `?q=`.
+- **Gates:** lint pass, build complete, 580 tests, hex / date / NameEn 0 / 0 / 0.
+- **Release:** together with API #41 (API `docs/INV2-RELEASE-RUNBOOK.md`). PR #26 stays draft.

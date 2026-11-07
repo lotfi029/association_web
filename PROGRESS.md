@@ -10202,3 +10202,50 @@ API side: lotfi029/association_api#41 (`INV2-S2a … S6`). **Release API and web
   - hex / date / NameEn: 0 / 0 / 0
 - **Screenshots:** `docs/inv2-shots/` (1440 / 768 / 390) and the prototype in `docs/inv2-proto-shots/`.
 - **Walkthrough data:** IN-000816 (a donation receipt) and OUT-000530 (a family issue), both submitted through the form.
+
+## INV2-S8 — stock counts, cross-links, old screens removed (cloud, claude/festive-mayer-tn3amq)
+
+Commits: `0073e74` (build), `96d1d90` (review fixes), `28219c5` and `2c46ba7` (e2e proofs, 390px fix). API `b92b20b`:
+the warehouse list returns `requireReceiving`.
+
+- **Built:**
+  - «الجرد»: the list, and the page — new count → load balances → counted / difference → save / submit / cancel; the
+    opening variant has new batch / expiry / value / supplier per row and «إضافة صنف»;
+  - the kitchen returns waiting list with «استلام»;
+  - cross-links: family «صرف» and history (`by-family`), kitchen request → issue, PO «استلام» → Purchase receipt,
+    kitchen-store section, supplier drawer, season and restructure blockers, dashboard, home, quick actions, search;
+  - the warehouse «التحويلات الواردة» toggle;
+  - IA pages `counts` and `invpo`.
+- **Removed:** the 8 old feature folders, 7 services and models, batches-api, and the kitchen-store receipt / issue /
+  adjustment drawers. The legacy redirects cover every old URL, kitchen issue / return `?open=` included. Permission
+  mirror 217 → 188 = API catalog.
+- **Review:** 14 findings, all CONFIRMED and fixed (API RUN-STATE `## REVIEW S8`).
+- **Gates:**
+  - `ng lint`: «All files pass linting.»
+  - build: complete.
+  - tests: «Tests 580 passed (580)», 83 files.
+  - hex / date / NameEn: 0 / 0 / 0.
+- **Live (Playwright):**
+  - CNT-000083 counted 17 against 18 → submitted, stock 18 → 17;
+  - two Draft kitchen returns from the real kitchen flow (IN-000856/857) received through the dialog (204);
+  - prefilled forms from a kitchen request, PO_000281 and a family;
+  - the require-receiving PUT returned 204, and the list read gives `requireReceiving` (191 warehouses, 7 true);
+  - 16 + 3 legacy URLs land right;
+  - a DuplicateLine 409 shows «الصنف «…» (دفعة جديدة) له سطر آخر…» with no GUID;
+  - the storekeeper's nav has no `counts` and no 4xx;
+  - kitchen requests at 390px: scrollWidth 500 → 390.
+- **e2e scripts ported:** 27 scripts.
+  - Pass: bsw1, cr2, d4, famw1, famw2, kxw3, rd2-r3, uia-seed, w12 (KitchenAccountant, Storekeeper), w2, w4, w5, w6.
+  - Failures traced to steps S8 did not touch:
+    - bsw0: the finance calendar;
+    - d1: the beneficiary settings tabs;
+    - d2: the kitchen extras rows;
+    - d5: the beneficiary profile URL;
+    - d8: the beneficiary search hit;
+    - kxw4: the request is not on page 1;
+    - rd2-z: the sidebar diff;
+    - rv: the kitchen plans page size;
+    - uiap: waits for `/api/beneficiaries`;
+    - uias: the pin check;
+    - w1: the `/inventory/stock` table and the G9 `fillDate`.
+  - Each of these, with the unrelated step skipped, passed every inventory step. fu1 is retired (SPM).

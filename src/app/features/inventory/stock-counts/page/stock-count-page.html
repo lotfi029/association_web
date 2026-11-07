@@ -126,7 +126,7 @@
       }
       <span class="toolbar__totals muted">
         معدود <b class="num">{{ formatNumber(countedLines()) }}</b> من <b class="num">{{ formatNumber(rows().length) }}</b> · صافي الفرق
-        <b class="num" data-testid="sc-net-difference">{{ formatNumber(netDifference()) }}</b> · مجموع الفروق المطلقة
+        <b class="num" dir="ltr" data-testid="sc-net-difference">{{ formatNumber(netDifference()) }}</b> · مجموع الفروق المطلقة
         <b class="num" data-testid="sc-abs-difference">{{ formatNumber(absoluteDifference()) }}</b>
       </span>
     </div>
@@ -194,7 +194,7 @@
                   }
                 </td>
                 <td class="n num" [class.diff--up]="(difference(row) ?? 0) > 0" [class.diff--down]="(difference(row) ?? 0) < 0">
-                  {{ difference(row) === null ? '—' : formatNumber(difference(row)) }}
+                  <span dir="ltr">{{ difference(row) === null ? '—' : formatNumber(difference(row)) }}</span>
                 </td>
                 @if (c.isOpening) {
                   @if (takesOpeningValue(row) && editable()) {
@@ -262,7 +262,7 @@
               <tr>
                 <td>{{ productName(l.productId) }}</td>
                 <td>{{ ledgerTypeLabel(l.transactionType) }}</td>
-                <td class="n num" [class.diff--up]="l.quantity > 0" [class.diff--down]="l.quantity < 0">{{ formatNumber(l.quantity) }}</td>
+                <td class="n num" [class.diff--up]="l.quantity > 0" [class.diff--down]="l.quantity < 0"><span dir="ltr">{{ formatNumber(l.quantity) }}</span></td>
                 <td class="num">{{ formatInstantCairo(l.transactionDate) }}</td>
               </tr>
             }

@@ -1,7 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { formatDateOnly } from '@core/date/date';
+import { formatDateOnly, isolate } from '@core/date/date';
 import { number as formatNumber } from '@core/format/format';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -145,7 +145,8 @@ export class StockCountsListPage {
       case 'counted':
         return `${formatNumber(row.countedLines)} / ${formatNumber(row.lineCount)}`;
       case 'totalDifference':
-        return formatNumber(row.totalDifference);
+        // A signed number: isolated LTR so the minus stays on its left in an RTL cell (Z review).
+        return isolate(formatNumber(row.totalDifference));
       case 'status':
         return stockCountStatusPill(row.status).label;
       default:

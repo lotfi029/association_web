@@ -296,13 +296,15 @@ try {
   await proof.step(sk, 'members without health');
 
   // ─── 9. «أسرة» in the other modules' pickers ─────────────────────────────────────────────────────────────────────
-  await visit(sk.page, '/inventory/distributions');
-  await sk.page.getByRole('button', { name: 'صرف جديد' }).click();
-  // RD2: the other modules' family picker label is «المستفيد» now (was «الأسرة»).
-  const skSel = sk.page.getByLabel('المستفيد', { exact: true });
-  await skSel.locator('option', { hasText: `${TAG} أسرة أ` }).first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
-  const skOpts = await skSel.locator('option').allInnerTexts();
-  proof.check('9a. Storekeeper distribution form: «المستفيد» lists the new family', skOpts.some((o) => o.includes(`${TAG} أسرة أ`)), `${skOpts.length} options`);
+  // INV2-S8: the distribution form is the stock entry form (Issue / Family); its «المستفيد» picker searches families.
+  await visit(sk.page, '/inventory/stock-entries/new?type=Issue&purpose=Family');
+  await sk.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 10000 });
+  const famInput = sk.page.getByPlaceholder('ابحث بالاسم أو الرقم…').first();
+  await famInput.fill(`${TAG} أسرة أ`);
+  await sk.page.getByRole('option', { name: new RegExp(`${TAG} أسرة أ`) }).first().waitFor({ timeout: 10000 }).catch(() => {});
+  const skOpts = await sk.page.getByRole('option').allInnerTexts();
+  const famLabel = await sk.page.locator('main label', { hasText: /^المستفيد$/ }).count();
+  proof.check('9a. Storekeeper family issue form: «المستفيد» lists the new family', famLabel > 0 && skOpts.some((o) => o.includes(`${TAG} أسرة أ`)), `${skOpts.length} options`);
   await proof.step(sk, 'distribution form');
 
   const cook = await login(browser, 'Cook');

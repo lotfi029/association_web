@@ -29,18 +29,25 @@ for (let i = bens.length + 1; i <= 45; i++) {
 }
 log(`beneficiaries: ${Math.max(45, bens.length)} ${TAG}`);
 
-// ─── inventory: 200 draft receipts in the Storekeeper's store (documents page 3 of 50; d8 needs > 200 for Admin) ──────
+// ─── inventory: 200 draft receipts in the Storekeeper's store (stock entries page 3; d8 needs > 200 for Admin) ──────
 const mine = await must('Storekeeper', 'GET', '/api/inventory/warehouses/mine');
 const wh = mine.warehouses.find((w) => w.code === 'KPROOF-MAIN') ?? mine.warehouses[0];
 const suppliers = list(await must('Admin', 'GET', '/api/suppliers'));
 const donor = suppliers.find((s) => s.isActive);
-const kinds = await must('Admin', 'GET', '/api/inventory/contribution-kinds');
-const goods = kinds.find((k) => k.isActive && k.routesToInventory) ?? kinds.find((k) => k.isActive);
-const receipts = list(await must('Storekeeper', 'GET', `/api/inventory/receipts?warehouseId=${wh.id}`)).filter((r) => (r.notes ?? r.referenceNumber ?? '').includes(TAG));
+// INV2-S8: a receipt is a stock entry (Receipt / Donation; the old ones were migrated with their ids, D5). Draft
+// receipts in this store are counted through the stock entries list (it can't search notes), topped up to 200.
+const drafts = (await must('Storekeeper', 'GET', `/api/inventory/stock-entries?warehouseId=${wh.id}&type=Receipt&status=Draft&page=1&pageSize=1`)).totalCount;
+const receipts = { length: drafts };
 let made = 0;
-for (let i = receipts.length + 1; i <= 200; i++, made++) {
-  await must('Storekeeper', 'POST', '/api/inventory/receipts', {
-    supplierId: donor.id, warehouseId: wh.id, contributionKindId: goods.id, receiptDate: today, referenceNumber: `${TAG}-${i}`, notes: `${TAG} ${i}`,
+for (let i = drafts + 1; i <= 200; i++, made++) {
+  await must('Storekeeper', 'POST', '/api/inventory/stock-entries', {
+    header: {
+      entryType: 'Receipt', purpose: 'Donation', postingDate: today, sourceWarehouseId: null, targetWarehouseId: wh.id, supplierId: donor.id,
+      familyId: null, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null,
+      stockSource: null, stockSourceSupplierId: null, reason: null, referenceNumber: `${TAG}-${i}`, notes: `${TAG} ${i}`,
+    },
+    lines: [],
+    submit: false,
   });
 }
 log(`receipts: ${receipts.length} found, ${made} created in ${wh.code}`);

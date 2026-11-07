@@ -194,7 +194,8 @@ try {
   await p.goto(`${WEB_URL}/login`);
   await signInOnPage(p, 'Admin');
   if (mode !== 'Both') await must('Admin', 'PUT', '/api/inventory/settings/Inventory.KitchenStoreManagedFrom', { value: 'Both' });
-  await p.goto(`${WEB_URL}/inventory/documents?tab=kitchen-stores`);
+  // INV2-S8: «المستندات» is gone; the kitchen-stores tab lives on the purchase-orders page (legacy-map).
+  await p.goto(`${WEB_URL}/inventory/purchase-orders?tab=kitchen-stores`);
   await p.waitForLoadState('networkidle');
   await p.getByLabel('المطبخ').selectOption({ label: `KPROOF-مطبخ ${f.tag}` });
   await p.waitForLoadState('networkidle');
@@ -204,10 +205,16 @@ try {
   const shown = Number((heading ?? '').match(/(\d+)\s*سطر/)?.[1] ?? NaN);
   proof.check('WEBF-3: the store section counts every stock row', shown === Number(rows), `UI «${heading?.trim()}» vs psql ${rows}`);
 
-  await p.getByRole('button', { name: 'تسوية جرد' }).click();
-  await sleep(4000);
-  const lines = await p.locator('.ams-drawer tbody tr').count();
-  proof.check('WEBF-2: the store count has a line per stock row', lines === Number(rows), `count lines ${lines} vs psql ${rows}`);
+  // INV2-S8: the store count drawer («تسوية جرد») is a stock count now — «جرد» opens /inventory/stock-counts/new for the
+  // store, «تحميل الأرصدة» creates the count (a Draft on this run's own KPROOF store) with the snapshot loaded server side.
+  await p.locator('[data-testid="store-count"]').first().click();
+  await p.locator('[data-testid="stock-count-create"]').click();
+  await p.waitForURL(/\/inventory\/stock-counts\/[0-9a-f-]{36}$/, { timeout: 20000 });
+  await p.locator('[data-testid="stock-count-grid"]').waitFor({ timeout: 20000 });
+  const countId = new URL(p.url()).pathname.split('/').at(-1);
+  const count = await must('Admin', 'GET', `/api/inventory/stock-counts/${countId}`);
+  const lines = count.items.length;
+  proof.check('WEBF-2: the store count has a line per stock row', lines === Number(rows), `count ${count.number} lines ${lines} vs psql ${rows}`);
   await s.close();
 } catch (e) {
   proof.fail(`aborted: ${e.stack ?? e}`);

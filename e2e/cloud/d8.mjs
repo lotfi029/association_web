@@ -7,7 +7,8 @@
 //   2. Activity (DA-3) — Home «آخر النشاط» = `GET /api/activity` for the role; its links stay in the role's modules:
 //      the Storekeeper's inventory only, HR's `/leaves` only, the FinanceManager's finance only; the Cook's panel is
 //      whatever its sources allow (the API's answer).
-//   3. The union list (DA-1) — «كل المستندات» is the first InvDocs tab: Admin's total = the API (> 200), page size 100,
+//   3. (INV2-S8: the union list is the stock entries list now — the same checks against /api/inventory/stock-entries.)
+//      The union list (DA-1) — «كل المستندات» is the first InvDocs tab: Admin's total = the API (> 200), page size 100,
 //      two «التالية» → rows 201–300 = the API's page 3; «المسودات فقط» = the API with status=Draft; a row opens its
 //      InvDoc page. The Storekeeper's type filter = the kinds the API returned for it. `?tab=receipts` still opens the
 //      receipts list (the per-type views and their create forms stay).
@@ -19,8 +20,12 @@ const proof = new Proof('d8');
 const browser = await launch();
 const numbers = {};
 const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
+// INV2-S8: the union list («كل المستندات», /api/inventory/documents) is the stock entries list now. Its page read is the
+// one that is neither a count read (pageSize 1) nor the metrics' families-served read.
+const isListRead = (u) =>
+  u.pathname === '/api/inventory/stock-entries' && u.searchParams.get('pageSize') !== '1' && !(u.searchParams.get('purpose') === 'Family' && u.searchParams.has('fromDate') && u.searchParams.get('status') === 'Submitted');
 const docsResp = (page) =>
-  page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/inventory/documents', { timeout: 20000 });
+  page.waitForResponse((r) => r.request().method() === 'GET' && isListRead(new URL(r.url())), { timeout: 20000 });
 const searchResp = (page) =>
   page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/search', { timeout: 20000 });
 
@@ -46,7 +51,7 @@ try {
   const cookName = lib.sql1(`select "FirstNameAr"||' '||"LastNameAr" from hr."AspNetUsers" where "Id"='${f.users.cook.id}'`);
   const product = await f.product('D8');
   const rcv = await f.receipt(f.ids.main, [[product, 5, 4]], { token: f.tokens.sk });
-  numbers.receipt = (await lib.api("GET", `/api/inventory/receipts/${rcv}`, f.tokens.sk)).receiptNumber;
+  numbers.receipt = (await lib.api('GET', `/api/inventory/stock-entries/${rcv}`, f.tokens.sk)).number; // INV2-S8
   log(`data ${f.tag}: ${cookNo} ${cookName}; receipt ${numbers.receipt}`);
 
   // ─── 1a. search as HR ────────────────────────────────────────────────────────────────────────────────────────────
@@ -109,16 +114,16 @@ try {
     const dlg = s.page.locator('[data-testid="search-dialog"]');
     await dlg.waitFor();
     await Promise.all([searchResp(s.page), dlg.locator('input').fill(numbers.receipt)]);
-    const hit = dlg.locator(`[data-kind="receipt"]`, { hasText: numbers.receipt });
+    const hit = dlg.locator(`[data-kind="stock-entry"]`, { hasText: numbers.receipt }); // INV2-S8: kind stock-entry
     const found = await hit.first().waitFor({ timeout: 10000 }).then(() => true, () => false);
     const api = await lib.api('GET', `/api/search?q=${encodeURIComponent(numbers.receipt)}`, f.tokens.sk);
-    proof.check(`Storekeeper: ${numbers.receipt} is found under «المستندات» (kind receipt)`, found && api.groups.some((g) => g.key === 'documents' && g.items.some((i) => i.id === rcv && i.kind === 'receipt')), groupsOf(api));
+    proof.check(`Storekeeper: ${numbers.receipt} is found under «المستندات» (kind stock-entry)`, found && api.groups.some((g) => g.key === 'documents' && g.items.some((i) => i.id === rcv && i.kind === 'stock-entry')), groupsOf(api));
     const emp = await lib.api('GET', `/api/search?q=${encodeURIComponent(cookNo)}`, f.tokens.sk);
     proof.check('Storekeeper: no employees group (no HR.Employees.View)', !emp.groups.some((g) => g.key === 'employees'), groupsOf(emp));
     await hit.first().click();
-    const toDoc = await s.page.waitForURL(new RegExp(`/inventory/documents/receipt/${rcv}$`), { timeout: 10000 }).then(() => true, () => false);
+    const toDoc = await s.page.waitForURL(new RegExp(`/inventory/stock-entries/${rcv}$`), { timeout: 10000 }).then(() => true, () => false);
     const docOk = toDoc && (await s.page.locator('main').getByText(numbers.receipt).first().waitFor({ timeout: 10000 }).then(() => true, () => false));
-    proof.check('Storekeeper: the hit opens the receipt\'s InvDoc page', docOk, s.page.url());
+    proof.check('Storekeeper: the hit opens the receipt\'s stock entry page', docOk, s.page.url());
     await proof.step(s, 'search › receipt');
 
     await visit(s.page, '/home');
@@ -130,19 +135,19 @@ try {
     proof.check('Storekeeper: every activity link is inventory', links.length > 0 && links.every((h) => h.startsWith('/inventory')), links.join(','));
     await proof.step(s, 'home › activity');
 
-    // ─── 3b. the union list as the Storekeeper ───────────────────────────────────────────────────────────────────────
-    const [dr] = await Promise.all([docsResp(s.page), visit(s.page, '/inventory/documents')]);
+    // ─── 3b. the stock entries list as the Storekeeper (INV2-S8: was the union list «الكل») ─────────────────────────
+    const [dr] = await Promise.all([docsResp(s.page), visit(s.page, '/inventory/stock-entries')]);
     const mine = await dr.json();
     const q = new URL(dr.url()).search;
-    const direct = await lib.api('GET', `/api/inventory/documents${q}`, f.tokens.sk);
+    const direct = await lib.api('GET', `/api/inventory/stock-entries${q}`, f.tokens.sk);
     await s.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
     // UIA-P: ams-pager hides while every row fits the smallest page (20) — then the rows are the count.
     const rowCount = await s.page.locator('tr.ams-table-row').count();
     const summary = direct.totalCount > 20 ? await s.page.locator('.ams-pager__summary').innerText() : `${rowCount} صف، بلا ترقيم`;
-    const shown = direct.totalCount > 20 ? summary.includes(String(direct.totalCount)) : rowCount === direct.totalCount;
-    proof.check(`Storekeeper «الكل»: the list = the API (${direct.totalCount}, kinds ${direct.types.join(',')})`, mine.totalCount === direct.totalCount && shown, summary);
-    const typeOpts = await s.page.locator('[data-testid="docs-filters"] select').first().locator('option').allInnerTexts();
-    proof.check('Storekeeper: the type filter offers only the kinds the API returned', typeOpts.length === direct.types.length + 1, typeOpts.join(' | '));
+    const shown = direct.totalCount > 20 ? summary.replace(/[,٬]/g, '').includes(String(direct.totalCount)) : rowCount === direct.totalCount;
+    proof.check(`Storekeeper «الحركات»: the list = the API (${direct.totalCount}, by type ${JSON.stringify(direct.countsByType)})`, mine.totalCount === direct.totalCount && shown, summary);
+    const segs = await s.page.locator('[data-testid="stock-entry-types"]').innerText();
+    proof.check('Storekeeper: the type segment offers «الكل» and the three types', ['الكل', 'وارد', 'منصرف', 'تحويل'].every((w) => segs.includes(w)), segs.replace(/\s+/g, ' '));
     await proof.step(s, 'inventory › all documents');
     await s.context.close();
   }
@@ -181,43 +186,45 @@ try {
     await s.context.close();
   }
 
-  // ─── 3. the union list as Admin: > 200 rows, paging, drafts only, a row → the page ───────────────────────────────
+  // ─── 3. the stock entries list as Admin (INV2-S8: was the union list): > 200 rows, paging, drafts only, a row → page ─
   {
     const s = await login(browser, 'Admin');
-    const [dr] = await Promise.all([docsResp(s.page), visit(s.page, '/inventory/documents')]);
+    const [dr] = await Promise.all([docsResp(s.page), visit(s.page, '/inventory/stock-entries')]);
     const first = await dr.json();
     await s.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
-    proof.check('Admin: «الكل» is the first InvDocs tab and selected', (await s.page.locator(`${tabSel('all')}[aria-selected="true"], ${tabSel('all')}[aria-current]`).count()) > 0 || (await s.page.locator('.hub [role="tab"]').first().getAttribute('data-tab-id')) === 'all');
-    proof.check(`Admin: more than 200 documents (${first.totalCount})`, first.totalCount > 200, `${first.totalCount}`);
+    proof.check(`Admin: more than 200 stock entries (${first.totalCount})`, first.totalCount > 200, `${first.totalCount}`);
     numbers.total = first.totalCount;
     const [r100] = await Promise.all([docsResp(s.page), s.page.locator('.ams-pager__size select').selectOption('100')]);
     await r100.finished();
+    let last = r100;
     for (let i = 0; i < 2; i++) {
-      await Promise.all([docsResp(s.page), s.page.getByRole('button', { name: 'الصفحة التالية' }).click()]);
+      [last] = await Promise.all([docsResp(s.page), s.page.getByRole('button', { name: 'الصفحة التالية' }).click()]);
     }
-    await s.page.waitForTimeout(400);
+    await s.page.waitForTimeout(600);
     const sum = await s.page.locator('.ams-pager__summary').innerText();
-    const p3 = await lib.api('GET', '/api/inventory/documents?page=3&size=100', f.tokens.admin);
-    const shown = await s.page.$$eval('tr.ams-table-row [data-doc]', (els) => els.map((e) => e.getAttribute('data-doc')));
-    proof.check(`Admin: rows 201–300 = the API page 3 (${sum})`, sum.includes('201') && sum.includes('300') && JSON.stringify(shown) === JSON.stringify(p3.items.map((x) => x.number)), `${shown[0]}…${shown.at(-1)} vs ${p3.items[0]?.number}…${p3.items.at(-1)?.number}`);
-    await proof.step(s, 'all documents › page 3 of 100');
-    const [dd] = await Promise.all([docsResp(s.page), s.page.locator('[data-testid="drafts-only"]').click()]);
+    const p3 = await lib.api('GET', `/api/inventory/stock-entries${new URL(last.url()).search}`, f.tokens.admin);
+    const shown = (await s.page.locator('tr.ams-table-row b.num').allInnerTexts()).map((t) => t.trim());
+    proof.check(`Admin: rows 201–300 = the API page 3 (${sum})`, new URL(last.url()).searchParams.get('page') === '3' && sum.includes('201') && sum.includes('300') && JSON.stringify(shown) === JSON.stringify(p3.items.map((x) => x.number)), `${shown[0]}…${shown.at(-1)} vs ${p3.items[0]?.number}…${p3.items.at(-1)?.number}`);
+    await proof.step(s, 'stock entries › page 3 of 100');
+    const [dd] = await Promise.all([docsResp(s.page), s.page.getByLabel('الحالة').selectOption('Draft')]);
     const drafts = await dd.json();
-    const apiDrafts = await lib.api('GET', '/api/inventory/documents?page=1&size=100&status=Draft', f.tokens.admin);
-    proof.check(`Admin «المسودات فقط» = the API (${apiDrafts.totalCount})`, drafts.totalCount === apiDrafts.totalCount && drafts.items.every((x) => x.status === 'Draft'));
-    await s.page.locator('[data-testid="drafts-only"]').click();
+    const apiDrafts = await lib.api('GET', `/api/inventory/stock-entries${new URL(dd.url()).search}`, f.tokens.admin);
+    proof.check(`Admin «الحالة: مسودة» = the API (${apiDrafts.totalCount})`, drafts.totalCount === apiDrafts.totalCount && drafts.items.every((x) => x.status === 'Draft'));
+    await Promise.all([docsResp(s.page), s.page.getByLabel('الحالة').selectOption('')]);
     await s.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
     await shoot(s, 'd8-documents-all', { table: true });
-    await latin(s, '«كل المستندات»');
+    await latin(s, '«حركات المخزون»', 'main', ['IN', 'OUT', 'TRF', 'CNT', 'ADJ', 'DST', 'TRF_', 'RET']);
     const row = s.page.locator('tr.ams-table-row').first();
-    const num = await row.locator('[data-doc]').getAttribute('data-doc');
+    const num = (await row.locator('b.num').innerText()).trim();
     await row.click();
-    const opened = await s.page.waitForURL(/\/inventory\/documents\/[a-z-]+\/[0-9a-f-]{36}$/, { timeout: 10000 }).then(() => true, () => false);
-    proof.check(`Admin: a row (${num}) opens its InvDoc page`, opened && (await s.page.locator('main').getByText(num).first().waitFor({ timeout: 10000 }).then(() => true, () => false)), s.page.url());
-    await proof.step(s, 'all documents › row → page');
+    const opened = await s.page.waitForURL(/\/inventory\/stock-entries\/[0-9a-f-]{36}$/, { timeout: 10000 }).then(() => true, () => false);
+    proof.check(`Admin: a row (${num}) opens its stock entry page`, opened && (await s.page.locator('main').getByText(num).first().waitFor({ timeout: 10000 }).then(() => true, () => false)), s.page.url());
+    await proof.step(s, 'stock entries › row → page');
+    // INV2-S8: the old per-type tab redirects to the stock entries list narrowed to receipts.
     await visit(s.page, '/inventory/documents?tab=receipts');
-    proof.check('Admin: `?tab=receipts` still opens the receipts list', await s.page.locator(`${tabSel('receipts')}`).first().getAttribute('aria-selected').then((v) => v === 'true', () => false));
-    await proof.step(s, 'receipts tab kept');
+    const ru = new URL(s.page.url());
+    proof.check('Admin: `/inventory/documents?tab=receipts` → /inventory/stock-entries?type=Receipt', ru.pathname === '/inventory/stock-entries' && ru.searchParams.get('type') === 'Receipt' && !ru.searchParams.has('tab'), ru.pathname + ru.search);
+    await proof.step(s, 'old receipts tab redirects');
     await s.context.close();
   }
 } catch (error) {

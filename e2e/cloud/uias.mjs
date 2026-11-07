@@ -104,7 +104,7 @@ try {
       proof.check(`1100×${height}: the last module's («${last}») menu is whole and beside the rail`, Boolean(inside), JSON.stringify(box));
       await s.page.screenshot({ path: new URL(`./out/uias-flyout-1100x${height}.png`, import.meta.url).pathname });
     }
-    for (const path of ['/inventory/documents', '/finance/transactions', '/beneficiaries']) {
+    for (const path of ['/inventory/stock-entries', '/finance/transactions', '/beneficiaries']) { // INV2-S8: was /inventory/documents
       await visit(s.page, path);
       await s.page.hover('[data-mod-id="kit"]');
       await s.page.waitForTimeout(400);

@@ -8,8 +8,10 @@ const PAGES = [
   ['batches', '/inventory/stock?tab=batches'],
   ['inventory transactions', '/inventory/stock?tab=transactions'],
   ['kitchen requests', '/inventory/kitchen-requests?tab=requests'],
-  ['receipts', '/inventory/documents?tab=receipts'],
-  ['returns', '/inventory/documents?tab=returns'],
+  // INV2-S8: the receipts / returns lists are the stock entries list (receipts) and the stock counts list.
+  ['receipts', '/inventory/stock-entries?type=Receipt'],
+  ['returns', '/inventory/stock-entries?type=Receipt&purpose=FamilyReturn'],
+  ['stock counts', '/inventory/stock-counts'],
   ['products', '/inventory/products'],
   ['suppliers', '/suppliers'],
   ['meal batches', '/kitchen/meals?tab=batches'],

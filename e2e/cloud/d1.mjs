@@ -213,8 +213,9 @@ try {
   const im = await login(browser, 'InventoryManager');
   const imClaims = await tokenClaims(im.page);
   for (const [label, url, tab] of [
-    ['Inventory kitchen-store view', '/inventory/documents?tab=kitchen-stores', 'kitchen-stores'],
-    ['Inventory purchase orders', '/inventory/documents?tab=purchase-orders', 'purchase-orders'],
+    // INV2-S8: «المستندات» is gone — both tabs live on the purchase-orders page now (legacy-map).
+    ['Inventory kitchen-store view', '/inventory/purchase-orders?tab=kitchen-stores', 'kitchen-stores'],
+    ['Inventory purchase orders', '/inventory/purchase-orders?tab=purchase-orders', 'purchase-orders'],
     ['catalogue by product', '/suppliers?tab=catalogue', 'catalogue'],
   ]) {
     const holder = tab === 'catalogue' && !imClaims.permissions.includes('Inventory.SupplierProducts.View') ? adm : im;
@@ -237,7 +238,7 @@ try {
   await visit(adm.page, '/home');
   await adm.page.screenshot({ path: new URL('./out/d1-home-1440.png', import.meta.url).pathname });
   await proof.sweep(adm, 'd1-home', {});
-  await visit(adm.page, '/inventory/documents?tab=receipts');
+  await visit(adm.page, '/inventory/stock-entries?type=Receipt'); // INV2-S8: the receipts list is the stock entries list
   await adm.page.screenshot({ path: new URL('./out/d1-docs-1440.png', import.meta.url).pathname });
   await proof.sweep(adm, 'd1-docs', { table: true });
   await adm.page.setViewportSize({ width: 1024, height: 800 });

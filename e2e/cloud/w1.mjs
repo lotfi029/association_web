@@ -10,6 +10,15 @@ const numbers = {};
 const drawer = (page) => page.locator('.ams-drawer');
 // D1 (design v2): an old nav item's badge, read from the bell (login.mjs `navBadge`).
 const badge = (page, navId) => navBadge(page, navId);
+// INV2-S8: the old per-document draft badges (dRcv, dAdj, …) are one `dEnt` badge (Draft stock entries except Draft
+// kitchen returns); login.mjs `navBadge` has no old nav item for it, so it is read from the bell directly.
+async function dEnt(page) {
+  const el = page.locator('[data-bell-key="dEnt"] .tb__pop-count');
+  return (await el.count()) ? Number(((await el.textContent()) ?? '').trim()) : null;
+}
+const draftEntries = async (token) =>
+  (await lib.api('GET', '/api/inventory/stock-entries?status=Draft&page=1&pageSize=1', token)).totalCount -
+  (await lib.api('GET', '/api/inventory/stock-entries?status=Draft&purpose=KitchenReturn&page=1&pageSize=1', token)).totalCount;
 
 try {
   // ─── data (API, KPROOF) ────────────────────────────────────────────────────────────────────────────
@@ -38,7 +47,7 @@ try {
   numbers.distribution = (await lib.api('GET', `/api/meal-distributions/${dist}`, km)).number;
   // G2/G3/G5: a Draft receipt at the fixture's main warehouse, as the Storekeeper
   const draftReceipt = await f.receipt(f.ids.main, [[rice, 3, 12.5]], { token: sk, confirm: false });
-  numbers.draftReceipt = (await lib.api('GET', `/api/inventory/receipts/${draftReceipt}`, sk)).receiptNumber;
+  numbers.draftReceipt = (await lib.api('GET', `/api/inventory/stock-entries/${draftReceipt}`, sk)).number; // INV2-S8
   // G2: a Draft receipt the Storekeeper can't see (a warehouse it doesn't keep) — Admin's dRcv is then higher
   const otherWh = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W1-${f.tag}`, nameAr: `KPROOF-مخزن W1 ${f.tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF W1' })).id;
   await f.receipt(otherWh, [[rice, 1, 12.5]], { confirm: false });
@@ -68,60 +77,73 @@ try {
     `badge ${kmb ?? 'none'}, expiredMealsNotWrittenOff ${dash.expiredMealsNotWrittenOff}, mealsExpiringSoon ${dash.mealsExpiringSoon}`);
   await cook.context.close();
 
-  // ─── G2: Admin's counts never show for the Storekeeper; a confirm drops dRcv at once ───────────────
+  // ─── G2: Admin's counts never show for the Storekeeper; a submit drops dEnt at once (INV2-S8: dRcv → dEnt) ─────
   const adm = await login(browser, 'Admin');
-  await visit(adm.page, '/inventory/receipts');
-  const adminCounts = { dRcv: await badge(adm.page, 'rcv'), dAdj: await badge(adm.page, 'adjs') };
+  await visit(adm.page, '/inventory/stock-entries');
+  await adm.page.waitForLoadState('networkidle');
+  const adminCounts = { dEnt: await dEnt(adm.page) };
   await adm.page.getByRole('button', { name: 'تسجيل الخروج' }).click();
   await adm.page.waitForURL('**/login');
   // same browser context = same tab state; sign in as the Storekeeper and sample the badges at once and after settling
   await signInOnPage(adm.page, 'Storekeeper');
-  const early = await adm.page.evaluate(() => ({
-    rcv: document.querySelector('.hub [role="tab"][data-tab-id="receipts"] .ams-tabs__count')?.textContent?.trim() ?? null,
-  }));
+  const early = { dEnt: await dEnt(adm.page) };
   await adm.page.waitForLoadState('networkidle');
   const skSession = { ...adm, role: 'Storekeeper' };
-  await visit(adm.page, '/inventory/receipts');
-  const skBefore = await badge(adm.page, 'rcv');
-  const skDrafts = (await lib.api('GET', `/api/inventory/receipts?status=Draft`, sk)).length;
-  proof.check('G2 after Admin → sign out → Storekeeper: dRcv is the Storekeeper\'s own count, never Admin\'s', skBefore === skDrafts && adminCounts.dRcv > skDrafts && early.rcv !== String(adminCounts.dRcv),
-    `Admin dRcv ${adminCounts.dRcv}, Storekeeper dRcv ${skBefore} (its drafts ${skDrafts}); first-paint rcv badge ${early.rcv ?? 'none'}`);
-  // G3: header edit offers only operable warehouses
-  await visit(adm.page, `/inventory/receipts?open=${draftReceipt}`);
-  await drawer(adm.page).getByRole('button', { name: 'تعديل البيانات' }).click();
-  const whOptions = (await drawer(adm.page).getByLabel('المخزن').locator('option').allInnerTexts()).filter((o) => !o.startsWith('—'));
+  await visit(adm.page, '/inventory/stock-entries');
+  await adm.page.waitForLoadState('networkidle');
+  const skBefore = await dEnt(adm.page);
+  const skDrafts = await draftEntries(sk);
+  proof.check('G2 after Admin → sign out → Storekeeper: dEnt is the Storekeeper\'s own count, never Admin\'s', skBefore === skDrafts && adminCounts.dEnt > skDrafts && early.dEnt !== adminCounts.dEnt,
+    `Admin dEnt ${adminCounts.dEnt}, Storekeeper dEnt ${skBefore} (its drafts ${skDrafts}); first-paint ${early.dEnt ?? 'none'}`);
+  // G3: header edit offers only operable warehouses (INV2-S8: the stock entry edit form's «إلى مخزن»)
+  await visit(adm.page, `/inventory/stock-entries/${draftReceipt}/edit`);
+  await adm.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
+  const target = adm.page.getByLabel('إلى مخزن');
+  await target.waitFor({ timeout: 10000 });
+  await adm.page.waitForTimeout(800);
+  const whOptions = await target.evaluate((sel) => [...sel.options].filter((o) => o.value).map((o) => o.textContent.trim()));
   const mine = await lib.api('GET', '/api/inventory/warehouses/mine', sk);
   const operable = mine.warehouses.filter((w) => w.isActive && w.canOperate).map((w) => w.nameAr);
   proof.check('G3 Storekeeper: receipt header edit offers only operable warehouses', whOptions.length > 0 && whOptions.every((o) => operable.includes(o)) && whOptions.length === operable.length,
     `options [${whOptions.join('، ')}] = operable [${operable.join('، ')}]`);
-  await drawer(adm.page).getByRole('button', { name: 'إلغاء' }).first().click();
   // G5: a fraction on a whole unit is refused before any request
-  await drawer(adm.page).getByRole('button', { name: '+ إضافة سطر' }).click();
-  await drawer(adm.page).getByLabel('الصنف').selectOption({ label: `KPROOF-صنف بالقطعة ${f.tag}` });
-  await drawer(adm.page).getByLabel('الكمية', { exact: true }).fill('2.5');
+  const main = adm.page.locator('main');
+  await main.getByRole('button', { name: 'سطر' }).click();
+  await main.getByPlaceholder('ابحث عن صنف…').last().fill(`KPROOF-صنف بالقطعة ${f.tag}`);
+  await adm.page.getByRole('option', { name: `KPROOF-صنف بالقطعة ${f.tag}` }).first().click();
+  const qty = main.getByLabel('الكمية', { exact: true }).last();
+  await qty.fill('2.5');
   const before = skSession.net.length;
-  await drawer(adm.page).getByRole('button', { name: 'إضافة', exact: true }).click();
-  await adm.page.waitForTimeout(400);
-  const posted = skSession.net.slice(before).filter((c) => c.method === 'POST');
-  const g5msg = await drawer(adm.page).locator('.inline-error').innerText().catch(() => '');
-  const step = await drawer(adm.page).getByLabel('الكمية', { exact: true }).getAttribute('step');
-  proof.check('G5 Storekeeper: 2.5 of a whole-unit product is refused client-side (step 1, no POST)', posted.length === 0 && g5msg.includes('لا تقبل الكسور') && step === '1',
-    `step=${step}; «${g5msg}»; POSTs ${posted.length}`);
-  await drawer(adm.page).getByLabel('الكمية', { exact: true }).fill('2');
-  await drawer(adm.page).getByRole('button', { name: 'إضافة', exact: true }).click();
-  await adm.page.waitForLoadState('networkidle');
-  // G2: confirming the Draft receipt drops dRcv without a navigation
-  await drawer(adm.page).getByRole('button', { name: 'تأكيد الاستلام' }).click();
-  await adm.page.waitForLoadState('networkidle');
+  await adm.page.locator('[data-testid="se-save-draft"]').click();
   await adm.page.waitForTimeout(600);
-  const skAfter = await badge(adm.page, 'rcv');
-  proof.check('G2 Storekeeper confirms a Draft receipt → dRcv drops at once', (skAfter ?? 0) === (skBefore ?? 0) - 1, `${numbers.draftReceipt}: dRcv ${skBefore} → ${skAfter ?? 0}`);
+  const posted = skSession.net.slice(before).filter((c) => c.method === 'PUT' || c.method === 'POST');
+  const g5msg = await adm.page.locator('[data-testid="se-error"]').innerText().catch(() => '');
+  const step = await qty.getAttribute('step');
+  proof.check('G5 Storekeeper: 2.5 of a whole-unit product is refused client-side (step 1, no PUT)', posted.length === 0 && g5msg.includes('لا تقبل الكسور') && step === '1',
+    `step=${step}; «${g5msg}»; writes ${posted.length}`);
+  await qty.fill('2');
+  await Promise.all([
+    adm.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/inventory/stock-entries/${draftReceipt}`)),
+    adm.page.locator('[data-testid="se-save-draft"]').click(),
+  ]);
+  await adm.page.waitForURL(new RegExp(`/inventory/stock-entries/${draftReceipt}$`), { timeout: 15000 });
+  // G2: submitting the Draft receipt drops dEnt without a navigation
+  await Promise.all([
+    adm.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/inventory/stock-entries/${draftReceipt}/submit`)),
+    adm.page.locator('[data-testid="se-submit"]').click(),
+  ]);
+  await adm.page.waitForLoadState('networkidle');
+  await adm.page.waitForTimeout(800);
+  const skAfter = await dEnt(adm.page);
+  proof.check('G2 Storekeeper submits a Draft receipt → dEnt drops at once', (skAfter ?? 0) === (skBefore ?? 0) - 1, `${numbers.draftReceipt}: dEnt ${skBefore} → ${skAfter ?? 0}`);
   await proof.step(skSession, `G2/G3/G5 receipt ${numbers.draftReceipt}`);
   // G7: stock page — every batch column resolves (no «—» for a real batch), rows keyed by warehouse
   await visit(adm.page, '/inventory/stock');
   await proof.step(skSession, 'G7 stock page');
   await proof.sweep(skSession, 'w1-sk-stock', { table: true });
-  // G4: issue from the request — the kitchen is locked from the URL, no request-list fetch on the issue page
+  // G4: issue from the request (INV2-S8: the stock entry form, Issue / Kitchen, preset to the request's kitchen and
+  // request with its lines; the form reads that kitchen's open requests for its own picker, so the old «no request-list
+  // fetch» no longer applies)
   await visit(adm.page, '/inventory/kitchen-requests');
   await proof.sweep(skSession, 'w1-sk-kitchen-requests');
   // the open queue can hold more than a page (50): filter to the fixture kitchen, as w3 does
@@ -131,16 +153,15 @@ try {
   ]);
   const row = adm.page.locator('.row', { hasText: numbers.request });
   await row.waitFor({ timeout: 10000 });
-  const mark = skSession.net.length;
   await row.getByRole('button', { name: 'صرف من هذا الطلب' }).click();
-  await adm.page.waitForURL(atLegacy('/inventory/kitchen-issues')); // D1: → /inventory/kitchen-requests?tab=issues
-  await adm.page.getByText(`مرتبط بالطلب`, { exact: false }).first().waitFor({ timeout: 5000 }).catch(() => undefined);
-  const kitchenSelect = adm.page.locator('app-kitchen-issues-list-page, body').getByLabel('المطبخ').first();
-  const locked = await kitchenSelect.isDisabled().catch(() => false);
-  const reqFetches = skSession.net.slice(mark).filter((c) => c.path.startsWith('/api/inventory/kitchen-requests'));
-  const pageText = await adm.page.locator('main').innerText();
-  proof.check('G4 Storekeeper: issue form opens with the kitchen locked to the request, without fetching the request list',
-    locked && reqFetches.length === 0 && pageText.includes(numbers.request), `kitchen disabled=${locked}, request-list fetches ${reqFetches.length} ${reqFetches.map((c) => c.path).join(" ")}, shows ${numbers.request}: ${pageText.includes(numbers.request)}`);
+  await adm.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('requestId') === request, { timeout: 10000 });
+  await adm.page.locator('[data-testid="se-kitchen"]').waitFor({ timeout: 10000 });
+  await adm.page.waitForTimeout(1500);
+  const kitchenValue = await adm.page.getByLabel('المطبخ', { exact: true }).inputValue();
+  const requestValue = await adm.page.getByLabel('طلب المطبخ', { exact: true }).inputValue();
+  const lineQty = await adm.page.locator('main').getByLabel('الكمية', { exact: true }).first().inputValue();
+  proof.check('G4 Storekeeper: «صرف من هذا الطلب» opens the issue form preset to the request\'s kitchen, the request and its line',
+    kitchenValue === f.ids.kitchen && requestValue === request && Number(lineQty) === 4, `kitchen ${kitchenValue === f.ids.kitchen}, request ${requestValue === request}, qty ${lineQty}`);
   await proof.step(skSession, `G4 issue from ${numbers.request}`);
   await adm.context.close();
 
@@ -151,22 +172,20 @@ try {
   const seededMain = (await lib.api('GET', '/api/inventory/warehouses?includeInactive=true', admin)).find((w) => w.code === 'KPROOF-MAIN');
   const seededKitchen = (await lib.api('GET', '/api/kitchens?includeInactive=true', admin)).find((k) => k.nameAr === 'KPROOF-مطبخ');
   await f.receipt(seededMain.id, [[rice, 6, 12.5, null, null]]);
-  const issue = (await lib.api('POST', '/api/inventory/kitchen-issues', f.tokens.im, { warehouseId: seededMain.id, kitchenId: seededKitchen.id, requestId: null })).id;
-  numbers.issue = (await lib.api('GET', `/api/inventory/kitchen-issues/${issue}`, f.tokens.im)).number;
-  await visit(im.page, `/inventory/kitchen-issues?open=${issue}`);
-  const canOverride = await drawer(im.page).getByRole('button', { name: '+ إضافة سطر' }).count();
+  // INV2-S8: a Draft Issue / Kitchen stock entry with one rice line, opened in its edit form.
+  const issueEntry = await f.entry({ entryType: 'Issue', purpose: 'Kitchen', sourceWarehouseId: seededMain.id, kitchenId: seededKitchen.id }, [[rice, 1]], { submit: false, token: f.tokens.im });
+  const issue = issueEntry.id;
+  numbers.issue = issueEntry.number;
+  await visit(im.page, `/inventory/stock-entries/${issue}/edit`);
+  await im.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
+  const batchSelect = im.page.locator('main').getByLabel('الدفعة').first();
   let overrideOptions = [];
-  if (canOverride) {
-    await drawer(im.page).getByRole('button', { name: '+ إضافة سطر' }).click();
-    await drawer(im.page).getByLabel('الصنف').selectOption({ label: (await lib.api('GET', '/api/inventory/products?includeInactive=true', admin)).find((p) => p.id === rice).nameAr });
-    const toggle = drawer(im.page).getByLabel(/تجاوز/);
-    if (await toggle.count()) await toggle.first().check();
+  if (await batchSelect.waitFor({ timeout: 10000 }).then(() => true, () => false)) {
     await im.page.waitForTimeout(1500);
-    const batchSelect = drawer(im.page).getByLabel('الدفعة');
-    overrideOptions = (await batchSelect.count()) ? (await batchSelect.locator('option').allInnerTexts()).filter((o) => !o.startsWith('—')) : [];
+    overrideOptions = await batchSelect.evaluate((sel) => [...sel.options].filter((o) => o.value).map((o) => o.textContent.trim()));
   }
-  proof.check('G8 InventoryManager: override batches = stock rows with qty > 0, labelled with number, quantity and expiry',
-    overrideOptions.length > 0 && overrideOptions.every((o) => o.includes('متاح')), `${numbers.issue}: [${overrideOptions.join(' | ')}]`);
+  proof.check('G8 InventoryManager: override batches = stock rows with qty > 0, labelled with number, expiry and quantity',
+    overrideOptions.length > 0 && overrideOptions.every((o) => o.split(' · ').length === 3), `${numbers.issue}: [${overrideOptions.join(' | ')}]`);
   await proof.step(im, `G8 issue ${numbers.issue} override options`);
   // G11: the supplier catalogue — pick a product, its suppliers list
   await visit(im.page, '/suppliers/catalogue');

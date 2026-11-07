@@ -84,7 +84,7 @@ try {
   // ─── 4. wording ──────────────────────────────────────────────────────────────────────────────────────────────────
   const [lres] = await Promise.all([waitList(a.page, '/api/families'), visit(a.page, '/beneficiaries')]);
   const fid = (await lres.json())[0]?.id;
-  const pages = ['/beneficiaries', `/beneficiaries/${fid}/general`, `/beneficiaries/${fid}/members`, '/beneficiaries/waiting', '/sponsors', '/finance/sponsorships?tab=sponsorships', '/inventory/documents?tab=distributions&new=1', '/kitchen/distributions'];
+  const pages = ['/beneficiaries', `/beneficiaries/${fid}/general`, `/beneficiaries/${fid}/members`, '/beneficiaries/waiting', '/sponsors', '/finance/sponsorships?tab=sponsorships', '/inventory/stock-entries/new?type=Issue&purpose=Family', '/kitchen/distributions']; // INV2-S8: the family issue form
   const oldHits = [];
   for (const p of pages) {
     await visit(a.page, p);
@@ -97,7 +97,7 @@ try {
   await a.page.waitForTimeout(900);
   const famText = await a.page.locator('body').innerText();
   proof.check('§8.4 the household page says «العائل» and «أفراد الأسرة»', famText.includes('العائل') && famText.includes('أفراد الأسرة'));
-  await visit(a.page, '/inventory/documents?tab=distributions&new=1');
+  await visit(a.page, '/inventory/stock-entries/new?type=Issue&purpose=Family'); // INV2-S8: the stock entry form
   await a.page.waitForTimeout(1200);
   proof.check('§8.4 the inventory picker says «المستفيد»', (await a.page.locator('body').innerText()).includes('المستفيد'));
 

@@ -10170,3 +10170,35 @@ hex / date / NameEn 0; `git diff master -- src/app/layout/shell/` empty.
 - **Fix found at Z:** the wizard reopened on its last step when the host closed it through `open` (`ui/form-wizard/form-wizard.ts`, spec added).
 - **API:** `rd2` 11/11 on a quiet API (Z-7: proof 8 counts log lines and was inflated by concurrent e2e traffic).
 - Blockers: none. Open questions Q1, Q2 (RUN-STATE).
+
+## INV2-S7 — stock entries: list, form and view (cloud, claude/festive-mayer-tn3amq)
+
+API side: lotfi029/association_api#41 (`INV2-S2a … S6`). **Release API and web together; never merge one alone.**
+
+- **Built:** «حركات المخزون» — one screen set for receipts, issues and transfers:
+  - the list (`/inventory/stock-entries`: metrics, type segments, filters, `ams-pager`);
+  - the full-page form (`/new`, `/<id>/edit`: type cards, purpose chips, a header per purpose, lines with «المتاح», FEFO preview and the batch, «حفظ وترحيل» / «حفظ كمسودة»);
+  - the view (`/<id>`: actions from `allowedActions`, ledger rows, attachments, cancel / receive / amend).
+- **Supporting changes:**
+  - data service and models: `data/inventory/stock-entries-api.service.ts`, `models/stock-entry.model.ts`;
+  - IA page `stockentries`;
+  - the new `StockEntries.*` / `StockCounts.*` permissions in the mirror; the old ones go in S8;
+  - labels: type, purpose, status, stock source and attachment kind.
+- **Review fixes (`440e3e1`):**
+  - a proof attachment is only offered or removable while Draft;
+  - a supplier return's batch list is filtered by the chosen supplier;
+  - a donation can be from any supplier that is not a vendor, and a supplier return from any supplier;
+  - a Donation keeps its PO link on edit;
+  - the PO prefill is gated like the PO read, and needs Sent or PartiallyReceived;
+  - the kitchen-request prefill needs Submitted or PartiallyIssued;
+  - the view resets when moving to another entry;
+  - «مستفيدون استلموا هذا الشهر» shows «n+» past one page.
+  
+  Deferred: the return prefill does not subtract earlier returns (the API's 409 names the cap).
+- **Gates:**
+  - `ng lint`: «All files pass linting.»
+  - build: «Application bundle generation complete.»
+  - tests: «Test Files 82 passed (82) · Tests 570 passed (570)»
+  - hex / date / NameEn: 0 / 0 / 0
+- **Screenshots:** `docs/inv2-shots/` (1440 / 768 / 390) and the prototype in `docs/inv2-proto-shots/`.
+- **Walkthrough data:** IN-000816 (a donation receipt) and OUT-000530 (a family issue), both submitted through the form.

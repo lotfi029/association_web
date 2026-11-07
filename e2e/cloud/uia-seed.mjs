@@ -38,6 +38,9 @@ const donor = suppliers.find((s) => s.isActive);
 // receipts in this store are counted through the stock entries list (it can't search notes), topped up to 200.
 const drafts = (await must('Storekeeper', 'GET', `/api/inventory/stock-entries?warehouseId=${wh.id}&type=Receipt&status=Draft&page=1&pageSize=1`)).totalCount;
 const receipts = { length: drafts };
+// a Draft needs a line (StockEntry.NoItems): any active, non-lendable, untracked product
+const products = list(await must('Admin', 'GET', '/api/inventory/products'));
+const lineProduct = products.find((p) => p.isActive && !p.isLendable && !p.isBatchTracked);
 let made = 0;
 for (let i = drafts + 1; i <= 200; i++, made++) {
   await must('Storekeeper', 'POST', '/api/inventory/stock-entries', {
@@ -46,7 +49,7 @@ for (let i = drafts + 1; i <= 200; i++, made++) {
       familyId: null, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null,
       stockSource: null, stockSourceSupplierId: null, reason: null, referenceNumber: `${TAG}-${i}`, notes: `${TAG} ${i}`,
     },
-    lines: [],
+    lines: [{ productId: lineProduct.id, quantity: 1 }],
     submit: false,
   });
 }

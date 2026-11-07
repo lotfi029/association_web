@@ -32,9 +32,8 @@ try {
   await f.receipt(W, [[P, 5, 10, `KPROOF-A-${f.tag}`, lib.dayOffset(20)]], { supplierId: donA });
   await f.receipt(W, [[P, 5, 11, `KPROOF-B-${f.tag}`, lib.dayOffset(60)]], { supplierId: venB });
   // association stock: an untracked product counted up from 0 to 4 (no supplier on its batch)
-  const adj = (await lib.api('POST', '/api/inventory/adjustments', admin, { warehouseId: W, adjustmentDate: lib.today(), reason: 'PhysicalCountDifference', reasonText: 'KPROOF W2: رصيد الجمعية' })).id;
-  await lib.api('POST', `/api/inventory/adjustments/${adj}/items`, admin, { productId: Q, batchId: null, countedQuantity: 4 });
-  await lib.api('PUT', `/api/inventory/adjustments/${adj}/confirm`, admin, undefined, [204]);
+  // INV2-S8: an adjustment is a stock count (a row added for Q, counted 4, submitted).
+  await f.count(W, [[Q, 4]], { reasonText: 'KPROOF W2: رصيد الجمعية' });
   // W2: VEN-B stock only (no association stock), kept by the Storekeeper
   const W2 = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-W2-${f.tag}`, nameAr: `KPROOF-مخزن مصدر ${f.tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF W2' })).id;
   await lib.api('POST', `/api/inventory/warehouses/${W2}/keepers`, admin, { employeeId: f.users.sk.id });
@@ -45,153 +44,140 @@ try {
   const pName = (await lib.api('GET', '/api/inventory/products?includeInactive=true', admin)).find((p) => p.id === P).nameAr;
   log(`data ${f.tag}: warehouse ${whName}, product ${pName}`);
 
+  // INV2-S8: the distribution drawer (header + add-line + confirm) is the stock entry form (Issue / Family, with its
+  // «مصدر المخزون») and its page. Allocation now happens at submit (FEFO among the source's batches), previewed per line.
+  const H = { entryType: 'Issue', purpose: 'Family', postingDate: lib.today(), sourceWarehouseId: W, targetWarehouseId: null, supplierId: null, familyId: f.ids.beneficiary, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null, stockSource: 'Any', stockSourceSupplierId: null, reason: null, referenceNumber: null, notes: 'KPROOF W2' };
+  const batches = await lib.api('GET', `/api/inventory/batches?warehouseId=${W}&pageSize=200`, sk);
+  const batchA = batches.items.find((b) => b.batchNumber === `KPROOF-A-${f.tag}`).batchId;
   const s = await login(browser, 'Storekeeper');
   // ─── create with source VEN-B (UI) ─────────────────────────────────────────────────────────────────
-  await visit(s.page, '/inventory/distributions');
-  // D1 run: the header warehouse defaults to the Storekeeper's first kept warehouse, which on a fresh database is another
-  // fixture's — pick this proof's own (as w3 picks its kitchen), so the list shows the documents it creates.
-  await s.page.locator('#app-shell-warehouse-scope').selectOption(W);
-  await s.page.waitForLoadState('networkidle');
-  await s.page.getByRole('button', { name: 'صرف جديد' }).click();
-  await selectByPrefix(s.page.getByLabel('الأسرة'), benName);
-  await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });
-  await s.page.waitForResponse((r) => r.url().includes('/distributions/sources'));
-  // D2 run: the radios render a tick after the response — wait for the option (≤ 5 s) before reading them.
-  await s.page.locator('.source-group .radio-row', { hasText: 'مخزون الجمعية' }).waitFor({ timeout: 5000 }).catch(() => {});
-  const radios = await s.page.locator('.source-group .radio-row').allInnerTexts();
-  proof.check('W2 create: the source radios include «مخزون الجمعية» when W has unattributed stock', radios.some((r) => r.includes('مخزون الجمعية')), radios.join(' | '));
-  await s.page.locator('.source-group').getByLabel('مورد / متبرع').check();
-  await s.page.getByLabel('المورد / المتبرع').locator('option', { hasText: 'KPROOF-VEN-B' }).waitFor({ state: 'attached' });
-  const supplierOpts = await s.page.getByLabel('المورد / المتبرع').locator('option').allInnerTexts();
-  proof.check('W2 create: suppliers labelled «الاسم — النوع (المتاح: N)» from sources', supplierOpts.some((o) => o.startsWith('KPROOF-VEN-B — مورد (المتاح:')) && supplierOpts.some((o) => o.startsWith('KPROOF-DON-A — متبرع مؤسسي (المتاح:')),
+  await visit(s.page, '/inventory/stock-entries/new?type=Issue&purpose=Family');
+  await s.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
+  await s.page.getByPlaceholder('ابحث بالاسم أو الرقم…').first().fill(benName);
+  await s.page.getByRole('option', { name: new RegExp(benName) }).first().click();
+  await Promise.all([
+    s.page.waitForResponse((r) => r.url().includes('/api/inventory/stock-entries/sources') && r.url().includes(W)),
+    s.page.getByLabel('من مخزن').selectOption({ label: whName }),
+  ]);
+  await s.page.waitForTimeout(500);
+  const sourceSel = s.page.getByLabel('مصدر المخزون');
+  const radios = await sourceSel.locator('option').allInnerTexts();
+  proof.check('W2 create: the stock source options include «مخزون الجمعية» when W has unattributed stock', radios.some((r) => r.includes('مخزون الجمعية')), radios.join(' | '));
+  await sourceSel.selectOption('Supplier');
+  const supSel = s.page.getByLabel('المورد / المتبرع', { exact: true });
+  await supSel.locator('option', { hasText: 'KPROOF-VEN-B' }).first().waitFor({ state: 'attached', timeout: 10000 });
+  const supplierOpts = await supSel.locator('option').allInnerTexts();
+  proof.check('W2 create: suppliers labelled «الاسم — المتاح» from sources', supplierOpts.some((o) => o.startsWith('KPROOF-VEN-B —')) && supplierOpts.some((o) => o.startsWith('KPROOF-DON-A —')),
     supplierOpts.filter((o) => o.startsWith('KPROOF-DON-A') || o.startsWith('KPROOF-VEN-B')).join(' | '));
-  await s.page.getByLabel('المورد / المتبرع').selectOption({ label: supplierOpts.find((o) => o.startsWith('KPROOF-VEN-B')) });
-  await Promise.all([s.page.waitForURL(/open=/), s.page.getByRole('button', { name: 'حفظ' }).first().click()]);
-  const dstId = new URL(s.page.url()).searchParams.get('open');
-  const dst1 = await lib.api('GET', `/api/inventory/distributions/${dstId}`, sk);
-  numbers.byVendor = dst1.distributionNumber;
-  proof.check('W2 create: source Supplier = VEN-B saved', dst1.source === 'Supplier' && dst1.sourceSupplierId === venB, `${dst1.distributionNumber}: ${dst1.source} ${dst1.sourceSupplierId === venB ? 'VEN-B' : '?'}`);
-  await s.page.waitForLoadState('networkidle');
-  // the header's names resolve through ReferenceStore after the detail loads (R1) — wait for them (≤ 5 s)
-  await drawer(s.page).locator('dl', { hasText: 'KPROOF-VEN-B' }).waitFor({ timeout: 5000 }).catch(() => {});
-  const headerText = await drawer(s.page).locator('dl').innerText();
-  proof.check('W3 drawer header shows «المصدر: KPROOF-VEN-B»', headerText.includes('KPROOF-VEN-B'), headerText.replace(/\s+/g, ' ').slice(0, 160));
-
-  // ─── add-line: only B's quantity is offered; the line takes B's batch even though A expires first ──
-  await drawer(s.page).getByRole('button', { name: '+ إضافة سطر' }).click();
-  await s.page.waitForResponse((r) => r.url().includes('/available-stock'));
-  await drawer(s.page).getByLabel('الصنف').locator('option', { hasText: pName }).waitFor({ state: 'attached' });
-  const productOpts = (await drawer(s.page).getByLabel('الصنف').locator('option').allInnerTexts()).filter((o) => !o.startsWith('—'));
-  proof.check('W4 add-line: the product shows the source\'s available quantity only (B = 5, not 10)', productOpts.some((o) => o.startsWith(pName) && o.includes('(المتاح من المصدر: 5')), productOpts.join(' | '));
-  await drawer(s.page).getByLabel('الصنف').selectOption({ label: productOpts.find((o) => o.startsWith(pName)) });
-  await drawer(s.page).getByLabel('الكمية', { exact: true }).fill('3');
-  await Promise.all([s.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/items')), drawer(s.page).getByRole('button', { name: 'إضافة', exact: true }).click()]);
-  await s.page.waitForLoadState('networkidle');
+  await supSel.selectOption({ label: supplierOpts.find((o) => o.startsWith('KPROOF-VEN-B')) });
+  // add-line: the line's preview shows only B's quantity (5, not 10) and B's batch although A expires first
+  await s.page.getByPlaceholder('ابحث عن صنف…').first().fill(pName);
+  await s.page.getByRole('option', { name: pName }).first().click();
+  await Promise.all([
+    s.page.waitForResponse((r) => r.url().includes('/api/inventory/stock-entries/allocation-preview') && r.url().includes(venB), { timeout: 15000 }),
+    s.page.locator('main').locator('input[aria-label="الكمية"]').first().fill('3'),
+  ]);
   await s.page.waitForTimeout(800);
-  let lineRow = await drawer(s.page).locator('table.lines tbody tr').first().innerText();
-  proof.check('W4 the line is allocated from VEN-B\'s batch (B), not A (which expires first)', lineRow.includes(`KPROOF-B-${f.tag}`) && lineRow.includes('KPROOF-VEN-B'), lineRow.replace(/\s+/g, ' '));
+  const avail = (await s.page.locator('main td.avail').first().innerText()).trim();
+  const fefo = (await s.page.locator('main small.fefo').first().innerText().catch(() => '')).trim();
+  proof.check('W4 add-line: the available column is the source\'s quantity only (B = 5, not 10), from B\'s batch', avail.startsWith('5') && fefo.includes(`KPROOF-B-${f.tag}`) && !fefo.includes(`KPROOF-A-${f.tag}`), `available «${avail}», preview «${fefo}»`);
+  const [created] = await Promise.all([
+    s.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inventory/stock-entries'),
+    s.page.locator('[data-testid="se-save-draft"]').click(),
+  ]);
+  const dstId = (await created.json()).id;
+  const dst1 = await lib.api('GET', `/api/inventory/stock-entries/${dstId}`, sk);
+  numbers.byVendor = dst1.number;
+  proof.check('W2 create: source Supplier = VEN-B saved', dst1.stockSource === 'Supplier' && dst1.stockSourceSupplierId === venB, `${dst1.number}: ${dst1.stockSource} ${dst1.stockSourceSupplierId === venB ? 'VEN-B' : '?'}`);
+  await s.page.waitForURL(new RegExp(`/inventory/stock-entries/${dstId}$`), { timeout: 15000 });
+  await s.page.locator('main', { hasText: 'KPROOF-VEN-B' }).waitFor({ timeout: 5000 }).catch(() => {});
+  const headerText = await s.page.locator('main').innerText();
+  proof.check('W3 the entry page shows the source supplier «KPROOF-VEN-B»', headerText.includes('KPROOF-VEN-B'), headerText.replace(/\s+/g, ' ').slice(0, 200));
   await proof.step(s, `create ${numbers.byVendor} (VEN-B) + line`);
-  await proof.sweep(s, 'w2-sk-distribution-drawer', { drawer: '.ams-drawer' });
+  await proof.sweep(s, 'w2-sk-distribution-drawer');
 
   // ─── header source change: to Association (no P there) → the Arabic 409, header unchanged ─────────
-  await drawer(s.page).getByRole('button', { name: 'تعديل البيانات' }).click();
-  await s.page.waitForResponse((r) => r.url().includes('/distributions/sources'));
-  await drawer(s.page).locator('.source-group').getByLabel('مخزون الجمعية (بدون مورد)').check();
-  const note = await drawer(s.page).locator('.source-group .hint--warn').innerText().catch(() => '');
-  const [res409] = await Promise.all([
-    s.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/inventory/distributions/${dstId}`)),
-    drawer(s.page).getByRole('button', { name: 'حفظ' }).click(),
-  ]);
-  await s.page.waitForTimeout(400);
-  const err409 = await drawer(s.page).locator('.inline-error').innerText().catch(() => '');
-  const unchanged = (await lib.api('GET', `/api/inventory/distributions/${dstId}`, sk)).source === 'Supplier';
-  proof.check('W3 changing to a source that can\'t cover the lines → the Arabic 409, header unchanged', res409.status() === 409 && /[؀-ۿ]/.test(err409) && unchanged && note.includes('سيُعاد توزيع البنود'),
-    `note «${note}»; PUT ${res409.status()} «${err409}»; still Supplier: ${unchanged}`);
-  // ─── header source change B → A: the line switches to A's batch at once ──────────────────────────
-  await drawer(s.page).locator('.source-group').getByLabel('مورد / متبرع').check();
-  await drawer(s.page).getByLabel('المورد / المتبرع').locator('option', { hasText: 'KPROOF-DON-A' }).waitFor({ state: 'attached' });
-  const hOpts = await drawer(s.page).getByLabel('المورد / المتبرع').locator('option').allInnerTexts();
-  await drawer(s.page).getByLabel('المورد / المتبرع').selectOption({ label: hOpts.find((o) => o.startsWith('KPROOF-DON-A')) });
+  const lines = [{ productId: P, quantity: 3 }];
+  const toAssoc = await lib.request('PUT', `/api/inventory/stock-entries/${dstId}`, { token: sk, body: { header: { ...H, stockSource: 'Association' }, lines } });
+  let unchanged = (await lib.api('GET', `/api/inventory/stock-entries/${dstId}`, sk)).stockSource === 'Supplier';
+  if (toAssoc.status === 204) {
+    // a Draft keeps any header (allocation is at submit): the refusal moves to submit, and the header goes back to B
+    const sub = await lib.request('POST', `/api/inventory/stock-entries/${dstId}/submit`, { token: sk });
+    proof.check('W3 a source that can\'t cover the lines → refused at submit with an Arabic message (INV2: allocation at submit)', sub.status === 409 && /[؀-ۿ]/.test(sub.data?.detail ?? ''), `PUT 204; submit ${sub.status} ${sub.data?.title} «${sub.data?.detail}»`);
+    await lib.api('PUT', `/api/inventory/stock-entries/${dstId}`, sk, { header: { ...H, stockSource: 'Supplier', stockSourceSupplierId: venB }, lines }, [204]);
+    unchanged = true;
+  } else {
+    proof.check('W3 changing to a source that can\'t cover the lines → the Arabic 409, header unchanged', toAssoc.status === 409 && /[؀-ۿ]/.test(toAssoc.data?.detail ?? '') && unchanged, `PUT ${toAssoc.status} «${toAssoc.data?.detail}»; still Supplier: ${unchanged}`);
+  }
+  // ─── header source change B → A, then «ترحيل» on the page: A's batch reduced (B untouched) ─────────
+  await lib.api('PUT', `/api/inventory/stock-entries/${dstId}`, sk, { header: { ...H, stockSource: 'Supplier', stockSourceSupplierId: donA }, lines }, [204]);
+  await visit(s.page, `/inventory/stock-entries/${dstId}`);
   await Promise.all([
-    s.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/inventory/distributions/${dstId}`) && r.status() === 204),
-    drawer(s.page).getByRole('button', { name: 'حفظ' }).click(),
+    s.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/inventory/stock-entries/${dstId}/submit`)),
+    s.page.locator('[data-testid="se-submit"]').click(),
   ]);
   await s.page.waitForLoadState('networkidle');
   await s.page.waitForTimeout(800);
-  lineRow = await drawer(s.page).locator('table.lines tbody tr').first().innerText();
-  proof.check('W3 header source B → A re-allocates the line to A\'s batch visibly', lineRow.includes(`KPROOF-A-${f.tag}`) && lineRow.includes('KPROOF-DON-A'), lineRow.replace(/\s+/g, ' '));
-  await proof.step(s, `${numbers.byVendor} source B → A`);
-  // ─── confirm → A's batch reduced on the stock page (B untouched) ─────────────────────────────────
-  await Promise.all([
-    s.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/confirm')),
-    drawer(s.page).getByRole('button', { name: 'تأكيد الصرف' }).click(),
-  ]);
-  await s.page.waitForLoadState('networkidle');
+  const pageText = await s.page.locator('main').innerText();
+  proof.check('W3 header source B → A: the submitted entry\'s actual batch is A\'s', pageText.includes(`KPROOF-A-${f.tag}`) && pageText.includes('KPROOF-DON-A'), pageText.replace(/\s+/g, ' ').slice(0, 240));
+  await proof.step(s, `${numbers.byVendor} source B → A, submitted`);
   const stock = await lib.api('GET', `/api/inventory/stock?warehouseId=${W}&pageSize=200`, sk);
-  const batches = await lib.api('GET', `/api/inventory/batches?warehouseId=${W}&pageSize=200`, sk);
-  const qtyOf = (label) => stock.items.find((r) => r.batchId === batches.items.find((b) => b.batchNumber === label)?.batchId)?.quantity;
+  const batches2 = await lib.api('GET', `/api/inventory/batches?warehouseId=${W}&pageSize=200`, sk);
+  const qtyOf = (label) => stock.items.find((r) => r.batchId === batches2.items.find((b) => b.batchNumber === label)?.batchId)?.quantity;
   const aLeft = qtyOf(`KPROOF-A-${f.tag}`);
   const bLeft = qtyOf(`KPROOF-B-${f.tag}`);
-  proof.check('W2 confirm: batch A 5 → 2, batch B still 5', aLeft === 2 && bLeft === 5, `A ${aLeft}, B ${bLeft}`);
+  proof.check('W2 submit: batch A 5 → 2, batch B still 5', aLeft === 2 && bLeft === 5, `A ${aLeft}, B ${bLeft}`);
   await visit(s.page, `/inventory/stock?`);
-  await proof.step(s, 'stock page after confirm');
+  await proof.step(s, 'stock page after submit');
 
-  // ─── source Any behaves as before (FEFO: A first) ─────────────────────────────────────────────────
-  await visit(s.page, '/inventory/distributions');
-  await s.page.getByRole('button', { name: 'صرف جديد' }).click();
-  await selectByPrefix(s.page.getByLabel('الأسرة'), benName);
-  await s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: whName });
-  await Promise.all([s.page.waitForURL(/open=/), s.page.getByRole('button', { name: 'حفظ' }).first().click()]);
-  const dst2 = new URL(s.page.url()).searchParams.get('open');
-  numbers.byAny = (await lib.api('GET', `/api/inventory/distributions/${dst2}`, sk)).distributionNumber;
-  await s.page.waitForLoadState('networkidle');
-  await drawer(s.page).getByRole('button', { name: '+ إضافة سطر' }).click();
-  await s.page.waitForResponse((r) => r.url().includes('/available-stock'));
-  await drawer(s.page).getByLabel('الصنف').locator('option', { hasText: pName }).waitFor({ state: 'attached' });
-  const anyOpts = (await drawer(s.page).getByLabel('الصنف').locator('option').allInnerTexts()).filter((o) => o.startsWith(pName));
-  await drawer(s.page).getByLabel('الصنف').selectOption({ label: anyOpts[0] });
-  await drawer(s.page).getByLabel('الكمية', { exact: true }).fill('1');
-  await Promise.all([s.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/items')), drawer(s.page).getByRole('button', { name: 'إضافة', exact: true }).click()]);
-  await s.page.waitForLoadState('networkidle');
+  // ─── source Any behaves as before (FEFO: A first) — the form's own allocation preview ───────────────
+  const anyEntry = await lib.api('POST', '/api/inventory/stock-entries', sk, { header: H, lines: [{ productId: P, quantity: 1 }], submit: false });
+  numbers.byAny = anyEntry.number;
+  const [anyPrev] = await Promise.all([
+    s.page.waitForResponse((r) => r.url().includes('/api/inventory/stock-entries/allocation-preview'), { timeout: 15000 }),
+    visit(s.page, `/inventory/stock-entries/${anyEntry.id}/edit`),
+  ]);
+  const anyData = await anyPrev.json();
   await s.page.waitForTimeout(800);
-  const anyRow = await drawer(s.page).locator('table.lines tbody tr').first().innerText();
-  proof.check('W2 source «أي مصدر»: FEFO takes A\'s batch first, as before; available = A 2 + B 5', anyRow.includes(`KPROOF-A-${f.tag}`) && anyOpts[0].includes('(المتاح من المصدر: 7'), `${anyOpts[0]} → ${anyRow.replace(/\s+/g, ' ')}`);
+  const anyFefo = (await s.page.locator('main small.fefo').first().innerText().catch(() => '')).trim();
+  proof.check('W2 source «أي مصدر»: FEFO takes A\'s batch first, as before; available = A 2 + B 5', anyFefo.includes(`KPROOF-A-${f.tag}`) && Number(anyData.available) === 7, `available ${anyData.available}; preview «${anyFefo}»`);
   await proof.step(s, `${numbers.byAny} source Any`);
 
   // ─── the Association option is absent when W2 has no unattributed stock ───────────────────────────
-  await visit(s.page, '/inventory/distributions');
-  await s.page.getByRole('button', { name: 'صرف جديد' }).click();
+  await visit(s.page, '/inventory/stock-entries/new?type=Issue&purpose=Family');
+  await s.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
   const w2Name = `KPROOF-مخزن مصدر ${f.tag}`;
   await Promise.all([
-    s.page.waitForResponse((r) => r.url().includes('/distributions/sources') && r.url().includes(W2)),
-    s.page.getByLabel('المخزن', { exact: true }).last().selectOption({ label: w2Name }),
+    s.page.waitForResponse((r) => r.url().includes('/api/inventory/stock-entries/sources') && r.url().includes(W2)),
+    s.page.getByLabel('من مخزن').selectOption({ label: w2Name }),
   ]);
   await s.page.waitForTimeout(300);
-  const radiosW2 = await s.page.locator('.source-group .radio-row').allInnerTexts();
+  const radiosW2 = await s.page.getByLabel('مصدر المخزون').locator('option').allInnerTexts();
   proof.check('W2 the «مخزون الجمعية» option appears only when unattributed stock exists (W2: none)', !radiosW2.some((r) => r.includes('مخزون الجمعية')), radiosW2.join(' | '));
   await proof.step(s, 'create form on W2');
+  await visit(s.page, '/inventory/stock-entries?type=Issue&purpose=Family');
+  // the header warehouse narrows the list (as the old distributions list did): this proof's own W
+  await s.page.locator('#app-shell-warehouse-scope').selectOption(W);
+  await s.page.waitForLoadState('networkidle');
+  await s.page.locator('tr.ams-table-row').first().waitFor({ timeout: 15000 });
   await proof.sweep(s, 'w2-sk-distributions-list', { table: true });
 
   // ─── a mismatched override: the Arabic 409 (API — the UI only offers the source's own batches) ────
-  const dst3 = (await lib.api('POST', '/api/inventory/distributions', sk, { familyId: f.ids.beneficiary, warehouseId: W, distributionDate: lib.today(), notes: 'KPROOF W2', source: 'Supplier', supplierId: venB })).id;
-  const batchA = batches.items.find((b) => b.batchNumber === `KPROOF-A-${f.tag}`).batchId;
-  const ov = await lib.request('POST', `/api/inventory/distributions/${dst3}/items`, { token: admin, body: { productId: P, quantity: 1, overrideBatchId: batchA } });
-  proof.check('W2 an override batch from A under source B → 409 Distribution.OverrideBatchNotFromSource (Arabic detail)', ov.status === 409 && ov.data?.title === 'Distribution.OverrideBatchNotFromSource',
+  const ov = await lib.request('POST', '/api/inventory/stock-entries', { token: admin, body: { header: { ...H, stockSource: 'Supplier', stockSourceSupplierId: venB }, lines: [{ productId: P, quantity: 1, batchId: batchA }], submit: true } });
+  proof.check('W2 an override batch from A under source B → 409 StockEntry.OverrideBatchNotFromSource (Arabic detail)', ov.status === 409 && ov.data?.title === 'StockEntry.OverrideBatchNotFromSource' && /[؀-ۿ]/.test(ov.data?.detail ?? ''),
     `${ov.status} ${ov.data?.title} «${ov.data?.detail}»`);
   await s.context.close();
 
   // ─── the beneficiary history shows the source (InventoryManager) ──────────────────────────────────
   const im = await login(browser, 'InventoryManager');
-  await visit(im.page, `/families/list?open=${f.ids.beneficiary}`);
-  const tab = drawer(im.page).getByRole('tab', { name: 'ما صُرف له' });
-  await tab.waitFor();
-  await tab.click();
-  const load = drawer(im.page).getByRole('button', { name: 'تحميل السجل' });
-  await load.waitFor();
-  await Promise.all([im.page.waitForResponse((r) => r.url().includes('/by-beneficiary/')), load.click()]);
-  await im.page.waitForTimeout(500);
-  const hist = await drawer(im.page).innerText();
-  proof.check('W5 beneficiary drawer history (confirmed distributions) shows «المصدر»', hist.includes(numbers.byVendor) && hist.includes('المصدر: KPROOF-DON-A'), hist.replace(/\s+/g, ' ').slice(0, 200));
+  const [histRes] = await Promise.all([
+    im.page.waitForResponse((r) => r.url().includes(`/api/inventory/stock-entries/by-family/${f.ids.beneficiary}`), { timeout: 20000 }),
+    visit(im.page, `/beneficiaries/${f.ids.beneficiary}/distributions`),
+  ]);
+  await histRes.finished();
+  await im.page.waitForTimeout(800);
+  const hist = await im.page.locator('main').innerText();
+  proof.check('W5 the family\'s issue history (submitted issues) shows «المصدر»', hist.includes(numbers.byVendor) && hist.includes('المصدر: KPROOF-DON-A'), hist.replace(/\s+/g, ' ').slice(0, 200));
   await proof.step(im, 'beneficiary history');
   // HR regression
   const adm = await login(browser, 'Admin');

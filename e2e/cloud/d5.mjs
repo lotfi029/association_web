@@ -143,7 +143,7 @@ try {
   const productInput = form.getByPlaceholder('ابحث عن صنف…').first();
   await productInput.fill(pName);
   await sk.page.getByRole('option', { name: pName }).first().click();
-  await form.getByLabel('الكمية', { exact: true }).first().fill('2');
+  await form.locator('input[aria-label="الكمية"]').first().fill('2');
   const [rc] = await Promise.all([resp(sk.page, 'POST', '/api/inventory/stock-entries'), sk.page.locator('[data-testid="se-save-draft"]').click()]);
   const newRcv = await lib.api('GET', `/api/inventory/stock-entries/${(await rc.json()).id}`, f.tokens.sk);
   numbers.receiptFromPanel = newRcv.number;

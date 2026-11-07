@@ -108,10 +108,10 @@ try {
     `options [${whOptions.join('، ')}] = operable [${operable.join('، ')}]`);
   // G5: a fraction on a whole unit is refused before any request
   const main = adm.page.locator('main');
-  await main.getByRole('button', { name: 'سطر' }).click();
-  await main.getByPlaceholder('ابحث عن صنف…').last().fill(`KPROOF-صنف بالقطعة ${f.tag}`);
+  await main.getByRole('button', { name: 'سطر', exact: true }).click();
+  await main.locator('input[placeholder="ابحث عن صنف…"]').last().fill(`KPROOF-صنف بالقطعة ${f.tag}`);
   await adm.page.getByRole('option', { name: `KPROOF-صنف بالقطعة ${f.tag}` }).first().click();
-  const qty = main.getByLabel('الكمية', { exact: true }).last();
+  const qty = main.locator('input[aria-label="الكمية"]').last();
   await qty.fill('2.5');
   const before = skSession.net.length;
   await adm.page.locator('[data-testid="se-save-draft"]').click();
@@ -159,7 +159,7 @@ try {
   await adm.page.waitForTimeout(1500);
   const kitchenValue = await adm.page.getByLabel('المطبخ', { exact: true }).inputValue();
   const requestValue = await adm.page.getByLabel('طلب المطبخ', { exact: true }).inputValue();
-  const lineQty = await adm.page.locator('main').getByLabel('الكمية', { exact: true }).first().inputValue();
+  const lineQty = await adm.page.locator('main').locator('input[aria-label="الكمية"]').first().inputValue();
   proof.check('G4 Storekeeper: «صرف من هذا الطلب» opens the issue form preset to the request\'s kitchen, the request and its line',
     kitchenValue === f.ids.kitchen && requestValue === request && Number(lineQty) === 4, `kitchen ${kitchenValue === f.ids.kitchen}, request ${requestValue === request}, qty ${lineQty}`);
   await proof.step(skSession, `G4 issue from ${numbers.request}`);
@@ -178,7 +178,7 @@ try {
   numbers.issue = issueEntry.number;
   await visit(im.page, `/inventory/stock-entries/${issue}/edit`);
   await im.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
-  const batchSelect = im.page.locator('main').getByLabel('الدفعة').first();
+  const batchSelect = im.page.locator('main').locator('select[aria-label="الدفعة"]').first();
   let overrideOptions = [];
   if (await batchSelect.waitFor({ timeout: 10000 }).then(() => true, () => false)) {
     await im.page.waitForTimeout(1500);

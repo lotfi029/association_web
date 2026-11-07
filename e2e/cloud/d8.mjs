@@ -206,11 +206,11 @@ try {
     const shown = (await s.page.locator('tr.ams-table-row b.num').allInnerTexts()).map((t) => t.trim());
     proof.check(`Admin: rows 201–300 = the API page 3 (${sum})`, new URL(last.url()).searchParams.get('page') === '3' && sum.includes('201') && sum.includes('300') && JSON.stringify(shown) === JSON.stringify(p3.items.map((x) => x.number)), `${shown[0]}…${shown.at(-1)} vs ${p3.items[0]?.number}…${p3.items.at(-1)?.number}`);
     await proof.step(s, 'stock entries › page 3 of 100');
-    const [dd] = await Promise.all([docsResp(s.page), s.page.getByLabel('الحالة').selectOption('Draft')]);
+    const [dd] = await Promise.all([docsResp(s.page), s.page.locator('select[aria-label="الحالة"]').selectOption('Draft')]);
     const drafts = await dd.json();
     const apiDrafts = await lib.api('GET', `/api/inventory/stock-entries${new URL(dd.url()).search}`, f.tokens.admin);
     proof.check(`Admin «الحالة: مسودة» = the API (${apiDrafts.totalCount})`, drafts.totalCount === apiDrafts.totalCount && drafts.items.every((x) => x.status === 'Draft'));
-    await Promise.all([docsResp(s.page), s.page.getByLabel('الحالة').selectOption('')]);
+    await Promise.all([docsResp(s.page), s.page.locator('select[aria-label="الحالة"]').selectOption('')]);
     await s.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
     await shoot(s, 'd8-documents-all', { table: true });
     await latin(s, '«حركات المخزون»', 'main', ['IN', 'OUT', 'TRF', 'CNT', 'ADJ', 'DST', 'TRF_', 'RET']);

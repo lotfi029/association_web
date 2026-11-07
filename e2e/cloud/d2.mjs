@@ -28,7 +28,8 @@ const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
 const registry = (rel) =>
   [
     ...readFileSync(new URL(`../../src/app/features/${rel}`, import.meta.url), 'utf8').matchAll(
-      /^ {4}key: '([^']+)',\n(?: {4}path: '[^']+',\n)?(?: {4}permission: '([^']+)',\n)?(?: {4}noCsv: true,\n)? {4}label: '([^']+)'/gm,
+      // INV2-S8: a comment line may sit between `key` and `label` (the adjustments report's note).
+      /^ {4}key: '([^']+)',\n(?: {4}\/\/[^\n]*\n)*(?: {4}path: '[^']+',\n)?(?: {4}permission: '([^']+)',\n)?(?: {4}noCsv: true,\n)? {4}label: '([^']+)'/gm,
     ),
   ].map((m) => ({ key: m[1], permission: m[2] ?? null, label: m[3] }));
 const REPORTS = {

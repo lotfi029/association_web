@@ -2,6 +2,7 @@
 // paging for the whole-array lists. Data: e2e/cloud/uia-seed.mjs (KPROOF-UIA). Real /login per role, zero 403, no GUID.
 //   node e2e/cloud/uiap.mjs
 import { launch, login, log, Proof, visit } from './login.mjs';
+import { must } from './api.mjs';
 
 const proof = new Proof('uiap');
 const browser = await launch();
@@ -38,15 +39,25 @@ try {
     const s = await login(browser, 'Storekeeper');
     const docs = '/api/inventory/stock-entries?';
     const plain = (x) => (x ?? '').replace(/[,٬]/g, '');
-    const [first] = await Promise.all([wire(s.page, docs), visit(s.page, '/inventory/stock-entries')]);
+    // the header warehouse narrows the list: pick KPROOF-MAIN, where uia-seed.mjs keeps its 200 draft receipts
+    const kmain = (await must('Storekeeper', 'GET', '/api/inventory/warehouses/mine')).warehouses.find((w) => w.code === 'KPROOF-MAIN');
+    await visit(s.page, '/inventory/stock-entries');
+    const [first] = await Promise.all([wire(s.page, docs), s.page.locator('#app-shell-warehouse-scope').selectOption(kmain.id)]);
     const T = (await first.json()).totalCount;
+    await pager(s.page).waitFor({ timeout: 15000 });
+    await s.page.waitForLoadState('networkidle');
+    await s.page.waitForTimeout(800);
     const last20 = Math.ceil(T / 20);
     const last50 = Math.ceil(T / 50);
     log(`stock entries: ${T} in the Storekeeper's scope`);
     proof.check('stock entries: opens on page 1 of 20 (wire page=1&pageSize=20)', q(first.url()).get('page') === '1' && q(first.url()).get('pageSize') === '20', first.url());
     proof.check(`stock entries: enough rows for the pager proof (${T} > 150, uia-seed.mjs)`, T > 150, `${T}`);
-    const p3 = await pick(s.page, 'الصفحة 3', docs);
-    proof.check('stock entries: «الصفحة 3» asks page=3&pageSize=20 and writes ?page=3', q(p3.url()).get('page') === '3' && /[?&]page=3\b/.test(urlQuery(s.page)), `${p3.url()} | ${urlQuery(s.page)}`);
+    // the strip shows 1 2 … 11 at this size (no «الصفحة 3» button): «اذهب إلى» 3
+    const jump3 = pager(s.page).locator('.ams-pager__jump input');
+    await jump3.fill('3');
+    const [p3] = await Promise.all([wire(s.page, docs), jump3.press('Enter')]);
+    await s.page.waitForTimeout(300);
+    proof.check('stock entries: «اذهب إلى» 3 asks page=3&pageSize=20 and writes ?page=3', q(p3.url()).get('page') === '3' && /[?&]page=3\b/.test(urlQuery(s.page)), `${p3.url()} | ${urlQuery(s.page)}`);
     proof.check('stock entries: page 3 shows rows 41–60', plain(await summary(s.page)) === `عرض 41–60 من ${T}`, await summary(s.page));
     const r1 = await reload(s.page, docs);
     proof.check('stock entries: reload keeps page 3 of 20 (wire and pager)', q(r1.url()).get('page') === '3' && q(r1.url()).get('pageSize') === '20' && (await current(s.page)) === '3', `${r1.url()} current ${await current(s.page)}`);

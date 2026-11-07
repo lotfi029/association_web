@@ -44,7 +44,7 @@ try {
   await proof.step(sk, 'Storekeeper: kitchen requests');
   // INV2-S8: the kitchen issue drawer (and its «إضافي» pill) is gone — an issue is a stock entry page with no extra
   // pill. What is left to prove: the old issue URL lands on the entry (same id, D5), with no Latin.
-  const issueEntry = await f.entry({ entryType: 'Issue', purpose: 'Kitchen', sourceWarehouseId: f.ids.store, kitchenId: f.ids.kitchen, kitchenRequestId: reqId }, [], { submit: false, token: km });
+  const issueEntry = await f.entry({ entryType: 'Issue', purpose: 'Kitchen', sourceWarehouseId: f.ids.store, kitchenId: f.ids.kitchen, kitchenRequestId: reqId }, [[spice, 2]], { submit: false, token: km });
   const issue = issueEntry.id;
   await visit(sk.page, `/inventory/documents/kitchen-issue/${issue}`);
   await sk.page.waitForURL(new RegExp(`/inventory/stock-entries/${issue}$`), { timeout: 15000 });

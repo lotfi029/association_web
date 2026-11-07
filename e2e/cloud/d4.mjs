@@ -139,8 +139,11 @@ try {
   await proof.step(s, `stock entry family issue ${dst.number}`);
 
   // ─── 3c. a transfer (INV2-S8: a Draft Transfer entry) ───────────────────────────────────────────────────────────
-  const destId = f.ids.store;
-  const dest = storeName;
+  // the fixture's kitchen store is managed from the Kitchen module (403 from here): a KPROOF main warehouse the
+  // Storekeeper keeps is the destination instead
+  const dest = `KPROOF-مخزن D4 ${f.tag}`;
+  const destId = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-D4-${f.tag}`, nameAr: dest, warehouseType: 'Main', address: null, notes: 'KPROOF D4' })).id;
+  await lib.api('POST', `/api/inventory/warehouses/${destId}/keepers`, admin, { employeeId: f.users.sk.id });
   const tc = await lib.api('POST', '/api/inventory/stock-entries', sk, {
     header: { ...H, entryType: 'Transfer', purpose: 'Transfer', sourceWarehouseId: f.ids.main, targetWarehouseId: destId },
     lines: [{ productId: product, quantity: 1 }],

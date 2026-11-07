@@ -138,10 +138,10 @@ try {
   const adj = (await api('POST', '/api/inventory/stock-counts', admin, { warehouseId: f.ids.main, countDate: lib.today(), isOpening: false, reason: 'Periodic', reasonText: null, notes: 'KPROOF RV-WEB' })).id;
   await oldLink('adjustment', '/inventory/adjustments', adj, '/inventory/stock-counts');
   // 4. a distribution is an Issue / Family stock entry
-  const dist = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary, stockSource: 'Any' }, [], { submit: false })).id;
+  const dist = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary, stockSource: 'Any' }, [[product, 1]], { submit: false })).id;
   await oldLink('distribution', '/inventory/distributions', dist, '/inventory/stock-entries');
   // 5. a return to a supplier is an Issue / SupplierReturn stock entry
-  const ret = (await f.entry({ entryType: 'Issue', purpose: 'SupplierReturn', sourceWarehouseId: f.ids.main, supplierId: f.ids.vendor, reason: 'KPROOF RV-WEB' }, [], { submit: false })).id;
+  const ret = (await f.entry({ entryType: 'Issue', purpose: 'SupplierReturn', sourceWarehouseId: f.ids.main, supplierId: f.ids.vendor, reason: 'KPROOF RV-WEB' }, [[product, 1]], { submit: false })).id;
   await oldLink('return', '/inventory/returns', ret, '/inventory/stock-entries');
 
   // 6. a Draft order from a plan

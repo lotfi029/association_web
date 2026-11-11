@@ -12,7 +12,7 @@
               <dt>الاسم بالعربية</dt>
               <dd>{{ d.nameAr }}</dd>
               <dt>التصنيف</dt>
-              <dd>{{ referenceStore.categories().get(d.categoryId)?.nameAr ?? '—' }}</dd>
+              <dd>{{ referenceStore.categoryPath(d.categoryId) }}</dd>
               <dt>الوحدة</dt>
               <dd>{{ referenceStore.units().get(d.unitOfMeasureId)?.nameAr ?? '—' }}</dd>
               <dt>تتبّع بالدفعة</dt>
@@ -70,6 +70,11 @@
                 [value]="infoForm().unitOfMeasureId"
                 (valueChange)="updateInfoField('unitOfMeasureId', $any($event) ?? '')"
               />
+              @if (canCreateUnit()) {
+                <div class="unit-add">
+                  <ams-button variant="ghost" size="sm" (click)="unitDialogOpen.set(true)">+ وحدة جديدة</ams-button>
+                </div>
+              }
               <ams-field
                 label="مدة الصلاحية (أيام)"
                 kind="number"
@@ -131,3 +136,5 @@
     }
   }
 </ams-drawer>
+
+<app-unit-create-dialog [(open)]="unitDialogOpen" (created)="updateInfoField('unitOfMeasureId', $event)" />

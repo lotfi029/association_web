@@ -155,6 +155,8 @@ export class InventoryReportsPage {
   protected readonly query: ReportQuery = new ReportQuery({
     params: () => this.report()?.filters.map((f) => f.param) ?? [],
     total: () => this.totalCount(),
+    // CAT: a `defaultOn` checkbox is on until the user turns it off.
+    defaultFor: (param) => (this.report()?.filters.find((f) => f.param === param)?.defaultOn ? 'true' : ''),
   });
 
   private readonly filterVms = computed<readonly ReportFilterVm[]>(() =>
@@ -191,7 +193,8 @@ export class InventoryReportsPage {
     const params: Record<string, unknown> = paged && !def.notPaged ? { ...this.query.wirePage() } : {};
     for (const f of def.filters) {
       const raw = applied[f.param];
-      if (raw) params[f.param] = f.kind === 'checkbox' ? raw === 'true' : f.kind === 'number' ? Number(raw) : raw;
+      if (f.defaultOn) params[f.param] = raw === 'true';
+      else if (raw) params[f.param] = f.kind === 'checkbox' ? raw === 'true' : f.kind === 'number' ? Number(raw) : raw;
     }
     return params;
   }

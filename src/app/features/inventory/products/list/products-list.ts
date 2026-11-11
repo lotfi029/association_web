@@ -1,3 +1,4 @@
+import { UnitCreateDialog } from '@features/inventory/units/unit-create-dialog';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
@@ -56,7 +57,7 @@ const EMPTY_FORM: CreateFormModel = {
  */
 @Component({
   selector: 'app-products-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, ProductDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, ProductDrawer, UnitCreateDialog],
   templateUrl: './products-list.html',
   styleUrl: './products-list.scss',
 })
@@ -71,15 +72,26 @@ export class ProductsListPage {
   protected readonly drawer = drawerParam();
 
   protected readonly includeInactive = signal(false);
+  /** CAT: the category filter; it takes the sub-categories with it unless the switch is turned off (owner decision). */
+  protected readonly categoryFilter = signal('');
+  protected readonly includeSubcategories = signal(true);
 
   protected readonly products = httpResource<readonly ProductSummary[]>(() => ({
     url: '/api/inventory/products',
-    params: { includeInactive: this.includeInactive() },
+    params: this.listParams(),
   }));
+  private listParams(): Record<string, string | boolean> {
+    const params: Record<string, string | boolean> = { includeInactive: this.includeInactive() };
+    if (this.categoryFilter()) {
+      params['categoryId'] = this.categoryFilter();
+      params['includeSubcategories'] = this.includeSubcategories();
+    }
+    return params;
+  }
   protected readonly items = computed(() => this.products.value() ?? []);
 
   /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
-  protected readonly paging = new PagingQuery(() => [this.includeInactive()], { total: (): number => this.items().length });
+  protected readonly paging = new PagingQuery(() => [this.includeInactive(), this.categoryFilter(), this.includeSubcategories()], { total: (): number => this.items().length });
   protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
   /** Always `includeInactive: true`, independent of the table's own toggle — the source for
    * `ProductDrawer`'s `product` input (see that component's doc comment for why it no longer
@@ -88,9 +100,11 @@ export class ProductsListPage {
   protected readonly allProducts = httpResource<readonly ProductSummary[]>(() => '/api/inventory/products?includeInactive=true');
   protected readonly openProduct = computed(() => (this.allProducts.value() ?? []).find((p) => p.id === this.drawer.id()) ?? null);
 
-  protected readonly categoryOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeCategories().values()].map((c) => ({ value: c.id, label: c.nameAr })),
-  );
+  /** CAT: path labels, in tree order. */
+  protected readonly categoryOptions = computed<readonly FieldOption[]>(() => this.referenceStore.categoryOptions());
+  protected readonly categoryFilterOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'كل التصنيفات' }, ...this.categoryOptions()]);
+  /** CAT: «+ وحدة جديدة» in the create form (`Inventory.Units.Create`). */
+  protected readonly unitDialogOpen = signal(false);
   protected readonly unitOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr })),
   );
@@ -103,7 +117,7 @@ export class ProductsListPage {
       case 'nameAr':
         return row.nameAr;
       case 'category':
-        return this.referenceStore.categories().get(row.categoryId)?.nameAr ?? '—';
+        return this.referenceStore.categoryPath(row.categoryId);
       case 'unit':
         return this.referenceStore.units().get(row.unitOfMeasureId)?.nameAr ?? '—';
       case 'isBatchTracked':

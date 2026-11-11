@@ -78,7 +78,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/inventory/documents', to: '/inventory/stock-entries', drop: ['tab'] },
   { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'batches' } },
   { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },
-  { from: '/inventory/categories-units', to: '/inventory/products', query: { tab: 'categories-units' } },
+  { from: '/inventory/categories-units', to: '/inventory/products', query: { tab: 'categories' } },
   { from: '/inventory/reports/:key', to: '/reports', query: { m: 'inventory', r: ':key' } },
   { from: '/inventory/warehouses', to: '/settings', query: { s: 'warehouses' } },
   { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'contribution-kinds' } },

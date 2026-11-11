@@ -30,6 +30,11 @@
         [value]="createForm().unitOfMeasureId"
         (valueChange)="updateCreateField('unitOfMeasureId', $any($event) ?? '')"
       />
+      @if (permissions.has(InventoryPermissions.Units.Create)) {
+        <div class="unit-add">
+          <ams-button variant="ghost" size="sm" (click)="unitDialogOpen.set(true)">+ وحدة جديدة</ams-button>
+        </div>
+      }
       <ams-field
         label="مدة الصلاحية (أيام، اختياري)"
         kind="number"
@@ -59,10 +64,27 @@
 }
 
 <ams-card [flush]="true">
-  <label class="checkbox-row toolbar-check">
-    <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
-    عرض غير النشط أيضًا
-  </label>
+  <div class="toolbar">
+    <div class="toolbar__category">
+      <ams-field
+        label="التصنيف"
+        kind="select"
+        [options]="categoryFilterOptions()"
+        [value]="categoryFilter()"
+        (valueChange)="categoryFilter.set($any($event) ?? '')"
+      />
+    </div>
+    @if (categoryFilter()) {
+      <label class="checkbox-row toolbar__check">
+        <input type="checkbox" [checked]="includeSubcategories()" (change)="includeSubcategories.set($any($event.target).checked)" />
+        يشمل التصنيفات الفرعية
+      </label>
+    }
+    <label class="checkbox-row toolbar__check">
+      <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+      عرض غير النشط أيضًا
+    </label>
+  </div>
   @if (products.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (items().length === 0) {
@@ -77,3 +99,5 @@
 </ams-card>
 
 <app-product-drawer [productId]="drawer.id()" [product]="openProduct()" (closed)="drawer.close()" (saved)="onProductSaved()" />
+
+<app-unit-create-dialog [(open)]="unitDialogOpen" (created)="updateCreateField('unitOfMeasureId', $event)" />

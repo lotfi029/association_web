@@ -103,6 +103,8 @@ export interface IaPage {
   /** RD2 (redesign v2, A4): the section is the path segment after `path` (`/beneficiaries/settings/:section`), not a
    * query parameter - a side-list page whose links are real paths. */
   readonly tabFromPath?: boolean;
+  /** CAT: old tab ids that now mean another tab (a tab that was split or renamed), so stored links keep working. */
+  readonly tabAliases?: Readonly<Record<string, string>>;
   /** RD2 (A4): a line under the page header pointing at a section that moved to a module's own page - shown only to a
    * caller holding one of `anyOf`. */
   readonly notice?: { readonly text: string; readonly linkLabel: string; readonly link: string; readonly anyOf: readonly Permission[] };
@@ -306,9 +308,12 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'box',
         path: '/inventory/products',
         tabParam: 'tab',
+        // CAT: «التصنيفات والوحدات» was split into two tabs; an older link lands on the categories.
+        tabAliases: { 'categories-units': 'categories' },
         tabs: [
           tab('products', 'الأصناف', ['Inventory.Products.View'], 'warehouse'),
-          tab('categories-units', 'التصنيفات والوحدات', ['Inventory.Categories.View'], 'warehouse'),
+          tab('categories', 'التصنيفات', ['Inventory.Categories.View'], 'warehouse'),
+          tab('units', 'وحدات القياس', ['Inventory.Units.View'], 'warehouse'),
         ],
       },
       {
@@ -718,7 +723,8 @@ export function pageForPath(path: string): IaPage | null {
 /** The tab a page shows for a requested tab id: that tab if allowed, else the first allowed one. */
 export function resolveTab(page: IaPage, requested: string | null, has: (p: string) => boolean, opensRecord = false): IaTab | null {
   const allowed = page.tabs.filter((t) => tabAllowed(t, has));
-  const wanted = requested ?? (opensRecord ? (page.drawerTab ?? null) : null);
+  const asked = requested ?? (opensRecord ? (page.drawerTab ?? null) : null);
+  const wanted = asked ? (page.tabAliases?.[asked] ?? asked) : null;
   return allowed.find((t) => t.id === wanted) ?? allowed[0] ?? null;
 }
 

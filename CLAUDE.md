@@ -333,3 +333,19 @@ The contract is API PR #41 (catalog **188**). **Release API and web together; ne
 - **ReferenceStore loads warehouses with `kind=All`**, so kitchen stores have names. Main-warehouse pickers (reports,
   `activeWarehouses`) still leave kitchen stores out.
 - **Proofs:** the S7/S8 walkthroughs in `docs/inv2-shots/`; the old e2e scripts are ported (`// INV2-S8:`).
+
+## CAT (web) — category tree and units
+
+Contract: API `## CAT`. **Release API and web together.**
+
+- **«الأصناف» = three tabs:** products, `categories` (the tree), `units`. An old tab id maps through `IaPage.tabAliases`
+  (`categories-units` → `categories`); use it for any tab that is split or renamed.
+- **Tree rules live in `util/category-tree.ts`** (`CATEGORY_MAX_DEPTH` = 5, `categoryRows`, `parentChoices`). The server
+  checks again; the screen only never offers a parent the server would refuse.
+- **Every category picker uses `ReferenceStore.categoryOptions()` (full paths) and every category cell
+  `categoryPath(id)`** — never the bare name, two sub-categories may share one.
+- **One unit form: `features/inventory/units/unit-create-dialog`** (the units tab and «+ وحدة جديدة» in the product forms).
+  The unit is chosen on the product; a category has none.
+- **A category filter carries «يشمل التصنيفات الفرعية»** (on by default, `includeSubcategories`); in the report registry
+  add `SUBCATEGORIES_FILTER` after a `categoryId` filter. `defaultOn` checkboxes send `false` explicitly.
+- **Proof:** `e2e/cloud/cat.mjs` (needs `AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium` in this container).

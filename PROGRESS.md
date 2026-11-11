@@ -10293,3 +10293,27 @@ report's `includeSubcategories=false`, zero 403, axe 0 serious. Screenshots: `do
 
 **To know:** a report with a category filter shows the chip «يشمل التصنيفات الفرعية: نعم» even before a category is
 picked. `e2e/cloud/d4.mjs` and `drw.mjs` were re-pointed to the new tabs but not re-run.
+
+## CAT-2 (web) — a product added from a stock entry line; the search list and the product form fixed
+
+Owner report after CAT went live (2026-11-11): the product search list in the «حركات المخزون» lines table was cut off,
+the «صنف جديد» form looked wrong («+ وحدة جديدة» alone in a grid cell), and a product missing from the search could not
+be added from the line. Web only; no API change.
+
+- `ui/entity-picker`: the open list is `position: fixed`, placed under the input (above when there is no room) and
+  re-placed on any scroll or resize, so a scrolling ancestor never cuts it; an optional last row (`createLabel`,
+  `createRequested`) stays pinned at the bottom of the list.
+- `features/inventory/products/product-create-dialog`: the one «صنف جديد» form (name, category path, unit with
+  «+ وحدة جديدة» under the select, shelf life, description, the batch checkbox on its own row). The products tab opens it
+  (the inline card form is gone); the product drawer's edit form has the same unit cell.
+- A stock entry line's product search ends with «+ صنف جديد» for a caller with `Inventory.Products.Create`: the dialog
+  opens with the typed name, and the saved product is selected on the line with its own unit. Not on the count page.
+
+**Proofs:** `ng lint` clean; `ng build` complete; specs 586/586; hex / date / NameEn gates 0; `e2e/cloud/cat.mjs`
+(InventoryManager, Storekeeper): all checks passed (51 rows) — the list is whole at 1440 and 390 (inside the viewport, its
+top and bottom on top of the table), the product is created from the line and selected with its unit, the entry is saved
+and submitted (201), the Storekeeper sees no «+ صنف جديد», zero 403, axe 0 serious. Screenshots: `docs/cat-shots/`
+(`cat-line-search`, `cat-line-product-dialog`, `cat-line-selected`, `cat-product-dialog`).
+
+**To know:** every `ams-entity-picker` in the app now uses the fixed list (drawers and dialogs included); only the stock
+entry form and the products pages were walked through. A long category path is cut at the start inside the narrow select.

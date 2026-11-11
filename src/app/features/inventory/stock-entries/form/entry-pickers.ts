@@ -1,3 +1,4 @@
+import { ProductCreateDialog } from '@features/inventory/products/product-create-dialog';
 import { Component, computed, inject, input, model, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -16,7 +17,7 @@ const TAKE = 30;
  */
 @Component({
   selector: 'app-entry-product-picker',
-  imports: [AmsEntityPicker],
+  imports: [AmsEntityPicker, ProductCreateDialog],
   template: `
     <ams-entity-picker
       [placeholder]="'ابحث عن صنف…'"
@@ -25,9 +26,14 @@ const TAKE = 30;
       [loading]="loading()"
       [options]="options()"
       [selectedLabel]="selectedLabel()"
+      [createLabel]="canCreate() ? '+ صنف جديد' : null"
       [(value)]="value"
       (searchChanged)="onSearch($event)"
+      (createRequested)="startCreate($event)"
     />
+    @if (canCreate()) {
+      <app-product-create-dialog [(open)]="createOpen" [initialName]="createName()" (created)="value.set($event)" />
+    }
   `,
   host: { style: 'display: block' },
 })
@@ -39,6 +45,17 @@ export class EntryProductPicker {
   readonly value = model<string | null>(null);
   readonly lendable = input(true);
   readonly disabled = input(false);
+  /** CAT-2: offer «+ صنف جديد» under the results (needs `Inventory.Products.Create`); the new product is selected. */
+  readonly allowCreate = input(false);
+  protected readonly canCreate = computed(() => this.allowCreate() && !this.disabled() && this.permissions.has('Inventory.Products.Create'));
+  protected readonly createOpen = signal(false);
+  protected readonly createName = signal('');
+
+  protected startCreate(text: string): void {
+    this.createName.set(text);
+    this.createOpen.set(true);
+  }
+
   /** INV2-S8: product ids not offered (a count's products that already have a row). */
   readonly exclude = input<ReadonlySet<string>>(new Set());
 

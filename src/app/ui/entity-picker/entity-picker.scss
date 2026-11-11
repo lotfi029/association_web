@@ -51,10 +51,10 @@
 }
 
 .ams-entity-picker__list {
-  position: absolute;
-  z-index: 20;
-  inset-inline: 0;
-  top: calc(100% + 4px);
+  // CAT-2: fixed, placed by the component under (or above) the input — never clipped by a scrolling ancestor.
+  position: fixed;
+  z-index: 80;
+  box-sizing: border-box;
   margin: 0;
   padding: var(--s1) 0;
   list-style: none;
@@ -115,4 +115,19 @@
     background: var(--hover);
     color: var(--text);
   }
+}
+
+.ams-entity-picker__create {
+  // Always in view: a long result list scrolls above it.
+  position: sticky;
+  bottom: calc(-1 * var(--s1));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.ams-entity-picker__create-text {
+  color: var(--text-2);
+  font-weight: 400;
 }

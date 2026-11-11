@@ -348,4 +348,8 @@ Contract: API `## CAT`. **Release API and web together.**
   The unit is chosen on the product; a category has none.
 - **A category filter carries «يشمل التصنيفات الفرعية»** (on by default, `includeSubcategories`); in the report registry
   add `SUBCATEGORIES_FILTER` after a `categoryId` filter. `defaultOn` checkboxes send `false` explicitly.
+- **One product form (CAT-2): `features/inventory/products/product-create-dialog`** — the products tab and a stock entry
+  line's «+ صنف جديد» (`EntryProductPicker` `allowCreate`, needs `Inventory.Products.Create`). Never a second create form.
+- **`ams-entity-picker`'s list is `position: fixed`** (CAT-2), placed by the component and re-placed on scroll / resize, so
+  no scrolling ancestor cuts it. A create row is `createLabel` + `createRequested`; the caller opens its own form.
 - **Proof:** `e2e/cloud/cat.mjs` (needs `AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium` in this container).

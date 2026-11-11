@@ -5,63 +5,10 @@
   </div>
   @if (permissions.has(InventoryPermissions.Products.Create)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
-        {{ showCreateForm() ? 'إغلاق' : 'صنف جديد' }}
-      </ams-button>
+      <ams-button variant="primary" (click)="createOpen.set(true)">صنف جديد</ams-button>
     </div>
   }
 </div>
-
-@if (showCreateForm()) {
-  <ams-card heading="صنف جديد">
-    <div class="formgrid">
-      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field
-        label="التصنيف"
-        kind="select"
-        [options]="categoryOptions()"
-        [value]="createForm().categoryId"
-        (valueChange)="updateCreateField('categoryId', $any($event) ?? '')"
-      />
-      <ams-field
-        label="الوحدة"
-        kind="select"
-        [options]="unitOptions()"
-        [value]="createForm().unitOfMeasureId"
-        (valueChange)="updateCreateField('unitOfMeasureId', $any($event) ?? '')"
-      />
-      @if (permissions.has(InventoryPermissions.Units.Create)) {
-        <div class="unit-add">
-          <ams-button variant="ghost" size="sm" (click)="unitDialogOpen.set(true)">+ وحدة جديدة</ams-button>
-        </div>
-      }
-      <ams-field
-        label="مدة الصلاحية (أيام، اختياري)"
-        kind="number"
-        [step]="1"
-        [minValue]="1"
-        [value]="createForm().shelfLifeDays"
-        (valueChange)="updateCreateField('shelfLifeDays', $any($event))"
-      />
-      <ams-field label="الوصف (اختياري)" [value]="createForm().description" (valueChange)="updateCreateField('description', $any($event))" />
-    </div>
-    <label class="checkbox-row">
-      <input
-        type="checkbox"
-        [checked]="createForm().isBatchTracked"
-        (change)="updateCreateField('isBatchTracked', $any($event.target).checked)"
-      />
-      يُتتبَّع بالدفعة — للأصناف ذات تاريخ الصلاحية (الافتراضي بلا دفعات، ولا يمكن تغييره بعد الإنشاء)
-    </label>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
 
 <ams-card [flush]="true">
   <div class="toolbar">
@@ -100,4 +47,4 @@
 
 <app-product-drawer [productId]="drawer.id()" [product]="openProduct()" (closed)="drawer.close()" (saved)="onProductSaved()" />
 
-<app-unit-create-dialog [(open)]="unitDialogOpen" (created)="updateCreateField('unitOfMeasureId', $event)" />
+<app-product-create-dialog [(open)]="createOpen" (created)="onCreated($event)" />

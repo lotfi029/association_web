@@ -63,18 +63,18 @@
                 [value]="infoForm().categoryId"
                 (valueChange)="updateInfoField('categoryId', $any($event) ?? '')"
               />
-              <ams-field
-                label="الوحدة"
-                kind="select"
-                [options]="unitOptions()"
-                [value]="infoForm().unitOfMeasureId"
-                (valueChange)="updateInfoField('unitOfMeasureId', $any($event) ?? '')"
-              />
-              @if (canCreateUnit()) {
-                <div class="unit-add">
-                  <ams-button variant="ghost" size="sm" (click)="unitDialogOpen.set(true)">+ وحدة جديدة</ams-button>
-                </div>
-              }
+              <div class="unit-cell">
+                <ams-field
+                  label="الوحدة"
+                  kind="select"
+                  [options]="unitOptions()"
+                  [value]="infoForm().unitOfMeasureId"
+                  (valueChange)="updateInfoField('unitOfMeasureId', $any($event) ?? '')"
+                />
+                @if (canCreateUnit()) {
+                  <button type="button" class="unit-cell__add" (click)="unitDialogOpen.set(true)">+ وحدة جديدة</button>
+                }
+              </div>
               <ams-field
                 label="مدة الصلاحية (أيام)"
                 kind="number"

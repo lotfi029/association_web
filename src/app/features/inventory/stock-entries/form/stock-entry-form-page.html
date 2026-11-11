@@ -269,6 +269,7 @@
               <td>
                 <app-entry-product-picker
                   [lendable]="isReceipt() && purpose() !== 'FamilyReturn'"
+                  [allowCreate]="true"
                   [value]="line.productId"
                   (valueChange)="patchLine(line.key, { productId: $event, batchId: null })"
                 />

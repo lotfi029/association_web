@@ -1,15 +1,14 @@
-import { UnitCreateDialog } from '@features/inventory/units/unit-create-dialog';
+import { ProductCreateDialog } from '@features/inventory/products/product-create-dialog';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { ProductsApiService } from '@data/inventory/products-api.service';
-import type { CreateProductCommand, ProductSummary } from '@data/inventory/models/inventory.model';
+import type { ProductSummary } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -20,7 +19,6 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { ProductDrawer } from '../drawer/product-drawer';
-import { wholeNumberError } from '@util/quantity';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'sku', label: 'الكود' },
@@ -32,24 +30,6 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'isActive', label: 'الحالة' },
 ];
 
-interface CreateFormModel {
-  nameAr: string;
-  categoryId: string;
-  unitOfMeasureId: string;
-  isBatchTracked: boolean;
-  shelfLifeDays: number | null;
-  description: string;
-}
-
-const EMPTY_FORM: CreateFormModel = {
-  nameAr: '',
-  categoryId: '',
-  unitOfMeasureId: '',
-  isBatchTracked: false,
-  shelfLifeDays: null,
-  description: '',
-};
-
 /**
  * M1 — `/inventory/products` (prototype `vProducts`). The prototype's own table also shows a
  * "#الرصيد" (stock balance) column — dropped here since Stock doesn't exist until M5 and there is
@@ -57,7 +37,7 @@ const EMPTY_FORM: CreateFormModel = {
  */
 @Component({
   selector: 'app-products-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, ProductDrawer, UnitCreateDialog],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, ProductDrawer, ProductCreateDialog],
   templateUrl: './products-list.html',
   styleUrl: './products-list.scss',
 })
@@ -103,8 +83,7 @@ export class ProductsListPage {
   /** CAT: path labels, in tree order. */
   protected readonly categoryOptions = computed<readonly FieldOption[]>(() => this.referenceStore.categoryOptions());
   protected readonly categoryFilterOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'كل التصنيفات' }, ...this.categoryOptions()]);
-  /** CAT: «+ وحدة جديدة» in the create form (`Inventory.Units.Create`). */
-  protected readonly unitDialogOpen = signal(false);
+
   protected readonly unitOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr })),
   );
@@ -132,71 +111,13 @@ export class ProductsListPage {
   };
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
-  protected readonly showCreateForm = signal(false);
-  protected readonly createForm = signal<CreateFormModel>(EMPTY_FORM);
-  protected readonly creating = signal(false);
-  protected readonly createError = signal<string | null>(null);
+  /** CAT-2: «صنف جديد» is the shared `app-product-create-dialog` (also opened from a stock entry line). */
+  protected readonly createOpen = signal(false);
 
-  /** A native `<select>` visually pre-selects its first option even when the bound model is still
-   * `''` — the `(change)` event that would tell this component about it only fires once the user
-   * actually picks something, which never happens on its own when there's only one option to pick
-   * from. Seeding the form's `categoryId`/`unitOfMeasureId` from whatever's first in the list the
-   * moment the form opens keeps the visible dropdown and the actual submitted value in sync from
-   * the start, instead of silently failing required-field validation on a field that looked
-   * already filled in. */
-  protected openCreateForm(): void {
-    this.createForm.set({
-      ...EMPTY_FORM,
-      categoryId: this.categoryOptions()[0]?.value ?? '',
-      unitOfMeasureId: this.unitOptions()[0]?.value ?? '',
-    });
-    this.createError.set(null);
-    this.showCreateForm.set(true);
-  }
-
-  protected updateCreateField<K extends keyof CreateFormModel>(key: K, value: CreateFormModel[K]): void {
-    this.createForm.set({ ...this.createForm(), [key]: value });
-  }
-
-  protected async submitCreate(): Promise<void> {
-    const f = this.createForm();
-    // Falls back to the live options' first value, same reasoning as `SupplierDrawer.submitLink`'s
-    // own doc comment — `categoryId`/`unitOfMeasureId` are only seeded once, when the form opens,
-    // and `ReferenceStore` may still have been loading at that exact moment.
-    const categoryId = f.categoryId || this.categoryOptions()[0]?.value;
-    const unitOfMeasureId = f.unitOfMeasureId || this.unitOptions()[0]?.value;
-    if (!f.nameAr.trim() || !categoryId || !unitOfMeasureId) {
-      this.createError.set('الاسم بالعربية والتصنيف والوحدة حقول مطلوبة.');
-      return;
-    }
-    const shelfError = f.shelfLifeDays === null ? null : wholeNumberError(f.shelfLifeDays, { label: 'مدة الصلاحية' }); // W1 (M9.5 G5)
-    if (shelfError) {
-      this.createError.set(shelfError);
-      return;
-    }
-    const command: CreateProductCommand = {
-      nameAr: f.nameAr.trim(),
-      categoryId,
-      unitOfMeasureId,
-      isBatchTracked: f.isBatchTracked,
-      shelfLifeDays: f.shelfLifeDays,
-      description: f.description.trim() || null,
-    };
-    this.creating.set(true);
-    this.createError.set(null);
-    try {
-      const { id } = await firstValueFrom(this.api.create(command));
-      this.toast.show('تم إنشاء الصنف.', 'success');
-      this.showCreateForm.set(false);
-      this.createForm.set(EMPTY_FORM);
-      this.products.reload();
-      this.allProducts.reload();
-      this.drawer.open(id);
-    } catch (error: unknown) {
-      this.createError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.creating.set(false);
-    }
+  protected onCreated(id: string): void {
+    this.products.reload();
+    this.allProducts.reload();
+    this.drawer.open(id);
   }
 
   protected onProductSaved(): void {

@@ -25,7 +25,8 @@ export interface CreateProductCommand {
   readonly sku?: string | null;
   readonly nameAr: string;
   readonly categoryId: string;
-  readonly unitOfMeasureId: string;
+  /** UOM: the optional default unit (a movement line chooses its own). */
+  readonly unitOfMeasureId?: string | null;
   readonly isBatchTracked: boolean;
   readonly shelfLifeDays?: number | null;
   readonly description?: string | null;
@@ -36,7 +37,7 @@ export interface CreateProductCommand {
 export interface UpdateProductRequest {
   readonly nameAr: string;
   readonly categoryId: string;
-  readonly unitOfMeasureId: string;
+  readonly unitOfMeasureId: string | null;
   readonly shelfLifeDays?: number | null;
   readonly description?: string | null;
 }

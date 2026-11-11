@@ -5,7 +5,6 @@ import {
   countDifference,
   countProblemMessage,
   PICKABLE_COUNT_REASONS,
-  productsWithoutBatchRow,
   stockCountStatusPill,
   takesNewBatch,
 } from './stock-count-rules';
@@ -44,7 +43,9 @@ describe('stock count rules (INV2-S8)', () => {
     expect(addRowBlock(rows, P, false)).toEqual({ reason: 'exists', key: 'a' });
     expect(addRowBlock(rows, 'q', false)).toBeNull();
     expect(addRowBlock(rows, 'z', true)).toEqual({ reason: 'lendable' });
-    expect([...productsWithoutBatchRow(rows)]).toEqual([P]);
+    // UOM: the same product in another unit is a new row.
+    expect(addRowBlock([{ key: 'a', productId: P, batchId: null, unitId: 'u1' }], P, false, 'u2')).toBeNull();
+    expect(addRowBlock([{ key: 'a', productId: P, batchId: null, unitId: 'u1' }], P, false, 'u1')).toEqual({ reason: 'exists', key: 'a' });
   });
 
   it('gives a new batch number / expiry only to an opening row not known to be untracked', () => {

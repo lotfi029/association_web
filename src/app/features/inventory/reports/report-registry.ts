@@ -113,6 +113,10 @@ function txTypeLabel(v: string): string {
   return TRANSACTION_TYPE_LABELS[v] ?? v;
 }
 
+/** UOM: a row's unit name (from its batch); «—» while the list loads (R1). */
+function unitName(ctx: ReportCtx, id: string | null | undefined): string {
+  return (id && ctx.referenceStore.units().get(id)?.nameAr) || '—';
+}
 function productName(ctx: ReportCtx, id: string): string {
   return ctx.referenceStore.products().get(id)?.nameAr ?? id;
 }
@@ -154,6 +158,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'batchNumber', label: 'رقم الدفعة', value: (r: CurrentStockRow) => (r.batchNumber === '(none)' ? 'بدون دفعة' : r.batchNumber) },
       { key: 'expiryDate', label: 'تاريخ الانتهاء', value: (r: CurrentStockRow) => formatDateOnly(r.expiryDate) },
       { key: 'quantity', label: 'الكمية', value: (r: CurrentStockRow) => number(r.quantity), csvValue: (r: CurrentStockRow) => r.quantity },
+      { key: 'unit', label: 'الوحدة', value: (r: CurrentStockRow, c) => unitName(c, r.unitOfMeasureId) },
       { key: 'supplier', label: 'المورد', value: (r: CurrentStockRow, c) => supplierName(c, r.supplierId) },
       { key: 'unitValue', label: 'قيمة الوحدة', value: (r: CurrentStockRow) => money(r.unitValue), csvValue: (r: CurrentStockRow) => r.unitValue },
     ],
@@ -178,6 +183,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'warehouse', label: 'المخزن', value: (r: StockMovementRow, c) => warehouseName(c, r.warehouseId) },
       { key: 'type', label: 'النوع', value: (r: StockMovementRow) => txTypeLabel(r.transactionType) },
       { key: 'quantity', label: 'الكمية', value: (r: StockMovementRow) => number(r.quantity), csvValue: (r: StockMovementRow) => r.quantity },
+      { key: 'unit', label: 'الوحدة', value: (r: StockMovementRow, c) => unitName(c, r.unitOfMeasureId) },
       { key: 'employee', label: 'بواسطة', value: (r: StockMovementRow, c) => employeeName(c, r.employeeId) },
     ],
     fetch: (api, p) => api.stockMovement(p),
@@ -216,6 +222,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'batchNumber', label: 'رقم الدفعة', value: (r: ExpiringStockRow) => (r.batchNumber === '(none)' ? 'بدون دفعة' : r.batchNumber) },
       { key: 'expiryDate', label: 'تاريخ الانتهاء', value: (r: ExpiringStockRow) => formatDateOnly(r.expiryDate) },
       { key: 'quantity', label: 'الكمية', value: (r: ExpiringStockRow) => number(r.quantity), csvValue: (r: ExpiringStockRow) => r.quantity },
+      { key: 'unit', label: 'الوحدة', value: (r: ExpiringStockRow, c) => unitName(c, r.unitOfMeasureId) },
     ],
     fetch: (api, p) => api.expiringStock(p),
   },
@@ -238,6 +245,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'date', label: 'التاريخ', value: (r: SupplierHistoryRow) => formatDateOnly(r.receiptDate) },
       { key: 'product', label: 'الصنف', value: (r: SupplierHistoryRow, c) => productName(c, r.productId) },
       { key: 'quantity', label: 'الكمية', value: (r: SupplierHistoryRow) => number(r.quantity), csvValue: (r: SupplierHistoryRow) => r.quantity },
+      { key: 'unit', label: 'الوحدة', value: (r: SupplierHistoryRow, c) => unitName(c, r.unitOfMeasureId) },
       { key: 'unitValue', label: 'قيمة الوحدة', value: (r: SupplierHistoryRow) => money(r.unitValue), csvValue: (r: SupplierHistoryRow) => r.unitValue },
     ],
     fetch: (api, p) => api.supplierHistory(p),
@@ -263,6 +271,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'date', label: 'التاريخ', value: (r: DistributionReportRow) => formatDateOnly(r.distributionDate) },
       { key: 'product', label: 'الصنف', value: (r: DistributionReportRow, c) => productName(c, r.productId) },
       { key: 'quantity', label: 'الكمية', value: (r: DistributionReportRow) => number(r.quantity), csvValue: (r: DistributionReportRow) => r.quantity },
+      { key: 'unit', label: 'الوحدة', value: (r: DistributionReportRow, c) => unitName(c, r.unitOfMeasureId) },
     ],
     fetch: (api, p) => api.distributions(p),
   },
@@ -284,6 +293,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'warehouse', label: 'المخزن', value: (r: BeneficiaryAssistanceRow, c) => warehouseName(c, r.warehouseId) },
       { key: 'product', label: 'الصنف', value: (r: BeneficiaryAssistanceRow, c) => productName(c, r.productId) },
       { key: 'quantity', label: 'الكمية', value: (r: BeneficiaryAssistanceRow) => number(r.quantity), csvValue: (r: BeneficiaryAssistanceRow) => r.quantity },
+      { key: 'unit', label: 'الوحدة', value: (r: BeneficiaryAssistanceRow, c) => unitName(c, r.unitOfMeasureId) },
     ],
     fetch: (api, p) => api.beneficiaryAssistance(p),
   },

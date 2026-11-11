@@ -345,7 +345,7 @@ Contract: API `## CAT`. **Release API and web together.**
 - **Every category picker uses `ReferenceStore.categoryOptions()` (full paths) and every category cell
   `categoryPath(id)`** — never the bare name, two sub-categories may share one.
 - **One unit form: `features/inventory/units/unit-create-dialog`** (the units tab and «+ وحدة جديدة» in the product forms).
-  The unit is chosen on the product; a category has none.
+  ~~The unit is chosen on the product~~ - history since UOM: each movement line chooses its unit (see `## UOM (web)`); a category has none.
 - **A category filter carries «يشمل التصنيفات الفرعية»** (on by default, `includeSubcategories`); in the report registry
   add `SUBCATEGORIES_FILTER` after a `categoryId` filter. `defaultOn` checkboxes send `false` explicitly.
 - **One product form (CAT-2): `features/inventory/products/product-create-dialog`** — the products tab and a stock entry
@@ -353,3 +353,27 @@ Contract: API `## CAT`. **Release API and web together.**
 - **`ams-entity-picker`'s list is `position: fixed`** (CAT-2), placed by the component and re-placed on scroll / resize, so
   no scrolling ancestor cuts it. A create row is `createLabel` + `createRequested`; the caller opens its own form.
 - **Proof:** `e2e/cloud/cat.mjs` (needs `AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium` in this container).
+
+## UOM (web) — the unit on each movement line
+
+Contract: API `## UOM`. **Release API and web together.**
+
+- **The item form has no unit.** «صنف جديد» asks for the name, category, shelf life and description only. The drawer edits
+  the optional «الوحدة الافتراضية (للمطبخ وأوامر الشراء)»; the first receipt sets it when empty.
+- **Each stock entry line chooses its unit** (`stock-entry-form-page`, `unitOptions`):
+  - **receipt:** every active unit, plus «+ وحدة جديدة» for `Units.Create`;
+  - **issue / transfer:** the units the item has stock in at the source, labelled «متاح n»;
+  - **family return:** the linked issue's units.
+
+  Choosing an item gives its default unit. A line prefilled from a PO, a kitchen request or an issue keeps its unit
+  (locked). The quantity step, the preview (`unitOfMeasureId`), the batch options and the body all use the line's unit.
+  «الإجمالي» is shown per unit when lines differ.
+- **Count rows are per (item, batch, unit):**
+  - an added row picks a unit;
+  - the same item can be added again in another unit (`addRowBlock(..., unitId)`).
+- **A row shows its own unit, never the item's:** entry view, stock list, batches, the inventory reports' «الوحدة»
+  column (`unitName` in the report registry).
+- `ReferenceStore.units()` loads for `Units.View`, `StockEntries.View`, `StockCounts.View` or `Kitchen.Store.View`.
+  `ReferenceProduct.unitOfMeasureId` is the default unit.
+- **Proof:** `e2e/cloud/uom.mjs`. `cat.mjs` creates its unit from the entry line; `inv2-z.mjs`'s `pick` skips the
+  «+ صنف جديد» row.

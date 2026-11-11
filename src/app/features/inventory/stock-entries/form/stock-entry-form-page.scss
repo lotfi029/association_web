@@ -283,6 +283,24 @@
     width: 120px;
   }
 
+  &__unit {
+    min-width: 120px;
+  }
+  &__unit-add {
+    margin-top: var(--s1);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
   &__batch {
     min-width: 220px;
   }

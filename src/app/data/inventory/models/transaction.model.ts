@@ -18,6 +18,8 @@ export interface StockMovementRow {
   readonly sourceDocumentType: string;
   readonly sourceDocumentId: string;
   readonly employeeId: string;
+  /** UOM: the row's unit (from its batch). */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface StockMovementListPage {

@@ -11,6 +11,8 @@ export interface StockLevelItem {
   readonly quantity: number;
   readonly supplierId: string | null;
   readonly unitValue: number | null;
+  /** UOM: the row's unit (from its batch). */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface StockListPage {

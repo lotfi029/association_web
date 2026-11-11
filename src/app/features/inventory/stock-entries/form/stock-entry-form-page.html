@@ -271,7 +271,7 @@
                   [lendable]="isReceipt() && purpose() !== 'FamilyReturn'"
                   [allowCreate]="true"
                   [value]="line.productId"
-                  (valueChange)="patchLine(line.key, { productId: $event, batchId: null })"
+                  (valueChange)="setProduct(line.key, $event)"
                 />
                 @if (isReceipt() && purpose() !== 'FamilyReturn' && isLendable(line)) {
                   <ams-field
@@ -283,7 +283,23 @@
                   />
                 }
               </td>
-              <td class="muted">{{ unitOf(line) }}</td>
+              <td class="lines__unit">
+                @if (line.unitLocked || !line.productId) {
+                  <span class="muted">{{ unitOf(line) }}</span>
+                } @else {
+                  <ams-field
+                    kind="select"
+                    aria-label="الوحدة"
+                    data-testid="se-line-unit"
+                    [options]="unitOptions(line)"
+                    [value]="line.unitId ?? ''"
+                    (valueChange)="setUnit(line.key, $any($event) || null)"
+                  />
+                  @if (canCreateUnit && isReceipt() && purpose() !== 'FamilyReturn') {
+                    <button type="button" class="lines__unit-add" (click)="openUnitDialog(line.key)">+ وحدة جديدة</button>
+                  }
+                }
+              </td>
               <td>
                 <ams-field
                   kind="number"
@@ -396,7 +412,7 @@
 
     <div class="stickybar">
       <span class="stickybar__totals">
-        <b>الإجمالي:</b> <span class="num">{{ formatNumber(totalQuantity()) }}</span>
+        <b>الإجمالي:</b> <span class="num">{{ totalQuantityText() }}</span>
         <span class="muted">في {{ formatNumber(productCount()) }} صنف</span>
         @if (isReceipt() && purpose() !== 'FamilyReturn') {
           <span class="muted">· القيمة</span> <b class="num">{{ totalValueText() }}</b>
@@ -425,3 +441,4 @@
     (confirmed)="discard()"
   />
 }
+<app-unit-create-dialog [(open)]="unitDialogOpen" (created)="unitCreated($event)" />

@@ -24,7 +24,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'sku', label: 'الكود' },
   { key: 'nameAr', label: 'الاسم' },
   { key: 'category', label: 'التصنيف' },
-  { key: 'unit', label: 'الوحدة' },
+  { key: 'unit', label: 'الوحدة الافتراضية' },
   { key: 'isBatchTracked', label: 'تتبّع بالدفعة' },
   { key: 'shelfLifeDays', label: 'مدة الصلاحية', numeric: true },
   { key: 'isActive', label: 'الحالة' },
@@ -98,7 +98,7 @@ export class ProductsListPage {
       case 'category':
         return this.referenceStore.categoryPath(row.categoryId);
       case 'unit':
-        return this.referenceStore.units().get(row.unitOfMeasureId)?.nameAr ?? '—';
+        return (row.unitOfMeasureId && this.referenceStore.units().get(row.unitOfMeasureId)?.nameAr) || '—';
       case 'isBatchTracked':
         return row.isBatchTracked ? 'نعم' : 'لا';
       case 'shelfLifeDays':

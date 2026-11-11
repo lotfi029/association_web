@@ -44,6 +44,8 @@ export interface ReferenceProduct {
   readonly unitNameAr: string;
   readonly allowsFractions: boolean;
   readonly isActive: boolean;
+  /** UOM: the item's default unit id (null = none yet); known from the whole product list only. */
+  readonly unitOfMeasureId?: string | null;
   /** LR: known only from the whole product list (`Inventory.Products.View`); a lookup-resolved product reads false. */
   readonly isLendable?: boolean;
   /** INV2-S8: known only from the whole product list (`Inventory.Products.View`); a lookup-resolved product leaves it
@@ -281,7 +283,13 @@ export class ReferenceStore {
 
   private readonly unitsCache = new WholeListCache<UnitOfMeasureSummary, UnitOfMeasureSummary>(
     () =>
-      this.permissions.has(InventoryPermissions.Units.View)
+      // UOM: a movement or count line chooses its unit, so the unit list opens to whoever writes those.
+      this.permissions.hasAny([
+        InventoryPermissions.Units.View,
+        InventoryPermissions.StockEntries.View,
+        InventoryPermissions.StockCounts.View,
+        KitchenPermissions.Store.View,
+      ])
         ? this.masterData.unitsOfMeasure(true)
         : emptyOf<UnitOfMeasureSummary>(),
     (row) => row.id,
@@ -483,9 +491,10 @@ export class ReferenceStore {
       const units = this.unitsCache.byId();
       const normalized = new Map<string, ReferenceProduct>();
       for (const row of this.productsWholeCache.raw()) {
-        const unit = units.get(row.unitOfMeasureId);
+        const unit = row.unitOfMeasureId ? units.get(row.unitOfMeasureId) : undefined;
         normalized.set(row.id, {
           id: row.id,
+          unitOfMeasureId: row.unitOfMeasureId,
           nameAr: row.nameAr,
           unitNameAr: unit?.nameAr ?? '',
           allowsFractions: unit?.allowsFractions ?? false,

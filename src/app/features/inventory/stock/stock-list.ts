@@ -16,6 +16,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'warehouse', label: 'المخزن' },
   { key: 'batch', label: 'الدفعة' },
   { key: 'quantity', label: 'الكمية' },
+  { key: 'unit', label: 'الوحدة' },
   { key: 'supplier', label: 'المورد' },
   { key: 'unitValue', label: 'قيمة الوحدة' },
 ];
@@ -78,6 +79,8 @@ export class StockPage {
         return this.batchNumber(row.batchId);
       case 'quantity':
         return number(row.quantity);
+      case 'unit':
+        return (row.unitOfMeasureId && this.referenceStore.units().get(row.unitOfMeasureId)?.nameAr) || '—';
       case 'supplier':
         return row.supplierId ? (this.referenceStore.suppliers().get(row.supplierId)?.nameAr ?? '—') : '—';
       case 'unitValue':

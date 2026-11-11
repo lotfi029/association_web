@@ -16,6 +16,7 @@ import { BatchTraceDrawer } from './batch-trace-drawer';
 const COLUMNS: readonly TableColumn[] = [
   { key: 'batchNumber', label: 'رقم الدفعة' },
   { key: 'product', label: 'الصنف' },
+  { key: 'unit', label: 'الوحدة' },
   { key: 'expiryDate', label: 'تاريخ الانتهاء' },
   { key: 'supplier', label: 'المورد' },
   { key: 'unitValue', label: 'قيمة الوحدة' },
@@ -71,6 +72,8 @@ export class BatchesListPage {
         return row.batchNumber === '(none)' ? 'بدون دفعة' : row.batchNumber;
       case 'product':
         return this.referenceStore.products().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
+      case 'unit':
+        return (row.unitOfMeasureId && this.referenceStore.units().get(row.unitOfMeasureId)?.nameAr) || '—';
       case 'expiryDate':
         return formatDateOnly(row.expiryDate);
       case 'supplier':

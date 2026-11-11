@@ -2,12 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions } from '@core/permissions/permissions';
 import type { CreateProductCommand } from '@data/inventory/models/inventory.model';
 import { ProductsApiService } from '@data/inventory/products-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { UnitCreateDialog } from '@features/inventory/units/unit-create-dialog';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { wholeNumberError } from '@util/quantity';
@@ -16,22 +13,22 @@ import { ToastBus } from '@util/toast-bus';
 interface ProductForm {
   readonly nameAr: string;
   readonly categoryId: string;
-  readonly unitOfMeasureId: string;
   readonly isBatchTracked: boolean;
   readonly shelfLifeDays: number | null;
   readonly description: string;
 }
 
-const EMPTY: ProductForm = { nameAr: '', categoryId: '', unitOfMeasureId: '', isBatchTracked: false, shelfLifeDays: null, description: '' };
+const EMPTY: ProductForm = { nameAr: '', categoryId: '', isBatchTracked: false, shelfLifeDays: null, description: '' };
 
 /**
  * CAT-2: the one «صنف جديد» form (`Inventory.Products.Create`) — the products tab and a stock entry line («+ صنف جديد»
- * in the product search) open it. The unit is the product's own (never the category's) and can be added from here
- * («+ وحدة جديدة», `Inventory.Units.Create`). `created` carries the new product's id once the reference list knows it.
+ * in the product search) open it. UOM: no unit here - each movement line chooses its unit, and the item's first receipt
+ * sets its default unit (editable in the item's drawer). `created` carries the new product's id once the reference list
+ * knows it.
  */
 @Component({
   selector: 'app-product-create-dialog',
-  imports: [AmsDialog, AmsField, UnitCreateDialog],
+  imports: [AmsDialog, AmsField],
   template: `
     <ams-dialog [(open)]="open" title="صنف جديد" size="md" [busy]="saving()" [dirty]="dirty()" testId="product-create-dialog" (saved)="save()">
       <div class="formgrid">
@@ -43,18 +40,6 @@ const EMPTY: ProductForm = { nameAr: '', categoryId: '', unitOfMeasureId: '', is
           [value]="form().categoryId"
           (valueChange)="patch({ categoryId: $any($event) ?? '' })"
         />
-        <div class="unit-cell">
-          <ams-field
-            label="الوحدة"
-            kind="select"
-            [options]="unitOptions()"
-            [value]="form().unitOfMeasureId"
-            (valueChange)="patch({ unitOfMeasureId: $any($event) ?? '' })"
-          />
-          @if (canCreateUnit) {
-            <button type="button" class="unit-cell__add" (click)="unitDialogOpen.set(true)">+ وحدة جديدة</button>
-          }
-        </div>
         <ams-field
           label="مدة الصلاحية (أيام، اختياري)"
           kind="number"
@@ -78,30 +63,8 @@ const EMPTY: ProductForm = { nameAr: '', categoryId: '', unitOfMeasureId: '', is
         }
       </div>
     </ams-dialog>
-    <app-unit-create-dialog [(open)]="unitDialogOpen" (created)="patch({ unitOfMeasureId: $event })" />
   `,
   styles: `
-    .unit-cell {
-      display: flex;
-      flex-direction: column;
-      gap: var(--s1);
-    }
-    .unit-cell__add {
-      align-self: flex-start;
-      padding: 2px 0;
-      border: 0;
-      background: transparent;
-      color: var(--accent);
-      font: inherit;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-
-      &:hover,
-      &:focus-visible {
-        text-decoration: underline;
-      }
-    }
     .product-form__check {
       display: flex;
       align-items: flex-start;
@@ -130,30 +93,24 @@ export class ProductCreateDialog {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly toast = inject(ToastBus);
-  private readonly permissions = inject(PermissionService);
 
   readonly open = model(false);
   /** The name the form opens with (the text typed in a product search). */
   readonly initialName = input('');
   readonly created = output<string>();
 
-  protected readonly canCreateUnit = this.permissions.has(InventoryPermissions.Units.Create);
   protected readonly form = signal<ProductForm>(EMPTY);
   private readonly initial = signal<ProductForm>(EMPTY);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly unitDialogOpen = signal(false);
 
   protected readonly categoryOptions = computed<readonly FieldOption[]>(() => this.referenceStore.categoryOptions());
-  protected readonly unitOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr })),
-  );
   protected readonly noCategories = computed(() => this.open() && this.categoryOptions().length === 0);
   protected readonly dirty = computed(() => JSON.stringify(this.form()) !== JSON.stringify(this.initial()));
 
   constructor() {
     // A fresh form on every opening. A native select shows its first option even while the model is '', so the form is
-    // seeded with the first category and unit (the value sent is the value seen).
+    // seeded with the first category (the value sent is the value seen).
     effect(() => {
       if (!this.open()) return;
       untracked(() => {
@@ -161,7 +118,6 @@ export class ProductCreateDialog {
           ...EMPTY,
           nameAr: this.initialName().trim(),
           categoryId: this.categoryOptions()[0]?.value ?? '',
-          unitOfMeasureId: this.unitOptions()[0]?.value ?? '',
         };
         this.initial.set({ ...start, nameAr: '' });
         this.form.set(start);
@@ -178,9 +134,8 @@ export class ProductCreateDialog {
     const f = this.form();
     // The lists may still have been loading when the form opened: fall back to their first value now.
     const categoryId = f.categoryId || this.categoryOptions()[0]?.value;
-    const unitOfMeasureId = f.unitOfMeasureId || this.unitOptions()[0]?.value;
-    if (!f.nameAr.trim() || !categoryId || !unitOfMeasureId) {
-      this.error.set('الاسم بالعربية والتصنيف والوحدة حقول مطلوبة.');
+    if (!f.nameAr.trim() || !categoryId) {
+      this.error.set('الاسم بالعربية والتصنيف حقلان مطلوبان.');
       return;
     }
     const shelfError = f.shelfLifeDays === null ? null : wholeNumberError(f.shelfLifeDays, { label: 'مدة الصلاحية' });
@@ -191,7 +146,6 @@ export class ProductCreateDialog {
     const command: CreateProductCommand = {
       nameAr: f.nameAr.trim(),
       categoryId,
-      unitOfMeasureId,
       isBatchTracked: f.isBatchTracked,
       shelfLifeDays: f.shelfLifeDays,
       description: f.description.trim() || null,

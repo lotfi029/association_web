@@ -215,17 +215,17 @@ try {
 
   await visit(im.page, '/inventory/products');
   const pTabs = await im.page.locator('.hub [role="tab"]').allInnerTexts();
-  proof.check('InventoryManager «الأصناف»: products + categories/units tabs', pTabs.length === 2, pTabs.join(' | '));
+  proof.check('InventoryManager «الأصناف»: products + categories + units tabs (CAT)', pTabs.length === 3, pTabs.join(' | '));
   await im.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
   await proof.step(im, 'products');
   await shoot(im, 'd4-products', { table: true });
-  await im.page.locator('.hub [role="tab"][data-tab-id="categories-units"]').click();
+  await im.page.locator('.hub [role="tab"][data-tab-id="categories"]').click();
   // the tab's screen is lazy-loaded: wait for its content, not just the network
   const shown = await im.page.waitForFunction(() => {
     const t = document.querySelector('.hub__panel')?.textContent ?? '';
-    return t.includes('التصنيفات') && t.includes('الوحدات');
+    return t.includes('التصنيفات') && t.includes('مستويات');
   }, null, { timeout: 10000 }).then(() => true, () => false);
-  proof.check('InventoryManager: categories and units shown', shown, '');
+  proof.check('InventoryManager: the category tree is shown', shown, '');
   await proof.step(im, 'categories + units');
 
   await visit(s.page, '/inventory/stock-entries'); // INV2-S8: the stock entries list

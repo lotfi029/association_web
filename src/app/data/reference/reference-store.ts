@@ -1,3 +1,4 @@
+import { categoryRows } from '@util/category-tree';
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom, forkJoin, map, of, type Observable } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -511,6 +512,16 @@ export class ReferenceStore {
   // deactivated product on an old document still shows its name — only the picker excludes it). ──
 
   readonly activeCategories = computed(() => onlyActive(this.categories()));
+  /** CAT: the one option list for every category picker — active categories in tree order, labelled by their full
+   * path («أغذية / حبوب / أرز»), so two sub-categories with the same name are never confused. */
+  readonly categoryOptions = computed<readonly { readonly value: string; readonly label: string }[]>(() =>
+    categoryRows([...this.activeCategories().values()]).map((r) => ({ value: r.category.id, label: r.category.pathAr || r.pathAr })),
+  );
+  /** CAT: a category's full path for display; «—» while the list loads (R1: never the id). */
+  categoryPath(id: string | null | undefined): string {
+    const c = id ? this.categories().get(id) : undefined;
+    return c ? c.pathAr || c.nameAr : '—';
+  }
   readonly activeUnits = computed(() => onlyActive(this.units()));
   readonly activeMeals = computed(() => onlyActive(this.meals()));
   readonly activeSuppliers = computed(() => onlyActive(this.suppliers()));

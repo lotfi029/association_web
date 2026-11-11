@@ -59,7 +59,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
   products: {
     products: () => import('@features/inventory/products/list/products-list').then((m) => m.ProductsListPage),
-    'categories-units': () => import('@features/inventory/categories-units/categories-units-page').then((m) => m.CategoriesUnitsPage),
+    categories: () => import('@features/inventory/categories/categories-page').then((m) => m.CategoriesPage),
+    units: () => import('@features/inventory/units/units-page').then((m) => m.UnitsPage),
   },
 
   // Beneficiaries & suppliers

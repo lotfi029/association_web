@@ -49,7 +49,12 @@ export interface ReportFilterDef {
   readonly label: string;
   readonly kind: ReportFilterKind;
   readonly required?: boolean;
+  /** CAT: a checkbox that is on while the URL names nothing; turning it off sends `false` explicitly. */
+  readonly defaultOn?: boolean;
 }
+
+/** CAT (owner decision): a category filter takes its sub-categories with it unless this is turned off. */
+const SUBCATEGORIES_FILTER: ReportFilterDef = { param: 'includeSubcategories', label: 'يشمل التصنيفات الفرعية', kind: 'checkbox', defaultOn: true };
 
 export interface ReportColumnDef<TRow> {
   readonly key: string;
@@ -121,7 +126,7 @@ function beneficiaryName(ctx: ReportCtx, id: string | null): string {
   return id ? (ctx.referenceStore.beneficiaries().get(id)?.fullNameAr ?? id) : '—';
 }
 function categoryName(ctx: ReportCtx, id: string | null): string {
-  return id ? (ctx.referenceStore.categories().get(id)?.nameAr ?? id) : '—';
+  return ctx.referenceStore.categoryPath(id);
 }
 function employeeName(ctx: ReportCtx, id: string): string {
   return ctx.referenceStore.employeeNames().get(id)?.fullNameAr ?? id;
@@ -138,7 +143,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     filters: [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'categoryId', label: 'الفئة', kind: 'category' },
+      { param: 'categoryId', label: 'التصنيف', kind: 'category' },
+      SUBCATEGORIES_FILTER,
       { param: 'productId', label: 'الصنف', kind: 'product' },
       { param: 'includeZero', label: 'تضمين الرصيد الصفري', kind: 'checkbox' },
     ],
@@ -183,7 +189,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     requires: [],
     filters: [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'categoryId', label: 'الفئة', kind: 'category' },
+      { param: 'categoryId', label: 'التصنيف', kind: 'category' },
+      SUBCATEGORIES_FILTER,
     ],
     columns: [
       { key: 'product', label: 'الصنف', value: (r: LowStockRow, c) => productName(c, r.productId) },
@@ -288,12 +295,13 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     filters: [
       { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
       { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-      { param: 'categoryId', label: 'الفئة', kind: 'category' },
+      { param: 'categoryId', label: 'التصنيف', kind: 'category' },
+      SUBCATEGORIES_FILTER,
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
     ],
     columns: [
-      { key: 'category', label: 'الفئة', value: (r: AidValueRow, c) => categoryName(c, r.categoryId) },
+      { key: 'category', label: 'التصنيف', value: (r: AidValueRow, c) => categoryName(c, r.categoryId) },
       { key: 'valuedQty', label: 'كمية مُقيَّمة', value: (r: AidValueRow) => number(r.valuedQuantity), csvValue: (r: AidValueRow) => r.valuedQuantity },
       { key: 'totalValue', label: 'إجمالي القيمة', value: (r: AidValueRow) => money(r.totalValue), csvValue: (r: AidValueRow) => r.totalValue },
       { key: 'unvaluedQty', label: 'كمية غير مُقيَّمة', value: (r: AidValueRow) => number(r.unvaluedQuantity), csvValue: (r: AidValueRow) => r.unvaluedQuantity },
@@ -381,7 +389,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     filters: [
       { param: 'supplierId', label: 'المورد', kind: 'supplier' },
       { param: 'supplierType', label: 'نوع المورد', kind: 'supplierType' },
-      { param: 'categoryId', label: 'الفئة', kind: 'category' },
+      { param: 'categoryId', label: 'التصنيف', kind: 'category' },
+      SUBCATEGORIES_FILTER,
       { param: 'productId', label: 'الصنف', kind: 'product' },
     ],
     columns: [

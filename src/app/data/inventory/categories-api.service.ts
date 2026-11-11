@@ -22,8 +22,8 @@ export class CategoriesApiService {
     return this.http.post<{ id: string }>('/api/inventory/categories', command);
   }
 
-  /** `Inventory.Categories.Update`. A category with its own `parentCategoryId` set cannot itself
-   * be chosen as a parent (server-enforced: only one level of nesting). */
+  /** `Inventory.Categories.Update`. CAT: a tree up to 5 levels — the server refuses a parent inside the category's own
+   * subtree (`Category.Cycle`), an inactive parent and a move past 5 levels (`Category.TooDeep`). */
   update(id: string, request: UpdateCategoryRequest) {
     return this.http.put<void>(`/api/inventory/categories/${id}`, request);
   }

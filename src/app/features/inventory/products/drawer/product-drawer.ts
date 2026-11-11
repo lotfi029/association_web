@@ -1,3 +1,4 @@
+import { UnitCreateDialog } from '@features/inventory/units/unit-create-dialog';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -40,7 +41,7 @@ interface StockLevelRow {
  * warehouse screen the plan's own exit proof calls out explicitly). */
 @Component({
   selector: 'app-product-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, UnitCreateDialog],
   templateUrl: './product-drawer.html',
   styleUrl: './product-drawer.scss',
 })
@@ -67,9 +68,15 @@ export class ProductDrawer {
 
   protected readonly detail = computed(() => this.product());
 
-  protected readonly categoryOptions = computed<readonly FieldOption[]>(() =>
-    [...this.referenceStore.activeCategories().values()].map((c) => ({ value: c.id, label: c.nameAr })),
-  );
+  /** CAT: path labels; the product's own category stays selectable when it was deactivated since. */
+  protected readonly categoryOptions = computed<readonly FieldOption[]>(() => {
+    const options = this.referenceStore.categoryOptions();
+    const own = this.detail()?.categoryId;
+    return own && !options.some((o) => o.value === own) ? [...options, { value: own, label: this.referenceStore.categoryPath(own) }] : options;
+  });
+  /** CAT: «+ وحدة جديدة» — the unit is chosen on the product, so it can be added from here (`Inventory.Units.Create`). */
+  protected readonly unitDialogOpen = signal(false);
+  protected readonly canCreateUnit = computed(() => this.permissions.has(InventoryPermissions.Units.Create));
   protected readonly unitOptions = computed<readonly FieldOption[]>(() =>
     [...this.referenceStore.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr })),
   );

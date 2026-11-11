@@ -10269,3 +10269,27 @@ the warehouse list returns `requireReceiving`.
   - `6f7edee`: the entries list reads `?q=`.
 - **Gates:** lint pass, build complete, 580 tests, hex / date / NameEn 0 / 0 / 0.
 - **Release:** together with API #41 (API `docs/INV2-RELEASE-RUNBOOK.md`). PR #26 stays draft.
+
+## CAT (web) — category tree, separate units tab, «+ وحدة جديدة» in the product form
+
+Owner request (2026-11-11). Contract: API branch `claude/festive-mayer-tn3amq` (CAT). Release API and web together.
+
+- «الأصناف» has three tabs: «الأصناف», «التصنيفات» (the tree, up to 5 levels), «وحدات القياس». The old
+  «التصنيفات والوحدات» tab is gone; `/inventory/categories-units` and `?tab=categories-units` land on the tree
+  (`IaPage.tabAliases`).
+- `features/inventory/categories`: indented rows, collapse / expand, one dialog to add and edit (name + parent). The parent
+  picker comes from `util/category-tree.ts` `parentChoices` (active, outside the category's own subtree, shallow enough).
+- `features/inventory/units`: the units list and `unit-create-dialog` — also opened by «+ وحدة جديدة» in both product forms
+  (`Inventory.Units.Create`); the new unit is selected.
+- Category pickers and cells show the full path (`ReferenceStore.categoryOptions`, `categoryPath`).
+- The products list has a category filter with «يشمل التصنيفات الفرعية» (on by default); the four inventory reports with a
+  category filter carry the same switch (`defaultOn`), sent as `includeSubcategories`.
+
+**Proofs:** `ng lint` clean; `ng build` complete; specs 586/586 (new `util/category-tree.spec.ts`); hex / date / NameEn
+gates 0; `e2e/cloud/cat.mjs` as InventoryManager and Storekeeper: all checks passed (42 rows) — 5 levels built through the
+UI, no «+ تصنيف فرعي» on level 5, own subtree not offered as a parent, collapse / expand, the 409 sentence
+«أوقف التصنيفات الفرعية أولًا.» shown, unit created from the product form and selected, filter switch, old links, the
+report's `includeSubcategories=false`, zero 403, axe 0 serious. Screenshots: `docs/cat-shots/`.
+
+**To know:** a report with a category filter shows the chip «يشمل التصنيفات الفرعية: نعم» even before a category is
+picked. `e2e/cloud/d4.mjs` and `drw.mjs` were re-pointed to the new tabs but not re-run.

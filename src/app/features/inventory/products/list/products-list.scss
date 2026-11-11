@@ -19,9 +19,26 @@
   margin: 0 var(--s5) var(--s4);
 }
 
-.toolbar-check {
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s4);
   padding: var(--s3) var(--s5) 0;
-  margin-bottom: 0;
+}
+
+.toolbar__category {
+  flex: 0 1 360px;
+  min-width: 240px;
+}
+
+.toolbar__check {
+  margin: 0 0 var(--s2);
+}
+
+.unit-add {
+  display: flex;
+  align-items: flex-end;
 }
 
 .loading {

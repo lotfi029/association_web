@@ -40,6 +40,10 @@ export interface CategorySummary {
   readonly nameAr: string;
   readonly parentCategoryId: string | null;
   readonly isActive: boolean;
+  /** CAT: 1 for a top-level category (the tree is at most 5 levels deep). */
+  readonly level: number;
+  /** CAT: «أغذية / حبوب / أرز». */
+  readonly pathAr: string;
 }
 
 export interface UnitOfMeasureSummary {

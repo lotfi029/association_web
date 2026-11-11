@@ -10317,3 +10317,28 @@ and submitted (201), the Storekeeper sees no «+ صنف جديد», zero 403, ax
 
 **To know:** every `ams-entity-picker` in the app now uses the fixed list (drawers and dialogs included); only the stock
 entry form and the products pages were walked through. A long category path is cut at the start inside the narrow select.
+
+## UOM (web) — unit per stock entry line (2026-11-11)
+
+Contract: API `## UOM`. Release together.
+
+**Changes:**
+- **Product form and list:** «الوحدة» is removed from «صنف جديد». The drawer edits an optional default unit, and the
+  list column reads «الوحدة الافتراضية».
+- **Stock entry lines:** each line has a unit select (rules in CLAUDE.md `## UOM (web)`), with «+ وحدة جديدة», and
+  totals are shown per unit.
+- **Counts:** rows carry a unit, and an added row picks one.
+- **Read screens:** the entry view, stock list, batches and inventory reports show each row's own unit.
+- **Reference data:** units load for entry and count users.
+
+**Fixed while proving:** the line's «+ وحدة جديدة» lost the line key, because the dialog closes before it emits the new
+id.
+
+**Checks:**
+- **Static:** lint, build, 586/586 specs, and the date / hex / nameEn gates pass.
+- **e2e:**
+  - `uom.mjs`: 12/12 checks (screenshots in `docs/uom-shots/`);
+  - `cat.mjs`: 51 rows, all passed;
+  - `inv2-z.mjs`: 53 steps, 0 failures.
+
+  Zero 403 for the InventoryManager and the Storekeeper.

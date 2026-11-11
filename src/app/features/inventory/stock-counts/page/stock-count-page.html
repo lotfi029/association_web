@@ -132,7 +132,10 @@
     </div>
     @if (editable() && c.isOpening) {
       <div class="addrow">
-        <app-entry-product-picker class="addrow__picker" [lendable]="false" [exclude]="addExclude()" [(value)]="addProductId" />
+        <app-entry-product-picker class="addrow__picker" [lendable]="false" [value]="addProductId()" (valueChange)="pickAddProduct($event)" />
+        @if (addProductId()) {
+          <ams-field class="addrow__unit" kind="select" aria-label="الوحدة" data-testid="sc-add-unit" [options]="addUnitOptions()" [value]="addUnitId() ?? ''" (valueChange)="addUnitId.set($any($event) || null)" />
+        }
         <ams-button size="sm" data-testid="sc-add-row" [disabled]="!addProductId()" (click)="addRow()">إضافة صنف</ams-button>
       </div>
       <p class="addrow__hint muted">تظهر هنا الأصناف التي ليس لها سطر بلا دفعة في هذا الجرد — صنف بدفعات يأخذ سطرًا واحدًا لدفعة جديدة.</p>
@@ -168,7 +171,7 @@
               <tr [class.row--highlight]="highlightKey() === row.key" [attr.data-highlight]="highlightKey() === row.key ? 'true' : null">
                 <td>
                   <b>{{ productName(row.productId) }}</b>
-                  <small class="muted"> {{ unitOf(row.productId) }}</small>
+                  <small class="muted"> {{ unitOf(row) }}</small>
                 </td>
                 <td>
                   <span dir="ltr">{{ batchOf(row) }}</span>

@@ -26,7 +26,8 @@ function collectErrors(s) {
 }
 async function pick(page, placeholder, text) {
   await page.locator(`input[placeholder="${placeholder}"]`).first().fill(text);
-  await page.getByRole('option', { name: new RegExp(text) }).first().click();
+  // UOM: the item label is the name alone now, so skip the «+ صنف جديد» row that also carries the typed text.
+  await page.locator('[role="option"]:not([data-testid="picker-create"])', { hasText: text }).first().click();
 }
 async function headText(page) {
   return (await page.locator('[data-testid="stock-entry-view"]').innerText()).replace(/\s+/g, ' ');

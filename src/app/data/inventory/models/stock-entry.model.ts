@@ -41,6 +41,8 @@ export interface StockEntryLineInput {
   readonly unitValue?: number | null;
   readonly serialNumbers?: readonly string[] | null;
   readonly notes?: string | null;
+  /** UOM: the line's unit; null = the item's default unit (the API refuses a line with neither). */
+  readonly unitOfMeasureId?: string | null;
 }
 
 /** `StockEntryHeaderInput`, shared by create and update. `postingDate` is an ISO date, never in the future. */
@@ -150,6 +152,10 @@ export interface StockEntryItemDetail {
   readonly receivedQuantity: number | null;
   readonly serialNumbers: readonly string[] | null;
   readonly notes: string | null;
+  /** UOM: the line's/row's own unit (a balance is per item AND unit). */
+  readonly unitOfMeasureId?: string | null;
+  readonly unitNameAr?: string | null;
+  readonly allowsFractions?: boolean | null;
 }
 
 export interface StockEntryLedgerRow {
@@ -222,6 +228,7 @@ export interface AllocationPreviewRow {
   readonly supplierId: string | null;
   readonly available: number;
   readonly take: number;
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface AllocationPreview {
@@ -238,6 +245,8 @@ export interface AllocationPreviewQuery {
   readonly stockSource?: string | null;
   readonly stockSourceSupplierId?: string | null;
   readonly supplierId?: string | null;
+  /** UOM: FEFO inside this unit. */
+  readonly unitOfMeasureId?: string | null;
 }
 
 /** `StockSourceItem` — the Family issue's stock-source picker. `supplierType` null for the association's own stock. */
@@ -257,6 +266,10 @@ export interface AvailableStockRow {
   readonly batchNumber: string;
   readonly expiryDate: string | null;
   readonly quantity: number;
+  /** UOM: the line's/row's own unit (a balance is per item AND unit). */
+  readonly unitOfMeasureId?: string | null;
+  readonly unitNameAr?: string | null;
+  readonly allowsFractions?: boolean | null;
 }
 
 /** `FamilyIssueHistoryItem` — one Family issue in a family's org-wide history (S8 reads it). */

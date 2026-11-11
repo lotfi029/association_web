@@ -131,7 +131,7 @@ export class ProductDrawer {
     this.infoForm.set({
       nameAr: d.nameAr,
       categoryId: d.categoryId,
-      unitOfMeasureId: d.unitOfMeasureId,
+      unitOfMeasureId: d.unitOfMeasureId ?? '',
       shelfLifeDays: d.shelfLifeDays,
       description: d.description ?? '',
     });
@@ -147,8 +147,8 @@ export class ProductDrawer {
     const id = this.productId();
     if (!id) return;
     const f = this.infoForm();
-    if (!f.nameAr.trim() || !f.categoryId || !f.unitOfMeasureId) {
-      this.infoError.set('الاسم بالعربية والتصنيف والوحدة حقول مطلوبة.');
+    if (!f.nameAr.trim() || !f.categoryId) {
+      this.infoError.set('الاسم بالعربية والتصنيف حقلان مطلوبان.');
       return;
     }
     const shelfError = f.shelfLifeDays === null ? null : wholeNumberError(f.shelfLifeDays, { label: 'مدة الصلاحية' }); // W1 (M9.5 G5)
@@ -159,7 +159,7 @@ export class ProductDrawer {
     const request: UpdateProductRequest = {
       nameAr: f.nameAr.trim(),
       categoryId: f.categoryId,
-      unitOfMeasureId: f.unitOfMeasureId,
+      unitOfMeasureId: f.unitOfMeasureId || null,
       shelfLifeDays: f.shelfLifeDays,
       description: f.description.trim() || null,
     };

@@ -25,7 +25,8 @@ export interface ProductSummary {
   readonly sku: string;
   readonly nameAr: string;
   readonly categoryId: string;
-  readonly unitOfMeasureId: string;
+  /** UOM: the optional default unit. */
+  readonly unitOfMeasureId: string | null;
   readonly isBatchTracked: boolean;
   readonly shelfLifeDays: number | null;
   readonly description: string | null;

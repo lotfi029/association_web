@@ -20,6 +20,8 @@ export interface CurrentStockRow {
   readonly quantity: number;
   readonly supplierId: string | null;
   readonly unitValue: number | null;
+  /** UOM: the row's unit (from its batch). */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface StockMovementRow {
@@ -33,6 +35,8 @@ export interface StockMovementRow {
   readonly sourceDocumentType: string;
   readonly sourceDocumentId: string;
   readonly employeeId: string;
+  /** UOM: the row's unit (from its batch). */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface LowStockRow {
@@ -49,6 +53,8 @@ export interface ExpiringStockRow {
   readonly batchNumber: string;
   readonly expiryDate: string;
   readonly quantity: number;
+  /** UOM: the row's unit (from its batch). */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface SupplierHistoryRow {
@@ -60,6 +66,8 @@ export interface SupplierHistoryRow {
   readonly productId: string;
   readonly quantity: number;
   readonly unitValue: number | null;
+  /** UOM: the row's unit (from its batch). */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface DistributionReportRow {
@@ -70,6 +78,8 @@ export interface DistributionReportRow {
   readonly distributionDate: string;
   readonly productId: string;
   readonly quantity: number;
+  /** UOM: the row's unit. */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface BeneficiaryAssistanceRow {
@@ -79,6 +89,8 @@ export interface BeneficiaryAssistanceRow {
   readonly warehouseId: string;
   readonly productId: string;
   readonly quantity: number;
+  /** UOM: the row's unit. */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface AidValueRow {

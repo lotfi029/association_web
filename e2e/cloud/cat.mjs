@@ -93,7 +93,7 @@ try {
   await shot(im, 'cat-units');
   await proof.axe(im, 'units');
 
-  // 7 — product form: path labels and «+ وحدة جديدة»
+  // 7 — product form: path labels, no unit (UOM)
   await im.page.locator(tabSel('products')).first().click();
   await im.page.getByRole('button', { name: 'صنف جديد' }).click();
   const card = im.page.locator('[data-testid="product-create-dialog"]');
@@ -102,19 +102,9 @@ try {
   await card.getByLabel('الاسم بالعربية').fill(productName);
   const leafPath = [1, 2, 3, 4, 5].map(name).join(' / ');
   await card.getByLabel('التصنيف').selectOption({ label: leafPath });
-  await card.getByRole('button', { name: '+ وحدة جديدة' }).click();
-  const unitDialog = im.page.locator('[data-testid="unit-create-dialog"]');
+  // UOM: the item form has no unit any more - the unit is chosen on each movement line.
+  proof.check('UOM: the product form has no «الوحدة» field', (await card.getByLabel('الوحدة', { exact: true }).count()) === 0, '');
   const unitName = `${TAG} وحدة`;
-  await unitDialog.getByLabel('الاسم بالعربية').fill(unitName);
-  await shot(im, 'cat-unit-dialog');
-  const [unitRes] = await Promise.all([
-    im.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/inventory/units-of-measure' && r.request().method() === 'POST', { timeout: 15000 }),
-    unitDialog.locator('[data-testid="dialog-save"] button').click(),
-  ]);
-  proof.check('unit created from the product form', unitRes.status() === 201, `status ${unitRes.status()}`);
-  await settle(im.page);
-  const picked = await card.getByLabel('الوحدة').evaluate((el) => el.options[el.selectedIndex]?.text ?? '');
-  proof.check('the new unit is selected in the product form', picked === unitName, picked);
   await shot(im, 'cat-product-dialog');
   const [prodRes] = await Promise.all([
     im.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/inventory/products' && r.request().method() === 'POST', { timeout: 15000 }),
@@ -193,7 +183,6 @@ try {
   const pd = im.page.locator('[data-testid="product-create-dialog"]');
   await pd.waitFor({ timeout: 10000 });
   proof.check('«+ صنف جديد» opens the product form with the typed name', (await pd.getByLabel('الاسم بالعربية').inputValue()) === lineName, '');
-  await pd.getByLabel('الوحدة').selectOption({ label: unitName });
   await shot(im, 'cat-line-product-dialog');
   const [lineProd] = await Promise.all([
     im.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/inventory/products' && r.request().method() === 'POST', { timeout: 15000 }),
@@ -201,8 +190,19 @@ try {
   ]);
   proof.check('product created from the entry line', lineProd.status() === 201, `status ${lineProd.status()}`);
   await settle(im.page);
+  // UOM: a new item has no default unit - the line takes a new unit from «+ وحدة جديدة».
+  await im.page.locator('table.lines tbody tr').first().getByRole('button', { name: '+ وحدة جديدة' }).click();
+  const unitDialog = im.page.locator('[data-testid="unit-create-dialog"]');
+  await unitDialog.getByLabel('الاسم بالعربية').fill(unitName);
+  const [unitRes] = await Promise.all([
+    im.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/inventory/units-of-measure' && r.request().method() === 'POST', { timeout: 15000 }),
+    unitDialog.locator('[data-testid="dialog-save"] button').click(),
+  ]);
+  proof.check('unit created from the entry line', unitRes.status() === 201, `status ${unitRes.status()}`);
+  await settle(im.page);
+  const lineUnit = await im.page.locator('[data-testid="se-line-unit"] select').first().evaluate((el) => el.options[el.selectedIndex]?.text ?? '');
   const rowText = (await im.page.locator('table.lines tbody tr').first().innerText()).replace(/\s+/g, ' ');
-  proof.check('the new product is selected on the line with its own unit', rowText.includes(lineName) && rowText.includes(unitName), rowText.slice(0, 160));
+  proof.check('the new product is on the line with the new unit selected', rowText.includes(lineName) && lineUnit === unitName, `${lineUnit} | ${rowText.slice(0, 120)}`);
   await im.page.locator('table.lines tbody tr').first().locator('input[type="number"], input[inputmode="decimal"]').first().fill('3');
   await shot(im, 'cat-line-selected');
   const [saved] = await Promise.all([

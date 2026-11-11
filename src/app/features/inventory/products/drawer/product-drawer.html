@@ -13,8 +13,8 @@
               <dd>{{ d.nameAr }}</dd>
               <dt>التصنيف</dt>
               <dd>{{ referenceStore.categoryPath(d.categoryId) }}</dd>
-              <dt>الوحدة</dt>
-              <dd>{{ referenceStore.units().get(d.unitOfMeasureId)?.nameAr ?? '—' }}</dd>
+              <dt>الوحدة الافتراضية</dt>
+              <dd>{{ (d.unitOfMeasureId && referenceStore.units().get(d.unitOfMeasureId)?.nameAr) || '—' }}</dd>
               <dt>تتبّع بالدفعة</dt>
               <!-- INV2-S8 (plan §2): untracked is the default for a new product — its stock is one implicit batch per donor. -->
               <dd>{{ d.isBatchTracked ? 'نعم — رقم دفعة وتاريخ صلاحية لكل وارد' : 'لا (الافتراضي) — رصيد واحد بلا أرقام دفعات' }}</dd>
@@ -65,8 +65,10 @@
               />
               <div class="unit-cell">
                 <ams-field
-                  label="الوحدة"
+                  label="الوحدة الافتراضية (للمطبخ وأوامر الشراء)"
                   kind="select"
+                  [optional]="true"
+                  emptyLabel="بدون — تُحدَّد من أول وارد"
                   [options]="unitOptions()"
                   [value]="infoForm().unitOfMeasureId"
                   (valueChange)="updateInfoField('unitOfMeasureId', $any($event) ?? '')"

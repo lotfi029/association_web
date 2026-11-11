@@ -38,28 +38,27 @@ export interface CountRowKey {
   readonly key: string;
   readonly productId: string;
   readonly batchId: string | null;
+  /** UOM: a row is (product, batch, unit). */
+  readonly unitId?: string | null;
 }
 
 /**
  * Why a product can't be added to an opening count, or null. Mirrors `UpdateStockCountHandler`: a row added here has no
  * batch, and the count already holding a `(product, no batch)` row refuses it (`StockCount.DuplicateLine`); a lendable
  * product is counted by its units, never here (`Product.IsLendable`). A tracked product held only in batches can take one
- * «دفعة جديدة» row.
+ * «دفعة جديدة» row. UOM: rows are per (product, batch, unit), so the same product can be added again in another unit.
  */
 export function addRowBlock(
   rows: readonly CountRowKey[],
   productId: string,
   isLendable: boolean | undefined,
+  unitId: string | null = null,
 ): { readonly reason: 'lendable' } | { readonly reason: 'exists'; readonly key: string } | null {
   if (isLendable) return { reason: 'lendable' };
-  const existing = rows.find((r) => r.productId === productId && r.batchId === null);
+  const existing = rows.find((r) => r.productId === productId && r.batchId === null && (r.unitId ?? null) === unitId);
   return existing ? { reason: 'exists', key: existing.key } : null;
 }
 
-/** The product ids an opening count's «إضافة صنف» picker leaves out: those that already have a row with no batch. */
-export function productsWithoutBatchRow(rows: readonly CountRowKey[]): ReadonlySet<string> {
-  return new Set(rows.filter((r) => r.batchId === null).map((r) => r.productId));
-}
 
 /** True while a row takes a new batch's number and expiry: an opening count's row with no batch, of a product that is not
  * known to be untracked (the API ignores both for an untracked product — `ApplyUntrackedCountAsync`). */

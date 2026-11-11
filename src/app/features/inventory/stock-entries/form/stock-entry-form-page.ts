@@ -30,6 +30,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { UnitCreateDialog } from '@features/inventory/units/unit-create-dialog';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
@@ -80,6 +81,10 @@ interface LineModel {
   unitValue: number | null;
   serials: string;
   notes: string;
+  /** UOM: the line's unit (null until the item is chosen and has a default). A balance is per item AND unit. */
+  unitId: string | null;
+  /** UOM: a line prefilled from a purchase order or a kitchen request stays in the item's default unit (API rule). */
+  unitLocked: boolean;
 }
 
 interface PreviewState {
@@ -122,7 +127,7 @@ const textOrNull = (v: string): string | null => (v.trim() ? v.trim() : null);
  */
 @Component({
   selector: 'app-stock-entry-form-page',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsIcon, AmsPill, AmsSupplierLookupPicker, EntryFamilyPicker, EntryProductPicker, RouterLink],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsIcon, AmsPill, AmsSupplierLookupPicker, EntryFamilyPicker, EntryProductPicker, RouterLink, UnitCreateDialog],
   templateUrl: './stock-entry-form-page.html',
   styleUrl: './stock-entry-form-page.scss',
 })
@@ -294,10 +299,56 @@ export class StockEntryFormPage {
     return id ? (this.reference.products().get(id) ?? null) : null;
   }
   protected unitOf(line: LineModel): string {
-    return this.product(line.productId)?.unitNameAr || '—';
+    return (line.unitId && this.reference.units().get(line.unitId)?.nameAr) || '—';
+  }
+  /** UOM: the fraction rule follows the LINE's unit. */
+  private fractionsOf(line: LineModel): boolean | undefined {
+    return line.unitId ? this.reference.units().get(line.unitId)?.allowsFractions : undefined;
   }
   protected stepOf(line: LineModel): number {
-    return quantityRules(this.product(line.productId)?.allowsFractions).step;
+    return quantityRules(this.fractionsOf(line)).step;
+  }
+  /** UOM: the units a line may use. A receipt: every active unit. An issue / transfer: the units the item has stock in at the
+   * source (with the quantity). A family return: the linked issue's units. The current unit is always kept. */
+  protected unitOptions(line: LineModel): readonly FieldOption[] {
+    const name = (id: string) => this.reference.units().get(id)?.nameAr ?? '—';
+    let options: FieldOption[];
+    if (this.purpose() === 'FamilyReturn') {
+      const issue = this.linkedIssue.hasValue() ? this.linkedIssue.value() : null;
+      const ids = [...new Set((issue?.items ?? []).filter((i) => i.productId === line.productId && i.unitOfMeasureId).map((i) => i.unitOfMeasureId!))];
+      options = ids.map((id) => ({ value: id, label: name(id) }));
+    } else if (this.drawsStock()) {
+      const key = this.batchKey(line);
+      const byUnit = new Map<string, number>();
+      for (const r of key ? (this.batchOptions().get(key) ?? []) : []) {
+        if (r.unitOfMeasureId) byUnit.set(r.unitOfMeasureId, (byUnit.get(r.unitOfMeasureId) ?? 0) + r.quantity);
+      }
+      options = [...byUnit].map(([id, qty]) => ({ value: id, label: `${name(id)} — متاح ${formatNumber(qty)}` }));
+    } else {
+      options = [...this.reference.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr }));
+    }
+    if (line.unitId && !options.some((o) => o.value === line.unitId)) options.unshift({ value: line.unitId, label: name(line.unitId) });
+    return options;
+  }
+  protected readonly canCreateUnit = this.has('Inventory.Units.Create');
+  protected readonly unitDialogOpen = signal(false);
+  /** The line «+ وحدة جديدة» was pressed on (kept after the dialog closes: it closes before it reports the new id). */
+  private unitDialogLine: number | null = null;
+  protected openUnitDialog(key: number): void {
+    this.unitDialogLine = key;
+    this.unitDialogOpen.set(true);
+  }
+  protected unitCreated(id: string): void {
+    if (this.unitDialogLine !== null) this.setUnit(this.unitDialogLine, id);
+    this.unitDialogLine = null;
+  }
+  protected setUnit(key: number, unitId: string | null): void {
+    this.patchLine(key, { unitId, batchId: null });
+  }
+  /** UOM: choosing an item gives the line the item's default unit. */
+  protected setProduct(key: number, productId: string | null): void {
+    const unitId = productId ? (this.product(productId)?.unitOfMeasureId ?? null) : null;
+    this.patchLine(key, { productId, batchId: null, unitId, unitLocked: false });
   }
   protected isLendable(line: LineModel): boolean {
     return !!this.product(line.productId)?.isLendable;
@@ -305,6 +356,16 @@ export class StockEntryFormPage {
 
   protected readonly validLines = computed(() => this.lines().filter((l) => l.productId));
   protected readonly totalQuantity = computed(() => this.validLines().reduce((sum, l) => sum + (l.quantity ?? 0), 0));
+  /** UOM: «الإجمالي» per unit when the lines use more than one («10 كرتونة + 5 زجاجة»). */
+  protected readonly totalQuantityText = computed(() => {
+    const byUnit = new Map<string, number>();
+    for (const l of this.validLines()) {
+      const key = l.unitId ?? '';
+      byUnit.set(key, (byUnit.get(key) ?? 0) + (l.quantity ?? 0));
+    }
+    if (byUnit.size <= 1) return formatNumber(this.totalQuantity());
+    return [...byUnit].map(([id, qty]) => `${formatNumber(qty)} ${(id && this.reference.units().get(id)?.nameAr) || ''}`.trim()).join(' + ');
+  });
   protected readonly totalValue = computed(() => this.validLines().reduce((sum, l) => sum + (l.quantity ?? 0) * (l.unitValue ?? 0), 0));
   protected readonly totalValueText = computed(() => formatMoney(this.totalValue()));
   protected readonly productCount = computed(() => new Set(this.validLines().map((l) => l.productId)).size);
@@ -321,6 +382,7 @@ export class StockEntryFormPage {
     if (!this.drawsStock() || !warehouseId || !purpose || !line.productId || !line.quantity || line.quantity <= 0) return null;
     const h = this.header();
     const params: Record<string, string> = { warehouseId, productId: line.productId, quantity: String(line.quantity), purpose };
+    if (line.unitId) params['unitOfMeasureId'] = line.unitId;
     if (purpose === 'Family') {
       params['stockSource'] = h.stockSource;
       if (h.stockSource === 'Supplier' && h.stockSourceSupplierId) params['stockSourceSupplierId'] = h.stockSourceSupplierId;
@@ -347,11 +409,11 @@ export class StockEntryFormPage {
       const issue = this.linkedIssue.hasValue() ? this.linkedIssue.value() : null;
       const seen = new Set<string>();
       return (issue?.items ?? [])
-        .filter((i) => i.productId === line.productId && i.batchId && !seen.has(i.batchId) && seen.add(i.batchId))
+        .filter((i) => i.productId === line.productId && (!line.unitId || i.unitOfMeasureId === line.unitId) && i.batchId && !seen.has(i.batchId) && seen.add(i.batchId))
         .map((i) => ({ value: i.batchId!, label: i.batchNumber && i.batchNumber !== '(none)' ? i.batchNumber : 'بدون دفعة' }));
     }
     const key = this.batchKey(line);
-    const rows = key ? (this.batchOptions().get(key) ?? []) : [];
+    const rows = (key ? (this.batchOptions().get(key) ?? []) : []).filter((r) => !line.unitId || r.unitOfMeasureId === line.unitId);
     return rows.map((r) => ({
       value: r.batchId,
       label: `${r.batchNumber === '(none)' ? 'بدون دفعة' : r.batchNumber} · ${r.expiryDate ? formatDateOnly(r.expiryDate) : 'بدون انتهاء'} · ${formatNumber(r.quantity)}`,
@@ -403,8 +465,19 @@ export class StockEntryFormPage {
       this.purpose();
       untracked(() => {
         for (const line of lines) this.schedulePreview(line);
-        if (this.canOverrideBatch && this.drawsStock() && this.purpose() !== 'FamilyReturn') for (const line of lines) this.loadBatchOptions(line);
+        // UOM: the source's stock rows also give a drawing line its unit choices, so they load for every caller.
+        if (this.drawsStock() && this.purpose() !== 'FamilyReturn') for (const line of lines) this.loadBatchOptions(line);
       });
+    });
+
+    // UOM: a line chosen or prefilled before the product list loaded gets its default unit once it is known.
+    effect(() => {
+      const products = this.reference.products();
+      const missing = this.lines().filter((l) => l.productId && !l.unitId && products.get(l.productId)?.unitOfMeasureId);
+      if (missing.length)
+        untracked(() =>
+          this.lines.set(this.lines().map((l) => (missing.includes(l) ? { ...l, unitId: products.get(l.productId!)!.unitOfMeasureId! } : l))),
+        );
     });
 
     // R1: the names of everything a loaded or prefilled entry points at.
@@ -459,6 +532,8 @@ export class StockEntryFormPage {
           unitValue: i.unitValue,
           serials: (i.serialNumbers ?? []).join('\n'),
           notes: i.notes ?? '',
+          unitId: i.unitOfMeasureId ?? null,
+          unitLocked: !!entry.purchaseOrderId || entry.purpose === 'Kitchen',
         })),
       );
       if (this.lines().length === 0) this.addLine();
@@ -510,7 +585,7 @@ export class StockEntryFormPage {
         return;
       }
       this.patchHeader({ kitchenId: request.kitchenId, kitchenRequestId: request.id });
-      const lines = request.lines.filter((l) => l.requestedQty - l.issuedQty > 0).map((l) => this.newLine({ productId: l.productId, quantity: l.requestedQty - l.issuedQty }));
+      const lines = request.lines.filter((l) => l.requestedQty - l.issuedQty > 0).map((l) => this.newLine({ productId: l.productId, quantity: l.requestedQty - l.issuedQty, ...this.defaultUnit(l.productId) }));
       if (lines.length) this.lines.set(lines);
     } catch {
       this.formError.set('تعذّر تحميل طلب المطبخ — اختر الطلب يدويًا.');
@@ -535,7 +610,7 @@ export class StockEntryFormPage {
       this.type.set('Receipt');
       this.purpose.set('Purchase');
       this.patchHeader({ supplierId: po.supplierId, targetWarehouseId: po.warehouseId, purchaseOrderId: po.id });
-      const lines = po.lines.filter((l) => l.quantity - l.receivedQuantity > 0).map((l) => this.newLine({ productId: l.productId, quantity: l.quantity - l.receivedQuantity }));
+      const lines = po.lines.filter((l) => l.quantity - l.receivedQuantity > 0).map((l) => this.newLine({ productId: l.productId, quantity: l.quantity - l.receivedQuantity, ...this.defaultUnit(l.productId) }));
       if (lines.length) this.lines.set(lines);
     } catch {
       this.formError.set('تعذّر تحميل أمر الشراء.');
@@ -550,7 +625,7 @@ export class StockEntryFormPage {
       this.type.set('Receipt');
       this.purpose.set('FamilyReturn');
       this.patchHeader({ familyId: issue.familyId, beneficiaryId: issue.beneficiaryId, targetWarehouseId: issue.sourceWarehouseId, sourceEntryId: issue.id });
-      const lines = issue.items.map((i) => this.newLine({ productId: i.productId, quantity: i.quantity, batchId: i.batchId }));
+      const lines = issue.items.map((i) => this.newLine({ productId: i.productId, quantity: i.quantity, batchId: i.batchId, unitId: i.unitOfMeasureId ?? null, unitLocked: true }));
       if (lines.length) this.lines.set(lines);
     } catch {
       this.formError.set('تعذّر تحميل حركة الصرف.');
@@ -599,7 +674,16 @@ export class StockEntryFormPage {
   }
 
   private newLine(seed: Partial<LineModel> = {}): LineModel {
-    return { key: this.nextKey++, productId: null, quantity: null, batchId: null, batchNumber: '', expiryDate: '', unitValue: null, serials: '', notes: '', ...seed };
+    return {
+      key: this.nextKey++, productId: null, quantity: null, batchId: null, batchNumber: '', expiryDate: '', unitValue: null, serials: '', notes: '',
+      unitId: null, unitLocked: false, ...seed,
+    };
+  }
+
+  /** UOM: a PO / kitchen-request line is in the item's default unit and stays there. The unit id is filled again once the
+   * product names load (`fillDefaultUnits`). */
+  private defaultUnit(productId: string): Partial<LineModel> {
+    return { unitId: this.product(productId)?.unitOfMeasureId ?? null, unitLocked: true };
   }
 
   protected addLine(): void {
@@ -618,7 +702,8 @@ export class StockEntryFormPage {
 
   protected lineError(line: LineModel): string | null {
     if (!line.productId) return null;
-    return quantityError(line.quantity, this.product(line.productId)?.allowsFractions);
+    if (!line.unitId) return 'اختر الوحدة.';
+    return quantityError(line.quantity, this.fractionsOf(line));
   }
 
   private schedulePreview(line: LineModel): void {
@@ -645,6 +730,7 @@ export class StockEntryFormPage {
               stockSource: query.params['stockSource'] ?? null,
               stockSourceSupplierId: query.params['stockSourceSupplierId'] ?? null,
               supplierId: query.params['supplierId'] ?? null,
+              unitOfMeasureId: query.params['unitOfMeasureId'] ?? null,
             }),
           );
           if (this.previews().get(line.key)?.sig === query.sig) this.setPreview(line.key, { sig: query.sig, loading: false, data, failed: false });
@@ -744,6 +830,7 @@ export class StockEntryFormPage {
         unitValue: receipt ? l.unitValue : null,
         serialNumbers: receipt && serials.length ? serials : null,
         notes: textOrNull(l.notes),
+        unitOfMeasureId: l.unitId,
       };
     });
     return { header, lines };

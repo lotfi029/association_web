@@ -80,7 +80,7 @@ export class EntryProductPicker {
       if (!this.lendable() && p.isLendable) continue;
       if (exclude.has(p.id)) continue;
       if (q && !arabicIncludes(p.nameAr, q)) continue;
-      out.push({ id: p.id, label: p.unitNameAr ? `${p.nameAr} — ${p.unitNameAr}` : p.nameAr });
+      out.push({ id: p.id, label: p.nameAr }); // UOM: the unit is chosen on the line, not part of the item
       if (out.length >= TAKE) break;
     }
     return out;
@@ -95,7 +95,7 @@ export class EntryProductPicker {
       const rows = await firstValueFrom(this.lookups.kitchenProducts({ search: text.trim() || undefined, take: TAKE }));
       if (mine !== this.requestNo) return;
       this.reference.resolveProducts(rows.map((r) => r.id));
-      this.remote.set(rows.filter((r) => r.isActive).map((r) => ({ id: r.id, label: r.unitNameAr ? `${r.nameAr} — ${r.unitNameAr}` : r.nameAr })));
+      this.remote.set(rows.filter((r) => r.isActive).map((r) => ({ id: r.id, label: r.nameAr })));
     } catch {
       if (mine === this.requestNo) this.remote.set([]);
     } finally {

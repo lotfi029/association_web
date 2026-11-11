@@ -40,7 +40,6 @@ import {
   canCreateCount,
   countDifference,
   countProblemMessage,
-  productsWithoutBatchRow,
   stockCountStatusPill,
   takesNewBatch,
 } from '../shared/stock-count-rules';
@@ -57,6 +56,8 @@ interface CountRow {
   readonly batchLabel: string | null;
   readonly batchExpiry: string | null;
   readonly system: number;
+  /** UOM: the row's unit (a balance is per item AND unit). */
+  readonly unitId: string | null;
   counted: number | null;
   unitValue: number | null;
   supplierId: string | null;
@@ -181,7 +182,9 @@ export class StockCountPage {
   /** The row a refusal points at (a duplicate add, a server 409 naming a product) — highlighted in the grid. */
   protected readonly highlightKey = signal<string | null>(null);
   /** The «إضافة صنف» picker leaves out products that already have a row with no batch (the API refuses a second). */
-  protected readonly addExclude = computed(() => productsWithoutBatchRow(this.rows()));
+  /** UOM: the unit of the row being added (the item's default when it has one). */
+  protected readonly addUnitId = signal<string | null>(null);
+  protected readonly addUnitOptions = computed(() => [...this.reference.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr })));
   private loadNo = 0;
 
   protected readonly cancelOpen = signal(false);
@@ -286,8 +289,16 @@ export class StockCountPage {
   protected productName(id: string): string {
     return this.reference.products().get(id)?.nameAr ?? '—';
   }
-  protected unitOf(id: string): string {
-    return this.reference.products().get(id)?.unitNameAr ?? '';
+  protected unitOf(row: CountRow): string {
+    return (row.unitId && this.reference.units().get(row.unitId)?.nameAr) || '';
+  }
+  private fractionsOf(row: CountRow): boolean | undefined {
+    return row.unitId ? this.reference.units().get(row.unitId)?.allowsFractions : this.reference.products().get(row.productId)?.allowsFractions;
+  }
+  /** UOM: picking an item proposes its default unit. */
+  protected pickAddProduct(id: string | null): void {
+    this.addProductId.set(id);
+    this.addUnitId.set(id ? (this.reference.products().get(id)?.unitOfMeasureId ?? null) : null);
   }
   private employee(id: string | null): string {
     return id ? (this.reference.employeeNames().get(id)?.fullNameAr ?? '—') : '—';
@@ -380,6 +391,7 @@ export class StockCountPage {
       batchLabel: i.batchLabel,
       batchExpiry: i.batchExpiry,
       system: i.systemQuantity,
+      unitId: i.unitOfMeasureId ?? null,
       counted: i.countedQuantity,
       unitValue: i.unitValue,
       supplierId: i.supplierId,
@@ -408,12 +420,11 @@ export class StockCountPage {
 
   protected countedError(row: CountRow): string | null {
     if (row.counted === null) return null;
-    const product = this.reference.products().get(row.productId);
-    return quantityError(row.counted, product?.allowsFractions, { allowZero: true, label: 'الكمية المعدودة' });
+    return quantityError(row.counted, this.fractionsOf(row), { allowZero: true, label: 'الكمية المعدودة' });
   }
 
   protected rules(row: CountRow) {
-    return quantityRules(this.reference.products().get(row.productId)?.allowsFractions);
+    return quantityRules(this.fractionsOf(row));
   }
 
   protected fillSystem(): void {
@@ -423,7 +434,12 @@ export class StockCountPage {
   protected addRow(): void {
     const productId = this.addProductId();
     if (!productId) return;
-    const block = addRowBlock(this.rows(), productId, this.reference.products().get(productId)?.isLendable);
+    const unitId = this.addUnitId();
+    if (!unitId) {
+      this.addError.set('اختر وحدة الصنف المضاف.');
+      return;
+    }
+    const block = addRowBlock(this.rows(), productId, this.reference.products().get(productId)?.isLendable, unitId);
     if (block?.reason === 'lendable') {
       this.addError.set(`«${this.productName(productId)}» صنف إعارة — يُجرد بوحداته من شاشة الإعارة، لا هنا.`);
       return;
@@ -431,7 +447,7 @@ export class StockCountPage {
     if (block?.reason === 'exists') {
       this.addError.set(`«${this.productName(productId)}» موجود في الجرد — أدخل كميته في سطره (مظلّل أدناه).`);
       this.showRow(block.key, productId);
-      this.addProductId.set(null);
+      this.pickAddProduct(null);
       return;
     }
     this.addError.set(null);
@@ -445,6 +461,7 @@ export class StockCountPage {
         batchLabel: null,
         batchExpiry: null,
         system: 0,
+        unitId,
         counted: null,
         unitValue: null,
         supplierId: null,
@@ -453,7 +470,7 @@ export class StockCountPage {
       },
       ...rows,
     ]);
-    this.addProductId.set(null);
+    this.pickAddProduct(null);
     this.filter.set('');
     this.page.set(1);
   }
@@ -486,6 +503,7 @@ export class StockCountPage {
       itemId: r.itemId,
       productId: r.itemId ? null : r.productId,
       batchId: r.itemId ? null : r.batchId,
+      unitOfMeasureId: r.itemId ? null : r.unitId,
       countedQuantity: r.counted,
       ...(value ? { unitValue: r.unitValue, supplierId: r.supplierId } : {}),
       ...(batch ? { batchNumber: r.batchNumber.trim() || null, expiryDate: r.expiryDate || null } : {}),

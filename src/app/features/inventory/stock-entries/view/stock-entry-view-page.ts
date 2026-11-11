@@ -179,8 +179,9 @@ export class StockEntryViewPage {
   protected productName(id: string): string {
     return this.reference.products().get(id)?.nameAr ?? '—';
   }
-  protected unitOf(id: string): string {
-    return this.reference.products().get(id)?.unitNameAr ?? '';
+  /** UOM: the line's own unit. */
+  protected unitOf(item: StockEntryItemDetail): string {
+    return item.unitNameAr ?? ((item.unitOfMeasureId && this.reference.units().get(item.unitOfMeasureId)?.nameAr) || '');
   }
   protected firstOfLine(item: StockEntryItemDetail, index: number): boolean {
     return index === 0 || this.items()[index - 1].lineNo !== item.lineNo;

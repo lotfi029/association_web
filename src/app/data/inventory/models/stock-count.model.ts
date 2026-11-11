@@ -39,6 +39,8 @@ export interface StockCountLineInput {
   readonly supplierId?: string | null;
   readonly batchNumber?: string | null;
   readonly expiryDate?: string | null;
+  /** UOM: an added row's unit; null = the named batch's unit, else the item's default. */
+  readonly unitOfMeasureId?: string | null;
 }
 
 /** `PUT /api/inventory/stock-counts/{id}` body (Draft only). */
@@ -96,6 +98,10 @@ export interface StockCountItemDetail {
   readonly supplierId: string | null;
   readonly batchNumber: string | null;
   readonly expiryDate: string | null;
+  /** UOM: the line's/row's own unit (a balance is per item AND unit). */
+  readonly unitOfMeasureId?: string | null;
+  readonly unitNameAr?: string | null;
+  readonly allowsFractions?: boolean | null;
 }
 
 export interface StockCountLedgerRow {

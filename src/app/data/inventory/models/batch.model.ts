@@ -11,6 +11,8 @@ export interface BatchListRow {
   readonly expiryDate: string | null;
   readonly supplierId: string | null;
   readonly unitValue: number | null;
+  /** UOM: the row's unit (from its batch). */
+  readonly unitOfMeasureId?: string | null;
 }
 
 export interface BatchListPage {

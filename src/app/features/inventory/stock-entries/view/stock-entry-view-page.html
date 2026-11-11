@@ -112,7 +112,7 @@
                   }
                 </td>
                 <td class="n num">{{ formatNumber(item.quantity) }}</td>
-                <td class="muted">{{ unitOf(item.productId) }}</td>
+                <td class="muted">{{ unitOf(item) }}</td>
                 <td>
                   <span dir="ltr">{{ itemBatch(item) }}</span>
                   @if (item.isBatchOverridden) {
@@ -261,7 +261,7 @@
         <div class="receive__row">
           <span class="receive__name">
             <b>{{ productName(item.productId) }}</b>
-            <small class="muted">المرسل {{ formatNumber(item.quantity) }} {{ unitOf(item.productId) }} · <span dir="ltr">{{ itemBatch(item) }}</span></small>
+            <small class="muted">المرسل {{ formatNumber(item.quantity) }} {{ unitOf(item) }} · <span dir="ltr">{{ itemBatch(item) }}</span></small>
           </span>
           <ams-field
             kind="number"

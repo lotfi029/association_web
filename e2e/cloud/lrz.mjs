@@ -176,6 +176,7 @@ try {
   const rdlg = page.getByRole('dialog');
   await rdlg.getByLabel('المخزن').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
   await rdlg.getByLabel('السبب').selectOption('Expired');
+  await rdlg.getByTestId('quick-more').locator('button').click(); // FW: the request's details are under «المزيد من التفاصيل»
   await rdlg.getByLabel('التفاصيل').fill('KPROOF-LR بطاطين منتهية');
   await rdlg.getByTestId('rtr-add-line').click();
   const blanketOption = rdlg.getByLabel('الصنف والدفعة').locator('option', { hasText: `بطانية ${w.tag}` }).first();

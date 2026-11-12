@@ -5,7 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import type { CreateUnitOfMeasureCommand } from '@data/inventory/models/inventory.model';
 import { UnitsApiService } from '@data/inventory/units-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField } from '@ui/field/field';
 import { ToastBus } from '@util/toast-bus';
 
@@ -13,12 +13,11 @@ import { ToastBus } from '@util/toast-bus';
  * open it. `created` carries the new unit's id after the reference list was refreshed. */
 @Component({
   selector: 'app-unit-create-dialog',
-  imports: [AmsDialog, AmsField],
+  imports: [AmsQuickCreate, AmsField],
   template: `
-    <ams-dialog [(open)]="open" title="وحدة قياس جديدة" [busy]="saving()" [dirty]="dirty()" testId="unit-create-dialog" (saved)="save()">
+    <ams-quick-create [(open)]="open" title="وحدة قياس جديدة" [busy]="saving()" [dirty]="dirty()" testId="unit-create-dialog" (saved)="save()">
       <div class="unit-form">
         <ams-field label="الاسم بالعربية" [value]="nameAr()" (valueChange)="nameAr.set($any($event) ?? '')" />
-        <ams-field label="الرمز (اختياري)" [value]="symbol()" (valueChange)="symbol.set($any($event) ?? '')" />
         <label class="unit-form__check">
           <input type="checkbox" [checked]="allowsFractions()" (change)="allowsFractions.set($any($event.target).checked)" />
           تسمح بالكسور
@@ -28,7 +27,10 @@ import { ToastBus } from '@util/toast-bus';
           <p class="unit-form__error" role="alert">{{ msg }}</p>
         }
       </div>
-    </ams-dialog>
+      <div qcDetails>
+        <ams-field label="الرمز (اختياري)" [value]="symbol()" (valueChange)="symbol.set($any($event) ?? '')" />
+      </div>
+    </ams-quick-create>
   `,
   styles: `
     .unit-form {

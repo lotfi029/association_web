@@ -5,44 +5,40 @@
   </div>
   @if (permissions.has(InventoryPermissions.Warehouses.Create)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'مخزن جديد' }}
+      <ams-button variant="primary" (click)="showCreateForm.set(true)">
+        مخزن جديد
       </ams-button>
     </div>
   }
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="مخزن جديد">
-    <div class="formgrid">
-      <ams-field label="الكود" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
-      <ams-field label="الاسم" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field
-        label="النوع"
-        kind="select"
-        [options]="warehouseTypeOptions"
-        [value]="createForm().warehouseType"
-        (valueChange)="updateCreateField('warehouseType', $any($event))"
-      />
-      <ams-field
-        label="المطبخ المرتبط (اختياري)"
-        kind="select"
-        [options]="kitchenOptions()"
-        [value]="createForm().kitchenId"
-        (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
-      />
-      <ams-field label="العنوان (اختياري)" [value]="createForm().address" (valueChange)="updateCreateField('address', $any($event))" />
-      <ams-field label="ملاحظات (اختياري)" [value]="createForm().notes" (valueChange)="updateCreateField('notes', $any($event))" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create [(open)]="showCreateForm" title="مخزن جديد" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field label="الكود" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
+    <ams-field label="الاسم" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+    <ams-field
+      label="النوع"
+      kind="select"
+      [options]="warehouseTypeOptions"
+      [value]="createForm().warehouseType"
+      (valueChange)="updateCreateField('warehouseType', $any($event))"
+    />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field
+      label="المطبخ المرتبط (اختياري)"
+      kind="select"
+      [options]="kitchenOptions()"
+      [value]="createForm().kitchenId"
+      (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
+    />
+    <ams-field label="العنوان (اختياري)" [value]="createForm().address" (valueChange)="updateCreateField('address', $any($event))" />
+    <ams-field label="ملاحظات (اختياري)" [value]="createForm().notes" (valueChange)="updateCreateField('notes', $any($event))" />
+  </div>
+</ams-quick-create>
 
 <ams-card [flush]="true">
   <div class="toolbar">

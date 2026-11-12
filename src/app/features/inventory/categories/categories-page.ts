@@ -10,6 +10,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
@@ -28,7 +29,7 @@ interface CategoryForm {
  * may sit on any level; its unit of measure is chosen on the product, never here. */
 @Component({
   selector: 'app-categories-page',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsIcon, AmsPill],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsQuickCreate, AmsField, AmsIcon, AmsPill],
   templateUrl: './categories-page.html',
   styleUrl: './categories-page.scss',
 })
@@ -83,8 +84,11 @@ export class CategoriesPage {
     ...parentChoices(this.items(), this.form().id).map((r) => ({ value: r.category.id, label: r.pathAr })),
   ]);
 
+  /** FW: a sub-category opens the window in its detailed view, so its parent shows. */
+  protected readonly createDetailed = signal(false);
   protected openCreate(parentCategoryId = ''): void {
     this.start({ id: null, nameAr: '', parentCategoryId });
+    this.createDetailed.set(!!parentCategoryId);
   }
 
   protected openEdit(c: CategorySummary): void {

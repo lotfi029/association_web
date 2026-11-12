@@ -26,6 +26,7 @@ import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { DISPOSAL_OPTIONS, RETIREMENT_REASON_OPTIONS } from './lending-shared';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -56,7 +57,7 @@ type DialogKind = 'request' | 'approve' | 'reject' | 'cancel' | null;
  * approve (≠ the requester, server-checked), reject (note required), cancel (the requester, Pending only). */
 @Component({
   selector: 'app-lending-retirement',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
   templateUrl: './retirement-tab.html',
   styleUrl: './lending.scss',
 })

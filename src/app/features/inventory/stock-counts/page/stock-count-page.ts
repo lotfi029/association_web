@@ -29,6 +29,7 @@ import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { enumLabel } from '@util/enum-labels';
 import { quantityError, quantityRules } from '@util/quantity';
 import { ToastBus } from '@util/toast-bus';
@@ -87,7 +88,7 @@ const sameRow = (a: CountRow, b: CountRow) =>
  */
 @Component({
   selector: 'app-stock-count-page',
-  imports: [
+  imports: [AmsQuickCreate, 
     AmsButton,
     AmsCard,
     AmsConfirmDialog,
@@ -317,6 +318,11 @@ export class StockCountPage {
     takesNewBatch(this.opening(), row.batchId, this.reference.products().get(row.productId)?.isBatchTracked);
   /** An opening row with no batch takes its value and donor (tracked or not). */
   protected readonly takesOpeningValue = (row: CountRow) => this.opening() && row.batchId === null;
+
+  /** FW: closing the new-count window goes back to the list. */
+  protected leaveNew(): void {
+    if (!this.creating()) void this.router.navigate(['/inventory/stock-counts']);
+  }
 
   // ─── create ───
   protected async create(): Promise<void> {

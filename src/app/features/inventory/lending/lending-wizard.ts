@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, input, computed, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { addDays, formatDateOnly, todayCairo } from '@util/date';
@@ -68,6 +68,14 @@ function problemOf(error: unknown): WizardProblem | null {
  * «حفظ» creates the lending; with «التسليم الآن» it also uploads the signed pledge and hands the units over - if the handover
  * is refused, the draft stays and opens on its page.
  */
+
+/** FW: the floating window's choices handed to the wizard. */
+export interface LendingPreset {
+  readonly familyId: string;
+  readonly warehouseId: string;
+  readonly purpose: string;
+}
+
 @Component({
   selector: 'app-lending-wizard',
   imports: [AmsDate, AmsField, AmsFileDrop, AmsFormWizard, AmsWizardStep, AmsPill],
@@ -86,6 +94,8 @@ export class LendingWizard {
   protected readonly scope = inject(ScopeStore);
 
   readonly open = model(false);
+  /** FW: what the floating window already chose (household, warehouse, purpose); applied on opening. */
+  readonly preset = input<LendingPreset | null>(null);
   readonly created = output<string>();
 
   protected readonly steps = STEPS;
@@ -206,6 +216,13 @@ export class LendingWizard {
     this.pledgeFile.set(null);
     const selected = this.scope.selectedWarehouseId();
     this.warehouseId.set(selected && this.warehouseOptions().some((o) => o.value === selected) ? selected : (this.warehouseOptions()[0]?.value ?? ''));
+    const preset = this.preset();
+    if (preset) {
+      if (this.warehouseOptions().some((o) => o.value === preset.warehouseId)) this.warehouseId.set(preset.warehouseId);
+      this.purpose.set(preset.purpose);
+      void this.presetFamily(preset.familyId, null, null);
+      return;
+    }
     const q = this.route.snapshot.queryParamMap;
     const familyId = q.get('familyId');
     if (familyId) void this.presetFamily(familyId, q.get('memberId'), q.get('needLineId'));

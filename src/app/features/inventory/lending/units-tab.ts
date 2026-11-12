@@ -24,6 +24,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { CONDITION_OPTIONS, UNIT_STATUS_OPTIONS, unitStatusVariant } from './lending-shared';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -42,7 +43,7 @@ type DialogKind = 'register' | 'maintenance' | 'condition' | 'found' | null;
  * loan), and the M1 dialogs: register from existing stock, maintenance in/out, condition. */
 @Component({
   selector: 'app-lending-units',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
   templateUrl: './units-tab.html',
   styleUrl: './lending.scss',
 })

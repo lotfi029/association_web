@@ -5,7 +5,7 @@
   </div>
   @if (newItems().length > 0) {
     <div class="pagehead__actions">
-      <ams-menu-button label="حركة جديدة" testId="stock-entry-new" [items]="newItems()" />
+      <ams-menu-button label="حركة جديدة" testId="stock-entry-new" [items]="newItems()" (selected)="openStart($event)" />
     </div>
   }
 </div>
@@ -86,3 +86,5 @@
     </ams-paged-table>
   }
 </ams-card>
+
+<app-stock-entry-quick-start [(open)]="startOpen" [(start)]="start" />

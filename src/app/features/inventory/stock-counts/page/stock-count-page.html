@@ -13,8 +13,18 @@
   @if (!canCreate) {
     <div class="note note--danger" role="alert">ليست لديك صلاحية إنشاء جرد.</div>
   } @else {
-    <ams-card heading="بيانات الجرد">
-      <div class="form" data-testid="stock-count-new-form">
+    <!-- FW: the new count is a floating window over this page (the one create, `create()`); the date and notes are in
+         «المزيد من التفاصيل». Closing it goes back to the list. -->
+    <ams-quick-create
+      [open]="true"
+      (openChange)="!$event && leaveNew()"
+      [title]="newOpening() ? 'رصيد افتتاحي جديد' : 'جرد جديد'"
+      saveLabel="تحميل الأرصدة وبدء الجرد"
+      [busy]="creating()"
+      testId="stock-count-new-form"
+      (saved)="create()"
+    >
+      <div class="form">
         <ams-field
           label="النوع"
           kind="select"
@@ -30,16 +40,12 @@
           [value]="newWarehouseId() ?? ''"
           (valueChange)="newWarehouseId.set($any($event) || null)"
         />
-        <ams-field label="تاريخ الجرد" kind="date" [maxDate]="today" [value]="newDate()" (valueChange)="newDate.set($any($event) ?? '')" />
         @if (!newOpening()) {
           <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="newReason()" (valueChange)="newReason.set($any($event) ?? 'Periodic')" />
+          @if (newReason() === 'Other') {
+            <ams-field label="تفاصيل السبب (مطلوبة)" [value]="newReasonText()" (valueChange)="newReasonText.set($any($event) ?? '')" />
+          }
         }
-        <ams-field
-          [label]="newReason() === 'Other' && !newOpening() ? 'تفاصيل السبب (مطلوبة)' : 'تفاصيل السبب'"
-          [value]="newReasonText()"
-          (valueChange)="newReasonText.set($any($event) ?? '')"
-        />
-        <ams-field class="form__wide" label="ملاحظات" kind="textarea" [value]="newNotes()" (valueChange)="newNotes.set($any($event) ?? '')" />
       </div>
       @if (newOpening()) {
         <p class="muted">الرصيد الافتتاحي يعرض كل الأصناف النشطة بصفر، ويُدخل لكل صنف كميته ودفعته وقيمته ومصدره.</p>
@@ -47,10 +53,14 @@
       @if (createError(); as msg) {
         <p class="note note--danger" role="alert">{{ msg }}</p>
       }
-      <div class="head__actions">
-        <ams-button variant="primary" data-testid="stock-count-create" [disabled]="creating()" (click)="create()">تحميل الأرصدة وبدء الجرد</ams-button>
+      <div qcDetails class="form">
+        <ams-field label="تاريخ الجرد" kind="date" [maxDate]="today" [value]="newDate()" (valueChange)="newDate.set($any($event) ?? '')" />
+        @if (newOpening() || newReason() !== 'Other') {
+          <ams-field label="تفاصيل السبب" [value]="newReasonText()" (valueChange)="newReasonText.set($any($event) ?? '')" />
+        }
+        <ams-field class="form__wide" label="ملاحظات" kind="textarea" [value]="newNotes()" (valueChange)="newNotes.set($any($event) ?? '')" />
       </div>
-    </ams-card>
+    </ams-quick-create>
   }
 } @else if (missing(); as msg) {
   <div class="missing" role="status">{{ msg }}</div>

@@ -5,7 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import type { CreateProductCommand } from '@data/inventory/models/inventory.model';
 import { ProductsApiService } from '@data/inventory/products-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { wholeNumberError } from '@util/quantity';
 import { ToastBus } from '@util/toast-bus';
@@ -28,9 +28,9 @@ const EMPTY: ProductForm = { nameAr: '', categoryId: '', isBatchTracked: false, 
  */
 @Component({
   selector: 'app-product-create-dialog',
-  imports: [AmsDialog, AmsField],
+  imports: [AmsQuickCreate, AmsField],
   template: `
-    <ams-dialog [(open)]="open" title="صنف جديد" size="md" [busy]="saving()" [dirty]="dirty()" testId="product-create-dialog" (saved)="save()">
+    <ams-quick-create [(open)]="open" title="صنف جديد" [busy]="saving()" [dirty]="dirty()" testId="product-create-dialog" (saved)="save()">
       <div class="formgrid">
         <ams-field label="الاسم بالعربية" [value]="form().nameAr" (valueChange)="patch({ nameAr: $any($event) ?? '' })" />
         <ams-field
@@ -40,6 +40,14 @@ const EMPTY: ProductForm = { nameAr: '', categoryId: '', isBatchTracked: false, 
           [value]="form().categoryId"
           (valueChange)="patch({ categoryId: $any($event) ?? '' })"
         />
+        @if (noCategories()) {
+          <p class="span-all product-form__hint">لا توجد تصنيفات نشطة — أضف تصنيفًا من تبويب «التصنيفات» أولًا.</p>
+        }
+        @if (error(); as msg) {
+          <p class="span-all product-form__error" role="alert">{{ msg }}</p>
+        }
+      </div>
+      <div qcDetails class="formgrid">
         <ams-field
           label="مدة الصلاحية (أيام، اختياري)"
           kind="number"
@@ -55,14 +63,8 @@ const EMPTY: ProductForm = { nameAr: '', categoryId: '', isBatchTracked: false, 
           <input type="checkbox" [checked]="form().isBatchTracked" (change)="patch({ isBatchTracked: $any($event.target).checked })" />
           <span>يُتتبَّع بالدفعة — للأصناف ذات تاريخ الصلاحية (الافتراضي بلا دفعات، ولا يمكن تغييره بعد الإنشاء)</span>
         </label>
-        @if (noCategories()) {
-          <p class="span-all product-form__hint">لا توجد تصنيفات نشطة — أضف تصنيفًا من تبويب «التصنيفات» أولًا.</p>
-        }
-        @if (error(); as msg) {
-          <p class="span-all product-form__error" role="alert">{{ msg }}</p>
-        }
       </div>
-    </ams-dialog>
+    </ams-quick-create>
   `,
   styles: `
     .product-form__check {

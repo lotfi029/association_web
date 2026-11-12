@@ -109,42 +109,59 @@
   </div>
 }
 
-<ams-dialog [open]="dialog() !== null" (closed)="dialog.set(null)" [title]="dialogTitle()" [busy]="busy()" [saveLabel]="dialog() === 'request' ? 'إرسال للاعتماد' : 'حفظ'" size="md" (saved)="save()">
-  @switch (dialog()) {
-    @case ('request') {
+<!-- FW: a new retirement request opens the floating window (warehouse, reason, the devices or lines); the disposal,
+     details and files are in «المزيد من التفاصيل». -->
+<ams-quick-create
+  [open]="dialog() === 'request'"
+  (openChange)="!$event && dialog() === 'request' && dialog.set(null)"
+  title="طلب تكهين"
+  [busy]="busy()"
+  saveLabel="إرسال للاعتماد"
+  (saved)="save()"
+>
+  <div class="formgrid">
+    <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="reqWarehouse()" (valueChange)="changeReqWarehouse($any($event) ?? '')" />
+    <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="reqReason()" (valueChange)="reqReason.set($any($event) ?? 'Damaged')" />
+  </div>
+  <p class="muted">الأجهزة (المتاحة أو في الصيانة) — المختار {{ reqPicked().size }}</p>
+  <div class="pickable" data-testid="rtr-units">
+    @for (u of reqUnits(); track u.id) {
+      <label>
+        <input type="checkbox" [checked]="reqPicked().has(u.id)" (change)="togglePick(u.id, $any($event.target).checked)" />
+        <span>{{ u.productNameAr }} · <span class="ltr">{{ u.unitNumber }}</span> · {{ u.statusAr }} · {{ u.conditionAr }}</span>
+      </label>
+    } @empty {
+      <p class="muted">لا أجهزة في هذا المخزن.</p>
+    }
+  </div>
+  <p class="muted">أصناف عادية بالكمية (البطاطين وما يشبهها)</p>
+  <div class="stack" data-testid="rtr-lines">
+    @for (l of reqLines(); track $index; let i = $index) {
       <div class="formgrid">
-        <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="reqWarehouse()" (valueChange)="changeReqWarehouse($any($event) ?? '')" />
-        <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="reqReason()" (valueChange)="reqReason.set($any($event) ?? 'Damaged')" />
-        <ams-field label="طريقة التصرف (اختياري)" kind="select" emptyLabel="بلا تحديد" [optional]="true" [options]="disposalOptions" [value]="reqDisposal()" (valueChange)="reqDisposal.set($any($event) ?? '')" />
-        <ams-field class="full" label="التفاصيل" kind="textarea" [value]="reqDetails()" (valueChange)="reqDetails.set($any($event) ?? '')" />
-      </div>
-      <p class="muted">الأجهزة (المتاحة أو في الصيانة) — المختار {{ reqPicked().size }}</p>
-      <div class="pickable" data-testid="rtr-units">
-        @for (u of reqUnits(); track u.id) {
-          <label>
-            <input type="checkbox" [checked]="reqPicked().has(u.id)" (change)="togglePick(u.id, $any($event.target).checked)" />
-            <span>{{ u.productNameAr }} · <span class="ltr">{{ u.unitNumber }}</span> · {{ u.statusAr }} · {{ u.conditionAr }}</span>
-          </label>
-        } @empty {
-          <p class="muted">لا أجهزة في هذا المخزن.</p>
-        }
-      </div>
-      <p class="muted">أصناف عادية بالكمية (البطاطين وما يشبهها)</p>
-      <div class="stack" data-testid="rtr-lines">
-        @for (l of reqLines(); track $index; let i = $index) {
-          <div class="formgrid">
-            <ams-field label="الصنف والدفعة" kind="select" emptyLabel="اختر" [options]="stockOptions()" [value]="l.key" (valueChange)="setLine(i, { key: $any($event) ?? '' })" />
-            <ams-field label="الكمية" kind="number" [value]="l.quantity" (valueChange)="setLine(i, { quantity: $any($event) ?? '' })" />
-            <ams-button size="sm" variant="ghost" (click)="removeLine(i)">حذف البند</ams-button>
-          </div>
-        }
-        <ams-button size="sm" (click)="addLine()" data-testid="rtr-add-line">إضافة بند كمية</ams-button>
-      </div>
-      <div class="formgrid">
-        <ams-file-drop label="صور (اختياري)" (fileSelected)="reqPhoto.set($event)" (cleared)="reqPhoto.set(null)" />
-        <ams-file-drop label="محضر (اختياري)" (fileSelected)="reqMinutes.set($event)" (cleared)="reqMinutes.set(null)" />
+        <ams-field label="الصنف والدفعة" kind="select" emptyLabel="اختر" [options]="stockOptions()" [value]="l.key" (valueChange)="setLine(i, { key: $any($event) ?? '' })" />
+        <ams-field label="الكمية" kind="number" [value]="l.quantity" (valueChange)="setLine(i, { quantity: $any($event) ?? '' })" />
+        <ams-button size="sm" variant="ghost" (click)="removeLine(i)">حذف البند</ams-button>
       </div>
     }
+    <ams-button size="sm" (click)="addLine()" data-testid="rtr-add-line">إضافة بند كمية</ams-button>
+  </div>
+  @if (dialogError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field label="طريقة التصرف (اختياري)" kind="select" emptyLabel="بلا تحديد" [optional]="true" [options]="disposalOptions" [value]="reqDisposal()" (valueChange)="reqDisposal.set($any($event) ?? '')" />
+    <ams-field class="full" label="التفاصيل" kind="textarea" [value]="reqDetails()" (valueChange)="reqDetails.set($any($event) ?? '')" />
+  </div>
+  <div qcDetails>
+  <div class="formgrid">
+    <ams-file-drop label="صور (اختياري)" (fileSelected)="reqPhoto.set($event)" (cleared)="reqPhoto.set(null)" />
+    <ams-file-drop label="محضر (اختياري)" (fileSelected)="reqMinutes.set($event)" (cleared)="reqMinutes.set(null)" />
+  </div>
+  </div>
+</ams-quick-create>
+
+<ams-dialog [open]="dialog() !== null && dialog() !== 'request'" (closed)="dialog.set(null)" [title]="dialogTitle()" [busy]="busy()" [saveLabel]="dialog() === 'request' ? 'إرسال للاعتماد' : 'حفظ'" size="md" (saved)="save()">
+  @switch (dialog()) {
     @case ('approve') {
       <ams-field label="طريقة التصرف" kind="select" emptyLabel="بلا تحديد" [optional]="true" [options]="disposalOptions" [value]="disposal()" (valueChange)="disposal.set($any($event) ?? '')" />
       <ams-field label="ملاحظة (اختياري)" kind="textarea" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />

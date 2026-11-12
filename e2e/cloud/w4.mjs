@@ -193,7 +193,7 @@ try {
   await visit(kms.page, '/kitchen/store');
   await pickKitchen(kms.page, f.ids.kitchen);
   await kSection.locator('[data-testid="store-count"]').click();
-  await kms.page.locator('[data-testid="stock-count-create"]').click();
+  await kms.page.locator('[data-testid="stock-count-new-form"] [data-testid="dialog-save"] button').click();
   await kms.page.waitForURL(/\/inventory\/stock-counts\/[0-9a-f-]{36}$/, { timeout: 20000 });
   const grid = kms.page.locator('[data-testid="stock-count-grid"]');
   await grid.waitFor({ timeout: 15000 });

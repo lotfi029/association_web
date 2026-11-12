@@ -89,6 +89,14 @@ try {
   const menuItems = await s.page.$$eval('.ams-menu-button__pop [data-action-id]', (els) => els.map((e) => e.getAttribute('data-action-id')));
   proof.check('Storekeeper «حركة جديدة» = the kinds it may create', JSON.stringify(menuItems) === JSON.stringify(wantCreates), menuItems.join(','));
   await s.page.locator('.ams-menu-button__pop [data-action-id="transfer"]').click();
+  // FW: the item opens the floating window; pick a warehouse if none is preset, then «متابعة».
+  {
+    const qs = s.page.locator('[data-testid="stock-entry-quick-start"]');
+    await qs.waitFor({ timeout: 10000 });
+    const sel = qs.locator('select').nth(2);
+    if (!(await sel.inputValue())) await sel.selectOption({ index: 1 });
+    await qs.locator('[data-testid="dialog-save"] button').click();
+  }
   await s.page.getByLabel('من مخزن').waitFor({ timeout: 10000 });
   await s.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('type') === 'Transfer', { timeout: 10000 });
   proof.check('«حركة جديدة › تحويل» opens the stock entry form as a transfer', true, new URL(s.page.url()).pathname + new URL(s.page.url()).search);

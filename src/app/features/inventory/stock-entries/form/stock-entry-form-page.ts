@@ -298,12 +298,16 @@ export class StockEntryFormPage {
   protected product(id: string | null) {
     return id ? (this.reference.products().get(id) ?? null) : null;
   }
+  /** A locked PO / kitchen-request line whose unit id isn't known here (a kitchen role's product lookup carries the
+   * default unit's name, not its id) is in the item's default unit: the API fills it in when none is sent. */
   protected unitOf(line: LineModel): string {
-    return (line.unitId && this.reference.units().get(line.unitId)?.nameAr) || '—';
+    if (line.unitId) return this.reference.units().get(line.unitId)?.nameAr || '—';
+    return (line.unitLocked && this.product(line.productId)?.unitNameAr) || '—';
   }
-  /** UOM: the fraction rule follows the LINE's unit. */
+  /** UOM: the fraction rule follows the LINE's unit (a locked line with no unit id: the item's default unit). */
   private fractionsOf(line: LineModel): boolean | undefined {
-    return line.unitId ? this.reference.units().get(line.unitId)?.allowsFractions : undefined;
+    if (line.unitId) return this.reference.units().get(line.unitId)?.allowsFractions;
+    return line.unitLocked ? this.product(line.productId)?.allowsFractions : undefined;
   }
   protected stepOf(line: LineModel): number {
     return quantityRules(this.fractionsOf(line)).step;
@@ -680,8 +684,8 @@ export class StockEntryFormPage {
     };
   }
 
-  /** UOM: a PO / kitchen-request line is in the item's default unit and stays there. The unit id is filled again once the
-   * product names load (`fillDefaultUnits`). */
+  /** UOM: a PO / kitchen-request line is in the item's default unit and stays there. When the id isn't known here (a
+   * kitchen role) the line sends no unit and the API uses the default one. */
   private defaultUnit(productId: string): Partial<LineModel> {
     return { unitId: this.product(productId)?.unitOfMeasureId ?? null, unitLocked: true };
   }
@@ -702,7 +706,7 @@ export class StockEntryFormPage {
 
   protected lineError(line: LineModel): string | null {
     if (!line.productId) return null;
-    if (!line.unitId) return 'اختر الوحدة.';
+    if (!line.unitId && !line.unitLocked) return 'اختر الوحدة.';
     return quantityError(line.quantity, this.fractionsOf(line));
   }
 

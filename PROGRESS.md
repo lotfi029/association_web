@@ -10342,3 +10342,48 @@ id.
   - `inv2-z.mjs`: 53 steps, 0 failures.
 
   Zero 403 for the InventoryManager and the Storekeeper.
+
+## FW (web) — every create opens a floating window (2026-11-12)
+
+Owner request (2026-11-11). Rules in CLAUDE.md `## FW (web)`. Web only, no API change. Draft PR lotfi029/association_web#30.
+
+**Done:**
+- `ui/quick-create` (`ams-quick-create`): required fields first; «المزيد من التفاصيل» grows the window and moves focus into
+  the new fields; `startDetailed` for edit mode; default save label «حفظ» (each window keeps its form's old wording).
+- **Short forms in the window:**
+  - Inventory: product, unit, category, warehouse, contribution kind, lendable units, retirement.
+  - Kitchen: plan, manual order, meal, distribution, request, write-off, return, kitchen, season.
+  - Suppliers / Beneficiaries: supplier, sponsor (phone kept up front), settings lookups (a priority's rank and colour up
+    front), needs-tree item, sponsorship need line.
+  - Finance: fund, account (bank name and number up front for a Bank), category, reconciliation, loan funding type,
+    income / expense / transfer (`compact`).
+  - HR: department, role, job title / contract type, employee and leave request (`compact` + `embedded`).
+- **Windows that open the full form:** stock entry (page prefills), stock count (the window over its page), lending and
+  meal request (`preset` inputs).
+- **Not converted, by decision:** listed in CLAUDE.md. Two decisions changed during the work, after the regression run:
+  - **Family registration and the loan wizard:** their first step is already the main choice. The loan wizard's «ابدأ هنا»
+    hints would also be hidden behind a window.
+  - **The extra-material form:** every field is required and its approval preview is part of the decision.
+
+**Fixed along the way:**
+- **FW:**
+  - after «المزيد», focus dropped to the page, so Escape no longer closed the window;
+  - editing a sponsor opened quick and hid «أيام المهلة» (`startDetailed`).
+- **UOM leftovers:**
+  - a kitchen-request line was locked with no unit and could not be saved («اختر الوحدة») for a KitchenManager;
+  - a kitchen-side issue asked `available-stock` and got 403.
+
+**Checks:**
+- lint clean, build complete, specs 591/591, date / hex / nameEn / secret gates 0.
+- `e2e/cloud/fw.mjs`: all checks passed (102 rows). It covers the five modules, the required fields, Arabic only,
+  «المزيد», a real save, «متابعة» to a filled form, and axe. Screenshots in `docs/fw-shots/`.
+- **Regression runs on the final code:**
+  - **Pass:** `cat`, `uom`, `d4`, `w4`, `w5`, `w6`, `w8`, `w11`, `bsw0b`, `bsw2`, `cr3`, `d3`, `drw` (6/6), `famw1`, `fcw0`,
+    `fcw1`, `r2w2`, `r2wfu4`, `rd2-r4`, `rd2-r5`, `rd2-r6`, `spm-w3`.
+  - **Not FW, recorded:**
+    - `lrfix` / `lrw` / `lrz`: the API's `tools/proofs/lending/lrlib.mjs` still posts to `/api/inventory/receipts`, which
+      INV2 removed.
+    - `cr1`: one check needs `AMS_API_LOG`, which isn't set in this container.
+    - `spm-z`: one check, the legacy model-1 sponsorship's month grid; no create form is involved.
+    - `inv2-z`: passed twice earlier this session. The latest runs fail on its shared fixture (receipt cancel 409
+      `AlreadyMovedOn` after repeated runs moved its stock).

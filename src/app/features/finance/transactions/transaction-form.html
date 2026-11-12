@@ -40,44 +40,47 @@
     (valueChange)="set('amount', $any($event))"
   />
   <ams-field label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $any($event) ?? '')" />
-  <ams-field
-    label="طريقة الدفع"
-    kind="select"
-    hint="نقدًا ← خزينة؛ تحويل أو شيك أو بطاقة ← بنك."
-    [options]="methodOptions()"
-    [value]="value().paymentMethod ?? ''"
-    (valueChange)="set('paymentMethod', $any($event))"
-  />
-  @if (type() === 'Income' && !settling()) {
-    <ams-supplier-lookup-picker
-      label="المصدر (متبرع، اختياري)"
-      type="Donor"
-      [search]="searchSuppliers"
-      [selectedLabel]="value().supplierLabel"
-      [value]="value().supplierId"
-      (valueChange)="setSupplier($event)"
+  <!-- FW: the quick window (compact) asks the required fields; payment method and the party come with «المزيد». -->
+  @if (!compact()) {
+    <ams-field
+      label="طريقة الدفع"
+      kind="select"
+      hint="نقدًا ← خزينة؛ تحويل أو شيك أو بطاقة ← بنك."
+      [options]="methodOptions()"
+      [value]="value().paymentMethod ?? ''"
+      (valueChange)="set('paymentMethod', $any($event))"
     />
-    <ams-field label="أو مصدر غير مسجل" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
-  }
-  @if (type() === 'Expense' && !settling()) {
-    <ams-supplier-lookup-picker
-      label="المستفيد من الصرف (مورد، اختياري)"
-      [search]="searchSuppliers"
-      [selectedLabel]="value().supplierLabel"
-      [value]="value().supplierId"
-      (valueChange)="setSupplier($event)"
-    />
-    <ams-entity-picker
-      label="صرف لمستفيد (اختياري)"
-      placeholder="ابحث باسم المستفيد أو رقمه…"
-      [loading]="beneficiaryLoading()"
-      [options]="beneficiaryOptions()"
-      [selectedLabel]="value().beneficiaryLabel"
-      [value]="value().familyId"
-      (valueChange)="setBeneficiary($event)"
-      (searchChanged)="searchBeneficiaries($event)"
-    />
-    <ams-field label="أو جهة غير مسجلة" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
+    @if (type() === 'Income' && !settling()) {
+      <ams-supplier-lookup-picker
+        label="المصدر (متبرع، اختياري)"
+        type="Donor"
+        [search]="searchSuppliers"
+        [selectedLabel]="value().supplierLabel"
+        [value]="value().supplierId"
+        (valueChange)="setSupplier($event)"
+      />
+      <ams-field label="أو مصدر غير مسجل" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
+    }
+    @if (type() === 'Expense' && !settling()) {
+      <ams-supplier-lookup-picker
+        label="المستفيد من الصرف (مورد، اختياري)"
+        [search]="searchSuppliers"
+        [selectedLabel]="value().supplierLabel"
+        [value]="value().supplierId"
+        (valueChange)="setSupplier($event)"
+      />
+      <ams-entity-picker
+        label="صرف لمستفيد (اختياري)"
+        placeholder="ابحث باسم المستفيد أو رقمه…"
+        [loading]="beneficiaryLoading()"
+        [options]="beneficiaryOptions()"
+        [selectedLabel]="value().beneficiaryLabel"
+        [value]="value().familyId"
+        (valueChange)="setBeneficiary($event)"
+        (searchChanged)="searchBeneficiaries($event)"
+      />
+      <ams-field label="أو جهة غير مسجلة" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
+    }
   }
   @if (type() !== 'Transfer' && kitchenFund()) {
     <ams-field
@@ -97,8 +100,10 @@
       />
     }
   }
-  <ams-field label="مرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
-  <ams-field label="ملاحظات" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+  @if (!compact()) {
+    <ams-field label="مرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
+    <ams-field label="ملاحظات" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+  }
 </div>
 @if (type() !== 'Transfer' && selectedAccount(); as a) {
   <p class="hint">رصيد الحساب المختار: <span class="num">{{ money(a.balance) }}</span></p>

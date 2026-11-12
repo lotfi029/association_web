@@ -51,25 +51,39 @@
   </div>
 </ams-card>
 
-<ams-dialog
-  [(open)]="formOpen"
-  [title]="form().id ? 'تعديل التصنيف' : 'تصنيف جديد'"
-  [busy]="saving()"
-  [dirty]="dirty()"
-  testId="category-dialog"
-  (saved)="save()"
->
-  <div class="cat-form">
-    <ams-field label="الاسم بالعربية" [value]="form().nameAr" (valueChange)="patch({ nameAr: $any($event) ?? '' })" />
-    <ams-field
-      label="التصنيف الرئيسي"
-      kind="select"
-      [options]="parentOptions()"
-      [value]="form().parentCategoryId"
-      (valueChange)="patch({ parentCategoryId: $any($event) ?? '' })"
-    />
-    @if (formError(); as msg) {
-      <p class="cat-form__error" role="alert">{{ msg }}</p>
-    }
-  </div>
-</ams-dialog>
+@if (form().id) {
+  <ams-dialog [(open)]="formOpen" title="تعديل التصنيف" [busy]="saving()" [dirty]="dirty()" testId="category-dialog" (saved)="save()">
+    <div class="cat-form">
+      <ams-field label="الاسم بالعربية" [value]="form().nameAr" (valueChange)="patch({ nameAr: $any($event) ?? '' })" />
+      <ams-field
+        label="التصنيف الرئيسي"
+        kind="select"
+        [options]="parentOptions()"
+        [value]="form().parentCategoryId"
+        (valueChange)="patch({ parentCategoryId: $any($event) ?? '' })"
+      />
+      @if (formError(); as msg) {
+        <p class="cat-form__error" role="alert">{{ msg }}</p>
+      }
+    </div>
+  </ams-dialog>
+} @else {
+  <!-- FW: a new category asks only its name; the parent is in «المزيد من التفاصيل» (opened directly for «+ تصنيف فرعي»). -->
+  <ams-quick-create [(open)]="formOpen" [startDetailed]="createDetailed()" title="تصنيف جديد" [busy]="saving()" [dirty]="dirty()" testId="category-dialog" (saved)="save()">
+    <div class="cat-form">
+      <ams-field label="الاسم بالعربية" [value]="form().nameAr" (valueChange)="patch({ nameAr: $any($event) ?? '' })" />
+      @if (formError(); as msg) {
+        <p class="cat-form__error" role="alert">{{ msg }}</p>
+      }
+    </div>
+    <div qcDetails class="cat-form">
+      <ams-field
+        label="التصنيف الرئيسي"
+        kind="select"
+        [options]="parentOptions()"
+        [value]="form().parentCategoryId"
+        (valueChange)="patch({ parentCategoryId: $any($event) ?? '' })"
+      />
+    </div>
+  </ams-quick-create>
+}

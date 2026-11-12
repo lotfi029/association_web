@@ -1,5 +1,5 @@
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
@@ -50,6 +50,10 @@ export class EmployeeCreateForm {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
 
+  /** FW: hosted in the create window - the window owns the buttons (it calls \`submit()\`). */
+  readonly embedded = input(false);
+  /** FW: the window's quick view - the required fields only; email, phone, address and notes come with «المزيد». */
+  readonly compact = input(false);
   readonly created = output<void>();
   readonly cancelled = output<void>();
 
@@ -78,7 +82,7 @@ export class EmployeeCreateForm {
     notes: '',
   });
 
-  protected readonly submitting = signal(false);
+  readonly submitting = signal(false);
   protected readonly formError = signal<string | null>(null);
 
   protected updateField<K extends keyof CreateFormModel>(key: K, value: CreateFormModel[K]): void {
@@ -95,7 +99,7 @@ export class EmployeeCreateForm {
     return null;
   }
 
-  protected async submit(): Promise<void> {
+  async submit(): Promise<void> {
     const f = this.form();
     const clientError = this.validate(f);
     if (clientError) {

@@ -15,6 +15,7 @@ import { SponsorshipNeedsApiService } from '@data/beneficiaries/sponsorship-need
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
@@ -47,7 +48,7 @@ const EMPTY_ADD: AddDraft = { categoryId: '', beneficiaryId: '', monthlyAmount: 
  */
 @Component({
   selector: 'app-sponsorship-needs-section',
-  imports: [AmsButton, AmsDate, AmsDialog, AmsEmpty, AmsField, AmsPill, RouterLink],
+  imports: [AmsButton, AmsDate, AmsDialog, AmsQuickCreate, AmsEmpty, AmsField, AmsPill, RouterLink],
   template: `
     <section class="spn" data-testid="sponsorship-needs">
       <header class="spn__head">
@@ -108,12 +109,11 @@ const EMPTY_ADD: AddDraft = { categoryId: '', beneficiaryId: '', monthlyAmount: 
       }
     </section>
 
-    <ams-dialog [(open)]="addOpen" title="إضافة بند كفالة" [subtitle]="familyName()" size="sm" saveLabel="حفظ البند" [busy]="busy()" [dirty]="addDirty()" testId="spn-add-dialog" (saved)="saveAdd()">
+    <ams-quick-create [(open)]="addOpen" title="إضافة بند كفالة" [subtitle]="familyName()" saveLabel="حفظ البند" [busy]="busy()" [dirty]="addDirty()" testId="spn-add-dialog" (saved)="saveAdd()">
       <div class="dlg-form">
         <ams-field label="نوع الكفالة" kind="select" [options]="categoryOptions()" [value]="add().categoryId" [error]="errors()['categoryId'] ?? null" hint="من فئات شجرة الاحتياجات المعلَّمة «قابل للكفالة»." (valueChange)="patch('categoryId', $any($event) ?? '')" data-testid="spn-category" />
         <ams-field label="الفرد" kind="select" [options]="personOptions()" [value]="add().beneficiaryId" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="spn-person" />
         <ams-field label="المبلغ الشهري المطلوب" kind="number" [step]="0.01" [minValue]="0" [value]="add().monthlyAmount" [error]="errors()['monthlyAmount'] ?? null" (valueChange)="patch('monthlyAmount', $any($event))" data-testid="spn-amount" />
-        <ams-field label="الأولوية" kind="select" [options]="priorityOptions" [value]="add().priority" (valueChange)="patch('priority', $any($event) ?? 'Normal')" data-testid="spn-priority" />
         <p class="note">يُسجَّل البند بحالة «انتظار» ويظهر في «احتياجات بانتظار كافل».</p>
         @if (noCategories()) {
           <p class="field-warning" role="status">لا توجد فئات معلَّمة «قابل للكفالة» في شجرة الاحتياجات.</p>
@@ -122,7 +122,10 @@ const EMPTY_ADD: AddDraft = { categoryId: '', beneficiaryId: '', monthlyAmount: 
           <p class="inline-error" role="alert" data-testid="spn-error">{{ e }}</p>
         }
       </div>
-    </ams-dialog>
+      <div qcDetails class="dlg-form">
+        <ams-field label="الأولوية" kind="select" [options]="priorityOptions" [value]="add().priority" (valueChange)="patch('priority', $any($event) ?? 'Normal')" data-testid="spn-priority" />
+      </div>
+    </ams-quick-create>
 
     <ams-dialog [(open)]="statusOpen" title="تغيير حالة البند" [subtitle]="statusTarget()?.line?.categoryNameAr ?? null" size="sm" saveLabel="حفظ" [busy]="busy()" [dirty]="statusDirty()" testId="spn-status-dialog" (saved)="saveStatus()">
       <div class="dlg-form">

@@ -11,7 +11,7 @@ import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
-import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { isMoney } from '@util/money';
@@ -54,7 +54,7 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
  */
 @Component({
   selector: 'app-need-tree-card',
-  imports: [AmsButton, AmsCard, AmsCheckList, AmsDialog, AmsField, AmsPill],
+  imports: [AmsButton, AmsCard, AmsCheckList, AmsQuickCreate, AmsField, AmsPill],
   template: `
     <ams-card heading="شجرة الاحتياجات" [subheading]="count() + ''" data-testid="need-tree-card">
       <p class="card-note">ثلاثة مستويات على الأكثر. قواعد الاستحقاق (لمن، صحي، الحد الأدنى للعمر، الحالات الاجتماعية) على الجذر فقط ويرثها ما تحته. لا يُحذف بند؛ يُلغى تفعيله.</p>
@@ -100,38 +100,44 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
 
     <!-- RD2 (A6 / M1): the node form is a centred dialog (fields unchanged). -->
     @if (editing(); as e) {
-      <ams-dialog [open]="true" (openChange)="$event || editing.set(null)" [title]="formTitle(e)" size="md" [busy]="busy()" [dirty]="dirty()" testId="need-tree-form" (saved)="save(e)">
+      <ams-quick-create [open]="true" (openChange)="$event || editing.set(null)" [startDetailed]="e.mode === 'edit'" [title]="formTitle(e)" [busy]="busy()" [dirty]="dirty()" testId="need-tree-form" saveLabel="حفظ" (saved)="save(e)">
           <div class="priority-fields">
             <ams-field label="الاسم بالعربية" [value]="draft().nameAr" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="need-tree-name" />
             @if (isRootForm(e)) {
               <ams-field label="لمن" kind="select" [options]="targetOptions" [value]="draft().target" (valueChange)="patch('target', $any($event) ?? '')" data-testid="need-tree-target" />
-              <ams-field label="الحد الأدنى للعمر" kind="number" [step]="1" [minValue]="0" [maxValue]="120" [value]="draft().minAge" (valueChange)="patch('minAge', $any($event))" />
             }
-            <ams-field label="الوحدة الافتراضية" [optional]="true" [value]="draft().defaultUnit" (valueChange)="patch('defaultUnit', $any($event) ?? '')" />
-            <ams-field label="تكلفة الوحدة الافتراضية (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().defaultUnitCost" (valueChange)="patch('defaultUnitCost', $any($event))" />
-            <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="draft().sortOrder" (valueChange)="patch('sortOrder', $any($event))" />
           </div>
-          <label class="checkbox-row">
-            <input type="checkbox" [checked]="draft().isSelectable" (change)="patch('isSelectable', $any($event.target).checked)" />
-            يُختار في بند احتياج (لا لعنوان مجموعة)
-          </label>
-          @if (isRootForm(e)) {
-            @if (canHealth()) {
-              <label class="checkbox-row">
-                <input type="checkbox" [checked]="draft().isSensitive" (change)="patch('isSensitive', $any($event.target).checked)" data-testid="need-tree-sensitive" />
-                احتياج صحي (لا يراه إلا صاحب صلاحية البيانات الصحية)
-              </label>
-            }
-            <label class="checkbox-row">
-              <input type="checkbox" [checked]="draft().isSponsorable" (change)="patch('isSponsorable', $any($event.target).checked)" data-testid="need-tree-sponsorable" />
-              قابل للكفالة
-            </label>
-            <ams-check-list label="الحالات الاجتماعية المستحقة (فارغ = الكل)" [options]="statusOptions()" [value]="draft().socialStatusIds" (valueChange)="patch('socialStatusIds', $event)" />
-          }
           @if (error(); as msg) {
             <p class="inline-error" role="alert" data-testid="need-tree-error">{{ msg }}</p>
           }
-      </ams-dialog>
+          <div qcDetails>
+            <div class="priority-fields">
+              @if (isRootForm(e)) {
+                <ams-field label="الحد الأدنى للعمر" kind="number" [step]="1" [minValue]="0" [maxValue]="120" [value]="draft().minAge" (valueChange)="patch('minAge', $any($event))" />
+              }
+              <ams-field label="الوحدة الافتراضية" [optional]="true" [value]="draft().defaultUnit" (valueChange)="patch('defaultUnit', $any($event) ?? '')" />
+              <ams-field label="تكلفة الوحدة الافتراضية (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().defaultUnitCost" (valueChange)="patch('defaultUnitCost', $any($event))" />
+              <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="draft().sortOrder" (valueChange)="patch('sortOrder', $any($event))" />
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" [checked]="draft().isSelectable" (change)="patch('isSelectable', $any($event.target).checked)" />
+              يُختار في بند احتياج (لا لعنوان مجموعة)
+            </label>
+            @if (isRootForm(e)) {
+              @if (canHealth()) {
+                <label class="checkbox-row">
+                  <input type="checkbox" [checked]="draft().isSensitive" (change)="patch('isSensitive', $any($event.target).checked)" data-testid="need-tree-sensitive" />
+                  احتياج صحي (لا يراه إلا صاحب صلاحية البيانات الصحية)
+                </label>
+              }
+              <label class="checkbox-row">
+                <input type="checkbox" [checked]="draft().isSponsorable" (change)="patch('isSponsorable', $any($event.target).checked)" data-testid="need-tree-sponsorable" />
+                قابل للكفالة
+              </label>
+              <ams-check-list label="الحالات الاجتماعية المستحقة (فارغ = الكل)" [options]="statusOptions()" [value]="draft().socialStatusIds" (valueChange)="patch('socialStatusIds', $event)" />
+            }
+          </div>
+      </ams-quick-create>
     }
   `,
   styleUrls: ['./need-tree-card.scss', '../family-shared.scss'],

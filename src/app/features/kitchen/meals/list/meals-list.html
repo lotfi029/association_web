@@ -5,51 +5,47 @@
   </div>
   @if (permissions.has(KitchenPermissions.Meals.Create)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'وجبة جديدة' }}
+      <ams-button variant="primary" (click)="showCreateForm.set(true)">
+        وجبة جديدة
       </ams-button>
     </div>
   }
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="وجبة جديدة">
-    <div class="formgrid">
-      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field
-        label="عدد الحصص في الدفعة"
-        kind="number"
-        [step]="1"
-        [minValue]="1"
-        [value]="createForm().yieldServings"
-        (valueChange)="updateCreateField('yieldServings', $any($event))"
-      />
-      <ams-field
-        label="صلاحية العرض (ساعة)"
-        kind="number"
-        [step]="1"
-        [minValue]="1"
-        [value]="createForm().shelfLifeHours"
-        (valueChange)="updateCreateField('shelfLifeHours', $any($event))"
-      />
-      <ams-supplier-lookup-picker
-        label="الراعي (اختياري)"
-        hint="المتبرع أو المورد الذي يرعى هذه الوجبة"
-        [search]="searchSuppliers"
-        [selectedLabel]="createSponsorLabel()"
-        [value]="createForm().sponsorSupplierId"
-        (valueChange)="updateCreateField('sponsorSupplierId', $event)"
-      />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="وجبة جديدة" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+    <ams-field
+      label="عدد الحصص في الدفعة"
+      kind="number"
+      [step]="1"
+      [minValue]="1"
+      [value]="createForm().yieldServings"
+      (valueChange)="updateCreateField('yieldServings', $any($event))"
+    />
+    <ams-field
+      label="صلاحية العرض (ساعة)"
+      kind="number"
+      [step]="1"
+      [minValue]="1"
+      [value]="createForm().shelfLifeHours"
+      (valueChange)="updateCreateField('shelfLifeHours', $any($event))"
+    />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-supplier-lookup-picker
+      label="الراعي (اختياري)"
+      hint="المتبرع أو المورد الذي يرعى هذه الوجبة"
+      [search]="searchSuppliers"
+      [selectedLabel]="createSponsorLabel()"
+      [value]="createForm().sponsorSupplierId"
+      (valueChange)="updateCreateField('sponsorSupplierId', $event)"
+    />
+  </div>
+</ams-quick-create>
 
 <ams-card [flush]="true">
   <div class="toolbar">

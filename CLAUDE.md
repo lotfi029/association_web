@@ -368,6 +368,10 @@ Contract: API `## UOM`. **Release API and web together.**
   Choosing an item gives its default unit. A line prefilled from a PO, a kitchen request or an issue keeps its unit
   (locked). The quantity step, the preview (`unitOfMeasureId`), the batch options and the body all use the line's unit.
   «الإجمالي» is shown per unit when lines differ.
+- **A locked PO / kitchen-request line with no known unit id sends no unit** (a kitchen role's product lookup has the default
+  unit's name, not its id): the API uses the item's default. It shows that name and follows its fraction rule.
+- **Only a caller with `Inventory.StockEntries.View` loads the source's stock rows** for a line's unit choices; a kitchen-side
+  caller is offered the active units instead (zero 403).
 - **Count rows are per (item, batch, unit):**
   - an added row picks a unit;
   - the same item can be added again in another unit (`addRowBlock(..., unitId)`).
@@ -377,3 +381,34 @@ Contract: API `## UOM`. **Release API and web together.**
   `ReferenceProduct.unitOfMeasureId` is the default unit.
 - **Proof:** `e2e/cloud/uom.mjs`. `cat.mjs` creates its unit from the entry line; `inv2-z.mjs`'s `pick` skips the
   «+ صنف جديد» row.
+
+## FW (web) — every create opens a floating window
+
+Owner request (2026-11-11): a «جديد» opens a small window with the required fields only; «المزيد من التفاصيل» shows
+the rest. Proof: `e2e/cloud/fw.mjs [inventory|kitchen|people|finance|hr]`.
+
+- **One component: `ui/quick-create` (`ams-quick-create`)**, built on `ams-dialog` (focus trap, Escape, «تجاهل التغييرات؟»,
+  phone bottom sheet). The default slot holds the required fields; `[qcDetails]` holds the rest, shown once
+  «المزيد من التفاصيل» grows the window (`sm` → `md`). Each opening starts quick; growing moves focus into the new fields.
+- **Short forms (pattern A):** the list keeps its model, check and save. The window calls the save on `(saved)`, and the
+  save closes it, so a failed save keeps it open.
+  - A form that serves create AND edit passes `[startDetailed]` = edit mode, so editing shows every field. It is applied
+    each time the window opens; never bind `[detailed]` for this (the closed-window reset would wipe it).
+  - A shared form component that grows itself takes a `compact` input (`transaction-form`, `employee-create-form`,
+    `leave-request-form`; the last two also `embedded`, so the window owns the buttons).
+  - `showMore=false` when nothing is optional.
+- **Big forms (pattern B):** a small window (`saveLabel="متابعة"`) asks the main choices, then opens the existing page,
+  wizard or drawer already filled. The window never saves; the full form stays the only place that does.
+  - The stock entry page takes its query prefills.
+  - The other full forms take a `preset` input: lending and meal request. The stock count's
+    create is the window itself, over its page.
+- **Not converted, by decision:**
+  - an always-visible inline add row holding only its required fields (centres / villages / projects, asset categories);
+  - the extra-material form (it opens from its order with the meal fixed, every field is required, and its approval
+    preview is part of the decision);
+  - the guided forms whose first step is already the main choice (family registration's governorate, the loan
+    wizard's national ID and lookup, the sponsorship wizard's sponsor + household, the asset wizard's source, the
+    settlement entry's «هل تحركت فلوس؟»): a window there would ask the same thing twice. The loan wizard also keeps its
+    own «ابدأ هنا» setup hints, which a window in front would hide.
+- **A link with context skips the window** (stock entries and lending): a `?new=1` that already carries a family,
+  kitchen, request, entry, purchase order or warehouse opens the full form directly.

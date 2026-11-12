@@ -106,6 +106,8 @@ export class TransactionForm {
   readonly value = model.required<TransactionFormValue>();
   /** R2W6: the document settles an entry — the API forces the category and the party, so neither is asked. */
   readonly settling = input(false);
+  /** FW: the create window's quick view - only the required fields (accounts, category, amount, date, kitchen). */
+  readonly compact = input(false);
 
   protected readonly today = todayCairo();
   protected readonly money = money;

@@ -82,6 +82,14 @@ try {
     // «حركة جديدة» → «وارد»
     await s.page.getByRole('button', { name: 'حركة جديدة' }).first().click();
     await s.page.locator('[data-action-id="receipt"]').first().click();
+    // FW: the item opens the floating window; pick a warehouse if none is preset, then «متابعة».
+    {
+      const qs = s.page.locator('[data-testid="stock-entry-quick-start"]');
+      await qs.waitFor({ timeout: 10000 });
+      const sel = qs.locator('select').nth(2);
+      if (!(await sel.inputValue())) await sel.selectOption({ index: 1 });
+      await qs.locator('[data-testid="dialog-save"] button').click();
+    }
     await s.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 15000 });
     proof.check('1a «حركة جديدة» → «وارد» opens the form', new URL(s.page.url()).pathname === '/inventory/stock-entries/new', s.page.url());
     await s.page.locator('[data-purpose="Donation"]').click();
@@ -205,7 +213,7 @@ try {
     await visit(s.page, `/inventory/stock-counts/new?warehouseId=${W}`);
     const [res] = await Promise.all([
       s.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inventory/stock-counts', { timeout: 20000 }),
-      s.page.locator('[data-testid="stock-count-create"]').click(),
+      s.page.locator('[data-testid="stock-count-new-form"] [data-testid="dialog-save"] button').click(),
     ]);
     const created = await res.json().catch(() => ({}));
     proof.check('2a «تحميل الأرصدة» creates a count', res.status() === 201, `${res.status()} ${created.number ?? ''}`);

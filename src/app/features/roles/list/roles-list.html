@@ -10,24 +10,20 @@
   }
 </div>
 
-<!-- D3 (artboard HrRoles): «دور جديد» in a drawer. -->
-<ams-drawer [open]="showCreateForm()" title="دور جديد" (closed)="showCreateForm.set(false)">
-  @if (showCreateForm()) {
-    <div class="drawer-form">
-      <ams-field label="رمز الدور (معرّف فريد)" [value]="createForm().name" (valueChange)="updateCreateField('name', $any($event))" />
-      <ams-field label="اسم الدور (اختياري)" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field label="الوصف (اختياري)" [value]="createForm().description" (valueChange)="updateCreateField('description', $any($event))" />
-      <p class="hint">تستطيع تعديل الصلاحيات بعد الإنشاء، ثم إسناد الدور للموظفين من ملفاتهم.</p>
-      @if (createError(); as msg) {
-        <p class="inline-error">{{ msg }}</p>
-      }
-      <div class="form-actions">
-        <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">إنشاء الدور</ams-button>
-        <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-      </div>
-    </div>
-  }
-</ams-drawer>
+<!-- FW: «دور جديد» is a floating window - the role key; its Arabic name and description under «المزيد». -->
+<ams-quick-create [(open)]="showCreateForm" title="دور جديد" saveLabel="إنشاء الدور" [busy]="creating()" testId="role-create" (saved)="submitCreate()">
+  <div class="drawer-form">
+    <ams-field label="رمز الدور (معرّف فريد)" [value]="createForm().name" (valueChange)="updateCreateField('name', $any($event))" />
+    <p class="hint">تستطيع تعديل الصلاحيات بعد الإنشاء، ثم إسناد الدور للموظفين من ملفاتهم.</p>
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  </div>
+  <div qcDetails class="drawer-form">
+    <ams-field label="اسم الدور (اختياري)" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+    <ams-field label="الوصف (اختياري)" [value]="createForm().description" (valueChange)="updateCreateField('description', $any($event))" />
+  </div>
+</ams-quick-create>
 
 @if (roles.isLoading()) {
   <div class="loading">جارٍ التحميل…</div>

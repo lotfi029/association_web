@@ -7,10 +7,11 @@ import { IdentityPermissions } from '@core/permissions/permissions';
 import { roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer, AmsDrawerPage } from '@ui/drawer/drawer';
+import { AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { RoleDrawer } from '../drawer/role-drawer';
 import type { CreateRoleBody, RoleSummary } from '../models/role.model';
 import { RoleApiService } from '../services/role-api.service';
@@ -34,7 +35,7 @@ const EMPTY_FORM: CreateFormModel = { name: '', nameAr: '', description: '' };
  */
 @Component({
   selector: 'app-roles-list-page',
-  imports: [AmsButton, AmsDrawer, AmsDrawerPage, AmsEmpty, AmsField, AmsPill, RoleDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsDrawerPage, AmsEmpty, AmsField, AmsPill, RoleDrawer],
   templateUrl: './roles-list.html',
   styleUrl: './roles-list.scss',
 })

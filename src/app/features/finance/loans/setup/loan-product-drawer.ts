@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -10,6 +11,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { loanErrorMessage } from '../shared/loan-errors';
 
 /** What the drawer edits: a new type, an existing one, or a copy of a locked one («نسخ كنوع جديد»). */
@@ -23,15 +25,14 @@ export type ProductDrawerMode = { readonly kind: 'new' } | { readonly kind: 'edi
  */
 @Component({
   selector: 'app-loan-product-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsQuickCreate, NgTemplateOutlet],
   template: `
-    <ams-drawer [open]="mode() !== null" [title]="title()" (closed)="closed.emit()">
+    <ng-template #form>
       <div class="formgrid" data-testid="product-form">
         <ams-field label="اسم التمويل" hint="اسم واضح يظهر في قائمة المستفيدين، مثل «ماشية — 20 شهر»" [(value)]="name" />
         <ams-field label="قيمة التمويل (جنيه)" kind="number" hint="المبلغ الذي يُصرف للمستفيد" [minValue]="0" [(value)]="amount" />
         <ams-field label="نسبة الخصم %" kind="number" hint="الجزء الذي تتحمله الجمعية ولا يُسدَّد. اكتب 0 لو لا يوجد" [minValue]="0" [maxValue]="100" [(value)]="ratePercent" />
         <ams-field label="فترة السداد (شهور)" kind="number" hint="القسط الأول بعد شهر من التنفيذ، ثم شهريًا (1 – 120)" [minValue]="1" [maxValue]="120" [(value)]="months" />
-        <ams-field label="ملاحظات" kind="textarea" [optional]="true" [(value)]="notes" />
       </div>
       <section class="computed" data-testid="product-computed" aria-label="محسوب تلقائيًا">
         <h3>محسوب تلقائيًا</h3>
@@ -54,14 +55,31 @@ export type ProductDrawerMode = { readonly kind: 'new' } | { readonly kind: 'edi
       @if (error(); as e) {
         <p class="inline-error" role="alert" data-testid="product-error">{{ e }}</p>
       }
-      <div class="form-actions">
-        <ams-button variant="primary" [disabled]="busy() || !valid()" (click)="save()">حفظ النوع</ams-button>
-        @if (locked()) {
-          <ams-button variant="secondary" data-testid="product-copy" (click)="copy()">نسخ كنوع جديد</ams-button>
-        }
-        <ams-button variant="ghost" (click)="closed.emit()">إلغاء</ams-button>
+    </ng-template>
+    <ng-template #notesField>
+      <div class="formgrid">
+        <ams-field label="ملاحظات" kind="textarea" [optional]="true" [(value)]="notes" />
       </div>
-    </ams-drawer>
+    </ng-template>
+    @if (mode()?.kind === 'new') {
+      <!-- FW: a new type is a floating window - the four figures and the computed preview; notes under «المزيد». -->
+      <ams-quick-create [open]="true" (openChange)="$event || closed.emit()" [title]="title()" saveLabel="حفظ النوع" [busy]="busy()" testId="product-quick" (saved)="save()">
+        <ng-container [ngTemplateOutlet]="form" />
+        <div qcDetails><ng-container [ngTemplateOutlet]="notesField" /></div>
+      </ams-quick-create>
+    } @else {
+      <ams-drawer [open]="mode() !== null" [title]="title()" (closed)="closed.emit()">
+        <ng-container [ngTemplateOutlet]="form" />
+        <ng-container [ngTemplateOutlet]="notesField" />
+        <div class="form-actions">
+          <ams-button variant="primary" [disabled]="busy() || !valid()" (click)="save()">حفظ النوع</ams-button>
+          @if (locked()) {
+            <ams-button variant="secondary" data-testid="product-copy" (click)="copy()">نسخ كنوع جديد</ams-button>
+          }
+          <ams-button variant="ghost" (click)="closed.emit()">إلغاء</ams-button>
+        </div>
+      </ams-drawer>
+    }
   `,
   styleUrls: ['../../shared/finance.scss'],
   styles: `
@@ -127,7 +145,11 @@ export class LoanProductDrawer {
 
   protected async save(): Promise<void> {
     const m = this.mode();
-    if (!m || !this.valid()) return;
+    if (!m) return;
+    if (!this.valid()) {
+      this.error.set('أكمل اسم التمويل والقيمة والنسبة والشهور.');
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
     const request = {

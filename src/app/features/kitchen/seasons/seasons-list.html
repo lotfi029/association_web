@@ -8,29 +8,24 @@
   </div>
   @if (permissions.has(KitchenPermissions.Seasons.Manage) && kitchenOptions().length > 0) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreate() ? showCreate.set(false) : openCreate()">{{ showCreate() ? 'إغلاق' : 'موسم جديد' }}</ams-button>
+      <ams-button variant="primary" (click)="openCreate()">موسم جديد</ams-button>
     </div>
   }
 </div>
 
 <app-season-banner [showAlways]="true" />
 
-@if (showCreate()) {
-  <ams-card heading="موسم جديد">
-    <div class="formgrid">
-      <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="form().kitchenId" (valueChange)="setField('kitchenId', $any($event) ?? '')" />
-      <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
-      <ams-field label="من" kind="date" [value]="form().startDate" (valueChange)="setField('startDate', $any($event) ?? '')" />
-      <ams-field label="إلى" kind="date" [value]="form().endDate" (valueChange)="setField('endDate', $any($event) ?? '')" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء الموسم</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create saveLabel="إنشاء الموسم" [(open)]="showCreate" title="موسم جديد" [busy]="creating()" [showMore]="false" (saved)="create()">
+  <div class="formgrid">
+    <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="form().kitchenId" (valueChange)="setField('kitchenId', $any($event) ?? '')" />
+    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+    <ams-field label="من" kind="date" [value]="form().startDate" (valueChange)="setField('startDate', $any($event) ?? '')" />
+    <ams-field label="إلى" kind="date" [value]="form().endDate" (valueChange)="setField('endDate', $any($event) ?? '')" />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-quick-create>
 
 <ams-card [flush]="true">
   @if (seasons.isLoading() && !seasons.hasValue()) {

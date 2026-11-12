@@ -13,12 +13,20 @@
   }
 </div>
 
-<!-- D3 (artboard HrEmployees): the create form in a drawer «إضافة موظف». -->
-<ams-drawer [open]="showCreateForm()" title="إضافة موظف" (closed)="showCreateForm.set(false)">
+<!-- FW: «موظف جديد» is a floating window - the one create form, compact until «المزيد من التفاصيل». -->
+<ams-quick-create
+  [(open)]="showCreateForm"
+  [(detailed)]="createDetailed"
+  title="إضافة موظف"
+  saveLabel="إنشاء الموظف"
+  [busy]="empForm()?.submitting() ?? false"
+  testId="employee-create"
+  (saved)="empForm()?.submit()"
+>
   @if (showCreateForm()) {
-    <app-employee-create-form (created)="onEmployeeCreated()" (cancelled)="showCreateForm.set(false)" />
+    <app-employee-create-form [embedded]="true" [compact]="!createDetailed()" (created)="onEmployeeCreated()" (cancelled)="showCreateForm.set(false)" />
   }
-</ams-drawer>
+</ams-quick-create>
 
 <ams-card [flush]="true">
   @if (employees.isLoading() || departments.isLoading()) {

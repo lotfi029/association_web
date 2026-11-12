@@ -35,10 +35,11 @@ interface IngredientFormModel {
  * ingredients list, matching the prototype's own single-pane meal detail. A separate `GET
  * /api/meals/{id}` fetch is legitimate here (not the drawer-staleness anti-pattern) since the
  * parent list's own `MealSummary` carries no ingredients to provide. */
-import { MealRequestDrawer } from '../../production/request/meal-request-drawer';
+import { MealRequestDrawer, type MealRequestPreset } from '../../production/request/meal-request-drawer';
+import { MealRequestQuickStart } from '../../production/request/meal-request-quick-start';
 @Component({
   selector: 'app-meal-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, MealRequestDrawer],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, MealRequestDrawer, MealRequestQuickStart],
   templateUrl: './meal-drawer.html',
   styleUrl: './meal-drawer.scss',
 })
@@ -54,6 +55,14 @@ export class MealDrawer {
   readonly mealId = input.required<string | null>();
   /** W5 (KS-W2 W7): «إنتاج هذه الوجبة». */
   protected readonly produceOpen = signal(false);
+  /** FW: «إنتاج هذه الوجبة» opens the small window first; «متابعة» opens the drawer with its choices. */
+  protected readonly produceQuickOpen = signal(false);
+  protected readonly producePreset = signal<MealRequestPreset | null>(null);
+
+  protected openProduce(preset: MealRequestPreset): void {
+    this.producePreset.set(preset);
+    this.produceOpen.set(true);
+  }
   readonly closed = output<void>();
   readonly saved = output<void>();
 

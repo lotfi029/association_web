@@ -15,6 +15,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { WarehouseDrawer } from '../drawer/warehouse-drawer';
 
 const BASE_COLUMNS: readonly TableColumn[] = [
@@ -63,7 +64,7 @@ const KIND_OPTIONS: readonly FieldOption[] = [
  * browser's own request handling; acceptable at this list's size (warehouses are a short list). */
 @Component({
   selector: 'app-warehouses-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, WarehouseDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, WarehouseDrawer],
   templateUrl: './warehouses-list.html',
   styleUrl: './warehouses-list.scss',
 })

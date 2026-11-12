@@ -208,7 +208,7 @@ try {
   // INV2-S8: the store count drawer («تسوية جرد») is a stock count now — «جرد» opens /inventory/stock-counts/new for the
   // store, «تحميل الأرصدة» creates the count (a Draft on this run's own KPROOF store) with the snapshot loaded server side.
   await p.locator('[data-testid="store-count"]').first().click();
-  await p.locator('[data-testid="stock-count-create"]').click();
+  await p.locator('[data-testid="stock-count-new-form"] [data-testid="dialog-save"] button').click();
   await p.waitForURL(/\/inventory\/stock-counts\/[0-9a-f-]{36}$/, { timeout: 20000 });
   await p.locator('[data-testid="stock-count-grid"]').waitFor({ timeout: 20000 });
   const countId = new URL(p.url()).pathname.split('/').at(-1);

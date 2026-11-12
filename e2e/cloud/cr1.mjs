@@ -92,7 +92,8 @@ async function lookupForm(session) {
   await session.page.waitForLoadState('networkidle');
   await session.page.locator('ams-card').filter({ has: session.page.getByRole('button', { name: 'إضافة' }) }).first()
     .getByRole('button', { name: 'إضافة' }).click();
-  const card = session.page.locator('ams-card:has(.inline-form)').first();
+  // FW: «إضافة» opens a floating window (the field and «حفظ» are inside it).
+  const card = session.page.locator('[role="dialog"]:has(.qc)').first();
   await card.getByLabel('الاسم بالعربية').fill(`KPROOF-${tag} مسمى`);
   return card;
 }

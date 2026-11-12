@@ -45,20 +45,26 @@
         </select>
       </div>
 
-      <ams-field label="البريد الإلكتروني" kind="email" [value]="form().email" (valueChange)="updateField('email', $event)" />
-      <ams-field label="الهاتف" [value]="form().phoneNumber" (valueChange)="updateField('phoneNumber', $event)" />
-      <ams-field label="العنوان" [value]="form().address" (valueChange)="updateField('address', $event)" />
+      @if (!compact()) {
+        <ams-field label="البريد الإلكتروني" kind="email" [value]="form().email" (valueChange)="updateField('email', $event)" />
+        <ams-field label="الهاتف" [value]="form().phoneNumber" (valueChange)="updateField('phoneNumber', $event)" />
+        <ams-field label="العنوان" [value]="form().address" (valueChange)="updateField('address', $event)" />
+      }
     </div>
 
-    <ams-field label="ملاحظات" kind="textarea" [value]="form().notes" (valueChange)="updateField('notes', $event)" />
+    @if (!compact()) {
+      <ams-field label="ملاحظات" kind="textarea" [value]="form().notes" (valueChange)="updateField('notes', $event)" />
+    }
 
     @if (formError(); as msg) {
       <p class="create-form__error">{{ msg }}</p>
     }
 
-    <div class="create-form__actions">
-      <ams-button type="submit" variant="primary" [disabled]="submitting()">إنشاء الموظف</ams-button>
-      <ams-button variant="ghost" type="button" (click)="cancelled.emit()">إلغاء</ams-button>
-    </div>
+    @if (!embedded()) {
+      <div class="create-form__actions">
+        <ams-button type="submit" variant="primary" [disabled]="submitting()">إنشاء الموظف</ams-button>
+        <ams-button variant="ghost" type="button" (click)="cancelled.emit()">إلغاء</ams-button>
+      </div>
+    }
   </form>
 }

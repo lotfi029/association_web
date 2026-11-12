@@ -97,33 +97,47 @@
   </div>
 }
 
+<!-- FW: registering units opens the floating window (required fields; date and serials in «المزيد من التفاصيل»). -->
+<ams-quick-create
+  [open]="dialog() === 'register'"
+  (openChange)="!$event && dialog() === 'register' && dialog.set(null)"
+  title="تسجيل وحدات من الرصيد الحالي"
+  [busy]="busy()"
+  saveLabel="حفظ"
+  (saved)="save()"
+>
+  <div class="formgrid">
+    <ams-field label="الصنف" kind="select" [options]="productOptions()" [value]="reg().productId" (valueChange)="setReg('productId', $any($event) ?? '')" />
+    <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="reg().warehouseId" (valueChange)="setReg('warehouseId', $any($event) ?? '')" />
+    <ams-field label="الدفعة" kind="select" [options]="batchOptions()" [value]="reg().batchId" (valueChange)="setReg('batchId', $any($event) ?? '')" />
+    <ams-field label="عدد الوحدات" kind="number" [value]="reg().count" (valueChange)="setReg('count', $any($event) ?? '')" />
+    <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="reg().condition" (valueChange)="setReg('condition', $any($event) ?? 'Good')" />
+  </div>
+  @if (dialogError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field
+      label="تاريخ الاستلام (اختياري)"
+      kind="date"
+      [maxDate]="today"
+      hint="متى استلمت الجمعية الأجهزة — يسمح بتسجيل إعارة سابقة بعده"
+      [value]="reg().acquiredOn"
+      (valueChange)="setReg('acquiredOn', $any($event) ?? '')"
+    />
+    <ams-field class="full" label="الأرقام التسلسلية (اختياري، رقم لكل وحدة)" kind="textarea" [value]="reg().serials" (valueChange)="setReg('serials', $any($event) ?? '')" />
+  </div>
+</ams-quick-create>
+
 <ams-dialog
-  [open]="dialog() !== null"
+  [open]="dialog() !== null && dialog() !== 'register'"
   (closed)="dialog.set(null)"
-  [title]="dialog() === 'register' ? 'تسجيل وحدات من الرصيد الحالي' : dialog() === 'maintenance' ? 'الصيانة' : dialog() === 'found' ? 'عُثر على الجهاز' : 'الحالة الفنية'"
+  [title]="dialog() === 'maintenance' ? 'الصيانة' : dialog() === 'found' ? 'عُثر على الجهاز' : 'الحالة الفنية'"
   [busy]="busy()"
   saveLabel="حفظ"
   size="md"
   (saved)="save()"
 >
-  @if (dialog() === 'register') {
-    <div class="formgrid">
-      <ams-field label="الصنف" kind="select" [options]="productOptions()" [value]="reg().productId" (valueChange)="setReg('productId', $any($event) ?? '')" />
-      <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="reg().warehouseId" (valueChange)="setReg('warehouseId', $any($event) ?? '')" />
-      <ams-field label="الدفعة" kind="select" [options]="batchOptions()" [value]="reg().batchId" (valueChange)="setReg('batchId', $any($event) ?? '')" />
-      <ams-field label="عدد الوحدات" kind="number" [value]="reg().count" (valueChange)="setReg('count', $any($event) ?? '')" />
-      <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="reg().condition" (valueChange)="setReg('condition', $any($event) ?? 'Good')" />
-      <ams-field
-        label="تاريخ الاستلام (اختياري)"
-        kind="date"
-        [maxDate]="today"
-        hint="متى استلمت الجمعية الأجهزة — يسمح بتسجيل إعارة سابقة بعده"
-        [value]="reg().acquiredOn"
-        (valueChange)="setReg('acquiredOn', $any($event) ?? '')"
-      />
-      <ams-field class="full" label="الأرقام التسلسلية (اختياري، رقم لكل وحدة)" kind="textarea" [value]="reg().serials" (valueChange)="setReg('serials', $any($event) ?? '')" />
-    </div>
-  } @else {
     @if (dialog() === 'found') {
       <p class="muted">يعود الجهاز إلى المخزن ويُضاف إلى الرصيد. التالف يدخل الصيانة.</p>
       <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="found().warehouseId" (valueChange)="found.set({ warehouseId: $any($event) ?? '', condition: found().condition })" />
@@ -133,7 +147,6 @@
       <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="newCondition()" (valueChange)="newCondition.set($any($event) ?? 'Good')" />
     }
     <ams-field label="ملاحظة" kind="textarea" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
-  }
   @if (dialogError(); as msg) {
     <p class="inline-error">{{ msg }}</p>
   }

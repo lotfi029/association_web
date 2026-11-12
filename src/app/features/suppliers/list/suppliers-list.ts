@@ -19,6 +19,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { SupplierDrawer } from '../drawer/supplier-drawer';
 
 const BASE_COLUMNS: readonly TableColumn[] = [
@@ -68,7 +69,7 @@ const EMPTY_FORM: CreateFormModel = {
  * second tab. */
 @Component({
   selector: 'app-suppliers-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, SupplierDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, SupplierDrawer],
   templateUrl: './suppliers-list.html',
   styleUrl: './suppliers-list.scss',
 })

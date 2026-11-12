@@ -17,6 +17,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { MealDrawer } from '../drawer/meal-drawer';
 import { wholeNumberError } from '@util/quantity';
 
@@ -43,7 +44,7 @@ const EMPTY_FORM: CreateFormModel = { nameAr: '', yieldServings: null, shelfLife
  * the kitchen catalogue itself. */
 @Component({
   selector: 'app-meals-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsSupplierLookupPicker, AmsTable, AmsCellTemplateDirective, MealDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsSupplierLookupPicker, AmsTable, AmsCellTemplateDirective, MealDrawer],
   templateUrl: './meals-list.html',
   styleUrl: './meals-list.scss',
 })

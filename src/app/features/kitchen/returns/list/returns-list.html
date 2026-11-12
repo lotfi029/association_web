@@ -5,8 +5,8 @@
   </div>
   @if (permissions.has(KitchenPermissions.MaterialReturns.Create) && gate.canCreate()) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
-        {{ showCreateForm() ? 'إغلاق' : 'مرتجع جديد' }}
+      <ams-button variant="primary" (click)="openCreateForm()">
+        مرتجع جديد
       </ams-button>
     </div>
   }
@@ -14,20 +14,14 @@
 
 <app-season-banner />
 
-@if (showCreateForm()) {
-  <ams-card heading="مرتجع جديد">
-    <div class="formgrid">
-      <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="createKitchenId()" (valueChange)="createKitchenId.set($any($event) ?? '')" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="مرتجع جديد" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="createKitchenId()" (valueChange)="createKitchenId.set($any($event) ?? '')" />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-quick-create>
 
 <ams-card [flush]="true">
   @if (returns.isLoading()) {

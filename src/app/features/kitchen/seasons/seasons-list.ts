@@ -18,6 +18,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { SeasonBanner } from '../shared/season-banner';
 import { SeasonDrawer } from './season-drawer';
 
@@ -36,7 +37,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-seasons-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, SeasonBanner, SeasonDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, SeasonBanner, SeasonDrawer],
   templateUrl: './seasons-list.html',
   styleUrl: './seasons.scss',
 })

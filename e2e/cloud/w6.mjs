@@ -65,7 +65,7 @@ try {
   // ─── W1: create → activate in the UI ────────────────────────────────────────────────────────────────
   await visit(kms.page, '/kitchen/seasons');
   await kms.page.getByRole('button', { name: 'موسم جديد' }).click();
-  const form = kms.page.locator('ams-card', { hasText: 'موسم جديد' }).first();
+  const form = kms.page.locator('[role="dialog"]:has(.qc)'); // FW: «موسم جديد» is a floating window
   await field(form, 'المطبخ').locator('select').selectOption(K);
   await field(form, 'الاسم').locator('input').fill(seasonName);
   await field(form, 'من').locator('input').fill(lib.today());

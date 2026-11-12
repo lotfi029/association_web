@@ -20,6 +20,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { ReconciliationDrawer } from './reconciliation-drawer';
 import { reconciliationPill } from './reconciliation-pill';
@@ -63,7 +64,7 @@ interface CreateForm {
  */
 @Component({
   selector: 'app-reconciliations-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
   templateUrl: './reconciliations-page.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })

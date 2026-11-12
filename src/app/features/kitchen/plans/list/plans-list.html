@@ -5,8 +5,8 @@
   </div>
   @if (permissions.has(KitchenPermissions.Plans.Create) && gate.canCreate()) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
-        {{ showCreateForm() ? 'إغلاق' : 'خطة جديدة' }}
+      <ams-button variant="primary" (click)="openCreateForm()">
+        خطة جديدة
       </ams-button>
     </div>
   }
@@ -14,27 +14,21 @@
 
 <app-season-banner />
 
-@if (showCreateForm()) {
-  <ams-card heading="خطة جديدة">
-    <div class="formgrid">
-      <ams-field
-        label="المطبخ"
-        kind="select"
-        [options]="kitchenOptions()"
-        [value]="createForm().kitchenId"
-        (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
-      />
-      <ams-field label="تاريخ الخطة" kind="date" [value]="createForm().planDate" (valueChange)="updateCreateField('planDate', $any($event))" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="خطة جديدة" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field
+      label="المطبخ"
+      kind="select"
+      [options]="kitchenOptions()"
+      [value]="createForm().kitchenId"
+      (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
+    />
+    <ams-field label="تاريخ الخطة" kind="date" [value]="createForm().planDate" (valueChange)="updateCreateField('planDate', $any($event))" />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-quick-create>
 
 <ams-card [flush]="true">
   @if (plans.isLoading()) {

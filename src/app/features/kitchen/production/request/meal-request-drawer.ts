@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
@@ -16,6 +16,13 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+
+/** FW: what the quick window already chose; the drawer opens with them set and checks availability at once. */
+export interface MealRequestPreset {
+  mealId: string;
+  servings: number;
+  kitchenId: string;
+}
 
 const ACTION_LABEL = { Ready: 'إنتاج مباشرة', RequestNeeded: 'إرسال طلب للمخزن', PurchaseNeeded: 'إنشاء أمر شراء بالنواقص' } as const;
 
@@ -47,6 +54,8 @@ export class MealRequestDrawer {
   readonly open = input(false);
   /** Fixed meal (from the meal drawer); null = choose one here. */
   readonly mealId = input<string | null>(null);
+  /** FW: the quick window's choices (null when the drawer is opened directly). */
+  readonly preset = input<MealRequestPreset | null>(null);
   readonly closed = output<void>();
   readonly created = output<string>();
 
@@ -88,6 +97,16 @@ export class MealRequestDrawer {
         this.chosenMealId.set('');
         this.sponsorId.set(null);
         this.sponsorTouched = false;
+        return;
+      }
+      const preset = untracked(() => this.preset());
+      if (preset) {
+        untracked(() => {
+          if (!this.mealId()) this.chosenMealId.set(preset.mealId);
+          this.servings.set(preset.servings);
+          this.kitchenId.set(preset.kitchenId);
+          void this.check();
+        });
         return;
       }
       if (!this.kitchenId()) this.kitchenId.set(this.scopeStore.selectedKitchenId() ?? this.kitchenOptions()[0]?.value ?? '');

@@ -1,9 +1,9 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { drawerParam } from '@core/router/drawer-param';
 import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { HrPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsButton } from '@ui/button/button';
@@ -53,7 +53,7 @@ const COLUMNS: readonly TableColumn[] = [
     AmsPill,
     AmsTable,
     AmsCellTemplateDirective,
-    AmsDrawer,
+    AmsQuickCreate,
     EmployeeCreateForm,
     EmployeeDrawer,
   ],
@@ -73,6 +73,8 @@ export class EmployeesListPage {
   private readonly drawer = drawerParam();
   protected readonly openEmployeeId = this.drawer.id;
   protected readonly showCreateForm = signal(false);
+  protected readonly createDetailed = signal(false);
+  protected readonly empForm = viewChild(EmployeeCreateForm);
 
   protected onEmployeeCreated(): void {
     this.showCreateForm.set(false);

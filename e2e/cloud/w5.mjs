@@ -58,7 +58,9 @@ try {
   const kms = await login(browser, 'KitchenManager');
   await visit(kms.page, '/kitchen/meals');
   await kms.page.getByRole('button', { name: /وجبة جديدة/ }).click();
-  const form = kms.page.locator('ams-card', { hasText: 'الراعي (اختياري)' }).first();
+  // FW: «وجبة جديدة» is a floating window; the optional sponsor is under «المزيد من التفاصيل».
+  const form = kms.page.locator('[role="dialog"]:has(.qc)');
+  await form.locator('[data-testid="quick-more"] button').click();
   const sponsoredName = `KPROOF-وجبة W5 برعاية ${f.tag}`;
   await field(form, 'الاسم').locator('input').fill(sponsoredName);
   await field(form, 'عدد الحصص').locator('input').fill('10').catch(() => {});
@@ -84,15 +86,19 @@ try {
   await visit(kms.page, `/kitchen/meals?open=${mealPurchase}`);
   await pickKitchen(kms.page, f.ids.kitchen);
   await drawer(kms.page).first().getByRole('button', { name: 'إنتاج هذه الوجبة' }).click();
+  // FW: the window asks the servings and the kitchen; «متابعة» opens the drawer and checks availability at once.
+  const quick = kms.page.locator('[role="dialog"]:has(.qc)');
+  await field(quick, 'عدد الحصص').locator('input').fill('10');
+  await field(quick, 'المطبخ').locator('select').selectOption(f.ids.kitchen);
   const req = kms.page.locator('.ams-drawer', { hasText: 'فحص توفر المكوّنات' }).last();
-  await field(req, 'عدد الحصص').locator('input').fill('10');
-  await field(req, 'المطبخ').locator('select').selectOption(f.ids.kitchen);
   const [avail] = await Promise.all([
     kms.page.waitForResponse((r) => r.url().includes(`/api/kitchen/meals/${mealPurchase}/availability`)),
-    req.getByRole('button', { name: 'فحص توفر المكوّنات' }).click(),
+    quick.locator('[data-testid="dialog-save"] button').click(),
   ]);
   const availBody = await avail.json();
   await req.locator('table.lines').waitFor();
+  // FW: the drawer checks at once on open, so the sponsor's name may still be resolving when the table shows.
+  await req.locator('ams-supplier-lookup-picker', { hasText: donorName }).waitFor({ timeout: 10000 }).catch(() => {});
   const banner = (await req.locator('.banner').innerText()).trim();
   proof.check('W7 KitchenManager: the check shows the P6 table and «بعض المكوّنات ناقصة» (PurchaseNeeded), the sponsor defaults to the meal\'s',
     availBody.status === 'PurchaseNeeded' && banner.includes('ناقصة') && (await req.locator('ams-supplier-lookup-picker').innerText()).includes(donorName),
@@ -137,11 +143,13 @@ try {
     await visit(kms.page, '/kitchen/production');
     await pickKitchen(kms.page, f.ids.kitchen);
     await kms.page.getByRole('button', { name: 'طلب إنتاج وجبة' }).click();
+    // FW: the window asks meal, servings and kitchen; «متابعة» opens the drawer, which checks at once.
+    const w = kms.page.locator('[role="dialog"]:has(.qc)');
+    await field(w, 'الوجبة').locator('select').selectOption(meal);
+    await field(w, 'عدد الحصص').locator('input').fill(String(servings));
+    await field(w, 'المطبخ').locator('select').selectOption(f.ids.kitchen);
+    await w.locator('[data-testid="dialog-save"] button').click();
     const d = kms.page.locator('.ams-drawer', { hasText: 'فحص توفر المكوّنات' }).last();
-    await field(d, 'الوجبة').locator('select').selectOption(meal);
-    await field(d, 'عدد الحصص').locator('input').fill(String(servings));
-    await field(d, 'المطبخ').locator('select').selectOption(f.ids.kitchen);
-    await d.getByRole('button', { name: 'فحص توفر المكوّنات' }).click();
     await d.locator('table.lines').waitFor();
     const [res] = await Promise.all([
       kms.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/kitchen/production-requests')),

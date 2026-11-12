@@ -19,7 +19,8 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { enumLabel, enumOptions } from '@util/enum-labels';
-import { PURPOSES_BY_TYPE, STOCK_ENTRY_TYPES, canCreatePurpose, isStockEntryType, stockEntryStatusPill, typeTone } from '../shared/stock-entry-rules';
+import { StockEntryQuickStart, StockEntryStart } from './stock-entry-quick-start';
+import { PURPOSES_BY_TYPE, STOCK_ENTRY_TYPES, canCreatePurpose, isPickablePurpose, isStockEntryType, stockEntryStatusPill, typeTone } from '../shared/stock-entry-rules';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم', stackRole: 'main' },
@@ -49,7 +50,7 @@ type CountRead = { readonly url: string; readonly params: Record<string, string>
  */
 @Component({
   selector: 'app-stock-entries-list-page',
-  imports: [AmsCard, AmsEmpty, AmsField, AmsDateRange, AmsKpiRow, AmsMenuButton, AmsPagedTable, AmsPill, AmsSegmented, AmsCellTemplateDirective],
+  imports: [StockEntryQuickStart, AmsCard, AmsEmpty, AmsField, AmsDateRange, AmsKpiRow, AmsMenuButton, AmsPagedTable, AmsPill, AmsSegmented, AmsCellTemplateDirective],
   templateUrl: './stock-entries-list.html',
   styleUrl: './stock-entries-list.scss',
 })
@@ -173,20 +174,38 @@ export class StockEntriesListPage {
   // ─── «حركة جديدة» ───
   private readonly has = (p: string) => this.permissions.has(p);
   protected readonly newItems = computed<readonly MenuItem[]>(() => {
-    const path = '/inventory/stock-entries/new';
+    // FW (pattern B): each item opens the floating window first (`openStart`), which then opens the entry page.
+    const path = null;
     const items: MenuItem[] = [];
     const canType = (t: (typeof STOCK_ENTRY_TYPES)[number]) => PURPOSES_BY_TYPE[t].some((p) => canCreatePurpose(p, this.has));
-    if (canType('Receipt')) items.push({ id: 'receipt', label: 'وارد', detail: 'تبرع، شراء، مرتجع', path, query: { type: 'Receipt' } });
-    if (canType('Issue')) items.push({ id: 'issue', label: 'منصرف', detail: 'مستفيد، مطبخ، مورد، تالف', path, query: { type: 'Issue' } });
-    if (canType('Transfer')) items.push({ id: 'transfer', label: 'تحويل', detail: 'نقل بين مخزنين', path, query: { type: 'Transfer' } });
+    if (canType('Receipt')) items.push({ id: 'receipt', label: 'وارد', detail: 'تبرع، شراء، مرتجع', path, query: null });
+    if (canType('Issue')) items.push({ id: 'issue', label: 'منصرف', detail: 'مستفيد، مطبخ، مورد، تالف', path, query: null });
+    if (canType('Transfer')) items.push({ id: 'transfer', label: 'تحويل', detail: 'نقل بين مخزنين', path, query: null });
     if (canCreatePurpose('Family', this.has)) {
-      items.push({ id: 'issue-family', label: 'صرف لمستفيد', detail: 'اختصار يفتح المنصرف جاهزًا', path, query: { type: 'Issue', purpose: 'Family' } });
+      items.push({ id: 'issue-family', label: 'صرف لمستفيد', detail: 'اختصار يفتح المنصرف جاهزًا', path, query: null });
     }
     if (canCreatePurpose('Kitchen', this.has)) {
-      items.push({ id: 'issue-kitchen', label: 'صرف لمطبخ', detail: 'اختصار يفتح المنصرف جاهزًا', path, query: { type: 'Issue', purpose: 'Kitchen' } });
+      items.push({ id: 'issue-kitchen', label: 'صرف لمطبخ', detail: 'اختصار يفتح المنصرف جاهزًا', path, query: null });
     }
     return items;
   });
+
+  /** FW: the window's start, per menu item. */
+  private static readonly STARTS: Readonly<Record<string, StockEntryStart>> = {
+    receipt: { type: 'Receipt', purpose: null },
+    issue: { type: 'Issue', purpose: null },
+    transfer: { type: 'Transfer', purpose: null },
+    'issue-family': { type: 'Issue', purpose: 'Family' },
+    'issue-kitchen': { type: 'Issue', purpose: 'Kitchen' },
+  };
+  protected readonly startOpen = signal(false);
+  protected readonly start = signal<StockEntryStart | null>(null);
+  protected openStart(id: string): void {
+    const start = StockEntriesListPage.STARTS[id];
+    if (!start) return;
+    this.start.set(start);
+    this.startOpen.set(true);
+  }
 
   private initialParty(): { readonly key: 'supplierId' | 'familyId' | 'kitchenId'; readonly id: string } | null {
     for (const key of ['supplierId', 'familyId', 'kitchenId'] as const) {
@@ -224,6 +243,17 @@ export class StockEntriesListPage {
     if (party?.key === 'familyId') this.referenceStore.resolveBeneficiaries([party.id]);
     // A header action (`?new=1&type=&purpose=`, IA `actions`) opens the form page.
     if (query.get('new') === '1') {
+      // FW: a bare «جديد» (only a type / purpose) opens the floating window; a link that already names its context
+      // (a family, a kitchen request, a purchase order …) goes straight to the page as before.
+      const context = ['familyId', 'kitchenId', 'requestId', 'sourceEntryId', 'purchaseOrderId', 'warehouseId'].some((k) => query.get(k));
+      const type = query.get('type');
+      if (!context && isStockEntryType(type)) {
+        const purpose = query.get('purpose');
+        this.start.set({ type, purpose: isPickablePurpose(type, purpose) ? purpose : null });
+        this.startOpen.set(true);
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { new: null, type: null, purpose: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        return;
+      }
       const queryParams: Record<string, string> = {};
       for (const key of ['type', 'purpose', 'familyId', 'kitchenId', 'requestId', 'sourceEntryId', 'purchaseOrderId', 'warehouseId']) {
         const value = query.get(key);

@@ -46,6 +46,10 @@ export class LeaveRequestForm {
   /** When set, this is HR/manager creating a request for someone else; when null, it's the
    * signed-in employee's own self-service request. */
   readonly targetEmployeeId = input<string | null>(null);
+  /** FW: hosted in the request window - the window owns the buttons (it calls \`submit()\`). */
+  readonly embedded = input(false);
+  /** FW: the window's quick view - the reason (optional) comes with «المزيد من التفاصيل». */
+  readonly compact = input(false);
   readonly submitted = output<void>();
   readonly cancelled = output<void>();
 
@@ -62,7 +66,7 @@ export class LeaveRequestForm {
   protected readonly startTime = signal('09:00');
   protected readonly endTime = signal('17:00');
   protected readonly reason = signal('');
-  protected readonly submitting = signal(false);
+  readonly submitting = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly formErrorCode = signal<string | null>(null);
 
@@ -127,7 +131,7 @@ export class LeaveRequestForm {
     return null;
   }
 
-  protected async submit(): Promise<void> {
+  async submit(): Promise<void> {
     const employeeId = this.effectiveEmployeeId();
     if (!employeeId) return;
 

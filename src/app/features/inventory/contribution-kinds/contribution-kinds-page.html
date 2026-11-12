@@ -5,35 +5,30 @@
   </div>
   @if (permissions.has(SettingsPermissions.Update)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'نوع جديد' }}
+      <ams-button variant="primary" (click)="showCreateForm.set(true)">
+        نوع جديد
       </ams-button>
     </div>
   }
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="نوع جديد">
-    <div class="formgrid">
-      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-    </div>
-    <label class="checkbox-row">
-      <input
-        type="checkbox"
-        [checked]="createForm().routesToInventory"
-        (change)="updateCreateField('routesToInventory', $any($event.target).checked)"
-      />
-      يدخل المخزن (لا يمكن تغييره لاحقًا)
-    </label>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="نوع جديد" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+  </div>
+  <label class="checkbox-row">
+    <input
+      type="checkbox"
+      [checked]="createForm().routesToInventory"
+      (change)="updateCreateField('routesToInventory', $any($event.target).checked)"
+    />
+    يدخل المخزن (لا يمكن تغييره لاحقًا)
+  </label>
+  
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-quick-create>
 
 <ams-card [flush]="true">
   @if (kinds.isLoading()) {

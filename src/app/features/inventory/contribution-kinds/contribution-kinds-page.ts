@@ -13,6 +13,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'nameAr', label: 'الاسم' },
@@ -33,7 +34,7 @@ const EMPTY_FORM: FormModel = { nameAr: '', routesToInventory: false, isActive: 
  * `update` body as everything else, so editing a row is the only way to change its status. */
 @Component({
   selector: 'app-contribution-kinds-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective],
   templateUrl: './contribution-kinds-page.html',
   styleUrl: './contribution-kinds-page.scss',
 })

@@ -16,6 +16,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import type {
   CreateDepartmentBody,
   DepartmentSummary,
@@ -41,7 +42,7 @@ const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '' };
  */
 @Component({
   selector: 'app-departments-page',
-  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsField, AmsIcon, AmsPill],
+  imports: [AmsQuickCreate, AmsButton, AmsDrawer, AmsEmpty, AmsField, AmsIcon, AmsPill],
   templateUrl: './departments-page.html',
   styleUrl: './departments-page.scss',
 })

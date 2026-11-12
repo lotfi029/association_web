@@ -10,8 +10,7 @@ import type { EntryItem } from '@data/finance/models/entry.model';
 import { money } from '@core/format/format';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
-import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { isMoney, transactionErrorMessage } from '../shared/finance-errors';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm } from './transaction-form';
 
@@ -22,9 +21,10 @@ import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTr
  */
 @Component({
   selector: 'app-transaction-create-drawer',
-  imports: [AmsButton, AmsDrawer, TransactionForm],
+  imports: [AmsQuickCreate, TransactionForm],
   template: `
-    <ams-drawer [open]="type() !== null" [title]="title()" (closed)="closed.emit()">
+    <!-- FW: a floating window - the required fields first; «المزيد من التفاصيل» shows payment method, the party, notes. -->
+    <ams-quick-create [open]="type() !== null" (openChange)="$event || closed.emit()" [(detailed)]="detailed" [title]="title()" saveLabel="إنشاء المسودة" [busy]="busy()" testId="transaction-create" (saved)="create()">
       @if (type(); as t) {
         <p class="hint">يُنشأ مسودة، ثم تُرسل للاعتماد. التحويلات ليست إيرادًا ولا مصروفًا.</p>
         @if (settlesEntryId()) {
@@ -39,16 +39,12 @@ import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTr
             <p class="hint">جارٍ تحميل المستحق…</p>
           }
         }
-        <app-transaction-form [type]="t" [fundId]="formFundId()" [settling]="settlesEntryId() !== null" [(value)]="form" />
-        <div class="form-actions">
-          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="create()">إنشاء المسودة</ams-button>
-          <ams-button variant="ghost" size="sm" (click)="closed.emit()">إغلاق</ams-button>
-        </div>
+        <app-transaction-form [type]="t" [fundId]="formFundId()" [settling]="settlesEntryId() !== null" [compact]="!detailed()" [(value)]="form" />
         @if (error(); as msg) {
           <p class="inline-error" data-testid="transaction-create-error">{{ msg }}</p>
         }
       }
-    </ams-drawer>
+    </ams-quick-create>
   `,
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
@@ -69,6 +65,7 @@ export class TransactionCreateDrawer {
   readonly created = output<string>();
 
   protected readonly form = signal<TransactionFormValue>(emptyTransactionForm());
+  protected readonly detailed = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly settles = signal<EntryItem | null>(null);

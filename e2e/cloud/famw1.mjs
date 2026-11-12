@@ -328,6 +328,8 @@ try {
 
   const acc = await login(browser, 'Accountant');
   await visit(acc.page, '/finance/transactions?tab=register&new=1&kind=Expense');
+  // FW: the payee is optional, so it is under «المزيد من التفاصيل» in the create window.
+  await acc.page.locator('[data-testid="quick-more"] button').click();
   const payee = acc.page.getByLabel('صرف لمستفيد (اختياري)');
   await payee.waitFor({ timeout: 10000 });
   await payee.fill(`${TAG} أسرة أ`);

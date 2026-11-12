@@ -51,9 +51,10 @@ try {
   let creator = hr;
   await visit(hr.page, '/employees');
   await hr.page.getByRole('button', { name: 'موظف جديد' }).click();
-  const hrDrawer = hr.page.locator('.ams-scrim .ams-drawer');
+  // FW: «موظف جديد» opens the floating window «إضافة موظف» (the one create form, compact).
+  const hrDrawer = hr.page.locator('[role="dialog"]:has(.qc)');
   await hrDrawer.waitFor();
-  proof.check('HR: «موظف جديد» opens the «إضافة موظف» drawer', (await hrDrawer.locator('h2').innerText()).trim() === 'إضافة موظف');
+  proof.check('HR: «موظف جديد» opens the «إضافة موظف» window', (await hrDrawer.innerText()).includes('إضافة موظف'));
   await hr.page.waitForLoadState('networkidle');
   if (await hrDrawer.locator('.create-form__blocked').count()) {
     numbers.creator = 'Admin (HR lacks Settings.View for the job-title / contract lookups — the pre-existing create-form rule)';
@@ -64,7 +65,7 @@ try {
     await visit(adm.page, '/employees');
     await adm.page.getByRole('button', { name: 'موظف جديد' }).click();
   } else numbers.creator = 'HR';
-  const d = creator.page.locator('.ams-scrim .ams-drawer');
+  const d = creator.page.locator('[role="dialog"]:has(.qc)');
   await d.locator('#create-department option').nth(1).waitFor({ state: 'attached' });
   const first = `KPROOF-D3`;
   const last = `موظف ${tag}`;
@@ -81,9 +82,9 @@ try {
   }
   const [created] = await Promise.all([resp(creator.page, 'POST', '/api/employees'), d.getByRole('button', { name: 'إنشاء الموظف' }).click()]);
   const empId = (await created.json()).id;
-  proof.check(`${creator.role}: the employee is created in the drawer`, created.status() === 201 && !!empId, `${created.status()}`);
+  proof.check(`${creator.role}: the employee is created in the window`, created.status() === 201 && !!empId, `${created.status()}`);
   await creator.page.waitForTimeout(800);
-  proof.check(`${creator.role}: the drawer closes after the save`, (await creator.page.locator('.ams-scrim').count()) === 0);
+  proof.check(`${creator.role}: the window closes after the save`, (await creator.page.locator('.qc').count()) === 0);
   numbers.employee = (await lib.api('GET', `/api/employees/${empId}`, admin)).employeeNumber;
   await proof.step(creator, 'employees › created');
 
@@ -151,9 +152,10 @@ try {
   // ─── 3. leaves ───────────────────────────────────────────────────────────────────────────────────────────────────
   await visit(adm.page, '/leaves');
   await adm.page.getByRole('button', { name: 'طلب إجازة' }).click();
-  const ld = adm.page.locator('.ams-scrim .ams-drawer');
+  const ld = adm.page.locator('[role="dialog"]:has(.qc)');
   await ld.waitFor();
-  proof.check('Admin: «طلب إجازة» opens the «طلب إجازة أو إذن» drawer', (await ld.locator('h2').innerText()).trim() === 'طلب إجازة أو إذن');
+  proof.check('Admin: «طلب إجازة» opens the «طلب إجازة أو إذن» window', (await ld.innerText()).includes('طلب إجازة أو إذن'));
+  await ld.locator('[data-testid="quick-more"] button').click(); // FW: the reason is under «المزيد من التفاصيل»
   let leaveId = null;
   for (let i = 0; i < 6 && !leaveId; i++) {
     const day = lib.dayOffset(60 + Math.floor(Math.random() * 250));
@@ -228,7 +230,7 @@ try {
   await visit(orgActor.page, '/departments');
   proof.check(`${orgActor.role}: departments render as cards (HrOrg)`, (await orgActor.page.locator('.org-card').count()) > 0);
   await orgActor.page.getByRole('button', { name: 'قسم جديد' }).click();
-  const od = orgActor.page.locator('.ams-scrim .ams-drawer');
+  const od = orgActor.page.locator('[role="dialog"]:has(.qc)');
   await od.waitFor();
   const code = `KPROOF-D3-${tag}`;
   await od.getByLabel('الرمز').fill(code);
@@ -253,10 +255,11 @@ try {
   await visit(adm.page, '/roles');
   proof.check('Admin: roles in two panes (list | the chosen role inline)', (await adm.page.locator('.roles-list__item').count()) > 0 && (await adm.page.locator('.roles-pane .ams-drawer--page').count()) === 1);
   await adm.page.getByRole('button', { name: 'دور جديد' }).click();
-  const rd = adm.page.locator('.ams-scrim .ams-drawer');
+  const rd = adm.page.locator('[role="dialog"]:has(.qc)');
   await rd.waitFor();
   const roleName = `KPROOF_D3_${tag}`;
   await rd.getByLabel('رمز الدور (معرّف فريد)').fill(roleName);
+  await rd.locator('[data-testid="quick-more"] button').click(); // FW: the Arabic name is under «المزيد من التفاصيل»
   await rd.getByLabel('اسم الدور (اختياري)').fill(`KPROOF-D3 دور ${tag}`);
   const [rc] = await Promise.all([resp(adm.page, 'POST', '/api/roles'), rd.getByRole('button', { name: 'إنشاء الدور' }).click()]);
   const roleId = (await rc.json()).id;

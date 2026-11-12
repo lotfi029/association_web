@@ -6,7 +6,8 @@ import { AmsDialog } from '@ui/dialog/dialog';
  * FW (owner 2026-11-11): the floating window every «… جديد» opens - the REQUIRED fields only, then «المزيد من التفاصيل».
  *
  * - Default (`detailsInline`): the extra fields are projected as `[qcDetails]`; «المزيد من التفاصيل» grows the same
- *   window into the detailed view (`md`), keeping everything typed. «إنشاء» saves from either view.
+ *   window into the detailed view (`md`), keeping everything typed. The save button (default «حفظ»; a form passes its
+ *   own wording) works from either view.
  * - `detailsInline = false`: the entity's full form is a page, a wizard or a drawer. «المزيد من التفاصيل» closes this
  *   window and emits `more`; the caller opens the full form with the typed values carried over.
  *
@@ -76,7 +77,7 @@ export class AmsQuickCreate {
   readonly busy = input(false);
   readonly dirty = input(false);
   readonly testId = input<string | null>(null);
-  readonly saveLabel = input('إنشاء');
+  readonly saveLabel = input('حفظ');
   readonly moreLabel = input('المزيد من التفاصيل');
   /** Off when the entity has no field beyond the required ones. */
   readonly showMore = input(true);

@@ -40,6 +40,7 @@ let adminToken;
 /** UOM: a line whose product has no default unit asks for one - take the first unit offered. */
 async function pickLineUnit(page) {
   const unit = page.locator('main [data-testid="se-line-unit"] select').first();
+  await unit.waitFor({ timeout: 5000 }).catch(() => {}); // the select appears once the product is chosen
   if ((await unit.count()) && !(await unit.inputValue())) await unit.selectOption({ index: 1 });
 }
 

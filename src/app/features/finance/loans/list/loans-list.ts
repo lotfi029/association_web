@@ -25,7 +25,6 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { LoanDrawer } from '../drawer/loan-drawer';
-import { LoanQuickStart, type LoanPreset } from '../wizard/loan-quick-start';
 import { LoanWizard } from '../wizard/loan-wizard';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
@@ -78,7 +77,7 @@ function storedColumns(): readonly string[] {
  */
 @Component({
   selector: 'app-loans-list',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard, LoanQuickStart, CollectDialog, RouterLink],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard, CollectDialog, RouterLink],
   templateUrl: './loans-list.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
@@ -207,17 +206,8 @@ export class LoansListPage {
       );
   }
 
-  /** FW: «قرض جديد» / «قرض قائم» opens the small window first; «متابعة» opens the wizard with its choices. */
-  protected readonly quickOpen = signal(false);
-  protected readonly wizardPreset = signal<LoanPreset | null>(null);
-
   protected openWizard(mode: 'new' | 'opening'): void {
     this.wizardMode.set(mode);
-    this.quickOpen.set(true);
-  }
-
-  protected startWizard(preset: LoanPreset): void {
-    this.wizardPreset.set(preset);
     this.wizardOpen.set(true);
   }
 

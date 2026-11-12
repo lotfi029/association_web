@@ -231,7 +231,6 @@ if (want('finance')) {
       ['reconciliation', '/finance/accounts?tab=reconciliations', 'جرد خزينة', ['الخزينة', 'حتى تاريخ'], 'ملاحظات'],
       ['income', '/finance/transactions?tab=register&new=1&kind=Income', null, ['الحساب', 'البند', 'المبلغ', 'التاريخ'], 'طريقة الدفع'],
       ['loan type', '/finance/loans?tab=setup', '[data-testid="product-new"]', ['اسم التمويل', 'قيمة التمويل', 'نسبة الخصم', 'فترة السداد'], 'ملاحظات'],
-      ['loan', '/finance/loans?tab=loans&new=1', null, ['الرقم القومي', 'نوع التمويل'], null],
     ]);
     await proof.axe(s, 'finance windows').catch(() => {});
   } catch (e) {

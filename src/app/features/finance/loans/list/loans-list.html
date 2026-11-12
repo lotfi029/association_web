@@ -91,11 +91,9 @@
 
 <app-loan-drawer [loanId]="drawer.id()" (closed)="drawer.close()" (changed)="loans.reload()" />
 <app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />
-<app-loan-quick-start [(open)]="quickOpen" [mode]="wizardMode()" (continued)="startWizard($event)" />
 <app-loan-wizard
   [open]="wizardOpen()"
   [mode]="wizardMode()"
-  [preset]="wizardPreset()"
   (closed)="wizardOpen.set(false)"
   (saved)="onWizardSaved()"
 />

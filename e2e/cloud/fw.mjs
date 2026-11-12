@@ -213,20 +213,7 @@ if (want('people')) {
     await sweep(s, [
       ['supplier', '/suppliers', 'إضافة مورد أو متبرع', ['الاسم بالعربية', 'النوع'], 'الهاتف'],
       ['sponsor', '/sponsors', 'إضافة كافل', ['الاسم', 'نوع الكافل'], 'الهاتف'],
-      ['family', '/beneficiaries', '[data-testid="family-create-open"]', ['اسم المستفيد', 'المحافظة', 'نوع الحالة'], null],
     ]);
-    // family: «متابعة» opens the register wizard with the name kept
-    await visit(s.page, '/beneficiaries');
-    await s.page.locator('[data-testid="family-create-open"]').click();
-    const w = win(s.page);
-    await w.getByLabel('اسم المستفيد').fill(`${TAG} أسرة نافذة`);
-    await w.locator('select').first().selectOption({ index: 1 });
-    await w.locator('input[type="checkbox"]').first().check();
-    await w.locator('[data-testid="dialog-save"] button').click();
-    await s.page.waitForTimeout(800);
-    const gov = await s.page.locator('[data-testid="address-governorate"] select').inputValue().catch(() => '');
-    proof.check('family: «متابعة» opens the wizard with the governorate chosen', !!gov, gov);
-    await s.page.screenshot({ path: `${SHOTS}family-wizard.png` });
     await proof.axe(s, 'people windows').catch(() => {});
   } catch (e) {
     proof.fail(`People: ${e.message.split('\n')[0]}`);

@@ -10,7 +10,7 @@
   }
 </div>
 
-<ams-quick-create [(open)]="showCreate" title="بند جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
+<ams-quick-create saveLabel="إنشاء البند" [(open)]="showCreate" title="بند جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
   <div class="formgrid" data-testid="category-create">
     <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
     <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />

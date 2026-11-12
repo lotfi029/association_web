@@ -14,7 +14,7 @@
 
 <app-season-banner />
 
-<ams-quick-create [(open)]="showCreateForm" title="طلب جديد" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="طلب جديد" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
   <div class="formgrid">
     <ams-field
       label="المطبخ"

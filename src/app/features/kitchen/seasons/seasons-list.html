@@ -15,7 +15,7 @@
 
 <app-season-banner [showAlways]="true" />
 
-<ams-quick-create [(open)]="showCreate" title="موسم جديد" [busy]="creating()" [showMore]="false" (saved)="create()">
+<ams-quick-create saveLabel="إنشاء الموسم" [(open)]="showCreate" title="موسم جديد" [busy]="creating()" [showMore]="false" (saved)="create()">
   <div class="formgrid">
     <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="form().kitchenId" (valueChange)="setField('kitchenId', $any($event) ?? '')" />
     <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />

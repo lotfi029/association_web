@@ -10,7 +10,7 @@
   }
 </div>
 
-<ams-quick-create [(open)]="showCreate" title="حساب جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
+<ams-quick-create saveLabel="إنشاء الحساب" [(open)]="showCreate" title="حساب جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
   <div class="formgrid" data-testid="account-create">
     <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
     <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="form().type" (valueChange)="setField('type', $any($event))" />

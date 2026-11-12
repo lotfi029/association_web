@@ -14,7 +14,7 @@
 
 <app-season-banner />
 
-<ams-quick-create [(open)]="showCreateForm" title="مرتجع جديد" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="مرتجع جديد" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
   <div class="formgrid">
     <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="createKitchenId()" (valueChange)="createKitchenId.set($any($event) ?? '')" />
   </div>

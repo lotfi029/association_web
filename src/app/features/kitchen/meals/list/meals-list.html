@@ -12,7 +12,7 @@
   }
 </div>
 
-<ams-quick-create [(open)]="showCreateForm" title="وجبة جديدة" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="وجبة جديدة" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
   <div class="formgrid">
     <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
     <ams-field

@@ -37,6 +37,12 @@ const actionCount = (section) => section.locator('a.actlink').filter({ hasText: 
 const metricsText = async (section) => (await section.locator('.metrics').innerText()).replace(/\s+/g, ' ').trim();
 
 let adminToken;
+/** UOM: a line whose product has no default unit asks for one - take the first unit offered. */
+async function pickLineUnit(page) {
+  const unit = page.locator('main [data-testid="se-line-unit"] select').first();
+  if ((await unit.count()) && !(await unit.inputValue())) await unit.selectOption({ index: 1 });
+}
+
 try {
   // ─── data (API, KPROOF) ────────────────────────────────────────────────────────────────────────────
   const f = await chain();
@@ -145,6 +151,7 @@ try {
   await kms.page.getByLabel('إلى مخزن').selectOption(f.ids.store).catch(() => {});
   await form.getByPlaceholder('ابحث عن صنف…').first().fill(riceName);
   await kms.page.getByRole('option', { name: riceName }).first().click();
+  await pickLineUnit(kms.page);
   await form.locator('input[aria-label="الكمية"]').first().fill('5');
   const [created] = await Promise.all([
     kms.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inventory/stock-entries'),

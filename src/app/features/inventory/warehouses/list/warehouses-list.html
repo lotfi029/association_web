@@ -12,7 +12,7 @@
   }
 </div>
 
-<ams-quick-create [(open)]="showCreateForm" title="مخزن جديد" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="مخزن جديد" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
   <div class="formgrid">
     <ams-field label="الكود" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
     <ams-field label="الاسم" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />

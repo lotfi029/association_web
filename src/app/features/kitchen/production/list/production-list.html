@@ -28,7 +28,7 @@
   <ams-metric label="بانتظار الشراء" [value]="metrics().purchase" detail="أمر شراء مفتوح" />
 </div>
 
-<ams-quick-create [(open)]="showCreateForm" title="أمر يدوي" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="أمر يدوي" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
   <div class="formgrid">
     <ams-field
       label="المطبخ"

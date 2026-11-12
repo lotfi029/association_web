@@ -395,13 +395,14 @@ the rest. Proof: `e2e/cloud/fw.mjs [inventory|kitchen|people|finance|hr]`.
 - **Big forms (pattern B):** a small window (`saveLabel="متابعة"`) asks the main choices, then opens the existing page,
   wizard or drawer already filled. The window never saves; the full form stays the only place that does.
   - The stock entry page takes its query prefills.
-  - The other full forms take a `preset` input: lending, meal request, loan and family registration. The stock count's
+  - The other full forms take a `preset` input: lending, meal request and loan. The stock count's
     create is the window itself, over its page.
 - **Not converted, by decision:**
   - an always-visible inline add row holding only its required fields (centres / villages / projects, asset categories);
   - the extra-material form (it opens from its order with the meal fixed, every field is required, and its approval
     preview is part of the decision);
-  - the guided forms whose first step is already the main choice (the sponsorship wizard's sponsor + household, the
-    asset wizard's source, the settlement entry's «هل تحركت فلوس؟»): a window there would ask the same thing twice.
+  - the guided forms whose first step is already the main choice (family registration's governorate, the sponsorship
+    wizard's sponsor + household, the asset wizard's source, the settlement entry's «هل تحركت فلوس؟»): a window there
+    would ask the same thing twice.
 - **A link with context skips the window** (stock entries and lending): a `?new=1` that already carries a family,
   kitchen, request, entry, purchase order or warehouse opens the full form directly.

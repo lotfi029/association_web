@@ -10387,3 +10387,19 @@ Owner request (2026-11-11). Rules in CLAUDE.md `## FW (web)`. Web only, no API c
     - `spm-z`: one check, the legacy model-1 sponsorship's month grid; no create form is involved.
     - `inv2-z`: passed twice earlier this session. The latest runs fail on its shared fixture (receipt cancel 409
       `AlreadyMovedOn` after repeated runs moved its stock).
+
+## FW follow-ups (2026-11-12, web #31 + API #44)
+
+- **Lending opens its wizard directly.** Its first step is the household search, and the FW window asked for it twice
+  (the rule in CLAUDE.md `## FW (web)`). The window and the wizard's `preset` input are removed.
+- **Test scripts:**
+  - `inv2-z` builds a fresh fixture every run; its cache file sat in one session's scratchpad, and each run used up the
+    same product's stock. `AMS_Z_CACHE` reuses a fixture on purpose.
+  - `spm-z` picks a legacy sponsorship that has installments.
+  - `lrfix`, `lrw` and `lrz` follow the windows.
+  - `lrz` writes its screenshots next to the script.
+- **The lending scripts need API #44**, which moves `tools/proofs/lending/lrlib.mjs` to stock entries.
+
+**Checks:**
+- e2e: `lrfix` all passed; `lrw` and `lrz` ALL PASS; `inv2-z` 53/0 on a fresh fixture; `spm-z` 51/0; `fw` 102 rows passed.
+- lint and build are clean.

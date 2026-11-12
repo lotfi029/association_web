@@ -58,7 +58,9 @@ try {
   const kms = await login(browser, 'KitchenManager');
   await visit(kms.page, '/kitchen/meals');
   await kms.page.getByRole('button', { name: /وجبة جديدة/ }).click();
-  const form = kms.page.locator('ams-card', { hasText: 'الراعي (اختياري)' }).first();
+  // FW: «وجبة جديدة» is a floating window; the optional sponsor is under «المزيد من التفاصيل».
+  const form = kms.page.locator('[role="dialog"]:has(.qc)');
+  await form.locator('[data-testid="quick-more"] button').click();
   const sponsoredName = `KPROOF-وجبة W5 برعاية ${f.tag}`;
   await field(form, 'الاسم').locator('input').fill(sponsoredName);
   await field(form, 'عدد الحصص').locator('input').fill('10').catch(() => {});

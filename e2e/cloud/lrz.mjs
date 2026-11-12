@@ -7,6 +7,8 @@
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+// Screenshots go next to this script, whatever the working directory (e2e/cloud/out/, git-ignored).
+const OUT = new URL('./out/', import.meta.url).pathname;
 import { ROLES, WEB_URL, fillDate, launch, latinWords, log, login, plainText, visibleGuids, visit } from './login.mjs';
 
 ROLES.BenViewer = 'kproof.benviewer@local';
@@ -85,7 +87,7 @@ try {
     q(`select "Status" from inv."LendableUnits" where "Id"='${wheelchairs[0].id}'`) === '2' && w.stock(ids.wheelchair, ids.w1) === 2
       && q(`select "Status" from ben."NeedLines" where "Id"='${line.lineId}'`) === '4'
       && q(`select count(*) from inv."StockTransactions" where "ProductId"='${ids.wheelchair}' and "WarehouseId"='${ids.w1}' and "TransactionType"=9`) === '1');
-  await page.screenshot({ path: 'out/lrz-storekeeper-lending.png' });
+  await page.screenshot({ path: OUT + 'lrz-storekeeper-lending.png' });
 
   // 4. extend 30 days with a reason
   await page.getByTestId('lnd-period').click();
@@ -225,7 +227,7 @@ try {
   await page.getByTestId('history-lending').click();
   const kinds = await page.getByTestId('history-event').evaluateAll((els) => els.map((e) => e.getAttribute('data-kind')));
   check('A10.4 «السجل»: handover, extension and return events', ['LendingHandedOver', 'LendingPeriodChanged', 'LendingItemsReturned'].every((k) => kinds.includes(k)), kinds.join(','));
-  await page.screenshot({ path: 'out/lrz-admin-history.png' });
+  await page.screenshot({ path: OUT + 'lrz-admin-history.png' });
   check('A no 403 / 5xx for Admin', !admin.net.some((x) => x.status === 403 || x.status >= 500), admin.net.filter((x) => x.status === 403 || x.status >= 500).map((x) => `${x.status} ${x.path}`).join(','));
   await admin.context.close();
 
@@ -243,7 +245,7 @@ try {
   check('A12.4 no «إعارة» on need lines', (await page.locator('[data-testid^="need-line-lend-"]').count()) === 0);
   check('A12.5 no GUID, Arabic only', (await visibleGuids(page)).length === 0 && (await latinWords(page)).length === 0);
   check('A12.6 no 5xx for the viewer', !bv.net.some((x) => x.status >= 500));
-  await page.screenshot({ path: 'out/lrz-benviewer.png' });
+  await page.screenshot({ path: OUT + 'lrz-benviewer.png' });
   await bv.context.close();
 } finally {
   await browser.close();

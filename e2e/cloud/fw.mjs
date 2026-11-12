@@ -212,7 +212,7 @@ if (want('people')) {
   try {
     await sweep(s, [
       ['supplier', '/suppliers', 'إضافة مورد أو متبرع', ['الاسم بالعربية', 'النوع'], 'الهاتف'],
-      ['sponsor', '/sponsors', 'إضافة كافل', ['الاسم', 'نوع الكافل'], 'الهاتف'],
+      ['sponsor', '/sponsors', 'إضافة كافل', ['الاسم', 'نوع الكافل', 'الهاتف'], 'البريد الإلكتروني'],
     ]);
     await proof.axe(s, 'people windows').catch(() => {});
   } catch (e) {

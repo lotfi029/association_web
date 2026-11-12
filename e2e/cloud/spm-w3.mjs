@@ -80,6 +80,7 @@ try {
   await form.getByTestId('need-tree-name').locator('input').fill(`KPROOF-SPMW3 كفالة ${tag}`);
   await form.getByTestId('need-tree-target').locator('select').selectOption('Family');
   proof.check('F4: «لمن» options read المستفيد / فرد / أيٌّ منهما', (await form.getByTestId('need-tree-target').locator('option').allInnerTexts()).join('|').includes('المستفيد|فرد|أيٌّ منهما'));
+  await form.getByTestId('quick-more').locator('button').click(); // FW: the root's rules are under «المزيد من التفاصيل»
   await form.getByTestId('need-tree-sponsorable').check();
   const [rootRes] = await Promise.all([
     s.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/need-categories'),

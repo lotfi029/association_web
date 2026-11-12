@@ -59,7 +59,9 @@ try {
   const form = as.page.locator('[data-testid="reconciliation-create"]');
   await field(form, 'الخزينة').locator('select').selectOption(accountId);
   await field(form, 'حتى تاريخ').locator('input').fill(asOf);
-  await field(form, 'ملاحظات').locator('input').fill(`KPROOF W11 ${tag}`);
+  // FW: the create window asks the account and the date; the notes are under «المزيد من التفاصيل».
+  await as.page.locator('[data-testid="quick-more"] button').click();
+  await field(as.page.locator('[data-testid="quick-details"]'), 'ملاحظات').locator('input').fill(`KPROOF W11 ${tag}`);
   const [created] = await Promise.all([as.page.waitForResponse(onPath('POST', R)), as.page.getByRole('button', { name: 'إنشاء التسوية' }).click()]);
   const recId = (await created.json()).id;
   numbers.reconciliation = (await lib.api('GET', `${R}/${recId}`, acc)).number;

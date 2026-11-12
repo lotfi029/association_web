@@ -81,6 +81,7 @@ try {
   await dlg.getByTestId('sponsor-name').locator('input').fill(`KPROOF-RD2 كافل ${tag}`);
   await dlg.getByTestId('sponsor-type').locator('select').selectOption('DonorIndividual');
   await dlg.getByTestId('sponsor-phone').locator('input').fill('01012345678');
+  await dlg.getByTestId('quick-more').locator('button').click(); // FW: the grace is under «المزيد من التفاصيل»
   await dlg.getByTestId('sponsor-grace').locator('input').fill('3');
   const writes = [];
   const onReq = (r) => {

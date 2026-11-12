@@ -8,7 +8,7 @@
       @if (permissions.has(P.Retirement.Approve)) {
         <ams-button (click)="openingOpen.set(true)" data-testid="lnd-opening-new">قرض قائم</ams-button>
       }
-      <ams-button variant="primary" (click)="quickOpen.set(true)" data-testid="lnd-new">إعارة جديدة</ams-button>
+      <ams-button variant="primary" (click)="wizardOpen.set(true)" data-testid="lnd-new">إعارة جديدة</ams-button>
     </div>
   }
 </div>
@@ -238,7 +238,6 @@
   }
 </ams-dialog>
 
-<app-lending-quick-start [(open)]="quickOpen" (continued)="startWizard($event)" />
-<app-lending-wizard [(open)]="wizardOpen" [preset]="preset()" (created)="created($event)" />
+<app-lending-wizard [(open)]="wizardOpen" (created)="created($event)" />
 
 <app-opening-loan-dialog [(open)]="openingOpen" (created)="lendings.reload(); drawer.open($event)" />

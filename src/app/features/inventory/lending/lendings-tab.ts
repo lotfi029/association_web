@@ -24,9 +24,8 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { CONDITION_OPTIONS, LENDING_STATUS_OPTIONS, RETURN_OUTCOME_OPTIONS, dueBadge, lendingStatusVariant } from './lending-shared';
-import { LendingWizard, type LendingPreset } from './lending-wizard';
+import { LendingWizard } from './lending-wizard';
 import { OpeningLoanDialog } from './opening-loan-dialog';
-import { LendingQuickStart } from './lending-quick-start';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم الإعارة' },
@@ -65,7 +64,7 @@ interface ReturnRow {
  * the M1 dialogs: تعديل المدة · استلام مرتجع · إلغاء · التسليم (pledge upload + print). «إعارة جديدة» opens the M6 wizard. */
 @Component({
   selector: 'app-lending-lendings',
-  imports: [LendingQuickStart, AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink, LendingWizard, OpeningLoanDialog],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink, LendingWizard, OpeningLoanDialog],
   templateUrl: './lendings-tab.html',
   styleUrl: './lending.scss',
 })
@@ -140,13 +139,6 @@ export class LendingLendingsTab {
 
   // ─── wizard ───
   protected readonly wizardOpen = signal(false);
-  /** FW: «إعارة جديدة» opens the floating window first; «متابعة» opens the wizard with its choices. */
-  protected readonly quickOpen = signal(false);
-  protected readonly preset = signal<LendingPreset | null>(null);
-  protected startWizard(preset: LendingPreset): void {
-    this.preset.set(preset);
-    this.wizardOpen.set(true);
-  }
   protected readonly openingOpen = signal(false);
 
   // ─── the lending page ───
@@ -164,11 +156,7 @@ export class LendingLendingsTab {
       else this.detail.set(null);
     });
     const q = this.route.snapshot.queryParamMap;
-    // FW: a link that names a household goes straight to the wizard (it reads the query); a bare «جديد» opens the window.
-    if (q.get('new') === '1' && this.permissions.has(InventoryPermissions.Lending.Manage)) {
-      if (q.get('familyId')) this.wizardOpen.set(true);
-      else this.quickOpen.set(true);
-    }
+    if (q.get('new') === '1' && this.permissions.has(InventoryPermissions.Lending.Manage)) this.wizardOpen.set(true);
   }
 
   protected familyName(id: string): string {

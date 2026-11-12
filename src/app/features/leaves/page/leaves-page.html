@@ -10,12 +10,20 @@
   </div>
 </div>
 
-<!-- D3 (artboard HrLeave): the request form in a drawer «طلب إجازة أو إذن». -->
-<ams-drawer [open]="showRequestForm()" title="طلب إجازة أو إذن" (closed)="showRequestForm.set(false)">
+<!-- FW: «طلب إجازة» is a floating window - the one request form, the reason under «المزيد من التفاصيل». -->
+<ams-quick-create
+  [(open)]="showRequestForm"
+  [(detailed)]="requestDetailed"
+  title="طلب إجازة أو إذن"
+  saveLabel="إرسال الطلب"
+  [busy]="requestForm()?.submitting() ?? false"
+  testId="leave-request"
+  (saved)="requestForm()?.submit()"
+>
   @if (showRequestForm()) {
-    <app-leave-request-form (submitted)="onRequestSubmitted()" (cancelled)="showRequestForm.set(false)" />
+    <app-leave-request-form [embedded]="true" [compact]="!requestDetailed()" (submitted)="onRequestSubmitted()" (cancelled)="showRequestForm.set(false)" />
   }
-</ams-drawer>
+</ams-quick-create>
 
 @if (canViewAll()) {
   @if (pendingItems().length) {

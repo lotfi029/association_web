@@ -14,12 +14,8 @@
   </div>
 </div>
 
-<!-- D3 (artboard HrOrg): create / edit in a drawer. -->
-<ams-drawer
-  [open]="showCreateForm() || editingId() !== null"
-  [title]="editingId() !== null ? 'تعديل القسم' : 'قسم جديد'"
-  (closed)="showCreateForm.set(false); editingId.set(null)"
->
+<!-- D3 (artboard HrOrg): edit in a drawer. -->
+<ams-drawer [open]="editingId() !== null" title="تعديل القسم" (closed)="editingId.set(null)">
   @if (editingId() !== null) {
     <div class="drawer-form">
       <ams-field label="الرمز" [value]="editForm().code" (valueChange)="updateEditField('code', $any($event))" />
@@ -32,20 +28,19 @@
         <ams-button variant="ghost" size="sm" (click)="editingId.set(null)">إلغاء</ams-button>
       </div>
     </div>
-  } @else if (showCreateForm()) {
-    <div class="drawer-form">
-      <ams-field label="الرمز" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
-      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      @if (createError(); as msg) {
-        <p class="inline-error">{{ msg }}</p>
-      }
-      <div class="form-actions">
-        <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-        <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-      </div>
-    </div>
   }
 </ams-drawer>
+
+<!-- FW: «قسم جديد» is a floating window - both fields are required. -->
+<ams-quick-create [(open)]="showCreateForm" title="قسم جديد" saveLabel="حفظ" [showMore]="false" [busy]="creating()" testId="department-create" (saved)="submitCreate()">
+  <div class="drawer-form">
+    <ams-field label="الرمز" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
+    <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  </div>
+</ams-quick-create>
 
 @if (departments.isLoading()) {
   <div class="loading">جارٍ التحميل…</div>

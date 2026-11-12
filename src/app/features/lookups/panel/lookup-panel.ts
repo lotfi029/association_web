@@ -10,6 +10,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import type { CreateLookupBody, LookupItem, LookupResource, UpdateLookupBody } from '../models/lookup.model';
 import { LookupApiService } from '../services/lookup-api.service';
 
@@ -27,7 +28,7 @@ const EMPTY_FORM: LookupFormModel = { nameAr: '' };
  */
 @Component({
   selector: 'app-lookup-panel',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill],
   templateUrl: './lookup-panel.html',
   styleUrl: './lookup-panel.scss',
 })

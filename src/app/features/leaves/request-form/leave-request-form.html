@@ -45,7 +45,9 @@
     </div>
   }
 
-  <ams-field label="السبب (اختياري)" kind="textarea" [value]="reason()" (valueChange)="reason.set($event)" />
+  @if (!compact()) {
+    <ams-field label="السبب (اختياري)" kind="textarea" [value]="reason()" (valueChange)="reason.set($event)" />
+  }
 
   @if (formError(); as msg) {
     <div class="leave-form__error">
@@ -58,8 +60,10 @@
     </div>
   }
 
-  <div class="leave-form__actions">
-    <ams-button type="submit" variant="primary" [disabled]="submitting()">إرسال الطلب</ams-button>
-    <ams-button variant="ghost" type="button" (click)="cancelled.emit()">إلغاء</ams-button>
-  </div>
+  @if (!embedded()) {
+    <div class="leave-form__actions">
+      <ams-button type="submit" variant="primary" [disabled]="submitting()">إرسال الطلب</ams-button>
+      <ams-button variant="ghost" type="button" (click)="cancelled.emit()">إلغاء</ams-button>
+    </div>
+  }
 </form>

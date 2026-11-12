@@ -377,3 +377,31 @@ Contract: API `## UOM`. **Release API and web together.**
   `ReferenceProduct.unitOfMeasureId` is the default unit.
 - **Proof:** `e2e/cloud/uom.mjs`. `cat.mjs` creates its unit from the entry line; `inv2-z.mjs`'s `pick` skips the
   «+ صنف جديد» row.
+
+## FW (web) — every create opens a floating window
+
+Owner request (2026-11-11): a «جديد» opens a small window with the required fields only; «المزيد من التفاصيل» shows
+the rest. Proof: `e2e/cloud/fw.mjs [inventory|kitchen|people|finance|hr]`.
+
+- **One component: `ui/quick-create` (`ams-quick-create`)**, built on `ams-dialog` (focus trap, Escape, «تجاهل التغييرات؟»,
+  phone bottom sheet). The default slot holds the required fields; `[qcDetails]` holds the rest, shown once
+  «المزيد من التفاصيل» grows the window (`sm` → `md`). Each opening starts quick; growing moves focus into the new fields.
+- **Short forms (pattern A):** the list keeps its model, check and save. The window calls the save on `(saved)`, and the
+  save closes it, so a failed save keeps it open.
+  - A form that serves create AND edit binds `[detailed]` to edit mode, so editing still shows every field.
+  - A shared form component that grows itself takes a `compact` input (`transaction-form`, `employee-create-form`,
+    `leave-request-form`; the last two also `embedded`, so the window owns the buttons).
+  - `showMore=false` when nothing is optional.
+- **Big forms (pattern B):** a small window (`saveLabel="متابعة"`) asks the main choices, then opens the existing page,
+  wizard or drawer already filled. The window never saves; the full form stays the only place that does.
+  - The stock entry page takes its query prefills.
+  - The other full forms take a `preset` input: lending, meal request, loan and family registration. The stock count's
+    create is the window itself, over its page.
+- **Not converted, by decision:**
+  - an always-visible inline add row holding only its required fields (centres / villages / projects, asset categories);
+  - the extra-material form (it opens from its order with the meal fixed, every field is required, and its approval
+    preview is part of the decision);
+  - the guided forms whose first step is already the main choice (the sponsorship wizard's sponsor + household, the
+    asset wizard's source, the settlement entry's «هل تحركت فلوس؟»): a window there would ask the same thing twice.
+- **A link with context skips the window** (stock entries and lending): a `?new=1` that already carries a family,
+  kitchen, request, entry, purchase order or warehouse opens the full form directly.

@@ -13,7 +13,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsMeter } from '@ui/meter/meter';
 import { AmsPager } from '@ui/pager/pager';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { RouterLink } from '@angular/router';
@@ -41,7 +41,7 @@ import { LeaveApiService } from '../services/leave-api.service';
  */
 @Component({
   selector: 'app-leaves-page',
-  imports: [AmsAttentionList, AmsButton, AmsCard, AmsDrawer, AmsEmpty, AmsField, AmsMeter, AmsPager, AmsPill, AmsReasonDialog, LeaveRequestForm, RouterLink],
+  imports: [AmsAttentionList, AmsButton, AmsCard, AmsQuickCreate, AmsEmpty, AmsField, AmsMeter, AmsPager, AmsPill, AmsReasonDialog, LeaveRequestForm, RouterLink],
   templateUrl: './leaves-page.html',
   styleUrl: './leaves-page.scss',
 })
@@ -67,6 +67,8 @@ export class LeavesPage {
 
   // ---- request form toggle ----
   protected readonly showRequestForm = signal(false);
+  protected readonly requestDetailed = signal(false);
+  protected readonly requestForm = viewChild(LeaveRequestForm);
 
   protected onRequestSubmitted(): void {
     this.showRequestForm.set(false);

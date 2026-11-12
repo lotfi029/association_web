@@ -5,24 +5,16 @@
       <span class="sub">{{ rows().length }} عنصر</span>
     </div>
     @if (permissions.has(SettingsPermissions.Update)) {
-      <ams-button variant="primary" size="sm" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'إضافة' }}
-      </ams-button>
+      <ams-button variant="primary" size="sm" (click)="showCreateForm.set(true)">إضافة</ams-button>
     }
   </div>
 
-  @if (showCreateForm()) {
-    <div class="inline-form">
-      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      @if (createError(); as msg) {
-        <p class="inline-error">{{ msg }}</p>
-      }
-      <div class="form-actions">
-        <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-        <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-      </div>
-    </div>
-  }
+  <ams-quick-create [(open)]="showCreateForm" [title]="'إضافة — ' + title()" saveLabel="حفظ" [showMore]="false" [busy]="creating()" (saved)="submitCreate()">
+    <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+    @if (createError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  </ams-quick-create>
 
   @if (items.isLoading()) {
     <div class="loading">جارٍ التحميل…</div>

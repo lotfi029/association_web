@@ -18,6 +18,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { FundDrawer } from './fund-drawer';
 
@@ -38,7 +39,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-funds-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer],
   templateUrl: './funds-list.html',
   styleUrl: '../shared/finance.scss',
 })

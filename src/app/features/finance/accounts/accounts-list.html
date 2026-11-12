@@ -5,49 +5,48 @@
   </div>
   @if (canCreate() && fundOptions().length > 0) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="toggleCreate()">{{ showCreate() ? 'إغلاق' : 'حساب جديد' }}</ams-button>
+      <ams-button variant="primary" (click)="toggleCreate()">حساب جديد</ams-button>
     </div>
   }
 </div>
 
-@if (showCreate()) {
-  <ams-card heading="حساب جديد" subheading="خزينة أو حساب بنكي">
-    <div class="formgrid" data-testid="account-create">
-      <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
-      <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="form().type" (valueChange)="setField('type', $any($event))" />
-      <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="form().fundId" (valueChange)="setField('fundId', $any($event) ?? '')" />
-      <ams-field
-        label="الرصيد الافتتاحي"
-        kind="number"
-        hint="يُرحَّل قيدًا افتتاحيًا في السجل، ولا يُعدَّل من هذه الشاشة بعد الإنشاء."
-        [step]="0.01"
-        [minValue]="0"
-        [value]="$any(form().openingBalance)"
-        (valueChange)="setField('openingBalance', $any($event))"
-      />
-      <ams-field label="تاريخ الرصيد الافتتاحي" kind="date" [value]="form().openingDate" (valueChange)="setField('openingDate', $any($event) ?? '')" />
-      @if (form().type === 'Bank') {
-        <ams-field label="البنك" [value]="form().bankName" (valueChange)="setField('bankName', $any($event) ?? '')" />
-        <ams-field label="الفرع" [value]="form().bankBranch" (valueChange)="setField('bankBranch', $any($event) ?? '')" />
-        <ams-field label="رقم الحساب" [value]="form().accountNumber" (valueChange)="setField('accountNumber', $any($event) ?? '')" />
-        <ams-field label="رقم الآيبان" [value]="form().iban" (valueChange)="setField('iban', $any($event) ?? '')" />
-      }
-      <app-finance-employee-picker
-        label="أمين الخزينة (اختياري)"
-        [value]="form().custodian?.id ?? null"
-        [selectedLabel]="form().custodian?.fullNameAr ?? null"
-        (picked)="setField('custodian', $event)"
-      />
-      <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
+<ams-quick-create [(open)]="showCreate" title="حساب جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
+  <div class="formgrid" data-testid="account-create">
+    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+    <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="form().type" (valueChange)="setField('type', $any($event))" />
+    <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="form().fundId" (valueChange)="setField('fundId', $any($event) ?? '')" />
+    @if (form().type === 'Bank') {
+      <ams-field label="البنك" [value]="form().bankName" (valueChange)="setField('bankName', $any($event) ?? '')" />
+      <ams-field label="رقم الحساب" [value]="form().accountNumber" (valueChange)="setField('accountNumber', $any($event) ?? '')" />
     }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء الحساب</ams-button>
-    </div>
-  </ams-card>
-}
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field
+      label="الرصيد الافتتاحي"
+      kind="number"
+      hint="يُرحَّل قيدًا افتتاحيًا في السجل، ولا يُعدَّل من هذه الشاشة بعد الإنشاء."
+      [step]="0.01"
+      [minValue]="0"
+      [value]="$any(form().openingBalance)"
+      (valueChange)="setField('openingBalance', $any($event))"
+    />
+    <ams-field label="تاريخ الرصيد الافتتاحي" kind="date" [value]="form().openingDate" (valueChange)="setField('openingDate', $any($event) ?? '')" />
+    @if (form().type === 'Bank') {
+      <ams-field label="الفرع" [value]="form().bankBranch" (valueChange)="setField('bankBranch', $any($event) ?? '')" />
+      <ams-field label="رقم الآيبان" [value]="form().iban" (valueChange)="setField('iban', $any($event) ?? '')" />
+    }
+    <app-finance-employee-picker
+      label="أمين الخزينة (اختياري)"
+      [value]="form().custodian?.id ?? null"
+      [selectedLabel]="form().custodian?.fullNameAr ?? null"
+      (picked)="setField('custodian', $event)"
+    />
+    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+  </div>
+</ams-quick-create>
 
 <ams-card [flush]="true">
   <div class="filters">

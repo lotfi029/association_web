@@ -5,37 +5,35 @@
   </div>
   @if (canManage()) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="toggleCreate()">{{ showCreate() ? 'إغلاق' : 'بند جديد' }}</ams-button>
+      <ams-button variant="primary" (click)="toggleCreate()">بند جديد</ams-button>
     </div>
   }
 </div>
 
-@if (showCreate()) {
-  <ams-card heading="بند جديد">
-    <div class="formgrid" data-testid="category-create">
-      <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
-      <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
-      <ams-field label="النوع" kind="select" [options]="directionOptions" [value]="form().direction" (valueChange)="setField('direction', $any($event))" />
-      <ams-field label="ينطبق على" kind="select" [options]="appliesToOptions" [value]="form().appliesTo" (valueChange)="setField('appliesTo', $any($event))" />
-      <ams-field
-        label="البند الأب (اختياري)"
-        kind="select"
-        [optional]="true"
-        emptyLabel="بدون"
-        [options]="parentOptions(form().direction)"
-        [value]="form().parentId"
-        (valueChange)="setField('parentId', $any($event) ?? '')"
-      />
-    </div>
-    <p class="hint">النوع (إيراد / مصروف) لا يتغير بعد الإنشاء.</p>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء البند</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create [(open)]="showCreate" title="بند جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
+  <div class="formgrid" data-testid="category-create">
+    <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
+    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+    <ams-field label="النوع" kind="select" [options]="directionOptions" [value]="form().direction" (valueChange)="setField('direction', $any($event))" />
+    <ams-field label="ينطبق على" kind="select" [options]="appliesToOptions" [value]="form().appliesTo" (valueChange)="setField('appliesTo', $any($event))" />
+  </div>
+  <p class="hint">النوع (إيراد / مصروف) لا يتغير بعد الإنشاء.</p>
+  
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field
+      label="البند الأب (اختياري)"
+      kind="select"
+      [optional]="true"
+      emptyLabel="بدون"
+      [options]="parentOptions(form().direction)"
+      [value]="form().parentId"
+      (valueChange)="setField('parentId', $any($event) ?? '')"
+    />
+  </div>
+</ams-quick-create>
 
 <ams-card [flush]="true">
   <div class="filters">

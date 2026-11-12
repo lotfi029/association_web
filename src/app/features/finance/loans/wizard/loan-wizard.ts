@@ -27,6 +27,7 @@ import { loanErrorMessage, takenBorrowerId } from '../shared/loan-errors';
 import { loanStatusPill, percent } from '../shared/loan-view';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { LoanSetupHint } from '../start/loan-setup-hint';
+import type { LoanPreset } from './loan-quick-start';
 
 const STEP_LABELS = ['المستفيد', 'التمويل', 'مراجعة وحفظ'] as const;
 /** I-1 opening mode: the extra step between the funding and the review. */
@@ -110,6 +111,8 @@ export class LoanWizard {
   readonly open = input(false);
   /** `opening` = «قرض قائم» (I-1). */
   readonly mode = input<'new' | 'opening'>('new');
+  /** FW: the quick window's choices - the borrower is looked up and the funding type set on open. */
+  readonly preset = input<LoanPreset | null>(null);
   protected readonly opening = computed(() => this.mode() === 'opening');
   protected readonly lastStep = computed(() => (this.opening() ? 3 : 2));
   readonly closed = output<void>();
@@ -251,6 +254,12 @@ export class LoanWizard {
       untracked(() => {
         void this.store.ensureLoaded();
         this.reset();
+        const preset = this.preset();
+        if (preset) {
+          this.onNid(preset.nationalId);
+          this.productId.set(preset.productId);
+          void this.lookup();
+        }
       });
     });
   }

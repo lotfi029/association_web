@@ -20,6 +20,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { activePill, financeErrorMessage, isMoney, safeValue } from '../shared/finance-errors';
 import { AccountDrawer } from './account-drawer';
@@ -62,7 +63,7 @@ interface AccountForm {
  */
 @Component({
   selector: 'app-accounts-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, AccountDrawer, FinanceEmployeePicker],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, AccountDrawer, FinanceEmployeePicker],
   templateUrl: './accounts-list.html',
   styleUrl: '../shared/finance.scss',
 })

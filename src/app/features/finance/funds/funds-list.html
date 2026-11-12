@@ -5,26 +5,23 @@
   </div>
   @if (permissions.has(FinancePermissions.Funds.Manage)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="toggleCreate()">{{ showCreate() ? 'إغلاق' : 'صندوق جديد' }}</ams-button>
+      <ams-button variant="primary" (click)="toggleCreate()">صندوق جديد</ams-button>
     </div>
   }
 </div>
 
-@if (showCreate()) {
-  <ams-card heading="صندوق جديد">
-    <div class="formgrid" data-testid="fund-create">
-      <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
-      <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
-      <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="create()">إنشاء الصندوق</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create [(open)]="showCreate" title="صندوق جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
+  <div class="formgrid" data-testid="fund-create">
+    <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
+    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+  </div>
+</ams-quick-create>
 
 <ams-card [flush]="true">
   @if (funds.isLoading() && !funds.hasValue()) {

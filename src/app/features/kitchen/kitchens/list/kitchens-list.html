@@ -5,28 +5,24 @@
   </div>
   @if (permissions.has(KitchenPermissions.Kitchens.Create)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'مطبخ جديد' }}
+      <ams-button variant="primary" (click)="showCreateForm.set(true)">
+        مطبخ جديد
       </ams-button>
     </div>
   }
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="مطبخ جديد">
-    <div class="formgrid">
-      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field label="الموقع (اختياري)" [value]="createForm().location" (valueChange)="updateCreateField('location', $any($event))" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create [(open)]="showCreateForm" title="مطبخ جديد" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field label="الموقع (اختياري)" [value]="createForm().location" (valueChange)="updateCreateField('location', $any($event))" />
+  </div>
+</ams-quick-create>
 
 <ams-card [flush]="true">
   <label class="checkbox-row toolbar-check">

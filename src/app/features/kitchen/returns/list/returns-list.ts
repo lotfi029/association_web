@@ -20,6 +20,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { PagingQuery } from '@core/paging/paging-query';
 import { totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { MaterialReturnDrawer } from '../drawer/return-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -36,7 +37,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-returns-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, MaterialReturnDrawer],
+  imports: [AmsQuickCreate, SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, MaterialReturnDrawer],
   templateUrl: './returns-list.html',
   styleUrl: './returns-list.scss',
 })

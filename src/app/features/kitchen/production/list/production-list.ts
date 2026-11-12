@@ -16,7 +16,8 @@ import type { ProductionPlanDetail } from '@data/kitchen/models/production-plan.
 import { KitchenPlanIndex } from '@data/kitchen/kitchen-plan-index';
 import { AmsMetric } from '@ui/metric/metric';
 import { ReleaseDrawer } from '../release/release-drawer';
-import { MealRequestDrawer } from '../request/meal-request-drawer';
+import { MealRequestDrawer, type MealRequestPreset } from '../request/meal-request-drawer';
+import { MealRequestQuickStart } from '../request/meal-request-quick-start';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
@@ -28,6 +29,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { ProductionDrawer } from '../drawer/production-drawer';
 import { wholeNumberError } from '@util/quantity';
 
@@ -63,7 +65,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-production-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsPagedTable, MealRequestDrawer, ProductionDrawer, ReleaseDrawer],
+  imports: [AmsQuickCreate, SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsMetric, AmsPill, AmsCellTemplateDirective, AmsPagedTable, MealRequestDrawer, MealRequestQuickStart, ProductionDrawer, ReleaseDrawer],
   templateUrl: './production-list.html',
   styleUrl: './production-list.scss',
 })
@@ -133,6 +135,14 @@ export class ProductionListPage {
   protected readonly releaseOpen = signal(false);
   /** W5 (KS-W2 W7): «طلب إنتاج وجبة». */
   protected readonly mealRequestOpen = signal(false);
+  /** FW: «طلب إنتاج وجبة» opens the small window first; «متابعة» opens the drawer with its choices. */
+  protected readonly mealQuickOpen = signal(false);
+  protected readonly mealPreset = signal<MealRequestPreset | null>(null);
+
+  protected openMealRequest(preset: MealRequestPreset): void {
+    this.mealPreset.set(preset);
+    this.mealRequestOpen.set(true);
+  }
 
   constructor() {
     // D6 (header «جديد»): `?new=1` opens the create form once the kitchens are loaded (and the season gate allows it).

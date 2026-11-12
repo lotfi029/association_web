@@ -17,7 +17,7 @@
       </dl>
       <div class="form-actions">
         @if (d.isActive && d.ingredients.length > 0 && permissions.has(KitchenPermissions.Production.Create)) {
-          <ams-button variant="primary" size="sm" (click)="produceOpen.set(true)">إنتاج هذه الوجبة</ams-button>
+          <ams-button variant="primary" size="sm" (click)="produceQuickOpen.set(true)">إنتاج هذه الوجبة</ams-button>
         }
         @if (permissions.has(KitchenPermissions.Meals.Update)) {
           <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
@@ -168,4 +168,5 @@
   }
 </ams-drawer>
 
-<app-meal-request-drawer [open]="produceOpen()" [mealId]="mealId()" (closed)="produceOpen.set(false)" />
+<app-meal-request-quick-start [(open)]="produceQuickOpen" [mealId]="mealId()" (continued)="openProduce($event)" />
+<app-meal-request-drawer [open]="produceOpen()" [mealId]="mealId()" [preset]="producePreset()" (closed)="produceOpen.set(false)" />

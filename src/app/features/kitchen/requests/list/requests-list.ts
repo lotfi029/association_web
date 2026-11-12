@@ -23,6 +23,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { PagingQuery } from '@core/paging/paging-query';
 import { totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { extraPurposeText } from '@util/extra-purpose';
 import { RequestDrawer } from '../drawer/request-drawer';
 
@@ -45,7 +46,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-requests-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, RequestDrawer],
+  imports: [AmsQuickCreate, SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, RequestDrawer],
   templateUrl: './requests-list.html',
   styleUrl: './requests-list.scss',
 })

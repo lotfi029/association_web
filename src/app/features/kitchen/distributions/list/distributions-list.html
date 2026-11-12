@@ -5,8 +5,8 @@
   </div>
   @if (permissions.has(KitchenPermissions.MealDistributions.Create) && gate.canCreate()) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
-        {{ showCreateForm() ? 'إغلاق' : 'توزيع جديد' }}
+      <ams-button variant="primary" (click)="openCreateForm()">
+        توزيع جديد
       </ams-button>
     </div>
   }
@@ -14,31 +14,25 @@
 
 <app-season-banner />
 
-@if (showCreateForm()) {
-  <ams-card heading="توزيع جديد">
-    <div class="formgrid">
-      <ams-field
-        label="المطبخ"
-        kind="select"
-        [options]="kitchenOptions()"
-        [value]="createForm().kitchenId"
-        (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
-      />
-      <ams-field label="التاريخ" kind="date" [value]="createForm().date" (valueChange)="updateCreateField('date', $any($event))" />
-      <ams-field label="النوع" kind="select" [options]="modeOptions" [value]="createForm().mode" (valueChange)="updateCreateField('mode', $any($event) ?? 'Beneficiaries')" />
-      @if (createForm().mode === 'Bulk') {
-        <ams-field label="ملاحظة المستلم" [value]="createForm().recipientNote" (valueChange)="updateCreateField('recipientNote', $any($event))" />
-      }
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
+<ams-quick-create [(open)]="showCreateForm" title="توزيع جديد" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field
+      label="المطبخ"
+      kind="select"
+      [options]="kitchenOptions()"
+      [value]="createForm().kitchenId"
+      (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
+    />
+    <ams-field label="التاريخ" kind="date" [value]="createForm().date" (valueChange)="updateCreateField('date', $any($event))" />
+    <ams-field label="النوع" kind="select" [options]="modeOptions" [value]="createForm().mode" (valueChange)="updateCreateField('mode', $any($event) ?? 'Beneficiaries')" />
+    @if (createForm().mode === 'Bulk') {
+      <ams-field label="ملاحظة المستلم" [value]="createForm().recipientNote" (valueChange)="updateCreateField('recipientNote', $any($event))" />
     }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-quick-create>
 
 <ams-card [flush]="true">
   @if (distributions.isLoading()) {

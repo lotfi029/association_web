@@ -11,9 +11,9 @@
       <ams-button variant="primary" (click)="releaseOpen.set(true)">من خطة إنتاج</ams-button>
     }
     @if (permissions.has(KitchenPermissions.Production.Create) && gate.canCreate()) {
-      <ams-button variant="secondary" (click)="mealRequestOpen.set(true)">طلب إنتاج وجبة</ams-button>
-      <ams-button variant="secondary" (click)="showCreateForm() ? showCreateForm.set(false) : openCreateForm()">
-        {{ showCreateForm() ? 'إغلاق' : 'أمر يدوي' }}
+      <ams-button variant="secondary" (click)="mealQuickOpen.set(true)">طلب إنتاج وجبة</ams-button>
+      <ams-button variant="secondary" (click)="openCreateForm()">
+        أمر يدوي
       </ams-button>
     }
   </div>
@@ -28,34 +28,28 @@
   <ams-metric label="بانتظار الشراء" [value]="metrics().purchase" detail="أمر شراء مفتوح" />
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="أمر يدوي">
-    <div class="formgrid">
-      <ams-field
-        label="المطبخ"
-        kind="select"
-        [options]="kitchenOptions()"
-        [value]="createForm().kitchenId"
-        (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
-      />
-      <ams-field
-        label="الوجبة"
-        kind="select"
-        [options]="mealOptions()"
-        [value]="createForm().mealId"
-        (valueChange)="updateCreateField('mealId', $any($event) ?? '')"
-      />
-      <ams-field label="عدد الحصص" kind="number" [step]="1" [minValue]="1" [value]="createForm().servings" (valueChange)="updateCreateField('servings', $any($event))" />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create [(open)]="showCreateForm" title="أمر يدوي" [busy]="creating()" [showMore]="false" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field
+      label="المطبخ"
+      kind="select"
+      [options]="kitchenOptions()"
+      [value]="createForm().kitchenId"
+      (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
+    />
+    <ams-field
+      label="الوجبة"
+      kind="select"
+      [options]="mealOptions()"
+      [value]="createForm().mealId"
+      (valueChange)="updateCreateField('mealId', $any($event) ?? '')"
+    />
+    <ams-field label="عدد الحصص" kind="number" [step]="1" [minValue]="1" [value]="createForm().servings" (valueChange)="updateCreateField('servings', $any($event))" />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+</ams-quick-create>
 
 <ams-card>
   <div class="filters">
@@ -84,5 +78,6 @@
   (saved)="onOrderSaved()"
   (releaseRequested)="drawer.close(); releaseOpen.set(true)"
 />
-<app-meal-request-drawer [open]="mealRequestOpen()" (closed)="mealRequestOpen.set(false)" (created)="onReleased()" />
+<app-meal-request-quick-start [(open)]="mealQuickOpen" (continued)="openMealRequest($event)" />
+<app-meal-request-drawer [open]="mealRequestOpen()" [preset]="mealPreset()" (closed)="mealRequestOpen.set(false)" (created)="onReleased()" />
 <app-release-drawer [open]="releaseOpen()" [kitchenId]="scopeStore.selectedKitchenId()" (closed)="releaseOpen.set(false)" (released)="onReleased()" />

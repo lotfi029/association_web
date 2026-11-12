@@ -23,6 +23,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { PagingQuery } from '@core/paging/paging-query';
 import { totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { PlanDrawer } from '../drawer/plan-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -45,7 +46,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-plans-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, PlanDrawer],
+  imports: [AmsQuickCreate, SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, PlanDrawer],
   templateUrl: './plans-list.html',
   styleUrl: './plans-list.scss',
 })

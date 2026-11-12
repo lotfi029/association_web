@@ -22,6 +22,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { PagingQuery } from '@core/paging/paging-query';
 import { totalCount } from '@util/server-paging';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { DistributionDrawer } from '../drawer/distribution-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -52,7 +53,7 @@ import { SeasonBanner } from '../../shared/season-banner';
 
 @Component({
   selector: 'app-distributions-list-page',
-  imports: [SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, DistributionDrawer],
+  imports: [AmsQuickCreate, SeasonBanner, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsCellTemplateDirective, AmsPagedTable, DistributionDrawer],
   templateUrl: './distributions-list.html',
   styleUrl: './distributions-list.scss',
 })

@@ -15,6 +15,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { KitchenDrawer } from '../drawer/kitchen-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -34,7 +35,7 @@ const EMPTY_FORM: CreateFormModel = { nameAr: '', location: '' };
  * deliberately unscoped (K0 disagreement 6), mirroring Inventory's own warehouses screen exactly. */
 @Component({
   selector: 'app-kitchens-list-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, KitchenDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, KitchenDrawer],
   templateUrl: './kitchens-list.html',
   styleUrl: './kitchens-list.scss',
 })

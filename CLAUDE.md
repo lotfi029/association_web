@@ -412,3 +412,26 @@ the rest. Proof: `e2e/cloud/fw.mjs [inventory|kitchen|people|finance|hr]`.
     The loan wizard also keeps its own «ابدأ هنا» setup hints, which a window in front would hide.
 - **A link with context skips the window** (stock entries): a `?new=1` that already carries a family, kitchen, request,
   entry, purchase order or warehouse opens the full form directly.
+
+## RVF (web) — fixes from the Beneficiaries / Sponsorships / Inventory review
+
+Contract: API `## RVF` (`claude/festive-mayer-tn3amq`, stacked on API PR #44). **Release API and web together.**
+
+- **Every resource goes through `util/safe-resource.ts`** (`safeHttpResource`, `safeRxResource`, `safeResource`): Angular's
+  `resource.value()` throws in the error state and broke whole pages on one failed read; the wrappers return `undefined`
+  there and keep `error()` / `status()`. `scripts/resource-gate.sh` (CI) fails on a direct `httpResource(` / `rxResource(` /
+  `resource(`. A tab still shows its own error line with «إعادة المحاولة» - `undefined` is not an error state.
+- **Ledger and report labels:** one `stockTransactionType` table in `util/enum-labels.ts` (11 values, lending types
+  included) for the ledger, the stock-entry rules and the reports. The both-repos rule applies.
+- **Names never ids in reports:** the registry's name helpers return «—»; the reports page resolves the ids it renders.
+- **Narrow reference invalidation:** a unit / category / product save calls `invalidateUnits` / `invalidateCategories` /
+  `invalidateProducts`, never `invalidateAll()` (that is for sign-out).
+- **List state survives a detail visit:** `util/list-state.ts` `keepListState(key, signals)` (sessionStorage) on the
+  families, sponsors and waiting lists. A new list with filters worth keeping uses it.
+- **The sponsor page opens for `Suppliers.View` OR `Finance.Sponsorships.View`**; the sponsorships list passes the header
+  fund (`fundIdParam()`).
+- **Stock entry lines:** on a PO-linked or Kitchen / KitchenReturn entry a hand-added line is locked to the item's default
+  unit (the API accepts no other); fraction rule and totals are per line unit; delete / submit follow `allowedActions`; a
+  family return never targets a kitchen store.
+- **Sponsor arrears** («متأخرات من شهور سابقة») and the reversal warning (credits a sponsor-payment reversal will cancel)
+  come from the API's fields only.

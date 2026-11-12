@@ -10403,3 +10403,14 @@ Owner request (2026-11-11). Rules in CLAUDE.md `## FW (web)`. Web only, no API c
 **Checks:**
 - e2e: `lrfix` all passed; `lrw` and `lrz` ALL PASS; `inv2-z` 53/0 on a fresh fixture; `spm-z` 51/0; `fw` 102 rows passed.
 - lint and build are clean.
+
+## RVF — fixes from the module review (2026-11-12)
+
+Commit `fdc525e` on `claude/festive-mayer-tn3amq` (stacked on PR #31). Verdicts: API `docs/RVF-RUN-STATE.md` (Phase 5).
+Rules: CLAUDE.md `## RVF (web)`.
+
+- H7 sponsor page guard; H8 safe resources (146 files) + `scripts/resource-gate.sh` in CI; ledger labels; suppliers list
+  without per-row reads (API `catalogueCount`); report names; narrow invalidation; arrears and reversal warning; stock entry
+  line units, totals, buttons, family-return targets; kitchen requests' names; kitchen-store units; list state; sponsorships
+  header fund; family tab error states.
+- Gates: lint clean, `tsc` clean, 593 specs, date / hex / nameEn / resource gates 0.

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { cairoEndOfDayInstant, formatInstantCairo } from '@core/date/date';
@@ -33,6 +33,7 @@ import type {
 } from '../models/permission.model';
 import { toWriteState } from '../models/permission.model';
 import { PermissionApiService } from '../services/permission-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 function overrideStateToMatrixState(state: PermissionOverrideState): PermissionMatrixState {
   return state === 'Inherited' ? 'inherited' : state === 'Granted' ? 'granted' : 'denied';
@@ -68,9 +69,9 @@ export class PermissionsPage {
   protected readonly permissions = inject(PermissionService);
 
   // ─── catalog / picker / expiring — load once, independent of the selected employee ─────────
-  protected readonly catalogResource = httpResource<readonly PermissionCatalogEntry[]>(() => '/api/permissions/catalog');
-  protected readonly pickerResource = httpResource<readonly EmployeePickerEntry[]>(() => '/api/permissions/employee-picker');
-  protected readonly expiringResource = httpResource<readonly ExpiringOverride[]>(() => '/api/permissions/expiring');
+  protected readonly catalogResource = safeHttpResource<readonly PermissionCatalogEntry[]>(() => '/api/permissions/catalog');
+  protected readonly pickerResource = safeHttpResource<readonly EmployeePickerEntry[]>(() => '/api/permissions/employee-picker');
+  protected readonly expiringResource = safeHttpResource<readonly ExpiringOverride[]>(() => '/api/permissions/expiring');
 
   protected readonly catalog = computed<readonly PermissionMatrixEntry[]>(() =>
     (this.catalogResource.value() ?? []).map((e) => ({
@@ -176,7 +177,7 @@ export class PermissionsPage {
     this.staleNoteVisible.set(false);
   }
 
-  protected readonly mapResource = httpResource<PermissionMap>(() => {
+  protected readonly mapResource = safeHttpResource<PermissionMap>(() => {
     const id = this.selectedEmployeeId();
     return id ? `/api/employees/${id}/permissions/map` : undefined;
   });
@@ -321,7 +322,7 @@ export class PermissionsPage {
   }
 
   // ─── explain (click, not hover) ───────────────────────────────────────────────────────────
-  protected readonly explanationResource = httpResource<PermissionExplanation>(() => {
+  protected readonly explanationResource = safeHttpResource<PermissionExplanation>(() => {
     const employeeId = this.selectedEmployeeId();
     const permission = this.expandedPermission();
     return employeeId && permission

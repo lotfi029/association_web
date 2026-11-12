@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { inclusiveDayCount, todayCairo } from '@core/date/date';
@@ -16,6 +16,7 @@ import {
   RequestLeaveBody,
 } from '../models/leave.model';
 import { LeaveApiService } from '../services/leave-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * G7's one form, `Kind` switches the shape — enforced client-side so the user does not learn the
@@ -75,7 +76,7 @@ export class LeaveRequestForm {
    * background. Used only to fill R2's `{max}` placeholder when available; the three
    * parameterised error codes still render (from `hours`/`days` the form always knows about its
    * own submission) when this hasn't loaded. */
-  protected readonly policy = httpResource<LeavePolicySettings>(() =>
+  protected readonly policy = safeHttpResource<LeavePolicySettings>(() =>
     // WEBF-6: only with the read's own gate — no background 403 for an ordinary employee.
     this.permissions.has(SettingsPermissions.View) ? '/api/leaves/policy' : undefined,
   );
@@ -85,7 +86,7 @@ export class LeaveRequestForm {
    * (R1) — a plain Employee submitting their own request lacks it, so this 403s in the background
    * too, and both templates fall back to an em-dash for that user. Recorded as a known, owner-
    * flagged limit (PROGRESS.md), not fixed by this form. */
-  protected readonly summary = httpResource<EmployeeLeaveSummaryDetail>(() => {
+  protected readonly summary = safeHttpResource<EmployeeLeaveSummaryDetail>(() => {
     const id = this.effectiveEmployeeId();
     return id && this.permissions.has(HrPermissions.Leaves.View) ? `/api/leaves/summary/${id}` : undefined;
   });

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -52,6 +52,7 @@ import {
   warehouseFields,
 } from '../shared/stock-entry-rules';
 import { EntryFamilyPicker, EntryProductPicker } from './entry-pickers';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface HeaderModel {
   postingDate: string;
@@ -156,6 +157,9 @@ export class StockEntryFormPage {
   protected readonly entryId = guidOrNull(this.route.snapshot.paramMap.get('id'));
   protected readonly editing = this.entryId !== null;
   protected readonly loadedEntry = signal<StockEntryDetail | null>(null);
+  /** RVF (INV2 web rule): when editing, the buttons follow the server's `allowedActions`, not the purpose alone. */
+  protected readonly canDeleteLoaded = computed(() => !!this.loadedEntry()?.allowedActions.includes('Delete'));
+  protected readonly canSubmitLoaded = computed(() => !!this.loadedEntry()?.allowedActions.includes('Submit'));
   protected readonly loadError = signal<string | null>(null);
   protected readonly ready = signal(!this.editing);
 
@@ -198,7 +202,8 @@ export class StockEntryFormPage {
    * list doesn't carry — offered as is (the server decides; R1: its name, never the id). */
   private readonly linkedWarehouseId = guidOrNull(this.route.snapshot.queryParamMap.get('warehouseId'));
   protected readonly movedWarehouseOptions = computed<readonly FieldOption[]>(() => {
-    const family = this.purpose() === 'Family';
+    // RVF: a family return never targets a kitchen store either (the API refuses StockEntry.FamilyReturnToKitchenStore).
+    const family = this.purpose() === 'Family' || this.purpose() === 'FamilyReturn';
     const options = this.operable()
       .filter((w) => !(family && w.isKitchenStore))
       .map((w) => ({ value: w.id, label: w.nameAr }));
@@ -231,7 +236,7 @@ export class StockEntryFormPage {
   protected readonly canReadFamilies = this.has('Inventory.Beneficiaries.View');
 
   /** The family's people (optional `beneficiaryId`) — `Inventory.Beneficiaries.View`. */
-  private readonly members = httpResource<readonly FamilyMemberDto[]>(() => {
+  private readonly members = safeHttpResource<readonly FamilyMemberDto[]>(() => {
     const familyId = this.header().familyId;
     const p = this.purpose();
     return familyId && this.canReadFamilies && (p === 'Family' || p === 'FamilyReturn') ? `/api/families/${familyId}/beneficiaries` : undefined;
@@ -241,7 +246,7 @@ export class StockEntryFormPage {
   );
 
   /** Family issue: the stock sources of the warehouse (DS-A) — `Inventory.StockEntries.View`. */
-  private readonly sources = httpResource<readonly StockSourceItem[]>(() => {
+  private readonly sources = safeHttpResource<readonly StockSourceItem[]>(() => {
     const warehouseId = this.header().sourceWarehouseId;
     return this.purpose() === 'Family' && warehouseId && this.has('Inventory.StockEntries.View')
       ? { url: '/api/inventory/stock-entries/sources', params: { warehouseId } }
@@ -261,7 +266,7 @@ export class StockEntryFormPage {
   });
 
   /** Kitchen issue: the kitchen's open requests. */
-  private readonly kitchenRequests = httpResource<OpenKitchenRequestPage>(() => {
+  private readonly kitchenRequests = safeHttpResource<OpenKitchenRequestPage>(() => {
     const kitchenId = this.header().kitchenId;
     return this.purpose() === 'Kitchen' && kitchenId ? { url: '/api/inventory/kitchen-requests', params: { kitchenId, page: '0', pageSize: '200' } } : undefined;
   });
@@ -270,7 +275,7 @@ export class StockEntryFormPage {
   );
 
   /** Family return: the family's submitted Family issues into the receiving warehouse (D3, optional link). */
-  private readonly familyIssues = httpResource<readonly FamilyIssueHistoryItem[]>(() => {
+  private readonly familyIssues = safeHttpResource<readonly FamilyIssueHistoryItem[]>(() => {
     const familyId = this.header().familyId;
     return this.purpose() === 'FamilyReturn' && familyId && this.has('Inventory.StockEntries.View')
       ? `/api/inventory/stock-entries/by-family/${familyId}`
@@ -282,13 +287,13 @@ export class StockEntryFormPage {
       .filter((i) => i.status === 'Submitted' && (!target || i.sourceWarehouseId === target))
       .map((i) => ({ value: i.id, label: `${i.number} — ${formatDateOnly(i.postingDate)}` }));
   });
-  private readonly linkedIssue = httpResource<StockEntryDetail>(() => {
+  private readonly linkedIssue = safeHttpResource<StockEntryDetail>(() => {
     const id = this.header().sourceEntryId;
     return this.purpose() === 'FamilyReturn' && id ? `/api/inventory/stock-entries/${id}` : undefined;
   });
 
   /** Purchase: the linked purchase order (from `?purchaseOrderId=`), shown by its number. */
-  private readonly purchaseOrder = httpResource<PurchaseOrderDetail>(() => {
+  private readonly purchaseOrder = safeHttpResource<PurchaseOrderDetail>(() => {
     const id = this.header().purchaseOrderId;
     return id && this.purpose() === 'Purchase' && (this.has('Inventory.PurchaseOrders.View') || this.has('Kitchen.Store.View'))
       ? `/api/inventory/purchase-orders/${id}`
@@ -351,10 +356,19 @@ export class StockEntryFormPage {
   protected setUnit(key: number, unitId: string | null): void {
     this.patchLine(key, { unitId, batchId: null });
   }
-  /** UOM: choosing an item gives the line the item's default unit. */
+  /** UOM: choosing an item gives the line the item's default unit. RVF: on an entry linked to a purchase order, or a
+   * Kitchen / KitchenReturn one, the API accepts the default unit only, so a line added by hand is locked there too. */
   protected setProduct(key: number, productId: string | null): void {
+    if (productId && this.defaultUnitOnly()) {
+      this.patchLine(key, { productId, batchId: null, ...this.defaultUnit(productId) });
+      return;
+    }
     const unitId = productId ? (this.product(productId)?.unitOfMeasureId ?? null) : null;
     this.patchLine(key, { productId, batchId: null, unitId, unitLocked: false });
+  }
+  private defaultUnitOnly(): boolean {
+    const purpose = this.purpose();
+    return !!this.header().purchaseOrderId || purpose === 'Kitchen' || purpose === 'KitchenReturn';
   }
   protected isLendable(line: LineModel): boolean {
     return !!this.product(line.productId)?.isLendable;

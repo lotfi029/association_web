@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -26,6 +26,7 @@ import { kitchenExtraErrorMessage } from '../../extras/kitchen-extra-errors';
 import { KitExtrasSection } from '../../extras/shared/extras-section/extras-section';
 import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { wholeNumberError } from '@util/quantity';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'plan', label: 'الخطة' },
@@ -98,7 +99,7 @@ export class PlanDrawer {
   protected readonly tabs = TABS;
   protected readonly activeTabId = signal('plan');
 
-  protected readonly detail = httpResource<ProductionPlanDetail>(() => {
+  protected readonly detail = safeHttpResource<ProductionPlanDetail>(() => {
     const id = this.planId();
     return id ? `/api/production-plans/${id}` : undefined;
   });
@@ -124,7 +125,7 @@ export class PlanDrawer {
     return labels.map((label, i) => ({ label, state: done[i] ? 'done' : i === current ? 'current' : 'todo' }));
   });
 
-  protected readonly requirements = httpResource<readonly ProductionPlanRequirementItem[]>(() => {
+  protected readonly requirements = safeHttpResource<readonly ProductionPlanRequirementItem[]>(() => {
     const id = this.planId();
     return id ? `/api/production-plans/${id}/requirements` : undefined;
   });

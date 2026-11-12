@@ -34,3 +34,17 @@ describe('enum-labels registry (W0)', () => {
     }
   });
 });
+
+describe('stockTransactionType (RVF)', () => {
+  // The API's Inventory.Domain/Enums/StockTransactionType.cs, in order - a new API value must be added here AND to the table.
+  const API_VALUES = ['Receipt', 'Distribution', 'Transfer', 'Adjustment', 'Return', 'Reversal', 'KitchenIssue', 'KitchenReturn',
+    'LendingOut', 'LendingReturn', 'Retirement'];
+
+  it('labels every ledger type the API sends in Arabic, never the Latin name', () => {
+    for (const v of API_VALUES) {
+      const label = enumLabel('stockTransactionType', v);
+      expect(label).not.toBe('—');
+      expect(/[A-Za-z]/.test(label)).toBe(false);
+    }
+  });
+});

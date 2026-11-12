@@ -1,5 +1,4 @@
 import { Component, computed, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom, of } from 'rxjs';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -23,6 +22,7 @@ import { AmsFormWizard, AmsWizardStep, WizardErrorTarget, WizardErrors, WizardSt
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { MSG, currentMonthIso, monthField, monthIso, problemOf, round2 } from './spm-shared';
+import { safeRxResource } from '@util/safe-resource';
 
 /** What a host presets (`?addHousehold=1&sponsorId=&familyId=&needLineId=`, a sponsor card, the details dialog). */
 export interface AddHouseholdPreset {
@@ -161,7 +161,7 @@ export class AddHouseholdWizard {
   protected readonly notes = signal('');
   protected readonly canReadFunds = computed(() => this.fundScope.canRead());
   protected readonly fundOptions = computed<readonly FieldOption[]>(() => this.fundScope.funds().filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr })));
-  private readonly categories = rxResource({
+  private readonly categories = safeRxResource({
     params: () => (this.open() && this.full() ? { fundId: this.fundId() || null } : null),
     stream: ({ params }) => (params ? this.lookups.categories({ direction: 'Income', fundId: params.fundId }) : of([])),
   });
@@ -175,7 +175,7 @@ export class AddHouseholdWizard {
 
   protected readonly canAddLine = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
 
-  private readonly lines = rxResource({
+  private readonly lines = safeRxResource({
     params: () => (this.open() ? (this.family()?.id ?? null) : null),
     stream: ({ params }) => (params ? this.api.familyLines(params) : of([] as readonly FamilySponsorshipLine[])),
   });
@@ -185,7 +185,7 @@ export class AddHouseholdWizard {
   );
   protected readonly linesLoading = computed(() => this.lines.isLoading());
 
-  private readonly members = rxResource({
+  private readonly members = safeRxResource({
     params: () => (this.open() ? (this.family()?.id ?? null) : null),
     stream: ({ params }) => (params ? this.lookups.familyMembers(params) : of([])),
   });
@@ -195,7 +195,7 @@ export class AddHouseholdWizard {
   protected readonly headName = computed(() => (this.members.hasValue() ? this.members.value() : []).find((mm) => mm.relationAr === 'العائل')?.fullNameAr ?? '—');
 
   /** «نوع الكفالة»: the selectable nodes under the sponsorable roots (`isSponsorable`, plan §4.5). */
-  private readonly tree = rxResource({
+  private readonly tree = safeRxResource({
     params: () => (this.open() && this.addingLine() ? true : null),
     stream: ({ params }) => (params ? this.treeApi.pickerTree() : of([] as readonly NeedCategoryNode[])),
   });

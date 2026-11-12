@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -14,6 +13,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { activePill, safeValue } from '../shared/finance-errors';
 import { assetErrorMessage } from '../assets/asset-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * R2W7 — Settings › «فئات الأصول»: `GET /api/finance/assets/categories?includeInactive=true` (`Finance.Assets.View`);
@@ -113,7 +113,7 @@ export class AssetCategoriesList {
   protected readonly activePill = activePill;
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Assets.Manage));
 
-  protected readonly categories = httpResource<readonly AssetCategoryItem[]>(() => ({ url: '/api/finance/assets/categories', params: { includeInactive: true } }));
+  protected readonly categories = safeHttpResource<readonly AssetCategoryItem[]>(() => ({ url: '/api/finance/assets/categories', params: { includeInactive: true } }));
   protected readonly rows = computed(() => [...(safeValue(this.categories) ?? [])].sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.nameAr.localeCompare(b.nameAr, 'ar')));
 
   protected readonly newName = signal('');

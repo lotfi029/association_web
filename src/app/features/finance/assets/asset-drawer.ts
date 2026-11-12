@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo, todayCairo } from '@core/date/date';
@@ -21,6 +20,7 @@ import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { safeValue } from '../shared/finance-errors';
 import { assetErrorMessage } from './asset-errors';
 import { R2_BASELINE } from '@data/finance/r2-baseline';
+import { safeHttpResource } from '@util/safe-resource';
 
 type Panel = 'custody' | 'dispose' | 'remove' | null;
 
@@ -81,11 +81,11 @@ export class AssetDrawer {
   ];
   protected readonly activeTab = signal('info');
 
-  protected readonly detail = httpResource<AssetDetail>(() => {
+  protected readonly detail = safeHttpResource<AssetDetail>(() => {
     const id = this.assetId();
     return id ? `/api/finance/assets/${id}` : undefined;
   });
-  protected readonly history = httpResource<readonly AssetHistoryItem[]>(() => {
+  protected readonly history = safeHttpResource<readonly AssetHistoryItem[]>(() => {
     const id = this.assetId();
     return id && this.activeTab() === 'history' ? `/api/finance/assets/${id}/history` : undefined;
   });

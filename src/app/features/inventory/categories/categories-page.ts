@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -16,6 +16,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
 import { CATEGORY_MAX_DEPTH, CategoryRow, categoryRows, parentChoices } from '@util/category-tree';
 import { ToastBus } from '@util/toast-bus';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface CategoryForm {
   /** null = a new category. */
@@ -42,7 +43,7 @@ export class CategoriesPage {
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly maxDepth = CATEGORY_MAX_DEPTH;
 
-  protected readonly categories = httpResource<readonly CategorySummary[]>(() => '/api/inventory/categories?includeInactive=true');
+  protected readonly categories = safeHttpResource<readonly CategorySummary[]>(() => '/api/inventory/categories?includeInactive=true');
   protected readonly items = computed(() => this.categories.value() ?? []);
   private readonly allRows = computed(() => categoryRows(this.items()));
 
@@ -149,6 +150,6 @@ export class CategoriesPage {
 
   private refresh(): void {
     this.categories.reload();
-    this.referenceStore.invalidateAll();
+    this.referenceStore.invalidateCategories(); // RVF: only what changed (invalidateAll reset the whole session mid-form)
   }
 }

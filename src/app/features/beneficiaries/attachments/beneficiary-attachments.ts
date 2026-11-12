@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { HttpClient, HttpErrorResponse, HttpEventType, httpResource } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import {
   Component,
   DestroyRef,
@@ -41,6 +41,7 @@ import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 import { attachmentErrorText } from '../beneficiary-errors';
 import { BlobUrlCache, FetchQueue, fileKind, fileSize } from './thumb-loader';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** W-R3: thumbnails in flight at once, and the object URLs kept (least recently used out, revoked). BS-W7 (C-1): the
  * cache holds a whole beneficiary's attachments, so one beneficiary never evicts its own thumbnails. */
@@ -130,7 +131,7 @@ export class BeneficiaryAttachments {
   protected readonly kindLabel = (name: string) => KIND_LABEL[fileKind(name)];
   protected readonly kindClass = (name: string) => `att-kind--${fileKind(name)}`;
 
-  protected readonly list = httpResource<readonly BeneficiaryAttachmentItem[]>(
+  protected readonly list = safeHttpResource<readonly BeneficiaryAttachmentItem[]>(
     () => `/api/families/${this.familyId()}/attachments`,
   );
   protected readonly items = computed(() => (this.list.hasValue() ? this.list.value() : []));

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -20,6 +20,7 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { MealDrawer } from '../drawer/meal-drawer';
 import { wholeNumberError } from '@util/quantity';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
@@ -62,7 +63,7 @@ export class MealsListPage {
   /** KS-W2 W6: '' = every sponsor; otherwise `GET /api/meals?sponsorId=` narrows server-side. */
   protected readonly sponsorFilter = signal('');
 
-  protected readonly meals = httpResource<readonly MealSummary[]>(() => {
+  protected readonly meals = safeHttpResource<readonly MealSummary[]>(() => {
     const params: Record<string, string | boolean> = { includeInactive: this.includeInactive() };
     if (this.sponsorFilter()) params['sponsorId'] = this.sponsorFilter();
     return { url: '/api/meals', params };

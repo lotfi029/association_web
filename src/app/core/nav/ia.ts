@@ -363,7 +363,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'handCoins',
         path: '/sponsors',
         tabParam: 'tab',
-        tabs: [tab('list', 'الكفلاء والمتبرعون', ['Inventory.Suppliers.View'], null)],
+        // RVF (H7): the list's API gate is Suppliers.View OR Finance.Sponsorships.View.
+        tabs: [tab('list', 'الكفلاء والمتبرعون', ['Inventory.Suppliers.View', 'Finance.Sponsorships.View'], null)],
       },
       {
         // RD2 (A4, plan §3): the module's own settings - moved from Settings → «البيانات الأساسية للمستفيدين» (that tab

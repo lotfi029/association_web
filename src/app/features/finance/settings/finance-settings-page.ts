@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -12,6 +11,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 type EditorKind = 'bool' | 'number' | 'money' | 'date' | 'extensions' | 'text';
 
@@ -135,7 +135,7 @@ export class FinanceSettingsPage {
   protected readonly extensions = EXTENSIONS;
   protected readonly noDate = FINANCE_SETTING_NO_DATE;
 
-  protected readonly settings = httpResource<readonly FinanceSettingItem[]>(() => '/api/finance/settings');
+  protected readonly settings = safeHttpResource<readonly FinanceSettingItem[]>(() => '/api/finance/settings');
   protected readonly items = computed(() =>
     [...(safeValue(this.settings) ?? [])].sort((a, b) => (SETTING_TEXT[a.key]?.order ?? 99) - (SETTING_TEXT[b.key]?.order ?? 99)),
   );

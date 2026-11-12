@@ -1,6 +1,5 @@
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -25,6 +24,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { PoStoreOption, PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import type { StoreSide } from './store-section';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -77,7 +77,7 @@ export class PurchaseOrdersPage {
   private readonly kitchenId = computed(() => (this.side() === 'kitchen' ? this.scopeStore.selectedKitchenId() : null));
 
   protected readonly version = signal(0);
-  protected readonly orders = httpResource<readonly PurchaseOrderSummary[]>(() => {
+  protected readonly orders = safeHttpResource<readonly PurchaseOrderSummary[]>(() => {
     this.version();
     const params = new URLSearchParams({ kind: this.side() === 'kitchen' ? 'Kitchen' : 'All' });
     if (this.status()) params.set('status', this.status());
@@ -90,7 +90,7 @@ export class PurchaseOrdersPage {
   protected readonly paging = new PagingQuery(() => [this.side(), this.status(), this.kitchenId()], { ready: () => this.side() !== 'kitchen' || this.scopeStore.kitchenScopeLoaded(), total: (): number => this.rows().length });
   protected readonly pageRows = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
   /** Every store in scope (unfiltered): a PO opened by `?open=` may belong to any kitchen the caller sees. */
-  protected readonly overview = httpResource<KitchenStoreOverview>(() => {
+  protected readonly overview = safeHttpResource<KitchenStoreOverview>(() => {
     this.version();
     return '/api/inventory/kitchen-stores/overview';
   });

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -15,6 +15,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { anyValue } from './report-format';
+import { safeRxResource } from '@util/safe-resource';
 
 /**
  * W6 (SE-W W4): R1 plan-level «تقرير الخطة» — `/kitchen/plans/:planId/report`,
@@ -43,7 +44,7 @@ export class PlanReportPage {
   });
   protected readonly planId = computed(() => this.paramMap().get('planId') ?? '');
 
-  protected readonly report = rxResource<ProductionPlanReport, string | undefined>({
+  protected readonly report = safeRxResource<ProductionPlanReport, string | undefined>({
     params: () => this.planId() || undefined,
     stream: ({ params }) => this.api.productionPlan(params),
   });

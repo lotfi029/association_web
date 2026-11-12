@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
@@ -17,6 +16,7 @@ import { fundParam } from './transaction-labels';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** The three document kinds a user writes (Adjustment is the reconciliation's, Reversal the workflow's). */
 export type EditableTransactionType = 'Income' | 'Expense' | 'Transfer';
@@ -148,7 +148,7 @@ export class TransactionForm {
   }
 
   protected readonly direction = computed(() => (this.type() === 'Income' ? 'Income' : 'Expense'));
-  protected readonly categories = httpResource<readonly CategoryLookupItem[]>(() => {
+  protected readonly categories = safeHttpResource<readonly CategoryLookupItem[]>(() => {
     if (this.type() === 'Transfer') return undefined;
     const fundId = this.selectedAccount()?.fundId ?? this.fundId();
     return { url: '/api/finance/lookups/categories', params: { direction: this.direction(), ...fundParam(fundId) } };
@@ -169,7 +169,7 @@ export class TransactionForm {
     if (account) return account.fundKind === 'Kitchen';
     return this.value().kitchenId !== null;
   });
-  protected readonly kitchens = httpResource<readonly FinanceKitchenLookupItem[]>(() =>
+  protected readonly kitchens = safeHttpResource<readonly FinanceKitchenLookupItem[]>(() =>
     this.type() !== 'Transfer' && this.kitchenFund() ? { url: '/api/finance/lookups/kitchens', params: { take: 50 } } : undefined,
   );
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => {
@@ -178,7 +178,7 @@ export class TransactionForm {
     if (current && !rows.some((r) => r.value === current)) rows.unshift({ value: current, label: this.kitchenLabel() ?? 'المطبخ الحالي' });
     return [{ value: '', label: 'بدون مطبخ' }, ...rows];
   });
-  protected readonly seasons = httpResource<readonly FinanceSeasonLookupItem[]>(() => {
+  protected readonly seasons = safeHttpResource<readonly FinanceSeasonLookupItem[]>(() => {
     const kitchenId = this.value().kitchenId;
     return kitchenId && this.kitchenFund() ? { url: '/api/finance/lookups/seasons', params: { kitchenId, take: 50 } } : undefined;
   });

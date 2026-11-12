@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
@@ -12,6 +11,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { safeValue } from '../shared/finance-errors';
 import { entryErrorMessage } from './entry-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * R2W6 (prototype v3 `adj` «المستحقات المفتوحة») — tab «المستحقات المفتوحة» of `ftx`: two cards from `GET /api/finance/
@@ -37,7 +37,7 @@ export class OpenAmountsTab {
   protected readonly canFree = computed(() => this.permissions.has(FinancePermissions.Entries.Free));
 
   private side(side: 'weOwe' | 'owedToUs') {
-    return httpResource<readonly OpenAmountItem[]>(() => {
+    return safeHttpResource<readonly OpenAmountItem[]>(() => {
       if (!this.fundScope.ready()) return undefined;
       const params: Record<string, string> = { side };
       const fundId = this.fundScope.fundIdParam();

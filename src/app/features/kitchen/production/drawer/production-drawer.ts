@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -31,6 +31,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { quantityError, quantityRules } from '@util/quantity';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** M7 — the production-order drawer (K7). Planned vs actual quantity per line, a cost panel once Produced
  * (`totalCost`/`valuedQty`/`unvaluedQty`), and a link to the resulting `MealBatch` once one exists.
@@ -88,7 +89,7 @@ export class ProductionDrawer {
   /** API RV4 (KIT-L7): «إطلاق الخطة» on a Draft order from a plan - the list opens its release drawer. */
   readonly releaseRequested = output<void>();
 
-  protected readonly detail = httpResource<ProductionOrderDetail>(() => {
+  protected readonly detail = safeHttpResource<ProductionOrderDetail>(() => {
     const id = this.orderId();
     return id ? `/api/production-orders/${id}` : undefined;
   });
@@ -118,11 +119,11 @@ export class ProductionDrawer {
   });
   protected readonly activeRequests = computed(() => (this.detail.value()?.requests ?? []).filter((r) => r.isActive));
   /** The latest active request's detail — its status for the notes, its rejection reason. */
-  protected readonly request = httpResource<MaterialRequestDetail>(() => {
+  protected readonly request = safeHttpResource<MaterialRequestDetail>(() => {
     const id = this.detail.value()?.materialRequestId;
     return id && this.permissions.has(KitchenPermissions.MaterialRequests.View) ? `/api/material-requests/${id}` : undefined;
   });
-  protected readonly deliveries = httpResource<readonly KitchenDeliverySummary[]>(() => {
+  protected readonly deliveries = safeHttpResource<readonly KitchenDeliverySummary[]>(() => {
     const d = this.detail.value();
     return d && d.materialRequestId && this.permissions.has(KitchenPermissions.Deliveries.View)
       ? { url: '/api/kitchen-deliveries', params: { kitchenId: d.kitchenId } }
@@ -169,7 +170,7 @@ export class ProductionDrawer {
 
   // ─── W5 (KS-W2 W9): AwaitingPurchase — live availability, «إرسال طلب للمخزن» ─────────────────────────
   /** P6 for this order (meal × servings in its kitchen, today), only while it waits on a purchase. */
-  protected readonly availability = httpResource<MealAvailability>(() => {
+  protected readonly availability = safeHttpResource<MealAvailability>(() => {
     const d = this.detail.value();
     if (!d || d.status !== 'AwaitingPurchase' || !this.permissions.has(KitchenPermissions.Meals.View)) return undefined;
     return { url: `/api/kitchen/meals/${d.mealId}/availability`, params: { kitchenId: d.kitchenId, servings: d.servings, date: todayCairo() } };

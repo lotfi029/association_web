@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -24,6 +23,7 @@ import { AssetDrawer } from './asset-drawer';
 import { assetErrorMessage } from './asset-errors';
 import { AssetWizard } from './asset-wizard';
 import { R2_BASELINE } from '@data/finance/r2-baseline';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** Cards shown at most (the «السجل» tab pages the whole register). */
 const CARD_LIMIT = 200;
@@ -75,10 +75,10 @@ export class AssetsCards {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...enumOptions('assetStatus')];
 
-  private readonly categories = httpResource<readonly AssetCategoryItem[]>(() => ({ url: '/api/finance/assets/categories', params: { includeInactive: true } }));
+  private readonly categories = safeHttpResource<readonly AssetCategoryItem[]>(() => ({ url: '/api/finance/assets/categories', params: { includeInactive: true } }));
   protected readonly categoryTabs = computed(() => [{ id: null as string | null, label: 'الكل' }, ...(safeValue(this.categories) ?? []).filter((c) => c.isActive).map((c) => ({ id: c.id as string | null, label: c.nameAr }))]);
 
-  protected readonly register = httpResource<AssetRegister>(() => {
+  protected readonly register = safeHttpResource<AssetRegister>(() => {
     if (!this.fundScope.ready()) return undefined;
     const params: Record<string, string> = { page: '0', pageSize: String(CARD_LIMIT) };
     const fundId = this.fundScope.fundIdParam();

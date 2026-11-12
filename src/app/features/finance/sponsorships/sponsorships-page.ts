@@ -1,7 +1,5 @@
 import { PagingQuery } from '@core/paging/paging-query';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -32,6 +30,7 @@ import { FinanceBeneficiaryPicker } from './finance-beneficiary-picker';
 import { SponsorshipDrawer } from './sponsorship-drawer';
 import { sponsorshipErrorMessage } from './sponsorship-errors';
 import { round2, sponsorshipStatusPill } from './sponsorship-view';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 /** SPM (UI spec §6): the monthly columns; a legacy (model 1) row reads «سجل قديم». */
 const COLUMNS: readonly TableColumn[] = [
@@ -47,7 +46,7 @@ const COLUMNS: readonly TableColumn[] = [
 
 /**
  * W10 (prototype v3.5 `vFSpn`) — «الكفالات»: `GET /api/finance/sponsorships?status&sponsorId&familyId&overdueOnly&page&size`
- * (`Finance.Sponsorships.View`; the API scopes the list to the caller's funds by itself — the list takes no `fundId`). FU-1:
+ * (`Finance.Sponsorships.View`; the API scopes the list to the caller's funds; RVF: the header fund narrows it further through `fundId`). FU-1:
  * the metric tiles read the list's `totals` (the whole filter, API CSV-1); an API without them leaves the page sums, and
  * every caption then says «في الصفحة المعروضة». «كفالة جديدة» (`…Manage`) opens
  * `SponsorshipForm`; the new Draft opens in the drawer (`?open=`).
@@ -106,7 +105,7 @@ export class SponsorshipsPage {
   protected readonly overdueOnly = signal(false);
   /** The members named by the chosen family's own sponsorships (`GET /finance/beneficiaries/{id}/sponsorships`, a Finance
    * read) — never the family's member list, which needs `Inventory.Beneficiaries.View` (V1). */
-  private readonly familySponsorships = rxResource({
+  private readonly familySponsorships = safeRxResource({
     params: () => this.beneficiaryFilter()?.id ?? null,
     stream: ({ params }) => (params ? this.api.byBeneficiary(params) : of([] as readonly SponsorshipSummary[])),
   });
@@ -118,7 +117,7 @@ export class SponsorshipsPage {
     return [{ value: '', label: 'كل الأفراد' }, ...[...seen].map(([value, label]) => ({ value, label }))];
   });
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.statusFilter(), this.sponsorFilter(), this.beneficiaryFilter()?.id ?? null, this.memberFilter(), this.overdueOnly()], { firstPage: 1, total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.statusFilter(), this.sponsorFilter(), this.beneficiaryFilter()?.id ?? null, this.memberFilter(), this.overdueOnly(), this.fundScope.fundIdParam()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
   protected readonly page = this.paging.page;
   protected readonly pageSize = this.paging.pageSize;
 
@@ -140,7 +139,7 @@ export class SponsorshipsPage {
     openOnNewParam(() => this.canManage(), () => true, () => this.openCreate({ familyId, sponsorId, needLineId }), ['familyId', 'sponsorId', 'needLineId']);
   }
 
-  protected readonly list = httpResource<SponsorshipPage>(() => {
+  protected readonly list = safeHttpResource<SponsorshipPage>(() => {
     const params: Record<string, string | number | boolean> = { page: this.page(), size: this.pageSize() };
     if (this.statusFilter()) params['status'] = this.statusFilter();
     if (this.sponsorFilter()) params['sponsorId'] = this.sponsorFilter()!;
@@ -149,6 +148,8 @@ export class SponsorshipsPage {
     if (this.overdueOnly()) params['overdueOnly'] = true;
     const model = this.modelFilter();
     if (model) params['model'] = model;
+    const fundId = this.fundScope.fundIdParam();
+    if (fundId) params['fundId'] = fundId;
     return { url: '/api/finance/sponsorships', params };
   });
   protected readonly listError = computed(() => {

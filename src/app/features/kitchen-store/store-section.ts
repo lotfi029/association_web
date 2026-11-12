@@ -1,5 +1,4 @@
-import { httpResource } from '@angular/common/http';
-import { Component, computed, inject, input, output, resource } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { number } from '@core/format/format';
@@ -20,6 +19,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { PillVariant } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { enumLabel } from '@util/enum-labels';
+import { safeHttpResource, safeResource } from '@util/safe-resource';
 
 export type StoreSide = 'kitchen' | 'inventory';
 
@@ -98,7 +98,7 @@ export class StoreSection {
 
   private readonly stockApi = inject(StockApiService);
   /** WEBF-3: every stock row of the store (`listAll`), not the first 200. */
-  protected readonly stock = resource({
+  protected readonly stock = safeResource({
     params: () => {
       const version = this.version();
       return this.any(InventoryPermissions.Stock.View) ? { warehouseId: this.store().warehouseId, version } : undefined;
@@ -111,18 +111,18 @@ export class StoreSection {
       .sort((a, b) => this.expiryOf(a.batchId).localeCompare(this.expiryOf(b.batchId))),
   );
 
-  protected readonly requests = httpResource<OpenKitchenRequestPage>(() => {
+  protected readonly requests = safeHttpResource<OpenKitchenRequestPage>(() => {
     this.version();
     return this.any(InventoryPermissions.StockEntries.View) ? `/api/inventory/kitchen-requests?kitchenId=${this.store().kitchenId}&page=0&pageSize=50` : undefined;
   });
 
-  private readonly entries = httpResource<StockEntryPage>(() => {
+  private readonly entries = safeHttpResource<StockEntryPage>(() => {
     this.version();
     return this.any(InventoryPermissions.StockEntries.View)
       ? { url: '/api/inventory/stock-entries', params: { warehouseId: this.store().warehouseId, page: '1', pageSize: '12' } }
       : undefined;
   });
-  private readonly counts = httpResource<StockCountPage>(() => {
+  private readonly counts = safeHttpResource<StockCountPage>(() => {
     this.version();
     return this.any(InventoryPermissions.StockCounts.View)
       ? { url: '/api/inventory/stock-counts', params: { warehouseId: this.store().warehouseId, page: '1', pageSize: '6' } }

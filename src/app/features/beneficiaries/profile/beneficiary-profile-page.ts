@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TERMS } from '@core/terms/terms';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -39,6 +39,7 @@ import { FamilyInfoWizard } from './family-info-wizard';
 import { FamilyStatusDialog } from './family-status-dialog';
 import { PROFILE_TABS, addressText, profileTabOf, type ProfileTabId } from './profile-text';
 import { FamilySponsorshipsTab } from './sponsorships-tab';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * RD2 (redesign v2, R5.2, P10): the household's page - `/beneficiaries/<id>/<tab>`, a real page (no drawer). Header:
@@ -103,13 +104,13 @@ export class BeneficiaryProfilePage {
 
   protected readonly backLabel = computed(() => (this.returnUrl().startsWith('/beneficiaries/waiting') ? TERMS.waitingList : TERMS.households));
 
-  protected readonly detail = httpResource<BeneficiarySummary>(() => {
+  protected readonly detail = safeHttpResource<BeneficiarySummary>(() => {
     const id = this.id();
     return id ? `/api/families/${id}` : undefined;
   });
   protected readonly beneficiary = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
   /** LR W4: the header chips «لديه N جهاز معار» / «متأخر N» (plan §7.3). */
-  private readonly lendingSummaryRes = httpResource<FamilyLendingSummary>(() => {
+  private readonly lendingSummaryRes = safeHttpResource<FamilyLendingSummary>(() => {
     const id = this.id();
     return id ? `/api/families/${id}/lendings/summary` : undefined;
   });

@@ -173,6 +173,17 @@ export class StockEntryViewPage {
   });
   protected readonly hasReceived = computed(() => this.items().some((i) => i.receivedQuantity !== null));
   protected readonly totalQuantity = computed(() => this.items().reduce((s, i) => s + i.quantity, 0));
+  /** RVF (UOM): one total per unit when the lines differ («10 كرتونة + 5 زجاجة»), like the form - never kg + boxes summed. */
+  protected readonly totalQuantityText = computed(() => {
+    const byUnit = new Map<string, { qty: number; name: string }>();
+    for (const i of this.items()) {
+      const key = i.unitOfMeasureId ?? '';
+      const row = byUnit.get(key) ?? { qty: 0, name: i.unitNameAr ?? '' };
+      byUnit.set(key, { qty: row.qty + i.quantity, name: row.name });
+    }
+    if (byUnit.size <= 1) return formatNumber(this.totalQuantity());
+    return [...byUnit.values()].map((u) => `${formatNumber(u.qty)} ${u.name}`.trim()).join(' + ');
+  });
   protected readonly totalValue = computed(() => this.items().reduce((s, i) => s + i.quantity * (i.unitValue ?? 0), 0));
   protected readonly totalValueText = computed(() => formatMoney(this.totalValue()));
 
@@ -395,7 +406,7 @@ export class StockEntryViewPage {
 
   protected receivedError(item: StockEntryItemDetail): string | null {
     const value = this.received().get(item.id) ?? null;
-    const base = quantityError(value, this.reference.products().get(item.productId)?.allowsFractions, { allowZero: true, label: 'الكمية المستلمة' });
+    const base = quantityError(value, item.allowsFractions ?? this.reference.products().get(item.productId)?.allowsFractions, { allowZero: true, label: 'الكمية المستلمة' }); // RVF: the LINE's unit (UOM)
     if (base) return base;
     return value !== null && value > item.quantity ? 'لا يمكن استلام أكثر من المرسل.' : null;
   }

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { keepListState } from '@util/list-state';
+import { Component, DestroyRef, computed, inject, signal, WritableSignal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { money } from '@core/format/format';
@@ -28,6 +29,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { SponsorDialog } from '../form/sponsor-dialog';
 import { SPONSOR_TYPES } from '../sponsor-types';
+import { safeRxResource } from '@util/safe-resource';
 
 /** The facet group key → the list endpoint's parameter (RD2-R1 `SponsorQuery`). */
 const GROUP_PARAM: Readonly<Record<string, string>> = { supplierType: 'supplierType', active: 'active', money: 'money', kitchen: 'kitchen' };
@@ -82,6 +84,11 @@ export class SponsorsListPage {
 
   protected readonly searchText = signal('');
   private readonly appliedSearch = signal('');
+  // RVF: the filters come back after «رجوع» (util/list-state).
+  private readonly keptState = keepListState('sponsors', {
+    searchText: this.searchText as WritableSignal<unknown>,
+    appliedSearch: this.appliedSearch as WritableSignal<unknown>,
+  });
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   protected typed(value: string): void {
     this.searchText.set(value);
@@ -129,7 +136,7 @@ export class SponsorsListPage {
   protected readonly counts = computed<FacetCounts>(() => this.result()?.facets?.facets ?? {});
 
   /** The server decides: money exists only when it sent the `money` facet group (or a money field). */
-  private readonly allFacets = rxResource({ params: () => this.reloadTick(), stream: () => this.api.facets({}) });
+  private readonly allFacets = safeRxResource({ params: () => this.reloadTick(), stream: () => this.api.facets({}) });
   protected readonly hasMoney = computed(() => !!(this.allFacets.hasValue() && this.allFacets.value().facets['money']) || this.items().some((r) => r.totalDue !== null));
   protected readonly hasKitchen = computed(() => !!(this.allFacets.hasValue() && this.allFacets.value().facets['kitchen']));
 

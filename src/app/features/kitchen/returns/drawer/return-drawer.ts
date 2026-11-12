@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -16,6 +16,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { quantityError, quantityRules } from '@util/quantity';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface LineFormModel {
   stockRowKey: string;
@@ -46,12 +47,12 @@ export class MaterialReturnDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly detail = httpResource<MaterialReturnDetail>(() => {
+  protected readonly detail = safeHttpResource<MaterialReturnDetail>(() => {
     const id = this.returnId();
     return id ? `/api/material-returns/${id}` : undefined;
   });
 
-  protected readonly kitchenStock = httpResource<readonly KitchenStockItem[]>(() => {
+  protected readonly kitchenStock = safeHttpResource<readonly KitchenStockItem[]>(() => {
     const kitchenId = this.detail.value()?.kitchenId;
     return kitchenId ? `/api/kitchen/stock?kitchenId=${kitchenId}` : undefined;
   });

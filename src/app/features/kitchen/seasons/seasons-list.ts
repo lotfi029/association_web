@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
@@ -21,6 +21,7 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { SeasonBanner } from '../shared/season-banner';
 import { SeasonDrawer } from './season-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
@@ -53,7 +54,7 @@ export class SeasonsListPage {
   protected readonly docStatusPill = docStatusPill;
   protected readonly drawer = drawerParam();
 
-  protected readonly seasons = httpResource<readonly SeasonSummary[]>(() => {
+  protected readonly seasons = safeHttpResource<readonly SeasonSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return kitchenId ? `/api/kitchen/seasons?kitchenId=${kitchenId}` : '/api/kitchen/seasons';
   });

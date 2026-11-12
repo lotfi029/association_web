@@ -1,4 +1,4 @@
-import { HttpParams, httpResource } from '@angular/common/http';
+import { HttpParams } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { money, number } from '@core/format/format';
@@ -23,6 +23,7 @@ import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { KitExtraDrawer } from '../drawer/kit-extra-drawer';
 import { KitExtraForm } from '../form/kit-extra-form';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** The three segments (W2: «تحتاج إجراء» is the server's `needsAction`, the badge's own predicate). */
 export const EXTRA_SEGMENTS: readonly { readonly id: ExtraListStatus; readonly label: string }[] = [
@@ -117,7 +118,7 @@ export class ExtrasListPage {
   );
 
   protected readonly paging = new PagingQuery(() => [this.segment(), this.kitchenId(), this.mealId(), this.from(), this.to()].join('|'), { total: (): number => this.total() });
-  protected readonly extras = httpResource<readonly ProductionExtraSummary[]>(() => ({
+  protected readonly extras = safeHttpResource<readonly ProductionExtraSummary[]>(() => ({
     url: '/api/kitchen/extras',
     params: new HttpParams({
       fromObject: extrasListParams(this.segment() as ExtraListStatus, { kitchenId: this.kitchenId(), mealId: this.mealId(), from: this.from(), to: this.to() }, this.paging.params()),

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -32,6 +32,7 @@ import {
   hours,
   percent,
 } from './report-format';
+import { safeRxResource } from '@util/safe-resource';
 
 const CSV_SECTIONS: readonly FieldOption[] = [
   { value: 'quantities', label: 'الكميات' },
@@ -84,7 +85,7 @@ export class ProductionReportPage {
   });
   protected readonly orderId = computed(() => this.paramMap().get('orderId') ?? '');
 
-  protected readonly report = rxResource<ProductionReport, string | undefined>({
+  protected readonly report = safeRxResource<ProductionReport, string | undefined>({
     params: () => this.orderId() || undefined,
     stream: ({ params }) => this.api.production(params),
   });

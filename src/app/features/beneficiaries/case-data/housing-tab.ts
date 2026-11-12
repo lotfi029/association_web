@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -12,6 +11,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsFormWizard, AmsWizardStep, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { ToastBus } from '@util/toast-bus';
+import { safeRxResource } from '@util/safe-resource';
 
 type Choice = keyof typeof HOUSING_CHOICES;
 
@@ -122,7 +122,7 @@ export class FamilyHousingTab {
     return bad ? { _: 'عدد الطوابق والغرف رقم صحيح من 0 إلى 50.' } : {};
   };
   protected readonly canEdit = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
-  protected readonly housing = rxResource({ params: () => this.familyId(), stream: ({ params }) => this.api.housing(params) });
+  protected readonly housing = safeRxResource({ params: () => this.familyId(), stream: ({ params }) => this.api.housing(params) });
 
   protected readonly editing = signal(false);
   protected readonly draft = signal<HousingRequest>(EMPTY);

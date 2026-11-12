@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -26,6 +26,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { CONDITION_OPTIONS, UNIT_STATUS_OPTIONS, unitStatusVariant } from './lending-shared';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'unitNumber', label: 'رقم الجهاز' },
@@ -72,7 +73,7 @@ export class LendingUnitsTab {
   protected readonly paging: PagingQuery = new PagingQuery(() => [this.status(), this.condition(), this.productId(), this.search(), this.scope.selectedWarehouseId()], {
     total: () => this.total(),
   });
-  protected readonly units = httpResource<readonly LendableUnitSummary[]>(() => {
+  protected readonly units = safeHttpResource<readonly LendableUnitSummary[]>(() => {
     const warehouseId = this.scope.selectedWarehouseId();
     return {
       url: '/api/inventory/lendable-units',
@@ -176,7 +177,7 @@ export class LendingUnitsTab {
   protected readonly newCondition = signal('Good');
   protected readonly reg = signal({ productId: '', warehouseId: '', batchId: '', count: '1', condition: 'Good', serials: '', notes: '', acquiredOn: '' });
 
-  protected readonly batches = httpResource<StockListPage>(() => {
+  protected readonly batches = safeHttpResource<StockListPage>(() => {
     const r = this.reg();
     return this.dialog() === 'register' && r.productId && r.warehouseId
       ? { url: '/api/inventory/stock', params: { productId: r.productId, warehouseId: r.warehouseId, page: '0', pageSize: '200' } }

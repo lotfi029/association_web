@@ -1,5 +1,4 @@
 import { NgComponentOutlet } from '@angular/common';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal, Type } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,6 +7,7 @@ import { IA_PAGES, tabAllowed } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** Route data of a detail page: the record's kind, the list it belongs to (its guard and the breadcrumb), how to read
  * its number, and the drawer (lazy, app-root supplies it) that renders the record — with the name of its id input. */
@@ -119,7 +119,7 @@ export class DetailPage {
     this.list ? { path: this.list.path, query: { [this.list.tabParam]: this.data.tabId }, label: this.listTab?.label ?? this.list.label } : null,
   );
 
-  protected readonly head = httpResource<Record<string, unknown>>(() => {
+  protected readonly head = safeHttpResource<Record<string, unknown>>(() => {
     const id = this.id();
     return id && this.allowed ? this.data.read(id) : undefined;
   });

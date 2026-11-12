@@ -1,5 +1,4 @@
 import { Component, ElementRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom, of } from 'rxjs';
 import { money } from '@core/format/format';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
@@ -14,6 +13,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { MSG, fieldOfError, monthField, monthIso, refocusAfterError, round2 } from './spm-shared';
+import { safeRxResource } from '@util/safe-resource';
 
 /** Payment methods per account type (`TransactionRules.CheckPaymentMethod`), with the spec's words. */
 const METHODS: Readonly<Record<string, readonly FieldOption[]>> = {
@@ -135,7 +135,7 @@ export class SponsorPaymentDialog {
   protected readonly busy = signal(false);
 
   /** The sponsor in the chosen month (`GET /sponsors/{id}/month?month`): its required / remaining / available / balance. */
-  private readonly detail = rxResource({
+  private readonly detail = safeRxResource({
     params: () => (this.open() && this.sponsorId() ? { id: this.sponsorId()!, month: this.month() } : null),
     stream: ({ params }) => (params ? this.api.sponsorMonth(params.id, params.month) : of(null)),
   });
@@ -160,7 +160,7 @@ export class SponsorPaymentDialog {
   protected readonly monthPart = computed(() => Math.max(0, this.monthAmount() ?? 0));
   protected readonly balancePart = computed(() => round2(Math.max(0, (this.amount() ?? 0) - this.monthPart())));
 
-  private readonly accounts = rxResource({
+  private readonly accounts = safeRxResource({
     params: () => (this.open() ? { fundId: this.fundScope.fundIdParam() } : null),
     stream: ({ params }) => (params ? this.lookups.accounts({ fundId: params.fundId }) : of([])),
   });

@@ -54,6 +54,9 @@ jobs:
       - name: NameEn gate (BS-W0b)
         run: bash scripts/nameen-gate.sh
 
+      - name: resource gate (RVF H8)
+        run: bash scripts/resource-gate.sh
+
       - name: secret gate (patterns; value checks are local-only)
         run: bash scripts/secret-grep.sh --ci
 

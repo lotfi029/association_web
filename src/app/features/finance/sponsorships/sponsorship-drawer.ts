@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { SponsorMonthApiService } from '@data/finance/sponsor-month-api.service';
 import { formatMonth } from '@util/date';
 import { currentMonthIso, monthField, monthIso } from './month/spm-shared';
@@ -43,6 +42,7 @@ import {
   round2,
   sponsorshipStatusPill,
 } from './sponsorship-view';
+import { safeHttpResource } from '@util/safe-resource';
 
 const BASE_TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'الكفالة' },
@@ -141,7 +141,7 @@ export class SponsorshipDrawer {
   protected readonly reasonTitle = signal('');
   protected readonly reasonConfirm = signal('');
 
-  protected readonly detail = httpResource<SponsorshipDetail>(() => {
+  protected readonly detail = safeHttpResource<SponsorshipDetail>(() => {
     const id = this.sponsorshipId();
     return id ? `/api/finance/sponsorships/${id}` : undefined;
   });
@@ -428,7 +428,7 @@ export class SponsorshipDrawer {
    * accounts needs a search (number or name). Debounced by the field's own change event. */
   protected readonly accountSearch = signal('');
   /** The sponsorship fund's active, in-scope accounts (`/lookups/accounts?fundId&search`) — loaded only for a payment form. */
-  private readonly accounts = httpResource<readonly AccountLookupItem[]>(() => {
+  private readonly accounts = safeHttpResource<readonly AccountLookupItem[]>(() => {
     const d = safeValue(this.detail);
     if (!d || !this.canPay() || this.activeTabId() !== 'pay') return undefined;
     const params: Record<string, string> = { fundId: d.fundId };
@@ -520,7 +520,7 @@ export class SponsorshipDrawer {
   }
 
   // ─── sponsor settings (Manage) ────────────────────────────────────────────────────────────
-  protected readonly settings = httpResource<SponsorSettingsItem>(() => {
+  protected readonly settings = safeHttpResource<SponsorSettingsItem>(() => {
     const d = safeValue(this.detail);
     if (!d || !this.canManage() || this.activeTabId() !== 'sset') return undefined;
     return `/api/finance/sponsors/${d.sponsorSupplierId}/settings`;

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -9,6 +9,7 @@ import type { SponsorshipSummary } from '@data/finance/models/sponsorship.model'
 import { monthStatusLabel, monthStatusVariant } from '@util/sponsorship-month';
 import { AmsButton } from '@ui/button/button';
 import { AmsPill } from '@ui/pill/pill';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** A sponsorship row with the monthly fields the API appends (SPM S2); the shared model gains them separately. */
 type MonthlySummary = SponsorshipSummary & {
@@ -112,7 +113,7 @@ export class FamilySponsorshipsTab {
   readonly readOnly = input(false);
 
   protected readonly canManage = computed(() => !this.readOnly() && this.permissions.has(FinancePermissions.Sponsorships.Manage));
-  protected readonly list = httpResource<readonly MonthlySummary[]>(() => `/api/finance/families/${this.familyId()}/sponsorships`);
+  protected readonly list = safeHttpResource<readonly MonthlySummary[]>(() => `/api/finance/families/${this.familyId()}/sponsorships`);
   protected readonly rows = computed(() => (this.list.hasValue() ? this.list.value() : []));
   protected readonly loadError = computed(() => {
     const error = this.list.error();

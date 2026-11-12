@@ -1,6 +1,5 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
@@ -30,6 +29,7 @@ import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType } from './transaction-form';
 import { accountCell, fundCell, fundParam, statusPill, typePill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -139,7 +139,7 @@ export class TransactionsPage {
     ...this.fundScope.funds().map((f) => ({ value: f.id, label: f.nameAr })),
   ]);
 
-  private readonly categoryLookup = httpResource<readonly CategoryLookupItem[]>(() => {
+  private readonly categoryLookup = safeHttpResource<readonly CategoryLookupItem[]>(() => {
     if (!this.fundScope.ready()) return undefined;
     const fundId = this.fundId();
     return { url: '/api/finance/lookups/categories', params: fundParam(fundId) };
@@ -176,9 +176,8 @@ export class TransactionsPage {
     this.needsReview.set(false);
   }
 
-
   // ─── the register ────────────────────────────────────────────────────────────────────────
-  protected readonly register = httpResource<TransactionPage>(() => {
+  protected readonly register = safeHttpResource<TransactionPage>(() => {
     if (!this.fundScope.ready()) return undefined;
     return {
       url: '/api/finance/transactions',
@@ -198,7 +197,7 @@ export class TransactionsPage {
     };
   });
   /** «تحتاج مراجعة (N)»: the count in the current fund. */
-  private readonly reviewCount = httpResource<TransactionPage>(() => {
+  private readonly reviewCount = safeHttpResource<TransactionPage>(() => {
     if (!this.fundScope.ready()) return undefined;
     return { url: '/api/finance/transactions', params: TransactionsApiService.params({ fundId: this.fundId(), needsReview: true, size: 1 }) };
   });

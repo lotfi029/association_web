@@ -1,16 +1,17 @@
+import { enumLabel, enumOptions } from '@util/enum-labels';
 import { PagingQuery } from '@core/paging/paging-query';
 import { AmsPager } from '@ui/pager/pager';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { formatInstantCairo } from '@core/date/date';
 import { number } from '@core/format/format';
-import type { StockMovementListPage, StockTransactionType } from '@data/inventory/models/transaction.model';
+import type { StockMovementListPage } from '@data/inventory/models/transaction.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsTable, TableColumn } from '@ui/table/table';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'transactionDate', label: 'التاريخ' },
@@ -21,21 +22,9 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'employee', label: 'المستخدم' },
 ];
 
-/** M0/M5's transaction-type vocabulary — read verbatim from
- * `Inventory.Domain/Enums/StockTransactionType.cs`. */
-const TYPE_LABELS: Record<StockTransactionType, string> = {
-  Receipt: 'استلام',
-  Distribution: 'صرف',
-  Transfer: 'تحويل',
-  Adjustment: 'تسوية',
-  Return: 'مرتجع',
-  Reversal: 'عكس حركة',
-  KitchenIssue: 'صرف للمطبخ',
-  KitchenReturn: 'مرتجع من مطبخ',
-};
-
+/** RVF: the one label table (util/enum-labels `stockTransactionType`) - an unknown type reads «—», never the Latin name. */
 export function transactionTypeLabel(type: string): string {
-  return TYPE_LABELS[type as StockTransactionType] ?? type;
+  return enumLabel('stockTransactionType', type);
 }
 
 /** M5 — `/inventory/transactions` (prototype `dTrx`). `Inventory.Transactions.View`'s own read of
@@ -63,13 +52,13 @@ export class TransactionsListPage {
   ]);
   protected readonly typeOptions: readonly FieldOption[] = [
     { value: '', label: 'كل الأنواع' },
-    ...(Object.keys(TYPE_LABELS) as StockTransactionType[]).map((t) => ({ value: t, label: TYPE_LABELS[t] })),
+    ...enumOptions('stockTransactionType'),
   ];
 
   /** UIA-P: 1-based in the URL (`page`, `pageSize`), 0-based on the wire; a filter change goes back to page 1. */
   protected readonly paging = new PagingQuery(() => [this.warehouseId(), this.transactionType()], { ready: () => this.scopeStore.warehouseScopeLoaded(), total: (): number => this.totalCount() });
 
-  protected readonly transactions = httpResource<StockMovementListPage>(() => {
+  protected readonly transactions = safeHttpResource<StockMovementListPage>(() => {
     const params = new URLSearchParams(this.paging.params());
     if (this.warehouseId()) params.set('warehouseId', this.warehouseId());
     if (this.transactionType()) params.set('transactionType', this.transactionType());

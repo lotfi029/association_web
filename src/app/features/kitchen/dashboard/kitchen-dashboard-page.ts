@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -21,6 +21,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsMeter } from '@ui/meter/meter';
 import { AmsUseBy } from '@ui/use-by/use-by';
 import { SeasonBanner } from '../shared/season-banner';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** «مسار الإنتاج» columns (artboard KitToday) — the kitchen's orders by stage. */
 const PIPELINE: readonly { id: string; label: string; statuses: readonly string[]; producedToday?: boolean }[] = [
@@ -54,7 +55,7 @@ export class KitchenDashboardPage {
   /** M9 C5: gated on `kitchenScopeLoaded()` so this never fires (and double-loads once the real
    * selection lands) before `ScopeStore.ensureKitchenScopeLoaded()`'s own request — started by
    * the shell on navigation — has actually resolved. */
-  protected readonly dashboard = httpResource<KitchenDashboard>(() => {
+  protected readonly dashboard = safeHttpResource<KitchenDashboard>(() => {
     if (!this.scopeStore.kitchenScopeLoaded()) return undefined;
     const kitchenId = this.scopeStore.selectedKitchenId();
     return kitchenId ? `/api/kitchen-dashboard?kitchenId=${kitchenId}` : '/api/kitchen-dashboard';
@@ -79,7 +80,7 @@ export class KitchenDashboardPage {
    * otherwise 403 here and see a permanently-empty "meals on hand" panel. */
   protected readonly hasStockView = computed(() => this.permissions.has(KitchenPermissions.Stock.View));
 
-  protected readonly mealsOnHand = httpResource<MealBatchPage>(() => {
+  protected readonly mealsOnHand = safeHttpResource<MealBatchPage>(() => {
     if (!this.scopeStore.kitchenScopeLoaded() || !this.hasStockView()) return undefined;
     const kitchenId = this.scopeStore.selectedKitchenId();
     const params = new URLSearchParams({ onlyAvailable: 'true', page: '0', pageSize: '10' });
@@ -145,7 +146,7 @@ export class KitchenDashboardPage {
 
   /** «مسار الإنتاج» — `GET /api/production-orders` of the header kitchen (only with `Kitchen.Production.View`). */
   protected readonly canPipeline = computed(() => this.has(KitchenPermissions.Production.View));
-  protected readonly orders = httpResource<readonly ProductionOrderSummary[]>(() => {
+  protected readonly orders = safeHttpResource<readonly ProductionOrderSummary[]>(() => {
     if (!this.scopeStore.kitchenScopeLoaded() || !this.canPipeline()) return undefined;
     const kitchenId = this.scopeStore.selectedKitchenId();
     return kitchenId ? `/api/production-orders?kitchenId=${kitchenId}` : '/api/production-orders';

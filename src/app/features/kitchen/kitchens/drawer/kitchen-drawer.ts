@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -16,6 +16,7 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsDate } from '@ui/date/date';
+import { safeHttpResource } from '@util/safe-resource';
 
 const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
 const STAFF_TAB: DrawerTab = { id: 'staff', label: 'الطاقم' };
@@ -67,7 +68,6 @@ export class KitchenDrawer {
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
-
 
   protected startEditInfo(): void {
     const d = this.detail();
@@ -134,7 +134,7 @@ export class KitchenDrawer {
   }
 
   // ─── staff tab ────────────────────────────────────────────────────────────────────────────
-  protected readonly staff = httpResource<readonly KitchenStaffItem[]>(() => {
+  protected readonly staff = safeHttpResource<readonly KitchenStaffItem[]>(() => {
     const id = this.kitchenId();
     const canView = this.permissions.has(KitchenPermissions.Kitchens.AssignStaff);
     return id && canView && this.activeTabId() === 'staff' ? `/api/kitchens/${id}/staff` : undefined;

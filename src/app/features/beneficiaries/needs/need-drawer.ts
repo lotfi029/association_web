@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { familyErrorCode } from '../family-errors';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -28,6 +27,7 @@ import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { ineligibleReason, selectableUnder } from './need-view';
+import { safeRxResource } from '@util/safe-resource';
 
 /** What the drawer is open for. */
 export type NeedDrawerMode =
@@ -264,8 +264,8 @@ export class NeedDrawer {
   protected readonly frequencyOptions = opts<NeedFrequency>(NEED_FREQUENCY_LABELS);
   protected readonly priorityOptions = opts<NeedPriority>(NEED_PRIORITY_LABELS);
 
-  private readonly tree = rxResource({ stream: () => this.api.pickerTree() });
-  private readonly documentTypes = rxResource({ stream: () => this.caseApi.picker('document-types') });
+  private readonly tree = safeRxResource({ stream: () => this.api.pickerTree() });
+  private readonly documentTypes = safeRxResource({ stream: () => this.caseApi.picker('document-types') });
 
   // ─── RD2 (§5b.2, M6/M7): الفئة والفرد · البند · الكمية والتكلفة · المراجعة (edit: no category step) ─────────────
   private readonly wizard = viewChild<AmsFormWizard>('wz');

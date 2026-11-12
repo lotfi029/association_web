@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
@@ -29,6 +29,7 @@ import { LoanWizard } from '../wizard/loan-wizard';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayStatusPill, loanStatusPill, percent } from '../shared/loan-view';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** The sheet's columns (prototype `lnlist`); the first 10 are shown by default (the column chooser keeps the rest). */
 const ALL_COLUMNS: readonly TableColumn[] = [
@@ -117,7 +118,7 @@ export class LoansListPage {
 
   protected readonly paging = new PagingQuery(() => [this.centerId(), this.villageId(), this.projectId(), this.productId(), this.status(), this.lifecycle(), this.search()], { total: (): number => this.total() });
 
-  private readonly products = httpResource<readonly LoanProductItem[]>(() => ({ url: '/api/finance/loans/products', params: { includeInactive: true } }));
+  private readonly products = safeHttpResource<readonly LoanProductItem[]>(() => ({ url: '/api/finance/loans/products', params: { includeInactive: true } }));
   protected readonly centerOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'الكل' }, ...this.store.centers().map((c) => ({ value: c.id, label: c.nameAr }))]);
   protected readonly villageOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'الكل' }, ...this.store.villagesOf(this.centerId()).map((v) => ({ value: v.id, label: v.nameAr }))]);
   protected readonly projectOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'الكل' }, ...this.store.projects().map((p) => ({ value: p.id, label: p.nameAr }))]);
@@ -135,7 +136,7 @@ export class LoansListPage {
     search: this.search(),
   }));
 
-  protected readonly loans = httpResource<readonly LoanListItem[]>(() => {
+  protected readonly loans = safeHttpResource<readonly LoanListItem[]>(() => {
     const f = this.filters();
     const params: Record<string, string> = { ...this.paging.params() };
     for (const [k, v] of Object.entries(f)) if (v) params[k] = v;

@@ -11,6 +11,21 @@
  * and `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs`; an Arabic label change updates both repos.
  */
 export const ENUM_LABELS = {
+  /** RVF: a ledger row's `TransactionType` (Inventory.Domain/Enums/StockTransactionType.cs) - the ONE table (the movements
+   *  ledger, the stock entry view, the report column and the report filter all read it; three tables disagreed before). */
+  stockTransactionType: {
+    Receipt: 'استلام',
+    Distribution: 'صرف لمستفيد',
+    Transfer: 'تحويل',
+    Adjustment: 'تسوية',
+    Return: 'مرتجع',
+    Reversal: 'عكس حركة',
+    KitchenIssue: 'صرف للمطبخ',
+    KitchenReturn: 'مرتجع من مطبخ',
+    LendingOut: 'إعارة',
+    LendingReturn: 'إرجاع إعارة',
+    Retirement: 'تكهين',
+  },
   /** `PermissionCatalogEntry.module` (Hr.Contracts/Permissions/PermissionContracts.cs). */
   permissionModule: {
     HR: 'الموارد البشرية',

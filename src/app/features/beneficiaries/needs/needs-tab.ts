@@ -1,6 +1,5 @@
-import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -26,6 +25,7 @@ import { attachmentErrorText } from '../beneficiary-errors';
 import { NeedDrawer, type NeedDrawerMode } from './need-drawer';
 import { needStatusVariant } from './need-view';
 import { SponsorshipNeedsSection } from './sponsorship-needs-section';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 /**
  * FC W3 (plan §5 «الاحتياجات»): the family's needs — one card per need (`NED_` number, root, «الأسرة» or the person, the
@@ -139,7 +139,12 @@ import { SponsorshipNeedsSection } from './sponsorship-needs-section';
         }
       </ams-card>
     } @empty {
-      @if (!needs.isLoading()) {
+      @if (needs.error()) {
+        <p class="muted" role="alert">
+          تعذّر تحميل الاحتياجات.
+          <button type="button" class="linklike" (click)="needs.reload()">إعادة المحاولة</button>
+        </p>
+      } @else if (!needs.isLoading()) {
         <ams-empty message="لا توجد احتياجات مسجَّلة لهذا المستفيد." />
       }
     }
@@ -188,9 +193,9 @@ export class FamilyNeedsTab {
   protected readonly canSeeDocs = computed(() => this.permissions.has(BeneficiariesPermissions.Attachments.View));
   protected readonly canManageDocs = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Attachments.Manage));
 
-  protected readonly needs = rxResource({ params: () => this.family().id, stream: ({ params }) => this.api.familyNeeds(params) });
+  protected readonly needs = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.api.familyNeeds(params) });
   /** LR W4: the lendings each need line was met by (`/lendings/need-links`), and «إعارة» on an open line (plan §7.3). */
-  private readonly needLinks = httpResource<readonly NeedLineLendingLink[]>(() => `/api/families/${this.family().id}/lendings/need-links`);
+  private readonly needLinks = safeHttpResource<readonly NeedLineLendingLink[]>(() => `/api/families/${this.family().id}/lendings/need-links`);
   protected linksOf(lineId: string): readonly NeedLineLendingLink[] {
     return this.needLinks.hasValue() ? this.needLinks.value().filter((l) => l.needLineId === lineId) : [];
   }
@@ -200,7 +205,7 @@ export class FamilyNeedsTab {
     return { tab: 'lendings', new: '1', familyId: this.family().id, needLineId: l.id, ...(n.beneficiaryId ? { memberId: n.beneficiaryId } : {}) };
   }
 
-  protected readonly people = rxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
+  protected readonly people = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
 
   protected readonly mode = signal<NeedDrawerMode | null>(null);
   /** FC-FIX-1 (M5): a drawer open on one family never stays open on the next (Back / Forward keeps this component). */

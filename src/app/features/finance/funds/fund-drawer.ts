@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
@@ -18,6 +17,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { NOT_IN_SCOPE, activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * W8 (prototype v3.5 `ffund` drawer) — one fund. «الصندوق»: code, kind, balances, notes, status; edit (`Funds.Manage`: name
@@ -61,7 +61,7 @@ export class FundDrawer {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly detail = httpResource<FundSummary>(() => {
+  protected readonly detail = safeHttpResource<FundSummary>(() => {
     const id = this.fundId();
     return id ? `/api/finance/funds/${id}` : undefined;
   });
@@ -71,7 +71,7 @@ export class FundDrawer {
   });
   protected readonly title = computed(() => safeValue(this.detail)?.nameAr ?? (this.detail.error() ? NOT_IN_SCOPE : ''));
 
-  protected readonly access = httpResource<readonly FundAccessItem[]>(() => {
+  protected readonly access = safeHttpResource<readonly FundAccessItem[]>(() => {
     const id = this.fundId();
     return id && this.canAssign() && this.activeTabId() === 'access' ? `/api/finance/funds/${id}/access` : undefined;
   });

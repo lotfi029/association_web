@@ -1,5 +1,5 @@
 import { AmsDate } from '@ui/date/date';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -21,6 +21,7 @@ import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsPill } from '@ui/pill/pill';
 import { extraPurposeText } from '@util/extra-purpose';
 import { errorCode, isApiProblemDetails } from '@core/errors/api-error';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface LineFormModel {
   productId: string | null;
@@ -71,7 +72,7 @@ export class RequestDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly detail = httpResource<MaterialRequestDetail>(() => {
+  protected readonly detail = safeHttpResource<MaterialRequestDetail>(() => {
     const id = this.requestId();
     return id ? `/api/material-requests/${id}` : undefined;
   });

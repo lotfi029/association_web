@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -15,6 +15,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface ProductCatalogueGroup {
   readonly productId: string;
@@ -105,7 +106,7 @@ export class SupplierCataloguePage {
   }
 
   // ─── the chosen product's suppliers ─────────────────────────────────────────────────────────
-  protected readonly links = httpResource<readonly SupplierProductItem[]>(() => {
+  protected readonly links = safeHttpResource<readonly SupplierProductItem[]>(() => {
     const id = this.productId();
     return id && this.canView() ? `/api/supplier-products/by-product/${id}` : undefined;
   });
@@ -120,7 +121,7 @@ export class SupplierCataloguePage {
   protected readonly catalogueError = signal<string | null>(null);
 
   // ─── overview (no product chosen) ───────────────────────────────────────────────────────────
-  protected readonly suppliers = httpResource<readonly SupplierSummary[]>(() =>
+  protected readonly suppliers = safeHttpResource<readonly SupplierSummary[]>(() =>
     this.canListSuppliers() && this.canView() ? { url: '/api/suppliers', params: { includeInactive: true } } : undefined,
   );
 

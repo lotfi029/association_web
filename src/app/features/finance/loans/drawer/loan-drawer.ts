@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RouterLink } from '@angular/router';
@@ -28,6 +27,7 @@ import { checkPill, displayStatusPill, installmentPill, loanStatusPill, percent 
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { LoanSetupHint } from '../start/loan-setup-hint';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'summary', label: 'ملخص' },
@@ -83,7 +83,7 @@ export class LoanDrawer {
   protected readonly activeTabId = signal('summary');
   protected readonly canViewTransactions = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
 
-  protected readonly detail = httpResource<LoanDetail>(() => {
+  protected readonly detail = safeHttpResource<LoanDetail>(() => {
     const id = this.loanId();
     return id ? `/api/finance/loans/${id}` : undefined;
   });
@@ -98,7 +98,7 @@ export class LoanDrawer {
     return this.detail.error() ? NOT_IN_SCOPE : '';
   });
 
-  private readonly borrower = httpResource<BorrowerDetail>(() => {
+  private readonly borrower = safeHttpResource<BorrowerDetail>(() => {
     const d = this.loaded();
     return d ? `/api/finance/borrowers/${d.loan.borrowerId}` : undefined;
   });
@@ -196,7 +196,7 @@ export class LoanDrawer {
   }
 
   // payout
-  protected readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.panel() === 'payout' ? '/api/finance/loans/lookups/accounts' : undefined));
+  protected readonly accounts = safeHttpResource<readonly LoanAccountLookupItem[]>(() => (this.panel() === 'payout' ? '/api/finance/loans/lookups/accounts' : undefined));
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
   /** LD-4 / C-9: an empty account picker shows the ① sentence from the readiness lines, never the access message. */
   protected readonly hints = injectLoanSetupHints();

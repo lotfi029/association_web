@@ -5,7 +5,9 @@
  * `GetStockMovementReportQuery` reused under a different permission (`Inventory.Transactions.View`)
  * so a plain keeper can see their own warehouse's ledger without needing the broader Reports grant.
  */
-export type StockTransactionType = 'Receipt' | 'Distribution' | 'Transfer' | 'Adjustment' | 'Return' | 'Reversal' | 'KitchenIssue' | 'KitchenReturn';
+export type StockTransactionType =
+  | 'Receipt' | 'Distribution' | 'Transfer' | 'Adjustment' | 'Return' | 'Reversal' | 'KitchenIssue' | 'KitchenReturn'
+  | 'LendingOut' | 'LendingReturn' | 'Retirement'; // LR (D6), appended on the API
 
 export interface StockMovementRow {
   readonly id: string;

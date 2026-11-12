@@ -1,5 +1,4 @@
 import { Component, ElementRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom, map, of } from 'rxjs';
 import { money } from '@core/format/format';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
@@ -13,6 +12,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { MSG, currentMonthIso, fieldOfError, monthField, monthIso, refocusAfterError, round2 } from './spm-shared';
+import { safeRxResource } from '@util/safe-resource';
 
 /** Which need line to turn into a sponsorship (the waiting table's row, or `?convert=<lineId>&familyId=`). */
 export interface ConvertTarget {
@@ -139,21 +139,21 @@ export class ConvertNeedDialog {
   protected readonly general = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  private readonly lines = rxResource({
+  private readonly lines = safeRxResource({
     params: () => (this.open() ? (this.target()?.familyId ?? null) : null),
     stream: ({ params }) => (params ? this.api.familyLines(params) : of([] as readonly FamilySponsorshipLine[])),
   });
   protected readonly line = computed(() => (this.lines.hasValue() ? (this.lines.value().find((l) => l.lineId === this.target()?.lineId) ?? null) : null));
   protected readonly lineMissing = computed(() => this.lines.hasValue() && !this.line());
 
-  private readonly family = rxResource({
+  private readonly family = safeRxResource({
     params: () => (this.open() && this.target() && !this.target()!.familyNameAr ? this.target()!.familyId : null),
     stream: ({ params }) => (params ? this.lookups.beneficiaries({ ids: [params] }).pipe(map((rows) => rows[0] ?? null)) : of(null)),
   });
   protected readonly familyName = computed(() => this.target()?.familyNameAr ?? (this.family.hasValue() ? this.family.value()?.fullNameAr : null) ?? '—');
   protected readonly subtitle = computed(() => `${this.familyName()} · ${this.line()?.categoryNameAr ?? '—'}`);
 
-  private readonly members = rxResource({
+  private readonly members = safeRxResource({
     params: () => (this.open() ? (this.target()?.familyId ?? null) : null),
     stream: ({ params }) => (params ? this.lookups.familyMembers(params) : of([])),
   });

@@ -596,6 +596,23 @@ export class ReferenceStore {
    * (`shell.ts`), login, change-password, the departments self-sign-out. WEB-5 / LW-3: it also resets the root stores
    * that would otherwise carry the previous user's data into the next session (loan setup, category kinds, loan
    * readiness); every cache drops a load still in flight for the previous session. */
+  /** RVF: after a unit write - only the units list reloads (invalidateAll reset every session store and blanked the names
+   *  a form had resolved, mid-form). */
+  invalidateUnits(): void {
+    this.unitsCache.invalidate();
+  }
+
+  /** RVF: after a category write - only the category tree reloads. */
+  invalidateCategories(): void {
+    this.categoriesCache.invalidate();
+  }
+
+  /** RVF: after a product write - only the product list and its lookup reload. */
+  invalidateProducts(): void {
+    this.productsWholeCache.invalidate();
+    this.kitchenProductsBatch.invalidate();
+  }
+
   invalidateAll(): void {
     this.sessionResets.resetAll();
     this.activeSeasons.reset();

@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
@@ -21,6 +20,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { StockEntryQuickStart, StockEntryStart } from './stock-entry-quick-start';
 import { PURPOSES_BY_TYPE, STOCK_ENTRY_TYPES, canCreatePurpose, isPickablePurpose, isStockEntryType, stockEntryStatusPill, typeTone } from '../shared/stock-entry-rules';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم', stackRole: 'main' },
@@ -105,7 +105,7 @@ export class StockEntriesListPage {
     return p;
   }
 
-  protected readonly entries = httpResource<StockEntryPage>(() => {
+  protected readonly entries = safeHttpResource<StockEntryPage>(() => {
     if (!this.scopeStore.warehouseScopeLoaded()) return undefined;
     const f = this.filters();
     const params: Record<string, string> = { ...this.baseParams(), ...this.paging.params() };
@@ -119,7 +119,7 @@ export class StockEntriesListPage {
   protected readonly total = computed(() => this.entries.value()?.totalCount ?? 0);
 
   /** The type segment: «الكل» and the three types, each with the API's count of the filter (type itself left out). */
-  private readonly counts = httpResource<StockEntryPage>(() => {
+  private readonly counts = safeHttpResource<StockEntryPage>(() => {
     if (!this.scopeStore.warehouseScopeLoaded()) return undefined;
     const f = this.filters();
     const params: Record<string, string> = { ...this.baseParams(), page: '1', pageSize: '1' };
@@ -150,11 +150,11 @@ export class StockEntriesListPage {
     const warehouseId = this.scopeStore.selectedWarehouseId();
     return { url: BASE, params: { ...(warehouseId ? { warehouseId } : {}), page: '1', pageSize: '1', ...extra } };
   }
-  private readonly monthCount = httpResource<StockEntryPage>(() => this.countRead({ fromDate: monthStartCairo(), toDate: todayCairo() }));
-  private readonly draftCount = httpResource<StockEntryPage>(() => this.countRead({ status: 'Draft' }));
-  private readonly transitCount = httpResource<StockEntryPage>(() => this.countRead({ status: 'InTransit' }));
+  private readonly monthCount = safeHttpResource<StockEntryPage>(() => this.countRead({ fromDate: monthStartCairo(), toDate: todayCairo() }));
+  private readonly draftCount = safeHttpResource<StockEntryPage>(() => this.countRead({ status: 'Draft' }));
+  private readonly transitCount = safeHttpResource<StockEntryPage>(() => this.countRead({ status: 'InTransit' }));
   /** Families served this month: the distinct families of this month's submitted Family issues (first 200). */
-  private readonly familyIssues = httpResource<StockEntryPage>(() =>
+  private readonly familyIssues = safeHttpResource<StockEntryPage>(() =>
     this.countRead({ type: 'Issue', purpose: 'Family', status: 'Submitted', fromDate: monthStartCairo(), toDate: todayCairo(), pageSize: '200' }),
   );
   protected readonly metrics = computed<readonly KpiItem[]>(() => {

@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
@@ -13,6 +12,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم', stackRole: 'main' },
@@ -52,7 +52,7 @@ export class KitchenReturnsWaitingPage {
     total: (): number => this.total(),
   });
 
-  protected readonly entries = httpResource<StockEntryPage>(() => {
+  protected readonly entries = safeHttpResource<StockEntryPage>(() => {
     if (!this.scope.warehouseScopeLoaded()) return undefined;
     const warehouseId = this.scope.selectedWarehouseId();
     return {

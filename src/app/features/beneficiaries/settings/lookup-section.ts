@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { type Observable, firstValueFrom, map, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -18,6 +17,7 @@ import { AmsPill, PRIORITY_TONE_OPTIONS, priorityVariant } from '@ui/pill/pill';
 import { arabicIncludes } from '@util/arabic-normalize';
 import { ToastBus } from '@util/toast-bus';
 import type { SettingsSection } from './settings-sections';
+import { safeRxResource } from '@util/safe-resource';
 
 /** One row of any lookup, normalised (a governorate's code, a priority's rank and colour, a centre's parent). */
 interface Row {
@@ -79,7 +79,7 @@ export class LookupSection {
   protected readonly search = signal('');
   protected readonly parentId = signal('');
 
-  private readonly parents = rxResource({
+  private readonly parents = safeRxResource({
     params: () => this.parentKind(),
     stream: ({ params }) => (params ? this.caseApi.adminList(params) : of([] as readonly CaseLookupItem[])),
   });
@@ -88,7 +88,7 @@ export class LookupSection {
   );
   private readonly parentNames = computed(() => new Map((this.parents.value() ?? []).map((p) => [p.id, p.nameAr])));
 
-  protected readonly list = rxResource({
+  protected readonly list = safeRxResource({
     params: () => ({ section: this.section(), parent: this.parentId() || null }),
     stream: ({ params }) => this.load(params.section, params.parent),
   });

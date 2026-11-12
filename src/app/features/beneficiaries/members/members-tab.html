@@ -35,6 +35,11 @@
 
 @if (members.isLoading() && !members.hasValue()) {
   <div class="muted">جارٍ التحميل…</div>
+} @else if (members.error()) {
+  <p class="muted" role="alert">
+    تعذّر تحميل الأفراد.
+    <button type="button" class="linklike" (click)="members.reload()">إعادة المحاولة</button>
+  </p>
 } @else if (rows().length === 0) {
   <ams-empty message="لا أفراد مسجَّلون." />
 } @else {

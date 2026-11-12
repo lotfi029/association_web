@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -14,6 +13,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** Where the page is mounted: HR «موظفو المطبخ» (`/kitchen-staff`) or Kitchen «لوحة طاقم المطبخ» (`/kitchen/staff`). */
 export type StaffDashboardContext = 'hr' | 'kitchen';
@@ -55,7 +55,7 @@ export class KitchenStaffDashboardPage {
 
   protected readonly kitchenId = signal('');
 
-  protected readonly dashboard = httpResource<KitchenStaffDashboard>(() => {
+  protected readonly dashboard = safeHttpResource<KitchenStaffDashboard>(() => {
     const id = this.kitchenId();
     return id ? `/api/kitchen/staff-dashboard?kitchenId=${id}` : '/api/kitchen/staff-dashboard';
   });

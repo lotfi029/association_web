@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
@@ -17,6 +16,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { NOT_IN_SCOPE, activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [{ id: 'info', label: 'الحساب' }];
 
@@ -67,7 +67,7 @@ export class AccountDrawer {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly detail = httpResource<AccountDetail>(() => {
+  protected readonly detail = safeHttpResource<AccountDetail>(() => {
     const id = this.accountId();
     return id ? `/api/finance/accounts/${id}` : undefined;
   });

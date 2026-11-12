@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -23,6 +22,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { safeValue } from '../shared/finance-errors';
 import { AssetDrawer } from './asset-drawer';
 import { assetErrorMessage } from './asset-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -121,14 +121,14 @@ export class AssetRegisterTab {
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly paging = new PagingQuery(() => [this.categoryId(), this.status(), this.search(), this.fundScope.fundIdParam()], { ready: () => this.fundScope.ready(), total: (): number => this.total() });
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...enumOptions('assetStatus')];
-  private readonly categories = httpResource<readonly AssetCategoryItem[]>(() => ({ url: '/api/finance/assets/categories', params: { includeInactive: true } }));
+  private readonly categories = safeHttpResource<readonly AssetCategoryItem[]>(() => ({ url: '/api/finance/assets/categories', params: { includeInactive: true } }));
   protected readonly categoryOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'كل الفئات' }, ...(safeValue(this.categories) ?? []).map((c) => ({ value: c.id, label: c.nameAr }))]);
 
   private filters() {
     return { fundId: this.fundScope.fundIdParam(), categoryId: this.categoryId(), status: this.status(), search: this.search() || null };
   }
 
-  protected readonly register = httpResource<AssetRegister>(() => {
+  protected readonly register = safeHttpResource<AssetRegister>(() => {
     if (!this.fundScope.ready()) return undefined;
     const params: Record<string, string> = { ...this.paging.params() };
     for (const [k, v] of Object.entries(this.filters())) if (v) params[k] = v;

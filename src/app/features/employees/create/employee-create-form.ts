@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -11,6 +11,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
 import { DepartmentSummary, JobTitleSummary, ContractTypeSummary, CreateEmployeeRequest } from '../models/employee.model';
 import { EmployeeApiService } from '../services/employee-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface CreateFormModel {
   firstNameAr: string;
@@ -57,12 +58,12 @@ export class EmployeeCreateForm {
   readonly created = output<void>();
   readonly cancelled = output<void>();
 
-  protected readonly departments = httpResource<readonly DepartmentSummary[]>(() => '/api/departments/lookup');
+  protected readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() => '/api/departments/lookup');
   /** D3 (R2, zero 403): the two `Settings.View` lookups are only requested by a caller holding it; without it the
    * form shows its notice straight away instead of letting the calls 403 first. */
   private readonly canReadLookups = inject(PermissionService).has(SettingsPermissions.View);
-  protected readonly jobTitles = httpResource<readonly JobTitleSummary[]>(() => (this.canReadLookups ? '/api/job-titles' : undefined));
-  protected readonly contractTypes = httpResource<readonly ContractTypeSummary[]>(() => (this.canReadLookups ? '/api/contract-types' : undefined));
+  protected readonly jobTitles = safeHttpResource<readonly JobTitleSummary[]>(() => (this.canReadLookups ? '/api/job-titles' : undefined));
+  protected readonly contractTypes = safeHttpResource<readonly ContractTypeSummary[]>(() => (this.canReadLookups ? '/api/contract-types' : undefined));
 
   protected readonly lookupsFailed = computed(
     () => !this.canReadLookups || !!this.jobTitles.error() || !!this.contractTypes.error(),

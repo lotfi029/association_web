@@ -1,6 +1,6 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, input } from '@angular/core';
 import { AmsDate } from '@ui/date/date';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** `GET /api/families/{id}/history` (FC A1 F2): one audited change. */
 export interface FamilyHistoryItem {
@@ -105,7 +105,7 @@ export class FamilyAuditTrail {
   readonly familyId = input.required<string>();
 
   protected readonly redacted = HEALTH_REDACTED;
-  protected readonly history = httpResource<readonly FamilyHistoryItem[]>(() => `/api/families/${this.familyId()}/history`);
+  protected readonly history = safeHttpResource<readonly FamilyHistoryItem[]>(() => `/api/families/${this.familyId()}/history`);
   protected readonly rows = computed(() => [...(this.history.value() ?? [])].sort((a, b) => b.atUtc.localeCompare(a.atUtc)));
 
   protected entityAr(entity: string): string {

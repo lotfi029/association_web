@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
@@ -17,6 +16,7 @@ import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
 import { AmsPill } from '@ui/pill/pill';
 import { financeErrorMessage } from '../shared/finance-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 const ACCOUNTS_PER_CARD = 6;
 
@@ -41,7 +41,7 @@ export class FinanceDashboardPage {
   protected readonly enumLabel = enumLabel;
   protected readonly formatDateOnly = formatDateOnly;
 
-  protected readonly dashboard = httpResource<FinanceDashboard>(() => '/api/finance/dashboard');
+  protected readonly dashboard = safeHttpResource<FinanceDashboard>(() => '/api/finance/dashboard');
   protected readonly errorMessage = computed(() => {
     const error = this.dashboard.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;

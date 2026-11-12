@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -34,6 +34,7 @@ const COLUMNS: readonly TableColumn[] = [
  * Draft then Confirm or Cancel, both Draft-only. */
 import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { SeasonBanner } from '../../shared/season-banner';
+import { safeHttpResource } from '@util/safe-resource';
 
 @Component({
   selector: 'app-returns-list-page',
@@ -57,7 +58,7 @@ export class MaterialReturnsListPage {
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
   protected readonly paging = new PagingQuery(() => this.scopeStore.selectedKitchenId(), { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.total() });
-  protected readonly returns = httpResource<readonly MaterialReturnSummary[]>(() => {
+  protected readonly returns = safeHttpResource<readonly MaterialReturnSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return { url: '/api/material-returns', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
   });

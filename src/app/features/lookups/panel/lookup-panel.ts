@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -13,6 +13,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import type { CreateLookupBody, LookupItem, LookupResource, UpdateLookupBody } from '../models/lookup.model';
 import { LookupApiService } from '../services/lookup-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface LookupFormModel {
   nameAr: string;
@@ -42,7 +43,7 @@ export class LookupPanel {
   readonly resource = input.required<LookupResource>();
   readonly title = input.required<string>();
 
-  protected readonly items = httpResource<readonly LookupItem[]>(() => `/api/${this.resource()}`);
+  protected readonly items = safeHttpResource<readonly LookupItem[]>(() => `/api/${this.resource()}`);
   protected readonly rows = computed(() => this.items.value() ?? []);
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────

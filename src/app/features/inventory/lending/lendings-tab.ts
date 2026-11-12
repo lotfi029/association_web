@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -26,6 +26,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { CONDITION_OPTIONS, LENDING_STATUS_OPTIONS, RETURN_OUTCOME_OPTIONS, dueBadge, lendingStatusVariant } from './lending-shared';
 import { LendingWizard } from './lending-wizard';
 import { OpeningLoanDialog } from './opening-loan-dialog';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم الإعارة' },
@@ -99,7 +100,7 @@ export class LendingLendingsTab {
   protected readonly familyFilter = signal(this.route.snapshot.queryParamMap.get('familyId') ?? '');
 
   protected readonly paging: PagingQuery = new PagingQuery(() => [this.status(), this.dueFilter(), this.search(), this.scope.selectedWarehouseId()], { total: () => this.total() });
-  protected readonly lendings = httpResource<readonly LendingSummary[]>(() => {
+  protected readonly lendings = safeHttpResource<readonly LendingSummary[]>(() => {
     const warehouseId = this.scope.selectedWarehouseId();
     return {
       url: '/api/inventory/lendings',

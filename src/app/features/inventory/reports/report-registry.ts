@@ -95,22 +95,9 @@ export interface ReportDef {
   readonly permission?: string;
 }
 
-const TRANSACTION_TYPE_LABELS: Record<string, string> = {
-  Receipt: 'استلام',
-  Distribution: 'توزيع',
-  Transfer: 'تحويل',
-  Adjustment: 'تسوية',
-  Return: 'مرتجع',
-  Reversal: 'عكس حركة',
-  KitchenIssue: 'صرف للمطبخ',
-  KitchenReturn: 'استرجاع من مطبخ',
-  LendingOut: 'إعارة',
-  LendingReturn: 'إرجاع إعارة',
-  Retirement: 'تكهين',
-};
-
+/** RVF: the one label table (util/enum-labels `stockTransactionType`); an unknown type reads «—». */
 function txTypeLabel(v: string): string {
-  return TRANSACTION_TYPE_LABELS[v] ?? v;
+  return enumLabel('stockTransactionType', v);
 }
 
 /** UOM: a row's unit name (from its batch); «—» while the list loads (R1). */
@@ -118,22 +105,22 @@ function unitName(ctx: ReportCtx, id: string | null | undefined): string {
   return (id && ctx.referenceStore.units().get(id)?.nameAr) || '—';
 }
 function productName(ctx: ReportCtx, id: string): string {
-  return ctx.referenceStore.products().get(id)?.nameAr ?? id;
+  return ctx.referenceStore.products().get(id)?.nameAr ?? '—'; // RVF (R1): never the id, the page resolves it
 }
 function warehouseName(ctx: ReportCtx, id: string | null): string {
-  return id ? (ctx.referenceStore.warehouses().get(id)?.nameAr ?? id) : '—';
+  return id ? (ctx.referenceStore.warehouses().get(id)?.nameAr ?? '—') : '—';
 }
 function supplierName(ctx: ReportCtx, id: string | null): string {
-  return id ? (ctx.referenceStore.suppliers().get(id)?.nameAr ?? id) : '—';
+  return id ? (ctx.referenceStore.suppliers().get(id)?.nameAr ?? '—') : '—';
 }
 function beneficiaryName(ctx: ReportCtx, id: string | null): string {
-  return id ? (ctx.referenceStore.beneficiaries().get(id)?.fullNameAr ?? id) : '—';
+  return id ? (ctx.referenceStore.beneficiaries().get(id)?.fullNameAr ?? '—') : '—';
 }
 function categoryName(ctx: ReportCtx, id: string | null): string {
   return ctx.referenceStore.categoryPath(id);
 }
 function employeeName(ctx: ReportCtx, id: string): string {
-  return ctx.referenceStore.employeeNames().get(id)?.fullNameAr ?? id;
+  return ctx.referenceStore.employeeNames().get(id)?.fullNameAr ?? '—';
 }
 
 /** FR-RPT-001..013 — read verbatim from `Inventory.Contracts/Reports/ReportContracts.cs` and

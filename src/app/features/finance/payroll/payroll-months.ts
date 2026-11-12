@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -15,6 +14,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { safeValue } from '../shared/finance-errors';
 import { MONTHS_AR, payrollErrorMessage } from './payroll-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface MonthCard {
   readonly month: number;
@@ -53,7 +53,7 @@ export class PayrollMonthsPage {
   protected readonly busy = signal<number | null>(null);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly sheets = httpResource<readonly PayrollItem[]>(() => ({ url: '/api/finance/payroll', params: { year: this.year() } }));
+  protected readonly sheets = safeHttpResource<readonly PayrollItem[]>(() => ({ url: '/api/finance/payroll', params: { year: this.year() } }));
   protected readonly cards = computed<readonly MonthCard[]>(() => {
     const all = safeValue(this.sheets) ?? [];
     return MONTHS_AR.map((label, i) => {

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TERMS } from '@core/terms/terms';
 import {
   Component,
@@ -65,6 +65,7 @@ import { MergeWizard } from '../restructure/merge-wizard';
 import { MoveWizard } from '../restructure/move-wizard';
 import { useMemberLookups } from './member-lookups';
 import { locateNationalIdConflict } from './nid-conflict';
+import { safeHttpResource } from '@util/safe-resource';
 
 const STATUS_VARIANT: Readonly<Record<MemberStatus, PillVariant>> = {
   Active: 'success',
@@ -116,12 +117,12 @@ export class FamilyMembersTab {
   /** A member change moves the family's head / counts / badges — the host reloads it. */
   readonly changed = output<void>();
 
-  protected readonly members = httpResource<readonly FamilyMemberDto[]>(
+  protected readonly members = safeHttpResource<readonly FamilyMemberDto[]>(
     () => `/api/families/${this.family().id}/beneficiaries`,
   );
   protected readonly rows = computed(() => this.members.value() ?? []);
   /** LR W4: open lending units per member («عهدة»), and the warning in the death / leave dialog (R1). */
-  protected readonly lendingCounts = httpResource<Readonly<Record<string, number>>>(() => `/api/families/${this.family().id}/lendings/member-counts`);
+  protected readonly lendingCounts = safeHttpResource<Readonly<Record<string, number>>>(() => `/api/families/${this.family().id}/lendings/member-counts`);
   protected lendingCount(memberId: string): number {
     return (this.lendingCounts.hasValue() ? this.lendingCounts.value()[memberId] : 0) ?? 0;
   }

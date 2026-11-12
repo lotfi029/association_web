@@ -1,6 +1,4 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -10,6 +8,7 @@ import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { eventSummary } from './event-summary';
 import { FamilyAuditTrail } from './family-audit-trail';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 /** «أسر مدمجة» shows up to this many; more reads «و N أخرى» (a merge target rarely has more). */
 export const MERGED_SHOWN = 50;
@@ -31,7 +30,7 @@ export class FamilyHistory {
   private readonly familiesApi = inject(BeneficiariesApiService);
   readonly familyId = input.required<string>();
 
-  protected readonly events = httpResource<readonly FamilyEvent[]>(
+  protected readonly events = safeHttpResource<readonly FamilyEvent[]>(
     () => `/api/families/${this.familyId()}/events`,
   );
   /** LR W4: «الكل» · «التكوين» · «الإعارة» (the event's `category`). */
@@ -46,7 +45,7 @@ export class FamilyHistory {
     canOpen('/beneficiaries', (p) => this.permissions.has(p)),
   );
 
-  protected readonly merged = rxResource({
+  protected readonly merged = safeRxResource({
     params: () => this.familyId(),
     stream: ({ params }) =>
       this.familiesApi.page({

@@ -1,5 +1,5 @@
 import { UnitCreateDialog } from '@features/inventory/units/unit-create-dialog';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -15,6 +15,7 @@ import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { quantityError, quantityRules, wholeNumberError } from '@util/quantity';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
@@ -124,7 +125,6 @@ export class ProductDrawer {
     }
   }
 
-
   protected startEditInfo(): void {
     const d = this.detail();
     if (!d) return;
@@ -194,7 +194,7 @@ export class ProductDrawer {
   }
 
   // ─── minimum stock tab ────────────────────────────────────────────────────────────────────
-  protected readonly minimumLevels = httpResource<readonly MinimumStockLevelItem[]>(() => {
+  protected readonly minimumLevels = safeHttpResource<readonly MinimumStockLevelItem[]>(() => {
     const id = this.productId();
     return id && this.activeTabId() === 'stock' ? `/api/inventory/products/${id}/minimum-stock-levels` : undefined;
   });

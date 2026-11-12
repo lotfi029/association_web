@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -28,6 +28,7 @@ import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { DISPOSAL_OPTIONS, RETIREMENT_REASON_OPTIONS } from './lending-shared';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم الطلب' },
@@ -82,7 +83,7 @@ export class LendingRetirementTab {
 
   protected readonly status = signal('');
   protected readonly paging: PagingQuery = new PagingQuery(() => [this.status(), this.scope.selectedWarehouseId()], { total: () => this.total() });
-  protected readonly requests = httpResource<readonly RetirementSummary[]>(() => {
+  protected readonly requests = safeHttpResource<readonly RetirementSummary[]>(() => {
     const warehouseId = this.scope.selectedWarehouseId();
     return {
       url: '/api/inventory/retirement-requests',

@@ -89,23 +89,9 @@ export function typeTone(type: string): 'in' | 'out' | 'tr' {
   return type === 'Receipt' ? 'in' : type === 'Issue' ? 'out' : 'tr';
 }
 
-/** A ledger row's `TransactionType` (`Inventory.Domain/Enums/StockTransactionType.cs`, D10: the purpose picks one). */
-const LEDGER_TYPE: Readonly<Record<string, string>> = {
-  Receipt: 'استلام',
-  Distribution: 'صرف لمستفيد',
-  Transfer: 'تحويل',
-  Adjustment: 'تسوية',
-  Return: 'مرتجع',
-  Reversal: 'عكس حركة',
-  KitchenIssue: 'صرف للمطبخ',
-  KitchenReturn: 'مرتجع من مطبخ',
-  LendingOut: 'إعارة',
-  LendingReturn: 'إرجاع إعارة',
-  Retirement: 'تكهين',
-};
-
+/** A ledger row's `TransactionType` - RVF: the one label table (util/enum-labels `stockTransactionType`). */
 export function ledgerTypeLabel(type: string): string {
-  return LEDGER_TYPE[type] ?? '—';
+  return enumLabel('stockTransactionType', type);
 }
 
 /** A batch number as shown: the implicit batch of an untracked product reads «بدون دفعة». */

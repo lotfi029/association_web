@@ -1,5 +1,4 @@
 import { formatDateOnly } from '@core/date/date';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { number } from '@core/format/format';
 import type { KitchenStockItem } from '@data/kitchen/models/kitchen-stock.model';
@@ -11,6 +10,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'product', label: 'الصنف' },
@@ -54,7 +54,7 @@ export class KitchenStockListPage {
     ...[...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
   ]);
 
-  protected readonly stock = httpResource<readonly KitchenStockItem[]>(() => {
+  protected readonly stock = safeHttpResource<readonly KitchenStockItem[]>(() => {
     const params = new URLSearchParams();
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId());
     const qs = params.toString();

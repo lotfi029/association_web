@@ -1,5 +1,4 @@
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { canOpen } from '@core/nav/ia';
@@ -12,6 +11,7 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { AmsDate } from '@ui/date/date';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
+import { safeRxResource } from '@util/safe-resource';
 
 const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = { Draft: 'archived', Submitted: 'success', InTransit: 'warning', Cancelled: 'danger' };
 
@@ -89,7 +89,7 @@ export class FamilyDistributionsTab {
   protected readonly canView = computed(() => this.permissions.has(InventoryPermissions.StockEntries.View));
   protected readonly canIssue = computed(() => this.permissions.has(InventoryPermissions.StockEntries.Create));
   protected readonly canOpenMealReport = computed(() => canOpen('/reports', (p) => this.permissions.has(p), 'kitchen'));
-  protected readonly history = rxResource({
+  protected readonly history = safeRxResource({
     params: () => (this.canView() ? this.familyId() : undefined),
     stream: ({ params }) => (params ? this.api.byFamily(params) : of([] as readonly FamilyIssueHistoryItem[])),
   });

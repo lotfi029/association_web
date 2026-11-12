@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
@@ -20,6 +19,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { statusPill } from '../../transactions/transaction-labels';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم السند' },
@@ -106,7 +106,7 @@ export class LoanCollectionsPage {
     ...enumOptions('transactionStatus'),
   ];
 
-  protected readonly result = httpResource<LoanCollectionPage>(() => {
+  protected readonly result = safeHttpResource<LoanCollectionPage>(() => {
     const params: Record<string, string> = { ...this.paging.params() };
     const add = (k: string, v: string | null) => {
       if (v) params[k] = v;

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { HrPermissions, IdentityPermissions, KitchenPermissions } from '@core/permissions/permissions';
@@ -24,6 +24,7 @@ import {
   CONTRACT_ALLOWED_EXTENSIONS_DEFAULT,
   PROFILE_IMAGE_ALLOWED_EXTENSIONS,
 } from '../models/employee.model';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
@@ -65,22 +66,22 @@ export class EmployeeDrawer {
   );
   protected readonly activeTabId = signal('info');
 
-  protected readonly detail = httpResource<EmployeeDetail>(() => {
+  protected readonly detail = safeHttpResource<EmployeeDetail>(() => {
     const id = this.employeeId();
     return id ? `/api/employees/${id}` : undefined;
   });
 
-  protected readonly files = httpResource<readonly EmployeeFileItem[]>(() => {
+  protected readonly files = safeHttpResource<readonly EmployeeFileItem[]>(() => {
     const id = this.employeeId();
     return this.activeTabId() === 'files' && id ? `/api/employees/${id}/files` : undefined;
   });
 
-  protected readonly kitchens = httpResource<readonly EmployeeKitchenItem[]>(() => {
+  protected readonly kitchens = safeHttpResource<readonly EmployeeKitchenItem[]>(() => {
     const id = this.employeeId();
     return this.activeTabId() === 'kitchens' && id ? `/api/kitchen/staff/by-employee/${id}` : undefined;
   });
 
-  protected readonly leaveSummary = httpResource<EmployeeLeaveSummaryDetail>(() => {
+  protected readonly leaveSummary = safeHttpResource<EmployeeLeaveSummaryDetail>(() => {
     const id = this.employeeId();
     return this.activeTabId() === 'leaves' && id ? `/api/leaves/summary/${id}` : undefined;
   });
@@ -89,7 +90,7 @@ export class EmployeeDrawer {
   protected readonly isSelf = computed(() => this.permissions.employeeId() === this.employeeId());
   protected readonly canAssignRoles = computed(() => this.permissions.has(HrPermissions.Employees.AssignRoles));
 
-  protected readonly assignedRoles = httpResource<readonly EmployeeRoleAssignment[]>(() => {
+  protected readonly assignedRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() => {
     const id = this.employeeId();
     return this.activeTabId() === 'access' && id && this.canAssignRoles() ? `/api/employees/${id}/roles` : undefined;
   });
@@ -98,7 +99,7 @@ export class EmployeeDrawer {
    * different permission than `AssignRoles` above. An HR user holding `AssignRoles` but not
    * `Roles.View` still sees their assigned roles; only this picker degrades away (decision 1's
    * family — see PROGRESS.md), rather than the whole tab 403-ing. */
-  protected readonly assignableRoles = httpResource<readonly EmployeeRoleAssignment[]>(() =>
+  protected readonly assignableRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() =>
     this.activeTabId() === 'access' && this.canAssignRoles() && this.permissions.has(IdentityPermissions.Roles.View)
       ? '/api/roles'
       : undefined,

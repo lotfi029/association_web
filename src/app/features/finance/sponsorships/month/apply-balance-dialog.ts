@@ -1,5 +1,4 @@
 import { Component, ElementRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom, of } from 'rxjs';
 import { money } from '@core/format/format';
 import type { SponsorMonthRow } from '@data/finance/models/sponsor-month.model';
@@ -10,6 +9,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { MSG, fieldOfError, monthField, monthIso, refocusAfterError, round2 } from './spm-shared';
+import { safeRxResource } from '@util/safe-resource';
 
 type Field = 'month' | 'amount';
 
@@ -76,7 +76,7 @@ export class ApplyBalanceDialog {
   protected readonly general = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  private readonly detail = rxResource({
+  private readonly detail = safeRxResource({
     params: () => {
       const s = this.sponsor();
       const month = this.month();

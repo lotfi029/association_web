@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -37,6 +37,7 @@ interface IngredientFormModel {
  * parent list's own `MealSummary` carries no ingredients to provide. */
 import { MealRequestDrawer, type MealRequestPreset } from '../../production/request/meal-request-drawer';
 import { MealRequestQuickStart } from '../../production/request/meal-request-quick-start';
+import { safeHttpResource } from '@util/safe-resource';
 @Component({
   selector: 'app-meal-drawer',
   imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, MealRequestDrawer, MealRequestQuickStart],
@@ -66,7 +67,7 @@ export class MealDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly detail = httpResource<MealDetail>(() => {
+  protected readonly detail = safeHttpResource<MealDetail>(() => {
     const id = this.mealId();
     return id ? `/api/meals/${id}` : undefined;
   });
@@ -108,7 +109,6 @@ export class MealDrawer {
     if (d?.sponsorSupplierId === id && d.sponsorNameAr) return d.sponsorNameAr;
     return this.referenceStore.suppliers().get(id)?.nameAr ?? null;
   });
-
 
   protected startEditInfo(): void {
     const d = this.detail.value();

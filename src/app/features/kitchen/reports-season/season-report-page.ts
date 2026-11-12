@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -25,6 +25,7 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { enumLabel } from '@util/enum-labels';
 import { anyValue } from '../reports-production/report-format';
+import { safeRxResource } from '@util/safe-resource';
 
 interface ChartBar {
   readonly x: number;
@@ -90,7 +91,7 @@ export class SeasonReportPage {
   protected readonly seasonId = computed(() => this.paramMap().get('seasonId') ?? '');
   protected readonly live = signal(false);
 
-  protected readonly report = rxResource<SeasonReport, { id: string; live: boolean } | undefined>({
+  protected readonly report = safeRxResource<SeasonReport, { id: string; live: boolean } | undefined>({
     params: () => (this.seasonId() ? { id: this.seasonId(), live: this.live() } : undefined),
     stream: ({ params }) => this.api.season(params.id, params.live),
   });

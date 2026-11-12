@@ -47,7 +47,7 @@ interface Draft {
   selector: 'app-sponsor-dialog',
   imports: [AmsQuickCreate, AmsField],
   template: `
-    <ams-quick-create [(open)]="open" [detailed]="editing()" [title]="title()" [subtitle]="source()?.nameAr ?? null" [busy]="busy()" [dirty]="dirty()" testId="sponsor-dialog" [saveLabel]="graceFailed() ? 'إعادة حفظ أيام المهلة' : 'حفظ'" (saved)="save()">
+    <ams-quick-create [(open)]="open" [startDetailed]="editing()" [title]="title()" [subtitle]="source()?.nameAr ?? null" [busy]="busy()" [dirty]="dirty()" testId="sponsor-dialog" [saveLabel]="graceFailed() ? 'إعادة حفظ أيام المهلة' : 'حفظ'" (saved)="save()">
       <div class="dlg-form">
         @if (graceFailed()) {
           <p class="field-warning" role="status" data-testid="sponsor-grace-failed">تم حفظ الكافل؛ تعذّر حفظ أيام المهلة. {{ graceError() }}</p>

@@ -100,7 +100,7 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
 
     <!-- RD2 (A6 / M1): the node form is a centred dialog (fields unchanged). -->
     @if (editing(); as e) {
-      <ams-quick-create [open]="true" (openChange)="$event || editing.set(null)" [detailed]="e.mode === 'edit'" [title]="formTitle(e)" [busy]="busy()" [dirty]="dirty()" testId="need-tree-form" saveLabel="حفظ" (saved)="save(e)">
+      <ams-quick-create [open]="true" (openChange)="$event || editing.set(null)" [startDetailed]="e.mode === 'edit'" [title]="formTitle(e)" [busy]="busy()" [dirty]="dirty()" testId="need-tree-form" saveLabel="حفظ" (saved)="save(e)">
           <div class="priority-fields">
             <ams-field label="الاسم بالعربية" [value]="draft().nameAr" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="need-tree-name" />
             @if (isRootForm(e)) {

@@ -72,6 +72,8 @@ export class AmsQuickCreate {
   readonly open = model(false);
   /** The detailed view (the window grew). Two-way so a caller can open straight into it. */
   readonly detailed = model(false);
+  /** Open straight into the detailed view (a form that also edits: editing shows every field). */
+  readonly startDetailed = input(false);
   readonly title = input.required<string>();
   readonly subtitle = input<string | null>(null);
   readonly busy = input(false);
@@ -92,9 +94,11 @@ export class AmsQuickCreate {
   private readonly injector = inject(Injector);
 
   constructor() {
-    // Every opening starts with the required fields only.
+    // Every opening starts quick, or detailed when the caller asks (an edit shows every field). Set on the opening
+    // itself: a value bound while the window was closed would otherwise be wiped by the reset.
     effect(() => {
-      if (!this.open()) untracked(() => this.detailed.set(false));
+      const open = this.open();
+      untracked(() => this.detailed.set(open && this.startDetailed()));
     });
   }
 

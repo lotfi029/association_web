@@ -112,6 +112,7 @@ const EMPTY_ADD: AddDraft = { categoryId: '', beneficiaryId: '', monthlyAmount: 
     <ams-quick-create [(open)]="addOpen" title="إضافة بند كفالة" [subtitle]="familyName()" saveLabel="حفظ البند" [busy]="busy()" [dirty]="addDirty()" testId="spn-add-dialog" (saved)="saveAdd()">
       <div class="dlg-form">
         <ams-field label="نوع الكفالة" kind="select" [options]="categoryOptions()" [value]="add().categoryId" [error]="errors()['categoryId'] ?? null" hint="من فئات شجرة الاحتياجات المعلَّمة «قابل للكفالة»." (valueChange)="patch('categoryId', $any($event) ?? '')" data-testid="spn-category" />
+        <ams-field label="الفرد" kind="select" [options]="personOptions()" [value]="add().beneficiaryId" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="spn-person" />
         <ams-field label="المبلغ الشهري المطلوب" kind="number" [step]="0.01" [minValue]="0" [value]="add().monthlyAmount" [error]="errors()['monthlyAmount'] ?? null" (valueChange)="patch('monthlyAmount', $any($event))" data-testid="spn-amount" />
         <p class="note">يُسجَّل البند بحالة «انتظار» ويظهر في «احتياجات بانتظار كافل».</p>
         @if (noCategories()) {
@@ -122,7 +123,6 @@ const EMPTY_ADD: AddDraft = { categoryId: '', beneficiaryId: '', monthlyAmount: 
         }
       </div>
       <div qcDetails class="dlg-form">
-        <ams-field label="الفرد" kind="select" [options]="personOptions()" [value]="add().beneficiaryId" (valueChange)="patch('beneficiaryId', $any($event) ?? '')" data-testid="spn-person" />
         <ams-field label="الأولوية" kind="select" [options]="priorityOptions" [value]="add().priority" (valueChange)="patch('priority', $any($event) ?? 'Normal')" data-testid="spn-priority" />
       </div>
     </ams-quick-create>

@@ -6,7 +6,7 @@ import { AmsQuickCreate } from './quick-create';
 
 @Component({
   imports: [AmsQuickCreate],
-  template: `<ams-quick-create [(open)]="open" [(detailed)]="detailed" title="صنف جديد" [showMore]="showMore()" [detailsInline]="inline()" (saved)="saves = saves + 1" (more)="mores = mores + 1">
+  template: `<ams-quick-create [(open)]="open" [(detailed)]="detailed" title="صنف جديد" [showMore]="showMore()" [detailsInline]="inline()" [startDetailed]="startDetailed()" (saved)="saves = saves + 1" (more)="mores = mores + 1">
     <input id="name" aria-label="الاسم" />
     <div qcDetails><input id="extra" aria-label="الوصف" /></div>
   </ams-quick-create>`,
@@ -16,6 +16,7 @@ class Host {
   readonly detailed = signal(false);
   readonly showMore = signal(true);
   readonly inline = signal(true);
+  readonly startDetailed = signal(false);
   saves = 0;
   mores = 0;
 }
@@ -59,14 +60,25 @@ describe('ams-quick-create (FW)', () => {
   });
 
   it('starts quick again after a close', async () => {
-    const { fixture, host } = await setup((h) => h.detailed.set(true));
+    const { fixture, host } = await setup((h) => h.startDetailed.set(true));
     expect(document.getElementById('extra')).not.toBeNull();
+    host.startDetailed.set(false);
     host.open.set(false);
     await settle(fixture);
     host.open.set(true);
     await settle(fixture);
     expect(host.detailed()).toBe(false);
     expect(document.getElementById('extra')).toBeNull();
+  });
+
+  it('opens detailed when startDetailed is set while it was closed (an edit shows every field)', async () => {
+    const { fixture, host } = await setup((h) => h.open.set(false));
+    host.startDetailed.set(true);
+    await settle(fixture);
+    host.open.set(true);
+    await settle(fixture);
+    expect(host.detailed()).toBe(true);
+    expect(document.getElementById('extra')).not.toBeNull();
   });
 
   it('hides «المزيد» when the entity has no optional field', async () => {

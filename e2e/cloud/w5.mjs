@@ -86,12 +86,14 @@ try {
   await visit(kms.page, `/kitchen/meals?open=${mealPurchase}`);
   await pickKitchen(kms.page, f.ids.kitchen);
   await drawer(kms.page).first().getByRole('button', { name: 'إنتاج هذه الوجبة' }).click();
+  // FW: the window asks the servings and the kitchen; «متابعة» opens the drawer and checks availability at once.
+  const quick = kms.page.locator('[role="dialog"]:has(.qc)');
+  await field(quick, 'عدد الحصص').locator('input').fill('10');
+  await field(quick, 'المطبخ').locator('select').selectOption(f.ids.kitchen);
   const req = kms.page.locator('.ams-drawer', { hasText: 'فحص توفر المكوّنات' }).last();
-  await field(req, 'عدد الحصص').locator('input').fill('10');
-  await field(req, 'المطبخ').locator('select').selectOption(f.ids.kitchen);
   const [avail] = await Promise.all([
     kms.page.waitForResponse((r) => r.url().includes(`/api/kitchen/meals/${mealPurchase}/availability`)),
-    req.getByRole('button', { name: 'فحص توفر المكوّنات' }).click(),
+    quick.locator('[data-testid="dialog-save"] button').click(),
   ]);
   const availBody = await avail.json();
   await req.locator('table.lines').waitFor();
@@ -139,11 +141,13 @@ try {
     await visit(kms.page, '/kitchen/production');
     await pickKitchen(kms.page, f.ids.kitchen);
     await kms.page.getByRole('button', { name: 'طلب إنتاج وجبة' }).click();
+    // FW: the window asks meal, servings and kitchen; «متابعة» opens the drawer, which checks at once.
+    const w = kms.page.locator('[role="dialog"]:has(.qc)');
+    await field(w, 'الوجبة').locator('select').selectOption(meal);
+    await field(w, 'عدد الحصص').locator('input').fill(String(servings));
+    await field(w, 'المطبخ').locator('select').selectOption(f.ids.kitchen);
+    await w.locator('[data-testid="dialog-save"] button').click();
     const d = kms.page.locator('.ams-drawer', { hasText: 'فحص توفر المكوّنات' }).last();
-    await field(d, 'الوجبة').locator('select').selectOption(meal);
-    await field(d, 'عدد الحصص').locator('input').fill(String(servings));
-    await field(d, 'المطبخ').locator('select').selectOption(f.ids.kitchen);
-    await d.getByRole('button', { name: 'فحص توفر المكوّنات' }).click();
     await d.locator('table.lines').waitFor();
     const [res] = await Promise.all([
       kms.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/kitchen/production-requests')),

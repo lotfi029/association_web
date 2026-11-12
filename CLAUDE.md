@@ -368,6 +368,10 @@ Contract: API `## UOM`. **Release API and web together.**
   Choosing an item gives its default unit. A line prefilled from a PO, a kitchen request or an issue keeps its unit
   (locked). The quantity step, the preview (`unitOfMeasureId`), the batch options and the body all use the line's unit.
   «الإجمالي» is shown per unit when lines differ.
+- **A locked PO / kitchen-request line with no known unit id sends no unit** (a kitchen role's product lookup has the default
+  unit's name, not its id): the API uses the item's default. It shows that name and follows its fraction rule.
+- **Only a caller with `Inventory.StockEntries.View` loads the source's stock rows** for a line's unit choices; a kitchen-side
+  caller is offered the active units instead (zero 403).
 - **Count rows are per (item, batch, unit):**
   - an added row picks a unit;
   - the same item can be added again in another unit (`addRowBlock(..., unitId)`).
@@ -388,7 +392,8 @@ the rest. Proof: `e2e/cloud/fw.mjs [inventory|kitchen|people|finance|hr]`.
   «المزيد من التفاصيل» grows the window (`sm` → `md`). Each opening starts quick; growing moves focus into the new fields.
 - **Short forms (pattern A):** the list keeps its model, check and save. The window calls the save on `(saved)`, and the
   save closes it, so a failed save keeps it open.
-  - A form that serves create AND edit binds `[detailed]` to edit mode, so editing still shows every field.
+  - A form that serves create AND edit passes `[startDetailed]` = edit mode, so editing shows every field. It is applied
+    each time the window opens; never bind `[detailed]` for this (the closed-window reset would wipe it).
   - A shared form component that grows itself takes a `compact` input (`transaction-form`, `employee-create-form`,
     `leave-request-form`; the last two also `embedded`, so the window owns the buttons).
   - `showMore=false` when nothing is optional.

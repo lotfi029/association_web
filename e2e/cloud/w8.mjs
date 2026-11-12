@@ -59,7 +59,9 @@ try {
   const fundName = `KPROOF-صندوق W8 ${tag}`;
   await field(fundForm, 'الكود').locator('input').fill(numbers.fundCode);
   await field(fundForm, 'الاسم').locator('input').fill(fundName);
-  await field(fundForm, 'ملاحظات').locator('input').fill('KPROOF W8: صندوق تجريبي');
+  // FW: the fund's notes are under «المزيد من التفاصيل».
+  await fms.page.locator('[data-testid="quick-more"] button').click();
+  await field(fms.page.locator('[data-testid="quick-details"]'), 'ملاحظات').locator('input').fill('KPROOF W8: صندوق تجريبي');
   const [fundRes] = await Promise.all([post(fms.page, '/api/finance/funds'), fms.page.getByRole('button', { name: 'إنشاء الصندوق' }).click()]);
   const fundId = (await fundRes.json()).id;
   proof.check('W8 FinanceManager: «إنشاء الصندوق» → POST 201', fundRes.status() === 201, `${numbers.fundCode} ${fundName}`);
@@ -94,7 +96,8 @@ try {
   await field(accForm, 'الاسم').locator('input').fill(accName);
   await field(accForm, 'النوع').locator('select').selectOption('Cash');
   await field(accForm, 'الصندوق').locator('select').selectOption(fundId);
-  await field(accForm, 'الرصيد الافتتاحي').locator('input').fill('150.50');
+  await fms.page.locator('[data-testid="quick-more"] button').click(); // FW: the opening balance is under «المزيد»
+  await field(fms.page.locator('[data-testid="quick-details"]'), 'الرصيد الافتتاحي').locator('input').fill('150.50');
   const [accRes] = await Promise.all([post(fms.page, '/api/finance/accounts'), fms.page.getByRole('button', { name: 'إنشاء الحساب' }).click()]);
   const accountId = (await accRes.json()).id;
   const account = await lib.api('GET', `/api/finance/accounts/${accountId}`, fm);

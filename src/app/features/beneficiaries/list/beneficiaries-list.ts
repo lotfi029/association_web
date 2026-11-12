@@ -35,6 +35,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
 import { selectableUnder } from '../needs/need-view';
 import { FamilyCreate } from '../create/family-create';
+import { FamilyQuickStart, type FamilyPreset } from '../create/family-quick-start';
 import { FamilyExport } from '../export/family-export';
 import { caseTypeNames } from '../family/case-type-names';
 
@@ -94,7 +95,7 @@ const GROUP_PARAM: Readonly<Record<string, string>> = {
     AmsFacetPanel,
     AmsFilterBar,
     AmsKpiRow,
-    FamilyCreate,
+    FamilyCreate, FamilyQuickStart,
     FamilyExport,
   ],
   templateUrl: './beneficiaries-list.html',
@@ -399,10 +400,18 @@ export class BeneficiariesListPage {
 
   // ─── create ──────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly createOpen = signal(false);
+  /** FW: «تسجيل مستفيد» opens the small window first; «متابعة» opens the register wizard with its choices. */
+  protected readonly quickOpen = signal(false);
+  protected readonly createPreset = signal<FamilyPreset | null>(null);
+
+  protected startCreate(preset: FamilyPreset): void {
+    this.createPreset.set(preset);
+    this.createOpen.set(true);
+  }
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
-    openOnNewParam(() => this.canCreate(), () => true, () => this.createOpen.set(true));
+    openOnNewParam(() => this.canCreate(), () => true, () => this.quickOpen.set(true));
     // P10: an old `?open=<id>` link (the list's drawer) lands on the household's page.
     const open = this.route.snapshot.queryParamMap.get('open');
     if (open) void this.router.navigate(['/beneficiaries', open], { replaceUrl: true });

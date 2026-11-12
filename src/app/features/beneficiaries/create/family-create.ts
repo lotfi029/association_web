@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TERMS } from '@core/terms/terms';
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -11,6 +11,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { firstValueFrom } from 'rxjs';
 import { existingMember, familyErrorCode, validationMessages } from '../family-errors';
+import type { FamilyPreset } from './family-quick-start';
 import { FamilyInfoForm } from '../family/family-info-form';
 import { useFamilyInfoLookups } from '../family/family-info-lookups';
 import { emptyFamilyInfo, familyInfoErrors, toFamilyRequest, type FamilyInfoDraft } from '../family/family-info-model';
@@ -87,6 +88,8 @@ export class FamilyCreate {
   protected readonly errorMap = ERROR_MAP;
 
   readonly open = input(false);
+  /** FW: the quick window's choices - filled in when the wizard opens. */
+  readonly preset = input<FamilyPreset | null>(null);
   readonly closed = output<void>();
   readonly created = output<string>();
 
@@ -136,6 +139,14 @@ export class FamilyCreate {
     if (Object.keys(errs).length) this.tried.set(true);
     return errs;
   };
+
+  constructor() {
+    effect(() => {
+      if (!this.open()) return;
+      const preset = untracked(() => this.preset());
+      if (preset) untracked(() => this.family.set({ ...emptyFamilyInfo(), nameAr: preset.nameAr, governorateId: preset.governorateId, caseTypeIds: preset.caseTypeIds }));
+    });
+  }
 
   protected reset(): void {
     this.family.set(emptyFamilyInfo());

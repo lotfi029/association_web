@@ -71,30 +71,34 @@
   }
 </section>
 
-<ams-dialog
+<ams-quick-create
   [(open)]="dialogOpen"
+  [detailed]="!!editing()"
   [title]="dialogTitle()"
-  size="sm"
   [busy]="busy()"
   [dirty]="dirty()"
   [testId]="'ben-settings-form-' + section().id"
+  [saveLabel]="editing() ? 'حفظ' : 'إنشاء'"
+  [showMore]="hasCode() || isPriority()"
   (saved)="save()"
 >
   <div class="lookup__form">
     <ams-field label="الاسم بالعربية" [value]="draft().nameAr" [error]="nameError()" (valueChange)="patch('nameAr', $any($event) ?? '')" />
-    @if (hasCode()) {
-      <ams-field label="كود المحافظة في الرقم القومي" [optional]="true" hint="رقمان" [value]="draft().code" (valueChange)="patch('code', $any($event) ?? '')" />
-    }
     @if (parentKind() && !editing()) {
       <p class="lookup__note">{{ parentLabel() }}: {{ parentName() ?? 'اختر من الفلتر أعلى القائمة' }}</p>
+    }
+    @if (error()) {
+      <p class="inline-error" role="alert">{{ error() }}</p>
+    }
+  </div>
+  <div qcDetails class="lookup__form">
+    @if (hasCode()) {
+      <ams-field label="كود المحافظة في الرقم القومي" [optional]="true" hint="رقمان" [value]="draft().code" (valueChange)="patch('code', $any($event) ?? '')" />
     }
     @if (isPriority()) {
       <ams-field label="الترتيب" kind="number" [minValue]="1" [maxValue]="1000" [value]="draft().rank" (valueChange)="patch('rank', $any($event))" />
       <ams-field label="اللون" kind="select" [options]="toneOptions" [value]="draft().colorToken" (valueChange)="patch('colorToken', $any($event) ?? 'warning')" />
       <p class="lookup__preview">معاينة: <ams-pill [variant]="priorityVariant(draft().colorToken)">{{ draft().nameAr || 'الأولوية' }}</ams-pill></p>
     }
-    @if (error()) {
-      <p class="inline-error" role="alert">{{ error() }}</p>
-    }
   </div>
-</ams-dialog>
+</ams-quick-create>

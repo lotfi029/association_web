@@ -10,7 +10,7 @@ import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
-import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { SPONSOR_TYPES, type SponsorType } from '../sponsor-types';
 
@@ -45,26 +45,28 @@ interface Draft {
  */
 @Component({
   selector: 'app-sponsor-dialog',
-  imports: [AmsDialog, AmsField],
+  imports: [AmsQuickCreate, AmsField],
   template: `
-    <ams-dialog [(open)]="open" [title]="title()" [subtitle]="source()?.nameAr ?? null" size="md" [busy]="busy()" [dirty]="dirty()" testId="sponsor-dialog" [saveLabel]="graceFailed() ? 'إعادة حفظ أيام المهلة' : 'حفظ'" (saved)="save()">
+    <ams-quick-create [(open)]="open" [detailed]="editing()" [title]="title()" [subtitle]="source()?.nameAr ?? null" [busy]="busy()" [dirty]="dirty()" testId="sponsor-dialog" [saveLabel]="graceFailed() ? 'إعادة حفظ أيام المهلة' : 'حفظ'" (saved)="save()">
       <div class="dlg-form">
         @if (graceFailed()) {
           <p class="field-warning" role="status" data-testid="sponsor-grace-failed">تم حفظ الكافل؛ تعذّر حفظ أيام المهلة. {{ graceError() }}</p>
         }
         <ams-field label="الاسم" [value]="draft().nameAr" [error]="errors()['nameAr'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="sponsor-name" />
         <ams-field label="نوع الكافل" kind="select" [options]="typeOptions" [value]="draft().supplierType" [error]="errors()['supplierType'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('supplierType', $any($event) ?? '')" data-testid="sponsor-type" />
+        @if (error(); as e) {
+          <p class="inline-error" role="alert" data-testid="sponsor-error">{{ e }}</p>
+        }
+      </div>
+      <div qcDetails class="dlg-form">
         <ams-field label="الهاتف" [optional]="true" hint="يفضل إضافة رقم للتواصل" [value]="draft().phone" [error]="errors()['phone'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('phone', $any($event) ?? '')" data-testid="sponsor-phone" />
         <ams-field label="البريد الإلكتروني" [optional]="true" [value]="draft().email" [error]="errors()['email'] ?? null" [disabled]="graceFailed()" (valueChange)="patch('email', $any($event) ?? '')" />
         <ams-field label="مسؤول التواصل" [optional]="true" [value]="draft().contactPerson" [disabled]="graceFailed()" (valueChange)="patch('contactPerson', $any($event) ?? '')" />
         @if (canGrace()) {
           <ams-field label="أيام المهلة قبل التأخر" kind="number" [step]="1" [minValue]="0" [maxValue]="60" [optional]="true" [hint]="graceHint()" [value]="draft().grace" [error]="errors()['grace'] ?? null" (valueChange)="patch('grace', $any($event))" data-testid="sponsor-grace" />
         }
-        @if (error(); as e) {
-          <p class="inline-error" role="alert" data-testid="sponsor-error">{{ e }}</p>
-        }
       </div>
-    </ams-dialog>
+    </ams-quick-create>
   `,
   styles: `
     .dlg-form { display: flex; flex-direction: column; gap: var(--s3); }
@@ -89,6 +91,8 @@ export class SponsorDialog {
 
   protected readonly canGrace = computed(() => this.permissions.has(FinancePermissions.Sponsorships.Manage));
   protected readonly typeOptions: readonly FieldOption[] = SPONSOR_TYPES.map((t) => ({ value: t, label: enumLabel('supplierType', t) }));
+  /** FW: a new sponsor starts with the name and type; editing shows every field. */
+  protected readonly editing = computed(() => !!(this.source()?.id || this.savedId()));
   protected readonly title = computed(() => (this.source()?.id || this.savedId() ? 'تعديل كافل' : 'إضافة كافل'));
   protected readonly draft = signal<Draft>({ nameAr: '', supplierType: '', phone: '', email: '', contactPerson: '', grace: null });
   protected readonly errors = signal<Readonly<Record<string, string>>>({});

@@ -5,41 +5,37 @@
   </div>
   @if (permissions.has(SuppliersPermissions.Suppliers.Create)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(!showCreateForm())">
-        {{ showCreateForm() ? 'إغلاق' : 'إضافة مورد أو متبرع' }}
+      <ams-button variant="primary" (click)="showCreateForm.set(true)">
+        إضافة مورد أو متبرع
       </ams-button>
     </div>
   }
 </div>
 
-@if (showCreateForm()) {
-  <ams-card heading="إضافة مورد أو متبرع">
-    <div class="formgrid">
-      <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-      <ams-field
-        label="النوع"
-        kind="select"
-        [options]="supplierTypeOptions"
-        [value]="createForm().supplierType"
-        (valueChange)="updateCreateField('supplierType', $any($event))"
-      />
-      <ams-field label="الهاتف (اختياري)" [value]="createForm().phone" (valueChange)="updateCreateField('phone', $any($event))" />
-      <ams-field label="البريد (اختياري)" [value]="createForm().email" (valueChange)="updateCreateField('email', $any($event))" />
-      <ams-field
-        label="مسؤول التواصل (اختياري)"
-        [value]="createForm().contactPerson"
-        (valueChange)="updateCreateField('contactPerson', $any($event))"
-      />
-    </div>
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="form-actions">
-      <ams-button variant="primary" size="sm" [disabled]="creating()" (click)="submitCreate()">حفظ</ams-button>
-      <ams-button variant="ghost" size="sm" (click)="showCreateForm.set(false)">إلغاء</ams-button>
-    </div>
-  </ams-card>
-}
+<ams-quick-create [(open)]="showCreateForm" title="إضافة مورد أو متبرع" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
+  <div class="formgrid">
+    <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
+    <ams-field
+      label="النوع"
+      kind="select"
+      [options]="supplierTypeOptions"
+      [value]="createForm().supplierType"
+      (valueChange)="updateCreateField('supplierType', $any($event))"
+    />
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field label="الهاتف (اختياري)" [value]="createForm().phone" (valueChange)="updateCreateField('phone', $any($event))" />
+    <ams-field label="البريد (اختياري)" [value]="createForm().email" (valueChange)="updateCreateField('email', $any($event))" />
+    <ams-field
+      label="مسؤول التواصل (اختياري)"
+      [value]="createForm().contactPerson"
+      (valueChange)="updateCreateField('contactPerson', $any($event))"
+    />
+  </div>
+</ams-quick-create>
 
 <ams-card [flush]="true">
   <label class="checkbox-row toolbar-check">

@@ -10,7 +10,7 @@ import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
 import type { CaseLookupItem } from '@data/beneficiaries/models/case-data.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -49,7 +49,7 @@ const EMPTY: Draft = { nameAr: '', code: '', rank: null, colorToken: 'warning' }
  */
 @Component({
   selector: 'app-lookup-section',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsEmpty, AmsField, AmsPill, AmsTable],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsQuickCreate, AmsEmpty, AmsField, AmsPill, AmsTable],
   templateUrl: './lookup-section.html',
   styleUrl: './lookup-section.scss',
 })

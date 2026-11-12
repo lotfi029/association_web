@@ -6,7 +6,7 @@
   <div class="pagehead__actions">
     <app-family-export />
     @if (canCreate()) {
-      <ams-button variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">تسجيل مستفيد</ams-button>
+      <ams-button variant="primary" (click)="quickOpen.set(true)" data-testid="family-create-open">تسجيل مستفيد</ams-button>
     }
   </div>
 </div>
@@ -153,4 +153,5 @@
   </div>
 </ams-facet-layout>
 
-<app-family-create [open]="createOpen()" (closed)="createOpen.set(false)" (created)="onCreated($event)" />
+<app-family-quick-start [(open)]="quickOpen" (continued)="startCreate($event)" />
+<app-family-create [open]="createOpen()" [preset]="createPreset()" (closed)="createOpen.set(false)" (created)="onCreated($event)" />

@@ -97,6 +97,8 @@ try {
   ]);
   const availBody = await avail.json();
   await req.locator('table.lines').waitFor();
+  // FW: the drawer checks at once on open, so the sponsor's name may still be resolving when the table shows.
+  await req.locator('ams-supplier-lookup-picker', { hasText: donorName }).waitFor({ timeout: 10000 }).catch(() => {});
   const banner = (await req.locator('.banner').innerText()).trim();
   proof.check('W7 KitchenManager: the check shows the P6 table and «بعض المكوّنات ناقصة» (PurchaseNeeded), the sponsor defaults to the meal\'s',
     availBody.status === 'PurchaseNeeded' && banner.includes('ناقصة') && (await req.locator('ams-supplier-lookup-picker').innerText()).includes(donorName),

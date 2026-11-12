@@ -181,6 +181,8 @@ export class StockEntryFormPage {
     return !!p && canSubmitPurpose(p, this.has);
   });
   protected readonly canOverrideBatch = this.has('Inventory.Batches.OverrideAllocation') && this.has('Inventory.StockEntries.View');
+  /** The source's stock rows (`available-stock`) are an inventory read; a kitchen-side caller never asks for them. */
+  private readonly canReadStock = this.has('Inventory.StockEntries.View');
   protected readonly fields = computed(() => warehouseFields(this.type()));
   protected readonly needsReason = computed(() => {
     const p = this.purpose();
@@ -321,7 +323,7 @@ export class StockEntryFormPage {
       const issue = this.linkedIssue.hasValue() ? this.linkedIssue.value() : null;
       const ids = [...new Set((issue?.items ?? []).filter((i) => i.productId === line.productId && i.unitOfMeasureId).map((i) => i.unitOfMeasureId!))];
       options = ids.map((id) => ({ value: id, label: name(id) }));
-    } else if (this.drawsStock()) {
+    } else if (this.drawsStock() && this.canReadStock) {
       const key = this.batchKey(line);
       const byUnit = new Map<string, number>();
       for (const r of key ? (this.batchOptions().get(key) ?? []) : []) {
@@ -469,8 +471,9 @@ export class StockEntryFormPage {
       this.purpose();
       untracked(() => {
         for (const line of lines) this.schedulePreview(line);
-        // UOM: the source's stock rows also give a drawing line its unit choices, so they load for every caller.
-        if (this.drawsStock() && this.purpose() !== 'FamilyReturn') for (const line of lines) this.loadBatchOptions(line);
+        // UOM: the source's stock rows also give a drawing line its unit choices. They need StockEntries.View (a kitchen
+        // role on its own store has only the kitchen side): without it the line offers the active units (unitOptions).
+        if (this.drawsStock() && this.purpose() !== 'FamilyReturn' && this.canReadStock) for (const line of lines) this.loadBatchOptions(line);
       });
     });
 

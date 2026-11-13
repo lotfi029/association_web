@@ -35,6 +35,9 @@ import { MealBatchCache } from './meal-batch-cache';
 import { MasterDataApiService } from './services/master-data-api.service';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
 
+/** INV3-W0: the V3 API has no batch read; kept as a constant so the dead branch below stays typed until W1 removes it. */
+const INV3_NO_BATCHES = true;
+
 /** The cross-module normalized shape every consumer reads, regardless of which HTTP source fed
  * it (a product looks the same to an `ams-entity-picker` whether it came from
  * `/api/inventory/products` or `/api/kitchen/lookups/products`). */
@@ -446,9 +449,9 @@ export class ReferenceStore {
   private loadBatches(key: string): Promise<void> {
     const running = this.batchLoads.get(key);
     if (running) return running;
-    if (!this.permissions.has(InventoryPermissions.Batches.View) && !this.permissions.has(KitchenPermissions.Store.View)) {
-      return Promise.resolve();
-    }
+    // INV3-W0: API V3 has no batches (`/api/inventory/batches` is removed, `Inventory.Batches.*` left the catalog), so the
+    // cache never loads; W1 deletes it with `batchLabel`/`batchesOf`.
+    if (INV3_NO_BATCHES) return Promise.resolve();
     const load = (async () => {
       const rows = new Map<string, ReferenceBatch>();
       for (let page = 0; ; page++) {

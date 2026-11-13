@@ -10425,3 +10425,51 @@ Verdicts and fixes: API `docs/RVF-RUN-STATE.md` `## RVF-LOW` (W1-W9). Rules: CLA
   no longer offers the two retired settings (API A7).
 - Proof: `e2e/cloud/rvl.mjs` (18 checks, all pass); specs 596 (+ `segmented.spec.ts`); lint, `tsc`, date / hex / nameEn /
   resource gates 0.
+
+## INV3-W0 — web V3 contract baseline (2026-11-13)
+
+**Scope:** the W0 step of the web V3 plan, with corrections WC1–WC12. No screen is rebuilt yet. Branch `inv-v3`, from
+`claude/festive-mayer-tn3amq` @ `6c2ac9e`. Built against API `inv-v3` @ `551ff9e`, running locally on `:5280` against the
+dev database. The full facts are in `docs/INV3-WEB-RUN-STATE.md`.
+
+**What landed:**
+- **`src/app/data/inventory/inv3-baseline.ts`:**
+  - the 176 `/api/inventory` routes from the running API's `GET /openapi/v1.json`, and the 23 removed prefixes;
+  - catalog 195, and the `allowedActions` words;
+  - the document routes and statuses;
+  - the paging facts (0-based, `X-Total-Count`) and concurrency facts (no client version; 409 `Conflict` or
+    `Concurrency.Conflict`);
+  - item groups ≤ 5 levels (WC5: the tree UI stays); item code `ITM-`.
+- **`permissions.ts` = the live catalog:** `GET /api/permissions/catalog` (200, 195 entries), and the diff against the web
+  mirror is empty both ways. Changes:
+  - added `ItemAttributes.*` (3), `OpeningBalances.*` (4), `Adjustments.Approve` and `Receipts.OverReceive`;
+  - removed `Batches.*`;
+  - `ia.spec` 188 → 195; permission-entity labels 55 → 58.
+- **Batches tab removed** (the typed catalog forced it). The `/inventory/batches` redirect now lands on the balances tab,
+  and the fixture was hand-edited. `ReferenceStore.loadBatches` returns at once (V3 has no batch read).
+- **`scripts/inv3-route-gate.mjs` + `scripts/inv3-route-offenders.txt`** (48 files), added to CI after the resource gate.
+- **`e2e/cloud/inv3-seed.mjs` + `inv3-seed.json`** (WC11).
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `bash scripts/cloud-setup.sh` (API repo) | `API healthy on http://localhost:5280`; six migration sets applied, no change |
+| 2 | Catalog diff (`node permdiff.cjs`) | `web 195 cat 195 [] []`; `InventoryPermissions consts 47` |
+| 3 | `node scripts/inv3-route-gate.mjs` | `ok (48 listed file(s) still to rewrite, 23 removed prefixes)` |
+| 4 | Gate positive controls | new `/api/inventory/batches?x=1` caller → exit 1; `/api/inventory/stock-issues` literal → exit 0; stale list entry → exit 1; restored → exit 0 |
+| 5 | `node e2e/cloud/inv3-seed.mjs` (run 1) | `inv3-seed: 4 items + 4 variants, 3 warehouses, 2 families` |
+| 6 | Runs 2 and 3 | `cmp` of the JSON output: identical (idempotent) |
+| 7 | psql: `KPROOF-INV3` items | 8 rows: the template, `…-RICE-1KG-DOHA` / `-1KG-NILE` / `-5KG-DOHA` / `-5KG-NILE`, the oil, the sugar, and `…-WCHAIR` (`IsLendable` t); Arabic names intact |
+| 8 | psql: item units / warehouses | oil carton 12, sugar sack 50; `KPROOF-INV3-RCV` RequireReceiving t; `KPROOF-INV3-MAIN` with 1 keeper |
+| 9 | `npx ng build` | 0 |
+| 10 | `npx ng lint` | `All files pass linting.` |
+| 11 | `npx ng test --watch=false` | `Test Files 87 passed (87)`, `Tests 596 passed (596)` |
+| 12 | hex / date / nameen / resource / secret gates | all 0 |
+
+**AF list:** AF-1, AF-2, AF-4, AF-5 and AF-6 are open. AF-3 is done. New:
+- **AF-7:** Storekeeper balance and ledger reads (`Stock.View` / `Transactions.View` gate nothing in V3);
+- **AF-8:** stale-edit detection on documents (owner's call);
+- **AF-9:** the PO add-line endpoint drops `uomId`.
+
+The table is in the run-state doc, §4.

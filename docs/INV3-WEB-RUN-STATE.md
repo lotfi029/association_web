@@ -1,0 +1,202 @@
+# INV3-W: web V3 run state
+
+**Branch:** web `inv-v3` (from `claude/festive-mayer-tn3amq` @ `6c2ac9e`). One commit per phase, pushed after each. No PR
+and no merge.
+
+**API it is built against:** association_api `inv-v3` @ `551ff9e` (INV3-P7). That is also what
+`src/app/data/inventory/inv3-baseline.ts` records.
+
+**Release gates:**
+- **C7:** web V3 ships only together with API V3.
+- **C3:** both ship only after the kitchen plan.
+
+**Plan:** the INV3-W web V3 plan, approved with corrections WC1–WC12. The review that motivated them,
+`docs/INV3-WEB-PLAN-REVIEW.md`, is not in this repo; the corrections were taken from the owner's run prompt.
+
+| Phase | State | Commit |
+|---|---|---|
+| W0 contract baseline | done (this doc) | see PROGRESS `## INV3-W0` |
+| W1 data layer + reference store | waiting for "go" | |
+| W2 (W2a / W2b) five documents | — | |
+| W3 masters | — | |
+| W4 lending | — | |
+| W5 reports, dashboard, cross-module | — | |
+| W6 sweep, e2e port, docs | — | |
+| W7 fresh-database acceptance | — | |
+
+## 1. API facts (WC3 / WC6 / WC9), read from the running API and its endpoint source
+
+Rules that hold for **every** V3 endpoint the web uses (checked, not assumed):
+- **`page` is 0-based on the wire.** `OptionalPaging.ToPagedListAsync`: `page * size`. The reports use
+  `ReportPaging.Of`, and the lending lists use `Skip(page * size)`.
+- **The total is `X-Total-Count`.** `ListResults.Ok` / `ListResults.WriteTotal` set it, or the report endpoint sets it
+  itself (ledger, balance).
+- **A bare-array list with no `page` returns the whole list.** Page size defaults to 20 (max 500). A report defaults to
+  50 rows a page.
+- **A `?format=csv` report** checks `Inventory.Reports.Export` at the endpoint, before the query runs.
+
+| Route | Gate | Filters (query) | Paging / total | Shape |
+|---|---|---|---|---|
+| `GET /items` | `Products.View` | `search`, `groupId`, `kind` (`Plain`\|`Template`\|`Variant`, **one value**), `templateId`, `lendable`, `includeInactive`, `includeSubgroups` | optional, 0-based, `X-Total-Count` | `ItemSummary[]` (no balance, no unit name) |
+| `GET /items/{id}` | `Products.View` | — | — | `ItemDetail` (uoms, `uomLocked`, `lendableLocked`, variant values) |
+| `GET /items/{id}/uoms` | `Products.View` | — | — | `ResolvableUom[]` (`uomId`, `nameAr`, `factor`, `source` Stock/Item/Global/Reverse) |
+| `GET /items/{id}/reorder-levels` | `Products.View` | — | — | `{warehouseId, minQty}[]` |
+| `POST /items/{id}/variants/preview` | `Products.View` | body `valueIds` | — | `{code, nameAr, variantKey, valueIds, exists}[]` |
+| `GET /item-groups` | `Categories.View` | `includeInactive` | whole list | `{id, nameAr, parentId, isActive, level, pathAr}[]` |
+| `GET /item-attributes` | `ItemAttributes.View` or `Products.View` | — | whole list | attributes with their values |
+| `GET /uoms` | `Units.View` or `StockEntries.View` or `StockCounts.View` | `includeInactive` | whole list | units (`allowsFractions`) |
+| `GET /uom-conversions` | `Units.View` | — | whole list | `{id, fromUomId, toUomId, factor}[]` |
+| `GET /uom-conversions/test` | `Units.View` or `Products.View` | `itemId`, `uomId`, `qty` | — | `{factor, source, stockQty}` |
+| `GET /{opening-balances\|purchase-receipts\|stock-issues\|stock-transfers\|stock-adjustments}` | `OpeningBalances.View` / `StockEntries.View` (PR, SI, ST) / `StockCounts.View` (SA) | `status`, `warehouseId`, `from`, `to`, `search`, `supplierId`, `familyId`, `isReturn` | optional, 0-based, `X-Total-Count` | `DocumentSummary[]` |
+| `GET /{type}/{id}` + `/preview` | the type's View | — | — | `DocumentDetail` (lines carry item code + name) / `DocumentPreview` (rows carry ids only) |
+| `GET /documents` | any of `StockEntries.View`, `StockCounts.View`, `OpeningBalances.View` | the same + `docType` | optional, 0-based, `X-Total-Count` | `DocumentSummary[]`; a type the caller can't view is not filtered out by type permission, only by warehouse scope (see G5) |
+| `GET /reports/stock-ledger` | `Reports.View` | `itemId`, `templateId`, `warehouseId`, `voucherType`, `from`, `to` | 0-based, default 50, `X-Total-Count` | `{openingQty, openingValue, totalCount, rows}` |
+| `GET /reports/stock-balance` | `Reports.View` | `warehouseId`, `groupId`, `belowMinimum`, `groupBy` (item\|template\|group\|warehouse), `asOf` | same | `{asOf, groupBy, totalValue, totalCount, rows}` |
+| `GET /reports/low-stock` | `Reports.View` | `warehouseId` | same | `LowStockRow[]` |
+| `GET /reports/issues-by-family` | `Reports.View` | `familyId`, `from`, `to` | same | `IssuesByFamilyRow[]` |
+| `GET /reports/receipts-by-supplier` | `Reports.View` | `supplierId`, `kind`, `from`, `to` | same | `ReceiptsBySupplierRow[]` |
+| `GET /dashboard` | `Dashboard.View` | `warehouseId` | — | `{stockValue, kitchenStoreValue, belowMinimum, draftsByType, inTransit, donationsThisMonth, donationsThisMonthValue}` |
+| `GET /lendable-units` | `Lending.View` | `productId` (= the **item** id; the name was kept), `status`, `condition`, `warehouseId`, `supplierId`, `search` | optional, 0-based, `X-Total-Count` | units, with `sourceDocumentId` / `sourceDocumentNumber` |
+| `GET /items/{id}/lending/{overview\|units\|lendings\|events\|history}` | `Lending.View` | `page`, `pageSize` | 0-based, `X-Total-Count` | `LendingItemOverview` … |
+| `GET /lending/reconcile` | `Stock.ViewAllWarehouses` | — | — | `{itemId, itemCode, warehouseId, balance, units}[]` (empty when D18 holds) |
+| `GET /purchase-orders` | `PurchaseOrders.View` | `status`, `warehouseId`, `kind`, `kitchenId`, `supplierId`, `source` | optional, 0-based, `X-Total-Count` | `PurchaseOrderSummary[]` |
+| `GET /warehouses`, `/warehouses/mine` | `Warehouses.View` / any authenticated caller | `includeInactive`, `kind`, `kitchenId` | whole list | unchanged |
+| `GET /settings` | `Settings.View` | — | whole list | `Inventory.ExpiryWarningDays` is retired (not listed) |
+
+**`allowedActions` (lower case):** `edit`, `delete`, `submit`, `dispatch` (a two-step ST), `cancel`, `amend`, `return`
+(PR, SI), `receive` (an InTransit ST, read from the target side).
+
+**`docType`:** `OpeningBalance`, `PurchaseReceipt`, `StockIssue`, `StockTransfer`, `StockAdjustment`.
+
+**`status`:** `Draft`, `Submitted`, `InTransit`, `Cancelled`.
+
+## 2. Concurrency contract (WC7)
+- **No version travels from the client.** `DocumentDetail` has no version field, and no endpoint reads `If-Match`.
+- **How the server serialises writes:** every document write runs `DocumentLoad.ForWriteAsync`, which takes
+  `SELECT … FOR UPDATE` on the document row before reading it, and `xmin` is the row version on `StockDocuments` and
+  `StockDocumentItems`. Two saves of one Draft therefore run one after the other, and **the second one wins**. A stale
+  edit (a page loaded before someone else saved) is **not detected**.
+- **409 responses:**
+  - a lost optimistic race (`DbUpdateConcurrencyException`) or a unique clash (`23505`): 409 with title `Conflict` and no
+    detail;
+  - a deadlock or serialization failure: 409 `Concurrency.Conflict`, with the Arabic detail.
+- **Consistency:** the same holds for every V3 write endpoint (items, groups, attributes, units, POs), so the contract is
+  consistent and **not** a stop condition.
+- **Effect on WC7:** the «تم تعديل المستند من مستخدم آخر — أُعيد التحميل» reload can only fire on a real 409. Detecting a
+  stale edit needs **AF-8** (owner's call, below).
+
+## 3. API rules recorded
+- **WC5, item group depth:** a tree of at most **5** levels (`ItemGroup.MaxDepth = 5`, `Category.TooDeep` with the depth
+  in `Args`). The API sends `level` and `pathAr`. **The CAT tree UI stays** (`util/category-tree.ts`); only its source
+  moves to `/item-groups`.
+- **Item code:** an empty code is generated as `ITM-00001` (`sku_number_seq`, 5 digits, `-`). A hand-typed code is kept.
+- **`/lendable-units` filters:** `productId` (it takes the **item** id), `status`, `condition`, `warehouseId`,
+  `supplierId`, `search`. All three the plan asked about exist; the item filter is named `productId`, not `itemId`.
+- **Lending register** posts an Opening Balance internally (`RegisterLendableUnitsHandler` → `CreateDocumentHandler` +
+  `SubmitDocumentHandler`). The document handlers check no permission themselves (the endpoint does), so a Storekeeper
+  with `Lending.Manage` can register without `OpeningBalances.*`. **A second register for the same item and warehouse is
+  refused** with `OpeningBalance.ItemHasHistory` (`DocumentPosting.cs:38`). This is AF-6.
+- **SA reason:** required free text (`StockErrors.DocReasonRequired`). The prototype offers a fixed list (جرد دوري،
+  تالف، مفقود، منتهي الصلاحية، خطأ إدخال، أخرى); the web offers these as choices and sends the chosen text.
+
+## 4. API follow-ups (AF)
+| AF | What | Needed by | Status |
+|---|---|---|---|
+| AF-1 | `GET /api/inventory/documents/{id}`: `RequireAnyPermission` over the five View permissions; warehouse scope; a missing, out-of-scope **or wrong-type** document → 404 (never 403). Proof: a `StockEntries.View`-only caller gets 404 on an SA and 200 on a PR. | W2 | open |
+| AF-2 | `GET /items?ids=` (≤ 150, inactive included) for R1. **Also needed:** a way to ask for stock items only. Today `kind` takes one value, and a picker needs Plain + Variant: add `kind=Stock`, or accept a comma list. A slim lookup shape is not needed: `ItemSummary` is already slim (no balances). | W1 | open |
+| AF-3 | The role × route gate table (§5). | W0 | **done** (gaps G1–G6 below) |
+| AF-4 | `GET /api/inventory/families/{familyId}/issues`: paged plus a total, **no warehouse scope**, read-only, gated **`Inventory.StockEntries.View`**. That is INV2's `/stock-entries/by-family/{familyId}` gate, read from git (`8671425^:…/StockEntryEndpoints.cs:66-72`), and the web tab's own gate (`distributions-tab.ts:89`). | W5 | open |
+| AF-5 | Document-list filters. Missing today: `purchaseOrderId` and `receiptKind` (Purchase\|Donation). Present: `supplierId`, `familyId`, `isReturn`. **Also:** `DocumentSummary` carries no `reason`, so the list can't show an SA's or an internal SI's reason (the prototype's «الطرف / السبب» column); add a nullable `reason`. | W2 / W5 | open |
+| AF-6 | Register twice for the same item and warehouse: post as VoucherType 10 «تسجيل» (or skip `OpeningBalance.ItemHasHistory` for register only). `VoucherTypeAr` and the web labels follow. Proof: register 2 + 1 gives 3 units, balance 3, reconcile empty. | W4 | open |
+| **AF-7** (new, WC9) | `Inventory.Stock.View` and `Inventory.Transactions.View` gate **nothing** in V3, but the Storekeeper holds both and **not** `Reports.View`. INV2 showed that role balances (`/stock`) and the ledger (`/transactions`). V3's only reads are `/reports/stock-balance`, `/reports/stock-ledger` and `/reports/low-stock` (`Reports.View`). **Fix:** stock-balance and low-stock take `RequireAnyPermission(Reports.View, Stock.View)`; stock-ledger takes `(Reports.View, Transactions.View)`. CSV export stays `Reports.Export`. This also covers the retirement quantity lines (G2). | W1 (badges/screens) / W4 | open |
+| **AF-8** (new, owner's call) | WC7 stale-edit detection: `version` on `DocumentDetail` and `If-Match` (or a `version` field) on header, lines, submit and delete, 409 on a mismatch. Without it, the web follows §2: save, then reload on a real 409. **Recommended:** add it before W2b. | W2 | needs a decision |
+| **AF-9** (new) | `POST /purchase-orders/{id}/lines` drops `uomId`: the endpoint's `LineRequest(ProductId, Quantity, Notes)` never passes it, although `AddPurchaseOrderLineCommand` has `UomId` (`PurchaseOrderEndpoints.cs:55,98`). Add `UomId` to `LineRequest`. | W5 | open |
+
+Each AF is one API commit on `inv-v3`, with a proof in `scripts/kproof/inv3/run.mjs` and a line in the API CLAUDE.md
+`## INV3`.
+
+## 5. Role × route gate table (AF-3)
+Live role claims on the dev database (`hr.AspNetRoleClaims`): **Admin 195, InventoryManager 68, Storekeeper 23**.
+KitchenManager (48) and Cook (26) hold **no** `Inventory.*` claim; INV2 reached them only through the `Kitchen.Store.*`
+alternatives, which V3 removed (C3).
+
+| Screen (V3 plan) | Route it reads | Admin | InventoryManager | Storekeeper | Kitchen roles |
+|---|---|---|---|---|---|
+| Items list / item page | `/items`, `/items/{id}`, `/uoms`, `/item-groups`, `/item-attributes` | ✓ | ✓ | ✓ | — (WD3) |
+| Items list balance and value columns | `/reports/stock-balance?groupBy=item` | ✓ | ✓ | **✗ G3** | — |
+| Units and conversions tab | `/uoms`, `/uom-conversions` | ✓ | ✓ | ✓ | — |
+| Documents: OB | `/opening-balances` | ✓ | ✓ | ✗ (no OB claim, same as INV2 counts) | — |
+| Documents: PR / SI / ST | `/purchase-receipts`, `/stock-issues`, `/stock-transfers` | ✓ | ✓ | ✓ | — (WD3) |
+| Documents: SA | `/stock-adjustments` | ✓ | ✓ | ✗ (same as INV2 counts) | — |
+| Documents: «الكل» | `/documents` | ✓ | ✓ | ✓ (see G5) | — |
+| Line units | `/items/{id}/uoms` | ✓ | ✓ | ✓ | — |
+| Balances page | `/reports/stock-balance` | ✓ | ✓ | **✗ G1** (INV2 `/stock`, `Stock.View`) | — |
+| Ledger page | `/reports/stock-ledger` | ✓ | ✓ | **✗ G1** (INV2 `/transactions`, `Transactions.View`) | — |
+| Dashboard | `/dashboard`, `/reports/low-stock` | ✓ | ✓ | ✗ (no `Dashboard.View`, same as INV2) | — |
+| Reports hub (5 reports) | `/reports/*` | ✓ | ✓ | ✗ (same as INV2) | — |
+| Lending (dashboard, units, lendings, item page) | `/lendings*`, `/lendable-units*`, `/items/{id}/lending/*` | ✓ | ✓ | ✓ | — |
+| Lending reconcile card | `/lending/reconcile` | ✓ | ✓ | ✗ (no `Stock.ViewAllWarehouses`; the card is hidden) | — |
+| Retirement quantity lines | item balances in a warehouse | ✓ | ✓ | **✗ G2** | — |
+| Purchase orders | `/purchase-orders*` | ✓ | ✓ | ✓ | **✗ G4** (INV2 allowed `Kitchen.Store.View`) |
+| Supplier receipts tab | `/purchase-receipts?supplierId=` | ✓ | ✓ | ✓ | — |
+| Family «التوزيعات» tab | AF-4 | ✓ | ✓ | ✓ | — |
+| Finance «إيصال الاستلام» link | `/documents/{id}` (AF-1) | ✓ | ✓ | ✓ | — (FinanceManager lands on «المستند غير موجود أو خارج صلاحياتك», WC8) |
+
+**Gate gaps:**
+- **G1 (stop pattern WC2/WC3, resolved by AF-7):** the Storekeeper's balances and ledger.
+- **G2 (AF-7):** retirement quantity lines for a `Retirement.Request` holder without `Reports.View`. The Storekeeper holds
+  `Stock.View`, so AF-7 covers it.
+- **G3 (web gate, no AF):** the items list shows balance and value only with `Reports.View`, or `Stock.View` after AF-7.
+  Otherwise the two columns are not drawn.
+- **G4 (accepted, WD3/C3):** kitchen roles lose purchase orders and the kitchen-store screens until the kitchen plan. The
+  kitchen pages show the WD3 placeholder.
+- **G5 (info):** `/documents` admits any one of three View permissions and filters by warehouse scope only, not by
+  document type. A Storekeeper (no OB/SA view) can see OB and SA **summaries** in «الكل» but gets 403 on `/{type}/{id}`.
+  AF-1's type-agnostic detail answers 404 there.
+  - **Web:** «الكل» passes no `docType` but hides rows whose type the caller can't view, so a row never opens to a 404.
+  - **Better:** filter by type permission in the API, folded into AF-1. Recommended.
+- **G6 (info):** `/uoms` doesn't admit `OpeningBalances.View`. The seeded roles that hold OB also hold `Units.View`, so no
+  role is affected today.
+
+## 5b. Seed fixture (WC11)
+`e2e/cloud/inv3-seed.mjs` + `inv3-seed.json` (UTF-8 file). It is idempotent: runs 2 and 3 produce byte-identical output,
+and the run is proved in PROGRESS `## INV3-W0`. It creates:
+- **Items:** the rice template (size × brand) with 4 variants; oil with a carton of 12; sugar with a sack of 50; the
+  wheelchair (a lending item, 90 days).
+- **Warehouses:** `KPROOF-INV3-MAIN` (kept by the Storekeeper), `-BR`, and `-RCV` (RequireReceiving).
+- **Suppliers:** a donor and a vendor.
+- **Families:** 2.
+
+## 6. Prototype vs API (contradictions and gaps)
+1. **SI «صرف إلى مطبخ».** The prototype has it live; the API refuses it (`Issue.KitchenNotAvailable`, INV3 plan §2).
+   This is a deferral (WD3), not a contradiction: the option is shown disabled with the API's text.
+2. **The effect panel.** The prototype recomputes it on every keystroke; the API previews **saved** documents only
+   (`GET /{id}/preview`). The web previews after a save (WC7).
+3. **Balances «بوحدة أكبر».** The prototype shows the balance in a larger unit. `StockBalanceRow` has only the
+   stock-unit quantity. The web derives it from `/items/{id}/uoms`, one read per visible item, or leaves the column out.
+   **Recommended:** leave it out of W5 and note it.
+4. **The dashboard's donations per donor.** The prototype lists them; the API dashboard has a total only. The web reads
+   `/reports/receipts-by-supplier?kind=Donation` (`Reports.View`) for the list.
+5. **The list's party or reason column.** The prototype shows an SA's reason; `DocumentSummary` has no reason (AF-5).
+6. **The items list's balance and value per item.** The prototype shows them; `ItemSummary` has none. They come from
+   `stock-balance?groupBy=item` (G3).
+7. **The SA reason list.** The prototype has a fixed list; the API takes free text (§3). This is compatible.
+
+## 7. Decisions and deviations taken in W0
+- **D-W0-1. The removed-route check is a gate script, not a spec:** `scripts/inv3-route-gate.mjs` +
+  `scripts/inv3-route-offenders.txt`, run in CI after the resource gate.
+  - It fails on a new caller of a removed route, and also on a stale list entry, so the list only shrinks.
+  - **Why not a spec:** a vitest spec has no file-system walk in this setup.
+  - Positive controls: a new `/batches` caller fails, a `/stock-issues` (V3) literal passes, and a stale entry fails.
+  - Starting list: **48 files**.
+- **D-W0-2. The batches tab came out in W0, not W5.**
+  - **Why:** the typed catalog no longer has `Inventory.Batches.View`, and `ia.ts`'s `tab()` takes a `Permission`, so the
+    tab could not stay.
+  - The `/inventory/batches` redirect now lands on the balances tab; the fixture was hand-edited, following BS-W1's
+    precedent.
+  - The `features/inventory/batches/*` files stay until W6. Nothing loads them now.
+- **D-W0-3. `ReferenceStore.loadBatches` returns at once (`INV3_NO_BATCHES`).** V3 has no batch read; W1 deletes the batch
+  cache.
+- **D-W0-4. `permissions.ts` mirrors the live catalog (195).** The diff against `GET /api/permissions/catalog` came back
+  empty both ways. The permission-entity labels went from 55 to 58: + Adjustments, ItemAttributes, OpeningBalances and
+  Receipts, − Batches.

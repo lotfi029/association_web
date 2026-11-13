@@ -54,7 +54,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
   stock: {
     stock: () => import('@features/inventory/stock/stock-list').then((m) => m.StockPage),
-    batches: () => import('@features/inventory/batches/batches-list').then((m) => m.BatchesListPage),
     transactions: () => import('@features/inventory/transactions/transactions-list').then((m) => m.TransactionsListPage),
   },
   products: {

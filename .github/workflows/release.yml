@@ -57,6 +57,9 @@ jobs:
       - name: resource gate (RVF H8)
         run: bash scripts/resource-gate.sh
 
+      - name: INV3 removed-route gate (INV3-W0)
+        run: node scripts/inv3-route-gate.mjs
+
       - name: secret gate (patterns; value checks are local-only)
         run: bash scripts/secret-grep.sh --ci
 

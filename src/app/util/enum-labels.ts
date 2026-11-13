@@ -44,13 +44,17 @@ export const ENUM_LABELS = {
     'Identity.PasswordPolicy': 'سياسة كلمات المرور',
     'Identity.Roles': 'الأدوار',
     'Settings.Settings': 'الإعدادات العامة',
-    'Inventory.Batches': 'الدفعات',
+    // INV3-W0: the API catalog's new entities (Inventory.Batches is gone with the batches).
+    'Inventory.Adjustments': 'اعتماد التسويات',
     'Inventory.Beneficiaries': 'المستفيدون',
     // BS-W1: the API's BS-A3 entity of `Inventory.Beneficiaries.Attachments.*`. The API sends no entity heading; since
     // FAM-A6 its per-permission labels say «الأسرة» too («عرض مرفقات الأسرة»), and these headings stay the web's.
     'Inventory.BeneficiaryAttachments': 'مرفقات المستفيدين',
     // FAM-W1: the API's FAM-A2 entity of `Inventory.Beneficiaries.Members.Health`.
     'Inventory.FamilyMembers': 'أفراد الأسرة',
+    'Inventory.ItemAttributes': 'سمات الأصناف',
+    'Inventory.OpeningBalances': 'أرصدة أول المدة',
+    'Inventory.Receipts': 'الاستلام',
     'Inventory.Categories': 'التصنيفات',
     'Inventory.Dashboard': 'لوحة المخزون',
     'Inventory.Products': 'الأصناف',

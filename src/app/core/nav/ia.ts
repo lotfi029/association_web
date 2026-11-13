@@ -298,7 +298,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         tabs: [
           tab('stock', 'الأرصدة', ['Inventory.Stock.View'], 'warehouse'),
-          tab('batches', 'الدفعات', ['Inventory.Batches.View'], 'warehouse'),
           tab('transactions', 'سجل الحركات', ['Inventory.Transactions.View'], 'warehouse'),
         ],
       },

@@ -76,7 +76,8 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
     query: { type: 'Issue', purpose: 'Family' },
   },
   { from: '/inventory/documents', to: '/inventory/stock-entries', drop: ['tab'] },
-  { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'batches' } },
+  // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
+  { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'stock' } },
   { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },
   { from: '/inventory/categories-units', to: '/inventory/products', query: { tab: 'categories' } },
   { from: '/inventory/reports/:key', to: '/reports', query: { m: 'inventory', r: ':key' } },

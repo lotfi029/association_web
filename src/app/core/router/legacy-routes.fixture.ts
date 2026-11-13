@@ -27,7 +27,8 @@ export const OLD_ROUTES: readonly OldRoute[] = [
   {"path": "/finance/transactions", "anyOf": ["Finance.Transactions.View"]},
   // INV2-S8 (hand edit): was Inventory.Adjustments.View — removed by API S6; an adjustment is a stock count now.
   {"path": "/inventory/adjustments", "anyOf": ["Inventory.StockCounts.View", "Kitchen.Store.View"]},
-  {"path": "/inventory/batches", "anyOf": ["Inventory.Batches.View"]},
+  // INV3-W0 (hand edit): was Inventory.Batches.View — a permission API V3 removed; the redirect now lands on the balances.
+  {"path": "/inventory/batches", "anyOf": ["Inventory.Stock.View"]},
   {"path": "/inventory/categories-units", "anyOf": ["Inventory.Categories.View"]},
   {"path": "/inventory/contribution-kinds", "anyOf": ["Settings.View"]},
   {"path": "/inventory/dashboard", "anyOf": ["Inventory.Dashboard.View"]},

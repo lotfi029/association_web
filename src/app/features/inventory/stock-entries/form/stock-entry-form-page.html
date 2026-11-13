@@ -25,7 +25,7 @@
   </header>
 
   <ams-card heading="نوع الحركة">
-    <div class="typecards" role="radiogroup" aria-label="نوع الحركة">
+    <div class="typecards" role="radiogroup" amsRovingRadio aria-label="نوع الحركة">
       @for (t of types; track t) {
         @if (typeAllowed(t)) {
           <button
@@ -48,7 +48,7 @@
     </div>
     @if (purposeChips().length > 1 || type() !== 'Transfer') {
       <h3 class="chips__title">{{ type() === 'Receipt' ? 'مصدر الوارد' : 'المنصرف إلى' }}</h3>
-      <div class="chips" role="radiogroup" [attr.aria-label]="type() === 'Receipt' ? 'مصدر الوارد' : 'المنصرف إلى'">
+      <div class="chips" role="radiogroup" amsRovingRadio [attr.aria-label]="type() === 'Receipt' ? 'مصدر الوارد' : 'المنصرف إلى'">
         @for (c of purposeChips(); track c.value) {
           <button
             type="button"

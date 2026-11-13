@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { openOnNewParam } from '@core/router/new-param';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo, todayCairo } from '@util/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -156,8 +157,8 @@ export class LendingLendingsTab {
       if (id) void this.load(id);
       else this.detail.set(null);
     });
-    const q = this.route.snapshot.queryParamMap;
-    if (q.get('new') === '1' && this.permissions.has(InventoryPermissions.Lending.Manage)) this.wizardOpen.set(true);
+    // RVF-LOW (W7): `?new=1` opens the wizard once and is dropped from the URL, so a reload or back never reopens it.
+    openOnNewParam(() => this.permissions.has(InventoryPermissions.Lending.Manage), () => true, () => this.wizardOpen.set(true));
   }
 
   protected familyName(id: string): string {

@@ -1,3 +1,4 @@
+import { PagingQuery } from '@core/paging/paging-query';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
@@ -162,12 +163,10 @@ export class SponsorshipDashboardPage {
   private goMonth(month: string): void {
     const d = this.d();
     this.manualMonth.set(d && month === d.defaultMonth ? null : month);
-    this.page.set(1);
   }
 
   protected backToDefault(): void {
     this.manualMonth.set(null);
-    this.page.set(1);
   }
 
   // ─── sponsors ────────────────────────────────────────────────────────────────────────────
@@ -195,7 +194,12 @@ export class SponsorshipDashboardPage {
   private readonly search = signal('');
   protected readonly status = signal('');
   protected readonly sort = signal('remaining');
-  protected readonly page = signal(1);
+  /** RVF-LOW (W6): the page lives in the URL (`dPage`, its own name: the sponsorships tab beside it uses `page`), so a
+   *  reload or a shared link keeps it; a search, status, sort, month or fund change goes back to page 1. */
+  private readonly paging = new PagingQuery(() => [this.search(), this.status(), this.sort(), this.manualMonth(), this.fundId()], {
+    firstPage: 1, defaultSize: PAGE_SIZE, pageParam: 'dPage', sizeParam: 'dPageSize', ready: () => this.fundScope.ready(),
+  });
+  protected readonly page = this.paging.page;
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly sponsors = safeRxResource({
@@ -234,22 +238,19 @@ export class SponsorshipDashboardPage {
     if (this.searchTimer) clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => {
       this.search.set(text.trim());
-      this.page.set(1);
     }, 300);
   }
 
   protected setStatus(v: string | null): void {
     this.status.set(v ?? '');
-    this.page.set(1);
   }
 
   protected setSort(v: string | null): void {
     this.sort.set(v || 'remaining');
-    this.page.set(1);
   }
 
   protected onPage(e: { readonly page: number }): void {
-    this.page.set(e.page);
+    this.paging.go(e.page, PAGE_SIZE);
   }
 
   protected typeText(r: SponsorMonthRow): string {
@@ -285,7 +286,11 @@ export class SponsorshipDashboardPage {
   };
 
   // ─── waiting needs ───────────────────────────────────────────────────────────────────────
-  protected readonly waitingPage = signal(1);
+  private readonly waitingPaging = new PagingQuery(() => null, { firstPage: 1, defaultSize: PAGE_SIZE, pageParam: 'wPage', sizeParam: 'wPageSize' });
+  protected readonly waitingPage = this.waitingPaging.page;
+  protected onWaitingPage(e: { readonly page: number }): void {
+    this.waitingPaging.go(e.page, PAGE_SIZE);
+  }
   protected readonly waiting = safeRxResource({
     params: () => ({ page: this.waitingPage() }),
     stream: ({ params }) => this.api.waiting(params.page, PAGE_SIZE),

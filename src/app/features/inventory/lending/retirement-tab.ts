@@ -15,6 +15,7 @@ import type { StockLevelItem } from '@data/inventory/models/stock.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
+import { pageThrough } from '@util/page-through';
 import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -189,10 +190,10 @@ export class LendingRetirementTab {
   private async loadUnits(warehouseId: string): Promise<void> {
     void this.loadStock(warehouseId);
     try {
-      const [a, m] = await Promise.all([
-        firstValueFrom(this.api.units({ warehouseId, status: 'Available', page: 0, pageSize: 200 })),
-        firstValueFrom(this.api.units({ warehouseId, status: 'UnderMaintenance', page: 0, pageSize: 200 })),
-      ]);
+      // RVF-LOW (W3): every unit, not the first 200 (a warehouse can hold more of one status).
+      const all = (status: string) =>
+        pageThrough((page, pageSize) => firstValueFrom(this.api.units({ warehouseId, status, page, pageSize })), { firstPage: 0 });
+      const [a, m] = await Promise.all([all('Available'), all('UnderMaintenance')]);
       this.reqUnits.set([...a.items, ...m.items]);
     } catch {
       this.reqUnits.set([]);

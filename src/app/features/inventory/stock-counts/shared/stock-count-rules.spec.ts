@@ -64,6 +64,12 @@ describe('stock count rules (INV2-S8)', () => {
     expect(dup.message).not.toContain(P);
     expect(dup.batchId).toBe(B);
     expect(countProblemMessage('StockCount.DuplicateLine', [P, '-'], name, batch)!.message).toContain('(بدون دفعة)');
+    // RVF-LOW (W2): the unit id the API appends is named, and kept for matching the row
+    const U = '33333333-3333-3333-3333-333333333333';
+    const withUnit = countProblemMessage('StockCount.DuplicateLine', [P, '-', U], name, batch, (u) => (u === U ? 'كرتونة' : ''))!;
+    expect(withUnit.message).toContain('بوحدة «كرتونة»');
+    expect(withUnit.message).not.toContain(U);
+    expect(withUnit.unitId).toBe(U);
     const stale = countProblemMessage('StockCount.StockChangedSinceCount', [P], name, batch)!;
     expect(stale.message).toContain('«أرز»');
     expect(stale.message).not.toContain(P);

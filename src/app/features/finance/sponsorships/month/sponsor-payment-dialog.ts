@@ -64,6 +64,12 @@ type Field = 'sponsor' | 'amount' | 'date' | 'account' | 'month' | 'monthAmount'
             <p class="inline-error" data-field-error>{{ e }}</p>
           }
         </div>
+        @if (loadProblem(); as problem) {
+          <p class="inline-error" role="alert" data-testid="spm-pay-load-error">
+            {{ problem }}
+            <button type="button" class="linklike" (click)="retryLoad()">إعادة المحاولة</button>
+          </p>
+        }
         @if (row(); as r) {
           <dl class="spm-summary" data-testid="spm-payment-summary">
             <div><dt>شهر الكافل</dt><dd>{{ r.monthAr }}</dd></div>
@@ -172,6 +178,20 @@ export class SponsorPaymentDialog {
     return acc ? (METHODS[acc.type] ?? ALL_METHODS) : ALL_METHODS;
   });
 
+  /** RVF-LOW (W8): a failed read of the month or of the accounts is said, with a retry - never a silent 0 or empty list. */
+  protected readonly loadProblem = computed<string | null>(() => {
+    const month = this.detail.status() === 'error';
+    const accounts = this.accounts.status() === 'error';
+    if (month && accounts) return 'تعذّر تحميل بيانات الشهر والحسابات.';
+    if (month) return 'تعذّر تحميل بيانات الشهر.';
+    if (accounts) return 'تعذّر تحميل الحسابات.';
+    return null;
+  });
+  protected retryLoad(): void {
+    if (this.detail.status() === 'error') this.detail.reload();
+    if (this.accounts.status() === 'error') this.accounts.reload();
+  }
+
   constructor() {
     this.fundScope.ensureLoaded();
     // A fresh form per opening, the sponsor preset from the card.
@@ -259,6 +279,10 @@ export class SponsorPaymentDialog {
   protected async save(): Promise<void> {
     if (this.busy()) return;
     this.general.set(null);
+    if (this.loadProblem()) {
+      this.general.set('أعد تحميل البيانات أولًا: لا تُحفظ دفعة على بيانات لم تُقرأ.');
+      return;
+    }
     const e = this.validate();
     this.errors.set(e);
     if (Object.keys(e).length) return;

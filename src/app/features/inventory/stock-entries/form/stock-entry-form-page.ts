@@ -53,6 +53,7 @@ import {
 } from '../shared/stock-entry-rules';
 import { EntryFamilyPicker, EntryProductPicker } from './entry-pickers';
 import { safeHttpResource } from '@util/safe-resource';
+import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 interface HeaderModel {
   postingDate: string;
@@ -128,7 +129,7 @@ const textOrNull = (v: string): string | null => (v.trim() ? v.trim() : null);
  */
 @Component({
   selector: 'app-stock-entry-form-page',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsIcon, AmsPill, AmsSupplierLookupPicker, EntryFamilyPicker, EntryProductPicker, RouterLink, UnitCreateDialog],
+  imports: [AmsRovingRadio, AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsIcon, AmsPill, AmsSupplierLookupPicker, EntryFamilyPicker, EntryProductPicker, RouterLink, UnitCreateDialog],
   templateUrl: './stock-entry-form-page.html',
   styleUrl: './stock-entry-form-page.scss',
 })

@@ -249,7 +249,11 @@ export class StockEntryViewPage {
     });
   }
 
+  /** RVF-LOW (W1): every load takes a number; an answer for an older number (a quick A → B navigation) is dropped. */
+  private loadSeq = 0;
+
   private async load(id: string): Promise<void> {
+    const seq = ++this.loadSeq;
     // A link to another entry reuses this page: nothing from the previous entry survives.
     if (this.entry()?.id !== id) {
       this.entry.set(null);
@@ -263,22 +267,24 @@ export class StockEntryViewPage {
     }
     try {
       const entry = await firstValueFrom(this.api.get(id));
+      if (seq !== this.loadSeq) return;
       this.entry.set(entry);
       this.missing.set(null);
       if (entry.status !== 'Draft' && this.attachmentKind() === 'Proof') this.attachmentKind.set('Signature');
-      void this.loadLinked(entry);
+      void this.loadLinked(entry, seq);
       // INV2-S8: the kitchen returns waiting list's «استلام» lands here with `?receive=1` — the same dialog, once.
       if (this.route.snapshot.queryParamMap.get('receive') === '1' && entry.allowedActions.includes('Receive') && !this.receiveOpen()) {
         void this.router.navigate([], { relativeTo: this.route, queryParams: { receive: null }, queryParamsHandling: 'merge', replaceUrl: true });
         this.openReceive();
       }
     } catch (error: unknown) {
+      if (seq !== this.loadSeq) return;
       this.missing.set(error instanceof HttpErrorResponse && (error.status === 404 || error.status === 403) ? 'غير موجود أو خارج نطاقك.' : 'تعذّر تحميل الحركة.');
     }
   }
 
   /** The numbers of the documents this entry points at (each read gated like its own list; a refusal leaves «—»). */
-  private async loadLinked(entry: StockEntryDetail): Promise<void> {
+  private async loadLinked(entry: StockEntryDetail, seq: number): Promise<void> {
     const numbers = new Map<string, string>();
     for (const id of [entry.sourceEntryId, entry.amendedFromId]) {
       if (!id) continue;
@@ -288,15 +294,20 @@ export class StockEntryViewPage {
         /* out of scope — «—» */
       }
     }
+    if (seq !== this.loadSeq) return;
     this.linkedNumbers.set(numbers);
     if (entry.kitchenRequestId) {
       firstValueFrom(this.kitchenRequestsApi.get(entry.kitchenRequestId))
-        .then((r) => this.request.set(r))
+        .then((r) => {
+          if (seq === this.loadSeq) this.request.set(r);
+        })
         .catch(() => undefined);
     }
     if (entry.purchaseOrderId && (this.permissions.has('Inventory.PurchaseOrders.View') || this.permissions.has('Kitchen.Store.View'))) {
       firstValueFrom(this.purchaseOrdersApi.get(entry.purchaseOrderId))
-        .then((po) => this.purchaseOrder.set(po))
+        .then((po) => {
+          if (seq === this.loadSeq) this.purchaseOrder.set(po);
+        })
         .catch(() => undefined);
     }
   }

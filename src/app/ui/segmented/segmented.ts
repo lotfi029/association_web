@@ -1,4 +1,5 @@
 import { Component, input, model } from '@angular/core';
+import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 export interface SegmentOption {
   readonly value: string;
@@ -9,8 +10,9 @@ export interface SegmentOption {
 /** RD2 (redesign v2, plan §5b.1 helpers): a segmented control - a radiogroup of buttons (status picks, waiting kinds). */
 @Component({
   selector: 'ams-segmented',
+  imports: [AmsRovingRadio],
   template: `
-    <div class="ams-seg" role="radiogroup" [attr.aria-label]="label()">
+    <div class="ams-seg" role="radiogroup" amsRovingRadio [attr.aria-label]="label()">
       @for (o of options(); track o.value) {
         <button
           type="button"

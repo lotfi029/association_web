@@ -51,7 +51,7 @@
         @if (searching()) {
           <p class="hint">جارٍ البحث…</p>
         }
-        <div class="spm-options spm-options--list" role="radiogroup" aria-label="نتائج البحث">
+        <div class="spm-options spm-options--list" role="radiogroup" amsRovingRadio aria-label="نتائج البحث">
           @for (r of results(); track r.id) {
             <button type="button" role="radio" class="spm-option" [class.is-on]="family()?.id === r.id" [attr.aria-checked]="family()?.id === r.id" (click)="pickFamily(r)" data-testid="spm-wiz-result">
               <span class="spm-option__head">
@@ -83,7 +83,7 @@
         @if (linesLoading()) {
           <p class="hint">جارٍ التحميل…</p>
         }
-        <div class="spm-options spm-options--list" role="radiogroup" aria-label="بند الاحتياج" [attr.aria-invalid]="error('line') ? 'true' : null">
+        <div class="spm-options spm-options--list" role="radiogroup" amsRovingRadio aria-label="بند الاحتياج" [attr.aria-invalid]="error('line') ? 'true' : null">
           @for (l of openLines(); track l.lineId) {
             <button type="button" role="radio" class="spm-option" [class.is-on]="lineChoice() === l.lineId" [attr.aria-checked]="lineChoice() === l.lineId" [attr.data-line]="l.lineId" (click)="pickLine(l.lineId)">
               <span class="spm-option__head">
@@ -149,7 +149,7 @@
 
       <fieldset class="spm-fieldset" data-testid="spm-wiz-amount">
         <legend class="spm-legend">المبلغ الشهري *</legend>
-        <div class="spm-options" role="radiogroup" aria-label="المبلغ الشهري">
+        <div class="spm-options" role="radiogroup" amsRovingRadio aria-label="المبلغ الشهري">
           @for (o of amountOptions(); track o.key) {
             <button type="button" role="radio" class="spm-option" [class.is-on]="amountOption() === o.key" [attr.aria-checked]="amountOption() === o.key" [attr.data-option]="o.key" (click)="amountOption.set(o.key)">
               <span class="spm-option__head">{{ o.label }}</span>

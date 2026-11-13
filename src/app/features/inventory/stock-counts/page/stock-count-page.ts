@@ -613,10 +613,16 @@ export class StockCountPage {
           if (!row) return batchId ? 'دفعة محددة' : 'بدون دفعة';
           return row.batchId ? `الدفعة ${this.batchOf(row)}` : this.batchOf(row);
         },
+        (unitId) => this.reference.units().get(unitId)?.nameAr ?? '',
       );
       if (named) {
         this.reference.resolveProducts([named.productId]);
-        const row = this.rows().find((r) => r.productId === named.productId && (named.batchId === null || r.batchId === named.batchId));
+        const row = this.rows().find(
+          (r) =>
+            r.productId === named.productId &&
+            (named.batchId === null || r.batchId === named.batchId) &&
+            (named.unitId === null || r.unitId === named.unitId),
+        );
         if (row) this.showRow(row.key, row.productId);
         return named.message;
       }

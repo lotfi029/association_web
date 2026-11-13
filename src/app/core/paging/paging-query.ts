@@ -35,6 +35,9 @@ export interface PagingQueryOptions {
   /** The list's whole count once known (0 while loading): a URL page past the end is brought back to the last page,
    * even when the list shows its empty state instead of a pager. */
   readonly total?: () => number;
+  /** RVF-LOW (W6): the URL names, when a page holds more than one paged list (default `page` / `pageSize`). */
+  readonly pageParam?: string;
+  readonly sizeParam?: string;
 }
 
 /**
@@ -49,13 +52,17 @@ export class PagingQuery {
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   private readonly firstPage: 0 | 1;
   private readonly defaultSize: number;
+  private readonly pageParam: string;
+  private readonly sizeParam: string;
 
-  readonly page = computed(() => readPage(this.query().get(PAGE_PARAM)));
-  readonly pageSize = computed(() => readPageSize(this.query().get(PAGE_SIZE_PARAM), this.defaultSize));
+  readonly page = computed(() => readPage(this.query().get(this.pageParam)));
+  readonly pageSize = computed(() => readPageSize(this.query().get(this.sizeParam), this.defaultSize));
 
   constructor(reset: () => unknown = () => null, options: PagingQueryOptions = {}) {
     this.firstPage = options.firstPage ?? 0;
     this.defaultSize = options.defaultSize ?? DEFAULT_PAGE_SIZE;
+    this.pageParam = options.pageParam ?? PAGE_PARAM;
+    this.sizeParam = options.sizeParam ?? PAGE_SIZE_PARAM;
     const ready = options.ready ?? (() => true);
     let seen: string | undefined;
     effect(() => {
@@ -90,8 +97,8 @@ export class PagingQuery {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        [PAGE_PARAM]: page > 1 ? page : null,
-        [PAGE_SIZE_PARAM]: pageSize === this.defaultSize ? null : pageSize,
+        [this.pageParam]: page > 1 ? page : null,
+        [this.sizeParam]: pageSize === this.defaultSize ? null : pageSize,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,

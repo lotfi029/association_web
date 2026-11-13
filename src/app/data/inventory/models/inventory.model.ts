@@ -139,15 +139,13 @@ export interface InventorySettingItem {
   readonly description: string | null;
 }
 
-/** The keys verbatim from `Inventory.Domain/SettingKeys.cs` (BS-W1: `NeedPeriodAnchor` removed with BS-A1). `DefaultWarehouseId`'s value is
- * either a real warehouse id or the literal sentinel `"(none)"` for "no default". */
+/** The keys verbatim from `Inventory.Domain/SettingKeys.cs` (BS-W1: `NeedPeriodAnchor` removed with BS-A1; RVF-LOW (A7):
+ * `DefaultWarehouseId` and `TransactionRetentionYears` are read by nothing - the API no longer lists them). */
 export const INVENTORY_SETTING_KEYS = {
   ExpiryWarningDays: 'Inventory.ExpiryWarningDays',
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
   AdjustmentApprovalThreshold: 'Inventory.AdjustmentApprovalThreshold',
   LowStockCheckIntervalMinutes: 'Inventory.LowStockCheckIntervalMinutes',
-  DefaultWarehouseId: 'Inventory.DefaultWarehouseId',
-  TransactionRetentionYears: 'Inventory.TransactionRetentionYears',
   /** KS-A1 (S6/D2): `Kitchen` (default) | `Inventory` | `Both` — which module operates the kitchen stores. */
   KitchenStoreManagedFrom: 'Inventory.KitchenStoreManagedFrom',
   /** KXW-4 (FR-017, C11): an extra needs approval above this value (EGP, ≥ 0) … */

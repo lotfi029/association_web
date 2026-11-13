@@ -5,7 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { SettingsPermissions } from '@core/permissions/permissions';
 import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
-import { INVENTORY_SETTING_KEYS, InventorySettingItem, NO_DEFAULT_WAREHOUSE } from '@data/inventory/models/inventory.model';
+import { INVENTORY_SETTING_KEYS, InventorySettingItem } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -13,15 +13,13 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { safeHttpResource } from '@util/safe-resource';
 
-type SettingEditorKind = 'bool' | 'warehouse' | 'number' | 'managed-from';
+type SettingEditorKind = 'bool' | 'number' | 'managed-from';
 
 const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: 'bool',
-  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: 'warehouse',
   [INVENTORY_SETTING_KEYS.ExpiryWarningDays]: 'number',
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: 'number',
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: 'number',
-  [INVENTORY_SETTING_KEYS.TransactionRetentionYears]: 'number',
   [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: 'managed-from',
   [INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit]: 'number',
   [INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent]: 'number',
@@ -52,16 +50,6 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
     label: 'دورية فحص الحد الأدنى (دقيقة)',
     group: 'المهام الآلية',
     description: 'دورية فحص الأصناف تحت الحد الأدنى.',
-  },
-  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: {
-    label: 'المخزن الافتراضي',
-    group: 'المخزون',
-    description: 'المخزن الافتراضي في المستندات الجديدة.',
-  },
-  [INVENTORY_SETTING_KEYS.TransactionRetentionYears]: {
-    label: 'مدة الاحتفاظ بالحركات (سنة)',
-    group: 'الاحتفاظ',
-    description: 'مدة الاحتفاظ بسجل الحركات.',
   },
   [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: {
     label: 'مكان إدارة مخزن المطبخ',
@@ -134,11 +122,6 @@ export class InventorySettingsPage {
     return SETTING_TEXT[key] ?? { label: 'إعداد آخر', group: '—', description: '' };
   }
 
-  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
-    { value: NO_DEFAULT_WAREHOUSE, label: 'بلا افتراضي' },
-    ...[...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
-  ]);
-
   protected editorKindFor(key: string): SettingEditorKind {
     return EDITOR_KIND_BY_KEY[key] ?? 'number';
   }
@@ -146,7 +129,6 @@ export class InventorySettingsPage {
   protected optionsFor(key: string): readonly FieldOption[] {
     const kind = this.editorKindFor(key);
     if (kind === 'bool') return BOOL_OPTIONS;
-    if (kind === 'warehouse') return this.warehouseOptions();
     return [];
   }
 
@@ -196,9 +178,6 @@ export class InventorySettingsPage {
         this.toast.show('تم الحفظ.', 'success');
       }
       this.settings.reload();
-      if (item.key === INVENTORY_SETTING_KEYS.DefaultWarehouseId) {
-        this.referenceStore.invalidateAll();
-      }
     } catch (error: unknown) {
       const message = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
       const next = new Map(this.rowError());

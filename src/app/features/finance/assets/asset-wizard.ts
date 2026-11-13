@@ -25,6 +25,7 @@ import { isMoney, safeValue } from '../shared/finance-errors';
 import { assetErrorMessage, monthlyDepreciation, monthsLeft } from './asset-errors';
 import { R2_BASELINE } from '@data/finance/r2-baseline';
 import { safeHttpResource } from '@util/safe-resource';
+import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 type Source = 'Purchase' | 'InKind' | 'Opening';
 
@@ -39,7 +40,7 @@ type Source = 'Purchase' | 'InKind' | 'Opening';
  */
 @Component({
   selector: 'app-asset-wizard',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsStepper, AmsSupplierLookupPicker, FinanceEmployeePicker],
+  imports: [AmsRovingRadio, AmsButton, AmsDrawer, AmsField, AmsStepper, AmsSupplierLookupPicker, FinanceEmployeePicker],
   templateUrl: './asset-wizard.html',
   styleUrls: ['../shared/finance.scss', './assets.scss'],
 })

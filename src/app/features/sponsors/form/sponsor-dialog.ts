@@ -131,6 +131,19 @@ export class SponsorDialog {
         this.savedId.set(null);
       });
     });
+    // RVF-LOW (W4): the sponsor's grace can arrive after the dialog opened (the profile reads it on its own). While the
+    // user hasn't touched the field, the late value fills it - and becomes the value «clearing» is compared with.
+    effect(() => {
+      const g = this.grace();
+      if (!this.open()) return;
+      untracked(() => {
+        const want = g && !g.isDefault ? g.graceDays : null;
+        const initial = JSON.parse(this.initial || 'null') as Draft | null;
+        if (!initial || initial.grace === want || this.draft().grace !== initial.grace) return;
+        this.draft.update((d) => ({ ...d, grace: want }));
+        this.initial = JSON.stringify({ ...initial, grace: want });
+      });
+    });
   }
 
   protected patch<K extends keyof Draft>(key: K, value: Draft[K]): void {
@@ -182,7 +195,8 @@ export class SponsorDialog {
     this.referenceStore.invalidateAll();
     this.busy.set(false);
     const initialGrace = (JSON.parse(this.initial) as Draft).grace;
-    if (this.canGrace() && d.grace !== null && d.grace !== initialGrace) {
+    // RVF-LOW (W4): clearing a custom value is a change too - it sends null, and the default applies again.
+    if (this.canGrace() && d.grace !== initialGrace) {
       this.savedId.set(id);
       await this.saveGrace(id);
       return;
@@ -192,7 +206,6 @@ export class SponsorDialog {
 
   private async saveGrace(id: string): Promise<void> {
     const grace = this.draft().grace;
-    if (grace === null) return;
     this.busy.set(true);
     try {
       await firstValueFrom(this.sponsorships.setSettings(id, { graceDays: grace }));

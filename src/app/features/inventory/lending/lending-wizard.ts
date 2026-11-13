@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { addDays, formatDateOnly, todayCairo } from '@util/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -82,6 +82,7 @@ export class LendingWizard {
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
   protected readonly scope = inject(ScopeStore);
 
@@ -208,7 +209,13 @@ export class LendingWizard {
     this.warehouseId.set(selected && this.warehouseOptions().some((o) => o.value === selected) ? selected : (this.warehouseOptions()[0]?.value ?? ''));
     const q = this.route.snapshot.queryParamMap;
     const familyId = q.get('familyId');
-    if (familyId) void this.presetFamily(familyId, q.get('memberId'), q.get('needLineId'));
+    if (familyId) {
+      void this.presetFamily(familyId, q.get('memberId'), q.get('needLineId'));
+      // RVF-LOW (W7): the household preset is used once - dropped from the URL, so a reload starts an empty wizard.
+      void this.router.navigate([], {
+        relativeTo: this.route, queryParams: { familyId: null, memberId: null, needLineId: null }, queryParamsHandling: 'merge', replaceUrl: true,
+      });
+    }
   }
 
   private async presetFamily(familyId: string, memberId: string | null, needLineId: string | null): Promise<void> {

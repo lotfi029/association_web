@@ -25,6 +25,7 @@ import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsUseBy } from '@ui/use-by/use-by';
 import type { TableColumn } from '@ui/table/table';
 import { downloadCsv, toCsv } from '@core/csv/csv';
+import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 interface PagedTableDemoRow {
   readonly id: string;
@@ -39,7 +40,7 @@ interface PagedTableDemoRow {
  */
 @Component({
   selector: 'app-design-system-page',
-  imports: [
+  imports: [AmsRovingRadio, 
     DsTokens,
     AmsButton,
     AmsCard,
@@ -105,7 +106,7 @@ interface PagedTableDemoRow {
             <ams-field label="الاسم بالعربية" placeholder="اكتب الاسم الكامل" hint="كما في بطاقة الرقم القومي" />
             <ams-field label="القسم" kind="select" [options]="selectDemoOptions" [value]="selectDemoValue()" (valueChange)="selectDemoValue.set($any($event) ?? '')" />
           </div>
-          <div class="ds__seg" role="radiogroup" aria-label="الفترة">
+          <div class="ds__seg" role="radiogroup" amsRovingRadio aria-label="الفترة">
             @for (opt of segOptions; track opt.id) {
               <button type="button" role="radio" [attr.aria-checked]="seg() === opt.id" (click)="seg.set(opt.id)">{{ opt.label }}</button>
             }

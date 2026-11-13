@@ -23,6 +23,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { MSG, currentMonthIso, monthField, monthIso, problemOf, round2 } from './spm-shared';
 import { safeRxResource } from '@util/safe-resource';
+import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 /** What a host presets (`?addHousehold=1&sponsorId=&familyId=&needLineId=`, a sponsor card, the details dialog). */
 export interface AddHouseholdPreset {
@@ -87,7 +88,7 @@ const ERROR_MAP: Readonly<Record<string, WizardErrorTarget>> = {
  */
 @Component({
   selector: 'app-add-household-wizard',
-  imports: [AmsButton, AmsField, AmsFormWizard, AmsWizardStep, AmsPill, AmsSupplierLookupPicker],
+  imports: [AmsRovingRadio, AmsButton, AmsField, AmsFormWizard, AmsWizardStep, AmsPill, AmsSupplierLookupPicker],
   templateUrl: './add-household-wizard.html',
   styleUrl: './spm-forms.scss',
 })

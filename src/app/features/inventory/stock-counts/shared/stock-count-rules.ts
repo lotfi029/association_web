@@ -68,23 +68,28 @@ export function takesNewBatch(opening: boolean, batchId: string | null, isBatchT
 
 /**
  * The Arabic message for a count 409 whose `detail` names a product by id (`args[0]`), built from the product's name and
- * the row's batch text — never the GUID. Null for any other code, or when the args are missing.
+ * the row's batch text — never the GUID. UOM: the API appends the row's unit id (`args[2]` for a duplicate line); RVF-LOW
+ * (W2) names it too, since one item can be counted once per unit. Null for any other code, or when the args are missing.
  */
 export function countProblemMessage(
   code: string,
   args: readonly string[] | undefined,
   productName: (productId: string) => string,
   batchText: (productId: string, batchId: string | null) => string,
-): { readonly message: string; readonly productId: string; readonly batchId: string | null } | null {
+  unitName: (unitId: string) => string = () => '',
+): { readonly message: string; readonly productId: string; readonly batchId: string | null; readonly unitId: string | null } | null {
   const productId = args?.[0];
   if (!productId) return null;
   const name = productName(productId);
   if (code === 'StockCount.DuplicateLine') {
     const batchId = args[1] && args[1] !== '-' ? args[1] : null;
+    const unitId = args[2] && args[2] !== '-' ? args[2] : null;
+    const unit = unitId ? unitName(unitId) : '';
     return {
-      message: `الصنف «${name}» (${batchText(productId, batchId)}) له سطر آخر في هذا الجرد — أدخل كميته في سطر واحد.`,
+      message: `الصنف «${name}» (${batchText(productId, batchId)}${unit ? `، بوحدة «${unit}»` : ''}) له سطر آخر في هذا الجرد — أدخل كميته في سطر واحد.`,
       productId,
       batchId,
+      unitId,
     };
   }
   if (code === 'StockCount.StockChangedSinceCount') {
@@ -92,6 +97,7 @@ export function countProblemMessage(
       message: `تغيّر رصيد الصنف «${name}» في المخزن منذ تحميل الجرد، فلا يُرحَّل برصيد قديم — ابدأ جردًا جديدًا.`,
       productId,
       batchId: null,
+      unitId: null,
     };
   }
   return null;

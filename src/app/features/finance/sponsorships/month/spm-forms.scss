@@ -220,3 +220,14 @@
   padding: 0;
   border: 0;
 }
+
+// RVF-LOW (W8): the retry link inside a load error line.
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}

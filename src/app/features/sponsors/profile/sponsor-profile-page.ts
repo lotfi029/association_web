@@ -415,6 +415,24 @@ export class SponsorProfilePage {
   /** F1 leaves the page with the sponsor row only; the supplier's address, tax number and notes are not in it, and the
    *  supplier PUT replaces every field - so «تعديل» reads them once, on demand, before the dialog opens (never on load). */
   private readonly editExtras = signal<{ address: string | null; taxNumber: string | null; notes: string | null } | null>(null);
+  /** RVF-LOW (W5): opening another sponsor from this page (A → B, same component) starts B fresh - its own shown month,
+   *  the first ledger page, no open dialog of A's. The first run (the page's own sponsor) changes nothing. */
+  private lastSponsorId: string | null = null;
+  private readonly resetOnSponsorChange = effect(() => {
+    const id = this.id();
+    untracked(() => {
+      if (this.lastSponsorId !== null && this.lastSponsorId !== id) {
+        this.month.set(null);
+        this.defaultMonth.set(null);
+        this.ledgerPage.set(1);
+        this.cancelTarget.set(null);
+        this.cancelBusy.set(false);
+        this.editOpen.set(false);
+        this.editExtras.set(null);
+      }
+      this.lastSponsorId = id;
+    });
+  });
   protected readonly dialogSource = computed<SponsorDraftSource | null>(() => {
     const s = this.sponsor();
     const x = this.editExtras();

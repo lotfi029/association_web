@@ -435,3 +435,16 @@ Contract: API `## RVF` (`claude/festive-mayer-tn3amq`, stacked on API PR #44). *
   family return never targets a kitchen store.
 - **Sponsor arrears** («متأخرات من شهور سابقة») and the reversal warning (credits a sponsor-payment reversal will cancel)
   come from the API's fields only.
+- **RVF-LOW (the lows RVF left open):**
+  - **A radiogroup is one tab stop:** `ui/roving/roving-radio.ts` (`amsRovingRadio` on the `role="radiogroup"` element) -
+    the checked radio holds `tabindex="0"`, the arrows (RTL, as `ui/tabs`) and Home / End move and select. Every
+    radiogroup carries it (`ui/segmented` included); a new one does too.
+  - **A page with two paged lists names its params:** `PagingQuery`'s `pageParam` / `sizeParam` (the sponsorship
+    dashboard: `dPage`, `wPage`), so neither collides with a tab's own `page`.
+  - **A load that can be overtaken (a view reused for another id) takes a sequence number** and drops a stale answer
+    (`stock-entry-view-page`, like `lendings-tab`); a page reused for another record resets its own state on the id change
+    (`sponsor-profile-page`).
+  - **A preset that opens a dialog is dropped from the URL once used** (`openOnNewParam`, the lending wizard's household
+    presets); a create form's prefills stay until save.
+  - **A dialog that reads data says when the read fails** (an error line + «إعادة المحاولة») and doesn't save on unread
+    data (`sponsor-payment-dialog`).

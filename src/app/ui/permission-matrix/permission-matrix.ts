@@ -2,6 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { enumLabel } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 export type PermissionMatrixState = 'inherited' | 'granted' | 'denied';
 export type PermissionMatrixMode = 'tri' | 'boolean';
@@ -77,7 +78,7 @@ interface ModuleGroup {
  */
 @Component({
   selector: 'ams-permission-matrix',
-  imports: [AmsButton, AmsPill],
+  imports: [AmsRovingRadio, AmsButton, AmsPill],
   templateUrl: './permission-matrix.html',
   styleUrl: './permission-matrix.scss',
   host: { style: 'display: block' },

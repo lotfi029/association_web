@@ -10414,3 +10414,14 @@ Rules: CLAUDE.md `## RVF (web)`.
   line units, totals, buttons, family-return targets; kitchen requests' names; kitchen-store units; list state; sponsorships
   header fund; family tab error states.
 - Gates: lint clean, `tsc` clean, 593 specs, date / hex / nameEn / resource gates 0.
+
+## RVF-LOW — the lows RVF left open (2026-11-13)
+
+Verdicts and fixes: API `docs/RVF-RUN-STATE.md` `## RVF-LOW` (W1-W9). Rules: CLAUDE.md `## RVF (web)` (RVF-LOW bullets).
+
+- W1 view load guard; W2 count duplicate message names the unit; W3 retirement unit picker pages through; W4 grace reset
+  (and a late grace value fills the field); W5 sponsor page resets on a sponsor change; W6 dashboard paging in the URL;
+  W7 lending presets dropped once used; W8 payment dialog read errors; W9 roving radiogroups. The inventory settings page
+  no longer offers the two retired settings (API A7).
+- Proof: `e2e/cloud/rvl.mjs` (18 checks, all pass); specs 596 (+ `segmented.spec.ts`); lint, `tsc`, date / hex / nameEn /
+  resource gates 0.

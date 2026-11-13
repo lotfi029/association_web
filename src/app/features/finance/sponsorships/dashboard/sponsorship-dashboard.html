@@ -195,7 +195,7 @@
           </ng-template>
         </ams-table>
       </div>
-      <ams-pager [page]="waitingPage()" [pageSize]="pageSize" [totalCount]="waitingTotal()" [showSize]="false" (pageChanged)="waitingPage.set($event.page)" />
+      <ams-pager [page]="waitingPage()" [pageSize]="pageSize" [totalCount]="waitingTotal()" [showSize]="false" (pageChanged)="onWaitingPage($event)" />
     }
   </section>
 </div>

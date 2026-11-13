@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -11,6 +11,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { safeHttpResource } from '@util/safe-resource';
 
 type SettingEditorKind = 'bool' | 'warehouse' | 'number' | 'managed-from';
 
@@ -122,7 +123,7 @@ export class InventorySettingsPage {
   protected readonly SettingsPermissions = SettingsPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
 
-  protected readonly settings = httpResource<readonly InventorySettingItem[]>(() => '/api/inventory/settings');
+  protected readonly settings = safeHttpResource<readonly InventorySettingItem[]>(() => '/api/inventory/settings');
   /** Kitchen-group keys last (prototype order: the kitchen setting sits under «المطبخ»). */
   protected readonly items = computed(() =>
     [...(this.settings.value() ?? [])].sort((a, b) => Number(a.category === 'Kitchen') - Number(b.category === 'Kitchen')),

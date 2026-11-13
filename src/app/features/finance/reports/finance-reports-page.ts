@@ -1,6 +1,6 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, TemplateRef, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { formatDateOnly, formatMonth, monthStartCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -27,6 +27,7 @@ import {
   findFinanceReport,
   pageParams,
 } from './finance-report-registry';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 const CSV_PAGE_SIZE = 5000;
 
@@ -201,7 +202,7 @@ export class FinanceReportsPage {
   });
 
   /** The reply with its `X-Total-Count` (BS-W5b: the sponsorship reports' total comes from the header). */
-  protected readonly result = rxResource<{ readonly data: unknown; readonly total: number | null }, ReportRequest | undefined>({
+  protected readonly result = safeRxResource<{ readonly data: unknown; readonly total: number | null }, ReportRequest | undefined>({
     params: () => this.request(),
     stream: ({ params }) => this.api.getWithTotal<unknown>(params.def.path, params.params),
   });
@@ -247,20 +248,20 @@ export class FinanceReportsPage {
     this.permissions.hasAny([FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View]),
   );
 
-  private readonly accounts = httpResource<readonly NamedRow[]>(() => {
+  private readonly accounts = safeHttpResource<readonly NamedRow[]>(() => {
     if (!this.hasKind('account')) return undefined;
     if (this.permissions.has(FinancePermissions.Accounts.View)) return { url: '/api/finance/accounts' };
     return this.lookupsAllowed() ? { url: '/api/finance/lookups/accounts' } : undefined;
   });
-  private readonly categories = httpResource<readonly NamedRow[]>(() => {
+  private readonly categories = safeHttpResource<readonly NamedRow[]>(() => {
     if (!this.hasKind('category')) return undefined;
     if (this.permissions.has(FinancePermissions.Categories.View)) return { url: '/api/finance/categories', params: { includeInactive: true } };
     return this.lookupsAllowed() ? { url: '/api/finance/lookups/categories' } : undefined;
   });
-  private readonly kitchens = httpResource<readonly NamedRow[]>(() =>
+  private readonly kitchens = safeHttpResource<readonly NamedRow[]>(() =>
     this.hasKind('kitchen') && this.lookupsAllowed() ? { url: '/api/finance/lookups/kitchens', params: { take: 50 } } : undefined,
   );
-  private readonly seasons = httpResource<readonly NamedRow[]>(() => {
+  private readonly seasons = safeHttpResource<readonly NamedRow[]>(() => {
     if (!this.hasKind('season') || !this.lookupsAllowed()) return undefined;
     const kitchenId = this.query.values()['kitchenId'];
     const params: Record<string, string | number> = { take: 50 };
@@ -375,13 +376,13 @@ export class FinanceReportsPage {
   private readonly beneficiarySearch = signal('');
   /** Names of beneficiaries picked in this session (a pick before «تطبيق» is not in the URL yet). */
   private readonly pickedBeneficiaries = signal<ReadonlyMap<string, string>>(new Map());
-  private readonly beneficiaryResults = httpResource<readonly FinanceBeneficiaryLookupItem[]>(() => {
+  private readonly beneficiaryResults = safeHttpResource<readonly FinanceBeneficiaryLookupItem[]>(() => {
     const search = this.beneficiarySearch().trim();
     return this.hasKind('beneficiary') && this.lookupsAllowed() && search
       ? { url: '/api/finance/lookups/beneficiaries', params: { search, take: 20 } }
       : undefined;
   });
-  private readonly beneficiarySelected = httpResource<readonly FinanceBeneficiaryLookupItem[]>(() => {
+  private readonly beneficiarySelected = safeHttpResource<readonly FinanceBeneficiaryLookupItem[]>(() => {
     const id = this.query.applied()['familyId'];
     return id && this.hasKind('beneficiary') && this.lookupsAllowed() ? { url: '/api/finance/lookups/beneficiaries', params: { ids: id } } : undefined;
   });

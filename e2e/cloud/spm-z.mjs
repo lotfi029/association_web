@@ -150,7 +150,9 @@ const nextMonth = (() => {
   return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
 })();
 const day21 = `${today.slice(0, 7)}-21`;
-const legacyId = psql(`select "Id" from fin."Sponsorships" where "Model" = 1 limit 1`);
+// A legacy sponsorship WITH installments: a model-1 Draft has none and rightly shows «يُولَّد الجدول عند تفعيل الكفالة».
+const legacyId = psql(`select s."Id" from fin."Sponsorships" s where s."Model" = 1
+  and exists (select 1 from fin."SponsorshipInstallments" i where i."SponsorshipId" = s."Id") order by s."CreatedAtUtc" limit 1`);
 if (!familyId || !account || !legacyId) throw new Error(`fixtures missing: family ${familyId || '-'} account ${account || '-'} legacy ${legacyId || '-'}`);
 const catName = `KPROOF-SPMZ كفالة ${tag}`;
 const medName = `KPROOF-SPMZ علاج ${tag}`;

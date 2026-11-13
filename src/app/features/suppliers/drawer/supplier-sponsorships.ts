@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -13,6 +13,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { safeHttpResource } from '@util/safe-resource';
 
 const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
   Draft: 'archived',
@@ -132,14 +133,14 @@ export class SupplierSponsorships {
 
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Sponsorships.Manage));
 
-  protected readonly list = httpResource<readonly SponsorshipSummary[]>(() => `/api/finance/sponsors/${this.supplierId()}/sponsorships`);
+  protected readonly list = safeHttpResource<readonly SponsorshipSummary[]>(() => `/api/finance/sponsors/${this.supplierId()}/sponsorships`);
   protected readonly rows = computed(() => (this.list.hasValue() ? this.list.value() : []));
   protected readonly listError = computed(() => {
     const error = this.list.error();
     return error ? this.message(error) : null;
   });
 
-  protected readonly settings = httpResource<SponsorSettingsItem>(() =>
+  protected readonly settings = safeHttpResource<SponsorSettingsItem>(() =>
     this.canManage() ? `/api/finance/sponsors/${this.supplierId()}/settings` : undefined,
   );
   protected readonly settingsLoadError = computed(() => {

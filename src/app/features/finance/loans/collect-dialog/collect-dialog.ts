@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
@@ -20,6 +19,7 @@ import { financeErrorMessage, problemCode, safeValue } from '../../shared/financ
 import { loanErrorMessage } from '../shared/loan-errors';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { LoanSetupHint } from '../start/loan-setup-hint';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** How the dialog is opened: for one loan (a row, the loan page) or with the borrower picker (the page action). */
 export interface CollectRequest {
@@ -129,9 +129,9 @@ export class CollectDialog {
   }
 
   // ─── the loan and its form ──────────────────────────────────────────────────────────────────
-  protected readonly loan = httpResource<LoanDetail>(() => (this.loanId() ? `/api/finance/loans/${this.loanId()}` : undefined));
+  protected readonly loan = safeHttpResource<LoanDetail>(() => (this.loanId() ? `/api/finance/loans/${this.loanId()}` : undefined));
   protected readonly loaded = computed(() => safeValue(this.loan) ?? null);
-  private readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.request() ? '/api/finance/loans/lookups/accounts' : undefined));
+  private readonly accounts = safeHttpResource<readonly LoanAccountLookupItem[]>(() => (this.request() ? '/api/finance/loans/lookups/accounts' : undefined));
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
   /** LD-4 / C-9: an empty account picker shows the ① sentence from the readiness lines, never the access message. */
   protected readonly hints = injectLoanSetupHints();
@@ -149,7 +149,7 @@ export class CollectDialog {
   // live preview (300 ms debounce)
   private readonly previewKey = signal<{ id: string; amount: number; date: string } | null>(null);
   private previewTimer: ReturnType<typeof setTimeout> | null = null;
-  protected readonly preview = httpResource<LoanCollectionPreview>(() => {
+  protected readonly preview = safeHttpResource<LoanCollectionPreview>(() => {
     const k = this.previewKey();
     return k ? { url: `/api/finance/loans/${k.id}/collections/preview`, params: { amount: k.amount, date: k.date } } : undefined;
   });

@@ -1,5 +1,5 @@
 import { AmsDate } from '@ui/date/date';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -26,6 +26,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { distributionModeLabel } from '../list/distributions-list';
 import { wholeNumberError } from '@util/quantity';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface LineFormModel {
   mealId: string;
@@ -64,7 +65,7 @@ export class DistributionDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly detail = httpResource<MealDistributionDetail>(() => {
+  protected readonly detail = safeHttpResource<MealDistributionDetail>(() => {
     const id = this.distributionId();
     return id ? `/api/meal-distributions/${id}` : undefined;
   });
@@ -72,7 +73,7 @@ export class DistributionDrawer {
   // ─── W1 (G1): FEFO allocation table of a Confirmed distribution ───────────────────────────
   private readonly batchCache = inject(MealBatchCache);
 
-  protected readonly allocations = httpResource<readonly MealDistributionAllocationItem[]>(() => {
+  protected readonly allocations = safeHttpResource<readonly MealDistributionAllocationItem[]>(() => {
     const d = this.detail.value();
     return d && d.status === 'Confirmed' ? `/api/meal-distributions/${d.id}/allocations` : undefined;
   });
@@ -139,7 +140,7 @@ export class DistributionDrawer {
    * deliberately no `IsActive` check there), and a meal with zero batches *in this kitchen* would
    * otherwise 409 with `MealDistribution.InsufficientStock` on confirm — better to never offer it
    * as a pick in the first place. */
-  protected readonly availableBatches = httpResource<MealBatchPage>(() => {
+  protected readonly availableBatches = safeHttpResource<MealBatchPage>(() => {
     const kitchenId = this.detail.value()?.kitchenId;
     return kitchenId ? `/api/meal-batches?kitchenId=${kitchenId}&onlyAvailable=true&pageSize=200` : undefined;
   });

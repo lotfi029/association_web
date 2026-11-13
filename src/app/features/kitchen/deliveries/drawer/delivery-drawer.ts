@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -15,6 +15,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { quantityError, quantityRules } from '@util/quantity';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** M6 — the kitchen-delivery drawer (prototype `vKdel`, K6). Read + one action (`receive`) — no
  * create, no confirm/cancel, matching Inventory's own `KitchenReturnReceiptDrawer` shape exactly
@@ -41,7 +42,7 @@ export class DeliveryDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly detail = httpResource<KitchenDeliveryDetail>(() => {
+  protected readonly detail = safeHttpResource<KitchenDeliveryDetail>(() => {
     const id = this.deliveryId();
     return id ? `/api/kitchen-deliveries/${id}` : undefined;
   });

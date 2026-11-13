@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -14,6 +14,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'nameAr', label: 'الاسم' },
@@ -46,7 +47,7 @@ export class ContributionKindsPage {
   protected readonly SettingsPermissions = SettingsPermissions;
   protected readonly columns = COLUMNS;
 
-  protected readonly kinds = httpResource<readonly ContributionKindSummary[]>(() => '/api/inventory/contribution-kinds?includeInactive=true');
+  protected readonly kinds = safeHttpResource<readonly ContributionKindSummary[]>(() => '/api/inventory/contribution-kinds?includeInactive=true');
   protected readonly items = computed(() => this.kinds.value() ?? []);
 
   protected readonly rowId = (row: ContributionKindSummary) => row.id;
@@ -103,7 +104,6 @@ export class ContributionKindsPage {
   protected readonly editForm = signal<FormModel>(EMPTY_FORM);
   protected readonly savingId = signal<string | null>(null);
   protected readonly editError = signal<string | null>(null);
-
 
   protected startEdit(row: ContributionKindSummary): void {
     this.editingId.set(row.id);

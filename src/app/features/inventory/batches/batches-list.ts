@@ -1,7 +1,6 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { AmsPager } from '@ui/pager/pager';
 import { formatDateOnly } from '@core/date/date';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { money } from '@core/format/format';
 import type { BatchListPage, BatchListRow } from '@data/inventory/models/batch.model';
@@ -12,6 +11,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsTable, TableColumn } from '@ui/table/table';
 import { BatchTraceDrawer } from './batch-trace-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'batchNumber', label: 'رقم الدفعة' },
@@ -38,7 +38,6 @@ export class BatchesListPage {
   /** Follows the header warehouse; the select below overrides it until the header changes again. */
   protected readonly warehouseId = linkedSignal(() => this.scopeStore.selectedWarehouseId() ?? '');
 
-
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },
     ...[...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
@@ -47,7 +46,7 @@ export class BatchesListPage {
   /** UIA-P: 1-based in the URL (`page`, `pageSize`), 0-based on the wire; a filter change goes back to page 1. */
   protected readonly paging = new PagingQuery(() => [this.warehouseId()], { ready: () => this.scopeStore.warehouseScopeLoaded(), total: (): number => this.totalCount() });
 
-  protected readonly batches = httpResource<BatchListPage>(() => {
+  protected readonly batches = safeHttpResource<BatchListPage>(() => {
     const params = new URLSearchParams(this.paging.params());
     if (this.warehouseId()) params.set('warehouseId', this.warehouseId());
     return `/api/inventory/batches?${params.toString()}`;

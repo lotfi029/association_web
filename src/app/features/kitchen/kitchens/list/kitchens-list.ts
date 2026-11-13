@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -17,6 +17,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { KitchenDrawer } from '../drawer/kitchen-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'nameAr', label: 'الاسم' },
@@ -51,7 +52,7 @@ export class KitchensListPage {
 
   protected readonly includeInactive = signal(false);
 
-  protected readonly kitchens = httpResource<readonly KitchenSummary[]>(() => ({
+  protected readonly kitchens = safeHttpResource<readonly KitchenSummary[]>(() => ({
     url: '/api/kitchens',
     params: { includeInactive: this.includeInactive() },
   }));
@@ -59,7 +60,7 @@ export class KitchensListPage {
 
   /** Always `includeInactive: true` — the source for `KitchenDrawer`'s `kitchen` input, same
    * reasoning as `WarehousesListPage.allWarehouses`. */
-  protected readonly allKitchens = httpResource<readonly KitchenSummary[]>(() => '/api/kitchens?includeInactive=true');
+  protected readonly allKitchens = safeHttpResource<readonly KitchenSummary[]>(() => '/api/kitchens?includeInactive=true');
   protected readonly openKitchen = computed(() => (this.allKitchens.value() ?? []).find((k) => k.id === this.drawer.id()) ?? null);
 
   protected readonly rowId = (row: KitchenSummary) => row.id;

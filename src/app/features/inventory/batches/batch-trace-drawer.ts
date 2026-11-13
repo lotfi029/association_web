@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output } from '@angular/core';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
@@ -9,6 +8,7 @@ import type { BatchTraceReport } from '@data/inventory/models/report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { transactionTypeLabel } from '../transactions/transactions-list';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * D4 (design v2, artboard InvStock «مسار الدفعة»): a batch's card — product, supplier, unit value, expiry — and its trail:
@@ -147,7 +147,7 @@ export class BatchTraceDrawer {
   });
   protected readonly title = computed(() => (this.batch() ? `دفعة ${this.product()}` : ''));
 
-  protected readonly trace = httpResource<BatchTraceReport>(() => {
+  protected readonly trace = safeHttpResource<BatchTraceReport>(() => {
     const b = this.batch();
     return b && this.canTrace()
       ? { url: '/api/inventory/reports/batch-traceability', params: { productId: b.productId, batchNumber: b.batchNumber } }

@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -17,6 +17,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsUseBy } from '@ui/use-by/use-by';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** M7's own waste-reason vocabulary — read verbatim from `Kitchen.Domain/Enums/MealWasteReason.cs`,
  * a fixed enum with no free-text companion for `Other`, mirroring M6's `MaterialWriteOffReason`. */
@@ -61,7 +62,7 @@ export class MealBatchDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly detail = httpResource<MealBatchSummary>(() => {
+  protected readonly detail = safeHttpResource<MealBatchSummary>(() => {
     const id = this.batchId();
     return id ? `/api/meal-batches/${id}` : undefined;
   });

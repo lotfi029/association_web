@@ -1,7 +1,7 @@
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -62,6 +62,7 @@ interface CreateFormModel {
  * detail read per row would be an N+1 the list doesn't need). */
 import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { SeasonBanner } from '../../shared/season-banner';
+import { safeHttpResource } from '@util/safe-resource';
 
 @Component({
   selector: 'app-production-list-page',
@@ -91,7 +92,7 @@ export class ProductionListPage {
   }));
 
   /** Every order in scope (the metrics count from it); the table shows the filtered rows. */
-  protected readonly orders = httpResource<readonly ProductionOrderSummary[]>(() => {
+  protected readonly orders = safeHttpResource<readonly ProductionOrderSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return kitchenId ? `/api/production-orders?kitchenId=${kitchenId}` : '/api/production-orders';
   });
@@ -117,7 +118,7 @@ export class ProductionListPage {
   private readonly planIndex = inject(KitchenPlanIndex);
   private readonly plans = signal<readonly ProductionPlanDetail[]>([]);
   protected readonly planOfOrder = computed(() => KitchenPlanIndex.planOfOrder(this.plans()));
-  protected readonly requests = httpResource<readonly MaterialRequestSummary[]>(() => {
+  protected readonly requests = safeHttpResource<readonly MaterialRequestSummary[]>(() => {
     if (!this.permissions.has(KitchenPermissions.MaterialRequests.View)) return undefined;
     const kitchenId = this.scopeStore.selectedKitchenId();
     return kitchenId ? `/api/material-requests?kitchenId=${kitchenId}` : '/api/material-requests';

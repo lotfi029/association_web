@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -14,6 +13,7 @@ import { AmsFormWizard, AmsWizardStep, type WizardStep } from '@ui/form-wizard/f
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
+import { safeRxResource } from '@util/safe-resource';
 
 const EMPTY: ResearchRequest = {
   researcherName: null, researchDate: null, researcherOpinion: null, aidInKind: false, aidCash: false,
@@ -112,7 +112,7 @@ export class FamilyResearchTab {
   protected readonly today = todayCairo();
   protected readonly opinions: readonly FieldOption[] = RESEARCHER_OPINIONS.map(([value, label]) => ({ value, label }));
   protected readonly canEdit = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
-  protected readonly research = rxResource({ params: () => this.familyId(), stream: ({ params }) => this.api.research(params) });
+  protected readonly research = safeRxResource({ params: () => this.familyId(), stream: ({ params }) => this.api.research(params) });
 
   protected readonly editing = signal(false);
   protected readonly steps: readonly WizardStep[] = [

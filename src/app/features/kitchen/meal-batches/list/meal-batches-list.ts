@@ -1,6 +1,5 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { AmsPager } from '@ui/pager/pager';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -15,6 +14,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsUseBy } from '@ui/use-by/use-by';
 import { MealBatchDrawer } from '../drawer/meal-batch-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'meal', label: 'الوجبة' },
@@ -51,7 +51,6 @@ export class MealBatchesListPage {
   protected readonly mealId = signal('');
   protected readonly includeUnavailable = signal(false);
 
-
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المطابخ' },
     ...[...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
@@ -64,7 +63,7 @@ export class MealBatchesListPage {
   /** UIA-P: 1-based in the URL (`page`, `pageSize`), 0-based on the wire; a filter change goes back to page 1. */
   protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.mealId(), this.includeUnavailable()], { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.totalCount() });
 
-  protected readonly batches = httpResource<MealBatchPage>(() => {
+  protected readonly batches = safeHttpResource<MealBatchPage>(() => {
     const params = new URLSearchParams({ onlyAvailable: String(!this.includeUnavailable()), ...this.paging.params() });
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId());
     if (this.mealId()) params.set('mealId', this.mealId());

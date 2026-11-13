@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -18,6 +18,7 @@ import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { safeHttpResource } from '@util/safe-resource';
 
 const HISTORY_COLUMNS: readonly TableColumn[] = [
   { key: 'lending', label: 'رقم الإعارة' },
@@ -73,6 +74,11 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
       <h3 class="lnd-h">لديه الآن</h3>
       @if (open.isLoading() && !open.hasValue()) {
         <p class="empty-note">جارٍ التحميل…</p>
+      } @else if (open.error()) {
+        <p class="empty-note" role="alert">
+          تعذّر تحميل العهد.
+          <button type="button" class="linklike" (click)="open.reload()">إعادة المحاولة</button>
+        </p>
       } @else {
         <div class="lnd-cards" data-testid="family-lending-open">
           @for (i of openItems(); track i.lendingItemId) {
@@ -194,8 +200,8 @@ export class FamilyLendingsTab {
   protected readonly canOpenLending = computed(() => this.permissions.has(InventoryPermissions.Lending.View));
   protected readonly canExport = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Export));
 
-  protected readonly summary = httpResource<FamilyLendingSummary>(() => `/api/families/${this.familyId()}/lendings/summary`);
-  protected readonly open = httpResource<readonly FamilyLendingItem[]>(() => ({
+  protected readonly summary = safeHttpResource<FamilyLendingSummary>(() => `/api/families/${this.familyId()}/lendings/summary`);
+  protected readonly open = safeHttpResource<readonly FamilyLendingItem[]>(() => ({
     url: `/api/families/${this.familyId()}/lendings`,
     params: { state: 'open', page: 0, pageSize: 200 },
   }));
@@ -210,7 +216,7 @@ export class FamilyLendingsTab {
   protected readonly to = signal('');
   protected readonly page = signal(1);
   protected readonly pageSize = signal(20);
-  protected readonly history = httpResource<readonly FamilyLendingItem[]>(() => ({
+  protected readonly history = safeHttpResource<readonly FamilyLendingItem[]>(() => ({
     url: `/api/families/${this.familyId()}/lendings`,
     params: {
       state: this.state(),
@@ -221,7 +227,7 @@ export class FamilyLendingsTab {
       pageSize: this.pageSize(),
     },
   }));
-  private readonly membersRes = httpResource<readonly FamilyMemberDto[]>(() => `/api/families/${this.familyId()}/beneficiaries`);
+  private readonly membersRes = safeHttpResource<readonly FamilyMemberDto[]>(() => `/api/families/${this.familyId()}/beneficiaries`);
   protected readonly memberOptions = computed<readonly FieldOption[]>(() =>
     (this.membersRes.hasValue() ? this.membersRes.value() : []).map((m) => ({ value: m.id, label: m.fullNameAr })),
   );
@@ -264,12 +270,12 @@ export class FamilyLendingsTab {
     }
   };
 
-  protected readonly eventsRes = httpResource<readonly FamilyLendingEvent[]>(() => ({
+  protected readonly eventsRes = safeHttpResource<readonly FamilyLendingEvent[]>(() => ({
     url: `/api/families/${this.familyId()}/lendings/events`,
     params: { page: 0, pageSize: 50 },
   }));
   protected readonly events = computed(() => (this.eventsRes.hasValue() ? this.eventsRes.value() : []));
-  protected readonly pledges = httpResource<readonly FamilyPledge[]>(() => `/api/families/${this.familyId()}/lendings/attachments`);
+  protected readonly pledges = safeHttpResource<readonly FamilyPledge[]>(() => `/api/families/${this.familyId()}/lendings/attachments`);
 
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const s = this.summary.hasValue() ? this.summary.value() : null;

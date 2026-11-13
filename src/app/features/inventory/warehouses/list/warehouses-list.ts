@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -17,6 +17,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { WarehouseDrawer } from '../drawer/warehouse-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const BASE_COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
@@ -95,7 +96,7 @@ export class WarehousesListPage {
     ...[...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
   ]);
 
-  protected readonly warehouses = httpResource<readonly WarehouseSummary[]>(() => ({
+  protected readonly warehouses = safeHttpResource<readonly WarehouseSummary[]>(() => ({
     url: '/api/inventory/warehouses',
     params: { includeInactive: this.includeInactive(), kind: this.kind() },
   }));
@@ -103,7 +104,7 @@ export class WarehousesListPage {
 
   /** Always `includeInactive: true` — the source for `WarehouseDrawer`'s `warehouse` input, same
    * reasoning as `ProductsListPage.allProducts`. */
-  protected readonly allWarehouses = httpResource<readonly WarehouseSummary[]>(() => '/api/inventory/warehouses?includeInactive=true&kind=All');
+  protected readonly allWarehouses = safeHttpResource<readonly WarehouseSummary[]>(() => '/api/inventory/warehouses?includeInactive=true&kind=All');
   protected readonly openWarehouse = computed(() => (this.allWarehouses.value() ?? []).find((w) => w.id === this.drawer.id()) ?? null);
 
   /** `warehouseId -> "name, name"` — populated by the `effect()` below, never written from

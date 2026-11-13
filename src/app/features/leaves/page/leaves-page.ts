@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { currentYearCairo, formatDateOnly, formatTimeOnly } from '@core/date/date';
@@ -30,6 +30,7 @@ import {
   LeaveSummaryRow,
 } from '../models/leave.model';
 import { LeaveApiService } from '../services/leave-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * G7's single page, shaped after the prototype's own `vLeave()` — metrics, a filterable request
@@ -83,7 +84,7 @@ export class LeavesPage {
   /** WEBF-5: 0-based on the wire; any filter change returns to the first page. UIA-P: page and size in the URL. */
   protected readonly paging = new PagingQuery(() => [this.statusFilter(), this.kindFilter()], { firstPage: 0, total: (): number => this.listTotal() });
 
-  protected readonly list = httpResource<LeaveRequestListPage>(() => {
+  protected readonly list = safeHttpResource<LeaveRequestListPage>(() => {
     if (!this.canViewAll()) return undefined;
     return {
       url: '/api/leaves/requests',
@@ -100,21 +101,21 @@ export class LeavesPage {
   protected readonly listTotal = computed(() => this.list.value()?.totalCount ?? 0);
 
   // ---- "my requests" (plain Employee) ----
-  protected readonly mine = httpResource<readonly LeaveRequestSummary[]>(() =>
+  protected readonly mine = safeHttpResource<readonly LeaveRequestSummary[]>(() =>
     !this.canViewAll() ? '/api/leaves/requests/mine' : undefined,
   );
 
   // ---- balances (manager/HR) ----
-  protected readonly summary = httpResource<readonly LeaveSummaryRow[]>(() =>
+  protected readonly summary = safeHttpResource<readonly LeaveSummaryRow[]>(() =>
     this.canViewAll() ? '/api/leaves/summary' : undefined,
   );
 
   // ---- policy ----
-  protected readonly policy = httpResource<LeavePolicySettings>(() => (this.canViewPolicy() ? '/api/leaves/policy' : undefined));
+  protected readonly policy = safeHttpResource<LeavePolicySettings>(() => (this.canViewPolicy() ? '/api/leaves/policy' : undefined));
   // ---- D3 (artboard HrLeave): «بانتظار قرارك» — the pending requests with the same approve / reject ----
   private readonly rejectDialog = viewChild<AmsReasonDialog>('rejectDialog');
 
-  protected readonly pending = httpResource<LeaveRequestListPage>(() =>
+  protected readonly pending = safeHttpResource<LeaveRequestListPage>(() =>
     this.canViewAll() ? { url: '/api/leaves/requests', params: { status: 'Pending', page: 0, pageSize: 50 } } : undefined,
   );
 

@@ -1,6 +1,5 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { drawerParam } from '@core/router/drawer-param';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -24,6 +23,7 @@ import {
   EmployeeListPage,
   EmploymentStatus,
 } from '../models/employee.model';
+import { safeHttpResource } from '@util/safe-resource';
 
 // D3 (artboard HrEmployees): «الموظف» = initials + name + number, «القسم والمسمى» = title over department.
 const COLUMNS: readonly TableColumn[] = [
@@ -133,7 +133,7 @@ export class EmployeesListPage {
     this.employees.reload();
   }
 
-  protected readonly employees = httpResource<EmployeeListPage>(() => ({
+  protected readonly employees = safeHttpResource<EmployeeListPage>(() => ({
     url: '/api/employees',
     params: {
       ...this.paging.params(),
@@ -144,7 +144,7 @@ export class EmployeesListPage {
     },
   }));
 
-  protected readonly departments = httpResource<readonly DepartmentSummary[]>(() => ({
+  protected readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() => ({
     url: '/api/departments/lookup',
   }));
 

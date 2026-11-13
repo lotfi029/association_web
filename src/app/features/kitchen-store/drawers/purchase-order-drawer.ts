@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -29,6 +29,7 @@ import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import type { StoreSide } from '../store-section';
 import { StoreProductOption, StoreProductSearch } from './store-product-search';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** A store the new PO can be for. */
 export interface PoStoreOption {
@@ -87,7 +88,7 @@ export class PurchaseOrderDrawer {
 
   private readonly createdId = signal<string | null>(null);
   protected readonly currentId = computed(() => this.poId() ?? this.createdId());
-  protected readonly detail = httpResource<PurchaseOrderDetail>(() => {
+  protected readonly detail = safeHttpResource<PurchaseOrderDetail>(() => {
     const id = this.currentId();
     return this.open() && id ? `/api/inventory/purchase-orders/${id}` : undefined;
   });

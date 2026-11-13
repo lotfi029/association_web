@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatDateOnly } from '@util/date';
@@ -8,6 +7,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** LR RP1 «لوحة الإعارة» (plan §9): KPIs + overdue / due-soon / open-for-long lists with the receiver's phone (D10). */
 @Component({
@@ -19,7 +19,7 @@ import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 export class LendingDashboardTab {
   private readonly scope = inject(ScopeStore);
   protected readonly formatDate = formatDateOnly;
-  protected readonly data = httpResource<LendingDashboard>(() => {
+  protected readonly data = safeHttpResource<LendingDashboard>(() => {
     const warehouseId = this.scope.selectedWarehouseId();
     return { url: '/api/inventory/lendings/dashboard', params: (warehouseId ? { warehouseId } : {}) as Record<string, string> };
   });

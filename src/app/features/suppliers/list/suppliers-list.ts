@@ -1,7 +1,7 @@
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -21,6 +21,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { SupplierDrawer } from '../drawer/supplier-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const BASE_COLUMNS: readonly TableColumn[] = [
   { key: 'name', label: 'الاسم' },
@@ -92,7 +93,7 @@ export class SuppliersListPage {
 
   protected readonly includeInactive = signal(false);
 
-  protected readonly suppliers = httpResource<readonly SupplierSummary[]>(() => ({
+  protected readonly suppliers = safeHttpResource<readonly SupplierSummary[]>(() => ({
     url: '/api/suppliers',
     params: { includeInactive: this.includeInactive() },
   }));
@@ -101,14 +102,13 @@ export class SuppliersListPage {
   /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
   protected readonly paging = new PagingQuery(() => [this.includeInactive()], { total: (): number => this.items().length });
   protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
-  /** Always `includeInactive: true` — the source for `SupplierDrawer`'s `supplier` input. */
-  protected readonly allSuppliers = httpResource<readonly SupplierSummary[]>(() => '/api/suppliers?includeInactive=true');
-  protected readonly openSupplier = computed(() => (this.allSuppliers.value() ?? []).find((s) => s.id === this.drawer.id()) ?? null);
-
-  /** `supplierId -> catalogue item count`, populated by the effect below — never written from
-   * `cellText` itself (the M1 NG0600 lesson: a template-render-time signal write throws). */
-  private readonly catalogueCountCache = signal<ReadonlyMap<string, number>>(new Map());
-  private readonly requestedCatalogueIds = new Set<string>();
+  /** The drawer's supplier: from the list already read; RVF - a second read (inactive included) only when the opened
+   *  supplier is not in it (an inactive one while «غير النشطين» is off). */
+  private readonly openInList = computed(() => this.items().find((s) => s.id === this.drawer.id()) ?? null);
+  protected readonly allSuppliers = safeHttpResource<readonly SupplierSummary[]>(() =>
+    this.drawer.id() && !this.openInList() && !this.suppliers.isLoading() ? '/api/suppliers?includeInactive=true' : undefined);
+  protected readonly openSupplier = computed(
+    () => this.openInList() ?? (this.allSuppliers.value() ?? []).find((s) => s.id === this.drawer.id()) ?? null);
 
   protected readonly rowId = (row: SupplierSummary) => row.id;
   protected readonly cellText = (row: SupplierSummary, key: string): string => {
@@ -122,7 +122,7 @@ export class SuppliersListPage {
       case 'contactPerson':
         return row.contactPerson ?? '—';
       case 'catalogueCount':
-        return String(this.catalogueCountCache().get(row.id) ?? '…');
+        return row.catalogueCount == null ? '—' : String(row.catalogueCount); // RVF: counted by the list read (was one read per row)
       case 'isActive':
         return row.isActive ? 'نشط' : 'غير نشط';
       default:
@@ -134,19 +134,7 @@ export class SuppliersListPage {
     return SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.variant ?? 'accent';
   }
 
-  constructor() {
-    effect(() => {
-      if (!this.permissions.has(SuppliersPermissions.SupplierProducts.View)) return;
-      for (const row of this.items()) {
-        if (this.requestedCatalogueIds.has(row.id)) continue;
-        this.requestedCatalogueIds.add(row.id);
-        firstValueFrom(this.api.products(row.id)).then(
-          (products) => this.catalogueCountCache.update((current) => new Map(current).set(row.id, products.length)),
-          () => this.catalogueCountCache.update((current) => new Map(current).set(row.id, 0)),
-        );
-      }
-    });
-  }
+
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly showCreateForm = signal(false);
@@ -192,8 +180,6 @@ export class SuppliersListPage {
   protected onSupplierSaved(): void {
     this.suppliers.reload();
     this.allSuppliers.reload();
-    this.catalogueCountCache.set(new Map());
-    this.requestedCatalogueIds.clear();
     // M9 F17: a supplier name/status change must invalidate `ReferenceStore`'s own cache too — it
     // has no way to know a write happened here otherwise.
     this.referenceStore.invalidateAll();

@@ -1,10 +1,10 @@
-import { httpResource } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { SessionResets } from '@core/auth/session-resets';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { LoanReadiness } from './models/loan.model';
 import type { LoanProductLookupItem } from './models/loan-setup.model';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** C-5: what the loan screens show before their own content. `error` never reads as "no access". */
 export type LoanReadinessState = 'loading' | 'error' | 'fundInactive' | 'noAccess' | 'ok';
@@ -27,8 +27,8 @@ export class LoanReadinessStore {
    * in the `loading` state, which shows no value — so the next user never sees the previous user's readiness. */
   private readonly generation = signal(0);
 
-  private readonly readiness = httpResource<LoanReadiness>(() => this.request('/api/finance/loans/readiness'));
-  private readonly products = httpResource<readonly LoanProductLookupItem[]>(() => this.request('/api/finance/loans/lookups/products'));
+  private readonly readiness = safeHttpResource<LoanReadiness>(() => this.request('/api/finance/loans/readiness'));
+  private readonly products = safeHttpResource<readonly LoanProductLookupItem[]>(() => this.request('/api/finance/loans/lookups/products'));
 
   /** The last readiness read, kept while a refresh is in flight (no flicker back to «جارٍ التحميل…»); none while a
    * new session's first read is loading. */

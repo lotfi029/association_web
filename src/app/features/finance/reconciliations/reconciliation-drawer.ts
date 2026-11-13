@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -22,6 +21,7 @@ import { AmsStatusFlow } from '@ui/status-flow/status-flow';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue } from '../shared/finance-errors';
 import { RECONCILIATION_CODES, reconciliationCode, reconciliationErrorMessage } from './reconciliation-errors';
 import { reconciliationPill } from './reconciliation-pill';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [{ id: 'info', label: 'التسوية' }];
 const DENOMINATIONS_KEY = 'Finance.CashDenominations';
@@ -85,7 +85,7 @@ export class ReconciliationDrawer {
   /** Set by a 409 `Reconciliation.SnapshotChanged` on approve; cleared by «إعادة إلى المسودة». */
   protected readonly snapshotChanged = signal(false);
 
-  protected readonly detail = httpResource<ReconciliationDetail>(() => {
+  protected readonly detail = safeHttpResource<ReconciliationDetail>(() => {
     const id = this.reconciliationId();
     return id ? `/api/finance/reconciliations/${id}` : undefined;
   });
@@ -103,14 +103,14 @@ export class ReconciliationDrawer {
   protected readonly editable = computed(() => this.d()?.status === 'Draft' && this.canPrepare());
 
   /** Bank statement only (the endpoint is 409 `WrongKind` on a cash count — never called then). */
-  protected readonly candidates = httpResource<readonly ReconciliationCandidate[]>(() => {
+  protected readonly candidates = safeHttpResource<readonly ReconciliationCandidate[]>(() => {
     const d = this.d();
     return d && d.kind === 'BankStatement' ? `/api/finance/reconciliations/${d.id}/candidates` : undefined;
   });
   protected readonly candidateRows = computed(() => safeValue(this.candidates) ?? []);
 
   /** `Finance.CashDenominations` — only with `Settings.View` (never a 403); otherwise the server default list. */
-  private readonly settings = httpResource<readonly FinanceSettingItem[]>(() =>
+  private readonly settings = safeHttpResource<readonly FinanceSettingItem[]>(() =>
     this.isCash() && this.editable() && this.permissions.has(SettingsPermissions.View) ? '/api/finance/settings' : undefined,
   );
   protected readonly denominations = computed<readonly number[]>(() => {

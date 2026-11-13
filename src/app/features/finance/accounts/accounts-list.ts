@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
@@ -24,6 +23,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { activePill, financeErrorMessage, isMoney, safeValue } from '../shared/finance-errors';
 import { AccountDrawer } from './account-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -88,7 +88,7 @@ export class AccountsListPage {
     this.fundScope.ensureLoaded();
   }
 
-  protected readonly accounts = httpResource<readonly AccountSummary[]>(() => {
+  protected readonly accounts = safeHttpResource<readonly AccountSummary[]>(() => {
     if (!this.fundScope.ready()) return undefined;
     const params: Record<string, string> = {};
     const fundId = this.fundScope.fundIdParam();

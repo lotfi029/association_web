@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -9,6 +9,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { ToastBus } from '@util/toast-bus';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * RD2 (R5.3, M1 sm): «تغيير حالة المستفيد» - Active · Waiting · Suspended · Inactive as segments, a reason (3+) for all
@@ -53,7 +54,7 @@ export class FamilyStatusDialog {
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
   /** LR W4: the warning before suspending or deactivating a household that still holds lent units. */
-  private readonly lendingSummary = httpResource<FamilyLendingSummary>(() => {
+  private readonly lendingSummary = safeHttpResource<FamilyLendingSummary>(() => {
     const id = this.family()?.id;
     return id && this.open() ? `/api/families/${id}/lendings/summary` : undefined;
   });

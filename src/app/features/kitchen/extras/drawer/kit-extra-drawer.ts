@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -28,6 +28,7 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { kitchenExtraErrorMessage } from '../kitchen-extra-errors';
 import { KitExtraReduceDialog, reduceBounds } from './reduce-dialog';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** The one history note the API stores as a key (`ProductionExtra.Create`, "created"); every other note is stored in
  * Arabic and shown as it is. */
@@ -116,14 +117,14 @@ export class KitExtraDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly detail = httpResource<ProductionExtraDetail>(() => {
+  protected readonly detail = safeHttpResource<ProductionExtraDetail>(() => {
     const id = this.extraId();
     return id ? `/api/kitchen/extras/${id}` : undefined;
   });
   protected readonly x = computed(() => this.detail.value()?.extra ?? null);
 
   /** The order's state for «تخفيض» — read only when the caller could otherwise reduce (R2: Production.View). */
-  private readonly order = httpResource<ProductionOrderDetail>(() => {
+  private readonly order = safeHttpResource<ProductionOrderDetail>(() => {
     const x = this.x();
     if (!x || x.status !== 'Approved' || !this.permissions.has(KitchenPermissions.Extras.Cancel)) return undefined;
     if (!this.permissions.has(KitchenPermissions.Production.View)) return undefined;

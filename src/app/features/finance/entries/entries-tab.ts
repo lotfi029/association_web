@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -29,6 +28,7 @@ import { safeValue } from '../shared/finance-errors';
 import { EntryDrawer } from './entry-drawer';
 import { entryErrorMessage, entryStatusPill } from './entry-errors';
 import { EntryFormDrawer } from './entry-form-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -93,7 +93,7 @@ export class EntriesTab {
   protected readonly templateOptions: readonly FieldOption[] = [{ value: '', label: 'كل القوالب' }, ...enumOptions('entryTemplate')];
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('entryStatus')];
 
-  protected readonly entries = httpResource<readonly EntryItem[]>(() => {
+  protected readonly entries = safeHttpResource<readonly EntryItem[]>(() => {
     if (!this.fundScope.ready()) return undefined;
     const params: Record<string, string> = { ...this.paging.params() };
     const fundId = this.fundScope.fundIdParam();
@@ -112,7 +112,7 @@ export class EntriesTab {
   });
 
   /** «تنتظر الاعتماد» — the first 20 pending entries in the header fund (`Entries.Approve` only). */
-  protected readonly pending = httpResource<readonly EntryItem[]>(() => {
+  protected readonly pending = safeHttpResource<readonly EntryItem[]>(() => {
     if (!this.fundScope.ready() || !this.canApprove()) return undefined;
     const params: Record<string, string> = { status: 'Pending', page: '0', pageSize: '20' };
     const fundId = this.fundScope.fundIdParam();

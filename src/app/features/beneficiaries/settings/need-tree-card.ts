@@ -1,6 +1,5 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -16,6 +15,7 @@ import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 const MAX_LEVEL = 3;
 
@@ -153,8 +153,8 @@ export class NeedTreeCard {
   protected readonly canHealth = computed(() => this.permissions.has(BeneficiariesPermissions.Members.Health));
   protected readonly targetOptions: readonly FieldOption[] = (Object.entries(NEED_TARGET_LABELS) as [NeedTarget, string][]).map(([value, label]) => ({ value, label }));
 
-  private readonly tree = rxResource({ stream: () => this.api.tree() });
-  private readonly socialStatuses = httpResource<readonly SocialStatusSummary[]>(() => '/api/social-statuses?includeInactive=true');
+  private readonly tree = safeRxResource({ stream: () => this.api.tree() });
+  private readonly socialStatuses = safeHttpResource<readonly SocialStatusSummary[]>(() => '/api/social-statuses?includeInactive=true');
   protected readonly statusOptions = computed<readonly CheckListOption[]>(() =>
     (this.socialStatuses.value() ?? []).map((s) => ({ value: s.id, label: s.nameAr, disabled: !s.isActive })),
   );

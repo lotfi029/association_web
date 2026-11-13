@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -20,6 +20,7 @@ import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import type { ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { enumOptions } from '@util/enum-labels';
 import { KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
+import { safeRxResource } from '@util/safe-resource';
 
 const MODE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الأنواع' },
@@ -140,7 +141,7 @@ export class KitchenReportsPage {
     return params;
   }
 
-  protected readonly result = rxResource<KitchenReportPage<unknown>, { def: KitchenReportDef; params: Record<string, unknown> } | undefined>({
+  protected readonly result = safeRxResource<KitchenReportPage<unknown>, { def: KitchenReportDef; params: Record<string, unknown> } | undefined>({
     params: () => {
       const def = this.report();
       if (!def) return undefined;

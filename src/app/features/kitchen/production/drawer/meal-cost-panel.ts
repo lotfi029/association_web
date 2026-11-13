@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
@@ -16,6 +16,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { safeHttpResource } from '@util/safe-resource';
 
 const MAX_BATCH_MONEY = 10_000_000;
 
@@ -50,7 +51,7 @@ export class MealCostPanel {
   readonly orderStatus = input.required<string>();
   readonly changed = output<void>();
 
-  protected readonly cost = httpResource<MealCost>(() => `/api/production-orders/${this.orderId()}/meal-cost`);
+  protected readonly cost = safeHttpResource<MealCost>(() => `/api/production-orders/${this.orderId()}/meal-cost`);
   /** The value shown until the resource reloads after a save (the PUT returns the recomputed cost). */
   private readonly saved = signal<MealCost | null>(null);
   /** KXW-2 (FR-017.10, W-D5): recipe / charged extras / general extras; null on an order with no extras (hidden). */

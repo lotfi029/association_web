@@ -1,7 +1,6 @@
 import { ProductCreateDialog } from '@features/inventory/products/product-create-dialog';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -19,6 +18,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { ProductDrawer } from '../drawer/product-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'sku', label: 'الكود' },
@@ -56,7 +56,7 @@ export class ProductsListPage {
   protected readonly categoryFilter = signal('');
   protected readonly includeSubcategories = signal(true);
 
-  protected readonly products = httpResource<readonly ProductSummary[]>(() => ({
+  protected readonly products = safeHttpResource<readonly ProductSummary[]>(() => ({
     url: '/api/inventory/products',
     params: this.listParams(),
   }));
@@ -77,7 +77,7 @@ export class ProductsListPage {
    * `ProductDrawer`'s `product` input (see that component's doc comment for why it no longer
    * fetches its own copy), so deactivating the currently-open row doesn't make its own drawer go
    * blank just because the table's filter would now hide it. */
-  protected readonly allProducts = httpResource<readonly ProductSummary[]>(() => '/api/inventory/products?includeInactive=true');
+  protected readonly allProducts = safeHttpResource<readonly ProductSummary[]>(() => '/api/inventory/products?includeInactive=true');
   protected readonly openProduct = computed(() => (this.allProducts.value() ?? []).find((p) => p.id === this.drawer.id()) ?? null);
 
   /** CAT: path labels, in tree order. */
@@ -123,6 +123,6 @@ export class ProductsListPage {
   protected onProductSaved(): void {
     this.products.reload();
     this.allProducts.reload();
-    this.referenceStore.invalidateAll();
+    this.referenceStore.invalidateProducts(); // RVF: only what changed (invalidateAll reset the whole session mid-form)
   }
 }

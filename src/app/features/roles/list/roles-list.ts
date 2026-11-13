@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -15,6 +15,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { RoleDrawer } from '../drawer/role-drawer';
 import type { CreateRoleBody, RoleSummary } from '../models/role.model';
 import { RoleApiService } from '../services/role-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface CreateFormModel {
   name: string;
@@ -46,7 +47,7 @@ export class RolesListPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly IdentityPermissions = IdentityPermissions;
 
-  protected readonly roles = httpResource<readonly RoleSummary[]>(() => '/api/roles');
+  protected readonly roles = safeHttpResource<readonly RoleSummary[]>(() => '/api/roles');
   protected readonly items = computed(() => this.roles.value() ?? []);
 
   protected label(r: RoleSummary): string {

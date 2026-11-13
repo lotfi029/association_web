@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -19,6 +19,7 @@ import {
 } from '@ui/permission-matrix/permission-matrix';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember, UpdateRoleBody } from '../models/role.model';
 import { RoleApiService } from '../services/role-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
@@ -83,7 +84,7 @@ export class RoleDrawer {
   protected readonly roleLabel = roleLabel;
   protected readonly enumLabel = enumLabel;
 
-  protected readonly detail = httpResource<RoleDetail>(() => {
+  protected readonly detail = safeHttpResource<RoleDetail>(() => {
     const id = this.roleId();
     return id ? `/api/roles/${id}` : undefined;
   });
@@ -95,12 +96,12 @@ export class RoleDrawer {
     return d ? roleLabel(d.name, d.nameAr) : '';
   });
 
-  protected readonly members = httpResource<readonly RoleMember[]>(() => {
+  protected readonly members = safeHttpResource<readonly RoleMember[]>(() => {
     const id = this.roleId();
     return id ? `/api/roles/${id}/members` : undefined;
   });
 
-  private readonly catalogResource = httpResource<readonly PermissionCatalogEntry[]>(
+  private readonly catalogResource = safeHttpResource<readonly PermissionCatalogEntry[]>(
     () => '/api/permissions/catalog',
   );
 

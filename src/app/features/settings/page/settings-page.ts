@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -8,6 +8,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
 import type { PasswordPolicySettings } from '../models/password-policy.model';
 import { PasswordPolicyApiService } from '../services/password-policy-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface PolicyFormModel {
   minLength: number;
@@ -48,7 +49,7 @@ export class SettingsPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
 
-  protected readonly policy = httpResource<PasswordPolicySettings>(() => '/api/policy/password');
+  protected readonly policy = safeHttpResource<PasswordPolicySettings>(() => '/api/policy/password');
 
   protected readonly form = signal<PolicyFormModel>(EMPTY_FORM);
   protected readonly saving = signal(false);

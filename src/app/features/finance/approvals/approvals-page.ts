@@ -1,5 +1,4 @@
 import { PagingQuery } from '@core/paging/paging-query';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
@@ -25,6 +24,7 @@ import { financeErrorMessage, safeValue, transactionErrorMessage } from '../shar
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { accountCell, typePill } from '../transactions/transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -74,7 +74,7 @@ export class ApprovalsPage {
 
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
   protected readonly paging = new PagingQuery(undefined, { firstPage: 1, total: (): number => this.totalCount() });
-  protected readonly queue = httpResource<TransactionPage>(() => ({
+  protected readonly queue = safeHttpResource<TransactionPage>(() => ({
     url: '/api/finance/approvals',
     params: { page: this.paging.page(), size: this.paging.pageSize() },
   }));
@@ -108,7 +108,7 @@ export class ApprovalsPage {
     }
   }
 
-  private readonly settings = httpResource<readonly FinanceSettingItem[]>(() =>
+  private readonly settings = safeHttpResource<readonly FinanceSettingItem[]>(() =>
     this.permissions.has(SettingsPermissions.View) ? '/api/finance/settings' : undefined,
   );
   /** `true` / `false` when readable, `null` otherwise (the note then states the rule generally). */
@@ -169,7 +169,6 @@ export class ApprovalsPage {
         return '';
     }
   };
-
 
   protected readonly busyId = signal<string | null>(null);
   protected readonly rowError = signal<{ readonly id: string; readonly message: string } | null>(null);

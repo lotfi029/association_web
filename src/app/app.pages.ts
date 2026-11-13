@@ -347,7 +347,8 @@ export function detailRoutes(): Route[] {
     // RD2 (R6.2): a sponsor's page, /sponsors/<guid>[/<tab>].
     {
       matcher: idMatcher('sponsors', true),
-      canMatch: [permissionGuard('Inventory.Suppliers.View')],
+      // RVF (H7): the API's own gate - Suppliers.View OR Finance.Sponsorships.View (the finance roles hold only the second).
+      canMatch: [permissionGuard(['Inventory.Suppliers.View', 'Finance.Sponsorships.View'])],
       loadComponent: () => import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
     },
     // D6 (the order page with its meal-cost tab; KitPlan): today's drawers as pages.

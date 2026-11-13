@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -18,6 +18,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { SupplierSponsorships } from './supplier-sponsorships';
 import { AmsDate } from '@ui/date/date';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
@@ -89,7 +90,7 @@ export class SupplierDrawer {
     ...(this.canSeeSponsorships() ? [SPONSORSHIPS_TAB] : []),
   ]);
 
-  protected readonly receipts = httpResource<StockEntryPage>(() => {
+  protected readonly receipts = safeHttpResource<StockEntryPage>(() => {
     const id = this.supplierId();
     return this.activeTabId() === 'rcv' && id && this.canSeeReceipts()
       ? { url: '/api/inventory/stock-entries', params: { supplierId: id, type: 'Receipt', page: '1', pageSize: '10' } }
@@ -131,7 +132,6 @@ export class SupplierDrawer {
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
-
 
   protected startEditInfo(): void {
     const d = this.supplier();
@@ -203,7 +203,7 @@ export class SupplierDrawer {
   }
 
   // ─── catalogue tab ────────────────────────────────────────────────────────────────────────
-  protected readonly catalogue = httpResource<readonly SupplierProductItem[]>(() => {
+  protected readonly catalogue = safeHttpResource<readonly SupplierProductItem[]>(() => {
     const id = this.supplierId();
     return id && this.activeTabId() === 'cat' ? `/api/suppliers/${id}/products` : undefined;
   });

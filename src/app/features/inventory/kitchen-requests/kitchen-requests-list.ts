@@ -1,8 +1,8 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsDate } from '@ui/date/date';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -22,6 +22,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** M5 — `/inventory/kitchen-requests` (prototype `dKreq`). Inventory's own read-only view of
  * Kitchen's open material requests (K4) — the set a Storekeeper picks one from to issue against.
@@ -63,17 +64,22 @@ export class KitchenRequestsListPage {
     ...[...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
   ]);
 
-
   /** UIA-P: 1-based in the URL (`page`, `pageSize`), 0-based on the wire; a filter change goes back to page 1. */
   protected readonly paging = new PagingQuery(() => [this.kitchenId()], { total: (): number => this.totalCount() });
 
-  protected readonly requests = httpResource<OpenKitchenRequestPage>(() => {
+  protected readonly requests = safeHttpResource<OpenKitchenRequestPage>(() => {
     const params = new URLSearchParams(this.paging.params());
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId());
     return `/api/inventory/kitchen-requests?${params.toString()}`;
   });
 
   protected readonly items = computed(() => this.requests.value()?.items ?? []);
+
+  /** RVF (R1): a kitchen role has no product list - the names of the lines on this page come from the lookup. */
+  private readonly resolveLineProducts = effect(() => {
+    const ids = [...new Set(this.items().flatMap((r) => r.lines.map((l) => l.productId)))];
+    if (ids.length > 0) this.referenceStore.resolveProducts(ids);
+  });
   protected readonly totalCount = computed(() => this.requests.value()?.totalCount ?? 0);
 
   protected onKitchenChange(value: string): void {

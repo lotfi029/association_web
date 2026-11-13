@@ -70,6 +70,8 @@ try {
   const options = await reg.getByLabel('الدفعة').locator('option').allInnerTexts();
   const real = options.filter((o) => o.includes('دفعة'));
   check('1.1 the batch list is the product\'s own batches in that warehouse', real.length === blanketBatches, `${real.length} of ${blanketBatches}: ${real.join(' | ')}`);
+  await reg.getByTestId('quick-more').locator('button').click(); // FW: the optional date is under «المزيد من التفاصيل»
+  await reg.getByLabel('تاريخ الاستلام (اختياري)').waitFor({ timeout: 5000 }).catch(() => {});
   check('1.2 «تاريخ الاستلام» is offered', (await reg.getByLabel('تاريخ الاستلام (اختياري)').count()) === 1);
   await reg.getByRole('button', { name: 'إلغاء' }).click();
 

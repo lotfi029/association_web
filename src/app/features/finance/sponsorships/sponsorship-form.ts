@@ -1,7 +1,5 @@
-import { httpResource } from '@angular/common/http';
 import { TERMS } from '@core/terms/terms';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
@@ -17,6 +15,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { isMoney, safeValue } from '../shared/finance-errors';
 import { FinanceBeneficiaryPicker } from './finance-beneficiary-picker';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 /** The form's editable state; the labels are the chosen sponsor's / beneficiary's names (never an id on screen). */
 export interface SponsorshipFormValue {
@@ -189,7 +188,7 @@ export class SponsorshipForm {
   private readonly canPickMember = computed(() =>
     this.permissions.has(FinancePermissions.Sponsorships.Manage),
   );
-  private readonly members = rxResource({
+  private readonly members = safeRxResource({
     params: () => (this.canPickMember() ? this.form().familyId : null),
     stream: ({ params }) => (params ? this.lookups.familyMembers(params) : of([])),
   });
@@ -241,7 +240,7 @@ export class SponsorshipForm {
   );
 
   /** Income categories of the chosen fund (`/lookups/categories?direction=Income&fundId`); empty = the server's «كفالات». */
-  private readonly categories = httpResource<readonly CategoryLookupItem[]>(() => {
+  private readonly categories = safeHttpResource<readonly CategoryLookupItem[]>(() => {
     const fundId = this.form().fundId;
     const params: Record<string, string> = { direction: 'Income' };
     if (fundId) params['fundId'] = fundId;

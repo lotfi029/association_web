@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -17,6 +17,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { writeOffReasonLabel } from '../list/write-offs-list';
 import { quantityError, quantityRules } from '@util/quantity';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface LineFormModel {
   stockRowKey: string;
@@ -50,7 +51,7 @@ export class WriteOffDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  protected readonly detail = httpResource<MaterialWriteOffDetail>(() => {
+  protected readonly detail = safeHttpResource<MaterialWriteOffDetail>(() => {
     const id = this.writeOffId();
     return id ? `/api/material-write-offs/${id}` : undefined;
   });
@@ -72,7 +73,7 @@ export class WriteOffDrawer {
     );
   }
 
-  protected readonly kitchenStock = httpResource<readonly KitchenStockItem[]>(() => {
+  protected readonly kitchenStock = safeHttpResource<readonly KitchenStockItem[]>(() => {
     const kitchenId = this.detail.value()?.kitchenId;
     return kitchenId ? `/api/kitchen/stock?kitchenId=${kitchenId}` : undefined;
   });

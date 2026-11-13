@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -21,6 +20,7 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { FundDrawer } from './fund-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
@@ -55,7 +55,7 @@ export class FundsListPage {
   protected readonly activePill = activePill;
   protected readonly drawer = drawerParam();
 
-  protected readonly funds = httpResource<readonly FundSummary[]>(() => '/api/finance/funds?includeInactive=true');
+  protected readonly funds = safeHttpResource<readonly FundSummary[]>(() => '/api/finance/funds?includeInactive=true');
   protected readonly rows = computed(() => safeValue(this.funds) ?? []);
   protected readonly listError = computed(() => {
     const error = this.funds.error();

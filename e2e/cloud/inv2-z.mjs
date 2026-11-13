@@ -46,9 +46,11 @@ async function saveSubmit(page) {
 }
 
 try {
-  const CACHE = '/tmp/claude-0/-home-user/70d176f6-2af6-505c-8942-0fbd9b38be95/scratchpad/z-data.json';
+  // A fresh fixture every run: a cached one reuses the same product until its stock runs out. AMS_Z_CACHE (a file path)
+  // reuses one on purpose, e.g. to repeat a screenshot.
+  const CACHE = process.env.AMS_Z_CACHE || null;
   let D;
-  if (existsSync(CACHE)) D = JSON.parse(readFileSync(CACHE, 'utf8'));
+  if (CACHE && existsSync(CACHE)) D = JSON.parse(readFileSync(CACHE, 'utf8'));
   else {
     const f = await chain();
     const admin0 = f.tokens.admin;
@@ -58,7 +60,7 @@ try {
     await lib.api('PUT', `/api/inventory/warehouses/${WB}/require-receiving`, admin0, { requireReceiving: true }, [204, 200]);
     const WN = (await lib.api('POST', '/api/inventory/warehouses', admin0, { code: `KPR-ZN-${f.tag}`, nameAr: `KPROOF-مخزن غير محفوظ ${f.tag}`, warehouseType: 'Main', address: null, notes: 'KPROOF Z' })).id;
     D = { tag: f.tag, ids: f.ids, P, WB, WN };
-    writeFileSync(CACHE, JSON.stringify(D));
+    if (CACHE) writeFileSync(CACHE, JSON.stringify(D));
   }
   const admin = await tokenFor('admin@local');
   const f = { tag: D.tag, ids: D.ids };

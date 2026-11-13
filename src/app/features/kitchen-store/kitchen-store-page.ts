@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -18,6 +18,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import { StoreSection, StoreSide } from './store-section';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface Drawer {
   readonly kind: 'purchase';
@@ -62,7 +63,7 @@ export class KitchenStorePage {
   protected readonly kitchenId = computed(() => (this.side() === 'kitchen' ? this.scopeStore.selectedKitchenId() : this.filterKitchenId() || null));
 
   protected readonly version = signal(0);
-  protected readonly overview = httpResource<KitchenStoreOverview>(() => {
+  protected readonly overview = safeHttpResource<KitchenStoreOverview>(() => {
     this.version();
     const id = this.kitchenId();
     return id ? `/api/inventory/kitchen-stores/overview?kitchenId=${id}` : '/api/inventory/kitchen-stores/overview';
@@ -70,7 +71,7 @@ export class KitchenStorePage {
   protected readonly stores = computed(() => (this.overview.value()?.stores ?? []).filter((s) => s.isActive));
 
   /** The inventory filter's kitchens: those with a store in the unfiltered overview. */
-  private readonly allStores = httpResource<KitchenStoreOverview>(() => (this.side() === 'inventory' ? '/api/inventory/kitchen-stores/overview' : undefined));
+  private readonly allStores = safeHttpResource<KitchenStoreOverview>(() => (this.side() === 'inventory' ? '/api/inventory/kitchen-stores/overview' : undefined));
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => {
     const seen = new Map<string, string>();
     for (const s of this.allStores.value()?.stores ?? []) if (s.isActive) seen.set(s.kitchenId, s.kitchenNameAr ?? '—');

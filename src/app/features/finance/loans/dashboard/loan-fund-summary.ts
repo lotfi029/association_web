@@ -1,9 +1,9 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, input, signal } from '@angular/core';
 import { money } from '@core/format/format';
 import type { LoanFundSummary } from '@data/finance/models/loan.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { safeValue } from '../../shared/finance-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * R2W5 / R2W8: «صندوق القرض» — `GET /api/finance/loans/fund-summary?from&to` (`Finance.Loans.View`): the cash identity
@@ -76,7 +76,7 @@ export class LoanFundSummaryView {
   readonly withDates = input(false);
   protected readonly from = signal('');
   protected readonly to = signal('');
-  protected readonly resource = httpResource<LoanFundSummary>(() => {
+  protected readonly resource = safeHttpResource<LoanFundSummary>(() => {
     const params: Record<string, string> = {};
     if (this.from()) params['from'] = this.from();
     if (this.to()) params['to'] = this.to();

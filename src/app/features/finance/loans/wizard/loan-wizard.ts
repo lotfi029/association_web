@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -27,6 +26,7 @@ import { loanErrorMessage, takenBorrowerId } from '../shared/loan-errors';
 import { loanStatusPill, percent } from '../shared/loan-view';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { LoanSetupHint } from '../start/loan-setup-hint';
+import { safeHttpResource } from '@util/safe-resource';
 
 const STEP_LABELS = ['المستفيد', 'التمويل', 'مراجعة وحفظ'] as const;
 /** I-1 opening mode: the extra step between the funding and the review. */
@@ -181,8 +181,8 @@ export class LoanWizard {
   }
 
   // ─── step 2: the funding ───────────────────────────────────────────────────────────────────
-  private readonly products = httpResource<readonly LoanProductLookupItem[]>(() => (this.open() ? '/api/finance/loans/lookups/products' : undefined));
-  private readonly settings = httpResource<LoanSettings>(() => (this.open() ? '/api/finance/loans/settings' : undefined));
+  private readonly products = safeHttpResource<readonly LoanProductLookupItem[]>(() => (this.open() ? '/api/finance/loans/lookups/products' : undefined));
+  private readonly settings = safeHttpResource<LoanSettings>(() => (this.open() ? '/api/finance/loans/settings' : undefined));
   protected readonly productOptions = computed<readonly FieldOption[]>(() => (safeValue(this.products) ?? []).map((p) => ({ value: p.id, label: p.nameAr })));
   protected readonly projectOptions = computed<readonly FieldOption[]>(() => this.store.activeProjects().map((p) => ({ value: p.id, label: p.nameAr })));
   protected readonly productEmpty = computed(() => this.products.hasValue() && this.productOptions().length === 0);
@@ -238,7 +238,7 @@ export class LoanWizard {
   // ─── step 3: review, save, payout ──────────────────────────────────────────────────────────
   protected readonly savedId = signal<string | null>(null);
   protected readonly savedStatus = signal<string | null>(null);
-  protected readonly accounts = httpResource<readonly LoanAccountLookupItem[]>(() => (this.savedId() ? '/api/finance/loans/lookups/accounts' : undefined));
+  protected readonly accounts = safeHttpResource<readonly LoanAccountLookupItem[]>(() => (this.savedId() ? '/api/finance/loans/lookups/accounts' : undefined));
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
   protected readonly accountEmpty = computed(() => this.accounts.hasValue() && this.accountOptions().length === 0);
   protected readonly payoutAccount = signal<string | null>(null);

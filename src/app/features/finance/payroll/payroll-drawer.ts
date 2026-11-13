@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -24,6 +23,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
 import { isMoney, safeValue } from '../shared/finance-errors';
 import { MONTHS_AR, lineNet, payrollErrorMessage, problemExtension } from './payroll-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface EditLine {
   readonly id: string;
@@ -97,7 +97,7 @@ export class PayrollDrawer {
     this.permissions.has(FinancePermissions.Payroll.Post),
   );
 
-  protected readonly sheet = httpResource<PayrollItem>(() => {
+  protected readonly sheet = safeHttpResource<PayrollItem>(() => {
     const id = this.payrollId();
     return id ? `/api/finance/payroll/${id}` : undefined;
   });

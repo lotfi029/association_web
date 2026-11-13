@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
@@ -25,6 +24,7 @@ import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { isMoney, safeValue } from '../shared/finance-errors';
 import { assetErrorMessage, monthlyDepreciation, monthsLeft } from './asset-errors';
 import { R2_BASELINE } from '@data/finance/r2-baseline';
+import { safeHttpResource } from '@util/safe-resource';
 
 type Source = 'Purchase' | 'InKind' | 'Opening';
 
@@ -97,13 +97,13 @@ export class AssetWizard {
     { label: 'بيانات الأصل', state: this.step() === 2 ? 'current' : 'todo' },
   ]);
 
-  private readonly categories = httpResource<readonly AssetCategoryItem[]>(() => (this.open() ? { url: '/api/finance/assets/categories', params: { includeInactive: false } } : undefined));
+  private readonly categories = safeHttpResource<readonly AssetCategoryItem[]>(() => (this.open() ? { url: '/api/finance/assets/categories', params: { includeInactive: false } } : undefined));
   protected readonly categoryOptions = computed<readonly FieldOption[]>(() =>
     (safeValue(this.categories) ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: `${c.nameAr} (${c.defaultLifeYears} سنوات)` })),
   );
   protected readonly fundOptions = computed<readonly FieldOption[]>(() => this.fundScope.funds().map((f) => ({ value: f.id, label: f.nameAr })));
   /** A-4: the candidates of the header fund (every fund in scope when none). */
-  protected readonly candidates = httpResource<readonly AssetPurchaseCandidate[]>(() => {
+  protected readonly candidates = safeHttpResource<readonly AssetPurchaseCandidate[]>(() => {
     if (!this.open()) return undefined;
     const fundId = this.fundId();
     const params: Record<string, string> = fundId ? { fundId } : {};
@@ -117,7 +117,7 @@ export class AssetWizard {
   ]);
 
   /** `Finance.Assets.MinValue` — readable with Settings.View only; otherwise the message is the general one. */
-  private readonly settings = httpResource<readonly FinanceSettingItem[]>(() =>
+  private readonly settings = safeHttpResource<readonly FinanceSettingItem[]>(() =>
     this.open() && this.permissions.has(SettingsPermissions.View) ? '/api/finance/settings' : undefined,
   );
   protected readonly minValue = computed(() => {

@@ -1,11 +1,11 @@
 import { computed, inject, type Signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
 import { of } from 'rxjs';
 import type { MemberLookups } from './member-form/member-form';
+import { safeRxResource } from '@util/safe-resource';
 
 /**
  * FAM-W1: the member form's pickers (education, work, health — `Inventory.Beneficiaries.View`), inactive rows
@@ -17,11 +17,11 @@ export function useMemberLookups(): { readonly lookups: Signal<MemberLookups>; r
   const benLookups = inject(BeneficiaryLookupsApiService);
   const permissions = inject(PermissionService);
   const canHealth = computed(() => permissions.has(BeneficiariesPermissions.Members.Health));
-  const education = rxResource({ stream: () => api.picker('education', true) });
-  const work = rxResource({ stream: () => api.picker('work', true) });
+  const education = safeRxResource({ stream: () => api.picker('education', true) });
+  const work = safeRxResource({ stream: () => api.picker('work', true) });
   // FC A1 (S1): the social status is personal - the person form picks it.
-  const social = rxResource({ stream: () => benLookups.socialStatusLookups(true) });
-  const health = rxResource({ params: () => canHealth(), stream: ({ params }) => (params ? api.picker('health', true) : of([])) });
+  const social = safeRxResource({ stream: () => benLookups.socialStatusLookups(true) });
+  const health = safeRxResource({ params: () => canHealth(), stream: ({ params }) => (params ? api.picker('health', true) : of([])) });
   const lookups = computed<MemberLookups>(() => ({
     education: education.value() ?? [],
     work: work.value() ?? [],

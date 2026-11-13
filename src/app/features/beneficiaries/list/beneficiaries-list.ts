@@ -1,7 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { TERMS, householdStatusLabel } from '@core/terms/terms';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { rxResource, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { keepListState } from '@util/list-state';
+import { Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { money } from '@core/format/format';
@@ -37,6 +38,7 @@ import { selectableUnder } from '../needs/need-view';
 import { FamilyCreate } from '../create/family-create';
 import { FamilyExport } from '../export/family-export';
 import { caseTypeNames } from '../family/case-type-names';
+import { safeRxResource } from '@util/safe-resource';
 
 /** RD2 (R5.1): the columns - «العنوان» hides at tablet width, «احتياجات مفتوحة» at the drawer width; below phone each
  * row is a card (the name its title, the status its corner). */
@@ -171,6 +173,27 @@ export class BeneficiariesListPage {
   protected readonly perCapitaMax = signal<number | null>(null);
   protected readonly needCategoryFilter = signal('');
   protected readonly openMarriageOnly = signal(false);
+  // RVF: the filters come back after «رجوع» (util/list-state).
+  private readonly keptState = keepListState('families', {
+    includeInactive: this.includeInactive as WritableSignal<unknown>,
+    searchText: this.searchText as WritableSignal<unknown>,
+    appliedSearch: this.appliedSearch as WritableSignal<unknown>,
+    incomeFilter: this.incomeFilter as WritableSignal<unknown>,
+    educationFilter: this.educationFilter as WritableSignal<unknown>,
+    orphansOnly: this.orphansOnly as WritableSignal<unknown>,
+    disabledOnly: this.disabledOnly as WritableSignal<unknown>,
+    sort: this.sort as WritableSignal<unknown>,
+    needRootFilter: this.needRootFilter as WritableSignal<unknown>,
+    opinionFilter: this.opinionFilter as WritableSignal<unknown>,
+    missingIdentityOnly: this.missingIdentityOnly as WritableSignal<unknown>,
+    noStandardAddressOnly: this.noStandardAddressOnly as WritableSignal<unknown>,
+    netMin: this.netMin as WritableSignal<unknown>,
+    netMax: this.netMax as WritableSignal<unknown>,
+    perCapitaMin: this.perCapitaMin as WritableSignal<unknown>,
+    perCapitaMax: this.perCapitaMax as WritableSignal<unknown>,
+    needCategoryFilter: this.needCategoryFilter as WritableSignal<unknown>,
+    openMarriageOnly: this.openMarriageOnly as WritableSignal<unknown>,
+  });
   protected readonly moreCount = computed(
     () =>
       [this.incomeFilter(), this.educationFilter(), this.needRootFilter(), this.opinionFilter()].filter(Boolean).length +
@@ -248,9 +271,9 @@ export class BeneficiariesListPage {
   protected readonly counts = computed<FacetCounts>(() => this.result()?.facets?.facets ?? {});
 
   // ─── the facet groups ────────────────────────────────────────────────────────────────────────────────────────────
-  private readonly caseTypes = rxResource({ stream: () => this.lookupsApi.caseTypeLookups(true) });
-  private readonly priorities = rxResource({ stream: () => this.lookupsApi.priorityLookups(true) });
-  private readonly governorates = rxResource({ stream: () => this.caseApi.picker('governorates') });
+  private readonly caseTypes = safeRxResource({ stream: () => this.lookupsApi.caseTypeLookups(true) });
+  private readonly priorities = safeRxResource({ stream: () => this.lookupsApi.priorityLookups(true) });
+  private readonly governorates = safeRxResource({ stream: () => this.caseApi.picker('governorates') });
   private readonly oneGovernorate = computed(() => {
     const g = this.selection()['governorate'] ?? [];
     return g.length === 1 ? g[0] : null;
@@ -259,11 +282,11 @@ export class BeneficiariesListPage {
     const c = this.selection()['center'] ?? [];
     return this.oneGovernorate() && c.length === 1 ? c[0] : null;
   });
-  private readonly centers = rxResource({
+  private readonly centers = safeRxResource({
     params: () => this.oneGovernorate() ?? undefined,
     stream: ({ params }) => this.caseApi.picker('centers', params),
   });
-  private readonly villages = rxResource({
+  private readonly villages = safeRxResource({
     params: () => this.oneCenter() ?? undefined,
     stream: ({ params }) => this.caseApi.picker('villages', params),
   });
@@ -303,8 +326,8 @@ export class BeneficiariesListPage {
   });
 
   // ─── KPIs (unfiltered) ───────────────────────────────────────────────────────────────────────────────────────────
-  private readonly allFacets = rxResource({ params: () => this.reloadTick(), stream: () => this.api.facets({ includeInactive: true }) });
-  private readonly waitingCounts = rxResource({ stream: () => this.needsApi.waitingCounts() });
+  private readonly allFacets = safeRxResource({ params: () => this.reloadTick(), stream: () => this.api.facets({ includeInactive: true }) });
+  private readonly waitingCounts = safeRxResource({ stream: () => this.needsApi.waitingCounts() });
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const f = this.allFacets.hasValue() ? this.allFacets.value() : null;
     const w = this.waitingCounts.hasValue() ? this.waitingCounts.value() : null;
@@ -320,9 +343,9 @@ export class BeneficiariesListPage {
   });
 
   // ─── «فلاتر إضافية» options ───────────────────────────────────────────────────────────────────────────────────────
-  private readonly incomes = rxResource({ stream: () => this.familyLookups.picker('income', true) });
-  private readonly educations = rxResource({ stream: () => this.familyLookups.picker('education', true) });
-  private readonly needRoots = rxResource({ stream: () => this.needsApi.pickerTree() });
+  private readonly incomes = safeRxResource({ stream: () => this.familyLookups.picker('income', true) });
+  private readonly educations = safeRxResource({ stream: () => this.familyLookups.picker('education', true) });
+  private readonly needRoots = safeRxResource({ stream: () => this.needsApi.pickerTree() });
   private static filterOptions(all: string, items: readonly { id: string; nameAr: string; isActive: boolean }[]): readonly FieldOption[] {
     return [{ value: '', label: all }, ...items.map((i) => ({ value: i.id, label: i.isActive ? i.nameAr : `${i.nameAr} (غير مفعّل)` }))];
   }

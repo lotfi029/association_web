@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { formatDateOnly, isolate } from '@core/date/date';
@@ -19,6 +18,7 @@ import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { canCreateCount, stockCountStatusPill } from '../shared/stock-count-rules';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم', stackRole: 'main' },
@@ -85,7 +85,7 @@ export class StockCountsListPage {
     total: (): number => this.total(),
   });
 
-  protected readonly counts = httpResource<StockCountPage>(() => {
+  protected readonly counts = safeHttpResource<StockCountPage>(() => {
     if (!this.scope.warehouseScopeLoaded()) return undefined;
     const f = this.filters();
     const params: Record<string, string> = { ...this.paging.params() };

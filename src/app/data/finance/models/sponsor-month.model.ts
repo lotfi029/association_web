@@ -35,6 +35,9 @@ export interface SponsorMonthDashboard {
   readonly waitingLines: number;
   /** S2: installment-model sponsorships the month does not include. */
   readonly legacyActive: number;
+  /** RVF: unpaid earlier months of the sponsors in scope, carried forward (and how many sponsors owe them). */
+  readonly arrears?: number;
+  readonly sponsorsWithArrears?: number;
 }
 
 export interface SponsorMonthRow {
@@ -66,6 +69,8 @@ export interface SponsorMonthRow {
   readonly graceDays: number;
   readonly sponsorships: number;
   readonly legacySponsorships: number;
+  /** RVF: the sponsor's unpaid earlier months, carried forward. */
+  readonly arrears?: number;
 }
 
 export interface SponsorMonthHousehold {

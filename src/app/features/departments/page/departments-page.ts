@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -23,6 +23,7 @@ import type {
   UpdateDepartmentBody,
 } from '../models/department.model';
 import { DepartmentApiService } from '../services/department-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 interface DepartmentFormModel {
   code: string;
@@ -58,7 +59,7 @@ export class DepartmentsPage {
   protected readonly HrPermissions = HrPermissions;
 
   protected readonly includeInactive = signal(false);
-  protected readonly departments = httpResource<readonly DepartmentSummary[]>(() => ({
+  protected readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() => ({
     url: '/api/departments',
     params: { includeInactive: this.includeInactive() },
   }));
@@ -103,7 +104,6 @@ export class DepartmentsPage {
   protected readonly editForm = signal<DepartmentFormModel>(EMPTY_FORM);
   protected readonly saving = signal(false);
   protected readonly editError = signal<string | null>(null);
-
 
   protected openEdit(dept: DepartmentSummary): void {
     this.editingId.set(dept.id);
@@ -155,7 +155,7 @@ export class DepartmentsPage {
   protected readonly assigningManager = signal(false);
   protected readonly managerError = signal<string | null>(null);
 
-  protected readonly managerCandidates = httpResource<readonly import('../models/department.model').EmployeeRef[]>(
+  protected readonly managerCandidates = safeHttpResource<readonly import('../models/department.model').EmployeeRef[]>(
     () => (this.managerPickerId() ? '/api/departments/manager-candidates' : undefined),
   );
 

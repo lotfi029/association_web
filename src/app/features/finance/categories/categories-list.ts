@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -19,6 +18,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
@@ -64,14 +64,14 @@ export class CategoriesListPage {
   protected readonly appliesToFilter = signal('');
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Categories.Manage));
 
-  protected readonly categories = httpResource<readonly FinanceCategorySummary[]>(() => {
+  protected readonly categories = safeHttpResource<readonly FinanceCategorySummary[]>(() => {
     const params: Record<string, string | boolean> = { includeInactive: true };
     if (this.directionFilter()) params['direction'] = this.directionFilter();
     if (this.appliesToFilter()) params['appliesTo'] = this.appliesToFilter();
     return { url: '/api/finance/categories', params };
   });
   /** Every category, for parent names and the parent pickers (the filtered list may leave a parent out). */
-  protected readonly all = httpResource<readonly FinanceCategorySummary[]>(() => ({ url: '/api/finance/categories', params: { includeInactive: true } }));
+  protected readonly all = safeHttpResource<readonly FinanceCategorySummary[]>(() => ({ url: '/api/finance/categories', params: { includeInactive: true } }));
   private readonly byId = computed(() => new Map((safeValue(this.all) ?? []).map((c) => [c.id, c])));
   protected readonly listError = computed(() => {
     const error = this.categories.error();

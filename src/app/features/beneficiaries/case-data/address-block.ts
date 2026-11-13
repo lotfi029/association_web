@@ -1,9 +1,9 @@
 import { Component, computed, effect, inject, input, model } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import type { CaseLookupItem } from '@data/beneficiaries/models/case-data.model';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { safeRxResource } from '@util/safe-resource';
 
 /** The standard address as the form holds it. */
 export interface AddressDraft {
@@ -48,12 +48,12 @@ export class AddressBlock {
   /** Names of held values the picker does not return (inactive): shown instead of an empty select. */
   readonly heldNames = input<{ readonly governorate?: string | null; readonly center?: string | null; readonly village?: string | null } | null>(null);
 
-  private readonly governorates = rxResource({ stream: () => this.api.picker('governorates') });
-  private readonly centers = rxResource({
+  private readonly governorates = safeRxResource({ stream: () => this.api.picker('governorates') });
+  private readonly centers = safeRxResource({
     params: () => this.value().governorateId,
     stream: ({ params }) => (params ? this.api.picker('centers', params) : of([] as readonly CaseLookupItem[])),
   });
-  private readonly villages = rxResource({
+  private readonly villages = safeRxResource({
     params: () => this.value().centerId,
     stream: ({ params }) => (params ? this.api.picker('villages', params) : of([] as readonly CaseLookupItem[])),
   });

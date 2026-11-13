@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -17,6 +17,7 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsDate } from '@ui/date/date';
+import { safeHttpResource } from '@util/safe-resource';
 
 const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
 const KEEPERS_TAB: DrawerTab = { id: 'keepers', label: 'أمناء المخزن' };
@@ -199,7 +200,7 @@ export class WarehouseDrawer {
   }
 
   // ─── keepers tab ──────────────────────────────────────────────────────────────────────────
-  protected readonly keepers = httpResource<readonly WarehouseKeeperItem[]>(() => {
+  protected readonly keepers = safeHttpResource<readonly WarehouseKeeperItem[]>(() => {
     const id = this.warehouseId();
     const canView = this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper);
     return id && canView && this.activeTabId() === 'keepers' ? `/api/inventory/warehouses/${id}/keepers` : undefined;

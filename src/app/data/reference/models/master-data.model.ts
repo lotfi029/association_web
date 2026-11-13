@@ -98,6 +98,8 @@ export interface SupplierSummary {
   readonly taxNumber: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
+  /** RVF: active catalogue links, counted by the list read itself (null without SupplierProducts.View). */
+  readonly catalogueCount?: number | null;
 }
 
 /** BS-A2: one of a beneficiary's case types (`CaseTypeRef`), its name included. */

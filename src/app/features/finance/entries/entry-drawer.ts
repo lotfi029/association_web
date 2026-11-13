@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -18,6 +17,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { safeValue } from '../shared/finance-errors';
 import { entryErrorMessage, entryStatusPill } from './entry-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 type Panel = 'reject' | 'reverse' | null;
 
@@ -50,7 +50,7 @@ export class EntryDrawer {
   readonly edit = output<string>();
   readonly forgive = output<string>();
 
-  protected readonly entry = httpResource<EntryItem>(() => {
+  protected readonly entry = safeHttpResource<EntryItem>(() => {
     const id = this.entryId();
     return id ? `/api/finance/entries/${id}` : undefined;
   });

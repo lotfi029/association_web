@@ -99,6 +99,14 @@ export class TransactionsApiService {
     return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/reverse`, { reason });
   }
 
+  /** RVF (H2): the «خصم من الرصيد» credits reversing this sponsor payment would cancel (gated like reverse). */
+  sponsorReversalImpact(id: string) {
+    return this.http.get<{
+      readonly isSponsorPayment: boolean;
+      readonly creditsToCancel: readonly { readonly creditId: string; readonly month: string; readonly monthAr: string; readonly amount: number }[];
+    }>(`/api/finance/transactions/${id}/sponsor-reversal-impact`);
+  }
+
   /** Draft only; multipart `file` (PDF or image; the server checks the real content). */
   uploadAttachment(id: string, file: File) {
     const body = new FormData();

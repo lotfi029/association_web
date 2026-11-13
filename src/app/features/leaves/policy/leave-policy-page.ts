@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -10,6 +10,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
 import { LeavePolicySettings } from '../models/leave.model';
 import { LeaveApiService } from '../services/leave-api.service';
+import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * D3 (design v2, plan §1.2 «policy moves to Settings»): «سياسة الإجازات» — the policy card of the leaves page, moved
@@ -119,7 +120,7 @@ export class LeavePolicyPage {
   private readonly permissions = inject(PermissionService);
 
   protected readonly canEdit = computed(() => this.permissions.has(SettingsPermissions.Update));
-  protected readonly policy = httpResource<LeavePolicySettings>(() => '/api/leaves/policy');
+  protected readonly policy = safeHttpResource<LeavePolicySettings>(() => '/api/leaves/policy');
   protected readonly editing = signal(false);
   protected readonly form = signal<LeavePolicySettings>({ maxHoursPerRequest: 4, maxHoursPerMonth: 12, defaultAnnualDays: 21 });
   protected readonly error = signal<string | null>(null);

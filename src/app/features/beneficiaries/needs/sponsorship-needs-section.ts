@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -22,6 +21,7 @@ import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { selectableUnder } from './need-view';
+import { safeRxResource } from '@util/safe-resource';
 
 type ManualStatus = 'Open' | 'Waiting' | 'InProgress' | 'Cancelled';
 
@@ -190,12 +190,12 @@ export class SponsorshipNeedsSection {
   protected readonly canEdit = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
   protected readonly canConvert = computed(() => !this.readOnly() && this.permissions.has(FinancePermissions.Sponsorships.Manage));
 
-  protected readonly list = rxResource({ params: () => ({ id: this.familyId(), t: this.refresh() }), stream: ({ params }) => this.api.forFamily(params.id) });
+  protected readonly list = safeRxResource({ params: () => ({ id: this.familyId(), t: this.refresh() }), stream: ({ params }) => this.api.forFamily(params.id) });
   protected readonly rows = computed(() => (this.list.hasValue() ? this.list.value() : []));
 
   /** The «نوع الكفالة» options: selectable active nodes under the roots flagged «قابل للكفالة» - read when the dialog opens. */
   private readonly treeWanted = signal(false);
-  private readonly tree = rxResource({
+  private readonly tree = safeRxResource({
     params: () => (this.treeWanted() ? true : null),
     stream: ({ params }) => (params ? this.needsApi.pickerTree().pipe(catchError(() => of([] as readonly NeedCategoryNode[]))) : of(null)),
   });

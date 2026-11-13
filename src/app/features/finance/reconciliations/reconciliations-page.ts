@@ -1,6 +1,5 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { AmsPager } from '@ui/pager/pager';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
@@ -25,6 +24,7 @@ import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { ReconciliationDrawer } from './reconciliation-drawer';
 import { reconciliationPill } from './reconciliation-pill';
 import { RECONCILIATION_CODES, reconciliationCode, reconciliationErrorMessage } from './reconciliation-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -36,7 +36,6 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'difference', label: 'الفرق', numeric: true },
   { key: 'status', label: 'الحالة' },
 ];
-
 
 /** The wire fields the account pickers read (`AccountSummary` of `GET /accounts`, or `AccountLookupItem`). */
 interface AccountOptionRow {
@@ -92,7 +91,7 @@ export class ReconciliationsPage {
   protected readonly canPrepare = computed(() => this.permissions.has(FinancePermissions.Reconciliation.Prepare));
 
   // ─── accounts (filter + create) — `GET /accounts` with Accounts.View, else the finance lookup (never a 403) ───────────
-  protected readonly accounts = httpResource<readonly AccountOptionRow[]>(() => {
+  protected readonly accounts = safeHttpResource<readonly AccountOptionRow[]>(() => {
     if (this.permissions.has(FinancePermissions.Accounts.View)) return { url: '/api/finance/accounts' };
     if (this.permissions.hasAny([FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View])) {
       return { url: '/api/finance/lookups/accounts' };
@@ -109,7 +108,7 @@ export class ReconciliationsPage {
   ]);
 
   // ─── list ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-  protected readonly list = httpResource<ReconciliationPage>(() => {
+  protected readonly list = safeHttpResource<ReconciliationPage>(() => {
     const params: Record<string, string | number> = { page: this.paging.page(), size: this.paging.pageSize() };
     if (this.accountFilter()) params['accountId'] = this.accountFilter();
     if (this.statusFilter()) params['status'] = this.statusFilter();

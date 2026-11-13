@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, map, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -31,6 +31,7 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { SponsorDialog, type SponsorDraftSource } from '../form/sponsor-dialog';
+import { safeRxResource } from '@util/safe-resource';
 
 const TABS = [
   { id: 'sponsorships', label: 'الكفالات', money: true },
@@ -142,7 +143,7 @@ export class SponsorProfilePage {
 
   // ─── the sponsor (F1: one read) ──────────────────────────────────────────────────────────────────────────────────
   private readonly reload = signal(0);
-  private readonly sponsorRes = rxResource({ params: () => ({ id: this.id(), t: this.reload() }), stream: ({ params }) => this.sponsorsApi.get(params.id) });
+  private readonly sponsorRes = safeRxResource({ params: () => ({ id: this.id(), t: this.reload() }), stream: ({ params }) => this.sponsorsApi.get(params.id) });
   protected readonly sponsor = computed(() => (this.sponsorRes.hasValue() ? this.sponsorRes.value() : null));
   protected readonly notFound = computed(() => {
     const e = this.sponsorRes.error();
@@ -151,11 +152,11 @@ export class SponsorProfilePage {
   });
   protected readonly loadFailed = computed(() => !!this.sponsorRes.error() && !this.notFound());
 
-  protected readonly sponsorships = rxResource({
+  protected readonly sponsorships = safeRxResource({
     params: () => (this.canMoney() ? { id: this.id(), t: this.reload() } : null),
     stream: ({ params }) => (params ? this.sponsorshipsApi.bySponsor(params.id).pipe(map((l) => l as readonly MonthlySummary[])) : of([] as readonly MonthlySummary[])),
   });
-  protected readonly kitchen = rxResource({
+  protected readonly kitchen = safeRxResource({
     params: () => (this.canKitchen() && this.active() === 'kitchen' ? this.id() : null),
     stream: ({ params }) => (params ? this.sponsorsApi.kitchen(params).pipe(catchError(() => of(null))) : of(null)),
   });
@@ -164,7 +165,7 @@ export class SponsorProfilePage {
   protected readonly canLending = computed(() =>
     [InventoryPermissions.Lending.View, SuppliersPermissions.Suppliers.View, FinancePermissions.Sponsorships.View].some((p) => this.permissions.has(p)),
   );
-  protected readonly lending = rxResource({
+  protected readonly lending = safeRxResource({
     params: () => (this.canLending() && this.active() === 'lending' ? this.id() : null),
     stream: ({ params }) => (params ? this.lendingApi.supplierUnits(params).pipe(catchError(() => of(null))) : of(null)),
   });
@@ -181,7 +182,7 @@ export class SponsorProfilePage {
     ];
   });
 
-  protected readonly grace = rxResource({
+  protected readonly grace = safeRxResource({
     params: () => (this.canManage() && (this.active() === 'info' || this.editOpen()) ? this.id() : null),
     stream: ({ params }) => (params ? this.sponsorshipsApi.settings(params).pipe(catchError(() => of(null))) : of(null)),
   });
@@ -191,7 +192,7 @@ export class SponsorProfilePage {
   protected readonly month = signal<string | null>(null);
   /** The default month, kept from the last read without a month (for «العودة إلى …»). */
   private readonly defaultMonth = signal<{ month: string; monthAr: string } | null>(null);
-  protected readonly monthRes = rxResource({
+  protected readonly monthRes = safeRxResource({
     params: () => (this.canMoney() && this.active() === 'month' ? { id: this.id(), month: this.month(), t: this.reload() } : null),
     stream: ({ params }) => (params ? this.monthApi.sponsorMonth(params.id, params.month) : of(null)),
   });
@@ -263,7 +264,7 @@ export class SponsorProfilePage {
     key === 'date' ? formatDateOnly(c.date) : key === 'source' ? this.sourceLabel(c.source) : key === 'amount' ? money(c.amount) : '';
 
   // ─── «الأشهر السابقة» ────────────────────────────────────────────────────────────────────────────────────────────
-  protected readonly pastRes = rxResource({
+  protected readonly pastRes = safeRxResource({
     params: () => (this.canMoney() && this.active() === 'months' ? { id: this.id(), t: this.reload() } : null),
     stream: ({ params }) => (params ? this.monthApi.pastMonths(params.id, 12) : of([] as readonly SponsorPastMonth[])),
   });
@@ -295,7 +296,7 @@ export class SponsorProfilePage {
   // ─── «حركة الرصيد» ───────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly ledgerPage = signal(1);
   protected readonly ledgerPageSize = signal(LEDGER_PAGE_SIZE);
-  protected readonly ledgerRes = rxResource({
+  protected readonly ledgerRes = safeRxResource({
     params: () => (this.canMoney() && this.active() === 'ledger' ? { id: this.id(), page: this.ledgerPage(), size: this.ledgerPageSize(), t: this.reload() } : null),
     stream: ({ params }) => (params ? this.monthApi.ledger(params.id, params.page, params.size) : of({ items: [] as readonly SponsorLedgerLine[], totalCount: 0 })),
   });

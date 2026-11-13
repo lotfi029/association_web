@@ -1,6 +1,6 @@
-import { HttpParams, httpResource } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { HttpParams } from '@angular/common/http';
+import { keepListState } from '@util/list-state';
+import { Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
 import { NEED_PRIORITY_LABELS, type NeedPriority, type WaitingItem, type WaitingKind } from '@data/beneficiaries/models/need.model';
@@ -15,6 +15,7 @@ import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { type TabItem } from '@ui/tabs/tabs';
 import { formatDateOnly } from '@util/date';
 import { totalCount } from '@util/server-paging';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 const KIND_LABELS: Readonly<Record<WaitingKind, string>> = { family: 'المستفيدون', beneficiary: 'الأفراد', line: 'بنود احتياج' };
 
@@ -148,8 +149,14 @@ export class WaitingListPage {
   protected readonly searchText = signal('');
   /** FC-FIX-1: the search the list asks with - 300 ms after the last keystroke (one request, one page reset). */
   private readonly appliedSearch = signal('');
+  // RVF: the filters come back after «رجوع» (util/list-state).
+  private readonly keptState = keepListState('waiting', {
+    kind: this.kind as WritableSignal<unknown>,
+    searchText: this.searchText as WritableSignal<unknown>,
+    appliedSearch: this.appliedSearch as WritableSignal<unknown>,
+  });
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly counts = rxResource({ stream: () => this.api.waitingCounts() });
+  private readonly counts = safeRxResource({ stream: () => this.api.waitingCounts() });
   /** RD2 (R5.4): the three kinds as segments, each with its count. */
   protected readonly kindSegments = computed<readonly SegmentOption[]>(() => this.kindTabs().map((t) => ({ value: t.id, label: t.count === null ? t.label : `${t.label} (${t.count})` })));
   protected readonly kindTabs = computed<readonly TabItem[]>(() => {
@@ -170,7 +177,7 @@ export class WaitingListPage {
     this.searchTimer = setTimeout(() => this.appliedSearch.set(value), 300);
   }
   protected readonly paging = new PagingQuery(() => this.query(), { firstPage: 0, total: (): number => this.total() });
-  protected readonly list = httpResource<readonly WaitingItem[]>(() => {
+  protected readonly list = safeHttpResource<readonly WaitingItem[]>(() => {
     const q = this.query();
     let params = new HttpParams({ fromObject: { kind: q.kind, ...this.paging.params() } });
     if (q.searchText) params = params.set('searchText', q.searchText);

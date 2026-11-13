@@ -1,5 +1,4 @@
 import { monthNameAr } from '@core/date/date';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -28,6 +27,7 @@ import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayS
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { LoanStartPanel } from '../start/loan-start-panel';
 import { LoanFundSummaryView } from './loan-fund-summary';
+import { safeHttpResource } from '@util/safe-resource';
 
 const PAGE = 20;
 const ANALYTICS: readonly TabItem[] = [
@@ -94,7 +94,7 @@ export class LoanDashboardPage {
     void this.router.navigate([], { queryParams: { center: this.centerId(), village: this.villageId() }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
-  protected readonly dashboard = httpResource<LoanDashboard>(() => {
+  protected readonly dashboard = safeHttpResource<LoanDashboard>(() => {
     const params: Record<string, string> = {};
     if (this.centerId()) params['centerId'] = this.centerId()!;
     if (this.villageId()) params['villageId'] = this.villageId()!;

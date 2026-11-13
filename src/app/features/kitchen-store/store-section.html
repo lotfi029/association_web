@@ -41,6 +41,7 @@
               <th>الدفعة</th>
               <th>الانتهاء</th>
               <th class="num">الكمية</th>
+              <th>الوحدة</th>
             </tr>
           </thead>
           <tbody>
@@ -50,10 +51,12 @@
                 <td><span dir="ltr">{{ referenceStore.batchLabel(row.warehouseId, row.batchId) }}</span></td>
                 <td>{{ expiryText(row.batchId) }}</td>
                 <td class="num">{{ number(row.quantity) }}</td>
+                <!-- RVF (UOM): a store can hold one item in several units - each row shows its own -->
+                <td>{{ (row.unitOfMeasureId && referenceStore.units().get(row.unitOfMeasureId)?.nameAr) || '—' }}</td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="4" class="empty">لا رصيد.</td>
+                <td colspan="5" class="empty">لا رصيد.</td>
               </tr>
             }
           </tbody>

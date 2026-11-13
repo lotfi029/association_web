@@ -114,13 +114,6 @@ if (want('inventory')) {
     await s.page.waitForURL(/\/inventory\/stock-counts(\?|$)/, { timeout: 10000 }).catch(() => {});
     proof.check('count: closing the window goes back to the list', new URL(s.page.url()).pathname === '/inventory/stock-counts', s.page.url());
 
-    // lending: «إعارة جديدة» → window → «متابعة» → the wizard with the household chosen
-    await visit(s.page, '/inventory/lending');
-    if (await s.page.locator('[data-testid="lnd-new"]').count()) {
-      await s.page.locator('[data-testid="lnd-new"]').click();
-      await expectQuick(s, 'lending', ['المستفيد', 'المخزن', 'الغرض'], { shot: 'lending-quick' });
-      await close(s);
-    }
     await proof.axe(s, 'inventory windows').catch(() => {});
   } catch (e) {
     proof.fail(`InventoryManager: ${e.message.split('\n')[0]}`);

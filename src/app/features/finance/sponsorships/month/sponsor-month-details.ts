@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, model, output } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { money, number } from '@core/format/format';
@@ -16,6 +15,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { SpmKpi, SpmKpis } from './spm-kpis';
+import { safeRxResource } from '@util/safe-resource';
 
 const HOUSEHOLD_COLUMNS: readonly TableColumn[] = [
   { key: 'family', label: 'المستفيد', stackRole: 'main' },
@@ -67,10 +67,12 @@ export class SponsorMonthDetails {
 
   protected readonly canPay = computed(() => this.permissions.has(FinancePermissions.Sponsorships.RecordPayment));
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Sponsorships.Manage));
-  protected readonly canOpenSponsor = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.View));
+  // RVF (H7): the sponsor page opens with either gate, like its API.
+  protected readonly canOpenSponsor = computed(() =>
+    this.permissions.has(SuppliersPermissions.Suppliers.View) || this.permissions.has(FinancePermissions.Sponsorships.View));
   protected readonly canOpenFamily = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.View));
 
-  protected readonly detail = rxResource({
+  protected readonly detail = safeRxResource({
     params: () => (this.open() && this.supplierId() ? { id: this.supplierId()!, month: this.month() } : null),
     stream: ({ params }) => (params ? this.api.sponsorMonth(params.id, params.month) : of(null)),
   });
@@ -91,6 +93,8 @@ export class SponsorMonthDetails {
       { key: 'paid', label: 'المدفوع', value: money(r.paid), tone: 'ok' },
       { key: 'remaining', label: 'المتبقي', value: money(r.remaining), tone: r.remaining > 0 ? 'danger' : null },
       { key: 'balance', label: 'رصيد الكافل', value: money(r.balance), tone: r.balance > 0 ? 'accent' : null },
+      // RVF: unpaid earlier months carried forward.
+      ...((r.arrears ?? 0) > 0 ? [{ key: 'arrears', label: 'متأخرات شهور سابقة', value: money(r.arrears ?? 0), tone: 'danger' as const }] : []),
     ];
   });
   protected readonly households = computed(() => this.d()?.households ?? []);

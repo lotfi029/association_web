@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -20,6 +19,7 @@ import { safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { percent } from '../shared/loan-view';
 import { LoanProductDrawer, ProductDrawerMode } from './loan-product-drawer';
+import { safeHttpResource } from '@util/safe-resource';
 
 const SECTIONS: readonly TabItem[] = [
   { id: 'types', label: 'أنواع التمويل' },
@@ -60,7 +60,7 @@ export class LoanSetupPage {
   protected readonly error = signal<string | null>(null);
 
   // ─── funding types ───────────────────────────────────────────────────────────────────────
-  protected readonly products = httpResource<readonly LoanProductItem[]>(() => ({ url: '/api/finance/loans/products', params: { includeInactive: true } }));
+  protected readonly products = safeHttpResource<readonly LoanProductItem[]>(() => ({ url: '/api/finance/loans/products', params: { includeInactive: true } }));
   protected readonly productRows = computed(() => safeValue(this.products) ?? []);
   protected readonly drawerMode = signal<ProductDrawerMode | null>(null);
 
@@ -146,7 +146,7 @@ export class LoanSetupPage {
   }
 
   // ─── settings ──────────────────────────────────────────────────────────────────────────────
-  protected readonly settings = httpResource<LoanSettings>(() => '/api/finance/loans/settings');
+  protected readonly settings = safeHttpResource<LoanSettings>(() => '/api/finance/loans/settings');
   protected readonly daysToExecution = signal<number | null>(null);
   protected readonly lateGraceDays = signal<number | null>(null);
   protected readonly settingsValid = computed(() => {

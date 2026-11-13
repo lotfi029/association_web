@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { longDateCairo } from '@core/date/date';
@@ -13,6 +13,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsIcon, IconName } from '@ui/icon/icon';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
+import { safeHttpResource } from '@util/safe-resource';
 
 const has = (perms: PermissionService) => (p: string) => perms.has(p);
 
@@ -52,7 +53,7 @@ export class InventoryDashboardPage {
   private readonly has = has(this.permissions);
 
   protected readonly today = longDateCairo(true);
-  protected readonly dashboard = httpResource<InventoryDashboard>(() => '/api/inventory/dashboard');
+  protected readonly dashboard = safeHttpResource<InventoryDashboard>(() => '/api/inventory/dashboard');
   /** M9 F10/R11: `.value()` throws in the error state — guarded by `hasValue()` first. */
   protected readonly d = computed(() => (this.dashboard.hasValue() ? this.dashboard.value() : null));
   protected readonly value = computed(() => (this.d() ? money(this.d()!.totalStockValue) : ''));

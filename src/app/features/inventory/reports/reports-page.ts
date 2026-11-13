@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -18,20 +18,12 @@ import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import type { ReportFilterKind, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
 import { enumOptions } from '@util/enum-labels';
+import { safeRxResource } from '@util/safe-resource';
 
 const TRANSACTION_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الأنواع' },
-  { value: 'Receipt', label: 'استلام' },
-  { value: 'Distribution', label: 'توزيع' },
-  { value: 'Transfer', label: 'تحويل' },
-  { value: 'Adjustment', label: 'تسوية' },
-  { value: 'Return', label: 'مرتجع' },
-  { value: 'Reversal', label: 'عكس حركة' },
-  { value: 'KitchenIssue', label: 'صرف للمطبخ' },
-  { value: 'KitchenReturn', label: 'استرجاع من مطبخ' },
-  { value: 'LendingOut', label: 'إعارة' },
-  { value: 'LendingReturn', label: 'إرجاع إعارة' },
-  { value: 'Retirement', label: 'تكهين' },
+  // RVF: the words come from the one label table (util/enum-labels `stockTransactionType`).
+  ...enumOptions('stockTransactionType'),
 ];
 const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الأنواع' },
@@ -199,7 +191,7 @@ export class InventoryReportsPage {
     return params;
   }
 
-  protected readonly result = rxResource<ReportPage<unknown> | BatchTraceReport, { def: ReportDef; params: Record<string, unknown> } | undefined>({
+  protected readonly result = safeRxResource<ReportPage<unknown> | BatchTraceReport, { def: ReportDef; params: Record<string, unknown> } | undefined>({
     params: () => {
       const def = this.report();
       if (!def || !this.canRun()) return undefined;
@@ -224,8 +216,20 @@ export class InventoryReportsPage {
    * `ReferenceStore.employeeNames()` — resolved here for the rows on screen, never shown as a GUID. */
   constructor() {
     effect(() => {
-      const ids = [...new Set(this.items().map((row) => (row as { employeeId?: string }).employeeId).filter((id): id is string => !!id))];
-      if (ids.length > 0) this.referenceStore.resolveEmployeeNames(ids);
+      // RVF (R1): every id kind the rows carry is resolved through the lookups (a role without the whole list, or the list
+      // still loading, read the GUID before).
+      const rows = this.items() as readonly Record<string, unknown>[];
+      const ids = (key: string): string[] => [...new Set(rows.map((r) => r[key]).filter((v): v is string => typeof v === 'string' && !!v))];
+      const employees = ids('employeeId');
+      if (employees.length > 0) this.referenceStore.resolveEmployeeNames(employees);
+      const products = ids('productId');
+      if (products.length > 0) this.referenceStore.resolveProducts(products);
+      const warehouses = [...ids('warehouseId'), ...ids('sourceWarehouseId'), ...ids('destinationWarehouseId')];
+      if (warehouses.length > 0) this.referenceStore.resolveWarehouses(warehouses);
+      const suppliers = ids('supplierId');
+      if (suppliers.length > 0) this.referenceStore.resolveSuppliers(suppliers);
+      const families = [...ids('beneficiaryId'), ...ids('familyId')];
+      if (families.length > 0) this.referenceStore.resolveBeneficiaries(families);
     });
   }
   protected readonly totalCount = computed(() => {

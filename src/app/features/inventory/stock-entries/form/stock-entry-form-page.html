@@ -419,11 +419,11 @@
         }
       </span>
       <span class="stickybar__actions">
-        @if (editing) {
+        @if (editing && canDeleteLoaded()) {
           <ams-button variant="danger" [disabled]="saving()" (click)="confirmDelete.set(true)">حذف المسودة</ams-button>
         }
         <ams-button data-testid="se-save-draft" [disabled]="saving()" (click)="save(false)">حفظ كمسودة</ams-button>
-        @if (canSubmit()) {
+        @if (canSubmit() && (!editing || canSubmitLoaded())) {
           <ams-button variant="primary" data-testid="se-save-submit" [disabled]="saving()" (click)="save(true)">
             <ams-icon name="check" [size]="16" /> حفظ وترحيل
           </ams-button>

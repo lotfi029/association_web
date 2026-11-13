@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -19,6 +19,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { safeHttpResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'الموسم' },
@@ -81,15 +82,15 @@ export class SeasonDrawer {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly detail = httpResource<SeasonDetail>(() => {
+  protected readonly detail = safeHttpResource<SeasonDetail>(() => {
     const id = this.seasonId();
     return id ? `/api/kitchen/seasons/${id}` : undefined;
   });
-  protected readonly sponsors = httpResource<readonly SeasonSponsorItem[]>(() => {
+  protected readonly sponsors = safeHttpResource<readonly SeasonSponsorItem[]>(() => {
     const id = this.seasonId();
     return id && this.activeTabId() === 'sponsors' ? `/api/kitchen/seasons/${id}/sponsors` : undefined;
   });
-  protected readonly check = httpResource<SeasonCloseCheck>(() => {
+  protected readonly check = safeHttpResource<SeasonCloseCheck>(() => {
     const id = this.seasonId();
     return id && this.activeTabId() === 'check' && this.detail.value()?.status !== 'Closed' ? `/api/kitchen/seasons/${id}/close-check` : undefined;
   });

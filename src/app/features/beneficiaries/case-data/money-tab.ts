@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -17,6 +16,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
+import { safeRxResource } from '@util/safe-resource';
 
 /** One editable row. `restricted` rows (a medical link the caller can't see) are kept as stored and not editable. */
 interface Row {
@@ -124,12 +124,12 @@ export class FamilyMoneyTab {
   protected readonly kinds: readonly MoneyKind[] = ['incomes', 'expenses'];
   protected readonly canEdit = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
 
-  private readonly incomes = rxResource({ params: () => this.family().id, stream: ({ params }) => this.api.money(params, 'incomes') });
-  private readonly expenses = rxResource({ params: () => this.family().id, stream: ({ params }) => this.api.money(params, 'expenses') });
-  private readonly people = rxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
-  private readonly needs = rxResource({ params: () => this.family().id, stream: ({ params }) => this.needsApi.familyNeeds(params) });
-  private readonly incomeTypes = rxResource({ stream: () => this.api.picker('income-types') });
-  private readonly expenseTypes = rxResource({ stream: () => this.api.picker('expense-types') });
+  private readonly incomes = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.api.money(params, 'incomes') });
+  private readonly expenses = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.api.money(params, 'expenses') });
+  private readonly people = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
+  private readonly needs = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.needsApi.familyNeeds(params) });
+  private readonly incomeTypes = safeRxResource({ stream: () => this.api.picker('income-types') });
+  private readonly expenseTypes = safeRxResource({ stream: () => this.api.picker('expense-types') });
 
   protected readonly editing = signal<MoneyKind | null>(null);
   protected readonly rows = signal<readonly Row[]>([]);

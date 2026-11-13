@@ -81,7 +81,7 @@ export class StockEntryQuickStart {
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
     this.scope
       .warehouseScope()
-      .warehouses.filter((w) => w.isActive && w.canOperate && !(this.purpose() === 'Family' && w.isKitchenStore))
+      .warehouses.filter((w) => w.isActive && w.canOperate && !((this.purpose() === 'Family' || this.purpose() === 'FamilyReturn') && w.isKitchenStore))
       .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 

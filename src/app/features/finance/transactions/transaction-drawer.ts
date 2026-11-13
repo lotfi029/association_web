@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -23,6 +22,7 @@ import { NOT_IN_SCOPE, TRANSACTION_EDIT_CODES, financeErrorMessage, isMoney, saf
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm } from './transaction-form';
 import { auditLine, statusPill, typePill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
+import { safeHttpResource } from '@util/safe-resource';
 
 const FLOW = ['Draft', 'PendingApproval', 'Approved'] as const;
 type ReasonAction = 'cancel' | 'reject' | 'reverse';
@@ -88,7 +88,7 @@ export class TransactionDrawer {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly detail = httpResource<TransactionDetail>(() => {
+  protected readonly detail = safeHttpResource<TransactionDetail>(() => {
     const id = this.transactionId();
     return id ? `/api/finance/transactions/${id}` : undefined;
   });
@@ -111,7 +111,7 @@ export class TransactionDrawer {
       : [],
   );
 
-  protected readonly history = httpResource<readonly TransactionHistoryItem[]>(() => {
+  protected readonly history = safeHttpResource<readonly TransactionHistoryItem[]>(() => {
     const id = this.transactionId();
     return id && this.activeTabId() === 'hist' ? `/api/finance/transactions/${id}/history` : undefined;
   });
@@ -330,6 +330,18 @@ export class TransactionDrawer {
     this.reasonTitle.set(copy[0]);
     this.reasonDescription.set(copy[1]);
     this.reasonConfirm.set(copy[2]);
+    // RVF (H2): reversing a sponsor payment cancels the «خصم من الرصيد» credits its money paid - say which, before asking.
+    if (action === 'reverse' && d.type === 'Income') {
+      try {
+        const impact = await firstValueFrom(this.api.sponsorReversalImpact(d.id));
+        if (impact.creditsToCancel.length > 0) {
+          const lines = impact.creditsToCancel.map((c) => `${c.monthAr} (${money(c.amount)})`).join('، ');
+          this.reasonDescription.set(`${copy[1]} سيُلغى «خصم من الرصيد» لشهر: ${lines}، ويعود الشهر غير مدفوع.`);
+        }
+      } catch {
+        // the warning is advisory - the approval decides again on the server
+      }
+    }
     const reason = await this.reasonDialog().request();
     if (!reason) return;
     await this.run(async () => {

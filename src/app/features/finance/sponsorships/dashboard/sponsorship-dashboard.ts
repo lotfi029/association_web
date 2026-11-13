@@ -1,5 +1,4 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { money, number } from '@core/format/format';
@@ -27,6 +26,7 @@ import { SponsorMonthDetails, reasonTone } from '../month/sponsor-month-details'
 import { SponsorPaymentDialog } from '../month/sponsor-payment-dialog';
 import { shiftMonth } from '../month/spm-shared';
 import { SpmKpi, SpmKpis } from '../month/spm-kpis';
+import { safeRxResource } from '@util/safe-resource';
 
 const PAGE_SIZE = 20;
 const VIEW_KEY_PREFIX = 'ams.spm.view.';
@@ -113,7 +113,7 @@ export class SponsorshipDashboardPage {
   protected readonly manualMonth = signal<string | null>(null);
   private readonly fundId = computed(() => this.fundScope.fundIdParam());
 
-  protected readonly dashboard = rxResource({
+  protected readonly dashboard = safeRxResource({
     params: () => (this.fundScope.ready() ? { month: this.manualMonth(), fundId: this.fundId() } : null),
     stream: ({ params }) => {
       if (!params) return of(null);
@@ -133,6 +133,10 @@ export class SponsorshipDashboardPage {
       { key: 'required', label: 'المطلوب لهذا الشهر', value: money(d.required) },
       { key: 'available', label: 'المتاح', value: money(d.available), tone: 'ok', detail: `محصّل للشهر ${money(d.paid)} · أرصدة ${money(d.balances)}` },
       { key: 'remaining', label: 'المتبقي', value: money(d.remaining), tone: d.remaining > 0 ? 'danger' : null },
+      // RVF: unpaid earlier months carried forward (the API's figure; never summed here).
+      ...((d.arrears ?? 0) > 0
+        ? [{ key: 'arrears', label: 'متأخرات شهور سابقة', value: money(d.arrears ?? 0), tone: 'danger' as const, detail: `${number(d.sponsorsWithArrears ?? 0)} كافل` }]
+        : []),
       { key: 'with', label: 'مستفيدون لهم كفلاء', value: number(d.householdsWithSponsors), unit: 'مستفيد', tone: 'accent' },
       {
         key: 'without',
@@ -194,7 +198,7 @@ export class SponsorshipDashboardPage {
   protected readonly page = signal(1);
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly sponsors = rxResource({
+  protected readonly sponsors = safeRxResource({
     params: () =>
       this.fundScope.ready()
         ? { month: this.manualMonth(), fundId: this.fundId(), search: this.search(), status: this.status(), sort: this.sort(), page: this.page() }
@@ -282,7 +286,7 @@ export class SponsorshipDashboardPage {
 
   // ─── waiting needs ───────────────────────────────────────────────────────────────────────
   protected readonly waitingPage = signal(1);
-  protected readonly waiting = rxResource({
+  protected readonly waiting = safeRxResource({
     params: () => ({ page: this.waitingPage() }),
     stream: ({ params }) => this.api.waiting(params.page, PAGE_SIZE),
   });

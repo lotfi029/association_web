@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -19,6 +19,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { problemCode, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** The one text for a row the caller may not act on (`canApprove` false: its own document, or a write-off it asked for). */
 export const OWN_ROW = 'أنشأتها أنت — يعتمدها شخص آخر';
@@ -60,7 +61,7 @@ export class LoansPendingPage {
   protected readonly enumLabel = enumLabel;
   protected readonly own = OWN_ROW;
 
-  protected readonly work = httpResource<LoanPendingWork>(() => '/api/finance/loans/pending');
+  protected readonly work = safeHttpResource<LoanPendingWork>(() => '/api/finance/loans/pending');
   protected readonly data = computed(() => safeValue(this.work));
   protected readonly loadError = computed(() => {
     const e = this.work.error();

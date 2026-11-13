@@ -99,7 +99,7 @@ export class UnitCreateDialog {
     this.error.set(null);
     try {
       const { id } = await firstValueFrom(this.api.create(command));
-      this.referenceStore.invalidateAll();
+      this.referenceStore.invalidateUnits(); // RVF: only what changed (invalidateAll reset the whole session mid-form)
       this.toast.show('تمت إضافة الوحدة.', 'success');
       this.open.set(false);
       this.created.emit(id);

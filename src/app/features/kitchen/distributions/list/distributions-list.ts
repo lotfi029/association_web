@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
@@ -50,6 +50,7 @@ interface CreateFormModel {
  * matching this module's own consistent convention. */
 import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { SeasonBanner } from '../../shared/season-banner';
+import { safeHttpResource } from '@util/safe-resource';
 
 @Component({
   selector: 'app-distributions-list-page',
@@ -75,7 +76,7 @@ export class DistributionsListPage {
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
   protected readonly paging = new PagingQuery(() => this.scopeStore.selectedKitchenId(), { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.total() });
-  protected readonly distributions = httpResource<readonly MealDistributionSummary[]>(() => {
+  protected readonly distributions = safeHttpResource<readonly MealDistributionSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return { url: '/api/meal-distributions', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
   });

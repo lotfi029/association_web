@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -24,6 +23,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { isMoney, safeValue } from '../shared/finance-errors';
 import { entryErrorMessage } from './entry-errors';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** The templates a user writes here (E5 opens only from an owed-to-us amount; E7 is payroll's). */
 export type EntryTemplateCode = 'Bill' | 'OwedToUs' | 'Retype' | 'Opening' | 'Forgive' | 'Free';
@@ -198,10 +198,10 @@ export class EntryFormDrawer {
   protected readonly fundLocked = computed(() => this.fundId() !== null);
 
   // ─── categories ──────────────────────────────────────────────────────────────────────────
-  private readonly expenseCategories = httpResource<readonly CategoryLookupItem[]>(() =>
+  private readonly expenseCategories = safeHttpResource<readonly CategoryLookupItem[]>(() =>
     this.open() && this.template() && this.effectiveFundId() ? { url: '/api/finance/lookups/categories', params: { direction: 'Expense', fundId: this.effectiveFundId()! } } : undefined,
   );
-  private readonly incomeCategories = httpResource<readonly CategoryLookupItem[]>(() =>
+  private readonly incomeCategories = safeHttpResource<readonly CategoryLookupItem[]>(() =>
     this.open() && this.template() && this.effectiveFundId() ? { url: '/api/finance/lookups/categories', params: { direction: 'Income', fundId: this.effectiveFundId()! } } : undefined,
   );
   protected categoryOptions(place: string): readonly FieldOption[] {

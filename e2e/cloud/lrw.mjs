@@ -105,6 +105,7 @@ try {
   await page.getByRole('dialog').getByLabel('المخزن').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
   await page.waitForTimeout(1200);
   await page.getByTestId('rtr-units').getByText(crutch.unitNumber).click();
+  await page.getByTestId('quick-more').locator('button').click(); // FW: the request's details are under «المزيد من التفاصيل»
   await page.getByRole('dialog').getByLabel('التفاصيل').fill('KPROOF-LR مكسور');
   await page.getByRole('button', { name: 'إرسال للاعتماد' }).click();
   await page.getByTestId('rtr-page').waitFor({ timeout: 15000 });

@@ -1,5 +1,4 @@
 import { NgComponentOutlet } from '@angular/common';
-import { httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal, Type } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -11,6 +10,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { EmployeeDrawer } from '../drawer/employee-drawer';
 import { EMPLOYMENT_STATUS_LABELS_AR, EmployeeDetail, EmploymentStatus } from '../models/employee.model';
+import { safeHttpResource } from '@util/safe-resource';
 
 /** Route data of the profile page: the lazy «الصلاحيات الخاصة» screen (app-root supplies it — a feature may not import another). */
 export interface EmployeeProfileRouteData {
@@ -39,7 +39,7 @@ export class EmployeeProfilePage {
 
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
 
-  protected readonly detail = httpResource<EmployeeDetail>(() => {
+  protected readonly detail = safeHttpResource<EmployeeDetail>(() => {
     const id = this.id();
     return id ? `/api/employees/${id}` : undefined;
   });

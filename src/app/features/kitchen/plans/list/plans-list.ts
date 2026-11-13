@@ -1,5 +1,5 @@
 import { openOnNewParam } from '@core/router/new-param';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
@@ -43,6 +43,7 @@ interface CreateFormModel {
  * don't have a live one yet. */
 import { KitchenWriteGate } from '../../shared/kitchen-write-gate';
 import { SeasonBanner } from '../../shared/season-banner';
+import { safeHttpResource } from '@util/safe-resource';
 
 @Component({
   selector: 'app-plans-list-page',
@@ -67,7 +68,7 @@ export class PlansListPage {
 
   /** API RV6 (INV-F7, KIT-M3): server paging; back to page 1 when the header kitchen changes. */
   protected readonly paging = new PagingQuery(() => this.scopeStore.selectedKitchenId(), { ready: () => this.scopeStore.kitchenScopeLoaded(), total: (): number => this.total() });
-  protected readonly plans = httpResource<readonly ProductionPlanSummary[]>(() => {
+  protected readonly plans = safeHttpResource<readonly ProductionPlanSummary[]>(() => {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return { url: '/api/production-plans', params: { ...(kitchenId ? { kitchenId } : {}), ...this.paging.params() } };
   });

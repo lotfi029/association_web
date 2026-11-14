@@ -62,6 +62,9 @@
             d.amount > 0 ? '' : ' وأدخل المبلغ (الإيصال بلا أسعار)'
           }}
           ثم أرسلها للاعتماد.
+          @if (d.sourceReceiptId && canOpenReceipt()) {
+            <a [routerLink]="['/inventory/documents', d.sourceReceiptId]" data-testid="tx-receipt-link">عرض إيصال الاستلام</a>
+          }
         </p>
       }
 

@@ -189,7 +189,7 @@ try {
   if (txId) {
     await visit(admin.page, `/finance/transactions?open=${txId}`);
     await settle(admin.page);
-    const link = admin.page.getByTestId('tx-receipt-link');
+    const link = admin.page.getByTestId('tx-receipt-link').first();
     await link.waitFor({ timeout: 15000 });
     await link.click();
     await admin.page.waitForURL(new RegExp(`/inventory/documents/${pr.id}`), { timeout: 15000 });

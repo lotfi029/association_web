@@ -140,9 +140,9 @@ export interface InventorySettingItem {
 }
 
 /** The keys verbatim from `Inventory.Domain/SettingKeys.cs` (BS-W1: `NeedPeriodAnchor` removed with BS-A1; RVF-LOW (A7):
- * `DefaultWarehouseId` and `TransactionRetentionYears` are read by nothing - the API no longer lists them). */
+ * `DefaultWarehouseId` and `TransactionRetentionYears` are read by nothing - the API no longer lists them; INV3-W3:
+ * `ExpiryWarningDays` - V3 has no expiry, `SettingKeys.Unused`). */
 export const INVENTORY_SETTING_KEYS = {
-  ExpiryWarningDays: 'Inventory.ExpiryWarningDays',
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
   AdjustmentApprovalThreshold: 'Inventory.AdjustmentApprovalThreshold',
   LowStockCheckIntervalMinutes: 'Inventory.LowStockCheckIntervalMinutes',

@@ -56,10 +56,13 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
   { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'stock' } },
   { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },
-  { from: '/inventory/categories-units', to: '/inventory/products', query: { tab: 'categories' } },
+  { from: '/inventory/categories-units', to: '/inventory/items', query: { tab: 'groups' } },
+  // INV3-W3: the INV2 products page is «الأصناف» V3; its tab ids map through the page's aliases. An old `?open=` was an
+  // INV2 product id, gone with the INV3 reset (WD4) - the list opens, never a record.
+  { from: '/inventory/products', to: '/inventory/items', drop: ['open'] },
   { from: '/inventory/reports/:key', to: '/reports', query: { m: 'inventory', r: ':key' } },
   { from: '/inventory/warehouses', to: '/settings', query: { s: 'warehouses' } },
-  { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'contribution-kinds' } },
+  { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'inventory' } },
   { from: '/inventory/settings', to: '/settings', query: { s: 'inventory' } },
 
   // Suppliers & beneficiaries

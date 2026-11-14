@@ -270,17 +270,19 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        id: 'products',
+        // INV3-W3: the V3 masters - items (plain / template / variant), attributes, the item-group tree and the units
+        // with their global conversions. The INV2 tab ids land on their V3 tabs.
+        id: 'items',
         label: 'الأصناف',
         icon: 'box',
-        path: '/inventory/products',
+        path: '/inventory/items',
         tabParam: 'tab',
-        // CAT: «التصنيفات والوحدات» was split into two tabs; an older link lands on the categories.
-        tabAliases: { 'categories-units': 'categories' },
+        tabAliases: { products: 'items', categories: 'groups', 'categories-units': 'groups', units: 'uoms' },
         tabs: [
-          tab('products', 'الأصناف', ['Inventory.Products.View'], 'warehouse'),
-          tab('categories', 'التصنيفات', ['Inventory.Categories.View'], 'warehouse'),
-          tab('units', 'وحدات القياس', ['Inventory.Units.View'], 'warehouse'),
+          tab('items', 'الأصناف', ['Inventory.Products.View'], null),
+          tab('attributes', 'السمات', ['Inventory.ItemAttributes.View', 'Inventory.Products.View'], null),
+          tab('groups', 'الأقسام', ['Inventory.Categories.View'], null),
+          tab('uoms', 'الوحدات والتحويل', ['Inventory.Units.View'], null),
         ],
       },
       {
@@ -614,6 +616,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         subtitle: 'سياسات وقوائم النظام. التغيير يسري على المستندات الجديدة.',
         tabParam: 's',
         layout: 'side',
+        // INV3-W3: contribution kinds have no V3 route (removed); an old link lands on the inventory settings.
+        tabAliases: { 'contribution-kinds': 'inventory' },
         notice: {
           text: 'إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها.',
           linkLabel: 'فتح إعدادات الوحدة',
@@ -628,7 +632,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
           // D3: the leave policy, moved here from the leaves page (plan §1.2).
           tab('leave-policy', 'سياسة الإجازات', ['Settings.View'], null, { group: 'الموارد البشرية' }),
           tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
-          tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null, { group: 'المخزون' }),
           tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, { group: 'الحسابات' }),

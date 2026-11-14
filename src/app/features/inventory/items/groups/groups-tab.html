@@ -1,0 +1,89 @@
+<div class="pagehead">
+  <div>
+    <h1>الأقسام</h1>
+    <p>شجرة أقسام حتى {{ maxDepth }} مستويات. يمكن وضع الصنف على أي مستوى.</p>
+  </div>
+  @if (permissions.has(InventoryPermissions.Categories.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="openCreate()">قسم جديد</ams-button>
+    </div>
+  }
+</div>
+
+<ams-card heading="الأقسام" [subheading]="items().length + ''">
+  <div class="tree" role="list" aria-label="الأقسام">
+    @for (r of rows(); track r.category.id) {
+      <div
+        class="tree__row"
+        role="listitem"
+        [attr.data-group-id]="r.category.id"
+        [attr.data-level]="r.level"
+        [style.padding-inline-start.px]="(r.level - 1) * 22"
+      >
+        @if (r.hasChildren) {
+          <button type="button" class="tree__toggle" [attr.aria-expanded]="!collapsed().has(r.category.id)" (click)="toggle(r.category.id)">
+            <ams-icon [name]="collapsed().has(r.category.id) ? 'chevronL' : 'chevronD'" [size]="16" />
+            <span class="sr-only">{{ collapsed().has(r.category.id) ? 'إظهار' : 'إخفاء' }} الأقسام الفرعية لـ {{ r.category.nameAr }}</span>
+          </button>
+        } @else {
+          <span class="tree__toggle tree__toggle--leaf" aria-hidden="true"></span>
+        }
+        <b class="tree__name">{{ r.category.nameAr }}</b>
+        <span class="sr-only">المستوى {{ r.level }}</span>
+        @if (!r.category.isActive) {
+          <ams-pill variant="archived">غير نشط</ams-pill>
+        }
+        <div class="tree__end">
+          @if (permissions.has(InventoryPermissions.Categories.Create) && r.category.isActive && r.level < maxDepth) {
+            <ams-button variant="ghost" size="sm" (click)="openCreate(r.category.id)">+ قسم فرعي</ams-button>
+          }
+          @if (permissions.has(InventoryPermissions.Categories.Update)) {
+            <ams-button variant="ghost" size="sm" (click)="openEdit(r.category)">تعديل</ams-button>
+            <ams-button variant="ghost" size="sm" [disabled]="togglingId() === r.category.id" (click)="toggleActive(r.category)">
+              {{ r.category.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+            </ams-button>
+          }
+        </div>
+      </div>
+    } @empty {
+      <p class="empty-note">لا توجد أقسام.</p>
+    }
+  </div>
+</ams-card>
+
+@if (form().id) {
+  <ams-dialog [(open)]="formOpen" title="تعديل القسم" [busy]="saving()" [dirty]="dirty()" testId="group-dialog" (saved)="save()">
+    <div class="cat-form">
+      <ams-field label="الاسم بالعربية" [value]="form().nameAr" (valueChange)="patch({ nameAr: $any($event) ?? '' })" />
+      <ams-field
+        label="القسم الرئيسي"
+        kind="select"
+        [options]="parentOptions()"
+        [value]="form().parentCategoryId"
+        (valueChange)="patch({ parentCategoryId: $any($event) ?? '' })"
+      />
+      @if (formError(); as msg) {
+        <p class="cat-form__error" role="alert">{{ msg }}</p>
+      }
+    </div>
+  </ams-dialog>
+} @else {
+  <!-- FW: a new category asks only its name; the parent is in «المزيد من التفاصيل» (opened directly for «+ قسم فرعي»). -->
+  <ams-quick-create [(open)]="formOpen" [startDetailed]="createDetailed()" title="قسم جديد" [busy]="saving()" [dirty]="dirty()" testId="group-dialog" (saved)="save()">
+    <div class="cat-form">
+      <ams-field label="الاسم بالعربية" [value]="form().nameAr" (valueChange)="patch({ nameAr: $any($event) ?? '' })" />
+      @if (formError(); as msg) {
+        <p class="cat-form__error" role="alert">{{ msg }}</p>
+      }
+    </div>
+    <div qcDetails class="cat-form">
+      <ams-field
+        label="القسم الرئيسي"
+        kind="select"
+        [options]="parentOptions()"
+        [value]="form().parentCategoryId"
+        (valueChange)="patch({ parentCategoryId: $any($event) ?? '' })"
+      />
+    </div>
+  </ams-quick-create>
+}

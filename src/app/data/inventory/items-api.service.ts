@@ -14,7 +14,8 @@ import { toParams } from './query-params';
 
 /**
  * INV3-W1. `/api/inventory/items` - API `ItemEndpoints.cs` (V3 P2). Reads need `Inventory.Products.View`; create
- * `Products.Create`; edit, item units and the lending flag `Products.Update`; reorder levels `Products.SetStockLevel`.
+ * `Products.Create`; edit, item units and the lending flag `Products.Update`; the active toggle `Products.ChangeStatus`;
+ * reorder levels `Products.SetStockLevel`.
  */
 @Injectable({ providedIn: 'root' })
 export class ItemsApiService {

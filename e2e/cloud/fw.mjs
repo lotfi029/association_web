@@ -57,30 +57,29 @@ const close = async (s) => {
 if (want('inventory')) {
   const s = await login(browser, 'InventoryManager');
   try {
-    // product: name + category; «المزيد» → shelf life; create
-    await visit(s.page, '/inventory/products');
+    // INV3-W: item: name + group + stock unit; «المزيد» → code; create (the window then opens the item page)
+    await visit(s.page, '/inventory/items');
     await s.page.getByRole('button', { name: 'صنف جديد' }).click();
-    const w = await expectQuick(s, 'product', ['الاسم بالعربية', 'التصنيف'], { shot: 'product-quick' });
-    proof.check('product: no shelf life before «المزيد»', (await w.getByLabel('مدة الصلاحية', { exact: false }).count()) === 0, '');
+    const w = await expectQuick(s, 'item', ['الاسم بالعربية', 'القسم', 'وحدة المخزون'], { shot: 'product-quick' });
+    proof.check('item: no code before «المزيد»', (await w.getByLabel('الرمز (اختياري)', { exact: false }).count()) === 0, '');
     await w.getByLabel('الاسم بالعربية').fill(`${TAG} صنف نافذة`);
-    await expectMore(s, 'product', 'مدة الصلاحية', { shot: 'product-detailed' });
-    await saveWindow(s, 'product', '/api/inventory/products');
-    if (await s.page.locator('ams-drawer [role="dialog"]').count()) await close(s);
-    await proof.step(s, 'product window');
+    await expectMore(s, 'item', 'الرمز (اختياري)', { shot: 'product-detailed' });
+    await saveWindow(s, 'item', '/api/inventory/items');
+    await proof.step(s, 'item window');
 
     // unit (units tab)
-    await visit(s.page, '/inventory/products?tab=units');
+    await visit(s.page, '/inventory/items?tab=uoms');
     await s.page.getByRole('button', { name: 'وحدة جديدة' }).first().click();
     await expectQuick(s, 'unit', ['الاسم بالعربية']);
     await expectMore(s, 'unit', 'الرمز');
     await win(s.page).getByLabel('الاسم بالعربية').fill(`${TAG} وحدة`);
-    await saveWindow(s, 'unit', '/api/inventory/units-of-measure');
+    await saveWindow(s, 'unit', '/api/inventory/uoms');
 
-    // category: name only; parent under «المزيد»
-    await s.page.locator(tabSel('categories')).first().click();
-    await s.page.getByRole('button', { name: 'تصنيف جديد', exact: true }).click();
-    await expectQuick(s, 'category', ['الاسم بالعربية']);
-    await expectMore(s, 'category', 'التصنيف الرئيسي');
+    // item group: name only; parent under «المزيد»
+    await s.page.locator(tabSel('groups')).first().click();
+    await s.page.getByRole('button', { name: 'قسم جديد', exact: true }).click();
+    await expectQuick(s, 'group', ['الاسم بالعربية']);
+    await expectMore(s, 'group', 'القسم الرئيسي');
     await close(s);
 
     // warehouse: code, name, type; kitchen / address / notes under «المزيد»
@@ -92,27 +91,26 @@ if (want('inventory')) {
       await close(s);
     }
 
-    // stock entry: «حركة جديدة» → «وارد» → window → «متابعة» → the page, type/purpose/warehouse kept
-    await visit(s.page, '/inventory/stock-entries');
-    await s.page.locator('[data-testid="stock-entry-new"]').first().click();
-    await s.page.locator('[data-action-id="receipt"]').first().click();
-    await expectQuick(s, 'stock entry', ['نوع الحركة', 'الغرض', 'إلى مخزن'], { shot: 'stock-entry-quick' });
-    const wh = await win(s.page).getByLabel('إلى مخزن').evaluate((el) => el.value || el.options[1]?.value || '');
-    if (wh) await win(s.page).getByLabel('إلى مخزن').selectOption(wh);
+    // INV3-W: a document: «+ استلام جديد» → the window asks warehouse / kind / supplier → «متابعة» → the page (pattern B)
+    await visit(s.page, '/inventory/documents?tab=pr');
+    await s.page.locator('[data-testid="document-new"]').first().click();
+    await expectQuick(s, 'receipt', ['المخزن', 'نوع الاستلام'], { shot: 'stock-entry-quick' });
+    // the KPROOF-INV3 fixture (inv3-seed.mjs): a warehouse and a donor
+    await win(s.page).getByLabel('المخزن', { exact: true }).selectOption({ label: 'KPROOF-INV3 المخزن الرئيسي' });
+    await win(s.page).locator('input[placeholder="ابحث عن متبرع…"]').fill('KPROOF-INV3 جمعية');
+    await s.page.getByRole('option', { name: 'KPROOF-INV3 جمعية متبرعة' }).first().click();
     await win(s.page).locator('[data-testid="dialog-save"] button').click();
-    await s.page.waitForURL(/\/inventory\/stock-entries\/new\?/, { timeout: 15000 });
+    await s.page.waitForURL(/\/inventory\/documents\/new\?/, { timeout: 15000 });
     const q = new URL(s.page.url()).searchParams;
-    proof.check('stock entry: «متابعة» opens the page with type, purpose and warehouse', q.get('type') === 'Receipt' && !!q.get('purpose') && !!q.get('warehouseId'), s.page.url());
+    proof.check('receipt: «متابعة» opens the page with the type and the warehouse', q.get('type') === 'PurchaseReceipt' && !!q.get('targetWarehouseId'), s.page.url());
     await settle(s.page);
-    await proof.step(s, 'stock entry page from the window');
+    await proof.step(s, 'document page from the window');
 
-    // count: «جرد جديد» → the window over the page
-    await visit(s.page, '/inventory/stock-counts/new');
-    await expectQuick(s, 'count', ['النوع', 'المخزن', 'السبب'], { shot: 'count-quick' });
-    await expectMore(s, 'count', 'تاريخ الجرد');
+    // an adjustment: the window asks the warehouse and the reason
+    await visit(s.page, '/inventory/documents?tab=sa');
+    await s.page.locator('[data-testid="document-new"]').first().click();
+    await expectQuick(s, 'adjustment', ['المخزن', 'السبب'], { shot: 'count-quick' });
     await close(s);
-    await s.page.waitForURL(/\/inventory\/stock-counts(\?|$)/, { timeout: 10000 }).catch(() => {});
-    proof.check('count: closing the window goes back to the list', new URL(s.page.url()).pathname === '/inventory/stock-counts', s.page.url());
 
     await proof.axe(s, 'inventory windows').catch(() => {});
   } catch (e) {

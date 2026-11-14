@@ -17,7 +17,6 @@ type SettingEditorKind = 'bool' | 'number' | 'managed-from';
 
 const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: 'bool',
-  [INVENTORY_SETTING_KEYS.ExpiryWarningDays]: 'number',
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: 'number',
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: 'number',
   [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: 'managed-from',
@@ -31,11 +30,6 @@ const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
  * «إعداد آخر» and no description, never to its Latin text.
  */
 const SETTING_TEXT: Record<string, { readonly label: string; readonly group: string; readonly description: string }> = {
-  [INVENTORY_SETTING_KEYS.ExpiryWarningDays]: {
-    label: 'أيام التنبيه قبل الانتهاء',
-    group: 'المخزون',
-    description: 'عدد الأيام قبل الانتهاء التي تُعدّ فيها الدفعة «قريبة الانتهاء».',
-  },
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: {
     label: 'إلزام إثبات الاستلام',
     group: 'الصرف',
@@ -44,12 +38,12 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: {
     label: 'حد اعتماد التسويات',
     group: 'التسويات',
-    description: 'إذا تجاوز إجمالي فروق التسوية هذا الحد لا يؤكّدها منشئها بنفسه. صفر = معطّل.',
+    description: 'إذا تجاوز إجمالي فروق التسوية هذا الحد لا يؤكّدها منشئها بنفسه. صفر = معطّل. الحد الأقصى 1,000,000,000.',
   },
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: {
     label: 'دورية فحص الحد الأدنى (دقيقة)',
     group: 'المهام الآلية',
-    description: 'دورية فحص الأصناف تحت الحد الأدنى.',
+    description: 'دورية فحص الأصناف تحت الحد الأدنى، من 0 إلى 10080 دقيقة (أسبوع).',
   },
   [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: {
     label: 'مكان إدارة مخزن المطبخ',
@@ -71,11 +65,20 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
 /** W11: the client mirror of `UpdateInventorySetting.cs` for the two extras keys — the API parses an invariant decimal
  * (limit ≥ 0, percent 0–100); the value is sent as that invariant string. Other keys: the server decides. */
 export function settingValueError(key: string, value: string): string | null {
-  if (key !== INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit && key !== INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent) return null;
+  const numeric: readonly string[] = [
+    INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit,
+    INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent,
+    INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold,
+    INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes,
+  ];
+  if (!numeric.includes(key)) return null;
   const v = value.trim();
   const n = /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN;
   if (Number.isNaN(n)) return 'أدخل رقمًا (مثل 300 أو 12.5).';
   if (key === INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent && n > 100) return 'النسبة من 0 إلى 100.';
+  // INV3: the API's own bounds (`UpdateInventorySetting`), checked first so the row says why.
+  if (key === INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes && (!Number.isInteger(n) || n > 10080)) return 'عدد دقائق صحيح من 0 إلى 10080.';
+  if (n > 1_000_000_000) return 'القيمة أكبر من الحد المسموح (1,000,000,000).';
   return null;
 }
 

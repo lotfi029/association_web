@@ -117,6 +117,7 @@ Rules that hold for **every** V3 endpoint the web uses (checked, not assumed):
 | AF-6 | Register twice for the same item and warehouse: post as VoucherType 10 «تسجيل» (or skip `OpeningBalance.ItemHasHistory` for register only). `VoucherTypeAr` and the web labels follow. Proof: register 2 + 1 gives 3 units, balance 3, reconcile empty. | W4 | open |
 | **AF-7** (new, WC9) | `Inventory.Stock.View` and `Inventory.Transactions.View` gate **nothing** in V3, but the Storekeeper holds both and **not** `Reports.View`. INV2 showed that role balances (`/stock`) and the ledger (`/transactions`). V3's only reads are `/reports/stock-balance`, `/reports/stock-ledger` and `/reports/low-stock` (`Reports.View`). **Fix:** stock-balance and low-stock take `RequireAnyPermission(Reports.View, Stock.View)`; stock-ledger takes `(Reports.View, Transactions.View)`. CSV export stays `Reports.Export`. This also covers the retirement quantity lines (G2). | W1 (badges/screens) / W4 | **done (API `a580760`)** |
 | **AF-8** (owner: "add AF-8 before W2b") | WC7 stale-edit detection: `DocumentDetail.version` (the row's `xmin`), `If-Match` on every document write (header, lines, delete, submit, dispatch, receive, cancel, amend, return, load-lines, attachments), 409 **`Doc.Stale`** on a mismatch (not the plan's `Document.Stale` - it matches `Doc.NotFound`), 400 `Doc.VersionInvalid` for a malformed header, no header = no check, `ETag` back (CORS-exposed). Proofs `webaf` AF-8.1–8.3 with a positive control. | W2b | **done (API `6660234`, `2d330c5`)** |
+| **AF-10** (W3, owner: "add AF-10 now") | `/reports/stock-balance?itemIds=` (≤ 200; a template's id takes in its variants), same gate. Needed by the item list's balance column and the item page's «الرصيد» — the report had no item filter (a plan stop condition). | W3 | **done (API `f78d90d`)** |
 | **AF-9** (new) | `POST /purchase-orders/{id}/lines` drops `uomId`: the endpoint's `LineRequest(ProductId, Quantity, Notes)` never passes it, although `AddPurchaseOrderLineCommand` has `UomId` (`PurchaseOrderEndpoints.cs:55,98`). Add `UomId` to `LineRequest`. | W5 | open |
 
 Each AF is one API commit on `inv-v3`, with a proof in `scripts/kproof/inv3/run.mjs` and a line in the API CLAUDE.md
@@ -299,4 +300,50 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   37 → 35. `stock-entries-api` stays for its two W5 consumers (family tab, supplier drawer).
 - **D-W2b-10. Not built, recorded:** a line's "already returned / still returnable" figure on a return draft. The API
   sends no source quantity on `DocumentLine`, and refuses an over-return with its own text.
+
+## 11. W3 decisions and deviations
+- **D-W3-1. AF-10 added before W3** (owner's choice when asked): the stock-balance report had no item filter, so neither the
+  list's balance column nor the item page's per-warehouse balance could be read. One API commit (`f78d90d`), proof AF-10.1.
+- **D-W3-2. IA:**
+  - The `products` page is `items` (`/inventory/items`), with the tabs `items`, `attributes`, `groups` and `uoms`. The
+    header scope is `null` because the masters are org-wide.
+  - `tabAliases` carries the INV2 tab ids (products, categories, units, categories-units).
+  - The settings tab «أنواع المساهمات» is gone (no V3 route). Its alias lands on «إعدادات المخزون».
+- **D-W3-3. A template row narrows the list to its variants** (`?template=`, a chip with «✕ عرض كل الأصناف"), instead of
+  expanding inline inside the paged table. Variants are server-paged like every row; inline expansion would need a second,
+  unpaged read per template.
+- **D-W3-4. «الكل» lists every kind, variants included.** The API has no "plain + templates" filter: `kind` takes Plain,
+  Template, Variant or Stock.
+- **D-W3-5. The balance columns** come from one AF-10 read per page:
+  - for a list of variants, `groupBy=item`; for any other list, `groupBy=template` (a template row sums its variants);
+  - the columns are shown only with `Reports.View` or `Stock.View`.
+
+  No seeded role holds `Products.View` without `Stock.View`, so the hidden-column case was **not** proved live; it is
+  covered by the gate code (`canSeeBalance`).
+- **D-W3-6. The item page** is `/inventory/items/:id` (`idMatcher`, guard `Products.View`). `/inventory/items/new` redirects
+  to `?new=1`. Its sections, picked through `ams-segmented`, are:
+  - «البيانات»;
+  - «الوحدات» (none for a template);
+  - «حد الطلب» (org-wide: every active main warehouse, no scope - the API checks none);
+  - «الرصيد»;
+  - «العُهدة» (a placeholder linking to the lending page; W4 fills it).
+- **D-W3-7. «الأقسام» shows its depth limit in the UI only:** at level 5 the «+ قسم فرعي» button is not shown. The
+  6th-level refusal was proved through the API (`400 Category.TooDeep`), not through a dialog.
+- **D-W3-8. The item-kind and unit-source labels** live in `items/item-rules.ts` (web-only; no API CSV carries them),
+  not in `util/enum-labels.ts`. W6 may move them there.
+- **D-W3-9. The unit form** (`items/uoms/uom-create-dialog.ts`) is the old unit dialog moved, now also used to edit a unit
+  (`unit` input). A unit save also calls `invalidateItems()`.
+- **D-W3-10. Settings:**
+  - `Inventory.ExpiryWarningDays` is removed (key, editor, text, spec);
+  - the API bounds are checked client-side and shown in the descriptions: threshold and limit ≤ 1,000,000,000, interval
+    a whole number of minutes from 0 to 10080.
+- **D-W3-11. Deleted:**
+  - the old screen folders `products`, `categories`, `units` and `contribution-kinds`;
+  - their four data services;
+  - `e2e/cloud/cat.mjs` and `uom.mjs`.
+
+  The route gate dropped from 35 to 26.
+  - `fw.mjs`'s inventory part now drives the item, unit, group and V3 document windows. Its INV2 stock-entry and count
+    steps were W2 leftovers.
+  - The generic legacy test exempts `/inventory/products` from "keeps `?open=`", by name (WD4).
 

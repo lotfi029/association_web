@@ -56,10 +56,11 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     stock: () => import('@features/inventory/stock/stock-list').then((m) => m.StockPage),
     transactions: () => import('@features/inventory/transactions/transactions-list').then((m) => m.TransactionsListPage),
   },
-  products: {
-    products: () => import('@features/inventory/products/list/products-list').then((m) => m.ProductsListPage),
-    categories: () => import('@features/inventory/categories/categories-page').then((m) => m.CategoriesPage),
-    units: () => import('@features/inventory/units/units-page').then((m) => m.UnitsPage),
+  items: {
+    items: () => import('@features/inventory/items/list/items-list').then((m) => m.ItemsListPage),
+    attributes: () => import('@features/inventory/items/attributes/attributes-tab').then((m) => m.ItemAttributesTab),
+    groups: () => import('@features/inventory/items/groups/groups-tab').then((m) => m.ItemGroupsTab),
+    uoms: () => import('@features/inventory/items/uoms/uoms-tab').then((m) => m.UomsTab),
   },
 
   // Beneficiaries & suppliers
@@ -160,7 +161,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     'hr-lookups': () => import('@features/lookups/page/lookups-page').then((m) => m.LookupsPage),
     'leave-policy': () => import('@features/leaves/policy/leave-policy-page').then((m) => m.LeavePolicyPage),
     warehouses: () => import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
-    'contribution-kinds': () => import('@features/inventory/contribution-kinds/contribution-kinds-page').then((m) => m.ContributionKindsPage),
     inventory: () => import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () => import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
@@ -295,6 +295,7 @@ function idMatcher(prefix: string, withTab = false): UrlMatcher {
  * caller can't view, AF-1) and start one (any type's Create - the page checks the asked type). */
 const DOCUMENT_READ: readonly Permission[] = ['Inventory.StockEntries.View', 'Inventory.StockCounts.View', 'Inventory.OpeningBalances.View'];
 const DOCUMENT_WRITE: readonly Permission[] = ['Inventory.StockEntries.Create', 'Inventory.StockCounts.Create', 'Inventory.OpeningBalances.Create'];
+const ITEM_PAGE = () => import('@features/inventory/items/page/item-page').then((m) => m.ItemPage);
 const DOCUMENT_PAGE = () => import('@features/inventory/documents/page/document-page').then((m) => m.DocumentPage);
 
 /** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions. */
@@ -395,6 +396,8 @@ export function detailRoutes(): Route[] {
     }),
     // INV3-W2: one page for every V3 document - a new one (`?type=` + the create window's prefills) and a document by id.
     // WD4: the INV2 entry and count pages' ids are gone with the data (P1), so their URLs land on the list.
+    { path: 'inventory/items/new', redirectTo: '/inventory/items?new=1' },
+    { matcher: idMatcher('inventory/items'), canMatch: [permissionGuard(['Inventory.Products.View'])], loadComponent: ITEM_PAGE },
     { path: 'inventory/documents/new', canMatch: [permissionGuard([...DOCUMENT_WRITE])], loadComponent: DOCUMENT_PAGE },
     { matcher: idMatcher('inventory/documents'), canMatch: [permissionGuard([...DOCUMENT_READ])], loadComponent: DOCUMENT_PAGE },
     { path: 'inventory/stock-entries/new', redirectTo: '/inventory/documents' },

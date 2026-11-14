@@ -9,8 +9,9 @@ export class ItemAttributesApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/inventory/item-attributes';
 
-  list() {
-    return this.http.get<readonly ItemAttributeSummary[]>(this.base);
+  /** `includeInactive` for the «السمات» admin tab; pickers (template attributes, variant values) read active ones. */
+  list(includeInactive = false) {
+    return this.http.get<readonly ItemAttributeSummary[]>(this.base, { params: { includeInactive } });
   }
 
   create(nameAr: string) {

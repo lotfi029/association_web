@@ -3,8 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import type { UnitOfMeasureSummary, UomConversionItem, UomConversionTest } from './models/item.model';
 
 /** INV3-W1. `/api/inventory/uoms` (units) and `/api/inventory/uom-conversions` (global conversions). Units read:
- * `Units.View`, `StockEntries.View` or `StockCounts.View`; write `Units.Create` / `Update`. Conversions: `Units.*`; the
- * «جرّب التحويل» test also admits `Products.View`. */
+ * `Units.View`, `StockEntries.View` or `StockCounts.View`; write `Units.Create` / `Update`. Conversions: list `Units.View`, create
+ * `Units.Create`, edit and delete `Units.Update`; the «جرّب التحويل» test admits `Units.View` or `Products.View`. */
 @Injectable({ providedIn: 'root' })
 export class UomsApiService {
   private readonly http = inject(HttpClient);

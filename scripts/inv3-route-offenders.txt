@@ -1,6 +1,4 @@
 # INV3-W0: files that still call an INV2 route API V3 removed. W1–W6 rewrite them; the gate fails on a stale entry.
-src/app/data/inventory/categories-api.service.ts
-src/app/data/inventory/contribution-kinds-api.service.ts
 src/app/data/inventory/kitchen-requests-api.service.ts
 src/app/data/inventory/kitchen-stores-api.service.ts
 src/app/data/inventory/lending-api.service.ts
@@ -12,24 +10,17 @@ src/app/data/inventory/models/kitchen-store.model.ts
 src/app/data/inventory/models/stock-entry.model.ts
 src/app/data/inventory/models/stock.model.ts
 src/app/data/inventory/models/transaction.model.ts
-src/app/data/inventory/products-api.service.ts
 src/app/data/inventory/reports-api.service.ts
 src/app/data/inventory/stock-api.service.ts
 src/app/data/inventory/stock-entries-api.service.ts
 src/app/data/inventory/transactions-api.service.ts
-src/app/data/inventory/units-api.service.ts
 src/app/data/kitchen/models/material-request.model.ts
 src/app/features/beneficiaries/profile/distributions-tab.ts
 src/app/features/inventory/batches/batch-trace-drawer.ts
 src/app/features/inventory/batches/batches-list.ts
-src/app/features/inventory/categories/categories-page.ts
-src/app/features/inventory/contribution-kinds/contribution-kinds-page.ts
 src/app/features/inventory/lending/units-tab.ts
-src/app/features/inventory/products/drawer/product-drawer.ts
-src/app/features/inventory/products/list/products-list.ts
 src/app/features/inventory/stock/stock-list.ts
 src/app/features/inventory/transactions/transactions-list.ts
-src/app/features/inventory/units/units-page.ts
 src/app/features/kitchen-store/kitchen-store-page.ts
 src/app/features/kitchen-store/purchase-orders-page.ts
 src/app/features/suppliers/drawer/supplier-drawer.ts

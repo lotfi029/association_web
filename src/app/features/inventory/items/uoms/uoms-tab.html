@@ -1,0 +1,115 @@
+<div class="pagehead">
+  <div>
+    <h1>الوحدات والتحويل</h1>
+    <p>لكل صنف وحدة مخزون واحدة. أي وحدة أخرى في سطر مستند تحتاج تحويلًا: خاصًا بالصنف (في صفحة الصنف) أو عامًا (هنا).</p>
+  </div>
+  @if (permissions.has(P.Units.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" data-testid="uom-new" (click)="openUnit(null)">وحدة جديدة</ams-button>
+    </div>
+  }
+</div>
+
+<ams-card heading="وحدات القياس" [subheading]="units().length + ''" data-testid="uoms-units">
+  <div class="rows">
+    @for (u of units(); track u.id) {
+      <div class="row">
+        <div>
+          <b>{{ u.nameAr }} <span class="faint" dir="ltr">({{ u.symbol || '—' }})</span></b>
+          <span class="meta">{{ u.allowsFractions ? 'تقبل الكسور' : 'أعداد صحيحة فقط' }}</span>
+        </div>
+        <div class="end">
+          <ams-pill [variant]="u.isActive ? 'success' : 'archived'">{{ u.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
+          @if (permissions.has(P.Units.Update)) {
+            <ams-button variant="ghost" size="sm" (click)="openUnit(u)">تعديل</ams-button>
+            <ams-button variant="ghost" size="sm" [disabled]="togglingId() === u.id" (click)="toggleActive(u)">
+              {{ u.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
+            </ams-button>
+          }
+        </div>
+      </div>
+    } @empty {
+      <p class="empty-note">لا توجد وحدات.</p>
+    }
+  </div>
+</ams-card>
+
+<ams-card heading="التحويلات العامة" [subheading]="conversions().length + ''" data-testid="uoms-conversions">
+  <div class="card-actions">
+    <p class="meta">تحويل عام يصلح لكل الأصناف (كيلو ← جرام). عكسه يُحسب تلقائيًا.</p>
+    @if (permissions.has(P.Units.Create)) {
+      <ams-button size="sm" data-testid="conversion-new" (click)="openConversion(null)">+ تحويل</ams-button>
+    }
+  </div>
+  <div class="rows">
+    @for (c of conversions(); track c.id) {
+      <div class="row">
+        <div>
+          <b>1 {{ unitName(c.fromUomId) }} = {{ formatNumber(c.factor) }} {{ unitName(c.toUomId) }}</b>
+        </div>
+        <div class="end">
+          @if (permissions.has(P.Units.Update)) {
+            <ams-button variant="ghost" size="sm" (click)="openConversion(c)">تعديل المعامل</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="askDelete(c)">حذف</ams-button>
+          }
+        </div>
+      </div>
+    } @empty {
+      <p class="empty-note">لا توجد تحويلات عامة.</p>
+    }
+  </div>
+</ams-card>
+
+<app-uom-create-dialog [(open)]="unitOpen" [unit]="editUnit()" (created)="afterUnitSaved()" />
+
+<ams-dialog
+  [(open)]="convOpen"
+  [title]="conv().id ? 'تعديل التحويل' : 'تحويل جديد'"
+  saveLabel="حفظ"
+  [busy]="saving()"
+  testId="conversion-dialog"
+  (saved)="saveConversion()"
+>
+  <div class="conv-form">
+    <ams-field
+      label="من وحدة"
+      kind="select"
+      [disabled]="!!conv().id"
+      [options]="unitOptions()"
+      [value]="conv().fromUomId"
+      (valueChange)="patchConv({ fromUomId: $any($event) ?? '' })"
+    />
+    <ams-field
+      label="إلى وحدة"
+      kind="select"
+      [disabled]="!!conv().id"
+      [options]="unitOptions()"
+      [value]="conv().toUomId"
+      (valueChange)="patchConv({ toUomId: $any($event) ?? '' })"
+    />
+    <ams-field
+      label="المعامل"
+      kind="number"
+      hint="كم «إلى» في «من» واحدة"
+      [step]="0.0001"
+      [minValue]="0"
+      [value]="$any(conv().factor)"
+      (valueChange)="patchConv({ factor: $any($event) })"
+    />
+    @if (convPreview(); as p) {
+      <p class="conv-form__preview" data-testid="conversion-preview">{{ p }}</p>
+    }
+    @if (convError(); as e) {
+      <p class="conv-form__error" role="alert">{{ e }}</p>
+    }
+  </div>
+</ams-dialog>
+
+<ams-confirm-dialog
+  [(open)]="deleteOpen"
+  title="حذف التحويل"
+  description="يتوقف استخدام هذا التحويل في الأسطر الجديدة. الأسطر المحفوظة تحتفظ بمعاملها."
+  confirmLabel="حذف"
+  [busy]="saving()"
+  (confirmed)="deleteConversion()"
+/>

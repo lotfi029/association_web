@@ -10607,3 +10607,69 @@ the API PROGRESS (`webaf: 10/10 pass`, with a positive control).
 - the PO line units and AF-9 (W5);
 - `stock-entries-api` (its last two consumers, W5).
 
+## INV3-W3 — masters: items, attributes, groups, units and conversions (2026-11-14)
+
+**API first (AF-10):** `inv-v3` `f78d90d`: `/reports/stock-balance?itemIds=` (≤ 200, a template's id takes in its variants),
+`webaf: 11/11 pass`. The report had no item filter (a plan stop condition); the owner chose to add it now.
+
+**What W3 builds** (decisions D-W3-1…11 in `docs/INV3-WEB-RUN-STATE.md` §11):
+- **«الأصناف» (`items` page, 4 tabs):**
+  - **the list:** search, group with its sub-groups, a kind segment and inactive items; a template → its variants;
+    balance and value columns from AF-10;
+  - **the item window:** an auto `ITM-` code, a template with its attributes, «+ وحدة جديدة»;
+  - **the item page:** data with the 🔒 unit, active, lending flag; units + «جرّب التحويل»; reorder levels; per-warehouse
+    balance;
+  - **the variants dialog:** the API's preview, existing combinations disabled;
+  - **the tabs:** «السمات» (attributes + values), «الأقسام» (the CAT tree on `/item-groups`), «الوحدات والتحويل» (units +
+    global conversions).
+- **Settings:** the expiry key is gone, and the threshold/interval bounds are checked client-side.
+- **Legacy:** the INV2 product, category, unit and contribution-kinds URLs land on the V3 tabs.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 errors / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 88 passed (88)`, `Tests 599 passed (599)` (+ `item-rules.spec.ts`, the settings bounds) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (26 listed file(s) …)`, down from 35 |
+| 5 | `node e2e/cloud/inv3w3.mjs` (API `inv-v3` @ `f78d90d`) | `inv3w3: 32 steps, 0 failures` — quoted below |
+| 6 | `inv3w2.mjs`, `inv3w2b.mjs`, `fw.mjs inventory` | `19 steps, 0 failures`; `35 steps, 0 failures`; `fw: all checks passed (23 rows)` |
+
+**e2e quotes (`inv3w3`):**
+- **The list:**
+  - «a template row lists its variants (chip + ≥ 4 rows, all «متغير»)» — `4 rows`;
+  - ««أصناف عادية» shows no template or variant»;
+  - «the balance and value columns show».
+- **The item window:** «a new item with no code gets ITM-… and its page opens» — `ITM-00001 KPROOF-INV3 صنف W3 …`.
+- **Oil's units:**
+  - «carton = 12 bottles, «خاصة بالصنف»»;
+  - ««جرّب التحويل»: 2 cartons = 24 bottles» — `2 KPROOF-INV3 كرتونة = 24 KPROOF-INV3 زجاجة(خاصة بالصنف)`.
+- **The stock-unit lock:** «oil has stock: the stock unit is locked 🔒 and disabled»; «a forced unit change is refused by
+  the API» — `409 Item.UomLocked`.
+- **Reorder and balance:** «reorder level saved: 7»; ««الرصيد» shows the main warehouse with its database quantity» —
+  `db 41.000`.
+- **Attributes and variants:**
+  - «the new value is listed»;
+  - «the preview counts 2 combinations: 1 existing, 1 new»;
+  - «the existing combination is disabled»;
+  - «creating raises the template variant count by 1» — `4 → 5`.
+- **Conversions:** «the duplicate pair is refused and the dialog shows the API text» — `201 then 409`; «listed as «1 شوال =
+  50 كيلو»».
+- **Groups:** «the API refuses a 6th level» — `400 Category.TooDeep`; «level 4 offers «+ قسم فرعي», level 5 does not».
+- **Legacy URLs:**
+  - «/inventory/products?tab=units → /inventory/items, «الوحدات والتحويل»»;
+  - «/settings?s=contribution-kinds → the inventory settings, no «أنواع المساهمات»» (as Admin, who holds `Settings.View`).
+- **Arabic and roles:**
+  - four pages: «Arabic only, no GUID»;
+  - «InventoryManager: zero 403»;
+  - «Storekeeper: zero 403 across «الأصناف» and an item page».
+
+**Not proved live:** the hidden balance column. No seeded role holds `Products.View` without `Stock.View` or
+`Reports.View` (D-W3-5).
+
+**Deferred:**
+- the «العُهدة» section's content (W4);
+- the ledger link from «الرصيد» (the V3 ledger screen is W5);
+- moving the item labels into `enum-labels.ts` (W6).
+

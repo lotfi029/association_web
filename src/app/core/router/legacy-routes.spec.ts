@@ -14,6 +14,10 @@ function pageAt(path: string): { page: IaPage; section: string | null } | null {
   return owner ? { page: owner, section: path.slice(owner.path.length + 1) } : null;
 }
 
+/** INV3-W3 (WD4): the old record ids behind these pages were deleted by the INV3 reset, so `?open=` is dropped and the list
+ * opens - never a record. */
+const OPEN_DROPPED = ['/inventory/products'];
+
 const sample = (path: string) => path.replace(/:(\w+)/g, (_, name: string) => (name === 'key' ? 'current-stock' : `x-${name}`));
 
 function landing(old: OldRoute, query: Record<string, string> = {}): { page: IaPage; tab: IaTab; query: Record<string, string> } {
@@ -54,7 +58,7 @@ describe('legacy routes (D1)', () => {
 
     it(`${old.path}?open=… keeps the deep link`, () => {
       const { query, tab } = landing(old, { open: 'abc' });
-      expect(query['open']).toBe('abc');
+      expect(query['open']).toBe(OPEN_DROPPED.includes(old.path) ? undefined : 'abc');
       expect([...tab.anyOf].sort()).toEqual([...(old.anyOf ?? [])].sort());
     });
   }

@@ -1,0 +1,81 @@
+<div class="pagehead">
+  <div>
+    <h1>الأصناف</h1>
+    <p>صنف عادي، أو قالب له متغيرات (الحجم، الماركة…). الرمز يُولَّد تلقائيًا إن تُرك فارغًا.</p>
+  </div>
+  @if (permissions.has(P.Products.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" data-testid="item-new" (click)="createOpen.set(true)">صنف جديد</ams-button>
+    </div>
+  }
+</div>
+
+<ams-card [flush]="true">
+  <div class="toolbar">
+    <div class="toolbar__search">
+      <ams-field label="بحث" placeholder="الرمز أو الاسم" data-testid="items-search" [value]="search()" (valueChange)="onSearch($any($event) ?? '')" />
+    </div>
+    <div class="toolbar__group">
+      <ams-field label="القسم" kind="select" [options]="groupOptions()" [value]="groupId()" (valueChange)="groupId.set($any($event) ?? '')" />
+    </div>
+    @if (groupId()) {
+      <label class="checkbox-row toolbar__check">
+        <input type="checkbox" [checked]="includeSubgroups()" (change)="includeSubgroups.set($any($event.target).checked)" />
+        يشمل الأقسام الفرعية
+      </label>
+    }
+    <ams-segmented label="النوع" data-testid="items-kind" [options]="kindOptions" [value]="kind()" (valueChange)="setKind($event)" />
+    <label class="checkbox-row toolbar__check">
+      <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+      غير النشطة أيضًا
+    </label>
+  </div>
+  @if (templateName(); as t) {
+    <div class="chip-row" data-testid="items-template-chip">
+      <span class="chip">متغيرات القالب: <b>{{ t }}</b></span>
+      <ams-button variant="ghost" size="sm" (click)="templateId.set('')">✕ عرض كل الأصناف</ams-button>
+    </div>
+  }
+  @if (itemsRes.isLoading() && items().length === 0) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (itemsRes.error()) {
+    <p class="inline-error" role="alert">تعذّر تحميل الأصناف.</p>
+  } @else if (total() === 0) {
+    <ams-empty message="لا توجد أصناف مطابقة." />
+  } @else {
+    <ams-paged-table
+      data-testid="items-table"
+      label="الأصناف"
+      [stack]="true"
+      [columns]="columns()"
+      [rows]="items()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+      (rowClicked)="open($event)"
+    >
+      <ng-template amsCellTemplate="code" let-row>
+        <b class="code" dir="ltr">{{ row.code }}</b>
+      </ng-template>
+      <ng-template amsCellTemplate="kind" let-row>
+        <span class="kindcell">
+          {{ kindText(row) }}
+          @if (row.kind === 'Template') {
+            <ams-button variant="ghost" size="sm" data-testid="item-variants" (click)="showVariants(row, $event)">المتغيرات</ams-button>
+          }
+          @if (row.isLendable) {
+            <ams-pill variant="info">عهدة</ams-pill>
+          }
+        </span>
+      </ng-template>
+      <ng-template amsCellTemplate="isActive" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      </ng-template>
+    </ams-paged-table>
+  }
+</ams-card>
+
+<app-item-create-dialog [(open)]="createOpen" (created)="onCreated($event)" />

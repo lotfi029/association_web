@@ -1,0 +1,53 @@
+import type { ItemKindFilter, ResolvableUom } from '@data/inventory/models/item.model';
+import type { ItemSummary } from '@data/inventory/models/item.model';
+
+/** INV3-W3. The item kinds as the screens say them (web-only: no API CSV carries them). */
+export const ITEM_KIND_LABELS: Readonly<Record<ItemSummary['kind'], string>> = {
+  Plain: 'عادي',
+  Template: 'قالب',
+  Variant: 'متغير',
+};
+
+/** Where a line unit's factor comes from (`GET /items/{id}/uoms` `source`, ERD §3 lookup order). */
+export const UOM_SOURCE_LABELS: Readonly<Record<ResolvableUom['source'], string>> = {
+  Stock: 'وحدة المخزون',
+  Item: 'خاصة بالصنف',
+  Global: 'تحويل عام',
+  Reverse: 'عكس تحويل عام',
+};
+
+export interface ItemListFilters {
+  readonly search: string;
+  readonly groupId: string;
+  readonly includeSubgroups: boolean;
+  readonly kind: 'all' | 'templates' | 'plain';
+  readonly includeInactive: boolean;
+  readonly templateId: string;
+}
+
+/**
+ * The list's query (without paging). A template's variants are listed by `templateId` alone (the kind segment is
+ * ignored there); «القوالب ومتغيراتها» lists templates (a template row opens its variants), «أصناف عادية» plain items,
+ * «الكل» every kind (the API has no "plain + templates" filter).
+ */
+export function itemListParams(f: ItemListFilters): Record<string, string | boolean> {
+  const p: Record<string, string | boolean> = {};
+  if (f.search) p['search'] = f.search;
+  if (f.includeInactive) p['includeInactive'] = true;
+  if (f.templateId) {
+    p['templateId'] = f.templateId;
+    return p;
+  }
+  if (f.groupId) {
+    p['groupId'] = f.groupId;
+    p['includeSubgroups'] = f.includeSubgroups;
+  }
+  const kind: ItemKindFilter | undefined = f.kind === 'templates' ? 'Template' : f.kind === 'plain' ? 'Plain' : undefined;
+  if (kind) p['kind'] = kind;
+  return p;
+}
+
+/** The variants dialog's default selection: every combination that doesn't exist yet. */
+export function variantSelection(rows: readonly { readonly variantKey: string; readonly exists: boolean }[]): ReadonlySet<string> {
+  return new Set(rows.filter((r) => !r.exists).map((r) => r.variantKey));
+}

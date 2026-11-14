@@ -77,6 +77,8 @@ export interface StockBalanceQuery {
   readonly groupBy?: StockBalanceGroupBy;
   /** Before today the ledger is summed; today (or none) reads the balances. */
   readonly asOf?: string;
+  /** INV3-W AF-10: only these items (≤ 200; a template id takes in its variants). */
+  readonly itemIds?: readonly string[];
   readonly page?: number;
   readonly pageSize?: number;
 }

@@ -7,6 +7,7 @@
 //   2. Storekeeper: a main-warehouse PO sent, partially received (a confirmed receipt) and with a Draft receipt against it
 //      (API); «إغلاق بما استُلم» in the drawer → the Arabic refusal plus a link per Draft receipt of this PO; the link opens
 //      /inventory/stock-entries/<draft> (INV2-S8: was /inventory/receipts?open=<draft>).
+//      INV3-W: the V3 purchase receipt document - the link opens /inventory/documents/<draft>.
 //   3. Offline fonts: a context that aborts fonts.googleapis.com / fonts.gstatic.com — after login the page has loaded
 //      «Tajawal» from /fonts/…woff2 (document.fonts.check true, a FontFace «loaded»), and nothing asked Google. (D0, D-7: Plex → Tajawal.)
 // Every UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check; the touched pages
@@ -98,8 +99,8 @@ try {
   await f.receipt(f.ids.main, [[product, 4]], { purchaseOrderId: po, token: sk });
   const draft = await f.receipt(f.ids.main, [[product, 2]], { purchaseOrderId: po, token: sk, confirm: false });
   const poDetail = await lib.api('GET', `/api/inventory/purchase-orders/${po}`, sk);
-  // INV2-S8: a receipt is a stock entry (`number`, not `receiptNumber`).
-  const draftDetail = await lib.api('GET', `/api/inventory/stock-entries/${draft}`, sk);
+  // INV3-W: a receipt is a V3 purchase receipt document (`header.number`).
+  const draftDetail = (await lib.api('GET', `/api/inventory/documents/${draft}`, sk)).header;
   draftDetail.receiptNumber = draftDetail.number;
   numbers.po = poDetail.number;
   numbers.draftReceipt = draftDetail.receiptNumber;
@@ -177,17 +178,17 @@ try {
   proof.check('FU-1 the way out lists exactly this PO\'s Draft receipt as a link', linkTexts.length === 1 && linkTexts[0].trim() === draftDetail.receiptNumber, `${boxText} / links ${linkTexts.join(', ')}`);
   await proof.step(skp, 'FU-1 close-short refused → Draft receipt links', { expectUrl: '/inventory/purchase-orders' });
   await latin(skp, 'the PO drawer with the Draft receipt links');
-  // INV2-S8: the link opens the Draft receipt's stock entry page (/inventory/stock-entries/<id>), not a receipts drawer.
-  await Promise.all([skp.page.waitForURL(new RegExp(`/inventory/stock-entries/${draft}$`)), links.first().click()]);
+  // INV3-W: the link opens the Draft receipt's V3 document page (/inventory/documents/<id>).
+  await Promise.all([skp.page.waitForURL(new RegExp(`/inventory/documents/${draft}$`)), links.first().click()]);
   await skp.page.waitForLoadState('networkidle');
   await skp.page.waitForTimeout(400);
   const url = new URL(skp.page.url());
-  const receiptView = skp.page.locator('[data-testid="stock-entry-view"]').first();
+  const receiptView = skp.page.locator('[data-testid="document-page"]').first();
   await receiptView.waitFor({ timeout: 10000 });
   const receiptText = await text(receiptView);
-  proof.check('FU-1 the link opens /inventory/stock-entries/<the Draft receipt>', url.pathname.endsWith(draft) && receiptText.includes(draftDetail.receiptNumber), `${url.pathname} ; page shows ${draftDetail.receiptNumber}: ${receiptText.includes(draftDetail.receiptNumber)}`);
-  await proof.step(skp, 'FU-1 the Draft receipt page', { expectUrl: '/inventory/stock-entries' });
-  await latin(skp, '/inventory/stock-entries/<id> (the Draft receipt)');
+  proof.check('FU-1 the link opens /inventory/documents/<the Draft receipt>', url.pathname.endsWith(draft) && receiptText.includes(draftDetail.receiptNumber), `${url.pathname} ; page shows ${draftDetail.receiptNumber}: ${receiptText.includes(draftDetail.receiptNumber)}`);
+  await proof.step(skp, 'FU-1 the Draft receipt page', { expectUrl: '/inventory/documents' });
+  await latin(skp, '/inventory/documents/<id> (the Draft receipt)');
 
   // ─── 3. Offline fonts: Google blocked; the app's own woff2 load ──────────────────────────────────────────────
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-EG' });

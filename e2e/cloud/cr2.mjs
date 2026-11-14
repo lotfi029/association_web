@@ -9,7 +9,9 @@
 // 2  WEB-5b: Admin (loan setup complete) then a LoansOfficer without fund access, same tab → from the first render the
 //    loan dashboard shows the access message, never Admin's panel or dashboard.
 // 3  WEBF-3: a kitchen store with 210 stock rows → the store section counts 210 (= psql).
+//    INV3-W: dropped - the kitchen-store screens are kitchen-deferred (WD3).
 // 4  WEBF-2: «تسوية جرد» on that store → 210 count lines (= psql).
+//    INV3-W: a V3 stock adjustment on a warehouse with 210 balance rows, «تحميل البنود» → 210 lines (= psql).
 
 import { ROLES, WEB_URL, Proof, launch, log, signInOnPage } from './login.mjs';
 import { API_DIR, client, must, tokenFor } from './api.mjs';
@@ -171,50 +173,41 @@ try {
     await ctx.close();
   }
 
-  // ---- 3, 4: WEBF-2/3 — a kitchen store holding 210 stock rows.
+  // ---- 3, 4: WEBF-2/3 — a warehouse holding 210 stock rows.
+  // INV3-W: 3 (WEBF-3, the kitchen-store section's row count) is dropped - «مخازن المطابخ» shows «متاح بعد ربط المطبخ»
+  // until the kitchen plan (WD3). 4 (WEBF-2) is the V3 stock adjustment: «تحميل البنود» (all items with a balance) on a
+  // warehouse with 210 balance rows loads one line per row, not one page. The warehouse is the fixture's main one (not
+  // a kitchen store), filled by one purchase receipt of 210 KPROOF items.
   const lib = await import(pathToFileURL(join(API_DIR, 'scripts', 'kproof', 'proofs', 'lib.mjs')).href);
-  // A store an earlier cr2 run filled is reused (210 products named «KPROOF-مكوّن CR2-…»); otherwise one is built.
-  let f = { ids: {}, tag: null };
-  const reuse = sql1(`select w."Id" || '|' || k."NameAr" from inv."Stock" s join inv."Warehouses" w on w."Id" = s."WarehouseId" join kit."Kitchens" k on k."Id" = w."KitchenId" join inv."Products" p on p."Id" = s."ProductId" where p."NameAr" like 'KPROOF-مكوّن CR2-%' and s."Quantity" > 0 and w."IsActive" group by w."Id", k."NameAr" having count(*) >= 210 limit 1`);
-  if (reuse) {
-    const [store, kitchenName] = reuse.split('|');
-    f = { ids: { store }, tag: kitchenName.replace('KPROOF-مطبخ ', '') };
-    log(`reusing store ${store}`);
+  // A warehouse an earlier cr2 run filled is reused (210 items named «KPROOF-مكوّن CR2-…»); otherwise one is built.
+  let wh = sql1(`select b."WarehouseId" from inv."StockBalances" b join inv."Warehouses" w on w."Id" = b."WarehouseId" join inv."Items" i on i."Id" = b."ItemId" where i."NameAr" like 'KPROOF-مكوّن CR2-%' and b."ActualQty" > 0 and w."IsActive" and w."KitchenId" is null group by b."WarehouseId" having count(*) >= 210 limit 1`);
+  if (wh) {
+    log(`reusing warehouse ${wh}`);
   } else {
-    f = await lib.fixture();
+    const f = await lib.fixture();
     const products = [];
     for (let i = 0; i < 210; i++) products.push(await f.product(`CR2-${i}`));
-    await f.receipt(f.ids.store, products.map((p) => [p, 1, 2]), { token: f.tokens.admin });
+    await f.receipt(f.ids.main, products.map((pr) => [pr, 1, 2]), { token: f.tokens.admin });
+    wh = f.ids.main;
   }
-  const rows = sql1(`select count(*) from inv."Stock" where "WarehouseId" = '${f.ids.store}' and "Quantity" > 0`);
-  log(`store ${f.ids.store}: ${rows} stock rows`);
+  const rows = sql1(`select count(*) from inv."StockBalances" where "WarehouseId" = '${wh}' and "ActualQty" > 0`);
+  log(`warehouse ${wh}: ${rows} stock rows`);
 
   const s = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-EG' });
   const p = await s.newPage();
   await p.goto(`${WEB_URL}/login`);
   await signInOnPage(p, 'Admin');
-  if (mode !== 'Both') await must('Admin', 'PUT', '/api/inventory/settings/Inventory.KitchenStoreManagedFrom', { value: 'Both' });
-  // INV2-S8: «المستندات» is gone; the kitchen-stores tab lives on the purchase-orders page (legacy-map).
-  await p.goto(`${WEB_URL}/inventory/purchase-orders?tab=kitchen-stores`);
-  await p.waitForLoadState('networkidle');
-  await p.getByLabel('المطبخ').selectOption({ label: `KPROOF-مطبخ ${f.tag}` });
-  await p.waitForLoadState('networkidle');
-  await sleep(1500);
-  const heading = await p.locator('ams-card').filter({ hasText: 'الأرصدة ·' }).first().locator('h2, h3, .heading').first().textContent().catch(() => null)
-    ?? await p.getByText(/الأرصدة · \d+ سطر/).first().textContent();
-  const shown = Number((heading ?? '').match(/(\d+)\s*سطر/)?.[1] ?? NaN);
-  proof.check('WEBF-3: the store section counts every stock row', shown === Number(rows), `UI «${heading?.trim()}» vs psql ${rows}`);
-
-  // INV2-S8: the store count drawer («تسوية جرد») is a stock count now — «جرد» opens /inventory/stock-counts/new for the
-  // store, «تحميل الأرصدة» creates the count (a Draft on this run's own KPROOF store) with the snapshot loaded server side.
-  await p.locator('[data-testid="store-count"]').first().click();
-  await p.locator('[data-testid="stock-count-new-form"] [data-testid="dialog-save"] button').click();
-  await p.waitForURL(/\/inventory\/stock-counts\/[0-9a-f-]{36}$/, { timeout: 20000 });
-  await p.locator('[data-testid="stock-count-grid"]').waitFor({ timeout: 20000 });
-  const countId = new URL(p.url()).pathname.split('/').at(-1);
-  const count = await must('Admin', 'GET', `/api/inventory/stock-counts/${countId}`);
-  const lines = count.items.length;
-  proof.check('WEBF-2: the store count has a line per stock row', lines === Number(rows), `count ${count.number} lines ${lines} vs psql ${rows}`);
+  // INV3-W: a new SA on that warehouse (the create window's prefills), «تحميل البنود» → «كل الأصناف التي لها رصيد».
+  await p.goto(`${WEB_URL}/inventory/documents/new?type=StockAdjustment&warehouseId=${wh}&reason=${encodeURIComponent('جرد دوري')}`);
+  await p.locator('[data-testid="doc-load-lines"]').waitFor({ timeout: 20000 });
+  await p.locator('[data-testid="doc-load-lines"]').click();
+  await p.locator('[data-testid="doc-load-dialog"] [data-testid="dialog-save"] button').click();
+  await p.waitForURL(/\/inventory\/documents\/[0-9a-f-]{36}$/, { timeout: 30000 });
+  await p.locator('[data-testid="document-page"]').waitFor({ timeout: 20000 });
+  const docId = new URL(p.url()).pathname.split('/').at(-1);
+  const count = await must('Admin', 'GET', `/api/inventory/stock-adjustments/${docId}`);
+  const lines = count.lines.length;
+  proof.check('WEBF-2: the adjustment has a line per stock row', lines === Number(rows), `${count.header.number} lines ${lines} vs psql ${rows}`);
   await s.close();
 } catch (e) {
   proof.fail(`aborted: ${e.stack ?? e}`);

@@ -105,7 +105,7 @@ await must('Admin', 'POST', '/api/inventory/items', {
   description: 'KPROOF-INV3 Z',
 });
 const item = (await must('Admin', 'GET', `/api/inventory/items?search=${encodeURIComponent(`KPROOF-INV3-Z-${RUN}`)}`)).find((i) => i.code === `KPROOF-INV3-Z-${RUN}`);
-const variant = await must('Admin', 'GET', `/api/inventory/items/${seed.variants[0].id}`);
+const variant = (await must('Admin', 'GET', `/api/inventory/items/${seed.variants[0].id}`)).item;
 const vUoms = await must('Admin', 'GET', `/api/inventory/items/${variant.id}/uoms`);
 if (!vUoms.some((u) => u.uomId === seed.uoms.sack && u.source === 'Item')) {
   await must('Admin', 'POST', `/api/inventory/items/${variant.id}/uoms`, { uomId: seed.uoms.sack, factor: 10 });

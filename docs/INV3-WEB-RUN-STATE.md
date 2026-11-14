@@ -499,8 +499,10 @@ Four were stale scripts; two were small app gaps the stale scripts had hidden.
 | uiap | beneficiaries are paged on the server (`/api/families`, 0-based, `X-Total-Count`); 20 is the default size (RD2-R2), so choosing 20 sent nothing and hung | script (beneficiaries, employees, transactions, approvals) |
 | rd2-z §8.1 | "no diff vs master" broke on an INV2-S8 spec fixture rename | script: pinned to the RD2 commits `8da2653..52ad4cd`, plus the branch vs its master base with specs excluded |
 
-`uia-seed.mjs` still creates its families through the one-release `/api/beneficiaries` alias (`/api/families` needs a
-governorate) - a follow-up for when the alias goes. CLAUDE.md's UIA-W client-paging line no longer lists beneficiaries.
+`uia-seed.mjs` now reads and creates its households through `/api/families`: the FC body (family + head), the first
+active governorate, and the social status on the head. `UIA_BEN_TAG` / `UIA_BEN_COUNT` let a probe run prove the body on
+a fresh tag. It was proved with one `KPROOF-UIA-PROBE` household (BEN_1483, kept under BR-007); re-runs create nothing,
+and uiap gives 60/60. CLAUDE.md's UIA-W client-paging line no longer lists beneficiaries.
 
 
 **Regression after 16b** (the sweeps now visit all 14 `bset` sections): d9 1939 steps, w0 330, r2w0 66, w12 836 - 0

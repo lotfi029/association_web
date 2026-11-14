@@ -16,19 +16,35 @@ async function ensureLookup(path, name) {
 }
 
 // ─── beneficiaries: 45 (lists page at 20) ─────────────────────────────────────────────────────────────────────────
+// INV3-W: through `/api/families` (the FC body: family + head, a governorate, the social status on the person), not the
+// one-release `/api/beneficiaries` alias. UIA_BEN_TAG / UIA_BEN_COUNT let a probe run prove the body on a fresh tag.
+const BEN_TAG = process.env.UIA_BEN_TAG ?? TAG;
+const BEN_COUNT = Number(process.env.UIA_BEN_COUNT ?? 45);
 const statusId = await ensureLookup('/api/social-statuses', `${TAG} حالة`);
 const caseTypeId = await ensureLookup('/api/case-types', `${TAG} نوع`);
-const bens = list(await must('Admin', 'GET', `/api/beneficiaries?includeInactive=true&searchText=${encodeURIComponent(TAG)}`));
-for (let i = bens.length + 1; i <= 45; i++) {
-  await must('Admin', 'POST', '/api/beneficiaries', {
-    fullNameAr: `${TAG} مستفيد ${String(i).padStart(2, '0')}`,
-    socialStatusId: statusId,
-    caseTypeIds: [caseTypeId],
-    notes: TAG,
-    head: familyHead(`${TAG} رب ${String(i).padStart(2, '0')}`),
+const governorateId = list(await must('Admin', 'GET', '/api/governorates')).find((g) => g.isActive !== false)?.id;
+if (!governorateId) throw new Error('uia-seed: no active governorate - add one in «إعدادات الوحدة» first');
+const bens = list(await must('Admin', 'GET', `/api/families?includeInactive=true&searchText=${encodeURIComponent(BEN_TAG)}`));
+for (let i = bens.length + 1; i <= BEN_COUNT; i++) {
+  const nn = String(i).padStart(2, '0');
+  await must('Admin', 'POST', '/api/families', {
+    family: {
+      nameAr: `${BEN_TAG} مستفيد ${nn}`,
+      phone: null,
+      declaredHouseholdSize: 1,
+      address: null,
+      notes: BEN_TAG,
+      caseTypeIds: [caseTypeId],
+      priorityId: null,
+      incomeStatusId: null,
+      monthlyIncome: null,
+      incomeSources: null,
+      governorateId,
+    },
+    head: { ...familyHead(`${BEN_TAG} رب ${nn}`), socialStatusId: statusId },
   });
 }
-log(`beneficiaries: ${Math.max(45, bens.length)} ${TAG}`);
+log(`beneficiaries: ${Math.max(BEN_COUNT, bens.length)} ${BEN_TAG}`);
 
 // ─── inventory: 200 draft purchase receipts in the Storekeeper's store (the documents list's page 3; d8 needs > 200) ──
 // INV3-W: V3 has no stock entries - a receipt is a purchase receipt (PR, Donation) document. The INV2 store

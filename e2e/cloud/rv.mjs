@@ -54,39 +54,42 @@ const latin = async (s, label, allow = []) => {
 };
 
 /** Opens `path`, waits for the paged list request, and checks the pager against X-Total-Count. */
-async function pagingCase(s, label, path, apiPath) {
+// INV3-W: the default page size has been 20 since RD2 (OptionalPaging.DefaultPageSize); the size is a parameter now.
+async function pagingCase(s, label, path, apiPath, size = 20) {
   const first = s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('page=0') && r.request().method() === 'GET');
   await visit(s.page, path);
   const res = await first;
   const q = new URL(res.url()).searchParams;
   const total = Number(res.headers()['x-total-count']);
-  proof.check(`${label}: asks page=0&pageSize=50`, q.get('page') === '0' && q.get('pageSize') === '50', res.url());
+  proof.check(`${label}: asks page=0&pageSize=${size}`, q.get('page') === '0' && q.get('pageSize') === String(size), res.url());
   proof.check(`${label}: X-Total-Count present`, Number.isFinite(total), String(res.headers()['x-total-count']));
   const rows = (await res.json()).length;
-  proof.check(`${label}: one page of rows`, rows === Math.min(50, total), `${rows} rows, total ${total}`);
+  proof.check(`${label}: one page of rows`, rows === Math.min(size, total), `${rows} rows, total ${total}`);
   // UIA-P: the pager (ams-pager) is hidden while every row fits the smallest size (20).
   if (total > 20) {
     const summary = await text(s.page.locator('.ams-pager__summary'));
-    proof.check(`${label}: pager summary = the header`, summary === `عرض 1–${Math.min(50, total)} من ${total}`, summary);
+    proof.check(`${label}: pager summary = the header`, summary === `عرض 1–${Math.min(size, total)} من ${total}`, summary);
   }
   await proof.step(s, `${label}: page 1`, { expectUrl: path });
-  if (total > 50) {
+  if (total > size) {
     // the aria-label sits on the ams-button host, not on an inner element with that accessible name
     const [r2] = await Promise.all([
       s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('page=1')),
       s.page.locator('.ams-pager__nav button[aria-label="الصفحة التالية"]').click(),
     ]);
     const summary = await text(s.page.locator('.ams-pager__summary'));
-    proof.check(`${label}: the next page asks page=1`, new URL(r2.url()).searchParams.get('pageSize') === '50', r2.url());
-    proof.check(`${label}: page 2 summary`, summary === `عرض 51–${Math.min(100, total)} من ${total}`, summary);
+    proof.check(`${label}: the next page asks page=1`, new URL(r2.url()).searchParams.get('pageSize') === String(size), r2.url());
+    proof.check(`${label}: page 2 summary`, summary === `عرض ${size + 1}–${Math.min(2 * size, total)} من ${total}`, summary);
   }
   if (total > 20) {
+    // INV3-W: the default is 20 now, so the size change goes to 50.
+    const other = size === 20 ? '50' : '20';
     const [r3] = await Promise.all([
-      s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('pageSize=20')),
-      s.page.locator('.ams-pager__size select').selectOption('20'),
+      s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes(`pageSize=${other}`)),
+      s.page.locator('.ams-pager__size select').selectOption(other),
     ]);
-    proof.check(`${label}: a size change asks page=0&pageSize=20`, new URL(r3.url()).searchParams.get('page') === '0', r3.url());
-    await proof.step(s, `${label}: size 20`, { expectUrl: path });
+    proof.check(`${label}: a size change asks page=0&pageSize=${other}`, new URL(r3.url()).searchParams.get('page') === '0', r3.url());
+    await proof.step(s, `${label}: size ${other}`, { expectUrl: path });
   }
   await latin(s, `${label} list`);
   return total;
@@ -141,10 +144,14 @@ try {
     await proof.step(s, `${label}: old link`, { expectUrl: '/inventory/documents' });
   }
   // 3. an adjustment is a stock adjustment (SA)
-  const adj = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary }, [[product, 1]], { submit: false })).id;
+  const adj = (await api('POST', '/api/inventory/stock-adjustments', admin, {
+    header: { postingDate: lib.today(), sourceWarehouseId: null, targetWarehouseId: f.ids.main, receiptKind: null, supplierId: null, issueTo: null, familyId: null, beneficiaryId: null, purchaseOrderId: null, reason: 'جرد دوري', referenceNumber: null, notes: 'KPROOF RV-WEB' },
+    lines: [{ itemId: product, uomId: null, qty: 0, rate: null, countedQty: 5, returnAgainstLineId: null, purchaseOrderLineId: null, serialNumbers: null, autoNumber: false, unitIds: null, notes: null }],
+  })).id;
   await oldLink('adjustment', '/inventory/adjustments', adj, 'sa');
   // 4. a distribution is a family stock issue (SI)
-  await oldLink('distribution', '/inventory/distributions', adj, 'si');
+  const dist = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary }, [[product, 1]], { submit: false })).id;
+  await oldLink('distribution', '/inventory/distributions', dist, 'si');
   // 5. a return to a supplier is a purchase receipt return (PR)
   await oldLink('return', '/inventory/returns', rcv, 'pr');
 

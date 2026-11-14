@@ -173,7 +173,8 @@ try {
     const dlg = s.page.locator('[data-testid="search-dialog"]');
     await dlg.waitFor();
     await Promise.all([searchResp(s.page), dlg.locator('input').fill(benName)]);
-    const hit = dlg.locator('[data-kind="beneficiary"]', { hasText: benName }).first();
+    // INV3-W (not inventory, stale since FC A1): the API's kind for a family hit is `family` (`beneficiary` kept as well).
+    const hit = dlg.locator('[data-kind="family"], [data-kind="beneficiary"]', { hasText: benName }).first();
     const found = await hit.waitFor({ timeout: 10000 }).then(() => true, () => false);
     const api = await lib.api('GET', `/api/search?q=${encodeURIComponent(benName)}`, f.tokens.im);
     proof.check(`InventoryManager: «${benName}» is found under «الأسر»`, found && api.groups.some((g) => g.key === 'beneficiaries' && g.items.some((i) => i.id === f.ids.beneficiary)), groupsOf(api));
@@ -220,7 +221,11 @@ try {
     proof.check(`Admin: rows 201–300 = the API page 3 (${sum})`, new URL(last.url()).searchParams.get('page') === '2' && sum.includes('201') && sum.includes('300') && JSON.stringify(shown) === JSON.stringify(p3.items.map((x) => x.number)), `${shown[0]}…${shown.at(-1)} vs ${p3.items[0]?.number}…${p3.items.at(-1)?.number}`);
     await proof.step(s, 'documents › page 3 of 100');
     const statusSel = s.page.locator('ams-field[aria-label="الحالة"] select, select[aria-label="الحالة"]').first();
-    const [dd] = await Promise.all([docsResp(s.page), statusSel.selectOption('Draft')]);
+    // the filter change goes back to page 1 - wait for that read (an earlier one can be superseded before its body lands)
+    const [dd] = await Promise.all([
+      s.page.waitForResponse((r) => r.request().method() === 'GET' && isListRead(new URL(r.url())) && new URL(r.url()).searchParams.get('status') === 'Draft' && new URL(r.url()).searchParams.get('page') === '0', { timeout: 20000 }),
+      statusSel.selectOption('Draft'),
+    ]);
     const drafts = await dd.json();
     const apiDrafts = await apiDocs(new URL(dd.url()).search, f.tokens.admin);
     proof.check(`Admin «الحالة: مسودة» = the API (${apiDrafts.totalCount})`, totalOf(dd) === apiDrafts.totalCount && drafts.every((x) => x.status === 'Draft'), `${totalOf(dd)}`);

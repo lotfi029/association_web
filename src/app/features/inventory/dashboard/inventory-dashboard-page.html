@@ -5,7 +5,7 @@
   </div>
   @if (create().length) {
     <div class="pagehead__actions">
-      <ams-menu-button label="حركة جديدة" [items]="create()" />
+      <ams-menu-button label="مستند جديد" [items]="create()" />
     </div>
   }
 </div>
@@ -15,35 +15,65 @@
 } @else if (dashboardError(); as msg) {
   <ams-empty [message]="msg" />
 } @else if (d(); as d) {
-  <div class="stats">
-    <ams-stat-card label="قيمة المخزون" [value]="value()" caption="الدفعات المقيّمة فقط" />
+  <div class="stats" data-testid="inv-stats">
     <ams-stat-card
-      label="أصناف تحت الحد الأدنى"
-      [value]="num(d.productsBelowMinimum)"
-      [tone]="d.productsBelowMinimum > 0 ? 'warning' : 'neutral'"
-      [caption]="d.productsBelowMinimum > 0 ? 'تحتاج إعادة توريد' : 'كل الأصناف فوق الحد'"
+      label="قيمة المخزون"
+      [value]="money(d.stockValue)"
+      caption="المخازن الرئيسية بمتوسط التكلفة"
     />
     <ams-stat-card
-      label="دفعات قاربت على الانتهاء"
-      [value]="num(d.batchesExpiringSoon)"
-      [tone]="d.batchesExpiringSoon > 0 ? 'danger' : 'neutral'"
-      [caption]="d.batchesExpiringSoon > 0 ? 'اصرفها أولًا' : 'لا دفعات قريبة الانتهاء'"
+      label="قيمة مخازن المطابخ"
+      [value]="money(d.kitchenStoreValue)"
+      caption="خارج المخزون الرئيسي"
     />
-    <ams-stat-card label="صرف للمستفيدين هذا الشهر" [value]="num(d.distributionsThisMonth)" [caption]="'لـ ' + num(d.beneficiariesServedThisMonth) + ' أسر'" />
+    <ams-stat-card
+      label="تحت الحد الأدنى"
+      [value]="num(d.belowMinimum)"
+      [tone]="d.belowMinimum > 0 ? 'warning' : 'neutral'"
+      [caption]="d.belowMinimum > 0 ? 'صنف × مخزن يحتاج إعادة توريد' : 'كل الأصناف فوق الحد'"
+    />
+    <ams-stat-card
+      label="تبرعات هذا الشهر"
+      [value]="num(d.donationsThisMonth)"
+      [caption]="'بقيمة ' + money(d.donationsThisMonthValue)"
+    />
+    <ams-stat-card
+      label="تحويلات في الطريق"
+      [value]="num(d.inTransit)"
+      [tone]="d.inTransit > 0 ? 'warning' : 'neutral'"
+      caption="بانتظار الاستلام"
+    />
   </div>
 
   <div class="ov-grid">
     <div class="ov-main">
-      <section class="panel panel--flush" aria-labelledby="inv-att-h" data-testid="inv-attention">
-        <div class="ov-head">
-          <h2 id="inv-att-h">تحتاج انتباهك</h2>
-        </div>
-        @if (attention().length) {
-          <ams-attention-list [items]="attention()" />
-        } @else {
-          <p class="ov-empty">لا شيء يحتاج انتباهك الآن.</p>
-        }
-      </section>
+      @if (canLowStock()) {
+        <section class="panel panel--flush" aria-labelledby="inv-low-h" data-testid="inv-low-stock">
+          <div class="ov-head">
+            <h2 id="inv-low-h">تحت الحد الأدنى</h2>
+            <span class="ov-count num">{{ num(d.belowMinimum) }}</span>
+            @if (lowStockLink(); as link) {
+              <a class="ov-more" [routerLink]="link.path" [queryParams]="link.query"
+                >عرض الكل<ams-icon name="chevronL" [size]="14"
+              /></a>
+            }
+          </div>
+          @if (lowRows().length) {
+            <ul class="ov-rows">
+              @for (r of lowRows(); track r.itemId + r.warehouseId) {
+                <li>
+                  <a [routerLink]="['/inventory/items', r.itemId]">
+                    <span>{{ r.itemNameAr }} · {{ r.warehouseNameAr }}</span>
+                    <b class="num">{{ num(r.qty) }} / {{ num(r.minQty) }}</b>
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="ov-empty">لا أصناف تحت الحد الأدنى.</p>
+          }
+        </section>
+      }
 
       @if (drafts().length) {
         <section class="panel panel--flush" aria-labelledby="inv-drafts-h" data-testid="inv-drafts">
@@ -51,13 +81,19 @@
             <h2 id="inv-drafts-h">بانتظار الإجراء</h2>
             <span class="ov-count num">{{ draftTotal() }}</span>
             @if (entriesOpen()) {
-              <a class="ov-more" routerLink="/inventory/documents">كل المستندات<ams-icon name="chevronL" [size]="14" /></a>
+              <a class="ov-more" routerLink="/inventory/documents"
+                >كل المستندات<ams-icon name="chevronL" [size]="14"
+              /></a>
             }
           </div>
           <ul class="ov-rows">
             @for (x of drafts(); track x.key) {
               <li>
-                <a [routerLink]="x.path" [queryParams]="x.query" [attr.data-draft]="x.key">
+                <a
+                  routerLink="/inventory/documents"
+                  [queryParams]="x.query"
+                  [attr.data-draft]="x.key"
+                >
                   <span>{{ x.label }}</span>
                   <b class="num">{{ x.count }}</b>
                 </a>
@@ -69,21 +105,9 @@
     </div>
 
     <div class="ov-side">
-      @if (kitchenRequests() !== null) {
-        <section class="panel panel--flush" aria-labelledby="inv-kreq-h" data-testid="inv-kitchen-requests">
-          <div class="ov-head">
-            <h2 id="inv-kreq-h">طلبات المطابخ المفتوحة</h2>
-            <span class="ov-count num">{{ kitchenRequests() }}</span>
-          </div>
-          <a class="ov-more ov-more--block" routerLink="/inventory/kitchen-requests" [queryParams]="{ tab: 'requests' }">
-            كل الطلبات<ams-icon name="chevronL" [size]="14" />
-          </a>
-        </section>
-      }
-
       @if (create().length) {
         <section class="panel" aria-labelledby="inv-new-h">
-          <h2 id="inv-new-h">إنشاء حركة</h2>
+          <h2 id="inv-new-h">إنشاء مستند</h2>
           <div class="ov-create">
             @for (c of create(); track c.id) {
               <a [routerLink]="c.path" [queryParams]="c.query" [attr.data-create]="c.id">

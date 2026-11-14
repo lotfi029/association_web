@@ -6,12 +6,19 @@
   @if (type(); as t) {
     @if (newItems().length > 0) {
       <div class="pagehead__actions">
-        <ams-button variant="primary" data-testid="document-new" (click)="openStart(t)"><ams-icon name="plus" [size]="16" /> {{ heading() }} جديد</ams-button>
+        <ams-button variant="primary" data-testid="document-new" (click)="openStart(t)"
+          ><ams-icon name="plus" [size]="16" /> {{ heading() }} جديد</ams-button
+        >
       </div>
     }
   } @else if (newItems().length > 0) {
     <div class="pagehead__actions">
-      <ams-menu-button label="مستند جديد" testId="document-new" [items]="newItems()" (selected)="openStart($event)" />
+      <ams-menu-button
+        label="مستند جديد"
+        testId="document-new"
+        [items]="newItems()"
+        (selected)="openStart($event)"
+      />
     </div>
   }
 </div>
@@ -39,6 +46,12 @@
       <ams-date-range [(from)]="from" [(to)]="to" />
     </div>
   </div>
+  @if (partyChip(); as chip) {
+    <div class="chip-row" data-testid="docs-party-chip">
+      <span class="chip">{{ chip }}</span>
+      <ams-button variant="ghost" size="sm" (click)="clearParty()">✕ كل المستندات</ams-button>
+    </div>
+  }
 
   @if (documents.isLoading() && !documents.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
@@ -65,10 +78,14 @@
         <b class="num" dir="ltr">{{ row.number }}</b>
       </ng-template>
       <ng-template amsCellTemplate="type" let-row>
-        <span class="typecell"><b class="code" dir="ltr">{{ typeCode(row) }}</b> {{ typeText(row) }}</span>
+        <span class="typecell"
+          ><b class="code" dir="ltr">{{ typeCode(row) }}</b> {{ typeText(row) }}</span
+        >
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
+        <ams-pill [variant]="statusPill(row.status).variant">{{
+          statusPill(row.status).label
+        }}</ams-pill>
       </ng-template>
     </ams-paged-table>
   }

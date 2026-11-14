@@ -1,18 +1,9 @@
 /**
- * M1. Wire shapes for the Inventory master-data screens (products, categories, units, warehouses,
- * contribution kinds, settings), read verbatim from `accosiation_api`'s
- * `Inventory.Contracts/{Products,Categories,Units,Warehouses,ContributionKinds,Settings}/*Contracts.cs`
- * and their `Infrastructure/Endpoints/*Endpoints.cs`. The four read-only summary shapes
- * (`ProductSummary`/`CategorySummary`/`UnitOfMeasureSummary`/`WarehouseSummary`) are the exact same
- * wire shape `data/reference`'s `MasterDataApiService` already reads for `ReferenceStore` — reused
- * from there rather than redeclared, per the `data -> data/reference` boundary carve-out.
+ * Wire shapes for the Inventory warehouses and settings screens (API `Inventory.Contracts/{Warehouses,Settings}/*`).
+ * INV3-W5: the INV2 product, category, unit and contribution-kind shapes are gone with their routes - the V3 masters
+ * live in `item.model.ts`. `WarehouseSummary` is the wire shape `data/reference` already reads for `ReferenceStore`.
  */
-export type {
-  CategorySummary,
-  ProductSummary,
-  UnitOfMeasureSummary,
-  WarehouseSummary,
-} from '@data/reference/models/master-data.model';
+export type { WarehouseSummary } from '@data/reference/models/master-data.model';
 
 /** `WarehouseType` (`Inventory.Domain/Enums/WarehouseType.cs`) — travels as its enum name string,
  * never a numeric code. */
@@ -20,56 +11,6 @@ export type WarehouseType = 'Main' | 'Branch' | 'ColdStorage' | 'Other';
 
 /** KS-A1 (S2): `GET /api/inventory/warehouses?kind=` — Main (the API's default) | Kitchen | All. */
 export type WarehouseKind = 'Main' | 'Kitchen' | 'All';
-
-export interface CreateProductCommand {
-  readonly sku?: string | null;
-  readonly nameAr: string;
-  readonly categoryId: string;
-  /** UOM: the optional default unit (a movement line chooses its own). */
-  readonly unitOfMeasureId?: string | null;
-  readonly isBatchTracked: boolean;
-  readonly shelfLifeDays?: number | null;
-  readonly description?: string | null;
-}
-
-/** PUT `/api/inventory/products/{id}` — `sku`/`isBatchTracked` are immutable once created, so
- * neither field is part of this request (unlike `CreateProductCommand`). */
-export interface UpdateProductRequest {
-  readonly nameAr: string;
-  readonly categoryId: string;
-  readonly unitOfMeasureId: string | null;
-  readonly shelfLifeDays?: number | null;
-  readonly description?: string | null;
-}
-
-/** `MinimumStockLevelItem` — `GET /api/inventory/products/{id}/minimum-stock-levels`. */
-export interface MinimumStockLevelItem {
-  readonly productId: string;
-  readonly warehouseId: string;
-  readonly minimumQuantity: number;
-}
-
-export interface CreateCategoryCommand {
-  readonly nameAr: string;
-  readonly parentCategoryId?: string | null;
-}
-
-export interface UpdateCategoryRequest {
-  readonly nameAr: string;
-  readonly parentCategoryId?: string | null;
-}
-
-export interface CreateUnitOfMeasureCommand {
-  readonly nameAr: string;
-  readonly symbol?: string | null;
-  readonly allowsFractions: boolean;
-}
-
-export interface UpdateUnitRequest {
-  readonly nameAr: string;
-  readonly symbol?: string | null;
-  readonly allowsFractions: boolean;
-}
 
 export interface CreateWarehouseCommand {
   readonly code: string;
@@ -102,33 +43,6 @@ export interface WarehouseKeeperItem {
   readonly fullNameAr: string;
 }
 
-export interface ContributionKindSummary {
-  readonly id: string;
-  readonly nameAr: string;
-  readonly routesToInventory: boolean;
-  readonly isActive: boolean;
-}
-
-/** M9 F5/R6 (B1.2-1): the role-safe `/api/inventory/lookups/contribution-kinds` echo carries no
- * `routesToInventory` — `ContributionKindLookupItem` in `ContributionKindLookupContracts.cs`. */
-export interface ContributionKindLookupItem {
-  readonly id: string;
-  readonly nameAr: string;
-  readonly isActive: boolean;
-}
-
-export interface CreateContributionKindCommand {
-  readonly nameAr: string;
-  readonly routesToInventory: boolean;
-}
-
-/** PUT `/api/inventory/contribution-kinds/{id}` — unlike Products/Categories/Units/Warehouses,
- * Contribution Kinds has no separate `/active` route; `isActive` travels directly on the update. */
-export interface UpdateContributionKindRequest {
-  readonly nameAr: string;
-  readonly isActive: boolean;
-}
-
 /** `InventorySettingItem` — `value` is always a plain string on the wire regardless of the
  * setting's logical type (bool/number/enum/warehouse-id); `category` is always `"Inventory"` for
  * every one of the 7 rows. */
@@ -156,5 +70,3 @@ export const INVENTORY_SETTING_KEYS = {
 
 /** KS-A1 (S6): the `KitchenStoreManagedFrom` values. */
 export type KitchenStoreManagedFrom = 'Kitchen' | 'Inventory' | 'Both';
-
-export const NO_DEFAULT_WAREHOUSE = '(none)';

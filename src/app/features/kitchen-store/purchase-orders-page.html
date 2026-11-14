@@ -2,8 +2,8 @@
   <div>
     <h1>أوامر الشراء</h1>
     <p>
-      تُنشأ تلقائيًا بالمكوّنات الناقصة عند فحص وجبة أو تحويل خطة، أو يدويًا. مسودة ← إرسال للمورد ← استلام (جزئي/كامل) في مخزن المطبخ. بلا أسعار
-      حتى وحدة الحسابات.
+      تُنشأ تلقائيًا بالمكوّنات الناقصة عند فحص وجبة أو تحويل خطة، أو يدويًا. مسودة ← إرسال للمورد ←
+      استلام (جزئي/كامل) في مخزن المطبخ. بلا أسعار حتى وحدة الحسابات.
     </p>
   </div>
   @if (storeOptions().length > 0) {
@@ -13,31 +13,59 @@
   }
 </div>
 
-<ams-card>
-  <div class="filters">
-    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
-  </div>
-</ams-card>
+@if (deferred()) {
+  <ams-card>
+    <ams-empty message="متاح بعد ربط المطبخ" data-testid="po-kitchen-deferred">
+      <p class="deferred">
+        أوامر الشراء من جهة المطبخ متوقفة مؤقتًا حتى يُربط المطبخ بالمخزن الجديد؛ تُدار حاليًا من
+        «المخزون ← أوامر الشراء».
+      </p>
+    </ams-empty>
+  </ams-card>
+} @else {
+  <ams-card>
+    <div class="filters">
+      <ams-field
+        label="الحالة"
+        kind="select"
+        [options]="statusOptions"
+        [value]="status()"
+        (valueChange)="status.set($any($event) ?? '')"
+      />
+    </div>
+  </ams-card>
 
-<ams-card [flush]="true">
-  @if (orders.isLoading() && !orders.hasValue()) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else if (rows().length === 0) {
-    <ams-empty message="لا توجد أوامر شراء." />
-  } @else {
-    <ams-paged-table [columns]="columns" [rows]="pageRows().rows" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="pageRows().totalCount" (pageChanged)="paging.changed($event)" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
-      <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
-      </ng-template>
-    </ams-paged-table>
-  }
-</ams-card>
+  <ams-card [flush]="true">
+    @if (orders.isLoading() && !orders.hasValue()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (rows().length === 0) {
+      <ams-empty message="لا توجد أوامر شراء." />
+    } @else {
+      <ams-paged-table
+        [columns]="columns"
+        [rows]="pageRows().rows"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="pageRows().totalCount"
+        (pageChanged)="paging.changed($event)"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        (rowClicked)="drawer.open($event.id)"
+      >
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="docStatusPill(row.status).variant">{{
+            docStatusPill(row.status).label
+          }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    }
+  </ams-card>
+}
 
 <app-purchase-order-drawer
   [open]="drawer.id() !== null || creating()"
   [poId]="drawer.id()"
   [side]="side()"
-  [overview]="overview.value() ?? null"
   [storeOptions]="storeOptions()"
   (closed)="onClosed()"
   (changed)="refresh()"

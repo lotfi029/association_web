@@ -1,8 +1,22 @@
-<ams-drawer [open]="open()" [title]="detail.value() ? detail.value()!.number + ' · أمر شراء' : 'أمر شراء يدوي'" [tabs]="[]" (closed)="closed.emit()">
+<ams-drawer
+  [open]="open()"
+  [title]="detail.value() ? detail.value()!.number + ' · أمر شراء' : 'أمر شراء يدوي'"
+  [tabs]="[]"
+  (closed)="closed.emit()"
+>
   @if (!currentId()) {
-    <p class="note">أمر شراء يدوي: مسودة في المخزن المختار، ثم الأصناف، ثم «إرسال للمورد». بلا أسعار حتى وحدة الحسابات.</p>
+    <p class="note">
+      أمر شراء يدوي: مسودة في المخزن المختار، ثم الأصناف، ثم «إرسال للمورد». بلا أسعار حتى وحدة
+      الحسابات.
+    </p>
     <div class="formgrid">
-      <ams-field label="المخزن" kind="select" [options]="storeFieldOptions()" [value]="newStoreId()" (valueChange)="newStoreId.set($any($event))" />
+      <ams-field
+        label="المخزن"
+        kind="select"
+        [options]="storeFieldOptions()"
+        [value]="newStoreId()"
+        (valueChange)="newStoreId.set($any($event))"
+      />
       <ams-supplier-lookup-picker
         label="المورد (اختياري حتى الإرسال)"
         [search]="searchSuppliers"
@@ -10,24 +24,37 @@
         [value]="newSupplierId()"
         (valueChange)="newSupplierId.set($event)"
       />
-      <ams-field label="ملاحظات (اختياري)" [value]="newNotes()" (valueChange)="newNotes.set($any($event) ?? '')" />
+      <ams-field
+        label="ملاحظات (اختياري)"
+        [value]="newNotes()"
+        (valueChange)="newNotes.set($any($event) ?? '')"
+      />
     </div>
     @if (error(); as msg) {
       <p class="inline-error">{{ msg }}</p>
     }
     <div class="doc-actions">
-      <ams-button variant="primary" [disabled]="busy() || !canManage()" (click)="createPo()">إنشاء المسودة</ams-button>
+      <ams-button variant="primary" [disabled]="busy() || !canManage()" (click)="createPo()"
+        >إنشاء المسودة</ams-button
+      >
     </div>
   } @else if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
-    <ams-print-page [title]="'أمر شراء ' + d.number" [subtitle]="storeName() + ' · ' + formatInstantCairo(d.createdAtUtc)" [signatures]="['توقيع المسؤول', 'توقيع المورد']">
+    <ams-print-page
+      [title]="'أمر شراء ' + d.number"
+      [subtitle]="storeName() + ' · ' + formatInstantCairo(d.createdAtUtc)"
+      [signatures]="['توقيع المسؤول', 'توقيع المورد']"
+    >
       @if (d.status === 'Cancelled') {
         <p class="note note--danger">أمر ملغي: {{ d.cancelReason || '—' }}</p>
       } @else if (d.status === 'ClosedShort') {
         <p class="note">أُغلق الأمر بما استُلم — لا يُنتظر المزيد.</p>
       } @else {
-        <ams-status-flow [steps]="['Draft', 'Sent', 'PartiallyReceived', 'Received']" [current]="d.status" />
+        <ams-status-flow
+          [steps]="['Draft', 'Sent', 'PartiallyReceived', 'Received']"
+          [current]="d.status"
+        />
       }
       @if (!editingHeader()) {
         <dl class="deflist">
@@ -47,7 +74,9 @@
           <dd>{{ docStatusPill(d.status).label }}</dd>
         </dl>
         @if (d.status === 'Draft' && canManage()) {
-          <ams-button class="no-print" variant="secondary" size="sm" (click)="startEditHeader()">تعديل المورد والملاحظات</ams-button>
+          <ams-button class="no-print" variant="secondary" size="sm" (click)="startEditHeader()"
+            >تعديل المورد والملاحظات</ams-button
+          >
         }
       } @else {
         <div class="formgrid no-print">
@@ -58,19 +87,29 @@
             [value]="headerSupplierId()"
             (valueChange)="headerSupplierId.set($event)"
           />
-          <ams-field label="ملاحظات" [value]="headerNotes()" (valueChange)="headerNotes.set($any($event) ?? '')" />
+          <ams-field
+            label="ملاحظات"
+            [value]="headerNotes()"
+            (valueChange)="headerNotes.set($any($event) ?? '')"
+          />
         </div>
         @if (preferred().length > 0) {
           <div class="chips no-print">
             <span class="hint">مفضّلون لأصناف هذا الأمر:</span>
             @for (p of preferred(); track p.supplierId) {
-              <button type="button" class="chip" (click)="headerSupplierId.set(p.supplierId)">★ {{ supplierLabel(p.supplierId) ?? '…' }}</button>
+              <button type="button" class="chip" (click)="headerSupplierId.set(p.supplierId)">
+                ★ {{ supplierLabel(p.supplierId) ?? '…' }}
+              </button>
             }
           </div>
         }
         <div class="doc-actions no-print">
-          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="saveHeader()">حفظ</ams-button>
-          <ams-button variant="ghost" size="sm" (click)="editingHeader.set(false)">إلغاء</ams-button>
+          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="saveHeader()"
+            >حفظ</ams-button
+          >
+          <ams-button variant="ghost" size="sm" (click)="editingHeader.set(false)"
+            >إلغاء</ams-button
+          >
         </div>
       }
 
@@ -80,6 +119,7 @@
           <thead>
             <tr>
               <th>الصنف</th>
+              <th>الوحدة</th>
               <th class="num">المطلوب</th>
               <th class="num">المستلم</th>
               <th class="num">المتبقي</th>
@@ -94,20 +134,39 @@
           <tbody>
             @for (line of d.lines; track line.id) {
               <tr>
-                <td>{{ line.productNameAr ?? referenceStore.items().get(line.productId)?.nameAr ?? '—' }}</td>
+                <td>
+                  {{
+                    line.productNameAr ?? referenceStore.items().get(line.productId)?.nameAr ?? '—'
+                  }}
+                </td>
+                <td>{{ lineUnit(line) }}</td>
                 <td class="num">{{ number(line.quantity) }}</td>
                 <td class="num">{{ number(line.receivedQuantity) }}</td>
                 <td class="num">{{ number(remaining(line)) }}</td>
                 @if (hasEstimates()) {
-                  <td class="num">{{ line.estimatedUnitCost === null || line.estimatedUnitCost === undefined ? "" : money(line.estimatedUnitCost) }}</td>
+                  <td class="num">
+                    {{
+                      line.estimatedUnitCost === null || line.estimatedUnitCost === undefined
+                        ? ''
+                        : money(line.estimatedUnitCost)
+                    }}
+                  </td>
                 }
                 @if (d.status === 'Draft' && canManage()) {
-                  <td class="no-print"><ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeLine(line)">حذف</ams-button></td>
+                  <td class="no-print">
+                    <ams-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="busy()"
+                      (click)="removeLine(line)"
+                      >حذف</ams-button
+                    >
+                  </td>
                 }
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="empty">لا أصناف بعد.</td>
+                <td colspan="7" class="empty">لا أصناف بعد.</td>
               </tr>
             }
           </tbody>
@@ -129,9 +188,28 @@
             (searchChanged)="onProductSearch($event)"
             (cleared)="lineProductId.set(null)"
           />
-          <ams-field label="الكمية" kind="number" [step]="lineRules().step" [minValue]="lineRules().minValue" [value]="lineQty()" (valueChange)="lineQty.set($any($event))" />
+          @if (lineUomOptions().length > 0) {
+            <ams-field
+              label="الوحدة"
+              kind="select"
+              data-testid="po-line-uom"
+              [options]="lineUomOptions()"
+              [value]="lineUomId()"
+              (valueChange)="lineUomId.set($any($event))"
+            />
+          }
+          <ams-field
+            label="الكمية"
+            kind="number"
+            [step]="lineRules().step"
+            [minValue]="lineRules().minValue"
+            [value]="lineQty()"
+            (valueChange)="lineQty.set($any($event))"
+          />
         </div>
-        <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="addLine()">+ إضافة صنف</ams-button>
+        <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="addLine()"
+          >+ إضافة صنف</ams-button
+        >
       </div>
     }
 
@@ -155,13 +233,23 @@
     }
     <div class="doc-actions no-print">
       @if (d.status === 'Draft' && canManage()) {
-        <ams-button variant="primary" [disabled]="busy() || d.lines.length === 0" (click)="send()">إرسال للمورد</ams-button>
+        <ams-button variant="primary" [disabled]="busy() || d.lines.length === 0" (click)="send()"
+          >إرسال للمورد</ams-button
+        >
       }
       @if (canReceive()) {
-        <ams-button variant="primary" data-testid="po-receive" [disabled]="busy()" (click)="receive()">استلام في المخزن</ams-button>
+        <ams-button
+          variant="primary"
+          data-testid="po-receive"
+          [disabled]="busy()"
+          (click)="receive()"
+          >استلام في المخزن</ams-button
+        >
       }
       @if (d.status === 'PartiallyReceived' && canManage()) {
-        <ams-button variant="secondary" [disabled]="busy()" (click)="closeShort()">إغلاق بما استُلم</ams-button>
+        <ams-button variant="secondary" [disabled]="busy()" (click)="closeShort()"
+          >إغلاق بما استُلم</ams-button
+        >
       }
       <ams-button variant="secondary" (click)="print()">طباعة التقرير</ams-button>
       @if ((d.status === 'Draft' || d.status === 'Sent') && canManage()) {
@@ -171,5 +259,17 @@
   }
 </ams-drawer>
 
-<ams-reason-dialog #cancelDialog title="إلغاء أمر الشراء" fieldLabel="سبب الإلغاء" description="لا يُلغى أمر له استلامات." confirmLabel="إلغاء الأمر" />
-<ams-reason-dialog #closeDialog title="إغلاق بما استُلم" fieldLabel="السبب" description="يُغلق الأمر بالكميات المستلمة ولا يُنتظر الباقي." confirmLabel="إغلاق" />
+<ams-reason-dialog
+  #cancelDialog
+  title="إلغاء أمر الشراء"
+  fieldLabel="سبب الإلغاء"
+  description="لا يُلغى أمر له استلامات."
+  confirmLabel="إلغاء الأمر"
+/>
+<ams-reason-dialog
+  #closeDialog
+  title="إغلاق بما استُلم"
+  fieldLabel="السبب"
+  description="يُغلق الأمر بالكميات المستلمة ولا يُنتظر الباقي."
+  confirmLabel="إغلاق"
+/>

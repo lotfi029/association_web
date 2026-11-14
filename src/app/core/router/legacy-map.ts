@@ -21,6 +21,24 @@ export interface LegacyRule {
   readonly drop?: readonly string[];
 }
 
+/** INV3-W5 (WD6): INV2 report key → V3 report key (+ a pre-set filter). `supplier-catalogue` → the suppliers' catalogue tab. */
+const OLD_INVENTORY_REPORTS: readonly (readonly [
+  string,
+  string,
+  Readonly<Record<string, string>>?,
+])[] = [
+  ['current-stock', 'stock-balance'],
+  ['expiring-stock', 'stock-balance'],
+  ['stock-movement', 'stock-ledger'],
+  ['batch-traceability', 'stock-ledger'],
+  ['adjustments', 'stock-ledger', { 'f.voucherType': 'StockAdjustment' }],
+  ['transfers', 'stock-ledger', { 'f.voucherType': 'StockTransfer' }],
+  ['distributions', 'issues-by-family'],
+  ['beneficiary-assistance', 'issues-by-family'],
+  ['supplier-history', 'receipts-by-supplier'],
+  ['aid-value', 'receipts-by-supplier'],
+];
+
 const LENDING_HISTORY_REPORT_PARAMS = [
   'm',
   'r',
@@ -115,12 +133,18 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
     when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders',
   },
   // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
-  { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'stock' } },
-  { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },
+  { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'balance' } },
+  { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'ledger' } },
   { from: '/inventory/categories-units', to: '/inventory/items', query: { tab: 'groups' } },
   // INV3-W3: the INV2 products page is «الأصناف» V3; its tab ids map through the page's aliases. An old `?open=` was an
   // INV2 product id, gone with the INV3 reset (WD4) - the list opens, never a record.
   { from: '/inventory/products', to: '/inventory/items', drop: ['open'] },
+  // INV3-W5: an old INV2 report path straight to its V3 report (a second remap in the same navigation never runs).
+  ...OLD_INVENTORY_REPORTS.map(([oldKey, newKey, extra]): LegacyRule => ({
+    from: `/inventory/reports/${oldKey}`,
+    to: '/reports',
+    query: { m: 'inventory', r: newKey, ...extra },
+  })),
   { from: '/inventory/reports/:key', to: '/reports', query: { m: 'inventory', r: ':key' } },
   // INV3-W4: «سجل إعارات الصنف» left the reports hub - it is the «العُهدة» section of the item page now. A link that named
   // the item lands on that item's section (a `?name` segment is filled from the query); without one, on the items list.
@@ -136,6 +160,20 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
     to: '/inventory/items',
     when: (q) => q['r'] === 'product-lending-history',
     drop: LENDING_HISTORY_REPORT_PARAMS,
+  },
+  // INV3-W5 (WD6): the INV2 inventory reports land on the nearest V3 report (a movement type pre-filtered on the ledger).
+  ...OLD_INVENTORY_REPORTS.map(([oldKey, newKey, extra]): LegacyRule => ({
+    from: '/reports',
+    to: '/reports',
+    when: (q) => q['r'] === oldKey,
+    query: { m: 'inventory', r: newKey, ...extra },
+  })),
+  {
+    from: '/reports',
+    to: '/suppliers',
+    when: (q) => q['r'] === 'supplier-catalogue',
+    drop: ['m', 'r', 'page', 'pageSize'],
+    query: { tab: 'catalogue' },
   },
   { from: '/inventory/warehouses', to: '/settings', query: { s: 'warehouses' } },
   { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'inventory' } },

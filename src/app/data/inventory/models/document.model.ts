@@ -4,13 +4,15 @@
  * wire. One shape for every type; the route segment picks the type (`DOCUMENT_ROUTES`).
  */
 
-export type DocType = 'OpeningBalance' | 'PurchaseReceipt' | 'StockIssue' | 'StockTransfer' | 'StockAdjustment';
+export type DocType =
+  'OpeningBalance' | 'PurchaseReceipt' | 'StockIssue' | 'StockTransfer' | 'StockAdjustment';
 export type DocStatus = 'Draft' | 'Submitted' | 'InTransit' | 'Cancelled';
 export type ReceiptKind = 'Purchase' | 'Donation';
 export type IssueTo = 'Family' | 'Kitchen' | 'Internal';
 
 /** `DocumentDetail.allowedActions` — lower case, exactly as the API writes them. */
-export type DocAction = 'edit' | 'delete' | 'submit' | 'dispatch' | 'cancel' | 'amend' | 'return' | 'receive';
+export type DocAction =
+  'edit' | 'delete' | 'submit' | 'dispatch' | 'cancel' | 'amend' | 'return' | 'receive';
 
 /** The route segment of each type (`/api/inventory/<segment>`). */
 export const DOCUMENT_ROUTES: Readonly<Record<DocType, string>> = {
@@ -188,4 +190,23 @@ export interface DocumentListQuery {
 export interface ReceiveLineInput {
   readonly lineId: string;
   readonly receivedQty: number;
+}
+
+/** INV3-W AF-4: one of a family's issues (or a return of one), org-wide - `GET /api/inventory/families/{id}/issues`
+ * (`StockEntries.View`). Quantity and value are the document's own ledger rows: an issue negative, a return positive. */
+export interface FamilyIssueItem {
+  readonly id: string;
+  readonly number: string;
+  readonly status: DocStatus;
+  readonly postingDate: string;
+  readonly isReturn: boolean;
+  readonly warehouseId: string | null;
+  readonly beneficiaryId: string | null;
+  readonly lineCount: number;
+  readonly qty: number;
+  readonly value: number;
+  readonly hasProof: boolean;
+  readonly notes: string | null;
+  readonly createdByEmployeeId: string | null;
+  readonly submittedAtUtc: string | null;
 }

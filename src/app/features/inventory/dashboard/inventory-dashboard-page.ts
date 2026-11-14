@@ -5,10 +5,11 @@ import { longDateCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { IA_PAGES, tabAllowed } from '@core/nav/ia';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { InventoryDashboard } from '@data/inventory/models/dashboard.model';
-import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
+import type { LowStockRow } from '@data/inventory/models/stock-report.model';
+import type { DocType } from '@data/inventory/models/document.model';
+import { DOC_META, DOC_TYPES } from '../documents/shared/document-rules';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsIcon, IconName } from '@ui/icon/icon';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
@@ -17,12 +18,14 @@ import { safeHttpResource } from '@util/safe-resource';
 
 const has = (perms: PermissionService) => (p: string) => perms.has(p);
 
-/** INV2-S8 — «بانتظار الإجراء»: the open stock entries and counts, each linking to its list filtered (the nav counts). */
-const DRAFTS: readonly { key: string; page: string; tab: string; path: string; query: Readonly<Record<string, string>>; label: string }[] = [
-  { key: 'dDoc', page: 'docs', tab: 'all', path: '/inventory/documents', query: { status: 'Draft' }, label: 'مستندات مسودة' },
-  { key: 'trDoc', page: 'docs', tab: 'st', path: '/inventory/documents', query: { tab: 'st', status: 'InTransit' }, label: 'تحويلات في الطريق' },
-  { key: 'dSa', page: 'docs', tab: 'sa', path: '/inventory/documents', query: { tab: 'sa', status: 'Draft' }, label: 'تسويات مسودة' },
-];
+/** The «المستندات» tab of each document type. */
+const DOC_TAB: Readonly<Record<DocType, string>> = {
+  OpeningBalance: 'ob',
+  PurchaseReceipt: 'pr',
+  StockIssue: 'si',
+  StockTransfer: 'st',
+  StockAdjustment: 'sa',
+};
 const CREATE_ICON: Readonly<Record<string, IconName>> = {
   ob: 'file',
   pr: 'download',
@@ -32,33 +35,50 @@ const CREATE_ICON: Readonly<Record<string, IconName>> = {
 };
 
 /**
- * D4 (design v2, artboard InvOverview) — «المخزون»: the M5 dashboard (`GET /api/inventory/dashboard`, the caller's kept
- * warehouses) as four stat cards, «تحتاج انتباهك» (below-minimum, expiring —
- * each linking to where it is handled), «بانتظار الإجراء» (INV2-S8: draft entries, transfers in transit, draft counts,
- * kitchen returns waiting) and «طلبات المطابخ المفتوحة» from the nav counts, and «إنشاء حركة» — every block and link only
- * with its permission.
+ * D4 (design v2, artboard InvOverview) — «المخزون». INV3-W5: the V3 dashboard (`GET /api/inventory/dashboard`, the caller's
+ * kept warehouses): stat cards (stock value, kitchen-store value, below minimum, donations this month, in transit),
+ * «تحت الحد الأدنى» (the first rows of `/reports/low-stock`, `Reports.View` or `Stock.View`), «بانتظار الإجراء» (the API's
+ * drafts per document type + transfers in transit, each linking to its tab filtered) and «إنشاء مستند» (the five document
+ * types) — every block and link only with its permission. No expiry and no kitchen requests in V3.
  */
 @Component({
   selector: 'app-inventory-dashboard-page',
-  imports: [RouterLink, AmsAttentionList, AmsEmpty, AmsIcon, AmsMenuButton, AmsStatCard],
+  imports: [RouterLink, AmsEmpty, AmsIcon, AmsMenuButton, AmsStatCard],
   templateUrl: './inventory-dashboard-page.html',
   styleUrl: './inventory-dashboard-page.scss',
 })
 export class InventoryDashboardPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly permissions = inject(PermissionService);
-  private readonly badges = inject(NavBadgeService);
   private readonly has = has(this.permissions);
 
   protected readonly today = longDateCairo(true);
-  protected readonly dashboard = safeHttpResource<InventoryDashboard>(() => '/api/inventory/dashboard');
+  protected readonly dashboard = safeHttpResource<InventoryDashboard>(
+    () => '/api/inventory/dashboard',
+  );
   /** M9 F10/R11: `.value()` throws in the error state — guarded by `hasValue()` first. */
-  protected readonly d = computed(() => (this.dashboard.hasValue() ? this.dashboard.value() : null));
-  protected readonly value = computed(() => (this.d() ? money(this.d()!.totalStockValue) : ''));
+  protected readonly d = computed(() =>
+    this.dashboard.hasValue() ? this.dashboard.value() : null,
+  );
+  protected readonly money = money;
+  /** The first below-minimum rows (AF-7: `Reports.View` or `Stock.View`). */
+  protected readonly canLowStock = computed(() =>
+    this.permissions.hasAny(['Inventory.Reports.View', 'Inventory.Stock.View']),
+  );
+  protected readonly lowStock = safeHttpResource<readonly LowStockRow[]>(() =>
+    this.canLowStock()
+      ? { url: '/api/inventory/reports/low-stock', params: { page: '0', pageSize: '5' } }
+      : undefined,
+  );
+  protected readonly lowRows = computed(() =>
+    this.lowStock.hasValue() ? this.lowStock.value() : [],
+  );
   protected readonly dashboardError = computed(() => {
     const error = this.dashboard.error();
     if (!error) return null;
-    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل اللوحة.';
+    return error instanceof HttpErrorResponse
+      ? this.errorDisplay.messageFor(error)
+      : 'حدث خطأ أثناء تحميل اللوحة.';
   });
 
   private tabOpen(pageId: string, tabId: string): boolean {
@@ -67,59 +87,56 @@ export class InventoryDashboardPage {
   }
 
   protected readonly canReports = computed(() => this.has('Inventory.Reports.View'));
+  /** Where «عرض الكل» of the below-minimum list goes: the report, else the balances tab filtered. */
+  protected readonly lowStockLink = computed<{
+    path: string;
+    query: Record<string, string>;
+  } | null>(() => {
+    const report: Record<string, string> = { m: 'inventory', r: 'low-stock' };
+    const balance: Record<string, string> = { tab: 'balance', 'f.belowMinimum': 'true' };
+    if (this.canReports()) return { path: '/reports', query: report };
+    return this.tabOpen('stock', 'balance') ? { path: '/inventory/stock', query: balance } : null;
+  });
 
-  /** «تحتاج انتباهك». */
-  protected readonly attention = computed<AttentionItem[]>(() => {
+  /** «بانتظار الإجراء»: the API's drafts per type (only types the caller may open) and the transfers in transit. */
+  protected readonly drafts = computed(() => {
     const d = this.d();
     if (!d) return [];
-    const rows: AttentionItem[] = [];
-    const reports = this.canReports();
-    if (d.productsBelowMinimum > 0)
+    const rows: { key: string; label: string; count: number; query: Record<string, string> }[] =
+      DOC_TYPES.filter((t) => this.tabOpen('docs', DOC_TAB[t]))
+        .map((t) => ({
+          key: t,
+          label: `${DOC_META[t].title} — مسودة`,
+          count: d.draftsByType[t] ?? 0,
+          query: { tab: DOC_TAB[t], status: 'Draft' },
+        }))
+        .filter((x) => x.count > 0);
+    if (d.inTransit > 0 && this.tabOpen('docs', 'st'))
       rows.push({
-        id: 'low-stock',
-        icon: 'alertCircle',
-        title: `${number(d.productsBelowMinimum)} أصناف تحت الحد الأدنى`,
-        meta: 'رصيدها أقل من الحد الأدنى المحدد للصنف',
-        tag: 'تحت الحد',
-        tagTone: 'warning',
-        link: reports ? '/reports' : this.tabOpen('stock', 'stock') ? '/inventory/stock' : null,
-        linkQuery: reports ? { m: 'inventory', r: 'low-stock' } : { tab: 'stock' },
-        linkLabel: 'عرض',
-      });
-    if (d.batchesExpiringSoon > 0)
-      rows.push({
-        id: 'expiring',
-        icon: 'clock',
-        title: `${number(d.batchesExpiringSoon)} دفعات قاربت على الانتهاء`,
-        meta: 'الأقرب انتهاءً أولًا',
-        tag: 'قريبة الانتهاء',
-        tagTone: 'danger',
-        link: reports ? '/reports' : this.tabOpen('stock', 'batches') ? '/inventory/stock' : null,
-        linkQuery: reports ? { m: 'inventory', r: 'expiring-stock' } : { tab: 'batches' },
-        linkLabel: 'عرض',
+        key: 'transit',
+        label: 'تحويلات في الطريق',
+        count: d.inTransit,
+        query: { tab: 'st', status: 'InTransit' },
       });
     return rows;
   });
-
-  /** «بانتظار الإجراء» — the counts of the lists the caller may open. */
-  protected readonly drafts = computed(() =>
-    DRAFTS.filter((x) => this.tabOpen(x.page, x.tab))
-      .map((x) => ({ ...x, count: this.badges.count(x.key) }))
-      .filter((x): x is typeof x & { count: number } => x.count !== null),
-  );
   protected readonly draftTotal = computed(() => this.drafts().reduce((s, x) => s + x.count, 0));
   protected readonly entriesOpen = computed(() => this.tabOpen('docs', 'all'));
 
-  /** INV3-W2: no kitchen-request read in V3 (WD3) - the tile is gone; kept null so the template stays as it is until W5. */
-  protected readonly kitchenRequests = computed<number | null>(() => null);
-
-  /** «إنشاء حركة» and the header's «حركة جديدة»: the stock entry form (the IA actions) and a new count. */
+  /** «إنشاء مستند» and the header's «مستند جديد»: the five document types (the «المستندات» page's actions). */
   protected readonly create = computed<readonly (MenuItem & { icon: IconName })[]>(() => {
     // INV3-W2: the «المستندات» page's actions - each opens its tab's create window (`?new=1&type=`).
     const page = IA_PAGES.find((p) => p.id === 'docs');
     return (page?.actions ?? [])
       .filter((a) => this.has(a.permission))
-      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: '/inventory/documents', query: { tab: a.tab, new: '1', ...(a.query ?? {}) }, icon: CREATE_ICON[a.id] ?? 'file' }));
+      .map((a) => ({
+        id: a.id,
+        label: a.label,
+        detail: a.detail,
+        path: '/inventory/documents',
+        query: { tab: a.tab, new: '1', ...(a.query ?? {}) },
+        icon: CREATE_ICON[a.id] ?? 'file',
+      }));
   });
 
   protected readonly num = number;

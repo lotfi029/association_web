@@ -9,7 +9,6 @@ import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
-import type { KitchenStoreOverview } from '@data/inventory/models/kitchen-store.model';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -53,10 +52,22 @@ const STATUS_FILTER: readonly FieldOption[] = [
  * (`/kitchen/purchase-orders`, the header kitchen's). Columns number, store, kitchen, supplier, source (يدوي / فحص وجبة /
  * خطة إنتاج), received / ordered, date, status; a status filter; «أمر شراء يدوي» for a caller who may write to one of
  * the stores. The drawer (`?open=`) holds every action.
+ * INV3-KITCHEN-DEFERRED (WD3, G4): purchase orders are `Inventory.PurchaseOrders.*` only in V3 and the kitchen-store reads
+ * are gone - the Kitchen side shows «متاح بعد ربط المطبخ» and calls nothing; the Inventory side lists every PO in scope
+ * and creates one for an operable main warehouse. The kitchen plan reconnects the Kitchen side (C3).
  */
 @Component({
   selector: 'app-purchase-orders-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, PurchaseOrderDrawer],
+  imports: [
+    AmsButton,
+    AmsCard,
+    AmsEmpty,
+    AmsField,
+    AmsPill,
+    AmsPagedTable,
+    AmsCellTemplateDirective,
+    PurchaseOrderDrawer,
+  ],
   templateUrl: './purchase-orders-page.html',
   styleUrl: './kitchen-store-page.scss',
 })
@@ -70,44 +81,53 @@ export class PurchaseOrdersPage {
   protected readonly docStatusPill = docStatusPill;
   protected readonly drawer = drawerParam();
 
-  protected readonly side = toSignal(this.route.data.pipe(map((d) => (d['context'] as StoreSide) ?? 'kitchen')), {
-    initialValue: 'kitchen' as StoreSide,
-  });
+  protected readonly side = toSignal(
+    this.route.data.pipe(map((d) => (d['context'] as StoreSide) ?? 'kitchen')),
+    {
+      initialValue: 'kitchen' as StoreSide,
+    },
+  );
   protected readonly status = signal('');
-  private readonly kitchenId = computed(() => (this.side() === 'kitchen' ? this.scopeStore.selectedKitchenId() : null));
+  private readonly kitchenId = computed(() =>
+    this.side() === 'kitchen' ? this.scopeStore.selectedKitchenId() : null,
+  );
 
   protected readonly version = signal(0);
+  /** WD3: the Kitchen side has no V3 read until the kitchen plan. */
+  protected readonly deferred = computed(() => this.side() === 'kitchen');
   protected readonly orders = safeHttpResource<readonly PurchaseOrderSummary[]>(() => {
     this.version();
+    if (this.deferred()) return undefined;
     const params = new URLSearchParams({ kind: this.side() === 'kitchen' ? 'Kitchen' : 'All' });
     if (this.status()) params.set('status', this.status());
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId()!);
     return `/api/inventory/purchase-orders?${params.toString()}`;
   });
-  protected readonly rows = computed(() => [...(this.orders.value() ?? [])].sort((a, b) => b.number.localeCompare(a.number)));
+  protected readonly rows = computed(() =>
+    [...(this.orders.value() ?? [])].sort((a, b) => b.number.localeCompare(a.number)),
+  );
 
   /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
-  protected readonly paging = new PagingQuery(() => [this.side(), this.status(), this.kitchenId()], { ready: () => this.side() !== 'kitchen' || this.scopeStore.kitchenScopeLoaded(), total: (): number => this.rows().length });
-  protected readonly pageRows = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
-  /** Every store in scope (unfiltered): a PO opened by `?open=` may belong to any kitchen the caller sees. */
-  protected readonly overview = safeHttpResource<KitchenStoreOverview>(() => {
-    this.version();
-    return '/api/inventory/kitchen-stores/overview';
-  });
-
-  /** Where a manual PO may go: kitchen stores this side operates, plus (Inventory) the operable main warehouses. */
+  protected readonly paging = new PagingQuery(
+    () => [this.side(), this.status(), this.kitchenId()],
+    {
+      ready: () => this.side() !== 'kitchen' || this.scopeStore.kitchenScopeLoaded(),
+      total: (): number => this.rows().length,
+    },
+  );
+  protected readonly pageRows = computed(() =>
+    clientPage(this.rows(), this.paging.page(), this.paging.pageSize()),
+  );
+  /** Where a manual PO may go: the operable active main warehouses (Inventory side, `PurchaseOrders.Manage`). */
   protected readonly storeOptions = computed<readonly PoStoreOption[]>(() => {
-    const side = this.side();
-    const kitchenId = this.kitchenId();
-    const stores = (this.overview.value()?.stores ?? [])
-      .filter((s) => s.isActive && (!kitchenId || s.kitchenId === kitchenId) && (side === 'kitchen' ? s.canOperateFromKitchen : s.canOperateFromInventory))
-      .map((s) => ({ id: s.warehouseId, nameAr: s.nameAr }));
-    if (side === 'kitchen' || !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)) return side === 'kitchen' ? stores : [];
-    const main = this.scopeStore
+    if (this.deferred() || !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage))
+      return [];
+    return this.scopeStore
       .warehouseScope()
-      .warehouses.filter((w) => w.isActive && this.scopeStore.canOperateWarehouse(w.id))
+      .warehouses.filter(
+        (w) => w.isActive && !w.isKitchenStore && this.scopeStore.canOperateWarehouse(w.id),
+      )
       .map((w) => ({ id: w.id, nameAr: w.nameAr }));
-    return [...main, ...stores];
   });
 
   protected readonly creating = signal(false);
@@ -120,7 +140,9 @@ export class PurchaseOrdersPage {
       case 'store':
         return row.warehouseNameAr ?? '—';
       case 'kitchen':
-        return row.kitchenId ? (this.overview.value()?.stores.find((s) => s.kitchenId === row.kitchenId)?.kitchenNameAr ?? this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—') : '—';
+        return row.kitchenId
+          ? (this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—')
+          : '—';
       case 'supplier':
         return row.supplierNameAr ?? 'لم يُحدد';
       case 'source':

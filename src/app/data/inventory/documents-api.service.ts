@@ -10,10 +10,12 @@ import {
   type DocumentListQuery,
   type DocumentPreview,
   type DocumentSummary,
+  type FamilyIssueItem,
   type ReceiveLineInput,
 } from './models/document.model';
 import { type Observable, map } from 'rxjs';
 import { toParams } from './query-params';
+import { totalCount } from '@util/server-paging';
 
 /** A write's answer plus the document's new version (`ETag`), so the next write can chain without a re-read. */
 export interface VersionedResult<T> {
@@ -54,6 +56,26 @@ export class DocumentsApiService {
       params: toParams(query),
       observe: 'response',
     });
+  }
+
+  /** INV3-W AF-4: a family's submitted / cancelled issues and their returns across every warehouse (`StockEntries.View`),
+   * newest first, 0-based. */
+  familyIssues(
+    familyId: string,
+    page = 0,
+    pageSize = 50,
+  ): Observable<{ readonly items: readonly FamilyIssueItem[]; readonly totalCount: number }> {
+    return this.http
+      .get<readonly FamilyIssueItem[]>(`/api/inventory/families/${familyId}/issues`, {
+        params: toParams({ page, pageSize }),
+        observe: 'response',
+      })
+      .pipe(
+        map((res) => ({
+          items: res.body ?? [],
+          totalCount: totalCount(res.headers, (res.body ?? []).length),
+        })),
+      );
   }
 
   /** INV3-W AF-1: one document by id, whatever its type (the search and activity links carry no type). 404 for a type the

@@ -1,11 +1,11 @@
 /**
  * M6. Wire shapes for `/api/material-requests`, read verbatim from
  * `Kitchen.Contracts/Requests/MaterialRequestContracts.cs` and
- * `Kitchen.Infrastructure/Endpoints/MaterialRequestEndpoints.cs`. K4 — this is the Kitchen-side
- * counterpart to M5's read-only `/api/inventory/kitchen-requests`: this screen creates and manages
- * the exact rows that screen reads.
+ * `Kitchen.Infrastructure/Endpoints/MaterialRequestEndpoints.cs`. K4 — the Kitchen side creates and manages these rows.
+ * INV3: Inventory's read of them (the old kitchen-requests list) waits for the kitchen plan (C3).
  */
-export type MaterialRequestStatus = 'Draft' | 'Submitted' | 'PartiallyIssued' | 'Issued' | 'Rejected' | 'Cancelled' | 'Closed';
+export type MaterialRequestStatus =
+  'Draft' | 'Submitted' | 'PartiallyIssued' | 'Issued' | 'Rejected' | 'Cancelled' | 'Closed';
 
 export interface MaterialRequestSummary {
   readonly id: string;

@@ -2,7 +2,7 @@
  * CR-WEB (WEBF-2, WEBF-3, WEBF-7, C-4): reads every page of a paged list — for a screen that must see every row (a
  * store's whole balance, the approval queue's total), never only the first page.
  *
- * - `firstPage` is the endpoint's own base: `/api/inventory/stock` and `/api/meal-batches` are 0-based,
+ * - `firstPage` is the endpoint's own base: `/api/inventory/lendable-units` and `/api/meal-batches` are 0-based,
  *   `/api/finance/approvals` is 1-based. Pass it; never assume.
  * - `pageSize` defaults to 200, the API's `PagingRules.MaxPageSize` — a larger value is a 400.
  * - Stops when the rows on hand reach `totalCount`, on a short page, or after `maxPages` (100) pages.

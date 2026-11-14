@@ -1,5 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -14,7 +23,13 @@ import { AmsTableGroup } from '@ui/table/table-group';
 import { formatInstantCairo } from '@util/date';
 import { dateRangeRoles } from '@util/date-filters';
 import { ToastBus } from '@util/toast-bus';
-import { ReportFilterEditorCtx, ReportFilterVm, ReportQueryState, ReportViewModel, missingRequired } from './report-view-model';
+import {
+  ReportFilterEditorCtx,
+  ReportFilterVm,
+  ReportQueryState,
+  ReportViewModel,
+  missingRequired,
+} from './report-view-model';
 
 export type ReportStatus = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -37,10 +52,26 @@ const RANGE_LABEL = 'الفترة';
  */
 @Component({
   selector: 'ams-report-shell',
-  imports: [NgTemplateOutlet, RouterLink, AmsButton, AmsDateRange, AmsEmpty, AmsField, AmsIcon, AmsMetric, AmsPager, AmsPrintPage, AmsTableGroup],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    AmsButton,
+    AmsDateRange,
+    AmsEmpty,
+    AmsField,
+    AmsIcon,
+    AmsMetric,
+    AmsPager,
+    AmsPrintPage,
+    AmsTableGroup,
+  ],
   templateUrl: './report-shell.html',
   styleUrl: './report-shell.scss',
-  host: { class: 'ams-report-shell', '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'onEscape()' },
+  host: {
+    class: 'ams-report-shell',
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'onEscape()',
+  },
 })
 export class AmsReportShell {
   private readonly toast = inject(ToastBus);
@@ -58,6 +89,8 @@ export class AmsReportShell {
   readonly exporting = input(false);
   readonly exportProgress = input<{ readonly loaded: number; readonly total: number } | null>(null);
   readonly exportError = input<string | null>(null);
+  /** INV3-W5: hosted on another page's tab («الأرصدة والحركة») - no reports-hub breadcrumb. */
+  readonly embedded = input(false);
   readonly exportCsv = output<void>();
 
   protected readonly openChip = signal<string | null>(null);
@@ -78,7 +111,12 @@ export class AmsReportShell {
       if (role?.role === 'from') {
         const to = filters.find((x) => x.param === role.toParam);
         const pair = to ? [f, to] : [f];
-        chips.push({ id: f.param, label: RANGE_LABEL, filters: pair, required: pair.some((x) => x.required) });
+        chips.push({
+          id: f.param,
+          label: RANGE_LABEL,
+          filters: pair,
+          required: pair.some((x) => x.required),
+        });
       } else {
         chips.push({ id: f.param, label: f.label, filters: [f], required: f.required });
       }
@@ -91,7 +129,9 @@ export class AmsReportShell {
   protected readonly chips = computed(() => {
     const values = this.query().values();
     const added = this.added();
-    return this.allChips().filter((c) => c.required || added.has(c.id) || c.filters.some((f) => !!values[f.param]));
+    return this.allChips().filter(
+      (c) => c.required || added.has(c.id) || c.filters.some((f) => !!values[f.param]),
+    );
   });
 
   /** «+ فلتر»: the optional filters not on the bar yet. */
@@ -100,21 +140,31 @@ export class AmsReportShell {
     return this.allChips().filter((c) => !shown.has(c.id));
   });
 
-  protected readonly openChipDef = computed(() => this.chips().find((c) => c.id === this.openChip()) ?? null);
+  protected readonly openChipDef = computed(
+    () => this.chips().find((c) => c.id === this.openChip()) ?? null,
+  );
 
   /** Required filters still empty in the pending values — «تطبيق» waits for them. */
-  protected readonly pendingMissing = computed(() => missingRequired(this.vm().filters, this.query().values()));
+  protected readonly pendingMissing = computed(() =>
+    missingRequired(this.vm().filters, this.query().values()),
+  );
   /** Required filters empty in the URL — the report is not run. */
-  protected readonly appliedMissing = computed(() => missingRequired(this.vm().filters, this.query().applied()));
+  protected readonly appliedMissing = computed(() =>
+    missingRequired(this.vm().filters, this.query().applied()),
+  );
   protected readonly missingMessage = computed(() => {
     const missing = this.appliedMissing();
     return missing.length ? `اختر ${missing.map((f) => f.label).join(' و')} لعرض التقرير.` : null;
   });
 
-  protected readonly canApply = computed(() => this.query().dirty() && this.pendingMissing().length === 0);
+  protected readonly canApply = computed(
+    () => this.query().dirty() && this.pendingMissing().length === 0,
+  );
 
   protected readonly paged = computed(() => this.vm().totalCount !== undefined);
-  protected readonly pageCount = computed(() => Math.max(1, Math.ceil((this.vm().totalCount ?? 0) / this.query().pageSize())));
+  protected readonly pageCount = computed(() =>
+    Math.max(1, Math.ceil((this.vm().totalCount ?? 0) / this.query().pageSize())),
+  );
 
   /** The applied filters as one line — printed under the title. */
   protected readonly filtersLine = computed(() => {
@@ -200,7 +250,12 @@ export class AmsReportShell {
 
   protected editorCtx(f: ReportFilterVm): ReportFilterEditorCtx {
     const value = this.query().values()[f.param] ?? '';
-    return { $implicit: value, value, label: f.label, set: (v: string | null) => this.set(f.param, v) };
+    return {
+      $implicit: value,
+      value,
+      label: f.label,
+      set: (v: string | null) => this.set(f.param, v),
+    };
   }
 
   protected async copyLink(): Promise<void> {

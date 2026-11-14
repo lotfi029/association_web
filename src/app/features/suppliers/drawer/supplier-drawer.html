@@ -1,4 +1,10 @@
-<ams-drawer [open]="supplierId() !== null" [title]="supplier()?.nameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
+<ams-drawer
+  [open]="supplierId() !== null"
+  [title]="supplier()?.nameAr ?? ''"
+  [tabs]="tabs()"
+  [(activeTabId)]="activeTabId"
+  (closed)="onClose()"
+>
   @if (!supplier()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (supplier(); as d) {
@@ -8,7 +14,11 @@
           @if (!editingInfo()) {
             <dl class="deflist">
               <dt>النوع</dt>
-              <dd><ams-pill [variant]="supplierTypeVariant(d.supplierType)">{{ supplierTypeLabel(d.supplierType) }}</ams-pill></dd>
+              <dd>
+                <ams-pill [variant]="supplierTypeVariant(d.supplierType)">{{
+                  supplierTypeLabel(d.supplierType)
+                }}</ams-pill>
+              </dd>
               <dt>الهاتف</dt>
               <dd dir="ltr">{{ d.phone || '—' }}</dd>
               <dt>البريد</dt>
@@ -22,21 +32,36 @@
               <dt>ملاحظات</dt>
               <dd>{{ d.notes || '—' }}</dd>
               <dt>الحالة</dt>
-              <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+              <dd>
+                <ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{
+                  d.isActive ? 'نشط' : 'غير نشط'
+                }}</ams-pill>
+              </dd>
             </dl>
             <div class="form-actions">
               @if (permissions.has(SuppliersPermissions.Suppliers.Update)) {
-                <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
+                <ams-button variant="secondary" size="sm" (click)="startEditInfo()"
+                  >تعديل</ams-button
+                >
               }
               @if (permissions.has(SuppliersPermissions.Suppliers.ChangeStatus)) {
-                <ams-button variant="ghost" size="sm" [disabled]="togglingActive()" (click)="toggleActive()">
+                <ams-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="togglingActive()"
+                  (click)="toggleActive()"
+                >
                   {{ d.isActive ? 'إيقاف' : 'تفعيل' }}
                 </ams-button>
               }
             </div>
           } @else {
             <div class="formgrid">
-              <ams-field label="الاسم بالعربية" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
+              <ams-field
+                label="الاسم بالعربية"
+                [value]="infoForm().nameAr"
+                (valueChange)="updateInfoField('nameAr', $any($event))"
+              />
               <ams-field
                 label="النوع"
                 kind="select"
@@ -44,19 +69,47 @@
                 [value]="infoForm().supplierType"
                 (valueChange)="updateInfoField('supplierType', $any($event))"
               />
-              <ams-field label="الهاتف" [value]="infoForm().phone" (valueChange)="updateInfoField('phone', $any($event))" />
-              <ams-field label="البريد" [value]="infoForm().email" (valueChange)="updateInfoField('email', $any($event))" />
-              <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="updateInfoField('address', $any($event))" />
-              <ams-field label="مسؤول التواصل" [value]="infoForm().contactPerson" (valueChange)="updateInfoField('contactPerson', $any($event))" />
-              <ams-field label="الرقم الضريبي" [value]="infoForm().taxNumber" (valueChange)="updateInfoField('taxNumber', $any($event))" />
-              <ams-field label="ملاحظات" [value]="infoForm().notes" (valueChange)="updateInfoField('notes', $any($event))" />
+              <ams-field
+                label="الهاتف"
+                [value]="infoForm().phone"
+                (valueChange)="updateInfoField('phone', $any($event))"
+              />
+              <ams-field
+                label="البريد"
+                [value]="infoForm().email"
+                (valueChange)="updateInfoField('email', $any($event))"
+              />
+              <ams-field
+                label="العنوان"
+                [value]="infoForm().address"
+                (valueChange)="updateInfoField('address', $any($event))"
+              />
+              <ams-field
+                label="مسؤول التواصل"
+                [value]="infoForm().contactPerson"
+                (valueChange)="updateInfoField('contactPerson', $any($event))"
+              />
+              <ams-field
+                label="الرقم الضريبي"
+                [value]="infoForm().taxNumber"
+                (valueChange)="updateInfoField('taxNumber', $any($event))"
+              />
+              <ams-field
+                label="ملاحظات"
+                [value]="infoForm().notes"
+                (valueChange)="updateInfoField('notes', $any($event))"
+              />
             </div>
             @if (infoError(); as msg) {
               <p class="inline-error">{{ msg }}</p>
             }
             <div class="form-actions">
-              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()">حفظ</ams-button>
-              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)">إلغاء</ams-button>
+              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()"
+                >حفظ</ams-button
+              >
+              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)"
+                >إلغاء</ams-button
+              >
             </div>
           }
         </div>
@@ -74,19 +127,36 @@
                     <b>{{ productName(item.productId) }}</b>
                     <span class="meta">
                       {{ item.supplierSku ? 'كود المورد ' + item.supplierSku + ' · ' : '' }}
-                      {{ item.lastKnownUnitValue !== null ? 'آخر قيمة ' + item.lastKnownUnitValue : '' }}
+                      {{
+                        item.lastKnownUnitValue !== null
+                          ? 'آخر قيمة ' + item.lastKnownUnitValue
+                          : ''
+                      }}
                     </span>
                   </div>
                   <div class="end">
                     @if (item.isPreferred) {
                       <ams-pill variant="warning">★ المفضّل</ams-pill>
-                    } @else if (permissions.has(SuppliersPermissions.SupplierProducts.SetPreferred)) {
-                      <ams-button variant="ghost" size="sm" [disabled]="settingPreferredId() === item.id" (click)="setPreferred(item)">
+                    } @else if (
+                      permissions.has(SuppliersPermissions.SupplierProducts.SetPreferred)
+                    ) {
+                      <ams-button
+                        variant="ghost"
+                        size="sm"
+                        [disabled]="settingPreferredId() === item.id"
+                        (click)="setPreferred(item)"
+                      >
                         تعيين مفضّل
                       </ams-button>
                     }
                     @if (permissions.has(SuppliersPermissions.SupplierProducts.Unlink)) {
-                      <ams-button variant="ghost" size="sm" [disabled]="unlinkingId() === item.id" (click)="unlink(item)">فك الربط</ams-button>
+                      <ams-button
+                        variant="ghost"
+                        size="sm"
+                        [disabled]="unlinkingId() === item.id"
+                        (click)="unlink(item)"
+                        >فك الربط</ams-button
+                      >
                     }
                   </div>
                 </div>
@@ -97,7 +167,9 @@
 
             @if (permissions.has(SuppliersPermissions.SupplierProducts.Link)) {
               @if (!showLinkForm()) {
-                <ams-button variant="secondary" size="sm" (click)="openLinkForm()">+ ربط صنف</ams-button>
+                <ams-button variant="secondary" size="sm" (click)="openLinkForm()"
+                  >+ ربط صنف</ams-button
+                >
               } @else {
                 <div class="link-form">
                   <ams-field
@@ -107,10 +179,22 @@
                     [value]="linkProductId()"
                     (valueChange)="linkProductId.set($any($event) ?? '')"
                   />
-                  <ams-field label="كود المورد (اختياري)" [value]="linkSku()" (valueChange)="linkSku.set($any($event))" />
+                  <ams-field
+                    label="كود المورد (اختياري)"
+                    [value]="linkSku()"
+                    (valueChange)="linkSku.set($any($event))"
+                  />
                   <div class="form-actions">
-                    <ams-button variant="primary" size="sm" [disabled]="linking()" (click)="submitLink()">ربط</ams-button>
-                    <ams-button variant="ghost" size="sm" (click)="showLinkForm.set(false)">إلغاء</ams-button>
+                    <ams-button
+                      variant="primary"
+                      size="sm"
+                      [disabled]="linking()"
+                      (click)="submitLink()"
+                      >ربط</ams-button
+                    >
+                    <ams-button variant="ghost" size="sm" (click)="showLinkForm.set(false)"
+                      >إلغاء</ams-button
+                    >
                   </div>
                 </div>
               }
@@ -132,7 +216,12 @@
       @case ('rcv') {
         <div class="tab-receipts" data-testid="supplier-receipts">
           @if (canCreateReceipt()) {
-            <a class="linkbtn" routerLink="/inventory/stock-entries/new" [queryParams]="newReceiptQuery()" data-testid="supplier-new-receipt">
+            <a
+              class="linkbtn"
+              routerLink="/inventory/documents/new"
+              [queryParams]="newReceiptQuery()"
+              data-testid="supplier-new-receipt"
+            >
               + وارد جديد من {{ d.nameAr }}
             </a>
           }
@@ -144,16 +233,28 @@
             <ul class="rcv-list">
               @for (r of recentReceipts(); track r.id) {
                 <li>
-                  <a [routerLink]="['/inventory/stock-entries', r.id]" [attr.data-receipt]="r.number">
+                  <a [routerLink]="['/inventory/documents', r.id]" [attr.data-receipt]="r.number">
                     <b class="num" dir="ltr">{{ r.number }}</b>
-                    <span>{{ referenceStore.warehouses().get(r.targetWarehouseId ?? '')?.nameAr ?? '—' }} · <ams-date [value]="r.postingDate" /></span>
-                    <ams-pill [variant]="statusPill(r.status).variant">{{ statusPill(r.status).label }}</ams-pill>
+                    <span
+                      >{{
+                        referenceStore.warehouses().get(r.targetWarehouseId ?? '')?.nameAr ?? '—'
+                      }}
+                      · <ams-date [value]="r.postingDate"
+                    /></span>
+                    <ams-pill [variant]="statusPill(r.status).variant">{{
+                      statusPill(r.status).label
+                    }}</ams-pill>
                   </a>
                 </li>
               }
             </ul>
             @if (receiptsTotal() > recentReceipts().length) {
-              <a class="linkbtn" routerLink="/inventory/stock-entries" [queryParams]="{ supplierId: d.id, type: 'Receipt' }" data-testid="supplier-all-receipts">
+              <a
+                class="linkbtn"
+                routerLink="/inventory/documents"
+                [queryParams]="{ tab: 'pr', supplierId: d.id }"
+                data-testid="supplier-all-receipts"
+              >
                 كل الوارد من هذا المورد ({{ receiptsTotal() }})
               </a>
             }

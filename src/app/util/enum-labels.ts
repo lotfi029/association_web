@@ -248,13 +248,36 @@ export const ENUM_LABELS = {
   accountType: { Cash: 'خزينة نقدية', Bank: 'حساب بنكي' },
   categoryDirection: { Income: 'إيراد', Expense: 'مصروف' },
   /** prototype `FAPT` */
-  categoryAppliesTo: { AnyFund: 'أي صندوق', General: 'الصندوق العام', Kitchen: 'صندوق المطبخ', Loan: 'صندوق القرض الحسن' },
+  categoryAppliesTo: {
+    AnyFund: 'أي صندوق',
+    General: 'الصندوق العام',
+    Kitchen: 'صندوق المطبخ',
+    Loan: 'صندوق القرض الحسن',
+  },
   /** prototype `FTT` */
-  transactionType: { Income: 'إيراد', Expense: 'مصروف', Transfer: 'تحويل', Adjustment: 'تسوية', Reversal: 'عكس' },
+  transactionType: {
+    Income: 'إيراد',
+    Expense: 'مصروف',
+    Transfer: 'تحويل',
+    Adjustment: 'تسوية',
+    Reversal: 'عكس',
+  },
   /** prototype `FST` */
-  transactionStatus: { Draft: 'مسودة', PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمد', Rejected: 'مرفوض', Cancelled: 'ملغي' },
+  transactionStatus: {
+    Draft: 'مسودة',
+    PendingApproval: 'بانتظار الاعتماد',
+    Approved: 'معتمد',
+    Rejected: 'مرفوض',
+    Cancelled: 'ملغي',
+  },
   /** prototype `PM` */
-  paymentMethod: { Cash: 'نقدًا', BankTransfer: 'تحويل بنكي', Cheque: 'شيك', Card: 'بطاقة', MobileWallet: 'محفظة / إنستاباي' },
+  paymentMethod: {
+    Cash: 'نقدًا',
+    BankTransfer: 'تحويل بنكي',
+    Cheque: 'شيك',
+    Card: 'بطاقة',
+    MobileWallet: 'محفظة / إنستاباي',
+  },
   /** prototype `FLT` */
   ledgerEntryType: {
     Opening: 'رصيد افتتاحي',
@@ -270,19 +293,51 @@ export const ENUM_LABELS = {
   /** `TransactionHistoryItem.kind` */
   transactionHistoryKind: { Status: 'تغيير الحالة', Audit: 'تعديل' },
   /** prototype `PRESET` */
-  sponsorshipPreset: { Weekly: 'أسبوعي', Monthly: 'شهري', Quarterly: 'ربع سنوي', SemiAnnual: 'نصف سنوي', Yearly: 'سنوي', Custom: 'مخصص' },
+  sponsorshipPreset: {
+    Weekly: 'أسبوعي',
+    Monthly: 'شهري',
+    Quarterly: 'ربع سنوي',
+    SemiAnnual: 'نصف سنوي',
+    Yearly: 'سنوي',
+    Custom: 'مخصص',
+  },
   /** prototype `UNITAR` */
   intervalUnit: { Day: 'يوم', Week: 'أسبوع', Month: 'شهر', Year: 'سنة' },
   /** prototype `SPST` */
-  sponsorshipStatus: { Draft: 'مسودة', Active: 'نشطة', Suspended: 'موقوفة', Completed: 'مكتملة', Cancelled: 'ملغاة' },
+  sponsorshipStatus: {
+    Draft: 'مسودة',
+    Active: 'نشطة',
+    Suspended: 'موقوفة',
+    Completed: 'مكتملة',
+    Cancelled: 'ملغاة',
+  },
   /** prototype `INST` */
   installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
   /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */
-  installmentPaymentStatus: { Paid: 'مدفوع', PartiallyPaid: 'مدفوع جزئيًا', Unpaid: 'غير مدفوع', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
+  installmentPaymentStatus: {
+    Paid: 'مدفوع',
+    PartiallyPaid: 'مدفوع جزئيًا',
+    Unpaid: 'غير مدفوع',
+    Suspended: 'موقوف',
+    Cancelled: 'ملغي',
+    Waived: 'متنازل عنه',
+  },
   reconciliationKind: { CashCount: 'جرد نقدية', BankStatement: 'كشف حساب بنكي' },
-  reconciliationStatus: { Draft: 'مسودة', PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمدة', Cancelled: 'ملغاة' },
+  reconciliationStatus: {
+    Draft: 'مسودة',
+    PendingApproval: 'بانتظار الاعتماد',
+    Approved: 'معتمدة',
+    Cancelled: 'ملغاة',
+  },
   // ─── R2W0 Finance rev. 2 — copied verbatim from association_api `FinanceEnumLabels.cs:79-147` (the API wording wins) ─
-  categoryKind: { Normal: 'عادي', LoanPayout: 'صرف قرض', LoanRepayment: 'سداد قرض', AssetPurchase: 'شراء أصل', Payroll: 'رواتب', Settlement: 'سداد مستحقات' },
+  categoryKind: {
+    Normal: 'عادي',
+    LoanPayout: 'صرف قرض',
+    LoanRepayment: 'سداد قرض',
+    AssetPurchase: 'شراء أصل',
+    Payroll: 'رواتب',
+    Settlement: 'سداد مستحقات',
+  },
   /** The stored loan lifecycle (`LoanStatus`). */
   loanStatus: {
     Draft: 'مسودة',
@@ -294,8 +349,20 @@ export const ENUM_LABELS = {
     Cancelled: 'ملغي',
   },
   /** The sheet's computed status (`LoanDisplayStatus`). */
-  loanDisplayStatus: { NotStarted: 'لم يبدأ', Regular: 'منتظم', Late: 'متأخر', Paid: 'مسدد بالكامل', WrittenOff: 'معفى', Cancelled: 'ملغي' },
-  contactReason: { Overdue: 'متأخر', DueThisMonth: 'مستحق هذا الشهر', EndingSoon: 'ينتهي قريبًا', Other: 'أخرى' },
+  loanDisplayStatus: {
+    NotStarted: 'لم يبدأ',
+    Regular: 'منتظم',
+    Late: 'متأخر',
+    Paid: 'مسدد بالكامل',
+    WrittenOff: 'معفى',
+    Cancelled: 'ملغي',
+  },
+  contactReason: {
+    Overdue: 'متأخر',
+    DueThisMonth: 'مستحق هذا الشهر',
+    EndingSoon: 'ينتهي قريبًا',
+    Other: 'أخرى',
+  },
   contactOutcome: {
     Promised: 'وعد بالسداد',
     NoAnswer: 'لا يرد',
@@ -323,7 +390,14 @@ export const ENUM_LABELS = {
     Loans: 'قروض لدى المستفيدين',
     Opening: 'أرصدة البداية',
   },
-  entryStatus: { Draft: 'مسودة', Pending: 'بانتظار الاعتماد', Approved: 'معتمدة', Rejected: 'مرفوضة', Cancelled: 'ملغاة', Reversed: 'معكوسة' },
+  entryStatus: {
+    Draft: 'مسودة',
+    Pending: 'بانتظار الاعتماد',
+    Approved: 'معتمدة',
+    Rejected: 'مرفوضة',
+    Cancelled: 'ملغاة',
+    Reversed: 'معكوسة',
+  },
   assetSource: { Purchase: 'شراء', InKind: 'تبرع عيني', Opening: 'رصيد افتتاحي' },
   assetStatus: { Active: 'قائم', Disposed: 'مستبعد' },
   disposalType: { Sold: 'بيع', Scrapped: 'تكهين', Donated: 'تبرع', Lost: 'فقد' },
@@ -343,16 +417,39 @@ export const ENUM_LABELS = {
   /** `ExtraCharge`. */
   extraCharge: { Production: 'على تكلفة الوجبة', KitchenOverhead: 'مصروفات المطبخ العامة' },
   /** `ExtraStatus`. */
-  extraStatus: { PendingApproval: 'بانتظار الاعتماد', Approved: 'معتمدة', Rejected: 'مرفوض', Cancelled: 'ملغي' },
+  extraStatus: {
+    PendingApproval: 'بانتظار الاعتماد',
+    Approved: 'معتمدة',
+    Rejected: 'مرفوض',
+    Cancelled: 'ملغي',
+  },
   /** `ExtraSourceStatus` (C5/C7). */
-  extraSourceStatus: { PurchaseCancelled: 'أُلغي الشراء', ClosedShort: 'أُغلق الشراء ناقصًا', ReceivedAfterClose: 'مستلم بعد الإغلاق' },
+  extraSourceStatus: {
+    PurchaseCancelled: 'أُلغي الشراء',
+    ClosedShort: 'أُغلق الشراء ناقصًا',
+    ReceivedAfterClose: 'مستلم بعد الإغلاق',
+  },
   // ─── R2W0 web-only labels (C7: no API label table yet — recorded in PROGRESS «follow-ups for the API») ─────────
   /** `LoanInstallmentItem.state` (derived, `LoanReads.cs:146-148`); wording from prototype `lnstmt`. */
-  loanInstallmentState: { Paid: 'مدفوع', Partial: 'جزئي', Late: 'متأخر', Due: 'مستحق هذا الشهر', Upcoming: 'قادم' },
+  loanInstallmentState: {
+    Paid: 'مدفوع',
+    Partial: 'جزئي',
+    Late: 'متأخر',
+    Due: 'مستحق هذا الشهر',
+    Upcoming: 'قادم',
+  },
   /** `LoanPaymentItem.check` / `LoanCollectionPreview.check` (the two non-error values); prototype `lncol`. */
   loanPaymentCheck: { Ok: '✔ سليم', AmountDiffers: '⚠ المبلغ يختلف عن القسط' },
   /** `BorrowerDetail.status`: a loan display status, or `NoFunding`. */
-  borrowerStatus: { NotStarted: 'لم يبدأ', Regular: 'منتظم', Late: 'متأخر', Paid: 'مسدد بالكامل', WrittenOff: 'معفى', Cancelled: 'ملغي', NoFunding: 'بدون تمويل' },
+  borrowerStatus: {
+    NotStarted: 'لم يبدأ',
+    Regular: 'منتظم',
+    Late: 'متأخر',
+    Paid: 'مسدد بالكامل',
+    WrittenOff: 'معفى',
+    Cancelled: 'ملغي',
+    NoFunding: 'بدون تمويل',
+  },
   /** `PayrollDocumentItem.kind`. */
   payrollDocumentKind: { Payment: 'مصروف الصافي', Owed: 'مستحقات علينا' },
   /** LR: twins of the API's `Inventory.Domain/Lending/LendingEnums.cs` `LendingLabels` (an Arabic change updates both repos). */
@@ -373,8 +470,17 @@ export const ENUM_LABELS = {
     Cancelled: 'ملغاة',
   },
   lendingPeriodType: { Fixed: 'لمدة محددة', Open: 'مفتوحة حتى الإرجاع' },
-  periodChangeType: { Extend: 'تمديد', ToOpen: 'تحويل إلى مفتوحة', SetEndDate: 'تحديد تاريخ إرجاع' },
-  returnOutcome: { ToStock: 'إلى المخزن', ToMaintenance: 'إلى الصيانة', ToRetirement: 'للتكهين', Lost: 'مفقود' },
+  periodChangeType: {
+    Extend: 'تمديد',
+    ToOpen: 'تحويل إلى مفتوحة',
+    SetEndDate: 'تحديد تاريخ إرجاع',
+  },
+  returnOutcome: {
+    ToStock: 'إلى المخزن',
+    ToMaintenance: 'إلى الصيانة',
+    ToRetirement: 'للتكهين',
+    Lost: 'مفقود',
+  },
   retirementReason: {
     Damaged: 'تالف',
     Obsolete: 'متقادم',
@@ -383,8 +489,19 @@ export const ENUM_LABELS = {
     Expired: 'منتهي الصلاحية',
     Other: 'أخرى',
   },
-  disposalMethod: { Scrap: 'إتلاف', DonateOut: 'تبرع لجهة أخرى', Sell: 'بيع', ReturnToDonor: 'إرجاع للمتبرع', Other: 'أخرى' },
-  retirementStatus: { Pending: 'بانتظار الاعتماد', Approved: 'معتمد', Rejected: 'مرفوض', Cancelled: 'ملغى' },
+  disposalMethod: {
+    Scrap: 'إتلاف',
+    DonateOut: 'تبرع لجهة أخرى',
+    Sell: 'بيع',
+    ReturnToDonor: 'إرجاع للمتبرع',
+    Other: 'أخرى',
+  },
+  retirementStatus: {
+    Pending: 'بانتظار الاعتماد',
+    Approved: 'معتمد',
+    Rejected: 'مرفوض',
+    Cancelled: 'ملغى',
+  },
   // INV2-S7 (plan §2.2): the stock entry. New keys — the API's CSV label tables have no twin yet (S8 reports add one).
   stockEntryType: { Receipt: 'وارد', Issue: 'منصرف', Transfer: 'تحويل' },
   stockEntryPurpose: {
@@ -399,7 +516,12 @@ export const ENUM_LABELS = {
     Loss: 'تالف / فاقد',
     Transfer: 'تحويل',
   },
-  stockEntryStatus: { Draft: 'مسودة', Submitted: 'مُرحّل', InTransit: 'في الطريق', Cancelled: 'ملغي' },
+  stockEntryStatus: {
+    Draft: 'مسودة',
+    Submitted: 'مُرحّل',
+    InTransit: 'في الطريق',
+    Cancelled: 'ملغي',
+  },
   stockSource: { Any: 'أي مصدر', Supplier: 'مورد / متبرع', Association: 'مخزون الجمعية' },
   stockEntryAttachmentKind: { Proof: 'إثبات استلام', Signature: 'توقيع', Other: 'أخرى' },
   // INV2-S8 (plan §2.6): the stock count. `TransitLoss` is system only; `Opening` = an opening balance.
@@ -414,6 +536,21 @@ export const ENUM_LABELS = {
     Opening: 'رصيد افتتاحي',
   },
   stockCountStatus: { Draft: 'مسودة', Submitted: 'مُرحّل', Cancelled: 'ملغي' },
+  // INV3-W5: a V3 ledger row's voucher type - twin of the API's `InventoryDocumentText.VoucherAr`
+  // (`Inventory.Infrastructure/Discovery/InventoryDiscoverySources.cs`); the ledger rows also carry the API's own word.
+  voucherType: {
+    OpeningBalance: 'رصيد أول المدة',
+    PurchaseReceipt: 'استلام',
+    StockIssue: 'صرف',
+    StockTransfer: 'تحويل',
+    StockAdjustment: 'تسوية',
+    LendingOut: 'تسليم عهدة',
+    LendingReturn: 'إرجاع عهدة',
+    Retirement: 'تكهين',
+    Found: 'عُثر عليه',
+  },
+  /** INV3: a purchase receipt's kind (`ReceiptsBySupplierRow.kind`, the documents' `receiptKind`). */
+  receiptKind: { Purchase: 'شراء', Donation: 'تبرع' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;
@@ -435,6 +572,11 @@ export function roleLabel(name: string, nameAr?: string | null): string {
 }
 
 /** The `{ value, label }` options of a registry, in declaration order — for filter `<select>`s. */
-export function enumOptions(kind: EnumKind): readonly { readonly value: string; readonly label: string }[] {
-  return Object.entries(ENUM_LABELS[kind] as Record<string, string>).map(([value, label]) => ({ value, label }));
+export function enumOptions(
+  kind: EnumKind,
+): readonly { readonly value: string; readonly label: string }[] {
+  return Object.entries(ENUM_LABELS[kind] as Record<string, string>).map(([value, label]) => ({
+    value,
+    label,
+  }));
 }

@@ -31,6 +31,16 @@ function pageAt(path: string): { page: IaPage; section: string | null } | null {
  * opens - never a record. */
 const OPEN_DROPPED = ['/inventory/products'];
 
+/** INV3-W5: old pages whose V3 tab is guarded differently on purpose - the balances / ledger read the V3 reports (AF-7:
+ * `Reports.View` or `Stock.View` / `Transactions.View`), and purchase orders take no `Kitchen.Store.*` (WD3, G4). */
+const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
+  '/inventory/batches': ['Inventory.Reports.View', 'Inventory.Stock.View'],
+  '/inventory/stock': ['Inventory.Reports.View', 'Inventory.Stock.View'],
+  '/inventory/transactions': ['Inventory.Reports.View', 'Inventory.Transactions.View'],
+  '/inventory/purchase-orders': ['Inventory.PurchaseOrders.View'],
+};
+const expectedAnyOf = (old: OldRoute) => [...(INV3_REGATED[old.path] ?? old.anyOf ?? [])].sort();
+
 const sample = (path: string) =>
   path.replace(/:(\w+)/g, (_, name: string) => (name === 'key' ? 'current-stock' : `x-${name}`));
 
@@ -69,14 +79,14 @@ describe('legacy routes (D1)', () => {
 
     it(`${old.path} → a new page and a tab guarded like the old route`, () => {
       const { tab } = landing(old);
-      expect([...tab.anyOf].sort()).toEqual([...(old.anyOf ?? [])].sort());
+      expect([...tab.anyOf].sort()).toEqual(expectedAnyOf(old));
       expect([...(tab.allOf ?? [])].sort()).toEqual([...(old.allOf ?? [])].sort());
     });
 
     it(`${old.path}?open=… keeps the deep link`, () => {
       const { query, tab } = landing(old, { open: 'abc' });
       expect(query['open']).toBe(OPEN_DROPPED.includes(old.path) ? undefined : 'abc');
-      expect([...tab.anyOf].sort()).toEqual([...(old.anyOf ?? [])].sort());
+      expect([...tab.anyOf].sort()).toEqual(expectedAnyOf(old));
     });
   }
 
@@ -152,6 +162,25 @@ describe('legacy routes (D1)', () => {
     );
   });
 
+  it('INV3-W5 (WD6): the INV2 inventory reports land on the nearest V3 report', () => {
+    expect(legacyUrl('/reports?m=inventory&r=current-stock')).toBe(
+      '/reports?m=inventory&r=stock-balance',
+    );
+    expect(legacyUrl('/reports?m=inventory&r=transfers')).toBe(
+      '/reports?m=inventory&r=stock-ledger&f.voucherType=StockTransfer',
+    );
+    expect(legacyUrl('/reports?m=inventory&r=distributions&f.from=2026-01-01')).toBe(
+      '/reports?m=inventory&r=issues-by-family&f.from=2026-01-01',
+    );
+    expect(legacyUrl('/reports?m=inventory&r=supplier-catalogue')).toBe('/suppliers?tab=catalogue');
+    expect(legacyUrl('/inventory/reports/stock-movement')).toBe(
+      '/reports?m=inventory&r=stock-ledger',
+    );
+    expect(legacyUrl('/reports?m=inventory&r=stock-balance')).toBe(
+      '/reports?m=inventory&r=stock-balance',
+    );
+  });
+
   it('leaves current URLs alone', () => {
     for (const page of IA_PAGES) {
       if (page.requiresTab) continue;
@@ -170,7 +199,7 @@ describe('legacy routes (D1)', () => {
   it('gives every old screen a home: each old guard appears on some tab', () => {
     const tabs = IA_PAGES.flatMap((p) => p.tabs);
     for (const old of OLD_ROUTES) {
-      if (KEPT.includes(old.path) || !old.anyOf) continue;
+      if (KEPT.includes(old.path) || !old.anyOf || INV3_REGATED[old.path]) continue;
       expect(
         tabs.some((t) => t.anyOf.join() === old.anyOf!.join()),
         old.path,

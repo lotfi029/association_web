@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
@@ -8,8 +17,12 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, SuppliersPermissions } from '@core/permissions/permissions';
-import type { KitchenStoreOverview } from '@data/inventory/models/kitchen-store.model';
-import type { PurchaseOrderDetail, PurchaseOrderLineDetail } from '@data/inventory/models/purchase-order.model';
+import { ItemsApiService } from '@data/inventory/items-api.service';
+import type { ResolvableUom } from '@data/inventory/models/item.model';
+import type {
+  PurchaseOrderDetail,
+  PurchaseOrderLineDetail,
+} from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -52,12 +65,23 @@ export interface PoStoreOption {
  */
 @Component({
   selector: 'app-purchase-order-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPrintPage, AmsReasonDialog, AmsStatusFlow, AmsSupplierLookupPicker, RouterLink],
+  imports: [
+    AmsButton,
+    AmsDrawer,
+    AmsEntityPicker,
+    AmsField,
+    AmsPrintPage,
+    AmsReasonDialog,
+    AmsStatusFlow,
+    AmsSupplierLookupPicker,
+    RouterLink,
+  ],
   templateUrl: './purchase-order-drawer.html',
   styleUrl: './store-drawers.scss',
 })
 export class PurchaseOrderDrawer {
   private readonly api = inject(PurchaseOrdersApiService);
+  private readonly itemsApi = inject(ItemsApiService);
   private readonly documentsApi = inject(DocumentsApiService);
   private readonly router = inject(Router);
   private readonly catalogApi = inject(SupplierProductsApiService);
@@ -76,8 +100,6 @@ export class PurchaseOrderDrawer {
   readonly open = input(false);
   readonly poId = input<string | null>(null);
   readonly side = input<StoreSide>('kitchen');
-  /** The kitchen-store overview (the stores' names and this caller's `canOperateFrom…` flags). */
-  readonly overview = input<KitchenStoreOverview | null>(null);
   /** New PO: the stores it may be for, and the preselected one. */
   readonly storeOptions = input<readonly PoStoreOption[]>([]);
   readonly initialStoreId = input<string | null>(null);
@@ -93,57 +115,73 @@ export class PurchaseOrderDrawer {
     return this.open() && id ? `/api/inventory/purchase-orders/${id}` : undefined;
   });
 
-  /** May this caller write to the PO's store from this side? (kitchen store: the overview flag; main: keeper + Manage). */
+  /** INV3-W5 (WD3): only the Inventory side writes - `PurchaseOrders.Manage` + the store is operable (no `Kitchen.Store.*`
+   * alternative until the kitchen plan, C3). */
   protected readonly canManage = computed(() => {
     const warehouseId = this.detail.value()?.warehouseId ?? this.newStoreId();
     if (!warehouseId) return false;
-    const store = this.overview()?.stores.find((s) => s.warehouseId === warehouseId);
-    if (store) return this.side() === 'kitchen' ? store.canOperateFromKitchen : store.canOperateFromInventory && this.permissions.has(InventoryPermissions.PurchaseOrders.Manage);
-    return this.side() === 'inventory' && this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) && this.scopeStore.canOperateWarehouse(warehouseId);
+    return (
+      this.side() === 'inventory' &&
+      this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) &&
+      this.scopeStore.canOperateWarehouse(warehouseId)
+    );
   });
-  protected readonly readOnlyNote = computed(() => {
-    if (this.canManage() || !this.detail.value()) return '';
-    const mode = this.overview()?.managedFrom;
-    if (this.side() === 'kitchen' && mode === 'Inventory') return 'يُدار مخزن المطبخ من وحدة المخازن حاليًا — العمليات لأمين المخزن.';
-    if (this.side() === 'inventory' && mode === 'Kitchen') return 'يُدار مخزن المطبخ من وحدة المطبخ حاليًا — العمليات لمدير المطبخ.';
-    return '';
-  });
+  protected readonly readOnlyNote = computed(() => '');
 
   protected readonly storeName = computed(() => {
     const d = this.detail.value();
     if (!d) return '';
-    return d.warehouseNameAr ?? this.overview()?.stores.find((s) => s.warehouseId === d.warehouseId)?.nameAr ?? '—';
+    return d.warehouseNameAr ?? this.referenceStore.warehouses().get(d.warehouseId)?.nameAr ?? '—';
   });
   protected readonly kitchenName = computed(() => {
     const d = this.detail.value();
     const id = d?.kitchenId ?? d?.sourceKitchenId;
     if (!id) return '—';
-    return this.overview()?.stores.find((s) => s.kitchenId === id)?.kitchenNameAr ?? this.referenceStore.kitchens().get(id)?.nameAr ?? '—';
+    return this.referenceStore.kitchens().get(id)?.nameAr ?? '—';
   });
   protected readonly sourceText = computed(() => {
     const d = this.detail.value();
     if (!d) return '';
     const meal = d.sourceMealId ? this.referenceStore.meals().get(d.sourceMealId)?.nameAr : null;
-    return enumLabel('purchaseOrderSource', d.source) + (meal && d.servings ? ` — ${meal} × ${d.servings} حصة` : '');
+    return (
+      enumLabel('purchaseOrderSource', d.source) +
+      (meal && d.servings ? ` — ${meal} × ${d.servings} حصة` : '')
+    );
   });
-  protected readonly hasEstimates = computed(() => (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null));
-  protected readonly isOpen = computed(() => ['Sent', 'PartiallyReceived'].includes(this.detail.value()?.status ?? ''));
+  protected readonly hasEstimates = computed(() =>
+    (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null),
+  );
+  protected readonly isOpen = computed(() =>
+    ['Sent', 'PartiallyReceived'].includes(this.detail.value()?.status ?? ''),
+  );
 
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   /** FU-1 (W-4): this PO's Draft receipts, after an action was refused with `PurchaseOrder.HasDraftReceipts`. */
-  protected readonly draftReceipts = signal<readonly { readonly id: string; readonly number: string }[]>([]);
+  protected readonly draftReceipts = signal<
+    readonly { readonly id: string; readonly number: string }[]
+  >([]);
   /** INV3-W2b: the V3 purchase receipts are `Inventory.StockEntries.*` only (no `Kitchen.Store.*` alternative, WD3). */
-  protected readonly canOpenReceipts = computed(() => this.permissions.has(InventoryPermissions.StockEntries.View));
+  protected readonly canOpenReceipts = computed(() =>
+    this.permissions.has(InventoryPermissions.StockEntries.View),
+  );
   /** INV3-W2b: «استلام في المخزن» opens a V3 purchase receipt against this PO (`?purchaseOrderId=` fills the vendor, the
    * warehouse and the remaining lines), gated like creating one (`Inventory.StockEntries.Create`). */
-  protected readonly canReceive = computed(() => this.isOpen() && this.canManage() && this.permissions.has(InventoryPermissions.StockEntries.Create));
+  protected readonly canReceive = computed(
+    () =>
+      this.isOpen() &&
+      this.canManage() &&
+      this.permissions.has(InventoryPermissions.StockEntries.Create),
+  );
 
   constructor() {
     useResolvedNames(
       computed(() => {
         const d = this.detail.value();
-        return [...(d?.supplierId ? [d.supplierId] : []), ...this.preferred().map((p) => p.supplierId)];
+        return [
+          ...(d?.supplierId ? [d.supplierId] : []),
+          ...this.preferred().map((p) => p.supplierId),
+        ];
       }),
       'supplier',
     );
@@ -166,7 +204,9 @@ export class PurchaseOrderDrawer {
   protected readonly newStoreId = signal<string | null>(null);
   protected readonly newSupplierId = signal<string | null>(null);
   protected readonly newNotes = signal('');
-  protected readonly storeFieldOptions = computed<readonly FieldOption[]>(() => this.storeOptions().map((s) => ({ value: s.id, label: s.nameAr })));
+  protected readonly storeFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.storeOptions().map((s) => ({ value: s.id, label: s.nameAr })),
+  );
   protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
   protected supplierLabel(id: string | null): string | null {
     return id ? (this.referenceStore.suppliers().get(id)?.nameAr ?? null) : null;
@@ -179,7 +219,13 @@ export class PurchaseOrderDrawer {
       return;
     }
     await this.run(async () => {
-      const { id } = await firstValueFrom(this.api.create({ warehouseId, supplierId: this.newSupplierId(), notes: this.newNotes().trim() || null }));
+      const { id } = await firstValueFrom(
+        this.api.create({
+          warehouseId,
+          supplierId: this.newSupplierId(),
+          notes: this.newNotes().trim() || null,
+        }),
+      );
       this.createdId.set(id);
       this.toast.show('أُنشئ أمر شراء مسودة — أضف الأصناف ثم أرسله للمورد.', 'success');
       this.created.emit(id);
@@ -204,9 +250,18 @@ export class PurchaseOrderDrawer {
     this.editingHeader.set(true);
     if (this.permissions.has(SuppliersPermissions.SupplierProducts.View) && d.lines.length) {
       const counts = new Map<string, number>();
-      const results = await Promise.all(d.lines.map((l) => firstValueFrom(this.catalogApi.byProduct(l.productId)).catch(() => [])));
-      for (const rows of results) for (const r of rows) if (r.isActive) counts.set(r.supplierId, (counts.get(r.supplierId) ?? 0) + (r.isPreferred ? 1 : 0));
-      this.catalog.set([...counts].map(([supplierId, preferredFor]) => ({ supplierId, preferredFor })).sort((a, b) => b.preferredFor - a.preferredFor));
+      const results = await Promise.all(
+        d.lines.map((l) => firstValueFrom(this.catalogApi.byProduct(l.productId)).catch(() => [])),
+      );
+      for (const rows of results)
+        for (const r of rows)
+          if (r.isActive)
+            counts.set(r.supplierId, (counts.get(r.supplierId) ?? 0) + (r.isPreferred ? 1 : 0));
+      this.catalog.set(
+        [...counts]
+          .map(([supplierId, preferredFor]) => ({ supplierId, preferredFor }))
+          .sort((a, b) => b.preferredFor - a.preferredFor),
+      );
     }
   }
 
@@ -214,7 +269,13 @@ export class PurchaseOrderDrawer {
     const d = this.detail.value();
     if (!d) return;
     await this.run(async () => {
-      await firstValueFrom(this.api.updateHeader(d.id, { warehouseId: d.warehouseId, supplierId: this.headerSupplierId(), notes: this.headerNotes().trim() || null }));
+      await firstValueFrom(
+        this.api.updateHeader(d.id, {
+          warehouseId: d.warehouseId,
+          supplierId: this.headerSupplierId(),
+          notes: this.headerNotes().trim() || null,
+        }),
+      );
       this.editingHeader.set(false);
       this.detail.reload();
       this.changed.emit();
@@ -224,16 +285,57 @@ export class PurchaseOrderDrawer {
   // ─── lines (Draft) ────────────────────────────────────────────────────────────────────────
   protected readonly lineProductId = signal<string | null>(null);
   protected readonly lineQty = signal<number | null>(null);
+  /** INV3-W5 (AF-9): the line's unit - the item's stock unit, an item unit or a conversion; its factor freezes on the line. */
+  protected readonly lineUomId = signal<string | null>(null);
+  protected readonly lineUoms = signal<readonly ResolvableUom[]>([]);
+  protected readonly lineUomOptions = computed<readonly FieldOption[]>(() =>
+    this.lineUoms().map((u) => ({
+      value: u.uomId,
+      label:
+        u.source === 'Stock' ? `${u.nameAr} (وحدة المخزون)` : `${u.nameAr} (= ${number(u.factor)})`,
+    })),
+  );
+  private uomSeq = 0;
+  private readonly loadLineUoms = effect(() => {
+    const id = this.lineProductId();
+    const seq = ++this.uomSeq;
+    this.lineUoms.set([]);
+    this.lineUomId.set(null);
+    if (!id) return;
+    void firstValueFrom(this.itemsApi.uoms(id))
+      .then((rows) => {
+        if (seq !== this.uomSeq) return;
+        this.lineUoms.set(rows);
+        this.lineUomId.set(rows.find((u) => u.source === 'Stock')?.uomId ?? rows[0]?.uomId ?? null);
+      })
+      .catch(() => undefined);
+  });
   protected readonly productOptions = signal<readonly StoreProductOption[]>([]);
   protected readonly productSearching = signal(false);
   protected readonly productLabel = computed(() => {
     const id = this.lineProductId();
     return id ? (this.productOptions().find((o) => o.id === id)?.label ?? null) : null;
   });
-  private readonly lineAllowsFractions = computed(() => this.productOptions().find((o) => o.id === this.lineProductId())?.allowsFractions ?? true);
+  /** The fraction rule follows the line's unit (the stock unit's rule when the unit isn't known yet). */
+  private readonly lineAllowsFractions = computed(() => {
+    const uom = this.lineUomId();
+    const known = uom ? this.referenceStore.units().get(uom) : undefined;
+    return known
+      ? known.allowsFractions
+      : (this.productOptions().find((o) => o.id === this.lineProductId())?.allowsFractions ?? true);
+  });
   protected readonly lineRules = computed(() => quantityRules(this.lineAllowsFractions()));
 
+  /** INV3-W5: the last search text - re-run once the item list arrives (a search typed while it loads answered nothing). */
+  private readonly lastProductSearch = signal<string | null>(null);
+  private readonly researchOnItems = effect(() => {
+    this.referenceStore.activeItems();
+    const q = untracked(() => this.lastProductSearch());
+    if (q !== null) untracked(() => void this.onProductSearch(q));
+  });
+
   protected async onProductSearch(text: string): Promise<void> {
+    this.lastProductSearch.set(text);
     this.productSearching.set(true);
     try {
       this.productOptions.set(await this.productSearch.search(text));
@@ -255,12 +357,27 @@ export class PurchaseOrderDrawer {
       return;
     }
     await this.run(async () => {
-      await firstValueFrom(this.api.addLine(d.id, { productId, quantity: this.lineQty()!, notes: null }));
+      await firstValueFrom(
+        this.api.addLine(d.id, {
+          productId,
+          quantity: this.lineQty()!,
+          notes: null,
+          uomId: this.lineUomId(),
+        }),
+      );
       this.lineProductId.set(null);
       this.lineQty.set(null);
       this.detail.reload();
       this.changed.emit();
     });
+  }
+
+  /** A line's unit, «× factor» when it isn't the stock unit (AF-9). */
+  protected lineUnit(line: PurchaseOrderLineDetail): string {
+    const name = line.uomId ? (this.referenceStore.units().get(line.uomId)?.nameAr ?? '—') : '—';
+    return line.conversionFactor && line.conversionFactor !== 1
+      ? `${name} (× ${number(line.conversionFactor)})`
+      : name;
   }
 
   protected async removeLine(line: PurchaseOrderLineDetail): Promise<void> {
@@ -334,7 +451,9 @@ export class PurchaseOrderDrawer {
     try {
       await action();
     } catch (error: unknown) {
-      this.error.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.error.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
       const d = this.detail.value();
       if (d && hasCode(error, 'PurchaseOrder.HasDraftReceipts')) await this.loadDraftReceipts(d);
       this.detail.reload();
@@ -348,7 +467,14 @@ export class PurchaseOrderDrawer {
   private async loadDraftReceipts(d: PurchaseOrderDetail): Promise<void> {
     if (!this.canOpenReceipts()) return;
     try {
-      const res = await firstValueFrom(this.documentsApi.list('PurchaseReceipt', { purchaseOrderId: d.id, status: 'Draft', page: 0, pageSize: 20 }));
+      const res = await firstValueFrom(
+        this.documentsApi.list('PurchaseReceipt', {
+          purchaseOrderId: d.id,
+          status: 'Draft',
+          page: 0,
+          pageSize: 20,
+        }),
+      );
       this.draftReceipts.set((res.body ?? []).map((e) => ({ id: e.id, number: e.number })));
     } catch {
       // The refusal's own message above already says what to do.

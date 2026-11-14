@@ -1,12 +1,16 @@
 @let v = vm();
 @let values = query().values();
-<nav class="rshell__crumbs" aria-label="مسار التنقل">
-  <ol>
-    <li><a routerLink="/reports">التقارير</a></li>
-    <li><a routerLink="/reports" [queryParams]="{ m: moduleId() }">{{ moduleLabel() }}</a></li>
-    <li aria-current="page">{{ v.title }}</li>
-  </ol>
-</nav>
+@if (!embedded()) {
+  <nav class="rshell__crumbs" aria-label="مسار التنقل">
+    <ol>
+      <li><a routerLink="/reports">التقارير</a></li>
+      <li>
+        <a routerLink="/reports" [queryParams]="{ m: moduleId() }">{{ moduleLabel() }}</a>
+      </li>
+      <li aria-current="page">{{ v.title }}</li>
+    </ol>
+  </nav>
+}
 
 <section class="rshell__head" data-testid="report-head">
   <div class="rshell__title">
@@ -16,12 +20,25 @@
       <p>{{ v.description }}</p>
     </div>
     <div class="rshell__actions">
-      <ams-button variant="secondary" size="sm" (click)="copyLink()"><ams-icon name="link" [size]="16" />نسخ الرابط</ams-button>
+      <ams-button variant="secondary" size="sm" (click)="copyLink()"
+        ><ams-icon name="link" [size]="16" />نسخ الرابط</ams-button
+      >
       @if (v.printable !== false) {
-        <ams-button variant="secondary" size="sm" [disabled]="status() !== 'ready'" (click)="print()"><ams-icon name="printer" [size]="16" />طباعة</ams-button>
+        <ams-button
+          variant="secondary"
+          size="sm"
+          [disabled]="status() !== 'ready'"
+          (click)="print()"
+          ><ams-icon name="printer" [size]="16" />طباعة</ams-button
+        >
       }
       @if (canExport()) {
-        <ams-button variant="secondary" size="sm" [disabled]="exporting() || status() !== 'ready'" (click)="exportCsv.emit()">
+        <ams-button
+          variant="secondary"
+          size="sm"
+          [disabled]="exporting() || status() !== 'ready'"
+          (click)="exportCsv.emit()"
+        >
           <ams-icon name="download" [size]="16" /><span data-testid="report-csv">تصدير CSV</span>
         </ams-button>
       }
@@ -44,7 +61,12 @@
           [class.rchip--open]="openChip() === chip.id"
           [attr.data-chip]="chip.id"
         >
-          <button type="button" class="rchip__main" [attr.aria-expanded]="openChip() === chip.id" (click)="toggleChip(chip.id)">
+          <button
+            type="button"
+            class="rchip__main"
+            [attr.aria-expanded]="openChip() === chip.id"
+            (click)="toggleChip(chip.id)"
+          >
             <span class="rchip__label">{{ chip.label }}:</span>
             <span class="rchip__value">{{ chipText(chip) }}</span>
           </button>
@@ -57,13 +79,25 @@
       }
       @if (addable().length > 0) {
         <span class="rshell__add">
-          <button type="button" class="rchip rchip__add" [attr.aria-expanded]="addOpen()" (click)="toggleAdd()">
+          <button
+            type="button"
+            class="rchip rchip__add"
+            [attr.aria-expanded]="addOpen()"
+            (click)="toggleAdd()"
+          >
             <ams-icon name="plus" [size]="14" />فلتر
           </button>
           @if (addOpen()) {
             <span class="rshell__addlist" role="group" aria-label="إضافة فلتر">
               @for (chip of addable(); track chip.id) {
-                <button type="button" class="rshell__additem" [attr.data-add]="chip.id" (click)="addChip(chip)">{{ chip.label }}</button>
+                <button
+                  type="button"
+                  class="rshell__additem"
+                  [attr.data-add]="chip.id"
+                  (click)="addChip(chip)"
+                >
+                  {{ chip.label }}
+                </button>
               }
             </span>
           }
@@ -74,7 +108,9 @@
       @if (query().dirty()) {
         <span class="rshell__dirty" data-testid="report-dirty">تغييرات غير مطبّقة</span>
       }
-      <ams-button size="sm" [disabled]="!canApply()" (click)="apply()"><span data-testid="report-apply">تطبيق</span></ams-button>
+      <ams-button size="sm" [disabled]="!canApply()" (click)="apply()"
+        ><span data-testid="report-apply">تطبيق</span></ams-button
+      >
     </div>
 
     @if (openChipDef(); as chip) {
@@ -94,17 +130,38 @@
           @let f = chip.filters[0];
           @switch (f.kind) {
             @case ('select') {
-              <ams-field [label]="f.label" kind="select" [options]="f.options ?? []" [value]="values[f.param] ?? ''" (valueChange)="set(f.param, $any($event))" />
+              <ams-field
+                [label]="f.label"
+                kind="select"
+                [options]="f.options ?? []"
+                [value]="values[f.param] ?? ''"
+                (valueChange)="set(f.param, $any($event))"
+              />
             }
             @case ('date') {
-              <ams-field [label]="f.label" kind="date" [value]="values[f.param] ?? ''" (valueChange)="set(f.param, $any($event))" />
+              <ams-field
+                [label]="f.label"
+                kind="date"
+                [value]="values[f.param] ?? ''"
+                (valueChange)="set(f.param, $any($event))"
+              />
             }
             @case ('month') {
-              <ams-field [label]="f.label" kind="month" [maxDate]="f.maxDate ?? null" [value]="values[f.param] ?? ''" (valueChange)="set(f.param, $any($event))" />
+              <ams-field
+                [label]="f.label"
+                kind="month"
+                [maxDate]="f.maxDate ?? null"
+                [value]="values[f.param] ?? ''"
+                (valueChange)="set(f.param, $any($event))"
+              />
             }
             @case ('checkbox') {
               <label class="rshell__check">
-                <input type="checkbox" [checked]="values[f.param] === 'true'" (change)="set(f.param, $any($event.target).checked ? 'true' : '')" />
+                <input
+                  type="checkbox"
+                  [checked]="values[f.param] === 'true'"
+                  (change)="set(f.param, $any($event.target).checked ? 'true' : '')"
+                />
                 {{ f.label }}
               </label>
             }
@@ -114,7 +171,12 @@
               }
             }
             @default {
-              <ams-field [label]="f.label" [kind]="$any(f.kind)" [value]="values[f.param] ?? ''" (valueChange)="set(f.param, $any($event))" />
+              <ams-field
+                [label]="f.label"
+                [kind]="$any(f.kind)"
+                [value]="values[f.param] ?? ''"
+                (valueChange)="set(f.param, $any($event))"
+              />
             }
           }
         }
@@ -128,7 +190,9 @@
 } @else if (missingMessage(); as msg) {
   <div class="rshell__state" data-testid="report-missing"><ams-empty [message]="msg" /></div>
 } @else if (status() === 'error') {
-  <div class="rshell__state"><ams-empty [message]="error() ?? 'حدث خطأ أثناء تحميل التقرير.'" /></div>
+  <div class="rshell__state">
+    <ams-empty [message]="error() ?? 'حدث خطأ أثناء تحميل التقرير.'" />
+  </div>
 } @else if (status() === 'ready') {
   <ams-print-page [title]="v.title" [subtitle]="printLine()">
     <div class="rshell__view" data-testid="report-view" [attr.data-report-view]="v.key">
@@ -146,7 +210,12 @@
     </div>
   </ams-print-page>
   @if (paged()) {
-    <ams-pager [page]="query().page()" [pageSize]="query().pageSize()" [totalCount]="v.totalCount ?? 0" (pageChanged)="query().changePage($event)" />
+    <ams-pager
+      [page]="query().page()"
+      [pageSize]="query().pageSize()"
+      [totalCount]="v.totalCount ?? 0"
+      (pageChanged)="query().changePage($event)"
+    />
   }
 } @else {
   <div class="rshell__state rshell__loading">جارٍ التحميل…</div>

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -23,7 +23,15 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
-import { DOC_META, DOC_TYPES, canCreateDoc, docStatusPill, docTypeOfTab, docTypeText, primaryWarehouse } from '../shared/document-rules';
+import {
+  DOC_META,
+  DOC_TYPES,
+  canCreateDoc,
+  docStatusPill,
+  docTypeOfTab,
+  docTypeText,
+  primaryWarehouse,
+} from '../shared/document-rules';
 import { DocumentQuickCreate } from './document-quick-create';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -52,7 +60,19 @@ const STATUS_OPTIONS: readonly FieldOption[] = [
  */
 @Component({
   selector: 'app-documents-list-page',
-  imports: [DocumentQuickCreate, AmsButton, AmsCard, AmsIcon, AmsEmpty, AmsField, AmsDateRange, AmsMenuButton, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
+  imports: [
+    DocumentQuickCreate,
+    AmsButton,
+    AmsCard,
+    AmsIcon,
+    AmsEmpty,
+    AmsField,
+    AmsDateRange,
+    AmsMenuButton,
+    AmsPagedTable,
+    AmsPill,
+    AmsCellTemplateDirective,
+  ],
   templateUrl: './documents-list.html',
   styleUrl: './documents-list.scss',
 })
@@ -68,16 +88,34 @@ export class DocumentsListPage {
   private readonly has = (p: string) => this.permissions.has(p);
 
   /** The tab picks the type (`?tab=pr`); `all` (or none) lists every type the caller may view. */
-  protected readonly type = toSignal(this.route.queryParamMap.pipe(map((q) => docTypeOfTab(q.get('tab')))), {
-    initialValue: docTypeOfTab(this.route.snapshot.queryParamMap.get('tab')),
-  });
+  protected readonly type = toSignal(
+    this.route.queryParamMap.pipe(map((q) => docTypeOfTab(q.get('tab')))),
+    {
+      initialValue: docTypeOfTab(this.route.snapshot.queryParamMap.get('tab')),
+    },
+  );
 
   private readonly initial = this.route.snapshot.queryParamMap;
-  protected readonly status = signal<string>(STATUS_OPTIONS.some((o) => o.value === this.initial.get('status')) ? this.initial.get('status')! : '');
+  protected readonly status = signal<string>(
+    STATUS_OPTIONS.some((o) => o.value === this.initial.get('status'))
+      ? this.initial.get('status')!
+      : '',
+  );
   protected readonly search = signal<string>((this.initial.get('q') ?? '').trim());
   private readonly searchApplied = signal<string>(this.search());
   protected readonly from = signal<string>('');
   protected readonly to = signal<string>('');
+  /** INV3-W5: a supplier's or a family's documents, opened from their pages (`?supplierId=` / `?familyId=`), shown as a
+   * removable chip. */
+  protected readonly supplierId = signal<string>(this.initial.get('supplierId') ?? '');
+  protected readonly familyId = signal<string>(this.initial.get('familyId') ?? '');
+  protected readonly partyChip = computed(() => {
+    const s = this.supplierId();
+    if (s) return `المورد أو المتبرع: ${this.reference.suppliers().get(s)?.nameAr ?? '—'}`;
+    const f = this.familyId();
+    if (f) return `الأسرة: ${this.reference.beneficiaries().get(f)?.fullNameAr ?? '—'}`;
+    return null;
+  });
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly filters = computed(() => ({
@@ -87,6 +125,8 @@ export class DocumentsListPage {
     from: this.from(),
     to: this.to(),
     warehouseId: this.scopeStore.selectedWarehouseId(),
+    supplierId: this.supplierId(),
+    familyId: this.familyId(),
   }));
 
   /** API pages are 0-based (`OptionalPaging`); the total is `X-Total-Count`. */
@@ -105,10 +145,36 @@ export class DocumentsListPage {
     if (f.from) params['from'] = f.from;
     if (f.to) params['to'] = f.to;
     if (f.warehouseId) params['warehouseId'] = f.warehouseId;
-    return { url: f.type ? `/api/inventory/${DOCUMENT_ROUTES[f.type]}` : '/api/inventory/documents', params };
+    if (f.supplierId) params['supplierId'] = f.supplierId;
+    if (f.familyId) params['familyId'] = f.familyId;
+    return {
+      url: f.type ? `/api/inventory/${DOCUMENT_ROUTES[f.type]}` : '/api/inventory/documents',
+      params,
+    };
   });
   protected readonly items = computed(() => this.documents.value() ?? []);
-  protected readonly total = computed(() => totalCount(this.documents.headers(), this.items().length));
+  protected readonly total = computed(() =>
+    totalCount(this.documents.headers(), this.items().length),
+  );
+
+  private readonly resolveParty = effect(() => {
+    const s = this.supplierId();
+    const f = this.familyId();
+    untracked(() => {
+      if (s) this.reference.resolveSuppliers([s]);
+      if (f) this.reference.resolveBeneficiaries([f]);
+    });
+  });
+
+  protected clearParty(): void {
+    this.supplierId.set('');
+    this.familyId.set('');
+    void this.router.navigate([], {
+      queryParams: { supplierId: null, familyId: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
 
   protected readonly heading = computed(() => {
     const t = this.type();
@@ -116,7 +182,9 @@ export class DocumentsListPage {
   });
   protected readonly hint = computed(() => {
     const t = this.type();
-    return t ? DOC_META[t].hint : 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← معتمد ← ملغى.';
+    return t
+      ? DOC_META[t].hint
+      : 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← معتمد ← ملغى.';
   });
 
   // ─── «+ جديد» ───
@@ -157,8 +225,10 @@ export class DocumentsListPage {
   }
 
   protected warehouseText(row: DocumentSummary): string {
-    const name = (id: string | null) => (id ? (this.reference.warehouses().get(id)?.nameAr ?? '—') : '—');
-    if (row.docType === 'StockTransfer') return `${name(row.sourceWarehouseId)} ← ${name(row.targetWarehouseId)}`;
+    const name = (id: string | null) =>
+      id ? (this.reference.warehouses().get(id)?.nameAr ?? '—') : '—';
+    if (row.docType === 'StockTransfer')
+      return `${name(row.sourceWarehouseId)} ← ${name(row.targetWarehouseId)}`;
     return name(primaryWarehouse(row));
   }
 
@@ -166,12 +236,19 @@ export class DocumentsListPage {
     switch (row.docType) {
       case 'PurchaseReceipt':
         this.reference.resolveSuppliers(row.supplierId ? [row.supplierId] : []);
-        return row.supplierId ? (this.reference.suppliers().get(row.supplierId)?.nameAr ?? '—') : '—';
+        return row.supplierId
+          ? (this.reference.suppliers().get(row.supplierId)?.nameAr ?? '—')
+          : '—';
       case 'StockIssue':
-        if (row.issueTo === 'Internal') return row.reason ? `استخدام داخلي — ${row.reason}` : 'استخدام داخلي';
-        return row.familyId ? (this.reference.beneficiaries().get(row.familyId)?.fullNameAr ?? '—') : '—';
+        if (row.issueTo === 'Internal')
+          return row.reason ? `استخدام داخلي — ${row.reason}` : 'استخدام داخلي';
+        return row.familyId
+          ? (this.reference.beneficiaries().get(row.familyId)?.fullNameAr ?? '—')
+          : '—';
       case 'StockTransfer':
-        return row.targetWarehouseId ? `إلى ${this.reference.warehouses().get(row.targetWarehouseId)?.nameAr ?? '—'}` : '—';
+        return row.targetWarehouseId
+          ? `إلى ${this.reference.warehouses().get(row.targetWarehouseId)?.nameAr ?? '—'}`
+          : '—';
       case 'StockAdjustment':
         return row.reason ?? '—';
       default:

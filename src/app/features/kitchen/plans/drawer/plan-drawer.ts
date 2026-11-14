@@ -135,7 +135,7 @@ export class PlanDrawer {
   }
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   // ─── plan tab: lines (Draft only) ────────────────────────────────────────────────────────

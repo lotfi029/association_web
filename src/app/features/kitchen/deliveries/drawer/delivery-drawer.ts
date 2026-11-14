@@ -55,7 +55,7 @@ export class DeliveryDrawer {
   }
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   protected batchNumber(raw: string | null): string {
@@ -88,7 +88,7 @@ export class DeliveryDrawer {
 
   /** W1 (M9.5 G5): the received-quantity step follows the product's unit. */
   protected receivedStep(productId: string): number {
-    return quantityRules(this.referenceStore.products().get(productId)?.allowsFractions).step;
+    return quantityRules(this.referenceStore.items().get(productId)?.allowsFractions).step;
   }
 
   protected async submitReceive(): Promise<void> {
@@ -100,7 +100,7 @@ export class DeliveryDrawer {
     for (const line of detail.lines) {
       const received = line.id in quantities ? quantities[line.id] : line.issuedQty;
       const qtyError =
-        quantityError(received, this.referenceStore.products().get(line.productId)?.allowsFractions, { allowZero: true, label: 'الكمية المستلمة' }) ??
+        quantityError(received, this.referenceStore.items().get(line.productId)?.allowsFractions, { allowZero: true, label: 'الكمية المستلمة' }) ??
         ((received ?? 0) > line.issuedQty ? `الكمية المستلمة لـ«${this.productName(line.productId)}» أكبر من المُرسلة.` : null);
       if (qtyError) {
         this.actionError.set(qtyError);

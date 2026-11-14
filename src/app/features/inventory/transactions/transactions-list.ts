@@ -89,7 +89,7 @@ export class TransactionsListPage {
       case 'transactionDate':
         return formatInstantCairo(row.transactionDate);
       case 'product':
-        return this.referenceStore.products().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
+        return this.referenceStore.items().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
       case 'warehouse':
         return this.referenceStore.warehouses().get(row.warehouseId)?.nameAr ?? '—';
       case 'transactionType':

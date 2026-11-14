@@ -91,7 +91,7 @@ export class LendingUnitsTab {
   protected readonly total = computed<number>(() => totalCount(this.units.headers(), this.rows().length));
 
   protected readonly productOptions = computed<readonly FieldOption[]>(() =>
-    [...this.ref.products().values()].filter((p) => p.isActive).map((p) => ({ value: p.id, label: p.nameAr })),
+    [...this.ref.items().values()].filter((p) => p.isActive).map((p) => ({ value: p.id, label: p.nameAr })),
   );
 
   protected readonly cellText = (row: LendableUnitSummary, key: string): string => {

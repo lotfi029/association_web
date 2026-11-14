@@ -37,11 +37,9 @@ const COUNT_ROWS: Readonly<
 > = {
   leave: { title: 'طلبات إجازة قيد المراجعة', tag: 'إجازات', tone: 'info' },
   // INV2-S8: the stock entries and counts (`query` narrows the list the row opens).
-  dEnt: { title: 'حركات مخزون مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
-  trEnt: { title: 'تحويلات في الطريق', tag: 'في الطريق', tone: 'warning', query: { status: 'InTransit' } },
-  dCnt: { title: 'جرد مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
-  openReq: { title: 'طلبات مطابخ مفتوحة', tag: 'طلب مطبخ', tone: 'info' },
-  pendKrr: { title: 'مرتجعات مطبخ بانتظار الاستلام', tag: 'مرتجع', tone: 'warning' },
+  dDoc: { title: 'مستندات مخزون مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
+  trDoc: { title: 'تحويلات في الطريق', tag: 'في الطريق', tone: 'warning', query: { status: 'InTransit' } },
+  dSa: { title: 'تسويات مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
   openPo: { title: 'أوامر شراء مفتوحة', tag: 'شراء', tone: 'accent' },
   pendDel: { title: 'مواد وصلت من المخزن بانتظار الاستلام', tag: 'استلام', tone: 'info' },
   readyPo: { title: 'أوامر إنتاج جاهزة للتنفيذ', tag: 'إنتاج', tone: 'accent' },
@@ -390,7 +388,8 @@ export class HomePage {
   );
 
   private readonly inventoryDrafts = computed(() => {
-    const keys = ['dEnt', 'dCnt']
+    // INV3-W1: `dDoc` counts every Draft document (adjustments included), so it alone is the drafts total.
+    const keys = ['dDoc']
       .map((k) => this.badges.count(k))
       .filter((n): n is number => n !== null);
     return keys.length ? keys.reduce((a, b) => a + b, 0) : null;
@@ -414,21 +413,21 @@ export class HomePage {
         path: '/leaves',
         query: null,
       });
-    // INV2-S8: entries and counts each with its own number and link (a Draft kitchen return is `pendKrr`, not here).
-    const draftEntries = this.badges.count('dEnt');
+    // INV3-W1: Draft documents (every type the caller can view), then Draft adjustments on their own.
+    const draftEntries = this.badges.count('dDoc');
     if (draftEntries !== null)
       rows.push({
         id: 'drafts',
-        label: 'حركات مخزون مسودة',
+        label: 'مستندات مخزون مسودة',
         value: number(draftEntries),
         path: '/inventory/stock-entries',
         query: { status: 'Draft' },
       });
-    const draftCounts = this.badges.count('dCnt');
+    const draftCounts = this.badges.count('dSa');
     if (draftCounts !== null)
       rows.push({
         id: 'draftCounts',
-        label: 'جرد مسودة',
+        label: 'تسويات مسودة',
         value: number(draftCounts),
         path: '/inventory/stock-counts',
         query: { status: 'Draft' },

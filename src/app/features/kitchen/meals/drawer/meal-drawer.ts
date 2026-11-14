@@ -91,7 +91,7 @@ export class MealDrawer {
    * ingredient has the same empty-picker gap the request add-line form had. */
   protected readonly hasProductsView = computed(() => this.permissions.has(InventoryPermissions.Products.View));
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—';
   }
 
   // ─── info ─────────────────────────────────────────────────────────────────────────────────
@@ -205,7 +205,7 @@ export class MealDrawer {
   protected onIngredientProductSearch(search: string): void {
     this.ingredientProductSearching.set(true);
     if (this.hasProductsView()) {
-      const options = [...this.referenceStore.activeProducts().values()]
+      const options = [...this.referenceStore.activeItems().values()]
         .filter((p) => !search || p.nameAr.includes(search))
         .map((p) => ({ id: p.id, label: p.nameAr }));
       this.ingredientProductOptions.set(options);
@@ -223,12 +223,12 @@ export class MealDrawer {
   }
 
   /** W1 (M9.5 G5): `allowsFractions` per product id — from the lookup rows for a caller without
-   * `Inventory.Products.View`, else from `ReferenceStore.products()`. Unknown → permissive. */
+   * `Inventory.Products.View`, else from `ReferenceStore.items()`. Unknown → permissive. */
   private readonly productAllowsFractionsById = new Map<string, boolean>();
 
   protected allowsFractionsOf(productId: string | null | undefined): boolean | undefined {
     if (!productId) return undefined;
-    return this.productAllowsFractionsById.get(productId) ?? this.referenceStore.products().get(productId)?.allowsFractions;
+    return this.productAllowsFractionsById.get(productId) ?? this.referenceStore.items().get(productId)?.allowsFractions;
   }
 
   protected readonly ingredientQtyRules = computed(() => quantityRules(this.allowsFractionsOf(this.ingredientForm().productId)));

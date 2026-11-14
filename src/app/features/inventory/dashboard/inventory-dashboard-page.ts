@@ -19,10 +19,9 @@ const has = (perms: PermissionService) => (p: string) => perms.has(p);
 
 /** INV2-S8 — «بانتظار الإجراء»: the open stock entries and counts, each linking to its list filtered (the nav counts). */
 const DRAFTS: readonly { key: string; page: string; tab: string; path: string; query: Readonly<Record<string, string>>; label: string }[] = [
-  { key: 'dEnt', page: 'stockentries', tab: 'entries', path: '/inventory/stock-entries', query: { status: 'Draft' }, label: 'حركات مسودة' },
-  { key: 'trEnt', page: 'stockentries', tab: 'entries', path: '/inventory/stock-entries', query: { status: 'InTransit' }, label: 'تحويلات في الطريق' },
-  { key: 'dCnt', page: 'counts', tab: 'counts', path: '/inventory/stock-counts', query: { status: 'Draft' }, label: 'جرد مسودة' },
-  { key: 'pendKrr', page: 'kreqs', tab: 'returns', path: '/inventory/kitchen-requests', query: { tab: 'returns' }, label: 'مرتجعات مطبخ بانتظار الاستلام' },
+  { key: 'dDoc', page: 'stockentries', tab: 'entries', path: '/inventory/stock-entries', query: { status: 'Draft' }, label: 'مستندات مسودة' },
+  { key: 'trDoc', page: 'stockentries', tab: 'entries', path: '/inventory/stock-entries', query: { status: 'InTransit' }, label: 'تحويلات في الطريق' },
+  { key: 'dSa', page: 'counts', tab: 'counts', path: '/inventory/stock-counts', query: { status: 'Draft' }, label: 'تسويات مسودة' },
 ];
 const CREATE_ICON: Readonly<Record<string, IconName>> = {
   receipt: 'download',

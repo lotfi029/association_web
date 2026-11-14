@@ -1,121 +1,33 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
-import { firstValueFrom, map } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { PermissionService } from '@core/permissions/permission.service';
-import { SettingsPermissions } from '@core/permissions/permissions';
-import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
-import { INVENTORY_SETTING_KEYS, type KitchenStoreManagedFrom } from '@data/inventory/models/inventory.model';
-import type { KitchenStoreOverview, KitchenStoreOverviewItem } from '@data/inventory/models/kitchen-store.model';
-import { ScopeStore } from '@data/reference/scope.store';
-import { enumLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
-import { AmsButton } from '@ui/button/button';
+import { Component } from '@angular/core';
 import { AmsCard } from '@ui/card/card';
-import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsPill } from '@ui/pill/pill';
-import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
-import { StoreSection, StoreSide } from './store-section';
-import { safeHttpResource } from '@util/safe-resource';
-
-interface Drawer {
-  readonly kind: 'purchase';
-  readonly store: KitchenStoreOverviewItem;
-  readonly id: string | null;
-}
-
-const MODES: readonly KitchenStoreManagedFrom[] = ['Kitchen', 'Inventory', 'Both'];
+import { AmsEmpty } from '@ui/empty/empty';
 
 /**
- * W4 (KS-W1 W2/W3/W4, prototype v3.5 `vKStoreCtx` + `kmfSwitch`) — the kitchen-store dashboard, built once and mounted
- * twice from `app.routes.ts` by route `data.context`: Inventory «مخازن المطابخ» (`/inventory/kitchen-stores`, every
- * store in scope, a kitchen filter) and Kitchen «مخزن المطبخ» (`/kitchen/store`, the header kitchen's stores).
- * `GET /api/inventory/kitchen-stores/overview` (S9) gives the stores, their six counts and this caller's
- * `canOperateFrom…` flags; the managed-from card switches `Inventory.KitchenStoreManagedFrom` for a `Settings.Update`
- * holder (the server enforces it; the web only hides buttons). INV2-S8: receive, issue and count open the stock entry form
- * and the count page with the store filled in (the old receipt / issue / adjustment drawers are gone); the purchase
- * order drawer stays here.
+ * INV3-KITCHEN-DEFERRED (web V3 plan WD3). Inventory V3 has no kitchen-store read: `/api/inventory/kitchen-stores`,
+ * `/stock`, `/kitchen-requests` and the stock-entry/count routes this dashboard was built on are gone, and a stock issue
+ * to a kitchen is refused until the kitchen plan reconnects the two modules (API `Issue.KitchenNotAvailable`). The page
+ * stays mounted on both routes (`/inventory/purchase-orders?tab=kitchen-stores`, `/kitchen/store`) and says so, rather than
+ * calling routes that answer 404. The kitchen plan rebuilds it.
  */
 @Component({
   selector: 'app-kitchen-store-page',
-  imports: [AmsButton, AmsCard, AmsField, AmsPill, PurchaseOrderDrawer, StoreSection],
-  templateUrl: './kitchen-store-page.html',
-  styleUrl: './kitchen-store-page.scss',
-})
-export class KitchenStorePage {
-  private readonly route = inject(ActivatedRoute);
-  private readonly settingsApi = inject(InventorySettingsApiService);
-  private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
-  private readonly scopeStore = inject(ScopeStore);
-  protected readonly permissions = inject(PermissionService);
-  protected readonly enumLabel = enumLabel;
-  protected readonly modes = MODES;
-
-  protected readonly side = toSignal(this.route.data.pipe(map((d) => (d['context'] as StoreSide) ?? 'kitchen')), {
-    initialValue: 'kitchen' as StoreSide,
-  });
-
-  /** Inventory: the page's own kitchen filter; Kitchen: the header scope's kitchen (null = all in scope). */
-  protected readonly filterKitchenId = signal('');
-  protected readonly kitchenId = computed(() => (this.side() === 'kitchen' ? this.scopeStore.selectedKitchenId() : this.filterKitchenId() || null));
-
-  protected readonly version = signal(0);
-  protected readonly overview = safeHttpResource<KitchenStoreOverview>(() => {
-    this.version();
-    const id = this.kitchenId();
-    return id ? `/api/inventory/kitchen-stores/overview?kitchenId=${id}` : '/api/inventory/kitchen-stores/overview';
-  });
-  protected readonly stores = computed(() => (this.overview.value()?.stores ?? []).filter((s) => s.isActive));
-
-  /** The inventory filter's kitchens: those with a store in the unfiltered overview. */
-  private readonly allStores = safeHttpResource<KitchenStoreOverview>(() => (this.side() === 'inventory' ? '/api/inventory/kitchen-stores/overview' : undefined));
-  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => {
-    const seen = new Map<string, string>();
-    for (const s of this.allStores.value()?.stores ?? []) if (s.isActive) seen.set(s.kitchenId, s.kitchenNameAr ?? '—');
-    return [{ value: '', label: 'كل المطابخ' }, ...[...seen].map(([value, label]) => ({ value, label }))];
-  });
-
-  // ─── managed-from ─────────────────────────────────────────────────────────────────────────
-  protected readonly canEditMode = computed(() => this.permissions.has(SettingsPermissions.Update));
-  protected readonly savingMode = signal(false);
-  protected readonly modeError = signal<string | null>(null);
-
-  protected async setMode(mode: KitchenStoreManagedFrom): Promise<void> {
-    if (mode === this.overview.value()?.managedFrom) return;
-    this.savingMode.set(true);
-    this.modeError.set(null);
-    try {
-      await firstValueFrom(this.settingsApi.update(INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom, mode));
-      this.toast.show(`مخزن المطبخ يُدار الآن من ${enumLabel('managedFrom', mode)} — الخادم يرفض العمليات من الوحدة الأخرى.`, 'success');
-      this.refresh();
-    } catch (error: unknown) {
-      this.modeError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.savingMode.set(false);
+  imports: [AmsCard, AmsEmpty],
+  template: `
+    <ams-card>
+      <ams-empty message="متاح بعد ربط المطبخ">
+        <p class="deferred">
+          مخزن المطبخ وطلبات المطبخ والصرف إلى المطبخ متوقفة مؤقتًا حتى يُربط المطبخ بالمخزن الجديد. أوامر الشراء ما زالت
+          متاحة من تبويب «أوامر الشراء».
+        </p>
+      </ams-empty>
+    </ams-card>
+  `,
+  styles: `
+    .deferred {
+      margin: var(--s2) 0 0;
+      color: var(--text-3);
+      font-size: 13px;
     }
-  }
-
-  // ─── drawers ──────────────────────────────────────────────────────────────────────────────
-  protected readonly drawer = signal<Drawer | null>(null);
-
-  protected openPurchase(store: KitchenStoreOverviewItem): void {
-    this.drawer.set({ kind: 'purchase', store, id: null });
-  }
-
-  protected readonly purchaseDrawer = computed(() => {
-    const d = this.drawer();
-    return d?.kind === 'purchase' ? d : null;
-  });
-
-  protected onPurchaseCreated(id: string): void {
-    const d = this.purchaseDrawer();
-    if (d) this.drawer.set({ ...d, id });
-  }
-
-  protected refresh(): void {
-    this.version.update((v) => v + 1);
-  }
-}
+  `,
+})
+export class KitchenStorePage {}

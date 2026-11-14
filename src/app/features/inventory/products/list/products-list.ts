@@ -123,6 +123,6 @@ export class ProductsListPage {
   protected onProductSaved(): void {
     this.products.reload();
     this.allProducts.reload();
-    this.referenceStore.invalidateProducts(); // RVF: only what changed (invalidateAll reset the whole session mid-form)
+    this.referenceStore.invalidateItems(); // RVF: only what changed (invalidateAll reset the whole session mid-form)
   }
 }

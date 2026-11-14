@@ -23,7 +23,7 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { PoStoreOption, PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
-import type { StoreSide } from './store-section';
+import type { StoreSide } from './store-side';
 import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [

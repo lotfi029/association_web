@@ -60,13 +60,11 @@ export function searchHitLink(hit: SearchHit): { path: string; query: Record<str
       return { path: `/beneficiaries/${id}`, query: null };
     case 'supplier':
       return { path: '/suppliers', query: { open: id } };
-    case 'product':
-      return { path: '/inventory/products', query: { open: id } };
-    // INV2-S8: the API's movement and count kinds (an old document keeps its id, D5).
-    case 'stock-entry':
-      return { path: `/inventory/stock-entries/${id}`, query: null };
-    case 'stock-count':
-      return { path: `/inventory/stock-counts/${id}`, query: null };
+    // INV3-W1: the V3 kinds (API `InventorySearchSource`): an item page, and one page for every document type (AF-1).
+    case 'item':
+      return { path: `/inventory/items/${id}`, query: null };
+    case 'stock-document':
+      return { path: `/inventory/documents/${id}`, query: null };
     case 'production-order':
       return { path: `/kitchen/production/${id}`, query: null };
     case 'production-plan':

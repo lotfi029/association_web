@@ -230,7 +230,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
             query: { type: 'Issue', purpose: 'Kitchen' },
           },
         ],
-        tabs: [tab('entries', 'الحركات', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dEnt', 'trEnt'] })],
+        tabs: [tab('entries', 'الحركات', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dDoc', 'trDoc'] })],
       },
       {
         // INV2-S8 (plan §2.6, prototype nav «الجرد»): counts and opening balances — the list here, a count is its own
@@ -241,7 +241,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'scale',
         path: '/inventory/stock-counts',
         tabParam: 'tab',
-        tabs: [tab('counts', 'الجرد', ['Inventory.StockCounts.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dCnt'] })],
+        tabs: [tab('counts', 'الجرد', ['Inventory.StockCounts.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dSa'] })],
       },
       {
         // INV2-S8 (prototype nav «أوامر الشراء»): the purchase orders and the Inventory kitchen-store view, the two tabs
@@ -270,8 +270,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // (Draft `KitchenReturn` stock entries) — both read with `Inventory.StockEntries.View` or `Kitchen.Store.View`. A
         // kitchen issue is a stock entry now (`Issue · Kitchen`), so the old «أذون الصرف للمطبخ» tab is gone.
         tabs: [
-          tab('requests', 'طلبات المطابخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['openReq'] }),
-          tab('returns', 'مرتجعات المطبخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['pendKrr'] }),
+          tab('requests', 'طلبات المطابخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse'), // INV3-W1: no badge (no kitchen-request read in V3); the page goes in W2.
+          tab('returns', 'مرتجعات المطبخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse'),
         ],
       },
       {

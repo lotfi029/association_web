@@ -2,7 +2,6 @@
 src/app/core/nav/ia.ts
 src/app/data/inventory/categories-api.service.ts
 src/app/data/inventory/contribution-kinds-api.service.ts
-src/app/data/inventory/inventory-badge-sources.ts
 src/app/data/inventory/kitchen-requests-api.service.ts
 src/app/data/inventory/kitchen-stores-api.service.ts
 src/app/data/inventory/lending-api.service.ts
@@ -23,9 +22,6 @@ src/app/data/inventory/stock-entries-api.service.ts
 src/app/data/inventory/transactions-api.service.ts
 src/app/data/inventory/units-api.service.ts
 src/app/data/kitchen/models/material-request.model.ts
-src/app/data/reference/models/reference.model.ts
-src/app/data/reference/reference-store.ts
-src/app/data/reference/services/master-data-api.service.ts
 src/app/features/beneficiaries/profile/distributions-tab.ts
 src/app/features/inventory/batches/batch-trace-drawer.ts
 src/app/features/inventory/batches/batches-list.ts
@@ -44,6 +40,5 @@ src/app/features/inventory/transactions/transactions-list.ts
 src/app/features/inventory/units/units-page.ts
 src/app/features/kitchen-store/kitchen-store-page.ts
 src/app/features/kitchen-store/purchase-orders-page.ts
-src/app/features/kitchen-store/store-section.ts
 src/app/features/suppliers/drawer/supplier-drawer.ts
 src/app/util/page-through.ts

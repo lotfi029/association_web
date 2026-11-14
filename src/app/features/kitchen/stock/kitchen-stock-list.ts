@@ -70,7 +70,7 @@ export class KitchenStockListPage {
   protected readonly cellText = (row: KitchenStockItem, key: string): string => {
     switch (key) {
       case 'product':
-        return this.referenceStore.products().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
+        return this.referenceStore.items().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
       case 'batch':
         // `ProductBatch.UntrackedBatchNumber` — the server's own literal sentinel, same as
         // Inventory's Stock/Batches screens (M5) — defensive here too in case it ever surfaces.

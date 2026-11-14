@@ -222,7 +222,7 @@ export class OpeningLoanDialog {
       .map((m) => ({ value: m.id, label: `${m.fullNameAr} — ${m.relationAr}` })),
   );
   protected readonly productOptions = computed<readonly FieldOption[]>(() =>
-    [...this.ref.products().values()]
+    [...this.ref.items().values()]
       .filter((p) => p.isActive && p.isLendable === true)
       .map((p) => ({ value: p.id, label: p.nameAr })),
   );

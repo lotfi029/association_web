@@ -209,13 +209,13 @@ export class SupplierDrawer {
   });
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—';
   }
 
   protected readonly unlinkingId = signal<string | null>(null);
   protected readonly catalogueError = signal<string | null>(null);
 
-  protected readonly productOptions = () => [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr }));
+  protected readonly productOptions = () => [...this.referenceStore.activeItems().values()].map((p) => ({ value: p.id, label: p.nameAr }));
 
   protected readonly showLinkForm = signal(false);
   protected readonly linkProductId = signal('');
@@ -232,7 +232,7 @@ export class SupplierDrawer {
   protected async submitLink(): Promise<void> {
     const supplierId = this.supplierId();
     // Falls back to whatever the select currently shows as its first option — `linkProductId` is
-    // only seeded once, when the form opens, and `ReferenceStore.activeProducts()` may still have
+    // only seeded once, when the form opens, and `ReferenceStore.activeItems()` may still have
     // been empty (loading) at that exact moment (the same "select shows a value before the bound
     // model catches up" gap M1's product-create form hit). Reading the live options here instead
     // of trusting the stale seed keeps the two in sync regardless of that timing.

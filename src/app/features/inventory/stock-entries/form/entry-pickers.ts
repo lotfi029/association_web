@@ -68,7 +68,7 @@ export class EntryProductPicker {
   protected readonly selectedLabel = computed(() => {
     const id = this.value();
     if (!id) return null;
-    return this.reference.products().get(id)?.nameAr ?? '—';
+    return this.reference.items().get(id)?.nameAr ?? '—';
   });
 
   protected readonly options = computed<readonly EntityPickerOption[]>(() => {
@@ -76,7 +76,7 @@ export class EntryProductPicker {
     if (!this.local) return this.remote().filter((o) => !exclude.has(o.id));
     const q = this.query().trim();
     const out: EntityPickerOption[] = [];
-    for (const p of this.reference.activeProducts().values()) {
+    for (const p of this.reference.activeItems().values()) {
       if (!this.lendable() && p.isLendable) continue;
       if (exclude.has(p.id)) continue;
       if (q && !arabicIncludes(p.nameAr, q)) continue;
@@ -94,7 +94,7 @@ export class EntryProductPicker {
     try {
       const rows = await firstValueFrom(this.lookups.kitchenProducts({ search: text.trim() || undefined, take: TAKE }));
       if (mine !== this.requestNo) return;
-      this.reference.resolveProducts(rows.map((r) => r.id));
+      this.reference.resolveItems(rows.map((r) => r.id));
       this.remote.set(rows.filter((r) => r.isActive).map((r) => ({ id: r.id, label: r.nameAr })));
     } catch {
       if (mine === this.requestNo) this.remote.set([]);

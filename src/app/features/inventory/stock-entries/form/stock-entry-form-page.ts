@@ -304,7 +304,7 @@ export class StockEntryFormPage {
 
   // ─── line helpers ───
   protected product(id: string | null) {
-    return id ? (this.reference.products().get(id) ?? null) : null;
+    return id ? (this.reference.items().get(id) ?? null) : null;
   }
   /** A locked PO / kitchen-request line whose unit id isn't known here (a kitchen role's product lookup carries the
    * default unit's name, not its id) is in the item's default unit: the API fills it in when none is sent. */
@@ -494,7 +494,7 @@ export class StockEntryFormPage {
 
     // UOM: a line chosen or prefilled before the product list loaded gets its default unit once it is known.
     effect(() => {
-      const products = this.reference.products();
+      const products = this.reference.items();
       const missing = this.lines().filter((l) => l.productId && !l.unitId && products.get(l.productId)?.unitOfMeasureId);
       if (missing.length)
         untracked(() =>
@@ -505,7 +505,7 @@ export class StockEntryFormPage {
     // R1: the names of everything a loaded or prefilled entry points at.
     effect(() => {
       const ids = this.lines().map((l) => l.productId).filter((id): id is string => !!id);
-      if (ids.length) untracked(() => this.reference.resolveProducts([...new Set(ids)]));
+      if (ids.length) untracked(() => this.reference.resolveItems([...new Set(ids)]));
       const supplier = this.header().supplierId;
       if (supplier) untracked(() => this.reference.resolveSuppliers([supplier]));
       const family = this.header().familyId;

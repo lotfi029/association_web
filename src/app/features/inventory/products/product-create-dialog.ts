@@ -156,7 +156,7 @@ export class ProductCreateDialog {
     this.error.set(null);
     try {
       const { id } = await firstValueFrom(this.api.create(command));
-      this.referenceStore.invalidateProducts(); // RVF: only what changed (invalidateAll reset the whole session mid-form)
+      this.referenceStore.invalidateItems(); // RVF: only what changed (invalidateAll reset the whole session mid-form)
       this.toast.show('تم إنشاء الصنف.', 'success');
       this.open.set(false);
       this.created.emit(id);

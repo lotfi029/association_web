@@ -1,7 +1,7 @@
 /**
  * W1 (M9.5 G5, the F14 rollout): one rule for every quantity field.
  *
- * - A product quantity follows its unit's `AllowsFractions` (from `ReferenceStore.products()` / a kitchen product
+ * - A product quantity follows its unit's `AllowsFractions` (from `ReferenceStore.items()` / a kitchen product
  *   lookup): fractional units step by 0.001, whole units by 1, and a fraction on a whole unit is refused before the
  *   request goes out (the API refuses it too, with a less specific message).
  * - Integer-only fields (servings, planned servings, meal-distribution qty, waste, yield, shelf life) always step by 1.

@@ -169,7 +169,7 @@ export class KitExtraForm {
   protected readonly reasonOptions = enumOptions('extraReason');
   protected readonly chargeOptions = enumOptions('extraCharge');
   protected readonly recipeChoices = computed(() =>
-    this.recipeProductIds().map((id) => ({ id, label: this.referenceStore.products().get(id)?.nameAr ?? '—' })),
+    this.recipeProductIds().map((id) => ({ id, label: this.referenceStore.items().get(id)?.nameAr ?? '—' })),
   );
   protected readonly isRecipeProduct = computed(() => !!this.productId() && this.recipeProductIds().includes(this.productId()!));
   /** The preview's answer when there is one, else what the picked product says. */
@@ -242,7 +242,7 @@ export class KitExtraForm {
 
   protected pickRecipeProduct(id: string): void {
     this.productId.set(id);
-    this.productLabel.set(this.referenceStore.products().get(id)?.nameAr ?? null);
+    this.productLabel.set(this.referenceStore.items().get(id)?.nameAr ?? null);
     this.productFractions.set(null);
   }
 
@@ -265,7 +265,7 @@ export class KitExtraForm {
       const q = text.trim();
       if (this.permissions.has(InventoryPermissions.Products.View)) {
         this.searchOptions.set(
-          [...this.referenceStore.activeProducts().values()]
+          [...this.referenceStore.activeItems().values()]
             .filter((p) => !q || p.nameAr.includes(q))
             .slice(0, 50)
             .map((p) => ({ id: p.id, label: p.nameAr, allowsFractions: p.allowsFractions })),

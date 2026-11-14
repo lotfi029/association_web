@@ -77,7 +77,7 @@ export class KitchenReportsPage {
   ]);
   private readonly productOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الأصناف' },
-    ...[...this.referenceStore.products().values()].map((p) => ({ value: p.id, label: p.nameAr })),
+    ...[...this.referenceStore.items().values()].map((p) => ({ value: p.id, label: p.nameAr })),
   ]);
   private readonly mealOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الوجبات' },
@@ -172,7 +172,7 @@ export class KitchenReportsPage {
       const r = row as Record<string, unknown>;
       for (const key of Object.keys(ids) as (keyof typeof ids)[]) if (typeof r[key] === 'string') ids[key].add(r[key]);
     }
-    if (ids.productId.size) this.referenceStore.resolveProducts([...ids.productId]);
+    if (ids.productId.size) this.referenceStore.resolveItems([...ids.productId]);
     if (ids.familyId.size) this.referenceStore.resolveBeneficiaries([...ids.familyId]);
     if (ids.employeeId.size) this.referenceStore.resolveEmployeeNames([...ids.employeeId]);
   });

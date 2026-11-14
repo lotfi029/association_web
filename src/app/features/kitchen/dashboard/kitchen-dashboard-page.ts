@@ -165,6 +165,6 @@ export class KitchenDashboardPage {
     return this.referenceStore.meals().get(mealId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 }

@@ -251,7 +251,7 @@ export class StockCountPage {
       const c = this.count();
       if (!c) return;
       untracked(() => {
-        this.reference.resolveProducts([...new Set([...c.items.map((i) => i.productId), ...c.ledger.map((l) => l.productId)])]);
+        this.reference.resolveItems([...new Set([...c.items.map((i) => i.productId), ...c.ledger.map((l) => l.productId)])]);
         this.reference.resolveWarehouses([c.warehouseId]);
         this.reference.resolveSuppliers(c.items.map((i) => i.supplierId).filter((x): x is string => !!x));
         this.reference.resolveEmployeeNames(
@@ -288,18 +288,18 @@ export class StockCountPage {
 
   // ─── names (R1) ───
   protected productName(id: string): string {
-    return this.reference.products().get(id)?.nameAr ?? '—';
+    return this.reference.items().get(id)?.nameAr ?? '—';
   }
   protected unitOf(row: CountRow): string {
     return (row.unitId && this.reference.units().get(row.unitId)?.nameAr) || '';
   }
   private fractionsOf(row: CountRow): boolean | undefined {
-    return row.unitId ? this.reference.units().get(row.unitId)?.allowsFractions : this.reference.products().get(row.productId)?.allowsFractions;
+    return row.unitId ? this.reference.units().get(row.unitId)?.allowsFractions : this.reference.items().get(row.productId)?.allowsFractions;
   }
   /** UOM: picking an item proposes its default unit. */
   protected pickAddProduct(id: string | null): void {
     this.addProductId.set(id);
-    this.addUnitId.set(id ? (this.reference.products().get(id)?.unitOfMeasureId ?? null) : null);
+    this.addUnitId.set(id ? (this.reference.items().get(id)?.unitOfMeasureId ?? null) : null);
   }
   private employee(id: string | null): string {
     return id ? (this.reference.employeeNames().get(id)?.fullNameAr ?? '—') : '—';
@@ -315,7 +315,7 @@ export class StockCountPage {
   protected readonly difference = (row: CountRow) => countDifference(row.system, row.counted);
   /** A new batch's number and expiry only for a product not known to be untracked (the API ignores them otherwise). */
   protected readonly isNewBatch = (row: CountRow) =>
-    takesNewBatch(this.opening(), row.batchId, this.reference.products().get(row.productId)?.isBatchTracked);
+    takesNewBatch(this.opening(), row.batchId, this.reference.items().get(row.productId)?.isBatchTracked);
   /** An opening row with no batch takes its value and donor (tracked or not). */
   protected readonly takesOpeningValue = (row: CountRow) => this.opening() && row.batchId === null;
 
@@ -445,7 +445,7 @@ export class StockCountPage {
       this.addError.set('اختر وحدة الصنف المضاف.');
       return;
     }
-    const block = addRowBlock(this.rows(), productId, this.reference.products().get(productId)?.isLendable, unitId);
+    const block = addRowBlock(this.rows(), productId, this.reference.items().get(productId)?.isLendable, unitId);
     if (block?.reason === 'lendable') {
       this.addError.set(`«${this.productName(productId)}» صنف إعارة — يُجرد بوحداته من شاشة الإعارة، لا هنا.`);
       return;
@@ -616,7 +616,7 @@ export class StockCountPage {
         (unitId) => this.reference.units().get(unitId)?.nameAr ?? '',
       );
       if (named) {
-        this.reference.resolveProducts([named.productId]);
+        this.reference.resolveItems([named.productId]);
         const row = this.rows().find(
           (r) =>
             r.productId === named.productId &&

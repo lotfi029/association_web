@@ -1,0 +1,184 @@
+/**
+ * INV3-W1. The five V3 stock documents (OB, PR, SI, ST, SA), copied from API
+ * `Inventory.Contracts/Documents/StockDocumentContracts.cs` (API `inv-v3`, see `inv3-baseline.ts`), camelCase on the
+ * wire. One shape for every type; the route segment picks the type (`DOCUMENT_ROUTES`).
+ */
+
+export type DocType = 'OpeningBalance' | 'PurchaseReceipt' | 'StockIssue' | 'StockTransfer' | 'StockAdjustment';
+export type DocStatus = 'Draft' | 'Submitted' | 'InTransit' | 'Cancelled';
+export type ReceiptKind = 'Purchase' | 'Donation';
+export type IssueTo = 'Family' | 'Kitchen' | 'Internal';
+
+/** `DocumentDetail.allowedActions` — lower case, exactly as the API writes them. */
+export type DocAction = 'edit' | 'delete' | 'submit' | 'dispatch' | 'cancel' | 'amend' | 'return' | 'receive';
+
+/** The route segment of each type (`/api/inventory/<segment>`). */
+export const DOCUMENT_ROUTES: Readonly<Record<DocType, string>> = {
+  OpeningBalance: 'opening-balances',
+  PurchaseReceipt: 'purchase-receipts',
+  StockIssue: 'stock-issues',
+  StockTransfer: 'stock-transfers',
+  StockAdjustment: 'stock-adjustments',
+};
+
+/** The short code of each type (the prototype's OB / PR / SI / ST / SA, also the number prefix `OB-2026-0001`). */
+export const DOC_CODES: Readonly<Record<DocType, string>> = {
+  OpeningBalance: 'OB',
+  PurchaseReceipt: 'PR',
+  StockIssue: 'SI',
+  StockTransfer: 'ST',
+  StockAdjustment: 'SA',
+};
+
+export interface DocumentHeaderInput {
+  readonly postingDate: string;
+  readonly sourceWarehouseId: string | null;
+  readonly targetWarehouseId: string | null;
+  readonly receiptKind: ReceiptKind | null;
+  readonly supplierId: string | null;
+  readonly issueTo: IssueTo | null;
+  readonly familyId: string | null;
+  readonly beneficiaryId: string | null;
+  readonly purchaseOrderId: string | null;
+  readonly reason: string | null;
+  readonly referenceNumber: string | null;
+  readonly notes: string | null;
+}
+
+/** A line. `qty` is in `uomId` (null = the stock unit). `rate` per line unit (OB / PR). SA uses `countedQty` (stock
+ * unit). A lending item: `serialNumbers` (PR / OB, one per stock unit) or `autoNumber`; `unitIds` (ST). */
+export interface DocumentLineInput {
+  readonly itemId: string;
+  readonly uomId: string | null;
+  readonly qty: number;
+  readonly rate: number | null;
+  readonly countedQty: number | null;
+  readonly returnAgainstLineId: string | null;
+  readonly purchaseOrderLineId: string | null;
+  readonly serialNumbers: readonly string[] | null;
+  readonly autoNumber: boolean;
+  readonly unitIds: readonly string[] | null;
+  readonly notes: string | null;
+}
+
+export interface DocumentLine {
+  readonly id: string;
+  readonly lineNo: number;
+  readonly itemId: string;
+  readonly itemCode: string;
+  readonly itemNameAr: string;
+  readonly uomId: string;
+  readonly qty: number;
+  readonly conversionFactor: number;
+  readonly stockQty: number;
+  readonly stockUomId: string;
+  readonly rate: number | null;
+  readonly valuationRate: number | null;
+  readonly amount: number | null;
+  readonly systemQty: number | null;
+  readonly countedQty: number | null;
+  readonly difference: number | null;
+  readonly receivedQty: number | null;
+  readonly shortfall: number | null;
+  readonly returnAgainstLineId: string | null;
+  readonly purchaseOrderLineId: string | null;
+  readonly serialNumbers: readonly string[] | null;
+  readonly unitIds: readonly string[] | null;
+  readonly isLendable: boolean;
+  readonly notes: string | null;
+}
+
+export interface DocumentAttachment {
+  readonly id: string;
+  readonly kind: string;
+  readonly originalName: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly uploadedByEmployeeId: string;
+  readonly uploadedAtUtc: string;
+}
+
+export interface DocumentSummary {
+  readonly id: string;
+  readonly number: string;
+  readonly docType: DocType;
+  readonly status: DocStatus;
+  readonly postingDate: string;
+  readonly sourceWarehouseId: string | null;
+  readonly targetWarehouseId: string | null;
+  readonly receiptKind: ReceiptKind | null;
+  readonly supplierId: string | null;
+  readonly issueTo: IssueTo | null;
+  readonly familyId: string | null;
+  readonly isReturn: boolean;
+  readonly returnAgainstId: string | null;
+  readonly amendedFromId: string | null;
+  readonly lineCount: number;
+  readonly totalValue: number | null;
+  readonly createdByEmployeeId: string | null;
+  readonly createdAtUtc: string;
+  readonly submittedAtUtc: string | null;
+}
+
+export interface DocumentDetail {
+  readonly header: DocumentSummary;
+  readonly beneficiaryId: string | null;
+  readonly purchaseOrderId: string | null;
+  readonly reason: string | null;
+  readonly shortfallReason: string | null;
+  readonly referenceNumber: string | null;
+  readonly notes: string | null;
+  readonly cancelReason: string | null;
+  readonly seasonId: string | null;
+  readonly twoStep: boolean;
+  readonly lines: readonly DocumentLine[];
+  readonly attachments: readonly DocumentAttachment[];
+  readonly allowedActions: readonly DocAction[];
+}
+
+/** The prototype's «الأثر على المخزون»: per (item, warehouse) quantity and value before and after. */
+export interface DocumentPreviewRow {
+  readonly itemId: string;
+  readonly warehouseId: string;
+  readonly qtyBefore: number;
+  readonly qtyChange: number;
+  readonly qtyAfter: number;
+  readonly rateBefore: number;
+  readonly rateAfter: number;
+  readonly valueBefore: number;
+  readonly valueChange: number;
+  readonly valueAfter: number;
+}
+
+export interface DocumentPreview {
+  readonly canSubmit: boolean;
+  readonly rows: readonly DocumentPreviewRow[];
+  /** The API's Arabic sentences — shown as is. */
+  readonly problems: readonly string[];
+  readonly adjustmentValue: number | null;
+}
+
+export interface DocumentCreated {
+  readonly id: string;
+  readonly number: string;
+  readonly status: DocStatus;
+}
+
+export interface DocumentListQuery {
+  readonly status?: DocStatus;
+  readonly warehouseId?: string;
+  readonly from?: string;
+  readonly to?: string;
+  readonly search?: string;
+  readonly supplierId?: string;
+  readonly familyId?: string;
+  readonly isReturn?: boolean;
+  /** 0-based on the wire. */
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+
+export interface ReceiveLineInput {
+  readonly lineId: string;
+  readonly receivedQty: number;
+}

@@ -79,7 +79,7 @@ export interface KitchenReportDef {
 }
 
 function productName(ctx: KitchenReportCtx, id: string): string {
-  return ctx.referenceStore.products().get(id)?.nameAr ?? id;
+  return ctx.referenceStore.items().get(id)?.nameAr ?? id;
 }
 function kitchenName(ctx: KitchenReportCtx, id: string): string {
   return ctx.referenceStore.kitchens().get(id)?.nameAr ?? id;

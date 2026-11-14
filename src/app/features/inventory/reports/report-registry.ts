@@ -24,7 +24,7 @@ import { enumLabel } from '@util/enum-labels';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 
 /** Shared across every report column's own `value()` — the one place that knows how to turn an id
- * into a display name, so no report config repeats `referenceStore.products().get(...)`. */
+ * into a display name, so no report config repeats `referenceStore.items().get(...)`. */
 export interface ReportCtx {
   readonly referenceStore: ReferenceStore;
 }
@@ -105,7 +105,7 @@ function unitName(ctx: ReportCtx, id: string | null | undefined): string {
   return (id && ctx.referenceStore.units().get(id)?.nameAr) || '—';
 }
 function productName(ctx: ReportCtx, id: string): string {
-  return ctx.referenceStore.products().get(id)?.nameAr ?? '—'; // RVF (R1): never the id, the page resolves it
+  return ctx.referenceStore.items().get(id)?.nameAr ?? '—'; // RVF (R1): never the id, the page resolves it
 }
 function warehouseName(ctx: ReportCtx, id: string | null): string {
   return id ? (ctx.referenceStore.warehouses().get(id)?.nameAr ?? '—') : '—';

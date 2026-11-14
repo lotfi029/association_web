@@ -70,7 +70,7 @@ export class BatchesListPage {
         // product's implicit (no real receipt batch) row.
         return row.batchNumber === '(none)' ? 'بدون دفعة' : row.batchNumber;
       case 'product':
-        return this.referenceStore.products().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
+        return this.referenceStore.items().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
       case 'unit':
         return (row.unitOfMeasureId && this.referenceStore.units().get(row.unitOfMeasureId)?.nameAr) || '—';
       case 'expiryDate':

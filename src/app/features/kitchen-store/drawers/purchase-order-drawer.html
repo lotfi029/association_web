@@ -94,7 +94,7 @@
           <tbody>
             @for (line of d.lines; track line.id) {
               <tr>
-                <td>{{ line.productNameAr ?? referenceStore.products().get(line.productId)?.nameAr ?? '—' }}</td>
+                <td>{{ line.productNameAr ?? referenceStore.items().get(line.productId)?.nameAr ?? '—' }}</td>
                 <td class="num">{{ number(line.quantity) }}</td>
                 <td class="num">{{ number(line.receivedQuantity) }}</td>
                 <td class="num">{{ number(remaining(line)) }}</td>

@@ -139,7 +139,7 @@ export class BatchTraceDrawer {
   protected readonly canTrace = computed(() => this.permissions.has(InventoryPermissions.Reports.View));
   protected readonly product = computed(() => {
     const b = this.batch();
-    return b ? (this.refs.products().get(b.productId)?.nameAr ?? '—') : '';
+    return b ? (this.refs.items().get(b.productId)?.nameAr ?? '—') : '';
   });
   protected readonly supplier = computed(() => {
     const b = this.batch();

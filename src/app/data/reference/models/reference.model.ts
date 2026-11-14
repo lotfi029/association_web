@@ -37,22 +37,6 @@ export interface ReferenceMealBatch {
   readonly remainingQty: number;
 }
 
-/** W1 (M9.5 G7). One row of `GET /api/inventory/batches` (`Inventory.Contracts/Stock/StockContracts.cs` `BatchListRow`),
- * the fields a batch label needs. `batchNumber` is `(none)` for an untracked product's implicit batch. */
-export interface ReferenceBatch {
-  readonly batchId: string;
-  readonly productId: string;
-  readonly batchNumber: string;
-  readonly expiryDate: string | null;
-  /** W2: the batch's supplier/donor — null for the association's own (unattributed) stock. */
-  readonly supplierId?: string | null;
-}
-
-export interface ReferenceBatchPage {
-  readonly items: readonly ReferenceBatch[];
-  readonly totalCount: number;
-}
-
 export interface EmployeeLookupItem {
   readonly id: string;
   readonly employeeNumber: string;

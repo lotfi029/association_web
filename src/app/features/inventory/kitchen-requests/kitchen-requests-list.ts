@@ -78,7 +78,7 @@ export class KitchenRequestsListPage {
   /** RVF (R1): a kitchen role has no product list - the names of the lines on this page come from the lookup. */
   private readonly resolveLineProducts = effect(() => {
     const ids = [...new Set(this.items().flatMap((r) => r.lines.map((l) => l.productId)))];
-    if (ids.length > 0) this.referenceStore.resolveProducts(ids);
+    if (ids.length > 0) this.referenceStore.resolveItems(ids);
   });
   protected readonly totalCount = computed(() => this.requests.value()?.totalCount ?? 0);
 
@@ -87,7 +87,7 @@ export class KitchenRequestsListPage {
   }
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   protected kitchenName(kitchenId: string): string {

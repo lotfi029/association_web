@@ -159,7 +159,7 @@ export class LendingRetirementTab {
   /** LR-FIX-2: built from the product and donor names once resolved - a product not yet known is never offered (it might
    * be lendable), and two batches of one product read by donor, not by a running number across products. */
   protected readonly reqStock = computed(() => {
-    const products = this.ref.products();
+    const products = this.ref.items();
     const suppliers = this.ref.suppliers();
     const rows = this.stockRows().filter((r) => r.quantity > 0 && products.get(r.productId)?.isLendable === false);
     const base = rows.map((r) => {
@@ -208,7 +208,7 @@ export class LendingRetirementTab {
     try {
       const page = await this.stock.listAll(warehouseId);
       if (seq !== this.stockSeq) return;
-      this.ref.resolveProducts([...new Set(page.items.map((r) => r.productId))]);
+      this.ref.resolveItems([...new Set(page.items.map((r) => r.productId))]);
       this.ref.resolveSuppliers([...new Set(page.items.flatMap((r) => (r.supplierId ? [r.supplierId] : [])))]);
       this.stockRows.set(page.items);
     } catch {

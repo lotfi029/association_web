@@ -16,7 +16,8 @@ and no merge.
 | Phase | State | Commit |
 |---|---|---|
 | W0 contract baseline | done (this doc) | see PROGRESS `## INV3-W0` |
-| W1 data layer + reference store | waiting for "go" | |
+| AF-2 + AF-7 (API) | done | API `a580760` |
+| W1 data layer + reference store | done | see PROGRESS `## INV3-W1` |
 | W2 (W2a / W2b) five documents | — | |
 | W3 masters | — | |
 | W4 lending | — | |
@@ -103,12 +104,12 @@ Rules that hold for **every** V3 endpoint the web uses (checked, not assumed):
 | AF | What | Needed by | Status |
 |---|---|---|---|
 | AF-1 | `GET /api/inventory/documents/{id}`: `RequireAnyPermission` over the five View permissions; warehouse scope; a missing, out-of-scope **or wrong-type** document → 404 (never 403). Proof: a `StockEntries.View`-only caller gets 404 on an SA and 200 on a PR. | W2 | open |
-| AF-2 | `GET /items?ids=` (≤ 150, inactive included) for R1. **Also needed:** a way to ask for stock items only. Today `kind` takes one value, and a picker needs Plain + Variant: add `kind=Stock`, or accept a comma list. A slim lookup shape is not needed: `ItemSummary` is already slim (no balances). | W1 | open |
+| AF-2 | **done (API `a580760`)** — `GET /items?ids=` (≤ 200, inactive included) for R1. **Also needed:** a way to ask for stock items only. Today `kind` takes one value, and a picker needs Plain + Variant: add `kind=Stock`, or accept a comma list. A slim lookup shape is not needed: `ItemSummary` is already slim (no balances). | W1 | **done (API `a580760`)** |
 | AF-3 | The role × route gate table (§5). | W0 | **done** (gaps G1–G6 below) |
 | AF-4 | `GET /api/inventory/families/{familyId}/issues`: paged plus a total, **no warehouse scope**, read-only, gated **`Inventory.StockEntries.View`**. That is INV2's `/stock-entries/by-family/{familyId}` gate, read from git (`8671425^:…/StockEntryEndpoints.cs:66-72`), and the web tab's own gate (`distributions-tab.ts:89`). | W5 | open |
 | AF-5 | Document-list filters. Missing today: `purchaseOrderId` and `receiptKind` (Purchase\|Donation). Present: `supplierId`, `familyId`, `isReturn`. **Also:** `DocumentSummary` carries no `reason`, so the list can't show an SA's or an internal SI's reason (the prototype's «الطرف / السبب» column); add a nullable `reason`. | W2 / W5 | open |
 | AF-6 | Register twice for the same item and warehouse: post as VoucherType 10 «تسجيل» (or skip `OpeningBalance.ItemHasHistory` for register only). `VoucherTypeAr` and the web labels follow. Proof: register 2 + 1 gives 3 units, balance 3, reconcile empty. | W4 | open |
-| **AF-7** (new, WC9) | `Inventory.Stock.View` and `Inventory.Transactions.View` gate **nothing** in V3, but the Storekeeper holds both and **not** `Reports.View`. INV2 showed that role balances (`/stock`) and the ledger (`/transactions`). V3's only reads are `/reports/stock-balance`, `/reports/stock-ledger` and `/reports/low-stock` (`Reports.View`). **Fix:** stock-balance and low-stock take `RequireAnyPermission(Reports.View, Stock.View)`; stock-ledger takes `(Reports.View, Transactions.View)`. CSV export stays `Reports.Export`. This also covers the retirement quantity lines (G2). | W1 (badges/screens) / W4 | open |
+| **AF-7** (new, WC9) | `Inventory.Stock.View` and `Inventory.Transactions.View` gate **nothing** in V3, but the Storekeeper holds both and **not** `Reports.View`. INV2 showed that role balances (`/stock`) and the ledger (`/transactions`). V3's only reads are `/reports/stock-balance`, `/reports/stock-ledger` and `/reports/low-stock` (`Reports.View`). **Fix:** stock-balance and low-stock take `RequireAnyPermission(Reports.View, Stock.View)`; stock-ledger takes `(Reports.View, Transactions.View)`. CSV export stays `Reports.Export`. This also covers the retirement quantity lines (G2). | W1 (badges/screens) / W4 | **done (API `a580760`)** |
 | **AF-8** (new, owner's call) | WC7 stale-edit detection: `version` on `DocumentDetail` and `If-Match` (or a `version` field) on header, lines, submit and delete, 409 on a mismatch. Without it, the web follows §2: save, then reload on a real 409. **Recommended:** add it before W2b. | W2 | needs a decision |
 | **AF-9** (new) | `POST /purchase-orders/{id}/lines` drops `uomId`: the endpoint's `LineRequest(ProductId, Quantity, Notes)` never passes it, although `AddPurchaseOrderLineCommand` has `UomId` (`PurchaseOrderEndpoints.cs:55,98`). Add `UomId` to `LineRequest`. | W5 | open |
 
@@ -200,3 +201,29 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
 - **D-W0-4. `permissions.ts` mirrors the live catalog (195).** The diff against `GET /api/permissions/catalog` came back
   empty both ways. The permission-entity labels went from 55 to 58: + Adjustments, ItemAttributes, OpeningBalances and
   Receipts, − Batches.
+
+## 8. W1 decisions and deviations
+- **D-W1-1. The INV2 services are deleted together with their screens, not in W1.** Every phase must stay green, and
+  the INV2 screens still import them. Their routes are on the route gate's list (43 files left), which only shrinks.
+  - **W2:** the stock-entry and stock-count services.
+  - **W3:** the product, category, unit and contribution-kind services.
+  - **W5:** stock, transactions, kitchen-requests, kitchen-stores and the INV2 report rows.
+- **D-W1-2. `ReferenceStore` items:**
+  - `products()`, `activeProducts()`, `resolveProducts()` and `invalidateProducts()` became `items()`, `activeItems()`,
+    `resolveItems()` and `invalidateItems()`, renamed in 38 files.
+  - `activeItems()` leaves out templates (D4).
+  - `ReferenceItem` keeps two deprecated aliases until the INV2 screens go: `unitOfMeasureId` (= `stockUomId`) and
+    `isBatchTracked` (always undefined).
+  - The item groups map onto the CAT tree shape (`toCategory`).
+  - The batch cache, `batchLabel` and `batchesOf` are gone.
+- **D-W1-3. AF-2 `?ids=` is used for a miss.** An item created after the whole list loaded resolves through `itemsMissBatch`.
+  The whole list already holds inactive items and templates.
+- **D-W1-4. WD3 applied early:**
+  - the kitchen-store page is the «متاح بعد ربط المطبخ» placeholder, and `store-section` is deleted;
+  - the release drawer's store split is off;
+  - `StoreSide` moved to `kitchen-store/store-side.ts`.
+- **D-W1-5. Badges:** `dDoc`, `trDoc` and `dSa` replace `dEnt`, `trEnt` and `dCnt`; `pendKrr` and `openReq` are gone;
+  `openPo` is `PurchaseOrders.View` only. Home, the dashboard and the IA tabs use the new keys. Their links still point
+  at the INV2 lists until W2 moves the pages.
+- **D-W1-6. The dashboard model:** the V3 shape is `InventoryDashboardV3` in `stock-report.model.ts`. The page switches
+  to it in W5.

@@ -20,6 +20,35 @@
  * instruction that the mechanism is built now and exercised starting M1.
  */
 
+/** INV3 (API `Inventory.Contracts/Items/ItemContracts.cs` `ItemSummary`): an item — plain, template or variant. A
+ * template is never stocked (D4); `kind=Stock` lists the others. One stock unit per item (C6). */
+export interface ItemSummary {
+  readonly id: string;
+  readonly code: string;
+  readonly nameAr: string;
+  readonly itemGroupId: string;
+  readonly stockUomId: string;
+  readonly kind: 'Plain' | 'Template' | 'Variant';
+  readonly variantOfId: string | null;
+  readonly isLendable: boolean;
+  readonly defaultLoanDays: number | null;
+  readonly description: string | null;
+  readonly isActive: boolean;
+}
+
+/** INV3 (API `ItemGroupSummary`): an item group «قسم», a tree of ≤ 5 levels. The web maps it onto `CategorySummary`
+ * (`parentId` → `parentCategoryId`) so the CAT tree code keeps working (WC5). */
+export interface ItemGroupSummary {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly parentId: string | null;
+  readonly isActive: boolean;
+  readonly level: number;
+  readonly pathAr: string;
+}
+
+/** @deprecated INV3: the INV2 product shape (its route is gone in V3). Kept only for the INV2 product screens
+ * until W3 replaces them. */
 export interface ProductSummary {
   readonly id: string;
   readonly sku: string;

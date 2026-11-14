@@ -10,19 +10,15 @@ import { NavBadgeService } from './nav-badge.service';
  * A key whose source the user can't read is a no-op there (the service checks the permission).
  */
 const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
-  // INV2-S8: one movement document — a stock entry write can move a draft, a transfer in transit, a kitchen return
-  // received, a kitchen request issued (and its delivery), a PO received (and so an extra).
-  [/^\/api\/inventory\/stock-entries(\/|$)/, ['dEnt', 'trEnt', 'pendKrr', 'openReq', 'pendDel', 'openPo', 'xtrPend', 'xtrAct']],
-  [/^\/api\/inventory\/stock-counts(\/|$)/, ['dCnt']],
-  [/^\/api\/inventory\/kitchen-requests(\/|$)/, ['openReq', 'readyPo']],
-  [/^\/api\/material-requests(\/|$)/, ['openReq', 'readyPo']],
-  [/^\/api\/material-returns(\/|$)/, ['pendKrr']],
+  // INV3-W1: the five V3 documents - a write can move a draft, a transfer in transit, a PO received (and so an extra).
+  [/^\/api\/inventory\/(opening-balances|purchase-receipts|stock-issues|stock-transfers|stock-adjustments)(\/|$)/, ['dDoc', 'trDoc', 'dSa', 'openPo', 'xtrPend', 'xtrAct']],
+  [/^\/api\/material-requests(\/|$)/, ['readyPo']],
   [/^\/api\/kitchen-deliveries(\/|$)/, ['pendDel', 'readyPo']],
   [/^\/api\/meal-distributions(\/|$)/, ['draftKmd', 'expMeals']],
   [/^\/api\/meal-waste(\/|$)/, ['expMeals']],
   [/^\/api\/production-orders(\/|$)/, ['readyPo', 'expMeals', 'xtrPend', 'xtrAct']],
-  [/^\/api\/production-plans(\/|$)/, ['readyPo', 'openReq']],
-  [/^\/api\/kitchen\/production-requests(\/|$)/, ['readyPo', 'openReq', 'openPo']],
+  [/^\/api\/production-plans(\/|$)/, ['readyPo']],
+  [/^\/api\/kitchen\/production-requests(\/|$)/, ['readyPo', 'openPo']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyPo', 'xtrPend', 'xtrAct']],
   // KXW-0 (FR-017): an extra write moves both extras badges at once; a PO cancel or a receipt confirm against an
   // extra's PO (the stock entries row above) reaches Kitchen through the outbox (late keys below).

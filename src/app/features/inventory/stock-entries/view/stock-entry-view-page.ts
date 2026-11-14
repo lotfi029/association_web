@@ -188,7 +188,7 @@ export class StockEntryViewPage {
   protected readonly totalValueText = computed(() => formatMoney(this.totalValue()));
 
   protected productName(id: string): string {
-    return this.reference.products().get(id)?.nameAr ?? '—';
+    return this.reference.items().get(id)?.nameAr ?? '—';
   }
   /** UOM: the line's own unit. */
   protected unitOf(item: StockEntryItemDetail): string {
@@ -201,14 +201,16 @@ export class StockEntryViewPage {
     if (item.batchNumber) return batchText(item.batchNumber);
     if (!item.batchId) return this.entry()?.status === 'Draft' ? 'تلقائي' : '—';
     const wh = this.entry()?.entryType === 'Receipt' ? this.entry()!.targetWarehouseId : this.entry()!.sourceWarehouseId;
-    return this.reference.batchLabel(wh, item.batchId);
+    void wh; // INV3-W1: V3 has no batches (this INV2 screen is replaced in W2).
+    return '—';
   }
 
   // ─── ledger ───
   protected readonly ledger = computed(() => [...(this.entry()?.ledger ?? [])].sort((a, b) => a.transactionDate.localeCompare(b.transactionDate)));
   protected ledgerBatch(warehouseId: string, batchId: string): string {
     const item = this.entry()?.items.find((i) => i.batchId === batchId && i.batchNumber);
-    return item ? batchText(item.batchNumber) : this.reference.batchLabel(warehouseId, batchId);
+    void warehouseId; // INV3-W1: V3 has no batches (replaced in W2).
+    return item ? batchText(item.batchNumber) : '—';
   }
 
   // ─── attachments ───
@@ -234,7 +236,7 @@ export class StockEntryViewPage {
       if (!e) return;
       untracked(() => {
         const products = [...new Set([...e.items.map((i) => i.productId), ...e.ledger.map((l) => l.productId)])];
-        this.reference.resolveProducts(products);
+        this.reference.resolveItems(products);
         this.reference.resolveWarehouses(
           [e.sourceWarehouseId, e.targetWarehouseId, ...e.ledger.map((l) => l.warehouseId)].filter((x): x is string => !!x),
         );
@@ -417,7 +419,7 @@ export class StockEntryViewPage {
 
   protected receivedError(item: StockEntryItemDetail): string | null {
     const value = this.received().get(item.id) ?? null;
-    const base = quantityError(value, item.allowsFractions ?? this.reference.products().get(item.productId)?.allowsFractions, { allowZero: true, label: 'الكمية المستلمة' }); // RVF: the LINE's unit (UOM)
+    const base = quantityError(value, item.allowsFractions ?? this.reference.items().get(item.productId)?.allowsFractions, { allowZero: true, label: 'الكمية المستلمة' }); // RVF: the LINE's unit (UOM)
     if (base) return base;
     return value !== null && value > item.quantity ? 'لا يمكن استلام أكثر من المرسل.' : null;
   }

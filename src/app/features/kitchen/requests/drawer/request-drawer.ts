@@ -90,7 +90,7 @@ export class RequestDrawer {
    * whole list for a caller who does hold that permission (avoiding a redundant search round-trip). */
   protected readonly hasProductsView = computed(() => this.permissions.has(InventoryPermissions.Products.View));
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   // ─── lines (Draft only) ──────────────────────────────────────────────────────────────────
@@ -124,7 +124,7 @@ export class RequestDrawer {
   protected onProductSearch(search: string): void {
     this.productSearching.set(true);
     if (this.hasProductsView()) {
-      const matches = [...this.referenceStore.activeProducts().values()].filter((p) => !search || p.nameAr.includes(search));
+      const matches = [...this.referenceStore.activeItems().values()].filter((p) => !search || p.nameAr.includes(search));
       for (const p of matches) this.productAllowsFractionsById.set(p.id, p.allowsFractions);
       this.productOptions.set(matches.map((p) => ({ id: p.id, label: p.nameAr })));
       this.productSearching.set(false);

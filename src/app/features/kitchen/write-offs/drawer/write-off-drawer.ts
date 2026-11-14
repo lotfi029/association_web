@@ -79,7 +79,7 @@ export class WriteOffDrawer {
   });
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
   }
 
   protected batchLabel(row: KitchenStockItem): string {
@@ -119,7 +119,7 @@ export class WriteOffDrawer {
   /** W1 (M9.5 G5): the quantity field's step follows the chosen product's unit. */
   protected readonly lineQtyRules = computed(() => {
     const productId = this.findStockRow(this.lineForm().stockRowKey || this.stockRowOptions()[0]?.value || '')?.productId;
-    return quantityRules(productId ? this.referenceStore.products().get(productId)?.allowsFractions : undefined);
+    return quantityRules(productId ? this.referenceStore.items().get(productId)?.allowsFractions : undefined);
   });
 
   protected async submitLine(): Promise<void> {
@@ -132,7 +132,7 @@ export class WriteOffDrawer {
       return;
     }
     // W1 (M9.5 G5): the unit's AllowsFractions decides whether a fraction is accepted.
-    const qtyError = quantityError(f.quantity, this.referenceStore.products().get(row.productId)?.allowsFractions);
+    const qtyError = quantityError(f.quantity, this.referenceStore.items().get(row.productId)?.allowsFractions);
     if (qtyError) {
       this.lineError.set(qtyError);
       return;

@@ -10473,3 +10473,32 @@ dev database. The full facts are in `docs/INV3-WEB-RUN-STATE.md`.
 - **AF-9:** the PO add-line endpoint drops `uomId`.
 
 The table is in the run-state doc, §4.
+
+## INV3-W1 — data layer and reference store (2026-11-14)
+
+**API first: AF-2 + AF-7, commit `a580760`** (proofs `webaf` 4/4; the full INV3 runner 47/47).
+
+**Web:**
+- **New services:** `items-api`, `item-groups-api`, `item-attributes-api`, `uoms-api` (units + conversions + test),
+  `documents-api` (the five types and `/documents`) and `stock-reports-api` (the five reports, CSV, dashboard). They come
+  with the models `item.model.ts`, `document.model.ts` and `stock-report.model.ts`, plus the `query-params.ts` helper.
+- **`ReferenceStore`** reads `/items`, `/item-groups` and `/uoms`.
+  - `products` → `items` across 38 files; `activeItems()` leaves out templates.
+  - An item created after the list loaded resolves through AF-2 `?ids=`.
+  - The batch cache is gone.
+- **Badges:** `dDoc`, `trDoc`, `dSa` and `openPo` (`PurchaseOrders.View` only); `pendKrr` and `openReq` are gone. The
+  write-invalidation table now lists the five document routes.
+- **Search:** `item` opens `/inventory/items/:id`, and `stock-document` opens `/inventory/documents/:id`.
+- **WD3:** the kitchen-store page is the deferral placeholder, and the release drawer's store split is off.
+- Decisions D-W1-1 … D-W1-6 are in the run-state doc §8.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` | 0 (the warnings were already there) |
+| 2 | `npx ng lint` | 0, `All files pass linting.` |
+| 3 | `npx ng test --watch=false` | `Test Files 88 passed (88)`, `Tests 598 passed (598)` (+ `query-params.spec.ts`) |
+| 4 | hex / date / nameen / resource / secret gates | all 0 |
+| 5 | `node scripts/inv3-route-gate.mjs` | `ok (43 listed file(s) still to rewrite …)`, down from 48 |
+| 6 | Live: every W1 read (`/items`, `/item-groups`, `/uoms`, the 3 badge reads, `/purchase-orders`) as Admin / InventoryManager / Storekeeper | all `200`; `/items` returned 129 rows of kinds Plain, Template and Variant |

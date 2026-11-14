@@ -5,9 +5,7 @@ import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
-import { KitchenStoresApiService } from '@data/inventory/kitchen-stores-api.service';
-import { StockApiService } from '@data/inventory/stock-api.service';
+import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenPlanIndex } from '@data/kitchen/kitchen-plan-index';
 import type { ProductionPlanDetail, ProductionPlanRequirementItem } from '@data/kitchen/models/production-plan.model';
 import { ProductionPlansApiService } from '@data/kitchen/production-plans-api.service';
@@ -170,8 +168,6 @@ interface ReleasablePlan {
 })
 export class ReleaseDrawer {
   private readonly api = inject(ProductionPlansApiService);
-  private readonly storesApi = inject(KitchenStoresApiService);
-  private readonly stockApi = inject(StockApiService);
   private readonly planIndex = inject(KitchenPlanIndex);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -220,23 +216,12 @@ export class ReleaseDrawer {
     return { request, buy: Math.max(0, Math.round((s.shortfallQty - request) * 1000) / 1000) };
   }
 
-  private async loadStore(kitchenId: string): Promise<void> {
-    if (this.storeBalance().has(kitchenId)) return;
-    if (!this.permissions.has(KitchenPermissions.Store.View) && !this.permissions.has(InventoryPermissions.Stock.View)) return;
-    let balance: Map<string, number> | null = null;
-    try {
-      const overview = await firstValueFrom(this.storesApi.overview(kitchenId));
-      const stores = overview.stores.filter((st) => st.isActive);
-      if (stores.length === 1) {
-        // WEBF-3: the whole store, not its first 200 rows — otherwise the release suggests buying stock already held.
-        const page = await this.stockApi.listAll(stores[0].warehouseId);
-        balance = new Map();
-        for (const r of page.items) balance.set(r.productId, (balance.get(r.productId) ?? 0) + r.quantity);
-      }
-    } catch {
-      balance = null;
-    }
-    this.storeBalance.update((m) => new Map(m).set(kitchenId, balance));
+  /** INV3-KITCHEN-DEFERRED (WD3): Inventory V3 has no kitchen-store read (`/kitchen-stores/overview`, `/stock` are gone),
+   * so the split is not offered - every kitchen reads «null» (the release asks for the whole shortfall, as with no single
+   * store). The kitchen plan reconnects it. */
+  private loadStore(kitchenId: string): Promise<void> {
+    if (!this.storeBalance().has(kitchenId)) this.storeBalance.update((m) => new Map(m).set(kitchenId, null));
+    return Promise.resolve();
   }
 
   protected mealName(id: string): string {
@@ -244,7 +229,7 @@ export class ReleaseDrawer {
   }
 
   protected productName(id: string): string {
-    return this.referenceStore.products().get(id)?.nameAr ?? '—';
+    return this.referenceStore.items().get(id)?.nameAr ?? '—';
   }
 
   private async load(kitchenId: string | null): Promise<void> {
@@ -267,7 +252,7 @@ export class ReleaseDrawer {
       releasable.map(async (plan) => {
         const items = await firstValueFrom(this.api.requirements(plan.id)).catch(() => [] as readonly ProductionPlanRequirementItem[]);
         const short = items.filter((i) => i.shortfallQty > 0);
-        this.referenceStore.resolveProducts(short.map((s) => s.productId));
+        this.referenceStore.resolveItems(short.map((s) => s.productId));
         const next = new Map(this.shortfalls());
         next.set(plan.id, short);
         this.shortfalls.set(next);

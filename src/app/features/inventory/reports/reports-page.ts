@@ -112,7 +112,7 @@ export class InventoryReportsPage {
   ]);
   private readonly productOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الأصناف' },
-    ...[...this.referenceStore.products().values()].map((p) => ({ value: p.id, label: p.nameAr })),
+    ...[...this.referenceStore.items().values()].map((p) => ({ value: p.id, label: p.nameAr })),
   ]);
   private readonly beneficiaryOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'اختر مستفيدًا' },
@@ -223,7 +223,7 @@ export class InventoryReportsPage {
       const employees = ids('employeeId');
       if (employees.length > 0) this.referenceStore.resolveEmployeeNames(employees);
       const products = ids('productId');
-      if (products.length > 0) this.referenceStore.resolveProducts(products);
+      if (products.length > 0) this.referenceStore.resolveItems(products);
       const warehouses = [...ids('warehouseId'), ...ids('sourceWarehouseId'), ...ids('destinationWarehouseId')];
       if (warehouses.length > 0) this.referenceStore.resolveWarehouses(warehouses);
       const suppliers = ids('supplierId');

@@ -150,7 +150,7 @@ export class KitExtraDrawer {
   protected readonly bounds = computed(() => {
     const d = this.detail.value();
     if (!d) return { minimum: 0, maximum: 0, step: 1 };
-    const fractions = this.referenceStore.products().get(d.extra.productId)?.allowsFractions ?? false;
+    const fractions = this.referenceStore.items().get(d.extra.productId)?.allowsFractions ?? false;
     return reduceBounds(d.extra.quantity, d.reduceMinimum, fractions);
   });
 

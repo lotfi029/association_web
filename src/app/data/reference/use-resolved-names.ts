@@ -21,7 +21,7 @@ export function useResolvedNames(idsSignal: Signal<readonly string[]>, kind: Res
     if (ids.length === 0) return;
     switch (kind) {
       case 'product':
-        referenceStore.resolveProducts(ids);
+        referenceStore.resolveItems(ids);
         break;
       case 'warehouse':
         referenceStore.resolveWarehouses(ids);

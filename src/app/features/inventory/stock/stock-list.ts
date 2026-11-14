@@ -58,7 +58,9 @@ export class StockPage {
    * `/api/inventory/batches` (200 at a time) until every batch of the warehouse is known — the old single 200-row
    * read left later batches as «—». `(none)` (an untracked product's implicit batch) reads «بدون دفعة». */
   protected batchNumber(batchId: string): string {
-    return this.referenceStore.batchLabel(this.warehouseId() || null, batchId);
+    // INV3-W1: V3 has no batches (this INV2 screen is replaced in W5).
+    void batchId;
+    return '—';
   }
 
   protected onWarehouseChange(value: string): void {
@@ -71,7 +73,7 @@ export class StockPage {
   protected readonly cellText = (row: StockPageResponse['items'][number], key: string): string => {
     switch (key) {
       case 'product':
-        return this.referenceStore.products().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
+        return this.referenceStore.items().get(row.productId)?.nameAr ?? '—'; // R1: never the id (D8)
       case 'warehouse':
         return this.referenceStore.warehouses().get(row.warehouseId)?.nameAr ?? '—';
       case 'batch':

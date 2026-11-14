@@ -257,7 +257,7 @@ export class ProductionDrawer {
   }
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—';
   }
 
   // ─── line quantities (Draft only) ────────────────────────────────────────────────────────
@@ -274,7 +274,7 @@ export class ProductionDrawer {
 
   /** W1 (M9.5 G5): the step of the line being edited. */
   protected lineStep(productId: string): number {
-    return quantityRules(this.referenceStore.products().get(productId)?.allowsFractions).step;
+    return quantityRules(this.referenceStore.items().get(productId)?.allowsFractions).step;
   }
 
   protected async saveLineQty(): Promise<void> {
@@ -284,7 +284,7 @@ export class ProductionDrawer {
     // W1 (M9.5 G5): the actual quantity follows the product's unit.
     const qtyError = !lineId
       ? 'الكمية الفعلية مطلوبة.'
-      : quantityError(qty, line ? this.referenceStore.products().get(line.productId)?.allowsFractions : undefined, { label: 'الكمية الفعلية' });
+      : quantityError(qty, line ? this.referenceStore.items().get(line.productId)?.allowsFractions : undefined, { label: 'الكمية الفعلية' });
     if (!lineId || qtyError || qty === null) {
       this.lineError.set(qtyError ?? 'الكمية الفعلية مطلوبة.');
       return;

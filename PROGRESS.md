@@ -10694,3 +10694,35 @@ the API PROGRESS (`webaf: 10/10 pass`, with a positive control).
 - **Reconcile card** (D18) on the lending dashboard, for `Stock.ViewAllWarehouses`.
 - **Data:** `LendableUnitSummary.sourceDocumentId`, `LendableUnitDetail.sourceDocumentId/Number`, no `batchId`; the
   item-page reads; `lr-baseline.ts` re-pointed at `366e5ad`. Route-gate list 26 → 23.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 errors / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 89 passed (89)`, `Tests 604 passed (604)` (+ `lending-rules.spec.ts`, the report redirect) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (23 listed file(s) …)`, down from 26 |
+| 5 | `node e2e/cloud/inv3w4.mjs` (API `inv-v3` @ `366e5ad`) | `inv3w4: all checks passed (18 rows)` |
+| 6 | `lrw`, `lrw3`, `lrw4`, `lrz`, `lrfix` (ported) | `ALL PASS` ×4; `LR-FIX web: all passed` |
+| 7 | `inv3w2b`, `inv3w3`, `fw inventory` | `35 steps, 0 failures`; `32 steps, 0 failures`; `fw: all checks passed (23 rows)` |
+
+**e2e quotes (`inv3w4`):**
+- «register 2 then 1 of the same item and warehouse → 3 units (AF-6) — 2 → 3»; «the balance follows the units (3) and D18
+  holds — balance 3»;
+- ««المستند المصدر» names the OB and opens its page — OB-2026-0080»;
+- «a quantity line offers the blanket with its balance, never the lending bed — … الرصيد 10»; «approving the request
+  drops the blanket balance by 4 — 10 → 6»;
+- ««العُهدة» opens from ?section=lending and counts 3 units, 3 available»; the units and events lists show 3 rows each;
+- «the old report link lands on the item page's «العُهدة»»;
+- «the reconcile card says the balances match the units» (InventoryManager); «Storekeeper: no reconcile card»;
+  zero 403 / 5xx for both roles.
+
+**Ported e2e steps (`// INV3-W:`):** `lrfix` 1.1 (no batch field, lending items only) and 3.2 (no balance for an opening
+loan); `lrw` 5.1 (the item page's lending toggle, `inv."Items"`); `lrw3` 3.1 and `lrz` A9.2 (the history on «العُهدة»);
+`lrz` A2.2 (the V3 ledger, VoucherType 6). **Deferred:** `lrw3` 4.1 (voucher labels) waits for W5's stock-ledger report.
+
+**Found while proving:** the first count of «العُهدة» rows also counted the donors and retirements tables; the list now
+has its own test id (`item-lending-list`).
+
+**Deferred:** the voucher-label check (W5); the unit list's own «المستند المصدر» column.

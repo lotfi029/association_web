@@ -131,11 +131,12 @@ try {
     const s = await login(browser, 'Storekeeper');
     await visit(s.page, '/home');
     const key = await pinsKey(s.page);
-    await s.page.evaluate((k) => localStorage.setItem(k, JSON.stringify(['kprod', 'invdocs'])), key);
+    // INV3-W: V3's «المستندات» page id is `docs` (INV2's stock entries page was `invdocs`, gone).
+    await s.page.evaluate((k) => localStorage.setItem(k, JSON.stringify(['kprod', 'docs'])), key);
     await s.page.reload();
     await s.page.waitForLoadState('networkidle');
     const pins = await s.page.$$eval('[data-pin-nav-id]', (els) => els.map((e) => e.getAttribute('data-pin-nav-id')));
-    proof.check('Storekeeper: a pin to «الإنتاج» (not allowed) is dropped and the stored list rewritten', JSON.stringify(pins) === '["invdocs"]' && (await stored(s.page, key)) === '["invdocs"]', `${pins.join(', ')}; stored ${await stored(s.page, key)}`);
+    proof.check('Storekeeper: a pin to «الإنتاج» (not allowed) is dropped and the stored list rewritten', JSON.stringify(pins) === '["docs"]' && (await stored(s.page, key)) === '["docs"]', `${pins.join(', ')}; stored ${await stored(s.page, key)}`);
     await proof.step(s, 'Storekeeper pins', { expectUrl: '/home' });
     await s.context.close();
   }

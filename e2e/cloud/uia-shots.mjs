@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { launch, log, login, visit } from './login.mjs';
 
 const [when = 'after', phase = 'P'] = process.argv.slice(2);
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'uia-w');
+// INV3-W: AMS_SHOTS_DIR writes a re-run elsewhere (docs/uia-w holds the historical UIA-W record).
+const OUT = process.env.AMS_SHOTS_DIR ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'uia-w');
 mkdirSync(OUT, { recursive: true });
 
 /** phase → [{ name, role, path, widths, prepare?(page) }] */

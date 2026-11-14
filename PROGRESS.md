@@ -10544,3 +10544,66 @@ The table is in the run-state doc, §4.
 - **Storekeeper tabs:** «الكل|الاستلام|الصرف|التحويل|التسوية», never OB. The dev Storekeeper holds `StockCounts.*`
   through an earlier override, so «التسوية» is correct for that user.
 - **Every step:** zero 403 and zero visible GUIDs.
+
+## INV3-W2b — documents: AF-8 in the browser, receive, load-lines, returns, amend, attachments, prefills, lending (2026-11-14)
+
+**API first (AF-8, owner's "add AF-8 before W2b"):** `inv-v3` `6660234` (stale-edit detection: `DocumentDetail.version`,
+`If-Match` on every document write → 409 `Doc.Stale`, `ETag` back) and `2d330c5` (`ETag` exposed through CORS). Proofs in
+the API PROGRESS (`webaf: 10/10 pass`, with a positive control).
+
+**What W2b adds** (decisions D-W2b-1…10 in `docs/INV3-WEB-RUN-STATE.md` §10):
+- **`documents-api`:** every write takes the document's `version` and returns `{ body, version }` from `ETag`. The page
+  chains header → lines on the returned version.
+- **The document page:**
+  - ST «استلام» dialog: received quantities, plus a shortfall reason when a line is short;
+  - SA «تحميل البنود»: all items, a group, or picked items, with the approval hint;
+  - lending serials or «ترقيم تلقائي» on OB/PR;
+  - ST unit picker from `/lendable-units`;
+  - attachments: upload, remove, download;
+  - prefills from `?purchaseOrderId=` (PO lines) and `?warehouseId=`.
+- **PO drawer:** «استلام» opens the V3 PR prefill. Draft receipts come from one `?purchaseOrderId=` read. The
+  `Kitchen.Store.*` alternatives are dropped from its receipt gates.
+- **Deleted:** `stock-counts-api.service.ts` and `models/stock-count.model.ts`.
+- **Found live and fixed:** a new SA's «تحميل البنود» loaded lines on the page instance that the `/new` → `/:id`
+  navigation had destroyed (D-W2b-2).
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 errors / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 87 passed (87)`, `Tests 594 passed (594)` (+3: receive, serials, PO remaining) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (35 listed file(s) …)`, down from 37 |
+| 5 | `node e2e/cloud/inv3w2b.mjs` (API `inv-v3` @ `2d330c5`, `ng serve` :4200) | `inv3w2b: 35 steps, 0 failures` — quoted below |
+| 6 | `node e2e/cloud/inv3w2.mjs` (W2a, re-run on the If-Match chain) | `inv3w2: 19 steps, 0 failures` |
+
+**e2e quotes (`inv3w2b`):**
+- **ST two-step:**
+  - «ST to a RequireReceiving warehouse → «في الطريق»»; «dispatch takes 10 from the source only» — `19→9; 24→24`;
+  - «a short receive with no reason is refused in the dialog» — `اذكر سبب العجز.`;
+  - «received → «معتمد» with the shortfall reason shown»; «the target gets 8, not 10» — `24 → 32`.
+- **SA:** «load-lines brings the oil with its system quantity» — `KPROOF-INV3 زيت … 9`; «the SA effect shows −1» —
+  `9 -1 8`; «SA submitted: oil −1» — `9 → 8`.
+- **Return and amend:**
+  - ««إنشاء مرتجع» opens a return Draft «مرتجع للمورد»»; «the return takes 1 back out» — `11 → 10`;
+  - «amend opens «<number>-1» as a Draft» — `PR-2026-0094 → PR-2026-0094-1`.
+- **Attachments:** «an SI to a family defaults to «إثبات استلام»» — `Proof`; «the upload is listed»; «remove takes it off
+  the list» — `لا توجد مرفقات.`
+- **AF-8:** «the second tab gets 409 Doc.Stale»; «…and reloads with «تم تعديل المستند من مستخدم آخر» showing the first
+  tab's 2» — `qty 2`.
+- **PO prefill:** «the vendor and the remaining 6»; «the saved receipt line carries purchaseOrderLineId» — `1`; «PO
+  receipt submitted → the PO is Received (4)».
+- **Lending:**
+  - «one serial for two units is flagged on the line»;
+  - «two lendable units with the typed serials»;
+  - «picking one unit: «اختيار القطع (1)» on the line»; «the saved ST line: quantity 1 with one unit id» — `1.000/1`;
+  - «the picked unit is now in the branch» — `KPROOF-INV3 مخزن الفرع`.
+- **Prefill and Arabic:** «?warehouseId= fills the SI source»; «the new-document page has no Latin words outside dir=ltr».
+- **Every step:** zero 403.
+
+**Deferred:**
+- the returnable-quantity figure on a return draft (no API source quantity, D-W2b-10);
+- the PO line units and AF-9 (W5);
+- `stock-entries-api` (its last two consumers, W5).
+

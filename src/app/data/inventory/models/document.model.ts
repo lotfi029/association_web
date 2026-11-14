@@ -136,6 +136,8 @@ export interface DocumentDetail {
   readonly lines: readonly DocumentLine[];
   readonly attachments: readonly DocumentAttachment[];
   readonly allowedActions: readonly DocAction[];
+  /** INV3-W AF-8: the row's version - sent back as `If-Match` on the next write. */
+  readonly version: string | null;
 }
 
 /** The prototype's «الأثر على المخزون»: per (item, warehouse) quantity and value before and after. */

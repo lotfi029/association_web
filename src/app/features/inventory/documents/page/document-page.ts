@@ -1,16 +1,21 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { withParsedBlobError } from '@core/http/blob-error';
+import { downloadFile } from '@core/http/download';
 import { money, number as formatNumber } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import { ItemsApiService } from '@data/inventory/items-api.service';
+import { LendingApiService } from '@data/inventory/lending-api.service';
+import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import type {
   DocAction,
+  DocumentAttachment,
   DocType,
   DocumentDetail,
   DocumentHeaderInput,
@@ -24,14 +29,35 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { ToastBus } from '@util/toast-bus';
-import { ACTION_LABELS, ADJUSTMENT_REASONS, DOC_META, canCreateDoc, docStatusPill, docTypeText, flowSteps, isDocType, warehouseFields } from '../shared/document-rules';
+import {
+  ACTION_LABELS,
+  ADJUSTMENT_REASONS,
+  ATTACHMENT_KINDS,
+  DOC_GATES,
+  DOC_META,
+  type ReceiveRow,
+  attachmentKindText,
+  canCreateDoc,
+  docStatusPill,
+  docTypeText,
+  flowSteps,
+  isDocType,
+  parseSerials,
+  poRemaining,
+  receiveProblem,
+  serialsProblem,
+  warehouseFields,
+} from '../shared/document-rules';
 import { FamilyPicker, ItemPicker } from '../shared/pickers';
 
 /** One editable line. Fields the screen doesn't edit yet (a PO line, a return's source line, serials, picked units)
@@ -83,8 +109,11 @@ const CONFLICT_TITLES = ['Conflict', 'Concurrency.Conflict', 'Doc.Stale'];
     RouterLink,
     AmsButton,
     AmsCard,
+    AmsCheckList,
     AmsConfirmDialog,
+    AmsDialog,
     AmsField,
+    AmsFileDrop,
     AmsIcon,
     AmsPill,
     AmsReasonDialog,
@@ -100,6 +129,9 @@ export class DocumentPage {
   private readonly router = inject(Router);
   private readonly api = inject(DocumentsApiService);
   private readonly itemsApi = inject(ItemsApiService);
+  private readonly lendingApi = inject(LendingApiService);
+  private readonly poApi = inject(PurchaseOrdersApiService);
+  private readonly http = inject(HttpClient);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
@@ -129,6 +161,32 @@ export class DocumentPage {
   protected readonly loading = signal(true);
   protected readonly confirmDelete = signal(false);
   protected readonly cancelOpen = signal(false);
+
+  // ─── W2b: ST receive ───
+  protected readonly receiveOpen = signal(false);
+  protected readonly receiveRows = signal<readonly (ReceiveRow & { readonly itemId: string; readonly unit: string })[]>([]);
+  protected readonly shortfallReason = signal('');
+  protected readonly receiveError = signal<string | null>(null);
+
+  // ─── W2b: SA load lines ───
+  protected readonly loadOpen = signal(false);
+  protected readonly loadMode = signal<'all' | 'group' | 'items'>('all');
+  protected readonly loadGroupId = signal<string | null>(null);
+  protected readonly loadItemIds = signal<readonly string[]>([]);
+  protected readonly loadLinesError = signal<string | null>(null);
+
+  // ─── W2b: ST lending units ───
+  protected readonly unitPickKey = signal<number | null>(null);
+  protected readonly unitPickOptions = signal<readonly CheckListOption[]>([]);
+  protected readonly unitPickValue = signal<readonly string[]>([]);
+  protected readonly unitPickError = signal<string | null>(null);
+
+  // ─── W2b: attachments ───
+  protected readonly attachKind = signal('Other');
+  protected readonly attachments = computed<readonly DocumentAttachment[]>(() => this.doc()?.attachments ?? []);
+  protected readonly attachmentKinds = ATTACHMENT_KINDS;
+  protected readonly attachmentKindText = attachmentKindText;
+  protected readonly downloadingId = signal<string | null>(null);
   private keySeq = 0;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Drops a load that a newer navigation overtook (RVF-LOW: a reused view). */
@@ -156,8 +214,15 @@ export class DocumentPage {
 
   /** The buttons, in order, from `allowedActions` only (`edit` is the page itself). */
   protected readonly actionButtons = computed<readonly DocAction[]>(() =>
-    (['submit', 'dispatch', 'return', 'amend', 'cancel', 'delete'] as const).filter((a) => this.actions().has(a)),
+    (['submit', 'dispatch', 'receive', 'return', 'amend', 'cancel', 'delete'] as const).filter((a) => this.actions().has(a)),
   );
+
+  /** Upload while Draft (the API refuses otherwise), with the type's attach permission. */
+  protected readonly canAttach = computed(() => !!this.doc() && this.status() === 'Draft' && this.has(DOC_GATES[this.type()].attach));
+  protected readonly canLoadLines = computed(() => this.isAdjustment() && this.editable());
+  /** SA above the approval threshold needs `Adjustments.Approve` - said up front, the API checks it at submit. */
+  protected readonly approvalHint = computed(() => this.isAdjustment() && !this.has('Inventory.Adjustments.Approve'));
+  protected readonly canPickUnits = computed(() => this.has('Inventory.Lending.View'));
 
   // ─── header options ───
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => {
@@ -251,19 +316,57 @@ export class DocumentPage {
     this.doc.set(null);
     const kind = q.get('receiptKind');
     const issueTo = q.get('issueTo');
+    // `warehouseId` (another screen's link) lands on the type's own warehouse field.
+    const wh = q.get('warehouseId');
+    const fields = warehouseFields(type);
+    const source = q.get('sourceWarehouseId') ?? (fields.source && wh ? wh : null);
+    const target = q.get('targetWarehouseId') ?? (!fields.source && wh ? wh : null);
     this.header.set({
       ...EMPTY_HEADER,
       postingDate: q.get('date') ?? todayCairo(),
-      sourceWarehouseId: q.get('sourceWarehouseId'),
-      targetWarehouseId: q.get('targetWarehouseId'),
+      sourceWarehouseId: source,
+      targetWarehouseId: target,
       receiptKind: type === 'PurchaseReceipt' ? ((kind === 'Purchase' || kind === 'Donation' ? kind : 'Donation') as ReceiptKind) : null,
       supplierId: q.get('supplierId'),
       issueTo: type === 'StockIssue' ? ((issueTo === 'Internal' ? 'Internal' : 'Family') as IssueTo) : null,
       familyId: q.get('familyId'),
       reason: q.get('reason'),
-      purchaseOrderId: q.get('purchaseOrderId'),
+      purchaseOrderId: type === 'PurchaseReceipt' ? q.get('purchaseOrderId') : null,
     });
     this.lines.set([this.blankLine()]);
+    const po = type === 'PurchaseReceipt' ? q.get('purchaseOrderId') : null;
+    if (po) void this.prefillFromPurchaseOrder(po);
+  }
+
+  /** `?type=pr&purchaseOrderId=` - a purchase receipt against an order: its vendor, its warehouse and one line per order
+   * line still to receive (in the order line's own unit, `purchaseOrderLineId` set). */
+  private async prefillFromPurchaseOrder(id: string): Promise<void> {
+    try {
+      const po = await firstValueFrom(this.poApi.get(id));
+      if (!this.isNew()) return;
+      this.header.update((h) => ({
+        ...h,
+        receiptKind: 'Purchase',
+        supplierId: po.supplierId ?? h.supplierId,
+        targetWarehouseId: po.warehouseId ?? h.targetWarehouseId,
+        purchaseOrderId: po.id,
+      }));
+      const rows = po.lines
+        .filter((l) => poRemaining(l) > 0)
+        .map<LineRow>((l) => ({
+          ...this.blankLine(),
+          itemId: l.productId,
+          uomId: l.uomId ?? null,
+          qty: poRemaining(l),
+          rate: l.estimatedUnitCost ?? null,
+          purchaseOrderLineId: l.id,
+        }));
+      if (rows.length > 0) this.lines.set(rows);
+      for (const r of rows) if (r.itemId) void this.ensureUoms(r.itemId);
+      this.reference.resolveSuppliers(po.supplierId ? [po.supplierId] : []);
+    } catch (error: unknown) {
+      this.handleError(error);
+    }
   }
 
   private applyDoc(doc: DocumentDetail): void {
@@ -301,6 +404,7 @@ export class DocumentPage {
     }));
     this.lines.set(rows.length || !this.actions().has('edit') ? rows : [this.blankLine()]);
     for (const r of rows) if (r.itemId) void this.ensureUoms(r.itemId);
+    this.attachKind.set(doc.header.docType === 'StockIssue' && doc.header.issueTo === 'Family' ? 'Proof' : 'Other');
     this.dirty.set(false);
   }
 
@@ -350,13 +454,70 @@ export class DocumentPage {
 
   protected setItem(key: number, itemId: string | null): void {
     const item = itemId ? this.reference.items().get(itemId) : undefined;
-    // A lending item in OB / PR is numbered automatically unless serials are typed (W2b adds the serials field).
-    this.patchLine(key, { itemId, uomId: null, autoNumber: !!item?.isLendable && this.hasRate(), serialNumbers: null });
+    // A lending item in OB / PR is numbered automatically until the user switches to typed serials; in ST the units are
+    // picked (the quantity is their count).
+    this.patchLine(key, { itemId, uomId: null, autoNumber: !!item?.isLendable && this.hasRate(), serialNumbers: null, unitIds: null });
     if (itemId) void this.ensureUoms(itemId);
   }
 
-  /** The lending items an OB / PR may hold (numbered units); SI and SA refuse them, ST picks units (W2b). */
-  protected readonly lendableAllowed = computed(() => this.type() === 'OpeningBalance' || this.type() === 'PurchaseReceipt');
+  /** The lending items a type may hold: OB / PR (numbered on submit) and ST (picked units, one step only - the API
+   * refuses a two-step target with its own text). SI and SA refuse them. */
+  protected readonly lendableAllowed = computed(
+    () => this.type() === 'OpeningBalance' || this.type() === 'PurchaseReceipt' || this.type() === 'StockTransfer',
+  );
+
+  protected isLendable(line: LineRow): boolean {
+    return !!line.itemId && !!this.reference.items().get(line.itemId)?.isLendable;
+  }
+
+  /** OB / PR lending line: «ترقيم تلقائي» on, or one serial per unit. */
+  protected setAutoNumber(key: number, on: boolean): void {
+    this.patchLine(key, { autoNumber: on, serialNumbers: on ? null : [] });
+  }
+
+  protected setSerials(key: number, text: string): void {
+    this.patchLine(key, { serialNumbers: parseSerials(text) });
+  }
+
+  protected serialsText(line: LineRow): string {
+    return (line.serialNumbers ?? []).join('\n');
+  }
+
+  // ─── ST: pick the lending units that move ───
+  protected async openUnitPicker(line: LineRow): Promise<void> {
+    const source = this.header().sourceWarehouseId;
+    this.unitPickError.set(null);
+    if (!line.itemId || !source) {
+      this.formError.set('اختر المخزن المُرسِل والصنف أولًا.');
+      return;
+    }
+    this.unitPickKey.set(line.key);
+    this.unitPickValue.set(line.unitIds ?? []);
+    this.unitPickOptions.set([]);
+    try {
+      const page = await firstValueFrom(this.lendingApi.units({ productId: line.itemId, warehouseId: source, status: 'Available', page: 0, pageSize: 200 }));
+      const picked = new Set(line.unitIds ?? []);
+      const options = page.items.map((u) => ({ value: u.id, label: u.serialNumber ? `${u.unitNumber} · ${u.serialNumber}` : u.unitNumber }));
+      // A unit already on the line stays listed (its status may have moved since).
+      for (const id of picked) if (!options.some((o) => o.value === id)) options.push({ value: id, label: 'قطعة مختارة سابقًا' });
+      this.unitPickOptions.set(options);
+    } catch (error: unknown) {
+      this.unitPickError.set(this.textOf(error));
+    }
+  }
+
+  protected confirmUnits(): void {
+    const key = this.unitPickKey();
+    if (key === null) return;
+    const ids = this.unitPickValue();
+    if (ids.length === 0) {
+      this.unitPickError.set('اختر قطعة واحدة على الأقل.');
+      return;
+    }
+    this.patchLine(key, { unitIds: ids, qty: ids.length, uomId: null });
+    this.unitPickKey.set(null);
+    this.scheduleSave();
+  }
 
   private async ensureUoms(itemId: string): Promise<void> {
     if (this.uomsByItem().has(itemId)) return;
@@ -415,6 +576,8 @@ export class DocumentPage {
     if (q === null || q === undefined) return null;
     if (q < 0) return 'لا تكون الكمية سالبة.';
     if (!this.allowsFractions(line) && !Number.isInteger(q)) return 'هذه الوحدة لا تقبل الكسور.';
+    if (this.isLendable(line) && this.hasRate() && !this.isReturn()) return serialsProblem(line.autoNumber, line.serialNumbers, q * this.factorOf(line));
+    if (this.isLendable(line) && this.type() === 'StockTransfer' && (line.unitIds?.length ?? 0) !== q) return 'اختر القطع التي تُنقل (عددها = الكمية).';
     return null;
   }
 
@@ -517,8 +680,10 @@ export class DocumentPage {
         return created.id;
       }
       const id = this.doc()!.header.id;
-      await firstValueFrom(this.api.updateHeader(this.type(), id, header));
-      await firstValueFrom(this.api.replaceLines(this.type(), id, lines));
+      // AF-8: header then lines, each naming the version it was made from; the header's ETag is the lines' version.
+      const afterHeader = await firstValueFrom(this.api.updateHeader(this.type(), id, header, this.doc()!.version));
+      const version = afterHeader.version ?? (await firstValueFrom(this.api.getById(id))).version;
+      await firstValueFrom(this.api.replaceLines(this.type(), id, lines, version));
       const doc = await firstValueFrom(this.api.getById(id));
       this.applyDoc(doc);
       if (!options.quiet) this.toast.show('حُفظت المسودة.', 'success');
@@ -551,6 +716,10 @@ export class DocumentPage {
       this.cancelOpen.set(true);
       return;
     }
+    if (action === 'receive') {
+      this.openReceive();
+      return;
+    }
     const d = this.doc();
     if (!d) return;
     if ((action === 'submit' || action === 'dispatch') && this.dirty()) {
@@ -560,25 +729,26 @@ export class DocumentPage {
     this.formError.set(null);
     try {
       const type = d.header.docType;
+      const v = this.doc()?.version ?? d.version;
       switch (action) {
         case 'submit': {
-          const r = await firstValueFrom(this.api.submit(type, d.header.id));
+          const r = (await firstValueFrom(this.api.submit(type, d.header.id, v))).body;
           this.toast.show(r.status === 'InTransit' ? `أُرسل ${r.number} — في الطريق حتى الاستلام.` : `اعتُمد ${r.number}.`, 'success');
           break;
         }
         case 'dispatch': {
-          const r = await firstValueFrom(this.api.dispatch(d.header.id));
+          const r = (await firstValueFrom(this.api.dispatch(d.header.id, v))).body;
           this.toast.show(`أُرسل ${r.number} — في الطريق حتى الاستلام.`, 'success');
           break;
         }
         case 'amend': {
-          const r = await firstValueFrom(this.api.amend(type, d.header.id));
+          const r = (await firstValueFrom(this.api.amend(type, d.header.id, v))).body;
           this.toast.show(`أُنشئت النسخة المعدّلة ${r.number}.`, 'success');
           await this.router.navigate(['/inventory/documents', r.id]);
           return;
         }
         case 'return': {
-          const r = await firstValueFrom(this.api.createReturn(type as 'PurchaseReceipt' | 'StockIssue', d.header.id));
+          const r = (await firstValueFrom(this.api.createReturn(type as 'PurchaseReceipt' | 'StockIssue', d.header.id, v))).body;
           this.toast.show(`أُنشئ المرتجع ${r.number} — حدّد الكميات المرتجعة.`, 'success');
           await this.router.navigate(['/inventory/documents', r.id]);
           return;
@@ -599,7 +769,7 @@ export class DocumentPage {
     if (!d) return;
     this.busy.set(true);
     try {
-      const r = await firstValueFrom(this.api.cancel(d.header.docType, d.header.id, reason));
+      const r = (await firstValueFrom(this.api.cancel(d.header.docType, d.header.id, reason, d.version))).body;
       this.cancelOpen.set(false);
       this.toast.show(`أُلغي ${r.number} وكُتبت حركات عكسية.`, 'success');
       await this.load(d.header.id);
@@ -616,7 +786,7 @@ export class DocumentPage {
     if (!d) return;
     this.busy.set(true);
     try {
-      await firstValueFrom(this.api.delete(d.header.docType, d.header.id));
+      await firstValueFrom(this.api.delete(d.header.docType, d.header.id, d.version));
       this.confirmDelete.set(false);
       this.toast.show('حُذفت المسودة.', 'success');
       void this.router.navigate(['/inventory/documents'], { queryParams: { tab: null } });
@@ -626,6 +796,156 @@ export class DocumentPage {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  // ─── ST receive ───
+  private openReceive(): void {
+    const d = this.doc();
+    if (!d) return;
+    this.receiveRows.set(
+      d.lines.map((l) => ({ lineId: l.id, itemId: l.itemId, qty: l.qty, received: l.qty, unit: this.unitNameOf(l.itemId, l.uomId, l.stockUomId) })),
+    );
+    this.shortfallReason.set('');
+    this.receiveError.set(null);
+    this.receiveOpen.set(true);
+  }
+
+  private unitNameOf(itemId: string, uomId: string, stockUomId: string): string {
+    return uomId === stockUomId ? (this.reference.items().get(itemId)?.unitNameAr ?? this.reference.units().get(uomId)?.nameAr ?? '—') : (this.reference.units().get(uomId)?.nameAr ?? '—');
+  }
+
+  protected setReceived(lineId: string, value: number | null): void {
+    this.receiveRows.update((rows) => rows.map((r) => (r.lineId === lineId ? { ...r, received: value } : r)));
+  }
+
+  protected readonly receiveShort = computed(() => this.receiveRows().some((r) => (r.received ?? 0) < r.qty));
+
+  protected async confirmReceive(): Promise<void> {
+    const d = this.doc();
+    if (!d) return;
+    const problem = receiveProblem(this.receiveRows(), this.shortfallReason());
+    if (problem) {
+      this.receiveError.set(problem);
+      return;
+    }
+    this.busy.set(true);
+    try {
+      const lines = this.receiveRows().map((r) => ({ lineId: r.lineId, receivedQty: r.received ?? 0 }));
+      const reason = this.receiveShort() ? this.shortfallReason().trim() : null;
+      const r = (await firstValueFrom(this.api.receive(d.header.id, lines, reason, d.version))).body;
+      this.receiveOpen.set(false);
+      this.toast.show(reason ? `استُلم ${r.number} مع عجز مسجَّل.` : `استُلم ${r.number} بالكامل.`, 'success');
+      await this.load(d.header.id);
+    } catch (error: unknown) {
+      this.receiveOpen.set(false);
+      this.handleError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // ─── SA load lines ───
+  protected openLoadLines(): void {
+    this.loadMode.set('all');
+    this.loadGroupId.set(null);
+    this.loadItemIds.set([]);
+    this.loadLinesError.set(null);
+    this.loadOpen.set(true);
+  }
+
+  protected readonly loadModeOptions: readonly FieldOption[] = [
+    { value: 'all', label: 'كل الأصناف التي لها رصيد في المخزن' },
+    { value: 'group', label: 'أصناف قسم' },
+    { value: 'items', label: 'أصناف أختارها' },
+  ];
+  protected readonly itemCheckOptions = computed<readonly CheckListOption[]>(() =>
+    [...this.reference.activeItems().values()].filter((i) => !i.isLendable).map((i) => ({ value: i.id, label: `${i.code} · ${i.nameAr}` })),
+  );
+
+  protected async confirmLoadLines(): Promise<void> {
+    const mode = this.loadMode();
+    if (mode === 'group' && !this.loadGroupId()) return this.loadLinesError.set('اختر القسم.');
+    if (mode === 'items' && this.loadItemIds().length === 0) return this.loadLinesError.set('اختر صنفًا واحدًا على الأقل.');
+    const groupId = mode === 'group' ? this.loadGroupId() : null;
+    const itemIds = mode === 'items' ? this.loadItemIds() : null;
+    const done = (n: number) =>
+      this.toast.show(n > 0 ? `حُمِّل ${formatNumber(n)} بندًا برصيد النظام — أدخل المعدود.` : 'لا توجد أصناف جديدة لتحميلها.', 'success');
+    this.busy.set(true);
+    try {
+      if (this.isNew()) {
+        // A new draft is created, its lines loaded, and only then the page moves to its id: `/new` and `/:id` are two
+        // routes, so the move builds a new page that reads the finished document (this one is destroyed).
+        const invalid = this.validate();
+        if (invalid) return this.loadLinesError.set(invalid);
+        const { header, lines } = this.body();
+        const created = await firstValueFrom(this.api.create(this.type(), header, lines));
+        const fresh = await firstValueFrom(this.api.getById(created.id));
+        const r = (await firstValueFrom(this.api.loadLines(created.id, groupId, itemIds, fresh.version))).body;
+        this.loadOpen.set(false);
+        done(r.lines);
+        await this.router.navigate(['/inventory/documents', created.id], { replaceUrl: true });
+        return;
+      }
+      if (this.dirty() && (await this.save({ quiet: true })) === null) return;
+      const id = this.doc()!.header.id;
+      const r = (await firstValueFrom(this.api.loadLines(id, groupId, itemIds, this.doc()!.version))).body;
+      this.loadOpen.set(false);
+      done(r.lines);
+      await this.load(id);
+    } catch (error: unknown) {
+      this.loadOpen.set(false);
+      this.handleError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  // ─── attachments ───
+  protected async upload(file: File): Promise<void> {
+    const d = this.doc();
+    if (!d) return;
+    this.busy.set(true);
+    try {
+      await firstValueFrom(this.api.uploadAttachment(d.header.docType, d.header.id, file, this.attachKind(), d.version));
+      this.toast.show('أُرفق الملف.', 'success');
+      await this.load(d.header.id);
+    } catch (error: unknown) {
+      this.handleError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async removeAttachment(a: DocumentAttachment): Promise<void> {
+    const d = this.doc();
+    if (!d) return;
+    this.busy.set(true);
+    try {
+      await firstValueFrom(this.api.removeAttachment(d.header.docType, d.header.id, a.id, d.version));
+      this.toast.show('أُزيل المرفق.', 'success');
+      await this.load(d.header.id);
+    } catch (error: unknown) {
+      this.handleError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async download(a: DocumentAttachment): Promise<void> {
+    const d = this.doc();
+    if (!d) return;
+    this.downloadingId.set(a.id);
+    try {
+      await downloadFile(this.http, this.api.attachmentUrl(d.header.docType, d.header.id, a.id), { fallbackName: a.originalName });
+    } catch (error: unknown) {
+      this.toast.show(this.textOf(await withParsedBlobError(error)), 'danger');
+    } finally {
+      this.downloadingId.set(null);
+    }
+  }
+
+  private textOf(error: unknown): string {
+    return error instanceof HttpErrorResponse ? this.errors.messageFor(error) : 'حدث خطأ غير متوقع.';
   }
 
   /** The server's own sentence; a 409 from a concurrent write reloads the page (WC7). */

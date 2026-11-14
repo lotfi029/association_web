@@ -182,9 +182,14 @@
         البنود
         <small>{{ isAdjustment() ? 'أدخل الكمية المعدودة فعليًا بوحدة المخزون' : 'كل سطر بأي وحدة لها تحويل — يُخزَّن بوحدة المخزون' }}</small>
       </h2>
-      @if (editable()) {
-        <ams-button size="sm" data-testid="doc-add-line" (click)="addLine()"><ams-icon name="plus" [size]="14" /> سطر</ams-button>
-      }
+      <span class="lines__tools">
+        @if (canLoadLines()) {
+          <ams-button size="sm" variant="secondary" data-testid="doc-load-lines" [disabled]="busy()" (click)="openLoadLines()">تحميل البنود</ams-button>
+        }
+        @if (editable()) {
+          <ams-button size="sm" data-testid="doc-add-line" (click)="addLine()"><ams-icon name="plus" [size]="14" /> سطر</ams-button>
+        }
+      </span>
     </div>
     <div class="lines__scroll" tabindex="0" role="region" aria-label="بنود المستند" (focusout)="onLinesBlur()">
       <table class="lines">
@@ -219,8 +224,40 @@
                 } @else {
                   <span>{{ line.itemId ? itemName(line.itemId) : '—' }}</span>
                 }
-                @if (line.autoNumber) {
-                  <small class="muted">صنف عهدة — تُرقَّم القطع تلقائيًا</small>
+                @if (isLendable(line) && hasRate() && !isReturn()) {
+                  <div class="lend" data-testid="doc-line-lending">
+                    <label class="lend__auto">
+                      <input
+                        type="checkbox"
+                        data-testid="doc-line-auto"
+                        [disabled]="!editable()"
+                        [checked]="line.autoNumber"
+                        (change)="setAutoNumber(line.key, $any($event.target).checked)"
+                      />
+                      ترقيم تلقائي للقطع
+                    </label>
+                    @if (!line.autoNumber) {
+                      <ams-field
+                        kind="textarea"
+                        label="الأرقام التسلسلية (سطر لكل قطعة)"
+                        data-testid="doc-line-serials"
+                        [disabled]="!editable()"
+                        [value]="serialsText(line)"
+                        (valueChange)="setSerials(line.key, $any($event) ?? '')"
+                      />
+                    }
+                  </div>
+                }
+                @if (isLendable(line) && type() === 'StockTransfer') {
+                  <div class="lend">
+                    @if (editable() && canPickUnits()) {
+                      <ams-button size="sm" variant="secondary" data-testid="doc-line-pick-units" (click)="openUnitPicker(line)">
+                        اختيار القطع ({{ line.unitIds?.length ?? 0 }})
+                      </ams-button>
+                    } @else {
+                      <small class="muted">قطع عهدة: {{ line.unitIds?.length ?? 0 }}</small>
+                    }
+                  </div>
                 }
               </td>
               @if (isAdjustment()) {
@@ -257,7 +294,7 @@
                   <ams-field
                     kind="number"
                     aria-label="الكمية"
-                    [disabled]="!editable()"
+                    [disabled]="!editable() || (isLendable(line) && type() === 'StockTransfer')"
                     [step]="stepOf(line)"
                     [minValue]="0"
                     [error]="lineError(line)"
@@ -299,6 +336,11 @@
         </tbody>
       </table>
     </div>
+    @if (approvalHint() && editable()) {
+      <p class="lines__hint" data-testid="doc-approval-hint">
+        إذا تجاوزت قيمة التسوية حد الاعتماد المحدد في الإعدادات، يعتمدها من يملك صلاحية «اعتماد التسويات».
+      </p>
+    }
     @if (type() === 'PurchaseReceipt' && header().receiptKind === 'Donation') {
       <p class="lines__hint">التبرع العيني يُسجَّل بقيمته التقديرية (سعر أكبر من صفر) حتى لا يخفض متوسط التكلفة.</p>
     }
@@ -376,6 +418,133 @@
       }
     </ams-card>
   }
+
+  @if (doc(); as d) {
+    @if (attachments().length > 0 || canAttach()) {
+      <ams-card heading="المرفقات" data-testid="doc-attachments">
+        @for (a of attachments(); track a.id) {
+          <div class="attach">
+            <span class="attach__name">
+              <b>{{ attachmentKindText(a.kind) }}</b> · <span dir="ltr">{{ a.originalName }}</span>
+            </span>
+            <span class="attach__actions">
+              <ams-button size="sm" variant="ghost" [disabled]="downloadingId() === a.id" (click)="download(a)">تنزيل</ams-button>
+              @if (canAttach()) {
+                <ams-button size="sm" variant="ghost" data-testid="doc-attachment-remove" [disabled]="busy()" (click)="removeAttachment(a)">إزالة</ams-button>
+              }
+            </span>
+          </div>
+        } @empty {
+          <p class="muted">لا توجد مرفقات.</p>
+        }
+        @if (canAttach()) {
+          <div class="attach__add">
+            <ams-field label="نوع المرفق" kind="select" [options]="attachmentKinds" [value]="attachKind()" (valueChange)="attachKind.set($any($event) || 'Other')" />
+            <ams-file-drop data-testid="doc-attachment-drop" [disabled]="busy()" (fileSelected)="upload($event)" />
+          </div>
+        }
+      </ams-card>
+    }
+  }
+
+  <ams-dialog
+    [(open)]="receiveOpen"
+    title="استلام التحويل"
+    subtitle="أدخل ما وصل فعلًا لكل سطر. أي عجز يُسجَّل بسببه ولا يُضاف إلى المخزن المستلم."
+    size="md"
+    saveLabel="تأكيد الاستلام"
+    testId="doc-receive-dialog"
+    [busy]="busy()"
+    (saved)="confirmReceive()"
+  >
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الصنف</th>
+          <th class="num">المُرسَل</th>
+          <th class="lines__qty">المستلم</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of receiveRows(); track r.lineId) {
+          <tr>
+            <td>{{ itemName(r.itemId) }}</td>
+            <td class="num">{{ formatNumber(r.qty) }} {{ r.unit }}</td>
+            <td>
+              <ams-field
+                kind="number"
+                aria-label="الكمية المستلمة"
+                [minValue]="0"
+                [maxValue]="r.qty"
+                [value]="$any(r.received)"
+                (valueChange)="setReceived(r.lineId, $any($event))"
+              />
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (receiveShort()) {
+      <ams-field
+        kind="textarea"
+        label="سبب العجز"
+        data-testid="doc-shortfall-reason"
+        [value]="shortfallReason()"
+        (valueChange)="shortfallReason.set($any($event) ?? '')"
+      />
+    }
+    @if (receiveError(); as e) {
+      <p class="form-error" role="alert">{{ e }}</p>
+    }
+  </ams-dialog>
+
+  <ams-dialog
+    [(open)]="loadOpen"
+    title="تحميل البنود"
+    subtitle="يُضاف سطر لكل صنف برصيد النظام الحالي، ثم تُدخل الكمية المعدودة."
+    size="md"
+    saveLabel="تحميل"
+    testId="doc-load-dialog"
+    [busy]="busy()"
+    (saved)="confirmLoadLines()"
+  >
+    <ams-field label="ما الذي يُحمَّل" kind="select" [options]="loadModeOptions" [value]="loadMode()" (valueChange)="loadMode.set($any($event))" />
+    @if (loadMode() === 'group') {
+      <ams-field
+        label="القسم"
+        kind="select"
+        [options]="reference.categoryOptions()"
+        [value]="loadGroupId() ?? ''"
+        (valueChange)="loadGroupId.set($any($event) || null)"
+      />
+    }
+    @if (loadMode() === 'items') {
+      <ams-check-list label="الأصناف" [options]="itemCheckOptions()" [(value)]="loadItemIds" />
+    }
+    @if (loadLinesError(); as e) {
+      <p class="form-error" role="alert">{{ e }}</p>
+    }
+  </ams-dialog>
+
+  <ams-dialog
+    [open]="unitPickKey() !== null"
+    title="اختيار القطع"
+    subtitle="القطع المتاحة في المخزن المُرسِل. عدد القطع المختارة هو كمية السطر."
+    size="md"
+    saveLabel="اعتماد الاختيار"
+    testId="doc-units-dialog"
+    (saved)="confirmUnits()"
+    (closed)="unitPickKey.set(null)"
+  >
+    @if (unitPickOptions().length === 0 && !unitPickError()) {
+      <p class="muted">لا توجد قطع متاحة لهذا الصنف في المخزن المُرسِل.</p>
+    } @else {
+      <ams-check-list label="القطع" [options]="unitPickOptions()" [(value)]="unitPickValue" />
+    }
+    @if (unitPickError(); as e) {
+      <p class="form-error" role="alert">{{ e }}</p>
+    }
+  </ams-dialog>
 
   <ams-confirm-dialog
     [(open)]="confirmDelete"

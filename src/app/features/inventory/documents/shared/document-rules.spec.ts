@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { DOC_GATES, DOC_TABS, DOC_TYPES, canCreateDoc, docStatusPill, docTypeOfTab, docTypeText, flowSteps, primaryWarehouse, warehouseFields } from './document-rules';
+import {
+  DOC_GATES,
+  DOC_TABS,
+  DOC_TYPES,
+  canCreateDoc,
+  docStatusPill,
+  docTypeOfTab,
+  docTypeText,
+  flowSteps,
+  parseSerials,
+  poRemaining,
+  primaryWarehouse,
+  receiveProblem,
+  serialsProblem,
+  warehouseFields,
+} from './document-rules';
 import { INV3_BASELINE } from '@data/inventory/inv3-baseline';
 import * as catalog from '@core/permissions/permissions';
 
@@ -41,3 +56,27 @@ describe('INV3-W2 document rules', () => {
     expect([...INV3_BASELINE.documentActions].sort()).toEqual(['amend', 'cancel', 'delete', 'dispatch', 'edit', 'receive', 'return', 'submit']);
   });
 });
+
+describe('W2b rules', () => {
+  it('receive needs a reason only when a line is short', () => {
+    expect(receiveProblem([{ lineId: 'a', qty: 10, received: 10 }], '')).toBeNull();
+    expect(receiveProblem([{ lineId: 'a', qty: 10, received: 8 }], '')).toBe('اذكر سبب العجز.');
+    expect(receiveProblem([{ lineId: 'a', qty: 10, received: 8 }], 'كسر')).toBeNull();
+    expect(receiveProblem([{ lineId: 'a', qty: 10, received: 11 }], '')).toBe('لا تزيد الكمية المستلمة على المُرسَلة.');
+    expect(receiveProblem([{ lineId: 'a', qty: 10, received: null }], '')).toBe('أدخل الكمية المستلمة لكل سطر.');
+  });
+
+  it('serials: one per unit, no duplicates, none with auto numbering', () => {
+    expect(parseSerials('A1\nA2, A3\n\n')).toEqual(['A1', 'A2', 'A3']);
+    expect(serialsProblem(true, null, 3)).toBeNull();
+    expect(serialsProblem(false, ['A1', 'A2'], 3)).toContain('لا يساوي');
+    expect(serialsProblem(false, ['A1', 'A1'], 2)).toBe('رقم تسلسلي مكرر.');
+    expect(serialsProblem(false, ['A1', 'A2'], 2)).toBeNull();
+  });
+
+  it('PO remaining is quantity minus received, never below zero', () => {
+    expect(poRemaining({ quantity: 10, receivedQuantity: 4 })).toBe(6);
+    expect(poRemaining({ quantity: 10, receivedQuantity: 12 })).toBe(0);
+  });
+});
+

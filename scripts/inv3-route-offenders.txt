@@ -9,14 +9,12 @@ src/app/data/inventory/models/batch.model.ts
 src/app/data/inventory/models/inventory.model.ts
 src/app/data/inventory/models/kitchen-request.model.ts
 src/app/data/inventory/models/kitchen-store.model.ts
-src/app/data/inventory/models/stock-count.model.ts
 src/app/data/inventory/models/stock-entry.model.ts
 src/app/data/inventory/models/stock.model.ts
 src/app/data/inventory/models/transaction.model.ts
 src/app/data/inventory/products-api.service.ts
 src/app/data/inventory/reports-api.service.ts
 src/app/data/inventory/stock-api.service.ts
-src/app/data/inventory/stock-counts-api.service.ts
 src/app/data/inventory/stock-entries-api.service.ts
 src/app/data/inventory/transactions-api.service.ts
 src/app/data/inventory/units-api.service.ts

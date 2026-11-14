@@ -146,7 +146,7 @@
         <span>أذونات الاستلام المسودة لهذا الأمر:</span>
         @for (r of draftReceipts(); track r.id) {
           @if (canOpenReceipts()) {
-            <a dir="ltr" [routerLink]="['/inventory/stock-entries', r.id]">{{ r.number }}</a>
+            <a dir="ltr" [routerLink]="['/inventory/documents', r.id]">{{ r.number }}</a>
           } @else {
             <span dir="ltr">{{ r.number }}</span>
           }

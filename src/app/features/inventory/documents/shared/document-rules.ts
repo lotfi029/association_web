@@ -150,3 +150,51 @@ export function flowSteps(twoStep: boolean): readonly { readonly status: DocStat
         { status: 'Submitted', label: 'معتمد' },
       ];
 }
+
+/** The attachment kinds a document page offers (API `AttachmentKind`; Signature/Pledge belong to lending). */
+export const ATTACHMENT_KINDS: readonly { readonly value: string; readonly label: string }[] = [
+  { value: 'Proof', label: 'إثبات استلام' },
+  { value: 'Photo', label: 'صورة' },
+  { value: 'Other', label: 'مستند آخر' },
+];
+
+export function attachmentKindText(kind: string): string {
+  return ATTACHMENT_KINDS.find((k) => k.value === kind)?.label ?? (kind === 'Signature' ? 'توقيع' : kind === 'Pledge' ? 'تعهد' : 'مرفق');
+}
+
+/** ST receive: a line received below its dispatched quantity needs a shortfall reason (API
+ * `TransferShortfallReasonRequired`); received never above dispatched or below zero. */
+export interface ReceiveRow {
+  readonly lineId: string;
+  readonly qty: number;
+  readonly received: number | null;
+}
+
+export function receiveProblem(rows: readonly ReceiveRow[], reason: string): string | null {
+  if (rows.some((r) => r.received === null || r.received < 0)) return 'أدخل الكمية المستلمة لكل سطر.';
+  if (rows.some((r) => (r.received ?? 0) > r.qty)) return 'لا تزيد الكمية المستلمة على المُرسَلة.';
+  if (rows.some((r) => (r.received ?? 0) < r.qty) && !reason.trim()) return 'اذكر سبب العجز.';
+  return null;
+}
+
+/** A lending item in OB / PR: either numbered automatically, or one serial per stock unit. */
+export function parseSerials(text: string): string[] {
+  return text
+    .split(/\r?\n|,/)
+    .map((x) => x.trim())
+    .filter((x) => x.length > 0);
+}
+
+export function serialsProblem(autoNumber: boolean, serials: readonly string[] | null, stockQty: number | null): string | null {
+  if (autoNumber || stockQty === null) return null;
+  const list = serials ?? [];
+  if (list.length !== stockQty) return `عدد الأرقام التسلسلية (${list.length}) لا يساوي الكمية (${stockQty}).`;
+  if (new Set(list).size !== list.length) return 'رقم تسلسلي مكرر.';
+  return null;
+}
+
+/** A PO line still to receive, in the PO line's own unit (the API keeps `receivedQuantity` in that unit). */
+export function poRemaining(line: { readonly quantity: number; readonly receivedQuantity: number }): number {
+  return Math.max(0, Math.round((line.quantity - line.receivedQuantity) * 1000) / 1000);
+}
+

@@ -331,3 +331,36 @@
   font-weight: 400;
   color: var(--text-2);
 }
+
+.lend {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.lend__auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.lines__tools {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.attach {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.attach__add {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}

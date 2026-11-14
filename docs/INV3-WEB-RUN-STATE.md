@@ -74,6 +74,10 @@ Rules that hold for **every** V3 endpoint the web uses (checked, not assumed):
 **`status`:** `Draft`, `Submitted`, `InTransit`, `Cancelled`.
 
 ## 2. Concurrency contract (WC7)
+> **Superseded at W2b by AF-8 (API `6660234`, `2d330c5`):** `DocumentDetail.version` (the row's `xmin`) travels back as
+> `If-Match` on every document write; a stale one is 409 `Doc.Stale`; each write answers the new version as `ETag`
+> (exposed through CORS). The text below is the W0 state, kept as the record.
+
 - **No version travels from the client.** `DocumentDetail` has no version field, and no endpoint reads `If-Match`.
 - **How the server serialises writes:** every document write runs `DocumentLoad.ForWriteAsync`, which takes
   `SELECT … FOR UPDATE` on the document row before reading it, and `xmin` is the row version on `StockDocuments` and
@@ -105,14 +109,14 @@ Rules that hold for **every** V3 endpoint the web uses (checked, not assumed):
 ## 4. API follow-ups (AF)
 | AF | What | Needed by | Status |
 |---|---|---|---|
-| AF-1 | **done (API `8ef1982`)** — `GET /api/inventory/documents/{id}`: `RequireAnyPermission` over the five View permissions; warehouse scope; a missing, out-of-scope **or wrong-type** document → 404 (never 403). Proof: a `StockEntries.View`-only caller gets 404 on an SA and 200 on a PR. | W2 | open |
+| AF-1 | `GET /api/inventory/documents/{id}`: `RequireAnyPermission` over the five View permissions; warehouse scope; a missing, out-of-scope **or wrong-type** document → 404 (never 403). Proof: a `StockEntries.View`-only caller gets 404 on an SA and 200 on a PR. | W2 | **done (API `8ef1982`)** |
 | AF-2 | **done (API `a580760`)** — `GET /items?ids=` (≤ 200, inactive included) for R1. **Also needed:** a way to ask for stock items only. Today `kind` takes one value, and a picker needs Plain + Variant: add `kind=Stock`, or accept a comma list. A slim lookup shape is not needed: `ItemSummary` is already slim (no balances). | W1 | **done (API `a580760`)** |
 | AF-3 | The role × route gate table (§5). | W0 | **done** (gaps G1–G6 below) |
 | AF-4 | `GET /api/inventory/families/{familyId}/issues`: paged plus a total, **no warehouse scope**, read-only, gated **`Inventory.StockEntries.View`**. That is INV2's `/stock-entries/by-family/{familyId}` gate, read from git (`8671425^:…/StockEntryEndpoints.cs:66-72`), and the web tab's own gate (`distributions-tab.ts:89`). | W5 | open |
 | AF-5 | Document-list filters. Missing today: `purchaseOrderId` and `receiptKind` (Purchase\|Donation). Present: `supplierId`, `familyId`, `isReturn`. **Also:** `DocumentSummary` carries no `reason`, so the list can't show an SA's or an internal SI's reason (the prototype's «الطرف / السبب» column); add a nullable `reason`. | W2 / W5 | **done (API `8ef1982`)** |
 | AF-6 | Register twice for the same item and warehouse: post as VoucherType 10 «تسجيل» (or skip `OpeningBalance.ItemHasHistory` for register only). `VoucherTypeAr` and the web labels follow. Proof: register 2 + 1 gives 3 units, balance 3, reconcile empty. | W4 | open |
 | **AF-7** (new, WC9) | `Inventory.Stock.View` and `Inventory.Transactions.View` gate **nothing** in V3, but the Storekeeper holds both and **not** `Reports.View`. INV2 showed that role balances (`/stock`) and the ledger (`/transactions`). V3's only reads are `/reports/stock-balance`, `/reports/stock-ledger` and `/reports/low-stock` (`Reports.View`). **Fix:** stock-balance and low-stock take `RequireAnyPermission(Reports.View, Stock.View)`; stock-ledger takes `(Reports.View, Transactions.View)`. CSV export stays `Reports.Export`. This also covers the retirement quantity lines (G2). | W1 (badges/screens) / W4 | **done (API `a580760`)** |
-| **AF-8** (new, owner's call) | WC7 stale-edit detection: `version` on `DocumentDetail` and `If-Match` (or a `version` field) on header, lines, submit and delete, 409 on a mismatch. Without it, the web follows §2: save, then reload on a real 409. **Recommended:** add it before W2b. | W2 | needs a decision |
+| **AF-8** (owner: "add AF-8 before W2b") | WC7 stale-edit detection: `DocumentDetail.version` (the row's `xmin`), `If-Match` on every document write (header, lines, delete, submit, dispatch, receive, cancel, amend, return, load-lines, attachments), 409 **`Doc.Stale`** on a mismatch (not the plan's `Document.Stale` - it matches `Doc.NotFound`), 400 `Doc.VersionInvalid` for a malformed header, no header = no check, `ETag` back (CORS-exposed). Proofs `webaf` AF-8.1–8.3 with a positive control. | W2b | **done (API `6660234`, `2d330c5`)** |
 | **AF-9** (new) | `POST /purchase-orders/{id}/lines` drops `uomId`: the endpoint's `LineRequest(ProductId, Quantity, Notes)` never passes it, although `AddPurchaseOrderLineCommand` has `UomId` (`PurchaseOrderEndpoints.cs:55,98`). Add `UomId` to `LineRequest`. | W5 | open |
 
 Each AF is one API commit on `inv-v3`, with a proof in `scripts/kproof/inv3/run.mjs` and a line in the API CLAUDE.md
@@ -253,3 +257,46 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   - The INV2 entry and count detail URLs redirect to the list (WD4).
 - **D-W2a-7. INV2 feature folders deleted:** `stock-entries/*`, `stock-counts/*` and `kitchen-requests/*`. Their data
   services stay until their last consumer goes (supplier drawer, family tab, PO drawer: W5).
+
+## 10. W2b decisions and deviations
+- **D-W2b-1. Every document write sends `If-Match` (AF-8)** and chains on the `ETag` it gets back:
+  - the header save's ETag is the lines' version;
+  - a missing ETag falls back to a fresh read.
+
+  A 409 `Doc.Stale` takes W2a's reload path, «تم تعديل المستند من مستخدم آخر — أُعيد التحميل».
+- **D-W2b-2. `/documents/new` and `/documents/:id` are two route configs,** so saving a new document destroys the page
+  and builds a new one. Work that must follow the first save (SA «تحميل البنود» on a new draft) creates, loads the lines
+  and only then navigates. **Found live:** the first cut loaded the lines on the destroyed page, and the new page showed
+  the document from before the load.
+- **D-W2b-3. ST receive** opens a dialog with one received quantity per line (in the line's unit, the API's own), defaulting
+  to the dispatched quantity. A short line needs a reason, which the dialog checks first and the API checks again
+  (`TransferShortfallReasonRequired`).
+- **D-W2b-4. SA «تحميل البنود»** offers three choices: everything with stock in the warehouse, one group, or picked items.
+  Lending items are never offered (D18). Users without `Adjustments.Approve` see a hint that above the threshold someone
+  holding «اعتماد التسويات» submits; the API's 403 text is shown if they try.
+- **D-W2b-5. Lending lines:**
+  - **OB / PR** defaults to «ترقيم تلقائي للقطع». Unticking it shows a serials box, one per line. The line flags a count
+    that differs from the stock quantity, or a duplicate, before saving.
+  - **ST** picks units in a dialog: `/lendable-units?productId&warehouseId&status=Available`, page size 200, the lending
+    cap. The quantity is the count and isn't typed. The button shows only with `Lending.View`; otherwise the line shows
+    the count read-only.
+- **D-W2b-6. Attachments:**
+  - upload and remove while Draft, with the type's attach gate (OB / SA: Create; PR / SI / ST: `StockEntries.Attach`);
+  - kinds «إثبات استلام» / «صورة» / «مستند آخر», defaulting to «إثبات استلام» for an SI to a family;
+  - download through `downloadFile`, with refusals parsed by `withParsedBlobError`.
+- **D-W2b-7. Prefills:**
+  - `?purchaseOrderId=` on a PR reads the PO and fills the vendor, the warehouse and one line per order line still to
+    receive, in the PO line's unit with `purchaseOrderLineId`;
+  - `?warehouseId=` lands on the type's own warehouse field (SI / ST source, else target);
+  - `familyId` and `supplierId` are W2a's.
+- **D-W2b-8. The PO drawer moved to V3 here, not in W5:** its «استلام في المخزن» is the prefill's caller.
+  - «استلام» opens `/inventory/documents/new?type=PurchaseReceipt&purchaseOrderId=`.
+  - The draft receipts after `PurchaseOrder.HasDraftReceipts` come from one `/purchase-receipts?purchaseOrderId=&status=Draft`
+    read, not 20 detail reads.
+  - Both gates lost the `Kitchen.Store.*` alternative (WD3).
+  - The rest of the PO screens (line units, AF-9) stay W5.
+- **D-W2b-9. Deleted:** `stock-counts-api.service.ts` and `models/stock-count.model.ts` (no importer left). Route gate
+  37 → 35. `stock-entries-api` stays for its two W5 consumers (family tab, supplier drawer).
+- **D-W2b-10. Not built, recorded:** a line's "already returned / still returnable" figure on a return draft. The API
+  sends no source quantity on `DocumentLine`, and refuses an over-return with its own text.
+

@@ -7,11 +7,11 @@ import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import type { KitchenStoreOverview } from '@data/inventory/models/kitchen-store.model';
 import type { PurchaseOrderDetail, PurchaseOrderLineDetail } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
-import { StockEntriesApiService } from '@data/inventory/stock-entries-api.service';
+import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
@@ -58,7 +58,7 @@ export interface PoStoreOption {
 })
 export class PurchaseOrderDrawer {
   private readonly api = inject(PurchaseOrdersApiService);
-  private readonly entriesApi = inject(StockEntriesApiService);
+  private readonly documentsApi = inject(DocumentsApiService);
   private readonly router = inject(Router);
   private readonly catalogApi = inject(SupplierProductsApiService);
   private readonly productSearch = inject(StoreProductSearch);
@@ -133,12 +133,11 @@ export class PurchaseOrderDrawer {
   protected readonly error = signal<string | null>(null);
   /** FU-1 (W-4): this PO's Draft receipts, after an action was refused with `PurchaseOrder.HasDraftReceipts`. */
   protected readonly draftReceipts = signal<readonly { readonly id: string; readonly number: string }[]>([]);
-  protected readonly canOpenReceipts = computed(() => this.permissions.hasAny([InventoryPermissions.StockEntries.View, KitchenPermissions.Store.View]));
-  /** INV2-S8: «استلام في المخزن» opens the stock entry form as a receipt against this PO (`?purchaseOrderId=` fills the
-   * remaining lines), gated like the form (`Inventory.StockEntries.Create` or `Kitchen.Store.Operate`). */
-  protected readonly canReceive = computed(
-    () => this.isOpen() && this.canManage() && this.permissions.hasAny([InventoryPermissions.StockEntries.Create, KitchenPermissions.Store.Operate]),
-  );
+  /** INV3-W2b: the V3 purchase receipts are `Inventory.StockEntries.*` only (no `Kitchen.Store.*` alternative, WD3). */
+  protected readonly canOpenReceipts = computed(() => this.permissions.has(InventoryPermissions.StockEntries.View));
+  /** INV3-W2b: «استلام في المخزن» opens a V3 purchase receipt against this PO (`?purchaseOrderId=` fills the vendor, the
+   * warehouse and the remaining lines), gated like creating one (`Inventory.StockEntries.Create`). */
+  protected readonly canReceive = computed(() => this.isOpen() && this.canManage() && this.permissions.has(InventoryPermissions.StockEntries.Create));
 
   constructor() {
     useResolvedNames(
@@ -311,7 +310,7 @@ export class PurchaseOrderDrawer {
     });
   }
 
-  // ─── receive against the PO (INV2-S8: the stock entry form) ───────────────────────────────
+  // ─── receive against the PO (INV3-W2b: the purchase receipt document) ───────────────────────
   protected remaining(line: PurchaseOrderLineDetail): number {
     return Math.max(0, Math.round((line.quantity - line.receivedQuantity) * 1000) / 1000);
   }
@@ -319,8 +318,8 @@ export class PurchaseOrderDrawer {
   protected receive(): void {
     const d = this.detail.value();
     if (!d) return;
-    void this.router.navigate(['/inventory/stock-entries/new'], {
-      queryParams: { type: 'Receipt', purpose: 'Purchase', purchaseOrderId: d.id, warehouseId: d.warehouseId },
+    void this.router.navigate(['/inventory/documents/new'], {
+      queryParams: { type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId: d.id },
     });
   }
 
@@ -344,17 +343,13 @@ export class PurchaseOrderDrawer {
     }
   }
 
-  /** The Draft receipts against `d` — Draft Receipt stock entries of the PO's store and supplier, then this PO's (the list
-   * row carries no PO, so each candidate's detail is read; at most 20). Gated like the list (`Inventory.StockEntries.View`
-   * or `Kitchen.Store.View`). */
+  /** The Draft receipts against `d` (INV3-W AF-5: `/purchase-receipts?purchaseOrderId=&status=Draft`, one read).
+   * Gated like the list (`Inventory.StockEntries.View`). */
   private async loadDraftReceipts(d: PurchaseOrderDetail): Promise<void> {
     if (!this.canOpenReceipts()) return;
     try {
-      const page = await firstValueFrom(
-        this.entriesApi.list({ warehouseId: d.warehouseId, supplierId: d.supplierId ?? undefined, type: 'Receipt', status: 'Draft', page: 1, pageSize: 20 }),
-      );
-      const details = await Promise.all(page.items.map((e) => firstValueFrom(this.entriesApi.get(e.id))));
-      this.draftReceipts.set(details.filter((e) => e.purchaseOrderId === d.id).map((e) => ({ id: e.id, number: e.number })));
+      const res = await firstValueFrom(this.documentsApi.list('PurchaseReceipt', { purchaseOrderId: d.id, status: 'Draft', page: 0, pageSize: 20 }));
+      this.draftReceipts.set((res.body ?? []).map((e) => ({ id: e.id, number: e.number })));
     } catch {
       // The refusal's own message above already says what to do.
     }

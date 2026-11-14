@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
   DOCUMENT_ROUTES,
@@ -12,7 +12,20 @@ import {
   type DocumentSummary,
   type ReceiveLineInput,
 } from './models/document.model';
+import { type Observable, map } from 'rxjs';
 import { toParams } from './query-params';
+
+/** A write's answer plus the document's new version (`ETag`), so the next write can chain without a re-read. */
+export interface VersionedResult<T> {
+  readonly body: T;
+  readonly version: string | null;
+}
+
+/** `"123"` or `W/"123"` → `123`; anything else → null. */
+export function versionFromEtag(etag: string | null): string | null {
+  const m = /^(?:W\/)?"?([0-9]+)"?$/.exec(etag?.trim() ?? '');
+  return m ? m[1] : null;
+}
 
 /**
  * INV3-W1. The five V3 stock documents - one service, the type picks the route (`DOCUMENT_ROUTES`), API
@@ -56,63 +69,80 @@ export class DocumentsApiService {
     return this.http.post<DocumentCreated>(this.base(type), { header, lines });
   }
 
-  updateHeader(type: DocType, id: string, header: DocumentHeaderInput) {
-    return this.http.put<void>(`${this.base(type)}/${id}`, header);
+  /**
+   * INV3-W AF-8: every write on an existing document names the version it was made from (`If-Match`, the detail's
+   * `version`) and answers the new one (`ETag`). A stale version is 409 `Doc.Stale`. `version` null sends no header (no
+   * check) - only for a document the screen has never read.
+   */
+  private write<T>(method: 'POST' | 'PUT' | 'DELETE', url: string, version: string | null, body?: unknown): Observable<VersionedResult<T>> {
+    const headers = version === null ? undefined : new HttpHeaders({ 'If-Match': `"${version}"` });
+    return this.http
+      .request<T>(method, url, { body, headers, observe: 'response' })
+      .pipe(map((r) => ({ body: r.body as T, version: versionFromEtag(r.headers.get('ETag')) })));
+  }
+
+  updateHeader(type: DocType, id: string, header: DocumentHeaderInput, version: string | null) {
+    return this.write<void>('PUT', `${this.base(type)}/${id}`, version, header);
   }
 
   /** Replaces every line of a Draft. */
-  replaceLines(type: DocType, id: string, lines: readonly DocumentLineInput[]) {
-    return this.http.put<void>(`${this.base(type)}/${id}/lines`, { lines });
+  replaceLines(type: DocType, id: string, lines: readonly DocumentLineInput[], version: string | null) {
+    return this.write<void>('PUT', `${this.base(type)}/${id}/lines`, version, { lines });
   }
 
   /** A Draft only (soft delete). */
-  delete(type: DocType, id: string) {
-    return this.http.delete<void>(`${this.base(type)}/${id}`);
+  delete(type: DocType, id: string, version: string | null) {
+    return this.write<void>('DELETE', `${this.base(type)}/${id}`, version);
   }
 
-  submit(type: DocType, id: string) {
-    return this.http.post<DocumentCreated>(`${this.base(type)}/${id}/submit`, {});
+  submit(type: DocType, id: string, version: string | null) {
+    return this.write<DocumentCreated>('POST', `${this.base(type)}/${id}/submit`, version, {});
   }
 
   /** A submitted document; reason required (reversal rows at the original rates). */
-  cancel(type: DocType, id: string, reason: string) {
-    return this.http.post<DocumentCreated>(`${this.base(type)}/${id}/cancel`, { reason });
+  cancel(type: DocType, id: string, reason: string, version: string | null) {
+    return this.write<DocumentCreated>('POST', `${this.base(type)}/${id}/cancel`, version, { reason });
   }
 
   /** A new Draft `<number>-n` copying a cancelled document. */
-  amend(type: DocType, id: string) {
-    return this.http.post<DocumentCreated>(`${this.base(type)}/${id}/amend`, {});
+  amend(type: DocType, id: string, version: string | null) {
+    return this.write<DocumentCreated>('POST', `${this.base(type)}/${id}/amend`, version, {});
   }
 
   /** PR or SI: a return Draft against a submitted document. */
-  createReturn(type: 'PurchaseReceipt' | 'StockIssue', id: string) {
-    return this.http.post<DocumentCreated>(`${this.base(type)}/${id}/return`, {});
+  createReturn(type: 'PurchaseReceipt' | 'StockIssue', id: string, version: string | null) {
+    return this.write<DocumentCreated>('POST', `${this.base(type)}/${id}/return`, version, {});
   }
 
   /** ST two-step: Draft → InTransit. */
-  dispatch(id: string) {
-    return this.http.post<DocumentCreated>(`${this.base('StockTransfer')}/${id}/dispatch`, {});
+  dispatch(id: string, version: string | null) {
+    return this.write<DocumentCreated>('POST', `${this.base('StockTransfer')}/${id}/dispatch`, version, {});
   }
 
   /** ST two-step: InTransit → Submitted; a short line needs `shortfallReason`. */
-  receive(id: string, lines: readonly ReceiveLineInput[] | null, shortfallReason: string | null) {
-    return this.http.post<DocumentCreated>(`${this.base('StockTransfer')}/${id}/receive`, { lines, shortfallReason });
+  receive(id: string, lines: readonly ReceiveLineInput[] | null, shortfallReason: string | null, version: string | null) {
+    return this.write<DocumentCreated>('POST', `${this.base('StockTransfer')}/${id}/receive`, version, { lines, shortfallReason });
   }
 
   /** SA: load lines (every item with stock in the warehouse, a group's, or the picked items) with a system snapshot. */
-  loadLines(id: string, groupId: string | null, itemIds: readonly string[] | null) {
-    return this.http.post<{ lines: number }>(`${this.base('StockAdjustment')}/${id}/load-lines`, { groupId, itemIds });
+  loadLines(id: string, groupId: string | null, itemIds: readonly string[] | null, version: string | null) {
+    return this.write<{ lines: number }>('POST', `${this.base('StockAdjustment')}/${id}/load-lines`, version, { groupId, itemIds });
   }
 
-  uploadAttachment(type: DocType, id: string, file: File, kind = 'Proof') {
+  uploadAttachment(type: DocType, id: string, file: File, kind: string, version: string | null) {
     const body = new FormData();
     body.append('file', file);
     body.append('kind', kind);
-    return this.http.post<{ id: string }>(`${this.base(type)}/${id}/attachments`, body);
+    return this.write<{ id: string }>('POST', `${this.base(type)}/${id}/attachments`, version, body);
   }
 
-  removeAttachment(type: DocType, id: string, attachmentId: string) {
-    return this.http.delete<void>(`${this.base(type)}/${id}/attachments/${attachmentId}`);
+  removeAttachment(type: DocType, id: string, attachmentId: string, version: string | null) {
+    return this.write<void>('DELETE', `${this.base(type)}/${id}/attachments/${attachmentId}`, version);
+  }
+
+  /** For `downloadFile` (the page names the file; a refusal arrives as a Blob - `withParsedBlobError`). */
+  attachmentUrl(type: DocType, id: string, attachmentId: string): string {
+    return `${this.base(type)}/${id}/attachments/${attachmentId}/download`;
   }
 
   downloadAttachment(type: DocType, id: string, attachmentId: string) {

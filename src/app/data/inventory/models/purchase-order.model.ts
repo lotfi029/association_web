@@ -17,6 +17,9 @@ export interface PurchaseOrderLineDetail {
   readonly receivedQuantity: number;
   readonly notes: string | null;
   readonly estimatedUnitCost?: number | null;
+  /** INV3: the line's unit (null = the item's stock unit) and its frozen factor; quantities are in this unit. */
+  readonly uomId?: string | null;
+  readonly conversionFactor?: number | null;
 }
 
 export interface PurchaseOrderSummary {

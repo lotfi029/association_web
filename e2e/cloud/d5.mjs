@@ -29,7 +29,10 @@ async function shoot(session, name, opts = {}) {
   await proof.axe(session, name);
   await proof.sweep(session, name, opts);
 }
-const tab = (page, label) => page.locator('.ams-drawer--page [role="tab"]', { hasText: label }).first();
+// INV3-W (not inventory): the household page is a page with its own `ams-tabs` (RD2), not an inline drawer.
+const TABS = '[role="tablist"][aria-label="أقسام ملف المستفيد"] [role="tab"]';
+const tab = (page, id) => page.locator(`${TABS}[data-tab-id="${id}"]`).first();
+const tabIds = (page) => page.locator(TABS).evaluateAll((els) => els.map((e) => e.getAttribute('data-tab-id')));
 
 try {
   const f = await chain();
@@ -67,9 +70,9 @@ try {
   const head = im.page.locator('[data-testid="beneficiary-profile"]');
   await head.waitFor({ timeout: 10000 });
   const headText = (await head.innerText()).replace(/\s+/g, ' ');
-  proof.check('InventoryManager: a row opens «ملف الأسرة» with name, status, number', headText.includes(benName) && headText.includes('نشط') && /BEN_/.test(headText), headText);
-  const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
-  proof.check('Profile: the drawer tabs inline', tabs.slice(0, 3).join('|') === 'البيانات|المرفقات|ما صُرف له', tabs.join(' | '));
+  proof.check('InventoryManager: a row opens «ملف المستفيد» with name, status, number', headText.includes(benName) && headText.includes('نشط') && /BEN_/.test(headText), headText);
+  const tabs = await tabIds(im.page);
+  proof.check('Profile: the page tabs (general, members, money first)', tabs.slice(0, 3).join('|') === 'general|members|money', tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');
   await latin(im, 'the beneficiary profile');
 
@@ -77,12 +80,15 @@ try {
 
   // old deep links
   await visit(im.page, `/families/list?open=${ben}`);
-  proof.check('`/beneficiaries/list?open=` still opens the drawer', await im.page.locator('.ams-scrim .ams-drawer').waitFor({ timeout: 10000 }).then(() => true, () => false));
-  await im.page.keyboard.press('Escape');
+  const opened = await im.page.waitForURL((u) => u.pathname === `/beneficiaries/${ben}`, { timeout: 10000 }).then(
+    () => im.page.locator('[data-testid="beneficiary-profile"]').waitFor({ timeout: 10000 }).then(() => true, () => false),
+    () => false,
+  );
+  proof.check('an old `?open=` link opens the household page', opened, im.page.url());
   await visit(im.page, '/beneficiaries/needs');
-  proof.check('`/beneficiaries/needs` lands on the beneficiary list (BS-W1)', new URL(im.page.url()).pathname === '/families' && (await im.page.locator('.hub').getAttribute('data-tab-id')) === 'list');
+  proof.check('`/beneficiaries/needs` lands on the beneficiary list (BS-W1)', new URL(im.page.url()).pathname === '/beneficiaries' && (await im.page.locator('.hub').getAttribute('data-tab-id')) === 'list');
   await proof.step(im, 'old beneficiary URLs');
-  await visit(im.page, '/families');
+  await visit(im.page, '/beneficiaries');
   await shoot(im, 'd5-beneficiaries', { table: true });
 
   // ─── 3. the sponsorship card ──────────────────────────────────────────────────────────────────────────────────────
@@ -96,8 +102,8 @@ try {
       await s.context.close();
       continue;
     }
-    await visit(s.page, `/families/${ben}`);
-    await tab(s.page, 'الكفالات').click();
+    await visit(s.page, `/beneficiaries/${ben}`);
+    await tab(s.page, 'sponsorships').click();
     const table = s.page.locator('[data-testid="beneficiary-sponsorships"]');
     await table.waitFor({ timeout: 15000 });
     proof.check(`${role}: the profile's «الكفالات» card shows ${numbers.sponsorship} (Finance, gated)`, (await table.innerText()).includes(numbers.sponsorship));
@@ -110,9 +116,10 @@ try {
   proof.check('a role holding both permissions sees the sponsorship card', !!cardRole, cardRole ?? 'none');
   const imClaims = await tokenClaims(im.page);
   if (!imClaims.permissions.includes('Finance.Sponsorships.View')) {
-    await visit(im.page, `/families/${ben}`);
-    const t = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((x) => x.trim());
-    proof.check('InventoryManager (no Finance.Sponsorships.View): no «الكفالات» tab', !t.includes('الكفالات'), t.join(' | '));
+    await visit(im.page, `/beneficiaries/${ben}`);
+    await im.page.locator('[data-testid="beneficiary-profile"]').waitFor({ timeout: 10000 });
+    const t = await tabIds(im.page);
+    proof.check('InventoryManager (no Finance.Sponsorships.View): no «الكفالات» tab', t.length > 0 && !t.includes('sponsorships'), t.join(' | '));
   }
   await im.context.close();
 

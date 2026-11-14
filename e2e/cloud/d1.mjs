@@ -150,7 +150,8 @@ try {
       const pathOk = got.pathname === target.pathname;
       const queryOk = [...target.searchParams].every(([k, v]) => got.searchParams.get(k) === v || (k === 'tab' && st.tab === v));
       const page = IA_PAGES.find((p) => p.path === target.pathname);
-      const wantTab = page ? (target.searchParams.get(page.tabParam) ?? page.tabs[0]?.id) : null;
+      // INV3-W (not inventory): a tab-less `?open=` lands on the page's `drawerTab` (BS-W5, «لوحة الكفالات» first).
+      const wantTab = page ? (target.searchParams.get(page.tabParam) ?? (target.searchParams.has('open') ? page.drawerTab : undefined) ?? page.tabs[0]?.id) : null;
       const renders = page ? st.page === page.id && st.tab === wantTab && st.panel : (await adm.page.locator('main').innerText()).trim().length > 0;
       proof.check(`N1 ${url} → ${expected}`, pathOk && queryOk && renders, `landed ${landed}; page ${st.page}/${st.tab} panel ${st.panel}`);
       if (pathOk && queryOk && renders) covered++;

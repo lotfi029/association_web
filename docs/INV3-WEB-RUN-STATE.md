@@ -424,7 +424,7 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   | Script | Result | Note |
   |---|---|---|
   | d4 | 43/43 | |
-  | d5 | 4 failures | the family profile selectors are stale since RD2/FC; its inventory section passes alone (17/17) |
+  | d5 | 38/38 (16b) | was 4 failures: the family profile selectors were stale since RD2/FC |
   | d8 | 53/53 | |
   | w4 | 61/61 | kitchen-store parts dropped (WD3) |
   | w5 | 21/21 | trimmed to purchase orders (WD3) |
@@ -432,15 +432,15 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   | rvl | 18/18 | |
   | cr2 | 10/10 | |
   | fu1 | retired | retired by SPM before INV3 |
-  | bsw0 | 1 failure | the Finance register's calendar is now a date range (pre-existing, not inventory) |
+  | bsw0 | 0 failures (16b) | was 1: the register's من/إلى is one `ams-date-range` since DF-W1 |
   | bsw0b / bsw1 / famw1 / famw2 | 38 / 16 / 68 / 62, 0 failures | |
   | rd2-r3 | 19/19 | |
-  | rd2-z | 1 failure | §8.1 "no diff vs master" fails on an INV2-S8 commit; §8.6 updated for RVF H7 |
+  | rd2-z | 28/28 (16b) | was 1: §8.1 now pinned to the RD2 commits; §8.6 updated for RVF H7 |
   | drw | 6/6 | |
-  | d1 | 2 failures | the RD2 `tabFromPath` settings page; every inventory check passes |
+  | d1 | 0 failures (16b) | was 2 (+3 hidden behind an abort): the settings side-list links had no `data-tab-id` |
   | kxw4 / w3 | 11 / 30, 0 failures | kitchen issue steps dropped (WD3) |
   | uia-seed | 200 drafts | a new `KPROOF-UIA-MAIN` warehouse |
-  | uiap | stops in the beneficiaries block | stale since the FC rename; the documents pager block passes 13/13 |
+  | uiap | 60/60 (16b) | was stopping in the beneficiaries block (server paging since RD2/FAM-W1, default size 20) |
   | uia-shots / uiap-sweep / uias | written / 85 / 45, 0 failures | |
   | rvf-walk | 258 visits, 0 with problems | after the two fixes below (was 2) |
   | w12 | 810/810 | every role: zero 403, zero GUID, Arabic only (was 2 failures) |
@@ -449,7 +449,7 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   - the document preview printed raw error codes («Issue.ItemIsLendable», «Adjustment.CountedRequired»): the API now sends
     each problem's localized sentence (API `12e14fc`, proof `webaf` W6.1);
   - «الوحدات والتحويل» was 29px wider than a 390px screen: its rows wrap.
-- **Left as found (not inventory, pre-existing):** d1's settings-page handling, d5's family profile selectors, uiap's
+- **Left as found at W6, fixed afterwards (§16b):** d1's settings-page handling, d5's family profile selectors, uiap's
   beneficiaries and employees blocks, bsw0's register calendar, rd2-z §8.1.
 - **Kept out of the repo:** two agent runs regenerated historical screenshots (`docs/redesign-shots`, `docs/uia-w`); they
   were restored. New screenshots from a port go to `e2e/cloud/out/` or a temp folder.
@@ -484,3 +484,21 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
 - **Not a defect:** a mid-run 401 for every kproof user came from a shell that had not sourced `~/.inv2-env`, which
   derives the kproof password. No password changed (audit log checked).
 - **Screenshots:** `docs/inv3-shots/z-st-received.png`, `z-balance.png`, `z-ledger.png`, `z-storekeeper-documents.png`.
+
+## 16b. The e2e failures W6 left as found (owner: "fix the left-as-found e2e failures too")
+
+Four were stale scripts; two were small app gaps the stale scripts had hidden.
+
+| Script | Cause | Fix |
+|---|---|---|
+| d1 | a `bset` side-list item is a link (`tabFromPath`, RD2-R3) and carried no `data-side-tab` / `data-tab-id`, so every sweep saw only its first section | **app:** `layout/hub/hub-side.ts` gives a link item both hooks (not a report item); spec `hub-side.spec.ts` |
+| d1 (behind the abort) | `/beneficiaries?open=<not an id>` sent the list to `/beneficiaries/<word>`, which falls through the GUID matcher to `/home` | **app:** the list follows `?open=` only for a GUID |
+| d1 (behind the abort) | a tab-less `?open=` on «الكفالات» lands on its `drawerTab` | script: `wantTab` reads `drawerTab` |
+| d5 | the household page is a page with `ams-tabs` (RD2), not an inline drawer; `?open=` opens the page; the list is `/beneficiaries` | script; the InventoryManager "no «الكفالات» tab" check was a false pass (it read an empty locator) |
+| bsw0 | the register's من/إلى is one `ams-date-range` (DF-W1): one calendar, two day clicks, shortcuts | script: drives the range calendar (+ a «آخر 7 أيام» check) |
+| uiap | beneficiaries are paged on the server (`/api/families`, 0-based, `X-Total-Count`); 20 is the default size (RD2-R2), so choosing 20 sent nothing and hung | script (beneficiaries, employees, transactions, approvals) |
+| rd2-z §8.1 | "no diff vs master" broke on an INV2-S8 spec fixture rename | script: pinned to the RD2 commits `8da2653..52ad4cd`, plus the branch vs its master base with specs excluded |
+
+`uia-seed.mjs` still creates its families through the one-release `/api/beneficiaries` alias (`/api/families` needs a
+governorate) - a follow-up for when the alias goes. CLAUDE.md's UIA-W client-paging line no longer lists beneficiaries.
+

@@ -228,8 +228,10 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
   `core/paging/paging-query.ts` `PagingQuery`: `reset` names the filters (a change goes back to page 1), `ready` holds
   that back while a header scope is still loading, `total` brings a page past the end back to the last page,
   `firstPage` is the wire base (the 1-based → 0-based step happens in `params()`, never in a component).
-- **A list the API answers whole** (beneficiaries, suppliers, products, receipts, returns, production orders, purchase
-  orders) pages on the client with `core/paging/client-page.ts` after its search and filters — server paging later.
+- **A list the API answers whole** (suppliers, production orders, purchase orders) pages on the client with
+  `core/paging/client-page.ts` after its search and filters — server paging later. The beneficiaries list pages on the
+  server since RD2/FAM-W1 (`GET /api/families`, 0-based, `X-Total-Count`); products, receipts and returns are V3 items
+  and documents (server-paged).
 - **The sidebar has one rail look, `@mixin rail-look` (`layout/shell/app-sidebar.scss`), under two triggers:** the user's
   collapse (`ams.sidebar.collapsed`, the `app-sidebar--rail` host class, ≥ 901px only) and the forced 901–1199px range.
   `matchMedia` decides behaviour (flyout vs. accordion), never a style. The collapse button shows only ≥ 1200px.

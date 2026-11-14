@@ -20,8 +20,15 @@ const waitList = (page, path) => page.waitForResponse((r) => new URL(r.url()).pa
 const browser = await launch();
 try {
   // ─── 1. the sidebar ──────────────────────────────────────────────────────────────────────────────────────────────
-  const shellDiff = git(['diff', '--stat', 'master', '--', 'src/app/layout/shell/']);
-  proof.check('§8.1 the sidebar component files: no diff vs master', shellDiff === '', shellDiff || 'empty');
+  // INV3-W (not inventory): pinned to the RD2 commits - "vs master" broke on any later branch that touches the shell's
+  // spec fixture (INV2-S8 renamed a fixture page in app-sidebar.spec.ts). RD2_BASE = the parent of RD2-R0, RD2_Z = RD2-Z.
+  const RD2_BASE = '8da2653';
+  const RD2_Z = '52ad4cd';
+  const shellDiff = git(['diff', '--stat', RD2_BASE, RD2_Z, '--', 'src/app/layout/shell/']);
+  proof.check(`§8.1 RD2 left the sidebar component files untouched (${RD2_BASE}..${RD2_Z})`, shellDiff === '', shellDiff || 'empty');
+  const base = git(['merge-base', 'master', 'HEAD']);
+  const branchDiff = git(['diff', '--stat', base, '--', 'src/app/layout/shell/', ':(exclude)*.spec.ts']);
+  proof.check('§8.1 this branch changes no sidebar component file vs its master base (specs excluded)', branchDiff === '', branchDiff || 'empty');
   const a = await login(browser, 'Admin');
   await visit(a.page, '/beneficiaries');
   const nav = await collectNav(a.page);

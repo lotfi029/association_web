@@ -55,6 +55,8 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'lending', label: 'عهد معارة', numeric: true, hideAt: 'drawer' },
 ];
 
+const OPEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type SortKey = '' | 'priorityRank' | 'membersCount' | 'netIncome' | 'openNeedsCost';
 
 /** The facet group key → the list endpoint's parameter (RD2-R1 `FamilyQueryBinder`). */
@@ -426,9 +428,10 @@ export class BeneficiariesListPage {
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
     openOnNewParam(() => this.canCreate(), () => true, () => this.createOpen.set(true));
-    // P10: an old `?open=<id>` link (the list's drawer) lands on the household's page.
+    // P10: an old `?open=<id>` link (the list's drawer) lands on the household's page. Only an id: anything else would
+    // fall through the household route's GUID matcher to the home page, so it stays on the list.
     const open = this.route.snapshot.queryParamMap.get('open');
-    if (open) void this.router.navigate(['/beneficiaries', open], { replaceUrl: true });
+    if (open && OPEN_ID.test(open)) void this.router.navigate(['/beneficiaries', open], { replaceUrl: true });
   }
 
   /** After register: the new household's page, «البيانات العامة», and the toast (owner revision). */

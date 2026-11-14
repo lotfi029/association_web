@@ -133,7 +133,8 @@ try {
   const putBody = JSON.parse(putRes.request().postData() ?? '{}');
   proof.check('address saved (PUT → 204, governorate + centre)', putRes.status() === 204 && putBody.governorateId === governorates[0].id && putBody.centerId === centerId, String(putRes.status()));
   const addr = im.page.getByTestId('ben-address');
-  await addr.filter({ hasText: governorates[0].nameAr }).waitFor({ timeout: 10000 });
+  // INV3-W: the family is created with a governorate now (`createFamily`), so wait for the new centre, not the governorate.
+  await addr.filter({ hasText: `${centerName} 2` }).waitFor({ timeout: 10000 });
   proof.check('address shown «محافظة › مركز — تفاصيل»', ((await addr.textContent()) ?? '').includes(`${governorates[0].nameAr} › ${centerName} 2 — شارع المدرسة`), await addr.textContent());
 
   // income / expenses

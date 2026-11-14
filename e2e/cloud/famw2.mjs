@@ -300,7 +300,7 @@ try {
   );
   await proof.step(im, 'head move needs replacement');
   await closeOverlay(im.page, mw2);
-  const apiRes = await api('Admin', 'POST', `/api/families/${ids.h}/beneficiaries/move`, {
+  const apiRes = await api('Admin', 'POST', `/api/families/${ids.h}/members/move`, {
     beneficiaryIds: [headS.id],
     target: { existingFamilyId: ids.s, newFamily: null },
     relations: [{ beneficiaryId: headS.id, relation: 'Brother', relationOther: null }],

@@ -358,7 +358,7 @@ try {
     )
   ).id;
   await must('Admin', 'POST', `/api/finance/sponsorships/${ids.spn5}/activate`);
-  const moved = await must('Admin', 'POST', `/api/families/${ids.k}/beneficiaries/move`, {
+  const moved = await must('Admin', 'POST', `/api/families/${ids.k}/members/move`, {
     beneficiaryIds: [sonK.id],
     relations: [],
     sourceNewHeadId: null,

@@ -16,7 +16,7 @@ if (process.env.AMS_RUN_RETIRED !== '1') {
   process.exit(0);
 }
 import { api, must } from './api.mjs';
-import { familyHead, member } from './famlib.mjs';
+import { familyHead, member, createFamily } from './famlib.mjs';
 import { fillDate, launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
 const proof = new Proof('famw3');
@@ -49,13 +49,13 @@ const res = (page, method, suffix) =>
     (r) => r.request().method() === method && new URL(r.url()).pathname.endsWith(suffix),
   );
 
-const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
+const statuses = await must('Admin', 'GET', '/api/families/lookups/social-statuses');
+const caseTypes = await must('Admin', 'GET', '/api/families/lookups/case-types');
 const statusId = statuses.find((s) => s.isActive).id;
 const caseTypeId = caseTypes.find((c) => c.isActive).id;
 const family = async (name, head, members = []) =>
   (
-    await must('Admin', 'POST', '/api/beneficiaries', {
+    await createFamily((m, p, b) => must('Admin', m, p, b), {
       fullNameAr: name,
       phone: null,
       socialStatusId: statusId,
@@ -71,7 +71,7 @@ const family = async (name, head, members = []) =>
       members,
     })
   ).id;
-const membersOf = (id) => must('Admin', 'GET', `/api/beneficiaries/${id}/members`);
+const membersOf = (id) => must('Admin', 'GET', `/api/families/${id}/beneficiaries`);
 const byName = (list, n) => list.find((m) => m.fullNameAr === n);
 const donor = (await must('Admin', 'GET', '/api/suppliers/lookup?type=Donor&activeOnly=true'))[0];
 const spnBody = (familyId, beneficiaryId, purpose) => ({
@@ -322,7 +322,7 @@ try {
   const esel = dr.getByTestId('sponsorship-member').locator('select');
   await esel.locator(`option[value="${leaver.id}"]`).waitFor({ state: 'attached', timeout: 10000 });
   await esel.selectOption(leaver.id);
-  await must('Admin', 'POST', `/api/beneficiaries/${ids.h}/members/${leaver.id}/status`, {
+  await must('Admin', 'POST', `/api/families/${ids.h}/beneficiaries/${leaver.id}/status`, {
     status: 'Left',
     date: today,
     reason: 'KPROOF ترك الأسرة',
@@ -358,7 +358,7 @@ try {
     )
   ).id;
   await must('Admin', 'POST', `/api/finance/sponsorships/${ids.spn5}/activate`);
-  const moved = await must('Admin', 'POST', `/api/beneficiaries/${ids.k}/members/move`, {
+  const moved = await must('Admin', 'POST', `/api/families/${ids.k}/beneficiaries/move`, {
     beneficiaryIds: [sonK.id],
     relations: [],
     sourceNewHeadId: null,

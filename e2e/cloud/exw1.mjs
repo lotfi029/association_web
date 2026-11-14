@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { FC_BASELINE } from '../../src/app/data/reference/fc-baseline.ts';
 import { api, must, tokenFor } from './api.mjs';
-import { familyHead } from './famlib.mjs';
+import { familyHead, createFamily } from './famlib.mjs';
 import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
 const proof = new Proof('exw1');
@@ -22,10 +22,10 @@ const tag = Date.now().toString(36).slice(-5).toUpperCase();
 const TAG = `KPROOF-EXW1 ${tag}`;
 const ALLOW = ['KPROOF', 'EXW1', tag];
 
-const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
+const statuses = await must('Admin', 'GET', '/api/families/lookups/social-statuses');
+const caseTypes = await must('Admin', 'GET', '/api/families/lookups/case-types');
 const familyId = (
-  await must('Admin', 'POST', '/api/beneficiaries', {
+  await createFamily((m, p, b) => must('Admin', m, p, b), {
     fullNameAr: `${TAG} أسرة`, phone: null, socialStatusId: statuses.find((s) => s.isActive).id, declaredHouseholdSize: null,
     address: null, notes: 'KPROOF FC-W4', caseTypeIds: [caseTypes.find((c) => c.isActive).id], priorityId: null,
     incomeStatusId: null, monthlyIncome: null, incomeSources: null, head: familyHead(`${TAG} رب`), members: [],

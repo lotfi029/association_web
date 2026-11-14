@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { must } from './api.mjs';
-import { familyHead } from './famlib.mjs';
+import { familyHead, createFamily } from './famlib.mjs';
 import { log } from './login.mjs';
 import { employeeIdOf } from './crlib.mjs';
 
@@ -129,8 +129,8 @@ const lookup = async (path, nameAr) => {
 const socialStatusId = await lookup('/api/social-statuses', `${F.tag} حالة`);
 const caseTypeId = await lookup('/api/case-types', `${F.tag} نوع`);
 for (const name of F.families) {
-  const found = list(await must(A, 'GET', `/api/beneficiaries?includeInactive=true&searchText=${encodeURIComponent(name)}`)).find((f) => f.fullNameAr === name || f.nameAr === name);
-  out.families.push(found?.id ?? (await must(A, 'POST', '/api/beneficiaries', { fullNameAr: name, socialStatusId, caseTypeIds: [caseTypeId], notes: F.tag, head: familyHead(name) })).id);
+  const found = list(await must(A, 'GET', `/api/families?includeInactive=true&searchText=${encodeURIComponent(name)}`)).find((f) => f.fullNameAr === name || f.nameAr === name);
+  out.families.push(found?.id ?? (await createFamily((m, p, b) => must(A, m, p, b), { fullNameAr: name, socialStatusId, caseTypeIds: [caseTypeId], notes: F.tag, head: familyHead(name) })).id);
 }
 
 log(`inv3-seed: ${Object.keys(out.items).length} items + ${out.variants.length} variants, ${Object.keys(out.warehouses).length} warehouses, ${out.families.length} families`);

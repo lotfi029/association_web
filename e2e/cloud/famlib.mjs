@@ -1,5 +1,5 @@
-// FAM-W1: the family-shaped bodies the proofs send. A family (`POST /api/beneficiaries`) is created WITH its head
-// (API FAM-A2: `head` required, gender required) — every creator in this folder calls `familyHead`.
+// FAM-W1: the family-shaped bodies the proofs send. A family is created WITH its head (API FAM-A2: `head` required,
+// gender required) — every creator in this folder calls `familyHead`, and `createFamily` sends it.
 
 /** A `FamilyMemberInput` for the head; `nationalId` optional (null = none). */
 export function familyHead(fullNameAr, { gender = 'Male', nationalId = freshNationalId(undefined, gender) } = {}) {
@@ -90,4 +90,33 @@ export async function closeOverlay(page, box) {
     if (await page.getByTestId(id).count()) await page.getByTestId(id).getByRole('button', { name: 'تجاهل' }).click();
   }
   await box.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+}
+
+/**
+ * INV3-W: create a family through `POST /api/families` (the FC body), not the one-release `/api/beneficiaries` alias.
+ * `call(method, path, body)` returns the parsed body (`api`, or `(m, p, b) => must('Admin', m, p, b)`). The input is the
+ * flat FAM shape the proofs already build: `fullNameAr` (or `nameAr`), the family fields, the family's `socialStatusId`
+ * (it now belongs to the head, S1), `head` and `members`. A governorate is required on this route: the input's own, else
+ * the first active one from the picker (`/api/families/lookups/case/governorates`, Beneficiaries.View).
+ */
+const governorateFor = new WeakMap();
+export async function createFamily(call, input) {
+  const { fullNameAr, nameAr, socialStatusId = null, head, members = [], governorateId = null, centerId = null, villageId = null,
+    phone = null, declaredHouseholdSize = null, address = null, notes = null, caseTypeIds = [], priorityId = null,
+    incomeStatusId = null, monthlyIncome = null, incomeSources = null } = input;
+  let gov = governorateId;
+  if (!gov) {
+    if (!governorateFor.has(call)) {
+      const rows = await call('GET', '/api/families/lookups/case/governorates');
+      governorateFor.set(call, (Array.isArray(rows) ? rows : []).find((g) => g.isActive !== false)?.id ?? null);
+    }
+    gov = governorateFor.get(call);
+    if (!gov) throw new Error('createFamily: no active governorate — add one in «إعدادات الوحدة» first');
+  }
+  return call('POST', '/api/families', {
+    family: { nameAr: nameAr ?? fullNameAr, phone, declaredHouseholdSize, address, notes, caseTypeIds, priorityId, incomeStatusId,
+      monthlyIncome, incomeSources, governorateId: gov, centerId, villageId },
+    head: { ...head, socialStatusId: head?.socialStatusId ?? socialStatusId },
+    beneficiaries: members,
+  });
 }

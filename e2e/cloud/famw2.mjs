@@ -13,7 +13,7 @@
 // Every page step: zero 403, zero visible GUIDs. Test data is KPROOF-FAMW2-prefixed; nothing is deleted (BR-007).
 import { execFileSync } from 'node:child_process';
 import { api, must } from './api.mjs';
-import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardStep } from './famlib.mjs';
+import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardStep, createFamily } from './famlib.mjs';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
 const proof = new Proof('famw2');
@@ -21,13 +21,13 @@ const tag = Date.now().toString(36).slice(-5).toUpperCase();
 const TAG = `KPROOF-FAMW2 ${tag}`;
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 
-const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
+const statuses = await must('Admin', 'GET', '/api/families/lookups/social-statuses');
+const caseTypes = await must('Admin', 'GET', '/api/families/lookups/case-types');
 const statusId = statuses.find((s) => s.isActive).id;
 const caseTypeId = caseTypes.find((c) => c.isActive).id;
 const family = async (name, head, members = [], { caseTypeIds = [caseTypeId], address = null, phone = null } = {}) =>
   (
-    await must('Admin', 'POST', '/api/beneficiaries', {
+    await createFamily((m, p, b) => must('Admin', m, p, b), {
       fullNameAr: name,
       phone,
       socialStatusId: statusId,
@@ -43,7 +43,7 @@ const family = async (name, head, members = [], { caseTypeIds = [caseTypeId], ad
       members,
     })
   ).id;
-const membersOf = (id) => must('Admin', 'GET', `/api/beneficiaries/${id}/members`);
+const membersOf = (id) => must('Admin', 'GET', `/api/families/${id}/beneficiaries`);
 const byName = (list, n) => list.find((m) => m.fullNameAr === n);
 const kids = () => [
   member(`${TAG} ابن`, 'Son'),
@@ -139,7 +139,7 @@ try {
     wifeRow.includes('العائل'),
     wifeRow.replace(/\s+/g, ' '),
   );
-  const events = await must('Admin', 'GET', `/api/beneficiaries/${ids.h}/events`);
+  const events = await must('Admin', 'GET', `/api/families/${ids.h}/events`);
   const actor = events.find((e) => e.kind === 'HeadChanged')?.actorNameAr;
   await openTab(im.page, visit, ids.h, 'history');
   const ev = im.page.getByTestId('history-event').filter({ hasText: 'العائل: من' }).first();
@@ -300,7 +300,7 @@ try {
   );
   await proof.step(im, 'head move needs replacement');
   await closeOverlay(im.page, mw2);
-  const apiRes = await api('Admin', 'POST', `/api/beneficiaries/${ids.h}/members/move`, {
+  const apiRes = await api('Admin', 'POST', `/api/families/${ids.h}/beneficiaries/move`, {
     beneficiaryIds: [headS.id],
     target: { existingFamilyId: ids.s, newFamily: null },
     relations: [{ beneficiaryId: headS.id, relation: 'Brother', relationOther: null }],
@@ -520,9 +520,9 @@ try {
     ]);
     const body6 = JSON.parse(r6.request().postData() ?? '{}').target?.newFamily ?? {};
     const res6 = await r6.json().catch(() => ({}));
-    const allCts = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types?includeInactive=true');
-    const nf = res6.targetFamilyId ? await must('Admin', 'GET', `/api/beneficiaries/${res6.targetFamilyId}`) : {};
-    const src = await must('Admin', 'GET', `/api/beneficiaries/${ids.e1}`);
+    const allCts = await must('Admin', 'GET', '/api/families/lookups/case-types?includeInactive=true');
+    const nf = res6.targetFamilyId ? await must('Admin', 'GET', `/api/families/${res6.targetFamilyId}`) : {};
+    const src = await must('Admin', 'GET', `/api/families/${ids.e1}`);
     const activeIds = new Set(allCts.filter((c) => c.isActive).map((c) => c.id));
     proof.check(
       '6c. E1: the split succeeds — the new family has only active case types and the new address and phone; the source is unchanged',

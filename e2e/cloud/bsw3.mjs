@@ -11,7 +11,7 @@
 // 5. the Storekeeper (View only) sees the list and no upload or remove, with 0 × 403.
 // Test data: KPROOF- names; files generated here (UTF-8 names), Arabic typed by Playwright; the only deletes are the
 // approved attachment removes on this proof's own KPROOF beneficiary.
-import { familyHead } from './famlib.mjs';
+import { familyHead, createFamily } from './famlib.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -84,9 +84,9 @@ const MIME = { png: 'image/png', pdf: 'application/pdf', exe: 'application/octet
 const asFile = (path) => ({ name: basename(path), mimeType: MIME[path.split('.').pop()] ?? 'application/octet-stream', buffer: readFileSync(path) });
 
 // --- data: a KPROOF beneficiary ---------------------------------------------------------------------------------------------
-const statuses = await api('GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await api('GET', '/api/beneficiaries/lookups/case-types');
-const { id: familyId } = await api('POST', '/api/beneficiaries', {
+const statuses = await api('GET', '/api/families/lookups/social-statuses');
+const caseTypes = await api('GET', '/api/families/lookups/case-types');
+const { id: familyId } = await createFamily(api, {
   fullNameAr: `KPROOF-مستفيد مرفقات ${tag}`,
   socialStatusId: statuses.find((s) => s.isActive).id,
   caseTypeIds: [caseTypes.find((c) => c.isActive).id],
@@ -246,7 +246,7 @@ try {
     const form = new FormData();
     form.append('title', `KPROOF-صورة ${i} ${tag}`);
     form.append('file', new Blob([png(48, 36, [(i * 20) % 255, 90, 160])], { type: 'image/png' }), `صورة ${i}.png`);
-    await api('POST', `/api/beneficiaries/${familyId}/attachments`, form);
+    await api('POST', `/api/families/${familyId}/attachments`, form);
   }
   const lazy = await login(browser, 'InventoryManager', { viewport: { width: 1280, height: 480 } });
   await lazy.context.addInitScript(() => {
@@ -319,7 +319,7 @@ try {
   // --- 4b. BS-W7 (C-2): a thumbnail whose request fails → «تعذّر التحميل», not retried; the lightbox retries ----------------
   // The failure is the API's own 404 ProblemDetails (a content read of an id that doesn't exist), replayed by page.route for
   // one real image: the tile's request and the lightbox's first try fail; the next try reaches the API and loads.
-  const missing = await fetch(`${API_URL}/api/beneficiaries/${familyId}/attachments/00000000-0000-0000-0000-000000000001/content`, { headers: { Authorization: `Bearer ${token}` } });
+  const missing = await fetch(`${API_URL}/api/families/${familyId}/attachments/00000000-0000-0000-0000-000000000001/content`, { headers: { Authorization: `Bearer ${token}` } });
   const missingBody = await missing.text();
   const missingType = missing.headers.get('content-type') ?? 'application/problem+json';
   const missingDetail = JSON.parse(missingBody).detail;

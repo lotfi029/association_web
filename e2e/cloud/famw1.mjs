@@ -18,7 +18,7 @@
 // Every page step: zero 403, zero visible GUIDs. Test data is KPROOF-FAMW-prefixed; nothing is deleted except the
 // one mistaken member (BR-007 exception, Admin).
 import { api, must } from './api.mjs';
-import { clickTid, closeOverlay, familyHead, freshFemaleNationalId, freshNationalId, member, openTab, pickGovernorate, wizardNext, wizardSave, wizardToEnd } from './famlib.mjs';
+import { clickTid, closeOverlay, familyHead, freshFemaleNationalId, freshNationalId, member, openTab, pickGovernorate, wizardNext, wizardSave, wizardToEnd, createFamily } from './famlib.mjs';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
 const proof = new Proof('famw1');
@@ -31,16 +31,16 @@ const toArabicDigits = (s) => s.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Num
 const withDashes = (s) => `${s.slice(0, 4)}-${s.slice(4, 9)} ${s.slice(9)}`;
 
 // ─── fixture lookups (Admin, API) ─────────────────────────────────────────────────────────────────────────────────────
-const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
+const statuses = await must('Admin', 'GET', '/api/families/lookups/social-statuses');
+const caseTypes = await must('Admin', 'GET', '/api/families/lookups/case-types');
 const statusId = statuses.find((s) => s.isActive).id;
 const caseTypeId = caseTypes.find((c) => c.isActive).id;
 const family = async (name, head, members = []) =>
-  (await must('Admin', 'POST', '/api/beneficiaries', {
+  (await createFamily((m, p, b) => must('Admin', m, p, b), {
     fullNameAr: name, phone: null, socialStatusId: statusId, declaredHouseholdSize: null, address: null, notes: 'KPROOF FAM-W1',
     caseTypeIds: [caseTypeId], priorityId: null, incomeStatusId: null, monthlyIncome: null, incomeSources: null, head, members,
   })).id;
-const membersOf = (id, role = 'Admin') => must(role, 'GET', `/api/beneficiaries/${id}/members`);
+const membersOf = (id, role = 'Admin') => must(role, 'GET', `/api/families/${id}/beneficiaries`);
 
 const browser = await launch();
 let familyA = null;
@@ -88,7 +88,7 @@ try {
   const body = JSON.parse(res.request().postData() ?? '{}');
   familyA = (await res.json()).id;
   proof.check(
-    '1. POST /api/beneficiaries → 201 with head + 3 members, no nationalId/dateOfBirth/householdSize on the family, no health keys without asking',
+    '1. POST /api/families → 201 with head + 3 members, no nationalId/dateOfBirth/householdSize on the family, no health keys without asking',
     res.status() === 201 && body.head?.relation === 'Head' && body.beneficiaries?.length === 3 && !('nationalId' in (body.family ?? {})) && body.family?.declaredHouseholdSize === 5,
     `${res.status()} beneficiaries ${body.beneficiaries?.map((m) => m.relation).join(',')}`,
   );
@@ -227,7 +227,7 @@ try {
   // ─── 7. delete: InventoryManager none; Admin deletes a mistake ───────────────────────────────────────────────────
   const imDeletes = await im.page.locator('[data-testid^="member-delete-"]').count();
   proof.check('7a. InventoryManager (no Inventory.Beneficiaries.Delete): no «حذف» on any member', imDeletes === 0, `${imDeletes}`);
-  await must('Admin', 'POST', `/api/beneficiaries/${familyA}/members`, member(`${TAG} خطأ إدخال`, 'Other', { relationOther: 'خطأ' }));
+  await must('Admin', 'POST', `/api/families/${familyA}/beneficiaries`, member(`${TAG} خطأ إدخال`, 'Other', { relationOther: 'خطأ' }));
   const mistake = (await membersOf(familyA)).find((m) => m.fullNameAr === `${TAG} خطأ إدخال`);
   await openTab(ad.page, visit, familyA, 'members');
   await clickTid(ad.page, `member-delete-${mistake.beneficiaryNumber}`);
@@ -254,7 +254,7 @@ try {
   await card.getByText(eduName).waitFor({ timeout: 10000 });
   const edu = (await must('Admin', 'GET', '/api/education-statuses?includeInactive=true')).find((e) => e.nameAr === eduName);
   const wife = membersA.find((m) => m.fullNameAr === `${TAG} زوجة`);
-  await must('Admin', 'PUT', `/api/beneficiaries/${familyA}/members/${wife.id}`, { ...member(wife.fullNameAr, 'Wife', { gender: 'Female' }), educationStatusId: edu.id });
+  await must('Admin', 'PUT', `/api/families/${familyA}/beneficiaries/${wife.id}`, { ...member(wife.fullNameAr, 'Wife', { gender: 'Female' }), educationStatusId: edu.id });
   const eduRow = card.locator('tbody tr', { hasText: eduName });
   await Promise.all([
     ad.page.waitForResponse((x) => x.request().method() === 'PUT' && x.url().endsWith(`/api/education-statuses/${edu.id}`)),

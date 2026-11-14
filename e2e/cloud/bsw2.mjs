@@ -112,7 +112,7 @@ try {
   const body = JSON.parse(res.request().postData() ?? '{}').family ?? {};
   familyId = (await res.json()).id;
   proof.check(
-    'POST /api/beneficiaries → 201, caseTypeIds = the 2 ticked, priorityId = «عالية», no caseTypeId / *En key',
+    'POST /api/families → 201, caseTypeIds = the 2 ticked, priorityId = «عالية», no caseTypeId / *En key',
     res.status() === 201 && body.caseTypeIds?.length === 2 && body.priorityId === high.id && !('caseTypeId' in body) && !EN_KEY.test(res.request().postData() ?? ''),
     `${res.status()} ticked [${pickedLabels.join('، ')}] caseTypeIds ${JSON.stringify(body.caseTypeIds)} priorityId ${body.priorityId === high.id ? '= عالية' : body.priorityId}`,
   );
@@ -209,12 +209,16 @@ try {
   await proof.step(ad, 'priority added');
 
   // set it on the beneficiary (API), then deactivate it on the card
-  const ben = await api('GET', `/api/beneficiaries/${familyId}`);
-  await api('PUT', `/api/beneficiaries/${familyId}`, {
-    fullNameAr: ben.fullNameAr, phone: ben.phone, socialStatusId: ben.socialStatusId,
+  // INV3-W: the canonical PUT (FamilyInput) - it also writes the address chain and case flags, so they are sent back as read;
+  // the social status belongs to the head (S1) and is not part of this body.
+  const ben = await api('GET', `/api/families/${familyId}`);
+  const addr = ben.standardAddress ?? {};
+  await api('PUT', `/api/families/${familyId}`, {
+    nameAr: ben.nameAr, phone: ben.phone,
     caseTypeIds: ben.caseTypes.map((c) => c.id), priorityId: newPriority, declaredHouseholdSize: ben.declaredHouseholdSize,
     address: ben.address, notes: ben.notes, incomeStatusId: ben.incomeStatus?.id ?? null, monthlyIncome: ben.monthlyIncome,
-    incomeSources: ben.incomeSources,
+    incomeSources: ben.incomeSources, governorateId: addr.governorateId ?? null, centerId: addr.centerId ?? null,
+    villageId: addr.villageId ?? null, benefitsFromFoodBank: ben.benefitsFromFoodBank ?? null, hasRationCard: ben.hasRationCard ?? null,
   });
   const row = rowsOf().filter({ hasText: `KPROOF-أولوية ${tag}` }).first();
   await Promise.all([

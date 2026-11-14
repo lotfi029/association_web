@@ -7,7 +7,7 @@
 // 4. the inventory dashboard and settings load with no 404 (Proof.step: 0 × 403, 0 × 5xx, no GUID, no foreign date).
 // The Storekeeper / InventoryManager nav sweep is `node e2e/cloud/w12.mjs Storekeeper InventoryManager`, run beside this.
 import { execFileSync } from 'node:child_process';
-import { familyHead } from './famlib.mjs';
+import { familyHead, createFamily } from './famlib.mjs';
 import { launch, latinWords, log, login, Proof, visit } from './login.mjs';
 import * as catalogModule from '../../src/app/core/permissions/permissions.ts';
 import { FC_BASELINE as FAM_BASELINE } from '../../src/app/data/reference/fc-baseline.ts';
@@ -65,9 +65,9 @@ proof.check('catalog: the three BS permissions are in, Needs/OverrideEntitlement
   news.map((p) => `${p} «${live.find((x) => x.permission === p)?.labelAr}»`).join('; '));
 
 // --- KPROOF data: a beneficiary (caseTypeIds, BS-A2) and a Draft distribution with one FEFO line in the Storekeeper's store
-const statuses = await api('GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await api('GET', '/api/beneficiaries/lookups/case-types');
-const { id: familyId } = await api('POST', '/api/beneficiaries', {
+const statuses = await api('GET', '/api/families/lookups/social-statuses');
+const caseTypes = await api('GET', '/api/families/lookups/case-types');
+const { id: familyId } = await createFamily(api, {
   fullNameAr: `KPROOF-مستفيد ${tag}`,
   socialStatusId: statuses.find((s) => s.isActive).id,
   caseTypeIds: [caseTypes.find((c) => c.isActive).id],

@@ -23,12 +23,12 @@ const call = async (method, path) => {
 };
 
 // --- 1. routes -----------------------------------------------------------------------------------------------------------
-const bens = await call('GET', '/api/beneficiaries');
+const bens = await call('GET', '/api/families');
 const benId = (Array.isArray(bens.data) ? bens.data : bens.data?.items ?? [])[0]?.id ?? '00000000-0000-0000-0000-000000000001';
 const fill = (route) => route.replace('{id}', benId);
 for (const route of BS_BASELINE.routes) {
   const [method, path] = route.split(' ');
-  if (method !== 'GET') continue; // DELETE /api/beneficiaries/{id} is proved in BS-W4 (BR-007: never on a live row here)
+  if (method !== 'GET') continue; // DELETE /api/families/{id} is proved in BS-W4 (BR-007: never on a live row here)
   const r = await call(method, fill(path));
   // A missing route is a bare 404; a route that exists answers 404 only with its own ProblemDetails (an unknown id).
   const exists = r.status < 500 && (r.status !== 404 || (typeof r.data === 'object' && r.data !== null && !!r.data.title));

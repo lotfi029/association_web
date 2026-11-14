@@ -9,7 +9,7 @@
 //      والمراجع» save and read back. Zero visible GUIDs; Arabic only; axe; the sweep.
 // Test data: KPROOF-FCW1-prefixed; nothing is deleted (BR-007).
 import { must } from './api.mjs';
-import { clickTid, familyHead, member, openTab, wizardSave } from './famlib.mjs';
+import { clickTid, familyHead, member, openTab, wizardSave, createFamily } from './famlib.mjs';
 import { latinWords, launch, log, login, Proof, visibleGuids, visit } from './login.mjs';
 
 const proof = new Proof('fcw1');
@@ -17,8 +17,8 @@ const tag = Date.now().toString(36).slice(-5).toUpperCase();
 const TAG = `KPROOF-FCW1 ${tag}`;
 const ALLOW = ['KPROOF', 'FCW1', tag];
 
-const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
+const statuses = await must('Admin', 'GET', '/api/families/lookups/social-statuses');
+const caseTypes = await must('Admin', 'GET', '/api/families/lookups/case-types');
 const governorates = await must('Admin', 'GET', '/api/families/lookups/case/governorates');
 const incomeTypes = await must('Admin', 'GET', '/api/families/lookups/case/income-types');
 const expenseTypes = await must('Admin', 'GET', '/api/families/lookups/case/expense-types');
@@ -106,7 +106,7 @@ try {
 
   // ─── 2. a family ──────────────────────────────────────────────────────────────────────────────────────────────────
   familyId = (
-    await must('Admin', 'POST', '/api/beneficiaries', {
+    await createFamily((m, p, b) => must('Admin', m, p, b), {
       fullNameAr: `${TAG} أسرة`, phone: null, socialStatusId: statuses.find((s) => s.isActive).id, declaredHouseholdSize: null,
       address: null, notes: 'KPROOF FC-W2', caseTypeIds: [caseTypes.find((c) => c.isActive).id], priorityId: null,
       incomeStatusId: null, monthlyIncome: null, incomeSources: null, head: familyHead(`${TAG} رب`), members: [],
@@ -188,7 +188,7 @@ try {
 
   // FC-FIX-1 (M5): an open money edit never follows the user to another family (in-app Back / Forward keeps the page).
   const otherId = (
-    await must('Admin', 'POST', '/api/beneficiaries', {
+    await createFamily((m, p, b) => must('Admin', m, p, b), {
       fullNameAr: `${TAG} أسرة ثانية`, phone: null, socialStatusId: statuses.find((s) => s.isActive).id, declaredHouseholdSize: null,
       address: null, notes: 'KPROOF FC-FIX-1', caseTypeIds: [caseTypes.find((c) => c.isActive).id], priorityId: null,
       incomeStatusId: null, monthlyIncome: null, incomeSources: null, head: familyHead(`${TAG} رب ثان`), members: [],

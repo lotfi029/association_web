@@ -245,7 +245,7 @@ export class InventoryReportsPage {
     return this.result.value().items;
   });
 
-  /** Several report rows (`stock-movement`, `batch-traceability`) carry a raw `employeeId` their column renders through
+  /** Report rows (the lending ones) carry raw ids their columns render through
    * `ReferenceStore.employeeNames()` — resolved here for the rows on screen, never shown as a GUID. */
   constructor() {
     effect(() => {

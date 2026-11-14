@@ -11,21 +11,6 @@
  * and `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs`; an Arabic label change updates both repos.
  */
 export const ENUM_LABELS = {
-  /** RVF: a ledger row's `TransactionType` (Inventory.Domain/Enums/StockTransactionType.cs) - the ONE table (the movements
-   *  ledger, the stock entry view, the report column and the report filter all read it; three tables disagreed before). */
-  stockTransactionType: {
-    Receipt: 'استلام',
-    Distribution: 'صرف لمستفيد',
-    Transfer: 'تحويل',
-    Adjustment: 'تسوية',
-    Return: 'مرتجع',
-    Reversal: 'عكس حركة',
-    KitchenIssue: 'صرف للمطبخ',
-    KitchenReturn: 'مرتجع من مطبخ',
-    LendingOut: 'إعارة',
-    LendingReturn: 'إرجاع إعارة',
-    Retirement: 'تكهين',
-  },
   /** `PermissionCatalogEntry.module` (Hr.Contracts/Permissions/PermissionContracts.cs). */
   permissionModule: {
     HR: 'الموارد البشرية',
@@ -502,40 +487,6 @@ export const ENUM_LABELS = {
     Rejected: 'مرفوض',
     Cancelled: 'ملغى',
   },
-  // INV2-S7 (plan §2.2): the stock entry. New keys — the API's CSV label tables have no twin yet (S8 reports add one).
-  stockEntryType: { Receipt: 'وارد', Issue: 'منصرف', Transfer: 'تحويل' },
-  stockEntryPurpose: {
-    Donation: 'تبرع',
-    Purchase: 'شراء من مورد',
-    FamilyReturn: 'مرتجع من مستفيد',
-    KitchenReturn: 'مرتجع من مطبخ',
-    Family: 'صرف لمستفيد',
-    Kitchen: 'صرف لمطبخ',
-    SupplierReturn: 'مرتجع إلى مورد',
-    InternalUse: 'استخدام داخلي',
-    Loss: 'تالف / فاقد',
-    Transfer: 'تحويل',
-  },
-  stockEntryStatus: {
-    Draft: 'مسودة',
-    Submitted: 'مُرحّل',
-    InTransit: 'في الطريق',
-    Cancelled: 'ملغي',
-  },
-  stockSource: { Any: 'أي مصدر', Supplier: 'مورد / متبرع', Association: 'مخزون الجمعية' },
-  stockEntryAttachmentKind: { Proof: 'إثبات استلام', Signature: 'توقيع', Other: 'أخرى' },
-  // INV2-S8 (plan §2.6): the stock count. `TransitLoss` is system only; `Opening` = an opening balance.
-  countReason: {
-    Periodic: 'جرد دوري',
-    Damaged: 'تالف',
-    Lost: 'مفقود',
-    Expired: 'منتهي الصلاحية',
-    DataEntry: 'خطأ إدخال بيانات',
-    TransitLoss: 'فاقد نقل (تلقائي)',
-    Other: 'غير ذلك',
-    Opening: 'رصيد افتتاحي',
-  },
-  stockCountStatus: { Draft: 'مسودة', Submitted: 'مُرحّل', Cancelled: 'ملغي' },
   // INV3-W5: a V3 ledger row's voucher type - twin of the API's `InventoryDocumentText.VoucherAr`
   // (`Inventory.Infrastructure/Discovery/InventoryDiscoverySources.cs`); the ledger rows also carry the API's own word.
   voucherType: {

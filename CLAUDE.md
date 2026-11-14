@@ -310,6 +310,8 @@ RELEASE 2 = the PR heads.
 
 ## INV2 (web) — stock entries and stock counts (`claude/festive-mayer-tn3amq`, S7 … S8)
 
+> **History since INV3 (web, below):** the API V3 replaced this model; read it as the record of the INV2 era.
+
 The contract is API PR #41 (catalog **188**). **Release API and web together; never merge one alone** (API
 `docs/INV2-RELEASE-RUNBOOK.md`).
 
@@ -336,6 +338,8 @@ The contract is API PR #41 (catalog **188**). **Release API and web together; ne
 
 ## CAT (web) — category tree and units
 
+> **History since INV3 (web, below):** the API V3 replaced this model; read it as the record of the INV2 era.
+
 Contract: API `## CAT`. **Release API and web together.**
 
 - **«الأصناف» = three tabs:** products, `categories` (the tree), `units`. An old tab id maps through `IaPage.tabAliases`
@@ -355,6 +359,8 @@ Contract: API `## CAT`. **Release API and web together.**
 - **Proof:** `e2e/cloud/cat.mjs` (needs `AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium` in this container).
 
 ## UOM (web) — the unit on each movement line
+
+> **History since INV3 (web, below):** the API V3 replaced this model; read it as the record of the INV2 era.
 
 Contract: API `## UOM`. **Release API and web together.**
 
@@ -448,3 +454,35 @@ Contract: API `## RVF` (`claude/festive-mayer-tn3amq`, stacked on API PR #44). *
     presets); a create form's prefills stay until save.
   - **A dialog that reads data says when the read fails** (an error line + «إعادة المحاولة») and doesn't save on unread
     data (`sponsor-payment-dialog`).
+
+## INV3 (web) — items, five documents, balances and ledger (`inv-v3`, W0 … W7)
+
+The contract is API `inv-v3` (`## INV3`, catalog **195**), recorded in `data/inventory/inv3-baseline.ts`. **Release API V3
+and web V3 together, and only after the kitchen plan (C3/C7).** Plan: the approved INV3-W plan with WC1–WC12; run state
+`docs/INV3-WEB-RUN-STATE.md`; proofs PROGRESS `## INV3-W*`.
+
+- **IA:** «لوحة المخزون», «المستندات» (`/inventory/documents`, tabs all/ob/pr/si/st/sa), «الأرصدة والحركة»
+  (`/inventory/stock`, tabs `balance`/`ledger` = the stock-balance and stock-ledger reports embedded with
+  `ams-report-shell [embedded]`, one registry definition), «الأصناف» (`/inventory/items`, tabs items/attributes/groups/uoms),
+  «العُهد». Every INV2 URL redirects to a V3 list (`legacy-map.ts`, WD4) — old record ids are gone.
+- **One document page for the five types** (`/inventory/documents/:id`, `?type=` for new). Buttons come only from
+  `allowedActions`. Every write sends `If-Match` (AF-8); a 409 `Doc.Stale` reloads with «تم تعديل المستند من مستخدم آخر —
+  أُعيد التحميل». A 404 reads «المستند غير موجود أو خارج صلاحياتك».
+- **Items:** a line picker offers stock items only (`kind=Stock`, never a template); names resolve through
+  `ReferenceStore.resolveItems` (`?ids=`, AF-2). A line chooses a unit from `/items/{id}/uoms` (stock / item / global /
+  reverse); the balance is always in the stock unit. 🔒 when `uomLocked` / `lendableLocked`.
+- **No batches, no expiry, no contribution kinds** anywhere in Inventory (WD6). Kitchen's own `/api/kitchen` batch data is
+  untouched.
+- **Kitchen-deferred (WD3, `// INV3-KITCHEN-DEFERRED`):** SI to a kitchen is offered disabled with the API's text; the
+  kitchen-stores tab and the PO kitchen view show «متاح بعد ربط المطبخ» and call no inventory route.
+- **Reports:** exactly five V3 reports (0-based, ≤ 500 a page, `X-Total-Count`; CSV is the server's `?format=csv` behind
+  `Reports.Export`). `ReportDef.alsoAllowed` admits the AF-7 reads (`Stock.View` → balance / low-stock,
+  `Transactions.View` → ledger). Voucher words are `voucherType` in `util/enum-labels.ts` (twin of the API's `VoucherAr`).
+- **Family «التوزيعات»** reads AF-4 (`/families/{id}/issues`, org-wide); a row links to the document only when it is in the
+  reader's warehouse scope.
+- **Lending:** register is an OB (AF-6, repeatable per item+warehouse); the item page's «العُهدة» section
+  (`?section=lending`) replaced the product-lending-history report; the reconcile card (D18) needs
+  `Stock.ViewAllWarehouses`.
+- **Route gate:** `node scripts/inv3-route-gate.mjs` — no source file calls a removed inventory route (offenders: 0).
+- **e2e:** every V3 script calls `e2e/cloud/inv3-seed.mjs` first; `chain.mjs`'s fixture is the API's V3 `lib.mjs`
+  (`v3Document`). Kitchen-dependent flows stay deferred. Porting notes: `docs/INV3-E2E-PORT.md`.

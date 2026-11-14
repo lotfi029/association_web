@@ -167,9 +167,10 @@ try {
   await visit(admin.page, `/inventory/purchase-orders?open=${po.data.id}`);
   await settle(admin.page);
   const drawer = admin.page.getByRole('dialog');
-  await drawer.getByLabel('الصنف').fill('KPROOF-INV3 زيت');
-  await admin.page.waitForTimeout(600);
-  await admin.page.getByRole('option', { name: /KPROOF-INV3 زيت/ }).first().click();
+  await drawer.getByLabel('الصنف').pressSequentially('KPROOF-INV3 زيت', { delay: 20 });
+  const oilOption = admin.page.getByRole('option', { name: /KPROOF-INV3 زيت/ }).first();
+  await oilOption.waitFor({ timeout: 15000 });
+  await oilOption.click();
   await drawer.getByTestId('po-line-uom').locator('select').waitFor({ timeout: 10000 });
   await drawer.getByTestId('po-line-uom').locator('select').selectOption({ label: /كرتونة/ });
   await drawer.getByLabel('الكمية').fill('3');

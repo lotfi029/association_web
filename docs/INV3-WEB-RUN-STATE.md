@@ -112,13 +112,13 @@ Rules that hold for **every** V3 endpoint the web uses (checked, not assumed):
 | AF-1 | `GET /api/inventory/documents/{id}`: `RequireAnyPermission` over the five View permissions; warehouse scope; a missing, out-of-scope **or wrong-type** document → 404 (never 403). Proof: a `StockEntries.View`-only caller gets 404 on an SA and 200 on a PR. | W2 | **done (API `8ef1982`)** |
 | AF-2 | **done (API `a580760`)** — `GET /items?ids=` (≤ 200, inactive included) for R1. **Also needed:** a way to ask for stock items only. Today `kind` takes one value, and a picker needs Plain + Variant: add `kind=Stock`, or accept a comma list. A slim lookup shape is not needed: `ItemSummary` is already slim (no balances). | W1 | **done (API `a580760`)** |
 | AF-3 | The role × route gate table (§5). | W0 | **done** (gaps G1–G6 below) |
-| AF-4 | `GET /api/inventory/families/{familyId}/issues`: paged plus a total, **no warehouse scope**, read-only, gated **`Inventory.StockEntries.View`**. That is INV2's `/stock-entries/by-family/{familyId}` gate, read from git (`8671425^:…/StockEntryEndpoints.cs:66-72`), and the web tab's own gate (`distributions-tab.ts:89`). | W5 | open |
+| AF-4 | `GET /api/inventory/families/{familyId}/issues`: paged plus a total, **no warehouse scope**, read-only, gated **`Inventory.StockEntries.View`**. That is INV2's `/stock-entries/by-family/{familyId}` gate, read from git (`8671425^:…/StockEntryEndpoints.cs:66-72`), and the web tab's own gate (`distributions-tab.ts:89`). | W5 | **done (API `910e33b`)** |
 | AF-5 | Document-list filters. Missing today: `purchaseOrderId` and `receiptKind` (Purchase\|Donation). Present: `supplierId`, `familyId`, `isReturn`. **Also:** `DocumentSummary` carries no `reason`, so the list can't show an SA's or an internal SI's reason (the prototype's «الطرف / السبب» column); add a nullable `reason`. | W2 / W5 | **done (API `8ef1982`)** |
 | AF-6 | Register twice for the same item and warehouse: post as VoucherType 10 «تسجيل» (or skip `OpeningBalance.ItemHasHistory` for register only). `VoucherTypeAr` and the web labels follow. Proof: register 2 + 1 gives 3 units, balance 3, reconcile empty. | W4 | **done (API `366e5ad`)**: the history rule is skipped for register only (§12 D-W4-1) |
 | **AF-7** (new, WC9) | `Inventory.Stock.View` and `Inventory.Transactions.View` gate **nothing** in V3, but the Storekeeper holds both and **not** `Reports.View`. INV2 showed that role balances (`/stock`) and the ledger (`/transactions`). V3's only reads are `/reports/stock-balance`, `/reports/stock-ledger` and `/reports/low-stock` (`Reports.View`). **Fix:** stock-balance and low-stock take `RequireAnyPermission(Reports.View, Stock.View)`; stock-ledger takes `(Reports.View, Transactions.View)`. CSV export stays `Reports.Export`. This also covers the retirement quantity lines (G2). | W1 (badges/screens) / W4 | **done (API `a580760`)** |
 | **AF-8** (owner: "add AF-8 before W2b") | WC7 stale-edit detection: `DocumentDetail.version` (the row's `xmin`), `If-Match` on every document write (header, lines, delete, submit, dispatch, receive, cancel, amend, return, load-lines, attachments), 409 **`Doc.Stale`** on a mismatch (not the plan's `Document.Stale` - it matches `Doc.NotFound`), 400 `Doc.VersionInvalid` for a malformed header, no header = no check, `ETag` back (CORS-exposed). Proofs `webaf` AF-8.1–8.3 with a positive control. | W2b | **done (API `6660234`, `2d330c5`)** |
 | **AF-10** (W3, owner: "add AF-10 now") | `/reports/stock-balance?itemIds=` (≤ 200; a template's id takes in its variants), same gate. Needed by the item list's balance column and the item page's «الرصيد» — the report had no item filter (a plan stop condition). | W3 | **done (API `f78d90d`)** |
-| **AF-9** (new) | `POST /purchase-orders/{id}/lines` drops `uomId`: the endpoint's `LineRequest(ProductId, Quantity, Notes)` never passes it, although `AddPurchaseOrderLineCommand` has `UomId` (`PurchaseOrderEndpoints.cs:55,98`). Add `UomId` to `LineRequest`. | W5 | open |
+| **AF-9** (new) | `POST /purchase-orders/{id}/lines` drops `uomId`: the endpoint's `LineRequest(ProductId, Quantity, Notes)` never passes it, although `AddPurchaseOrderLineCommand` has `UomId` (`PurchaseOrderEndpoints.cs:55,98`). Add `UomId` to `LineRequest`. | W5 | **done (API `910e33b`)** |
 
 Each AF is one API commit on `inv-v3`, with a proof in `scripts/kproof/inv3/run.mjs` and a line in the API CLAUDE.md
 `## INV3`.
@@ -374,4 +374,40 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   (`tools/proofs/lending/l2` … `fix3`) are not ported - `scripts/kproof/inv3/lending.mjs` replaced them at P4.
 - **Not done here:** the lending reports (utilisation, by donor) are unchanged by V3 and were not re-verified by shape
   beyond the lending e2e; the unit list's «المستند المصدر» column (only the detail shows it).
+
+## 13. W5 decisions and deviations
+
+- **D-W5-1 (AF-4):** `GET /api/inventory/families/{id}/issues` (`StockEntries.View`, org-wide, the INV2 by-family read
+  ported): submitted and cancelled issues to the family plus their returns, newest first, with warehouse, lines, quantity
+  and value from the ledger. The family «التوزيعات» tab shows the newest 50 with the total and a link to «المصروف للأسر»;
+  a row opens its document only when its warehouse is in the caller's scope (the history is org-wide, the page is not).
+- **D-W5-2 (AF-9):** the PO line endpoint now passes `uomId`. The drawer offers the item's resolvable units (stock, item,
+  global, reverse) and shows each line's unit with «× factor».
+- **D-W5-3:** the reports hub's inventory list is exactly the five V3 reports plus the four lending reports. The V3 ones
+  download the **server's** CSV (`?format=csv`, `Reports.Export`); the lending ones keep the client CSV loop. Metric tiles
+  come only from the API's totals (`ReportPage.meta`: the ledger's opening line, the balance's total value).
+- **D-W5-4:** «الأرصدة والحركة» has two tabs, `balance` and `ledger`, each the same registry report embedded
+  (`fixedKey`, `ams-report-shell [embedded]` hides the hub breadcrumb). Gates follow AF-7 (`alsoAllowed`): balance
+  `Reports.View` or `Stock.View`, ledger `Reports.View` or `Transactions.View`. The old tab ids (`stock`, `transactions`,
+  `batches`) are aliases; the legacy-route spec records these three pages plus purchase orders as deliberately re-gated
+  (`INV3_REGATED`).
+- **D-W5-5 (WD6):** every INV2 inventory report key redirects to its nearest V3 report (`OLD_INVENTORY_REPORTS` in
+  `legacy-map.ts`: adjustments/transfers land on the ledger pre-filtered by voucher type; `supplier-catalogue` lands on the
+  suppliers' catalogue tab), both from `/reports?r=` and the older `/inventory/reports/:key`.
+- **D-W5-6:** the dashboard is the V3 shape: stock value, kitchen-store value, below minimum, donations this month (count +
+  value) and transfers in transit; «تحت الحد الأدنى» lists the first 5 rows of `/reports/low-stock`; «بانتظار الإجراء»
+  reads the API's `draftsByType` (not the nav badges) plus in-transit transfers.
+- **D-W5-7 (WD3, G4):** purchase orders are Inventory-only. The Inventory purchase-orders tab is gated
+  `PurchaseOrders.View` alone; its «أمر شراء يدوي» offers operable main warehouses; the Kitchen side
+  (`/kitchen/store?tab=purchase-orders`) shows «متاح بعد ربط المطبخ» and calls nothing. The kitchen-store overview read is
+  gone with its model.
+- **D-W5-8:** the supplier drawer's «الاستلامات» reads `/purchase-receipts?supplierId=` (same `StockEntries.View` gate as
+  INV2 - no widening, so no stop); «كل الوارد» opens the documents list filtered by `?supplierId=` (a removable chip; the
+  list also takes `?familyId=`).
+- **D-W5-9:** the Finance «إيصال الاستلام» links to `/inventory/documents/:sourceReceiptId` for a `StockEntries.View`
+  reader; a pre-V3 id lands on «المستند غير موجود أو خارج صلاحياتك» (WC8).
+- **Found while proving:** the PO drawer's item search could answer «لا نتائج» when typed before the item list had loaded
+  (the reference cache loads on first read); the drawer now re-runs its last search when the list arrives.
+- **Route gate:** 23 → **0** files calling a removed route (`scripts/inv3-route-offenders.txt` empty) - W6's target reached
+  early.
 

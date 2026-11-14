@@ -27,7 +27,7 @@ const FORBIDDEN = {
   KitchenManager: ['/employees', '/finance/loans', '/finance/payroll'],
   Cook: ['/finance/dashboard', '/finance/loans', '/finance/assets'],
   Accountant: ['/employees', '/kitchen/production?tab=extras'],
-  KitchenAccountant: ['/inventory/stock-entries', '/kitchen/production?tab=extras'], // INV2-S8: was /inventory/receipts
+  KitchenAccountant: ['/inventory/documents', '/kitchen/production?tab=extras'], // INV3-W: V3 «المستندات» (INV2-S8: /inventory/stock-entries, now a redirect)
   FinanceManager: ['/employees'],
   LoansOfficer: ['/employees', '/finance/transactions', '/finance/assets', '/finance/payroll', '/kitchen/production?tab=extras'],
 };

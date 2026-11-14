@@ -2,6 +2,7 @@
 // real /login and the real screens. Data is built through the API (the API repo's KPROOF fixture, UTF-8 from node).
 //   (INV2-S8: the distributions list and the Draft discards of 3-5 are gone with the old documents — the old URLs are
 //   checked to land on the stock entries / counts pages instead.)
+//   INV3-W: the old URLs land on their V3 «المستندات» tab (si / sa / pr) - an old id opens no record (WD4).
 //   1-2. Server paging (API RV6): an Inventory list (distributions) and a Kitchen list (plans) send page=0&pageSize=50,
 //        the pager reads X-Total-Count («عرض 1–n من T» = the header), the next page asks page=1, a size change asks
 //        pageSize=20 from page 0.
@@ -112,37 +113,40 @@ try {
   await proof.step(s, 'login');
 
   // 1-2. paging
-  // INV2-S8: the distributions list (server paging over a bare array) is gone — the old URL lands on the stock entries
-  // list (Issue / Family), which pages its own `{ items, totalCount }` read.
-  await visit(s.page, '/inventory/distributions');
+  // INV3-W: the distributions list is gone - the old URL lands on the V3 «المستندات» issues tab (`?tab=si`), which reads
+  // `/api/inventory/stock-issues` as a bare array + X-Total-Count (the same RV6 paging contract).
+  const [siRead] = await Promise.all([
+    s.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/inventory/stock-issues' && r.request().method() === 'GET', { timeout: 20000 }),
+    visit(s.page, '/inventory/distributions'),
+  ]);
   const du = new URL(s.page.url());
-  proof.check('distributions: the old URL → /inventory/stock-entries?type=Issue&purpose=Family', du.pathname === '/inventory/stock-entries' && du.searchParams.get('type') === 'Issue' && du.searchParams.get('purpose') === 'Family', du.pathname + du.search);
-  const distTotal = (await api('GET', '/api/inventory/stock-entries?type=Issue&purpose=Family&page=1&pageSize=1', admin)).totalCount;
+  proof.check('distributions: the old URL → /inventory/documents?tab=si', du.pathname === '/inventory/documents' && du.searchParams.get('tab') === 'si', du.pathname + du.search);
+  const distTotal = Number(siRead.headers()['x-total-count']);
+  const siQ = new URL(siRead.url()).searchParams;
+  proof.check('issues tab: a paged read (page=0) with X-Total-Count', siQ.get('page') === '0' && siQ.has('pageSize') && Number.isFinite(distTotal), siRead.url());
   const planTotal = await pagingCase(s, 'kitchen plans', '/kitchen/plans', '/api/production-plans');
-  log(`totals: distributions ${distTotal}, plans ${planTotal}`);
+  log(`totals: issues ${distTotal}, plans ${planTotal}`);
 
   // INV2-S8: 3-5 discarded a Draft adjustment / distribution / return to Cancelled from their drawers. Those drawers are
-  // gone and a Draft stock entry / count is never cancelled (only deleted, BR-007 — not done here): what is left is the
-  // old deep link of each kind landing on its new page (same id, D5). The drafts stay on this run's own KPROOF warehouse.
+  // gone. INV3-W: the INV2 documents are gone with their data (WD4), so an old deep link of each kind lands on its V3
+  // tab of «المستندات» (an old id finds nothing - no record is opened). V3 drafts of each kind are made for the run.
   const product = await f.product('RV-WEB');
-  await f.receipt(f.ids.main, [[product, 5, 10]]);
-  async function oldLink(label, oldPath, id, newPrefix) {
+  const rcv = await f.receipt(f.ids.main, [[product, 5, 10]]);
+  async function oldLink(label, oldPath, id, tab) {
     await visit(s.page, `${oldPath}?open=${id}`);
-    const landed = await s.page.waitForURL(new RegExp(`${newPrefix}/${id}$`), { timeout: 15000 }).then(() => true, () => false);
-    const shown = landed && (await s.page.locator('[data-testid="stock-entry-view"], [data-testid="stock-count-view"]').first().waitFor({ timeout: 15000 }).then(() => true, () => false));
-    proof.check(`${label}: ${oldPath}?open=<id> → ${newPrefix}/<id>`, shown, s.page.url());
+    const landed = await s.page.waitForURL((u) => u.pathname === '/inventory/documents' && u.searchParams.get('tab') === tab, { timeout: 15000 }).then(() => true, () => false);
+    const shown = landed && (await s.page.locator('[data-testid="documents-table"], ams-empty').first().waitFor({ timeout: 15000 }).then(() => true, () => false));
+    proof.check(`${label}: ${oldPath}?open=<id> → /inventory/documents?tab=${tab}`, shown, s.page.url());
     await latin(s, `${label} page`);
-    await proof.step(s, `${label}: old link`, { expectUrl: newPrefix });
+    await proof.step(s, `${label}: old link`, { expectUrl: '/inventory/documents' });
   }
-  // 3. an adjustment is a stock count
-  const adj = (await api('POST', '/api/inventory/stock-counts', admin, { warehouseId: f.ids.main, countDate: lib.today(), isOpening: false, reason: 'Periodic', reasonText: null, notes: 'KPROOF RV-WEB' })).id;
-  await oldLink('adjustment', '/inventory/adjustments', adj, '/inventory/stock-counts');
-  // 4. a distribution is an Issue / Family stock entry
-  const dist = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary, stockSource: 'Any' }, [[product, 1]], { submit: false })).id;
-  await oldLink('distribution', '/inventory/distributions', dist, '/inventory/stock-entries');
-  // 5. a return to a supplier is an Issue / SupplierReturn stock entry
-  const ret = (await f.entry({ entryType: 'Issue', purpose: 'SupplierReturn', sourceWarehouseId: f.ids.main, supplierId: f.ids.vendor, reason: 'KPROOF RV-WEB' }, [[product, 1]], { submit: false })).id;
-  await oldLink('return', '/inventory/returns', ret, '/inventory/stock-entries');
+  // 3. an adjustment is a stock adjustment (SA)
+  const adj = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary }, [[product, 1]], { submit: false })).id;
+  await oldLink('adjustment', '/inventory/adjustments', adj, 'sa');
+  // 4. a distribution is a family stock issue (SI)
+  await oldLink('distribution', '/inventory/distributions', adj, 'si');
+  // 5. a return to a supplier is a purchase receipt return (PR)
+  await oldLink('return', '/inventory/returns', rcv, 'pr');
 
   // 6. a Draft order from a plan
   const km = f.tokens.km;

@@ -297,8 +297,10 @@ try {
 
   // ─── 9. «أسرة» in the other modules' pickers ─────────────────────────────────────────────────────────────────────
   // INV2-S8: the distribution form is the stock entry form (Issue / Family); its «المستفيد» picker searches families.
-  await visit(sk.page, '/inventory/stock-entries/new?type=Issue&purpose=Family');
-  await sk.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 10000 });
+  // INV3-W: V3 — the family issue is a new stock issue document (`/inventory/documents/new?type=StockIssue&issueTo=Family`);
+  // its «المستفيد» picker (app-family-picker) searches families the same way.
+  await visit(sk.page, '/inventory/documents/new?type=StockIssue&issueTo=Family');
+  await sk.page.locator('[data-testid="document-page"]').waitFor({ timeout: 10000 });
   const famInput = sk.page.getByPlaceholder('ابحث بالاسم أو الرقم…').first();
   await famInput.fill(`${TAG} أسرة أ`);
   await sk.page.getByRole('option', { name: new RegExp(`${TAG} أسرة أ`) }).first().waitFor({ timeout: 10000 }).catch(() => {});

@@ -43,14 +43,17 @@ for (const route of BS_BASELINE.removed.filter((r) => !BACK_IN_FC.has(r))) {
 }
 const catalog = await call('GET', '/api/permissions/catalog');
 // FAM (API PR #34) adds Restructure and Members.Health on top of BS's 201.
-// INV2-S8: the old inventory document permissions (29) are gone: the catalog is 188 (was FAM's 203 + FC's 1).
-const INV2_CATALOG = 188;
-proof.check(`catalog = ${INV2_CATALOG}`, catalog.data.length === INV2_CATALOG, `${catalog.data.length} permissions`);
+// INV2-S8: the old inventory document permissions (29) are gone: the catalog was 188 (FAM's 203 + FC's 1 − 29 + 13).
+// INV3-W: Inventory V3 (API `## INV3`): + ItemAttributes.*, OpeningBalances.*, Adjustments.Approve, Receipts.OverReceive
+// (Batches.* hidden) → 195, the count `core/permissions/permissions.ts` mirrors.
+const INV3_CATALOG = 195;
+proof.check(`catalog = ${INV3_CATALOG}`, catalog.data.length === INV3_CATALOG, `${catalog.data.length} permissions`);
 
 // --- 2. date filters in the browser ---------------------------------------------------------------------------------------
 const PAGES = [
   // INV2-S8: «المستندات» is gone; the stock entries list carries the date range now.
-  ['stock entries', '/inventory/stock-entries'],
+  // INV3-W: the stock entries list is gone (V3); the V3 documents list «المستندات» carries the date range.
+  ['documents', '/inventory/documents'],
   ['transactions', '/finance/transactions?tab=register'],
   ['entries', '/finance/transactions?tab=entries'],
   ['report «الأرصدة»', '/reports?m=finance&r=balances'],

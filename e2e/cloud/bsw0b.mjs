@@ -73,12 +73,15 @@ try {
   await arabicOnly('beneficiary lookups');
   await proof.step(s, 'social status + case type created');
 
-  await visit(s.page, '/settings?s=contribution-kinds');
-  await vis(s.page.getByRole('button', { name: 'نوع جديد' })).click();
-  await vis(s.page.getByLabel('الاسم بالعربية')).fill(`KPROOF-مساهمة ${tag}`);
-  await arabicOnly('contribution kind create form');
-  await write('contribution kind create', '/api/', () => vis(s.page.getByRole('button', { name: 'حفظ' })).click());
-  await proof.step(s, 'contribution kind created');
+  // INV3-W: contribution kinds have no V3 route (removed; `/settings?s=contribution-kinds` lands on the inventory
+  // settings), so that create is gone. The V3 inventory master in its place is an item group («قسم جديد», «الأصناف» →
+  // «الأقسام»), which keeps the same number of creates and the same check on its POST body.
+  await visit(s.page, '/inventory/items?tab=groups');
+  await vis(s.page.getByRole('button', { name: 'قسم جديد' })).click();
+  await vis(s.page.getByLabel('الاسم بالعربية')).fill(`KPROOF-قسم أصناف ${tag}`);
+  await arabicOnly('item group create form');
+  await write('item group create', '/api/inventory/item-groups', () => vis(s.page.getByRole('button', { name: 'حفظ' })).click());
+  await proof.step(s, 'item group created');
 
   await visit(s.page, '/settings?s=funds');
   await vis(s.page.getByRole('button', { name: 'صندوق جديد' })).click();
@@ -100,7 +103,7 @@ try {
     ['employee', '/employees', '/api/employees'],
     ['warehouse', '/settings?s=warehouses', '/api/inventory/warehouses'],
     ['supplier', '/suppliers', '/api/suppliers'],
-    ['product', '/inventory/products', '/api/inventory/products'],
+    // INV3-W: products are V3 items, edited on their own page (below), not in a drawer.
     ['meal', '/kitchen/recipes', '/api/meals'],
     // The beneficiary form is proved in bsw2: until BS-W2 it still sends caseTypeId, which the API refuses (BS-A2).
     ['kitchen', '/kitchen/setup?tab=kitchens', '/api/kitchens'],
@@ -120,6 +123,24 @@ try {
     await write(`${name} edit`, api, () => vis(s.page.getByRole('button', { name: 'حفظ', exact: true })).click());
     await proof.step(s, `${name} edited`);
     await s.page.keyboard.press('Escape').catch(() => {});
+  }
+
+  // INV3-W: an item is edited on `/inventory/items/:id` («البيانات» → «حفظ», enabled once the form is dirty), so the edit
+  // changes the description of the KPROOF-INV3 oil item (inv3-seed) and saves it: PUT /api/inventory/items/{id}.
+  {
+    const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
+    const token = await loginAdmin();
+    const r = await fetch(`${API_URL}/api/inventory/items?search=${encodeURIComponent('KPROOF-INV3 زيت')}&includeInactive=true`, { headers: { Authorization: `Bearer ${token}` } });
+    const item = (await r.json()).find?.((i) => i.code === 'KPROOF-INV3-OIL');
+    if (!item) proof.fail('item: KPROOF-INV3-OIL not found (run node e2e/cloud/inv3-seed.mjs)');
+    else {
+      await visit(s.page, `/inventory/items/${item.id}`);
+      await s.page.getByTestId('item-save').waitFor({ timeout: 10000 });
+      await vis(s.page.getByLabel('الوصف')).fill(`KPROOF-INV3 وصف ${tag}`);
+      await arabicOnly('item edit form');
+      await write('item edit', '/api/inventory/items', () => s.page.getByTestId('item-save').click());
+      await proof.step(s, 'item edited');
+    }
   }
 
   const withEn = writes.filter((w) => EN_KEY.test(w.body));

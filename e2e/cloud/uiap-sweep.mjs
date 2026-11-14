@@ -4,15 +4,16 @@
 import { launch, login, Proof, visit } from './login.mjs';
 
 const PAGES = [
-  ['stock', '/inventory/stock?tab=stock'],
-  ['batches', '/inventory/stock?tab=batches'],
-  ['inventory transactions', '/inventory/stock?tab=transactions'],
-  ['kitchen requests', '/inventory/kitchen-requests?tab=requests'],
-  // INV2-S8: the receipts / returns lists are the stock entries list (receipts) and the stock counts list.
-  ['receipts', '/inventory/stock-entries?type=Receipt'],
-  ['returns', '/inventory/stock-entries?type=Receipt&purpose=FamilyReturn'],
-  ['stock counts', '/inventory/stock-counts'],
-  ['products', '/inventory/products'],
+  // INV3-W: stock / transactions are the V3 balance and ledger tabs; batches are gone (D12); «طلبات المطابخ» is gone until
+  // the kitchen plan (WD3). The receipts / returns / stock counts lists are the V3 documents tabs; products are items.
+  ['stock balance', '/inventory/stock?tab=balance'],
+  ['stock ledger', '/inventory/stock?tab=ledger'],
+  ['documents', '/inventory/documents?tab=all'],
+  ['receipts', '/inventory/documents?tab=pr'],
+  ['issues', '/inventory/documents?tab=si'],
+  ['transfers', '/inventory/documents?tab=st'],
+  ['adjustments', '/inventory/documents?tab=sa'],
+  ['items', '/inventory/items'],
   ['suppliers', '/suppliers'],
   ['meal batches', '/kitchen/meals?tab=batches'],
   ['production orders', '/kitchen/production?tab=orders'],

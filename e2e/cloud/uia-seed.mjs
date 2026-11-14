@@ -2,7 +2,8 @@
 // than one page (a fresh cloud database has none). Creates only, never deletes (BR-007). UTF-8 JSON from node.
 //   node e2e/cloud/uia-seed.mjs
 import { familyHead } from './famlib.mjs';
-import { api, must } from './api.mjs';
+import { execFileSync } from 'node:child_process';
+import { api, client, must, tokenFor } from './api.mjs';
 import { log } from './login.mjs';
 
 const TAG = 'KPROOF-UIA';
@@ -29,28 +30,51 @@ for (let i = bens.length + 1; i <= 45; i++) {
 }
 log(`beneficiaries: ${Math.max(45, bens.length)} ${TAG}`);
 
-// ─── inventory: 200 draft receipts in the Storekeeper's store (stock entries page 3; d8 needs > 200 for Admin) ──────
-const mine = await must('Storekeeper', 'GET', '/api/inventory/warehouses/mine');
-const wh = mine.warehouses.find((w) => w.code === 'KPROOF-MAIN') ?? mine.warehouses[0];
+// ─── inventory: 200 draft purchase receipts in the Storekeeper's store (the documents list's page 3; d8 needs > 200) ──
+// INV3-W: V3 has no stock entries - a receipt is a purchase receipt (PR, Donation) document. The INV2 store
+// «KPROOF-MAIN» was deleted with the INV2 data (D11), so the drafts live in their own KPROOF-UIA warehouse the
+// Storekeeper keeps (not the shared KPROOF-INV3 fixture's main, whose document counts other proofs read). The line's
+// item is a KPROOF-UIA item in its own group and unit (V3 items need both).
+const sql1 = (q) => execFileSync('psql', ['-h', 'localhost', '-p', '5544', '-U', 'postgres', '-d', process.env.AMS_CR_DB ?? 'ams_modular', '-AtX', '-c', q], { encoding: 'utf8', env: process.env }).trim().split('\n')[0];
+const WH_CODE = 'KPROOF-UIA-MAIN';
+const warehousesAll = list(await must('Admin', 'GET', '/api/inventory/warehouses?includeInactive=true&kind=All'));
+const whId = warehousesAll.find((w) => w.code === WH_CODE)?.id
+  ?? (await must('Admin', 'POST', '/api/inventory/warehouses', { code: WH_CODE, nameAr: `${TAG} مخزن`, warehouseType: 'Main', address: null, notes: TAG })).id;
+const skId = sql1(`select "Id" from hr."AspNetUsers" where lower("Email") = lower('kproof.storekeeper@local') limit 1`);
+if (!(await must('Admin', 'GET', `/api/inventory/warehouses/${whId}/keepers`)).some((k) => k.employeeId === skId)) {
+  await must('Admin', 'POST', `/api/inventory/warehouses/${whId}/keepers`, { employeeId: skId });
+}
+const wh = { id: whId, code: WH_CODE };
+const groupName = `${TAG} مجموعة`;
+const groupId = list(await must('Admin', 'GET', '/api/inventory/item-groups?includeInactive=true')).find((g) => g.nameAr === groupName)?.id
+  ?? (await must('Admin', 'POST', '/api/inventory/item-groups', { nameAr: groupName, parentId: null })).id;
+const uomName = `${TAG} وحدة`;
+const uomId = list(await must('Admin', 'GET', '/api/inventory/uoms?includeInactive=true')).find((u) => u.nameAr === uomName)?.id
+  ?? (await must('Admin', 'POST', '/api/inventory/uoms', { nameAr: uomName, symbol: 'و', allowsFractions: false })).id;
+const itemName = `${TAG} صنف`;
+const lineItem = list(await must('Admin', 'GET', `/api/inventory/items?includeInactive=true&search=${encodeURIComponent(itemName)}`)).find((i) => i.nameAr === itemName)?.id
+  ?? (await must('Admin', 'POST', '/api/inventory/items', { code: null, nameAr: itemName, itemGroupId: groupId, stockUomId: uomId, isTemplate: false, attributeIds: null, description: null })).id;
 const suppliers = list(await must('Admin', 'GET', '/api/suppliers'));
-const donor = suppliers.find((s) => s.isActive);
-// INV2-S8: a receipt is a stock entry (Receipt / Donation; the old ones were migrated with their ids, D5). Draft
-// receipts in this store are counted through the stock entries list (it can't search notes), topped up to 200.
-const drafts = (await must('Storekeeper', 'GET', `/api/inventory/stock-entries?warehouseId=${wh.id}&type=Receipt&status=Draft&page=1&pageSize=1`)).totalCount;
+const donor = suppliers.find((s) => s.isActive && s.supplierType !== 'Vendor');
+// the list is a bare array + X-Total-Count (0-based page): count this store's Draft receipts, top up to 200
+const draftsRes = await fetch(`${client.API_URL}/api/inventory/purchase-receipts?warehouseId=${wh.id}&status=Draft&page=0&pageSize=1`, {
+  headers: { Authorization: `Bearer ${await tokenFor('Storekeeper')}` },
+});
+if (draftsRes.status !== 200) throw new Error(`draft receipts count: ${draftsRes.status}`);
+const drafts = Number(draftsRes.headers.get('x-total-count'));
 const receipts = { length: drafts };
-// a Draft needs a line (StockEntry.NoItems): any active, non-lendable, untracked product
-const products = list(await must('Admin', 'GET', '/api/inventory/products'));
-const lineProduct = products.find((p) => p.isActive && !p.isLendable && !p.isBatchTracked);
 let made = 0;
 for (let i = drafts + 1; i <= 200; i++, made++) {
-  await must('Storekeeper', 'POST', '/api/inventory/stock-entries', {
+  await must('Storekeeper', 'POST', '/api/inventory/purchase-receipts', {
     header: {
-      entryType: 'Receipt', purpose: 'Donation', postingDate: today, sourceWarehouseId: null, targetWarehouseId: wh.id, supplierId: donor.id,
-      familyId: null, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null,
-      stockSource: null, stockSourceSupplierId: null, reason: null, referenceNumber: `${TAG}-${i}`, notes: `${TAG} ${i}`,
+      postingDate: today, sourceWarehouseId: null, targetWarehouseId: wh.id, receiptKind: 'Donation', supplierId: donor.id,
+      issueTo: null, familyId: null, beneficiaryId: null, purchaseOrderId: null, reason: null, referenceNumber: `${TAG}-${i}`,
+      notes: `${TAG} ${i}`,
     },
-    lines: [{ productId: lineProduct.id, quantity: 1 }],
-    submit: false,
+    lines: [{
+      itemId: lineItem, uomId: null, qty: 1, rate: 1, countedQty: null, returnAgainstLineId: null, purchaseOrderLineId: null,
+      serialNumbers: null, autoNumber: false, unitIds: null, notes: null,
+    }],
   });
 }
 log(`receipts: ${receipts.length} found, ${made} created in ${wh.code}`);

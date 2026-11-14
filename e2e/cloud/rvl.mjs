@@ -1,5 +1,5 @@
 // RVF-LOW (web): one check per fixed screen item. Admin, KPROOF / existing data only; nothing is deleted (BR-007).
-//   W1  the stock entry view drops a late answer for an entry it no longer shows (A → B → back to A, B's answer late)
+//   W1  the document page (INV3-W: was the stock entry view) drops a late answer for an entry it no longer shows (A → B → back to A, B's answer late)
 //   W4  clearing a sponsor's grace days brings the default back (no own row)
 //   W5  opening another sponsor in the same page starts it fresh (no month carried over)
 //   W6  the sponsorship dashboard's page lives in the URL (dPage) and survives a reload
@@ -20,18 +20,20 @@ const appNavigate = (page, url) => page.evaluate((u) => { history.pushState({}, 
 const admin = await login(browser, 'Admin');
 const page = admin.page;
 try {
-  // W1 — two submitted entries; B's read held back while the page goes back to A
-  const [a, b] = sql(`select "Id" || '|' || "Number" from inv."StockEntries" where "Status" = 2 and "IsActive" order by "CreatedAtUtc" desc limit 2`).split('\n').map((x) => x.split('|'));
-  await visit(page, `/inventory/stock-entries/${a[0]}`);
+  // W1 — two submitted documents; B's read held back while the page goes back to A
+  // INV3-W: the INV2 stock entry view (/inventory/stock-entries/:id, StockEntries) is the V3 document page
+  // (/inventory/documents/:id, read through /api/inventory/documents/:id, StockDocuments) - same race, same check.
+  const [a, b] = sql(`select "Id" || '|' || "Number" from inv."StockDocuments" where "Status" = 2 and "IsActive" order by "CreatedAtUtc" desc limit 2`).split('\n').map((x) => x.split('|'));
+  await visit(page, `/inventory/documents/${a[0]}`);
   await settle(page);
-  await page.route(`**/api/inventory/stock-entries/${b[0]}`, async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); });
-  await appNavigate(page, `/inventory/stock-entries/${b[0]}`);
+  await page.route(`**/api/inventory/documents/${b[0]}`, async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); });
+  await appNavigate(page, `/inventory/documents/${b[0]}`);
   await page.waitForTimeout(300);
-  await appNavigate(page, `/inventory/stock-entries/${a[0]}`);
+  await appNavigate(page, `/inventory/documents/${a[0]}`);
   await page.waitForTimeout(3500);
   const shown = await page.locator('main h1').first().innerText();
   proof.check('W1: A stays on screen after B\'s late answer', shown.includes(a[1]) && !shown.includes(b[1]), `h1 «${shown}» (A ${a[1]}, B ${b[1]})`);
-  await page.unroute(`**/api/inventory/stock-entries/${b[0]}`);
+  await page.unroute(`**/api/inventory/documents/${b[0]}`);
 
   // W4 — a KPROOF sponsor: a custom grace, then cleared
   const sponsor = sql1(`select "Id" from sup."Suppliers" where "IsActive" and "SupplierType" <> 1 and "NameAr" like 'KPROOF%' order by "CreatedAtUtc" desc limit 1`);

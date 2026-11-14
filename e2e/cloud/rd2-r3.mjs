@@ -42,8 +42,9 @@ try {
   // the cross-module pickers say «المستفيد» (shots for PROGRESS)
   const pickers = [
     // INV2-S8: the distribution / return forms are the stock entry form (Issue/Family, Receipt/FamilyReturn).
-    ['inventory-distribution', '/inventory/stock-entries/new?type=Issue&purpose=Family', 'المستفيد'],
-    ['inventory-return', '/inventory/stock-entries/new?type=Receipt&purpose=FamilyReturn', 'المستفيد'],
+    // INV3-W: V3 — the family issue is a new stock issue document. A V3 return has no form of its own (it is made from a
+    // submitted issue, «إرجاع» on its page, and copies the issue's family), so the return picker step is gone.
+    ['inventory-distribution', '/inventory/documents/new?type=StockIssue&issueTo=Family', 'المستفيد'],
     ['finance-sponsorships', '/finance/sponsorships?tab=sponsorships&new=1', 'المستفيد'],
     ['finance-reports-rs3', '/reports?m=finance&r=rs3', 'المستفيد'],
     ['kitchen-meal-distributions', '/kitchen/distributions', 'مستفيد'],

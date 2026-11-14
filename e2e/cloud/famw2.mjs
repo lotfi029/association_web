@@ -11,6 +11,7 @@
 //      «لا شيء يمنع الدمج», the merge goes through and the target opens; the source then shows the banner, no write
 //      buttons, and the target's history lists it under «أسر مدمجة».
 // Every page step: zero 403, zero visible GUIDs. Test data is KPROOF-FAMW2-prefixed; nothing is deleted (BR-007).
+import { execFileSync } from 'node:child_process';
 import { api, must } from './api.mjs';
 import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardStep } from './famlib.mjs';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
@@ -318,15 +319,16 @@ try {
   // ─── 4. merge: blocked by a draft distribution, then done ────────────────────────────────────────────────────────
   ids.m = await family(`${TAG} أسرة تُدمج`, familyHead(`${TAG} رب م`), kids());
   ids.t = await family(`${TAG} أسرة الهدف`, familyHead(`${TAG} رب هدف`));
-  const wh = (await must('Admin', 'GET', '/api/inventory/warehouses/mine')).warehouses[0];
   // INV2-S8: a draft distribution is a Draft stock entry (Issue / Family).
-  const H = { sourceWarehouseId: null, targetWarehouseId: null, supplierId: null, familyId: null, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null, stockSource: null, stockSourceSupplierId: null, reason: null, referenceNumber: null };
-  const dstHeader = { ...H, entryType: 'Issue', purpose: 'Family', postingDate: today, sourceWarehouseId: wh.id, familyId: ids.m, stockSource: 'Any', notes: `${TAG}` };
-  // a Draft needs a line (StockEntry.NoItems): any active, non-lendable product of the catalogue
-  const prods = await must('Admin', 'GET', '/api/inventory/products');
-  const lineProduct = (prods.items ?? prods).find((p) => p.isActive && !p.isLendable && !p.isBatchTracked);
-  const dstLines = [{ productId: lineProduct.id, quantity: 1 }];
-  const dst = (await must('Admin', 'POST', '/api/inventory/stock-entries', { header: dstHeader, lines: dstLines, submit: false })).id;
+  // INV3-W: V3 — a draft distribution is a Draft stock issue (SI, issueTo Family) of a plain KPROOF-INV3 item from the
+  // fixture's main warehouse (inv3-seed.mjs, idempotent). The API's merge probe counts it as `draftDistribution`.
+  const seedOut = execFileSync('node', [new URL('./inv3-seed.mjs', import.meta.url).pathname], { env: process.env }).toString().trim().split('\n');
+  const seed = JSON.parse(seedOut[seedOut.length - 1]);
+  const dstHeader = { postingDate: today, sourceWarehouseId: seed.warehouses.main, targetWarehouseId: null, receiptKind: null, supplierId: null,
+    issueTo: 'Family', familyId: ids.m, beneficiaryId: null, purchaseOrderId: null, reason: null, referenceNumber: null, notes: `${TAG}` };
+  const dstLines = [{ itemId: seed.items.oil, uomId: null, qty: 1, rate: null, countedQty: null, returnAgainstLineId: null,
+    purchaseOrderLineId: null, serialNumbers: null, autoNumber: false, unitIds: null, notes: null }];
+  const dst = (await must('Admin', 'POST', '/api/inventory/stock-issues', { header: dstHeader, lines: dstLines })).id;
   await openMembers(im, ids.m);
   // RD2: «دمج» is the wizard `merge-wizard` (blockers · target · relations · reason · review); «مراجعة» disabled →
   // «التالي» refused on the step.
@@ -343,10 +345,8 @@ try {
   await proof.step(im, 'merge blocked');
   // INV2-S8: a Draft entry can't be cancelled (only Submitted / InTransit), and is never deleted here (BR-007): the draft
   // is re-pointed to internal use (no family), which takes it off the family exactly as the old cancel did.
-  await must('Admin', 'PUT', `/api/inventory/stock-entries/${dst}`, {
-    header: { ...dstHeader, purpose: 'InternalUse', familyId: null, stockSource: null, reason: 'KPROOF FAM-W2 لإتاحة الدمج' },
-    lines: dstLines,
-  });
+  // INV3-W: V3 — the same re-point through the SI header edit (PUT /api/inventory/stock-issues/{id}, issueTo Internal).
+  await must('Admin', 'PUT', `/api/inventory/stock-issues/${dst}`, { ...dstHeader, issueTo: 'Internal', familyId: null, reason: 'KPROOF FAM-W2 لإتاحة الدمج' });
   await clickTid(gw, 'merge-recheck');
   await gw.getByTestId('merge-no-blockers').waitFor({ timeout: 10000 });
   await wizardNext(gw);

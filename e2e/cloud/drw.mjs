@@ -13,8 +13,9 @@ const NAME = `${TAG} اسم`;
 const CASES = [
   { module: 'HR', url: '/departments', open: 'قسم جديد', fields: [['الرمز', `${TAG}-D`], ['الاسم بالعربية', NAME]], save: 'حفظ',
     post: '/api/departments', code: 'Domain.NameRequired', detail: 'الاسم مطلوب.' },
-  { module: 'Inventory', url: '/inventory/products?tab=units', open: 'وحدة جديدة', nth: 0, fields: [['الاسم بالعربية', NAME]], save: 'حفظ',
-    post: '/api/inventory/units-of-measure', code: 'Domain.ValueOutOfRange', detail: 'قيمة خارج المدى المسموح.' },
+  // INV3-W: V3 units are «الأصناف» → «الوحدات والتحويل» (`/inventory/items?tab=uoms`), posted to /api/inventory/uoms.
+  { module: 'Inventory', url: '/inventory/items?tab=uoms', open: 'وحدة جديدة', nth: 0, fields: [['الاسم بالعربية', NAME]], save: 'حفظ',
+    post: '/api/inventory/uoms', code: 'Domain.ValueOutOfRange', detail: 'قيمة خارج المدى المسموح.' },
   { module: 'Suppliers', url: '/suppliers', open: 'إضافة مورد أو متبرع', fields: [['الاسم بالعربية', NAME]], save: 'حفظ',
     post: '/api/suppliers', code: 'Domain.IdRequired', detail: 'معرّف مطلوب غير موجود.' },
   { module: 'Families', url: '/beneficiaries/settings/prio', open: '+ إضافة', fields: [['الاسم بالعربية', NAME], ['الترتيب', '99']], save: 'حفظ',

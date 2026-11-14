@@ -172,7 +172,10 @@ try {
   await oilOption.waitFor({ timeout: 15000 });
   await oilOption.click();
   await drawer.getByTestId('po-line-uom').locator('select').waitFor({ timeout: 10000 });
-  await drawer.getByTestId('po-line-uom').locator('select').selectOption({ label: /كرتونة/ });
+  const uomSelect = drawer.getByTestId('po-line-uom').locator('select');
+  await uomSelect.locator('option', { hasText: 'كرتونة' }).first().waitFor({ state: 'attached', timeout: 10000 });
+  const cartonLabel = (await uomSelect.locator('option', { hasText: 'كرتونة' }).first().innerText()).trim();
+  await uomSelect.selectOption({ label: cartonLabel });
   await drawer.getByLabel('الكمية').fill('3');
   await drawer.getByRole('button', { name: '+ إضافة صنف' }).click();
   await settle(admin.page);

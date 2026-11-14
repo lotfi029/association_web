@@ -507,3 +507,14 @@ and uiap gives 60/60. CLAUDE.md's UIA-W client-paging line no longer lists benef
 
 **Regression after 16b** (the sweeps now visit all 14 `bset` sections): d9 1939 steps, w0 330, r2w0 66, w12 836 - 0
 failures each. w0 / r2w0 first failed on a stale «catalog 200»; they now expect 195, the V3 catalog (`1cc9b95`).
+
+**Every e2e script off `/api/beneficiaries`** (`2ba60d7`, `7237386`). `famlib.mjs` `createFamily(call, input)` sends the FC
+body to `POST /api/families`: the family plus its head, the first active governorate from the picker unless the input gives
+one, and the social status on the head. 15 scripts use it or the canonical paths; restructure stays at `/members/move`.
+
+- Results: bsw0 27, bsw1 16, bsw2 22, bsw3 26, bsw4 12, cr1 32, exw1 28, fcw1 48, fcw2 57, famw1 68, famw2 62 — 0 failures each.
+- famw3 is retired by SPM.
+- Three fixes along the way:
+  - exw1 checked the FC-era catalog of 204; it now checks the V3 catalog of 195;
+  - fcw1 now waits for the new centre, since a family is created with a governorate;
+  - cr1 needs `AMS_API_LOG`.

@@ -442,7 +442,8 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   | uia-seed | 200 drafts | a new `KPROOF-UIA-MAIN` warehouse |
   | uiap | stops in the beneficiaries block | stale since the FC rename; the documents pager block passes 13/13 |
   | uia-shots / uiap-sweep / uias | written / 85 / 45, 0 failures | |
-  | rvf-walk / w12 | re-run after the two fixes below | |
+  | rvf-walk | 258 visits, 0 with problems | after the two fixes below (was 2) |
+  | w12 | 810/810 | every role: zero 403, zero GUID, Arabic only (was 2 failures) |
 
 - **Two app defects the sweeps found, fixed:**
   - the document preview printed raw error codes («Issue.ItemIsLendable», «Adjustment.CountedRequired»): the API now sends

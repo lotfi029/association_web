@@ -10774,6 +10774,24 @@ receipt»; zero 403 / 5xx and Arabic only for InventoryManager and Storekeeper; 
 
 **Deferred to W6:** the e2e port of the remaining INV2-era scripts and the docs sweep.
 
+## INV3-W6 — sweep, e2e port, docs (2026-11-14)
+
+- Dead INV2 label tables removed; `w1`/`w2` deleted; ~30 e2e scripts ported to V3 by three agents on the V3 API fixture
+  (API `74b3b5b`); per-script table in run state §14. Two app defects the sweeps found, fixed: the document preview printed
+  raw error codes (now localized sentences, API `12e14fc`, proof W6.1) and «الوحدات والتحويل» overflowed a 390px screen.
+- Gates: build, lint, 605/605 unit tests, hex/date/nameen/resource gates, route gate 0.
+- After the fixes, quoted:
+
+```
+[12:48:44] rv-walk: 258 page visits, 100 allowed, 0 with problems
+[13:04:20] w12: 810 steps, 0 failures
+[12:13:25] rv: 40 steps, 0 failures
+[12:32:46] PASS inv3-webaf W6.1 - a draft SA with no counted quantity previews «أدخل كمية معدودة…», not Adjustment.CountedRequired
+```
+
+- Left as found (pre-existing, not inventory): d1 settings-page handling, d5 family profile selectors, uiap beneficiaries /
+  employees blocks, bsw0 register calendar, rd2-z §8.1.
+
 ## INV3-W7 — acceptance on a fresh database (2026-11-14)
 
 Fresh `ams_modular_fresh` (all migrations, 28 `inv` tables), API on :5281, web on :4201 proxied to it; kproof users from

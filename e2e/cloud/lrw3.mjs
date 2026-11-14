@@ -70,11 +70,14 @@ try {
   }
 
   // 3. RP7 + RP5
+  // INV3-W: «سجل إعارات الصنف» is the item page's «العُهدة» now; the old report link redirects there.
   await visit(page, `/reports?m=inventory&r=product-lending-history&f.productId=${w.ids.wheelchair}`);
+  await page.getByTestId('item-lending').waitFor({ timeout: 20000 });
+  await page.getByTestId('item-lending-subs').getByRole('radio', { name: 'سجل الإعارات', exact: true }).click();
   await page.getByText(units[0].unitNumber).first().waitFor({ timeout: 20000 });
-  const rows = await page.locator('table tbody tr').count();
+  const rows = await page.locator('[data-testid="item-lending"] tbody tr').count();
   const sqlRows = q(`select count(*) from inv."LendingItems" i join inv."Lendings" l on l."Id"=i."LendingId" join inv."LendableUnits" u on u."Id"=i."UnitId"
-    where u."ProductId"='${w.ids.wheelchair}' and i."HandedOverAtUtc" is not null`);
+    where u."ItemId"='${w.ids.wheelchair}' and i."HandedOverAtUtc" is not null`);
   check('3.1 «سجل إعارات الصنف» rows = psql', String(rows) === sqlRows, `${rows} vs ${sqlRows}`);
   await visit(page, `/reports?m=inventory&r=retirements&f.warehouseId=${w.ids.w1}`);
   const rtrNumber = q(`select "Number" from inv."RetirementRequests" where "Id"='${rtr.id}'`);

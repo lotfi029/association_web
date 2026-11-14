@@ -10773,3 +10773,30 @@ receipt»; zero 403 / 5xx and Arabic only for InventoryManager and Storekeeper; 
 ربط المطبخ» and calls no inventory route».
 
 **Deferred to W6:** the e2e port of the remaining INV2-era scripts and the docs sweep.
+
+## INV3-W7 — acceptance on a fresh database (2026-11-14)
+
+Fresh `ams_modular_fresh` (all migrations, 28 `inv` tables), API on :5281, web on :4201 proxied to it; kproof users from
+`seed-users.mjs` + `benviewer.mjs`. Quoted from the runs:
+
+```
+[11:44:05] ok   §17 1 OB 100 @ 20: 100 / 2,000.00 — 100 / 2,000.00
+[11:44:09] ok   §17 2 PR donation 50 @ 22: 150 / 3,100.00 — 150 / 3,100.00
+[11:44:12] ok   §17 3 SI family 30: 120 / 2,480.00 — 120 / 2,480.00
+[11:44:17] ok   §17 4 ST main: 100 / 2,066.67 — 100 / 2,066.67
+[11:44:17] ok   §17 4 ST receiving: 18 / 372.00 — 18 / 372.00
+[11:44:20] ok   §17 5 SA −3: 97 / 2,004.67 — 97 / 2,004.67
+[11:44:22] ok   §17 6 cancel SI: 127 / 2,624.67 — 127 / 2,624.67
+[11:45:06] inv3-z: all checks passed (43 rows)
+[11:45:39] inv3w2: all checks passed (19 rows)
+[11:46:49] inv3w2b: all checks passed (35 rows)
+[11:47:32] inv3w3: all checks passed (32 rows)
+[11:47:59] inv3w4: all checks passed (18 rows)
+[11:48:50] inv3w5: all checks passed (32 rows)
+[11:51:38] ALL PASS (http://localhost:4201)      ← lrz, the wheelchair lending flow
+```
+
+`inv3-z` also passed 43/43 on dev (11:39). Per role (Admin, InventoryManager, Storekeeper, KitchenManager): every
+inventory nav page with zero 403/404/5xx on `/api/inventory`, Arabic only, no GUID. Fixes found here: `crlib.mjs` falls
+back to `AMS_KPROOF_DB`; the API fixture's `storeReceipt` posts as Admin (API `e55e0e0`). Release note:
+`docs/INV3-WEB-RELEASE-NOTE.md`. Details: run state §15.

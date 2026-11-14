@@ -411,3 +411,34 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
 - **Route gate:** 23 → **0** files calling a removed route (`scripts/inv3-route-offenders.txt` empty) - W6's target reached
   early.
 
+
+## 15. W7 — acceptance on a fresh database
+
+- **Setup:** a new `ams_modular_fresh` (UTF8, `template0`), every context's idempotent script applied in SchemaOrder
+  (`apply_migrations`, 28 `inv` tables), a second API on :5281 against it, `scripts/kproof/seed-users.mjs` and
+  `tools/proofs/lending/benviewer.mjs` for the users, and a second web dev server on :4201 whose `/api` proxy points at
+  :5281. Every e2e ran with `. ~/.inv2-env` plus `AMS_WEB_URL`, `AMS_API_URL`, `AMS_KPROOF_DB` = the fresh ones.
+- **`e2e/cloud/inv3-z.mjs` (new):** WORKFLOWS §17 through the screens on a per-run item, each row checked at 2 dp in
+  `inv."StockBalances"` and on the «الأرصدة» / «دفتر الحركة» screens; an amend of the cancelled SI; a rice variant received in
+  sacks (+10 bags); then every inventory nav page per role (Admin, InventoryManager, Storekeeper, KitchenManager) with zero
+  403/404/5xx on `/api/inventory`, Arabic only, no GUID. **43/43 on dev and 43/43 on the fresh database.**
+
+  | §17 | Main: qty / value | Receiving: qty / value |
+  |---|---|---|
+  | OB 100 @ 20 | 100 / 2,000.00 | — |
+  | PR donation 50 @ 22 | 150 / 3,100.00 | — |
+  | SI family 30 | 120 / 2,480.00 | — |
+  | ST two-step 20 sent, 18 received | 100 / 2,066.67 | 18 / 372.00 |
+  | SA −3 | 97 / 2,004.67 | 18 / 372.00 |
+  | cancel the SI | 127 / 2,624.67 | 18 / 372.00 |
+
+- **The rest on the fresh database:** `inv3w2` 19/19, `inv3w2b` 35/35, `inv3w3` 32/32, `inv3w4` 18/18, `inv3w5` 32/32,
+  `lrz` ALL PASS (the wheelchair: register, lend, hand over, change period, return to stock / maintenance / retirement,
+  approval by another employee, found, reconcile).
+- **Found on the fresh database (fixed):** `e2e/cloud/crlib.mjs` read `AMS_CR_DB` only, so the seed looked the keeper up in
+  the dev database (`Warehouse.KeeperEmployeeNotFound`); it now falls back to `AMS_KPROOF_DB`. The API fixture's
+  `storeReceipt` posted as KitchenManager, which V3 refuses (no `Kitchen.Store.*` alternative, C3); it posts as Admin
+  (API `e55e0e0`). `lrz` needs `kproof.benviewer`, which only `tools/proofs/lending/benviewer.mjs` creates.
+- **Not a defect:** a mid-run 401 for every kproof user came from a shell that had not sourced `~/.inv2-env`, which
+  derives the kproof password. No password changed (audit log checked).
+- **Screenshots:** `docs/inv3-shots/z-st-received.png`, `z-balance.png`, `z-ledger.png`, `z-storekeeper-documents.png`.

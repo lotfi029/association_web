@@ -5,6 +5,7 @@
 
 .row {
   display: flex;
+  flex-wrap: wrap; // INV3-W6: name + pill + two buttons don't fit a 390px screen on one line
   align-items: center;
   gap: var(--s3);
   padding: var(--s3) 0;
@@ -28,9 +29,14 @@
     color: var(--text-2);
   }
 
+  > div:first-child {
+    min-width: 0;
+  }
+
   .end {
     margin-inline-start: auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
   }

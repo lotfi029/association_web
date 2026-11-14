@@ -10752,3 +10752,24 @@ reports 7/7.
 - a broken import in that fix (`untracked`) was pushed in `1e7452d`/`2cb5a5b` and made the build fail - caught by the dev
   server log, fixed in `73d7b37`;
 - a Finance vendor-receipt draft opens in edit mode, where the receipt link was not shown - its banner now carries it.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 errors / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 89 passed (89)`, `Tests 605 passed (605)` (+ the WD6 report redirects, `INV3_REGATED`) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (0 listed file(s) still to rewrite, 23 removed prefixes)` |
+| 5 | `node e2e/cloud/inv3w5.mjs` (API `inv-v3` @ `910e33b`) | `inv3w5: all checks passed (32 rows)` |
+| 6 | `inv3w2b`, `inv3w3`, `inv3w4`, `lrw3`, `fw inventory` | 35/35; 32/32; 18/18; `ALL PASS` (4.1 now on the ledger); `fw: all checks passed (23 rows)` |
+
+**e2e quotes (`inv3w5`):** «stock-balance: the total-value tile is the API's totalValue, oil listed — 11,343.21»; «stock-ledger:
+the opening tiles and the voucher words (استلام / صرف) with the numbers»; «the ledger CSV is the server's»; «the INV2 key
+transfers lands on the ledger filtered to transfers»; «/inventory/stock?tab=transactions → the embedded ledger, no reports
+breadcrumb»; ««بانتظار الإجراء» totals the API's drafts per type + in transit — 147 vs 147»; «the family «التوزيعات» lists the
+issue (AF-4)»; «the PO line keeps the carton and its factor 12 (AF-9)»; «the Finance «إيصال الاستلام» opens the purchase
+receipt»; zero 403 / 5xx and Arabic only for InventoryManager and Storekeeper; «KitchenManager: the PO tab shows «متاح بعد
+ربط المطبخ» and calls no inventory route».
+
+**Deferred to W6:** the e2e port of the remaining INV2-era scripts and the docs sweep.

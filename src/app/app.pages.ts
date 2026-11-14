@@ -1,5 +1,5 @@
-import { inject, Type } from '@angular/core';
-import { Route, Router, UrlMatcher } from '@angular/router';
+import { Type } from '@angular/core';
+import { Route, UrlMatcher } from '@angular/router';
 import { permissionGuard } from '@core/permissions/permission.guard';
 import type { Permission } from '@core/permissions/permissions';
 import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
@@ -17,6 +17,9 @@ type Loader = () => Promise<Type<unknown>>;
  */
 const BEN_SETTINGS = () => import('@features/beneficiaries/settings/beneficiary-settings-page').then((m) => m.BeneficiarySettingsPage);
 
+/** INV3-W2: the five documents' tabs share one list (it reads the tab). */
+const DOCUMENTS_LIST: Loader = () => import('@features/inventory/documents/list/documents-list').then((m) => m.DocumentsListPage);
+
 const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // HR
   emps: {
@@ -30,21 +33,18 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
 
   // Inventory
   invov: { overview: () => import('@features/inventory/dashboard/inventory-dashboard-page').then((m) => m.InventoryDashboardPage) },
-  // INV2-S7: the stock entries list (the form and the entry are pages — `detailRoutes()`).
-  stockentries: {
-    entries: () => import('@features/inventory/stock-entries/list/stock-entries-list').then((m) => m.StockEntriesListPage),
-  },
-  // INV2-S8: counts (a count is its own page — `detailRoutes()`) and the purchase orders + kitchen-store view.
-  counts: {
-    counts: () => import('@features/inventory/stock-counts/list/stock-counts-list').then((m) => m.StockCountsListPage),
+  // INV3-W2: the five documents - one list, the tab picks the type (a document is its own page, `detailRoutes()`).
+  docs: {
+    all: DOCUMENTS_LIST,
+    ob: DOCUMENTS_LIST,
+    pr: DOCUMENTS_LIST,
+    si: DOCUMENTS_LIST,
+    st: DOCUMENTS_LIST,
+    sa: DOCUMENTS_LIST,
   },
   invpo: {
     'purchase-orders': () => import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
     'kitchen-stores': () => import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
-  },
-  kreqs: {
-    requests: () => import('@features/inventory/kitchen-requests/kitchen-requests-list').then((m) => m.KitchenRequestsListPage),
-    returns: () => import('@features/inventory/stock-entries/kitchen-returns/kitchen-returns-waiting').then((m) => m.KitchenReturnsWaitingPage),
   },
   lend: {
     dash: () => import('@features/inventory/lending/lending-dashboard').then((m) => m.LendingDashboardTab),
@@ -290,31 +290,12 @@ function idMatcher(prefix: string, withTab = false): UrlMatcher {
   };
 }
 
-/** INV2-S7: `<prefix>/<guid>/<segment>` only (the stock entry's `/edit`). */
-function idSegmentMatcher(prefix: string, segment: string): UrlMatcher {
-  const parts = prefix.split('/');
-  return (segments) => {
-    if (segments.length !== parts.length + 2 || !parts.every((p, i) => segments[i].path === p)) return null;
-    if (!GUID.test(segments[parts.length].path) || segments[parts.length + 1].path !== segment) return null;
-    return { consumed: segments, posParams: { id: segments[parts.length] } };
-  };
-}
 
-/** INV2-S7: who may open the stock entry form (the API's create gate) and an entry (its read gate). */
-const STOCK_ENTRY_WRITE: readonly Permission[] = ['Inventory.StockEntries.Create', 'Kitchen.Store.Operate'];
-const STOCK_ENTRY_READ: readonly Permission[] = ['Inventory.StockEntries.View', 'Kitchen.Store.View'];
-const STOCK_ENTRY_FORM = () => import('@features/inventory/stock-entries/form/stock-entry-form-page').then((m) => m.StockEntryFormPage);
-/** INV2-S8: who may start a count (the API's create gate) and open one (its read gate). */
-const STOCK_COUNT_WRITE: readonly Permission[] = ['Inventory.StockCounts.Create', 'Kitchen.Store.Operate'];
-const STOCK_COUNT_READ: readonly Permission[] = ['Inventory.StockCounts.View', 'Kitchen.Store.View'];
-const STOCK_COUNT_PAGE = () => import('@features/inventory/stock-counts/page/stock-count-page').then((m) => m.StockCountPage);
-/** INV2-S8: an old «مستند جديد» kind (`/inventory/documents/new?type=`) → the stock entry form's prefill. */
-const OLD_DOC_NEW: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  receipt: { type: 'Receipt' },
-  distribution: { type: 'Issue', purpose: 'Family' },
-  transfer: { type: 'Transfer' },
-  return: { type: 'Receipt', purpose: 'FamilyReturn' },
-};
+/** INV3-W2: who may open a document (any type's View - the page answers «غير موجود أو خارج صلاحياتك» for a type the
+ * caller can't view, AF-1) and start one (any type's Create - the page checks the asked type). */
+const DOCUMENT_READ: readonly Permission[] = ['Inventory.StockEntries.View', 'Inventory.StockCounts.View', 'Inventory.OpeningBalances.View'];
+const DOCUMENT_WRITE: readonly Permission[] = ['Inventory.StockEntries.Create', 'Inventory.StockCounts.Create', 'Inventory.OpeningBalances.Create'];
+const DOCUMENT_PAGE = () => import('@features/inventory/documents/page/document-page').then((m) => m.DocumentPage);
 
 /** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions. */
 function detail(prefix: string, data: DetailRouteData): Route {
@@ -412,30 +393,16 @@ export function detailRoutes(): Route[] {
       missingText: 'غير موجود أو خارج صناديقك.',
       drawer: () => import('@features/finance/payroll/payroll-drawer').then((m) => m.PayrollDrawer),
     }),
-    // INV2-S7: the stock entry form (a full page, `?type=&purpose=&familyId=&kitchenId=&requestId=&sourceEntryId=
-    // &purchaseOrderId=&warehouseId=` prefill it), a Draft's edit, and the entry itself.
-    { path: 'inventory/stock-entries/new', canMatch: [permissionGuard([...STOCK_ENTRY_WRITE])], loadComponent: STOCK_ENTRY_FORM },
-    { matcher: idSegmentMatcher('inventory/stock-entries', 'edit'), canMatch: [permissionGuard([...STOCK_ENTRY_WRITE])], loadComponent: STOCK_ENTRY_FORM },
-    {
-      matcher: idMatcher('inventory/stock-entries'),
-      canMatch: [permissionGuard([...STOCK_ENTRY_READ])],
-      loadComponent: () => import('@features/inventory/stock-entries/view/stock-entry-view-page').then((m) => m.StockEntryViewPage),
-    },
-    // INV2-S8: the stock count — a new count (`?opening=1` for an opening balance) and a count's page.
-    { path: 'inventory/stock-counts/new', canMatch: [permissionGuard([...STOCK_COUNT_WRITE])], loadComponent: STOCK_COUNT_PAGE },
-    { matcher: idMatcher('inventory/stock-counts'), canMatch: [permissionGuard([...STOCK_COUNT_READ])], loadComponent: STOCK_COUNT_PAGE },
-    // INV2-S8: the retired «المستندات» pages (D4/D8) — an old document keeps its id (D5), so it opens as a stock entry,
-    // an old adjustment as a count. `/inventory/documents[?tab=]` itself is a legacy rule (`legacy-map.ts`).
-    {
-      path: 'inventory/documents/new',
-      pathMatch: 'full',
-      redirectTo: ({ queryParams }) => {
-        const type = String(queryParams['type'] ?? '');
-        if (type === 'adjustment') return inject(Router).createUrlTree(['/inventory/stock-counts/new']);
-        return inject(Router).createUrlTree(['/inventory/stock-entries/new'], { queryParams: OLD_DOC_NEW[type] ?? {} });
-      },
-    },
-    { path: 'inventory/documents/adjustment/:id', redirectTo: 'inventory/stock-counts/:id' },
-    { path: 'inventory/documents/:type/:id', redirectTo: 'inventory/stock-entries/:id' },
+    // INV3-W2: one page for every V3 document - a new one (`?type=` + the create window's prefills) and a document by id.
+    // WD4: the INV2 entry and count pages' ids are gone with the data (P1), so their URLs land on the list.
+    { path: 'inventory/documents/new', canMatch: [permissionGuard([...DOCUMENT_WRITE])], loadComponent: DOCUMENT_PAGE },
+    { matcher: idMatcher('inventory/documents'), canMatch: [permissionGuard([...DOCUMENT_READ])], loadComponent: DOCUMENT_PAGE },
+    { path: 'inventory/stock-entries/new', redirectTo: '/inventory/documents' },
+    { path: 'inventory/stock-entries/:id/edit', redirectTo: '/inventory/documents' },
+    { path: 'inventory/stock-entries/:id', redirectTo: '/inventory/documents' },
+    { path: 'inventory/stock-counts/new', redirectTo: '/inventory/documents?tab=sa' },
+    { path: 'inventory/stock-counts/:id', redirectTo: '/inventory/documents?tab=sa' },
+    { path: 'inventory/documents/adjustment/:id', redirectTo: '/inventory/documents?tab=sa' },
+    { path: 'inventory/documents/:type/:id', redirectTo: '/inventory/documents' },
   ];
 }

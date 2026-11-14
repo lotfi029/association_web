@@ -1,0 +1,152 @@
+import type { PillVariant } from '@ui/pill/pill';
+import type { DocAction, DocStatus, DocType, DocumentSummary } from '@data/inventory/models/document.model';
+
+/**
+ * INV3-W2. The rules of the five V3 stock documents in one place - the list, the create window and the document page all
+ * read them. Copied from the API (`DocumentRules.cs` `DocTypes.For`, `StockDocument.ValidateHeader`) and the prototype
+ * (`T`, `headerFields`), never re-derived: the server checks everything again.
+ */
+
+export const DOC_TYPES: readonly DocType[] = ['OpeningBalance', 'PurchaseReceipt', 'StockIssue', 'StockTransfer', 'StockAdjustment'];
+
+/** The «المستندات» page's tab id of each type (`/inventory/documents?tab=pr`); `all` = every type. */
+export const DOC_TABS: Readonly<Record<DocType, string>> = {
+  OpeningBalance: 'ob',
+  PurchaseReceipt: 'pr',
+  StockIssue: 'si',
+  StockTransfer: 'st',
+  StockAdjustment: 'sa',
+};
+
+export function docTypeOfTab(tab: string | null | undefined): DocType | null {
+  return DOC_TYPES.find((t) => DOC_TABS[t] === tab) ?? null;
+}
+
+export function isDocType(value: unknown): value is DocType {
+  return typeof value === 'string' && (DOC_TYPES as readonly string[]).includes(value);
+}
+
+/** The prototype's `T`: the code, the title, the sign of its effect, the one-line hint and the colour tone. */
+export const DOC_META: Readonly<
+  Record<DocType, { readonly code: string; readonly title: string; readonly short: string; readonly sign: '+' | '−' | '±' | '⇄'; readonly hint: string; readonly tone: string }>
+> = {
+  OpeningBalance: { code: 'OB', title: 'رصيد أول المدة', short: 'رصيد أول', sign: '+', hint: 'إدخال الأرصدة القائمة عند بدء العمل', tone: 'in' },
+  PurchaseReceipt: { code: 'PR', title: 'استلام', short: 'استلام', sign: '+', hint: 'شراء من مورد أو تبرع عيني', tone: 'in' },
+  StockIssue: { code: 'SI', title: 'صرف', short: 'صرف', sign: '−', hint: 'صرف لأسرة أو استخدام داخلي', tone: 'out' },
+  StockTransfer: { code: 'ST', title: 'تحويل', short: 'تحويل', sign: '⇄', hint: 'نقل بين مخزنين', tone: 'move' },
+  StockAdjustment: { code: 'SA', title: 'تسوية', short: 'تسوية', sign: '±', hint: 'تصحيح الرصيد بعد جرد فعلي', tone: 'adjust' },
+};
+
+/** The permissions the API checks per type (`DocTypes.For`): OB `OpeningBalances.*`; PR / SI / ST `StockEntries.*`;
+ * SA `StockCounts.*` (its Cancel is its Submit). Header, lines, delete, amend and return take the type's Create. */
+export const DOC_GATES: Readonly<Record<DocType, { readonly view: string; readonly create: string; readonly submit: string; readonly cancel: string; readonly attach: string }>> = {
+  OpeningBalance: {
+    view: 'Inventory.OpeningBalances.View',
+    create: 'Inventory.OpeningBalances.Create',
+    submit: 'Inventory.OpeningBalances.Submit',
+    cancel: 'Inventory.OpeningBalances.Cancel',
+    attach: 'Inventory.OpeningBalances.Create',
+  },
+  PurchaseReceipt: {
+    view: 'Inventory.StockEntries.View',
+    create: 'Inventory.StockEntries.Create',
+    submit: 'Inventory.StockEntries.Submit',
+    cancel: 'Inventory.StockEntries.Cancel',
+    attach: 'Inventory.StockEntries.Attach',
+  },
+  StockIssue: {
+    view: 'Inventory.StockEntries.View',
+    create: 'Inventory.StockEntries.Create',
+    submit: 'Inventory.StockEntries.Submit',
+    cancel: 'Inventory.StockEntries.Cancel',
+    attach: 'Inventory.StockEntries.Attach',
+  },
+  StockTransfer: {
+    view: 'Inventory.StockEntries.View',
+    create: 'Inventory.StockEntries.Create',
+    submit: 'Inventory.StockEntries.Submit',
+    cancel: 'Inventory.StockEntries.Cancel',
+    attach: 'Inventory.StockEntries.Attach',
+  },
+  StockAdjustment: {
+    view: 'Inventory.StockCounts.View',
+    create: 'Inventory.StockCounts.Create',
+    submit: 'Inventory.StockCounts.Submit',
+    cancel: 'Inventory.StockCounts.Submit',
+    attach: 'Inventory.StockCounts.Create',
+  },
+};
+
+export const canViewDoc = (type: DocType, has: (p: string) => boolean): boolean => has(DOC_GATES[type].view);
+export const canCreateDoc = (type: DocType, has: (p: string) => boolean): boolean => has(DOC_GATES[type].create);
+
+/** Which warehouse fields a type's header carries (API `ValidateHeader`): OB, PR and SA name their warehouse in
+ * `targetWarehouseId`; SI in `sourceWarehouseId`; ST both. */
+export function warehouseFields(type: DocType): { readonly source: boolean; readonly target: boolean } {
+  switch (type) {
+    case 'StockIssue':
+      return { source: true, target: false };
+    case 'StockTransfer':
+      return { source: true, target: true };
+    default:
+      return { source: false, target: true };
+  }
+}
+
+/** The one warehouse a document is "in" (the list column, the scope a keeper needs). */
+export function primaryWarehouse(doc: Pick<DocumentSummary, 'docType' | 'sourceWarehouseId' | 'targetWarehouseId'>): string | null {
+  return doc.docType === 'StockIssue' || doc.docType === 'StockTransfer' ? doc.sourceWarehouseId : doc.targetWarehouseId;
+}
+
+/** The prototype's `STATUS`: draft neutral, submitted ok, in transit accent, cancelled danger. */
+export function docStatusPill(status: DocStatus): { readonly variant: PillVariant; readonly label: string } {
+  switch (status) {
+    case 'Submitted':
+      return { variant: 'success', label: 'معتمد' };
+    case 'InTransit':
+      return { variant: 'warning', label: 'في الطريق' };
+    case 'Cancelled':
+      return { variant: 'danger', label: 'ملغى' };
+    default:
+      return { variant: 'archived', label: 'مسودة' };
+  }
+}
+
+/** A row's type text: the title, «مرتجع» for a return, the receipt kind for a PR. */
+export function docTypeText(doc: Pick<DocumentSummary, 'docType' | 'isReturn' | 'receiptKind'>): string {
+  if (doc.docType === 'PurchaseReceipt') {
+    if (doc.isReturn) return 'مرتجع للمورد';
+    return doc.receiptKind === 'Donation' ? 'استلام تبرع عيني' : 'استلام مشتريات';
+  }
+  if (doc.docType === 'StockIssue' && doc.isReturn) return 'مرتجع صرف';
+  return DOC_META[doc.docType].title;
+}
+
+/** The SA reasons the prototype offers (`SA_REASONS`); the API takes the chosen text (free text, required). */
+export const ADJUSTMENT_REASONS: readonly string[] = ['جرد دوري', 'تالف', 'مفقود', 'خطأ إدخال', 'أخرى'];
+
+/** The buttons each `allowedActions` word draws, in display order. */
+export const ACTION_LABELS: Readonly<Record<DocAction, string>> = {
+  edit: 'تعديل',
+  delete: 'حذف المسودة',
+  submit: 'اعتماد',
+  dispatch: 'إرسال',
+  receive: 'استلام',
+  cancel: 'إلغاء المستند',
+  amend: 'تعديل في نسخة جديدة',
+  return: 'إنشاء مرتجع',
+};
+
+/** The flow steps of a document (prototype `flowHtml`): two-step transfers pass «في الطريق». */
+export function flowSteps(twoStep: boolean): readonly { readonly status: DocStatus; readonly label: string }[] {
+  return twoStep
+    ? [
+        { status: 'Draft', label: 'مسودة' },
+        { status: 'InTransit', label: 'في الطريق' },
+        { status: 'Submitted', label: 'مستلم' },
+      ]
+    : [
+        { status: 'Draft', label: 'مسودة' },
+        { status: 'Submitted', label: 'معتمد' },
+      ];
+}

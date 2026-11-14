@@ -10502,3 +10502,45 @@ The table is in the run-state doc, §4.
 | 4 | hex / date / nameen / resource / secret gates | all 0 |
 | 5 | `node scripts/inv3-route-gate.mjs` | `ok (43 listed file(s) still to rewrite …)`, down from 48 |
 | 6 | Live: every W1 read (`/items`, `/item-groups`, `/uoms`, the 3 badge reads, `/purchase-orders`) as Admin / InventoryManager / Storekeeper | all `200`; `/items` returned 129 rows of kinds Plain, Template and Variant |
+
+## INV3-W2a — the five documents: list, create window, page (2026-11-14)
+
+**API first: AF-1 + AF-5, commit `8ef1982`** (proofs `webaf` 7/7).
+
+**Web:**
+- **`features/inventory/documents/`:**
+  - `list/documents-list` («المستندات», the tabs الكل · رصيد أول المدة · الاستلام · الصرف · التحويل · التسوية);
+  - `list/document-quick-create` (the per-type choices, FW pattern B);
+  - `page/document-page` (flow, per-type header, lines in any unit with a conversion, the effect panel, actions from
+    `allowedActions` only);
+  - `shared/document-rules` (+ spec);
+  - `shared/pickers` (`ItemPicker` for stock items only, `FamilyPicker`).
+- **IA:** the `docs` page replaces `stockentries`, `counts` and `kreqs` (32 pages). The legacy rules and fixture are
+  updated; the INV2 document URLs land on the documents tabs.
+- **Links:** Home, quick actions, the dashboard, the season drawer and the restructure blockers now point at the
+  documents page.
+- **Deleted:** the INV2 `stock-entries`, `stock-counts` and `kitchen-requests` feature folders.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 87 passed (87)`, `Tests 591 passed (591)` (+ `document-rules.spec.ts`; the INV2 rules specs left with their folders) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (37 listed file(s) …)`, down from 43 |
+| 5 | `node e2e/cloud/inv3w2.mjs` (API `inv-v3` @ `8ef1982`, `ng serve` :4200) | `inv3w2: 19 steps, 0 failures` — quoted below |
+
+**e2e quotes (`inv3w2`):**
+- **PR (donation), oil:**
+  - «a carton line shows its stock quantity (= 24)» — the line reads `KPROOF-INV3 كرتونة = 12 … = 24 KPROOF-INV3 زجاجة`;
+  - «the effect panel shows +24 after the save» — `0 +24 24 0.00 ج.م. 10.00 ج.م.`;
+  - «PR submitted → «معتمد»» — `PR-2026-0047 معتمد`; «oil balance +24 bottles» — `0 → 24`.
+- **SI to a family, then cancelled:** «SI submitted: oil −5» — `19.000`; «SI cancelled → «ملغى», oil back» — `24.000`.
+- **OB, sugar:** «OB: sugar +100 kg» — `0 → 100` (2 sacks × 50).
+- **Draft delete:** «the Draft is soft-deleted» (`IsActive` f).
+- **WC8:** «404 → «المستند غير موجود أو خارج صلاحياتك»».
+- **Arabic only:** «the PR page has no Latin words outside dir=ltr».
+- **Storekeeper tabs:** «الكل|الاستلام|الصرف|التحويل|التسوية», never OB. The dev Storekeeper holds `StockCounts.*`
+  through an earlier override, so «التسوية» is correct for that user.
+- **Every step:** zero 403 and zero visible GUIDs.

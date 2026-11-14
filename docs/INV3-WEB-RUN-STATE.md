@@ -18,7 +18,9 @@ and no merge.
 | W0 contract baseline | done (this doc) | see PROGRESS `## INV3-W0` |
 | AF-2 + AF-7 (API) | done | API `a580760` |
 | W1 data layer + reference store | done | see PROGRESS `## INV3-W1` |
-| W2 (W2a / W2b) five documents | — | |
+| AF-1 + AF-5 (API) | done | API `8ef1982` |
+| W2a documents: list, window, page (OB/PR/SI, submit/cancel/delete) | done | see PROGRESS `## INV3-W2a` |
+| AF-8 + W2b | next | |
 | W3 masters | — | |
 | W4 lending | — | |
 | W5 reports, dashboard, cross-module | — | |
@@ -103,11 +105,11 @@ Rules that hold for **every** V3 endpoint the web uses (checked, not assumed):
 ## 4. API follow-ups (AF)
 | AF | What | Needed by | Status |
 |---|---|---|---|
-| AF-1 | `GET /api/inventory/documents/{id}`: `RequireAnyPermission` over the five View permissions; warehouse scope; a missing, out-of-scope **or wrong-type** document → 404 (never 403). Proof: a `StockEntries.View`-only caller gets 404 on an SA and 200 on a PR. | W2 | open |
+| AF-1 | **done (API `8ef1982`)** — `GET /api/inventory/documents/{id}`: `RequireAnyPermission` over the five View permissions; warehouse scope; a missing, out-of-scope **or wrong-type** document → 404 (never 403). Proof: a `StockEntries.View`-only caller gets 404 on an SA and 200 on a PR. | W2 | open |
 | AF-2 | **done (API `a580760`)** — `GET /items?ids=` (≤ 200, inactive included) for R1. **Also needed:** a way to ask for stock items only. Today `kind` takes one value, and a picker needs Plain + Variant: add `kind=Stock`, or accept a comma list. A slim lookup shape is not needed: `ItemSummary` is already slim (no balances). | W1 | **done (API `a580760`)** |
 | AF-3 | The role × route gate table (§5). | W0 | **done** (gaps G1–G6 below) |
 | AF-4 | `GET /api/inventory/families/{familyId}/issues`: paged plus a total, **no warehouse scope**, read-only, gated **`Inventory.StockEntries.View`**. That is INV2's `/stock-entries/by-family/{familyId}` gate, read from git (`8671425^:…/StockEntryEndpoints.cs:66-72`), and the web tab's own gate (`distributions-tab.ts:89`). | W5 | open |
-| AF-5 | Document-list filters. Missing today: `purchaseOrderId` and `receiptKind` (Purchase\|Donation). Present: `supplierId`, `familyId`, `isReturn`. **Also:** `DocumentSummary` carries no `reason`, so the list can't show an SA's or an internal SI's reason (the prototype's «الطرف / السبب» column); add a nullable `reason`. | W2 / W5 | open |
+| AF-5 | Document-list filters. Missing today: `purchaseOrderId` and `receiptKind` (Purchase\|Donation). Present: `supplierId`, `familyId`, `isReturn`. **Also:** `DocumentSummary` carries no `reason`, so the list can't show an SA's or an internal SI's reason (the prototype's «الطرف / السبب» column); add a nullable `reason`. | W2 / W5 | **done (API `8ef1982`)** |
 | AF-6 | Register twice for the same item and warehouse: post as VoucherType 10 «تسجيل» (or skip `OpeningBalance.ItemHasHistory` for register only). `VoucherTypeAr` and the web labels follow. Proof: register 2 + 1 gives 3 units, balance 3, reconcile empty. | W4 | open |
 | **AF-7** (new, WC9) | `Inventory.Stock.View` and `Inventory.Transactions.View` gate **nothing** in V3, but the Storekeeper holds both and **not** `Reports.View`. INV2 showed that role balances (`/stock`) and the ledger (`/transactions`). V3's only reads are `/reports/stock-balance`, `/reports/stock-ledger` and `/reports/low-stock` (`Reports.View`). **Fix:** stock-balance and low-stock take `RequireAnyPermission(Reports.View, Stock.View)`; stock-ledger takes `(Reports.View, Transactions.View)`. CSV export stays `Reports.Export`. This also covers the retirement quantity lines (G2). | W1 (badges/screens) / W4 | **done (API `a580760`)** |
 | **AF-8** (new, owner's call) | WC7 stale-edit detection: `version` on `DocumentDetail` and `If-Match` (or a `version` field) on header, lines, submit and delete, 409 on a mismatch. Without it, the web follows §2: save, then reload on a real 409. **Recommended:** add it before W2b. | W2 | needs a decision |
@@ -151,7 +153,9 @@ alternatives, which V3 removed (C3).
   Otherwise the two columns are not drawn.
 - **G4 (accepted, WD3/C3):** kitchen roles lose purchase orders and the kitchen-store screens until the kitchen plan. The
   kitchen pages show the WD3 placeholder.
-- **G5 (info):** `/documents` admits any one of three View permissions and filters by warehouse scope only, not by
+- **G5 (corrected in W2a):** the API already filtered `/documents` by the types the caller may view
+  (`GetDocumentsHandler`), so W0's reading below was wrong. AF-1.2 proves it. The original W0 text:
+  `/documents` admits any one of three View permissions and filters by warehouse scope only, not by
   document type. A Storekeeper (no OB/SA view) can see OB and SA **summaries** in «الكل» but gets 403 on `/{type}/{id}`.
   AF-1's type-agnostic detail answers 404 there.
   - **Web:** «الكل» passes no `docType` but hides rows whose type the caller can't view, so a row never opens to a 404.
@@ -227,3 +231,25 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   at the INV2 lists until W2 moves the pages.
 - **D-W1-6. The dashboard model:** the V3 shape is `InventoryDashboardV3` in `stock-report.model.ts`. The page switches
   to it in W5.
+
+## 9. W2a decisions and deviations
+- **D-W2a-1. The create window never saves** (the FW pattern-B rule in the web CLAUDE.md), where the plan said "creates a
+  Draft". The window opens `/inventory/documents/new?type=…` with its choices; the page's first «حفظ» creates the Draft and
+  moves to `/inventory/documents/<id>`.
+- **D-W2a-2. One `DocumentPage` for all five types,** loaded by id through AF-1. The type comes from the document, never
+  the URL. Every type can be created, saved, submitted, cancelled and deleted already in W2a; W2b adds receive,
+  load-lines, return quantities, amend checks, attachments, prefills, lending serials and the unit picker.
+- **D-W2a-3. Fields the page doesn't edit yet ride along on save** (`purchaseOrderLineId`, `returnAgainstLineId`,
+  serials, `unitIds`), so a W2a save never drops them.
+- **D-W2a-4. A lending item on an OB/PR line is sent with `autoNumber: true`** until W2b adds the serials field. SI and SA
+  pickers leave lending items out.
+- **D-W2a-5. WC7 save model:** «حفظ», plus a 900 ms debounced save after focus leaves the lines (never per keystroke).
+  The preview reloads after each save. A 409 titled `Conflict`, `Concurrency.Conflict` or `Doc.Stale` (AF-8, next)
+  reloads the page with «تم تعديل المستند من مستخدم آخر — أُعيد التحميل».
+- **D-W2a-6. Removed pages:** `stockentries`, `counts` and `kreqs` became one `docs` page (IA 34 → 32 pages).
+  - The legacy rules land every INV2 document URL on a documents tab.
+  - Seven fixture rows were hand-edited, the INV2/BS precedent: Kitchen.Store.View is dropped (C3), and adjustments
+    become StockCounts.View only.
+  - The INV2 entry and count detail URLs redirect to the list (WD4).
+- **D-W2a-7. INV2 feature folders deleted:** `stock-entries/*`, `stock-counts/*` and `kitchen-requests/*`. Their data
+  services stay until their last consumer goes (supplier drawer, family tab, PO drawer: W5).

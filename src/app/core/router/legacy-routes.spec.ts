@@ -67,7 +67,7 @@ describe('legacy routes (D1)', () => {
   });
 
   it('carries every other query parameter (filters, a request to issue from, report filters)', () => {
-    expect(legacyUrl('/inventory/kitchen-issues?kitchenId=k1')).toBe('/inventory/stock-entries?kitchenId=k1&type=Issue&purpose=Kitchen');
+    expect(legacyUrl('/inventory/kitchen-issues?kitchenId=k1')).toBe('/inventory/documents?kitchenId=k1&tab=si');
     expect(legacyUrl('/finance/reports?r=fund&from=2026-01-01')).toBe('/reports?r=fund&from=2026-01-01&m=finance');
     expect(legacyUrl('/inventory/reports/expiring?days=30')).toBe('/reports?days=30&m=inventory&r=expiring');
     expect(legacyUrl('/kitchen/reports/stock')).toBe('/reports?m=kitchen&r=stock');
@@ -80,40 +80,24 @@ describe('legacy routes (D1)', () => {
     expect(IA_PAGES.find((p) => p.path === '/kitchen/meals')?.requiresTab).toBe(true);
   });
 
-  it('INV2-S8: the old documents land on the stock entries / counts, the design-v2 «المستندات» page on its tab\'s new home', () => {
-    expect(legacyUrl('/inventory/receipts?open=d1')).toBe('/inventory/stock-entries?open=d1&type=Receipt');
-    expect(legacyUrl('/inventory/adjustments?open=a1')).toBe('/inventory/stock-counts?open=a1');
-    expect(legacyUrl('/inventory/kitchen-returns')).toBe('/inventory/kitchen-requests?tab=returns');
-    expect(legacyUrl('/inventory/kitchen-returns?open=r1')).toBe('/inventory/stock-entries?open=r1&type=Receipt&purpose=KitchenReturn');
-    expect(legacyUrl('/inventory/kitchen-requests?tab=issues')).toBe('/inventory/stock-entries?type=Issue&purpose=Kitchen');
-    expect(legacyUrl('/inventory/kitchen-requests?tab=issues&open=i1')).toBe('/inventory/stock-entries?open=i1&type=Issue&purpose=Kitchen');
-    expect(legacyUrl('/inventory/kitchen-requests?tab=returns&open=r1')).toBe('/inventory/stock-entries?open=r1&type=Receipt&purpose=KitchenReturn');
-    expect(legacyUrl('/inventory/kitchen-requests?tab=returns')).toBe('/inventory/kitchen-requests?tab=returns');
-    expect(legacyUrl('/inventory/kitchen-requests')).toBe('/inventory/kitchen-requests');
+  it('INV3-W2 (WD4): every old document URL lands on a tab of the V3 «المستندات» page', () => {
+    expect(legacyUrl('/inventory/receipts?open=d1')).toBe('/inventory/documents?open=d1&tab=pr');
+    expect(legacyUrl('/inventory/distributions')).toBe('/inventory/documents?tab=si');
+    expect(legacyUrl('/inventory/transfers')).toBe('/inventory/documents?tab=st');
+    expect(legacyUrl('/inventory/adjustments?open=a1')).toBe('/inventory/documents?open=a1&tab=sa');
+    expect(legacyUrl('/inventory/kitchen-returns?open=r1')).toBe('/inventory/documents?open=r1&tab=pr');
+    expect(legacyUrl('/inventory/kitchen-requests?tab=returns')).toBe('/inventory/documents?tab=si');
     expect(legacyUrl('/inventory/kitchen-stores')).toBe('/inventory/purchase-orders?tab=kitchen-stores');
-    expect(legacyUrl('/inventory/purchase-orders')).toBe('/inventory/purchase-orders');
-    expect(legacyUrl('/inventory/documents')).toBe('/inventory/stock-entries');
-    expect(legacyUrl('/inventory/documents?tab=receipts')).toBe('/inventory/stock-entries?type=Receipt');
-    expect(legacyUrl('/inventory/documents?tab=distributions&open=x')).toBe('/inventory/stock-entries?open=x&type=Issue&purpose=Family');
-    expect(legacyUrl('/inventory/documents?tab=adjustments')).toBe('/inventory/stock-counts');
+    expect(legacyUrl('/inventory/stock-entries?type=Receipt&purpose=Donation')).toBe('/inventory/documents?tab=pr');
+    expect(legacyUrl('/inventory/stock-entries?type=Issue')).toBe('/inventory/documents?tab=si');
+    expect(legacyUrl('/inventory/stock-entries?status=Draft')).toBe('/inventory/documents?status=Draft');
+    expect(legacyUrl('/inventory/stock-counts')).toBe('/inventory/documents?tab=sa');
+    expect(legacyUrl('/inventory/documents?tab=receipts')).toBe('/inventory/documents?tab=pr');
+    expect(legacyUrl('/inventory/documents?tab=adjustments')).toBe('/inventory/documents?tab=sa');
     expect(legacyUrl('/inventory/documents?tab=purchase-orders')).toBe('/inventory/purchase-orders?tab=purchase-orders');
-    expect(legacyUrl('/inventory/documents?tab=kitchen-stores')).toBe('/inventory/purchase-orders?tab=kitchen-stores');
-  });
-
-  it('INV2-S8: the old kitchen issue / return deep links land on a tab guarded like «طلبات المطابخ»', () => {
-    const kitchenRequests = OLD_ROUTES.find((r) => r.path === '/inventory/kitchen-requests')!;
-    const kitchenReturns = OLD_ROUTES.find((r) => r.path === '/inventory/kitchen-returns')!;
-    for (const [old, query] of [
-      [kitchenRequests, { tab: 'issues' }],
-      [kitchenRequests, { tab: 'issues', open: 'abc' }],
-      [kitchenRequests, { tab: 'returns', open: 'abc' }],
-      [kitchenReturns, { open: 'abc' }],
-    ] as const) {
-      const { page, tab, query: landed } = landing(old, { ...query });
-      expect(page.path).toBe('/inventory/stock-entries');
-      expect([...tab.anyOf].sort()).toEqual([...(old.anyOf ?? [])].sort());
-      if ('open' in query) expect(landed['open']).toBe('abc');
-    }
+    // The V3 page's own tabs are left alone.
+    expect(legacyUrl('/inventory/documents?tab=pr')).toBe('/inventory/documents?tab=pr');
+    expect(legacyUrl('/inventory/documents')).toBe('/inventory/documents');
   });
 
   it('leaves current URLs alone', () => {

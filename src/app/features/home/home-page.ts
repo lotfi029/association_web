@@ -420,7 +420,7 @@ export class HomePage {
         id: 'drafts',
         label: 'مستندات مخزون مسودة',
         value: number(draftEntries),
-        path: '/inventory/stock-entries',
+        path: '/inventory/documents',
         query: { status: 'Draft' },
       });
     const draftCounts = this.badges.count('dSa');
@@ -429,8 +429,8 @@ export class HomePage {
         id: 'draftCounts',
         label: 'تسويات مسودة',
         value: number(draftCounts),
-        path: '/inventory/stock-counts',
-        query: { status: 'Draft' },
+        path: '/inventory/documents',
+        query: { tab: 'sa', status: 'Draft' },
       });
     const portions = this.readyPortions();
     if (portions !== null)

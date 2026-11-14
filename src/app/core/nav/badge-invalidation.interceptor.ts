@@ -41,7 +41,7 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
 const LATE_KEYS = new Set(['readyPo']);
 /** KXW-0 (W5): after a purchase-order or receipt write the extras move through the outbox, so the pair is refreshed
  * again a little later — both together (one `/badge` call per burst). After an extras write they move at once. */
-const LATE_EXTRA_ROUTES = /^\/api\/((inventory\/)?purchase-orders|inventory\/stock-entries)(\/|$)/;
+const LATE_EXTRA_ROUTES = /^\/api\/((inventory\/)?purchase-orders|inventory\/purchase-receipts)(\/|$)/;
 const EXTRA_KEYS = ['xtrPend', 'xtrAct'];
 const LATE_MS = 2500;
 

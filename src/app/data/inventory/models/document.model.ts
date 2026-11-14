@@ -118,6 +118,8 @@ export interface DocumentSummary {
   readonly createdByEmployeeId: string | null;
   readonly createdAtUtc: string;
   readonly submittedAtUtc: string | null;
+  /** INV3-W AF-5: an SA's or an internal SI's reason (the list's «الطرف / السبب»). */
+  readonly reason: string | null;
 }
 
 export interface DocumentDetail {
@@ -173,6 +175,9 @@ export interface DocumentListQuery {
   readonly supplierId?: string;
   readonly familyId?: string;
   readonly isReturn?: boolean;
+  /** INV3-W AF-5: PR receipts against one purchase order; Purchase or Donation. */
+  readonly purchaseOrderId?: string;
+  readonly receiptKind?: ReceiptKind;
   /** 0-based on the wire. */
   readonly page?: number;
   readonly pageSize?: number;

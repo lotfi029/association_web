@@ -19,17 +19,16 @@ const has = (perms: PermissionService) => (p: string) => perms.has(p);
 
 /** INV2-S8 — «بانتظار الإجراء»: the open stock entries and counts, each linking to its list filtered (the nav counts). */
 const DRAFTS: readonly { key: string; page: string; tab: string; path: string; query: Readonly<Record<string, string>>; label: string }[] = [
-  { key: 'dDoc', page: 'stockentries', tab: 'entries', path: '/inventory/stock-entries', query: { status: 'Draft' }, label: 'مستندات مسودة' },
-  { key: 'trDoc', page: 'stockentries', tab: 'entries', path: '/inventory/stock-entries', query: { status: 'InTransit' }, label: 'تحويلات في الطريق' },
-  { key: 'dSa', page: 'counts', tab: 'counts', path: '/inventory/stock-counts', query: { status: 'Draft' }, label: 'تسويات مسودة' },
+  { key: 'dDoc', page: 'docs', tab: 'all', path: '/inventory/documents', query: { status: 'Draft' }, label: 'مستندات مسودة' },
+  { key: 'trDoc', page: 'docs', tab: 'st', path: '/inventory/documents', query: { tab: 'st', status: 'InTransit' }, label: 'تحويلات في الطريق' },
+  { key: 'dSa', page: 'docs', tab: 'sa', path: '/inventory/documents', query: { tab: 'sa', status: 'Draft' }, label: 'تسويات مسودة' },
 ];
 const CREATE_ICON: Readonly<Record<string, IconName>> = {
-  receipt: 'download',
-  issue: 'upload',
-  transfer: 'arrowsLR',
-  'issue-family': 'heart',
-  'issue-kitchen': 'chef',
-  count: 'clipboard',
+  ob: 'file',
+  pr: 'download',
+  si: 'upload',
+  st: 'arrowsLR',
+  sa: 'clipboard',
 };
 
 /**
@@ -109,21 +108,18 @@ export class InventoryDashboardPage {
       .filter((x): x is typeof x & { count: number } => x.count !== null),
   );
   protected readonly draftTotal = computed(() => this.drafts().reduce((s, x) => s + x.count, 0));
-  protected readonly entriesOpen = computed(() => this.tabOpen('stockentries', 'entries'));
+  protected readonly entriesOpen = computed(() => this.tabOpen('docs', 'all'));
 
-  /** «طلبات المطابخ المفتوحة». */
-  protected readonly kitchenRequests = computed(() => (this.tabOpen('kreqs', 'requests') ? this.badges.count('openReq') : null));
+  /** INV3-W2: no kitchen-request read in V3 (WD3) - the tile is gone; kept null so the template stays as it is until W5. */
+  protected readonly kitchenRequests = computed<number | null>(() => null);
 
   /** «إنشاء حركة» and the header's «حركة جديدة»: the stock entry form (the IA actions) and a new count. */
   protected readonly create = computed<readonly (MenuItem & { icon: IconName })[]>(() => {
-    const page = IA_PAGES.find((p) => p.id === 'stockentries');
-    const items: (MenuItem & { icon: IconName })[] = (page?.actions ?? [])
+    // INV3-W2: the «المستندات» page's actions - each opens its tab's create window (`?new=1&type=`).
+    const page = IA_PAGES.find((p) => p.id === 'docs');
+    return (page?.actions ?? [])
       .filter((a) => this.has(a.permission))
-      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: '/inventory/stock-entries/new', query: { ...(a.query ?? {}) }, icon: CREATE_ICON[a.id] ?? 'file' }));
-    if (this.has('Inventory.StockCounts.Create')) {
-      items.push({ id: 'count', label: 'جرد جديد', detail: 'عدّ الأرصدة ومطابقتها', path: '/inventory/stock-counts/new', query: {}, icon: CREATE_ICON['count'] });
-    }
-    return items;
+      .map((a) => ({ id: a.id, label: a.label, detail: a.detail, path: '/inventory/documents', query: { tab: a.tab, new: '1', ...(a.query ?? {}) }, icon: CREATE_ICON[a.id] ?? 'file' }));
   });
 
   protected readonly num = number;

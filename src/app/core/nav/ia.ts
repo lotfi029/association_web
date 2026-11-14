@@ -196,52 +196,34 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [tab('overview', 'نظرة عامة', ['Inventory.Dashboard.View'], null)],
       },
       {
-        // INV2-S7 (plan §3 S7): the one movement document — وارد · منصرف · تحويل. The form and the entry are their own
-        // pages (`/inventory/stock-entries/new`, `/inventory/stock-entries/<id>`); a header action lands on the list
-        // with `?new=1&type=…`, which opens the form page. INV2-S8 retired the old «المستندات» page (its URLs redirect
-        // here, `core/router/legacy-map.ts`). The list reads `?status=` / `?type=` / `?purpose=` / `?supplierId=` /
-        // `?familyId=` from links (dashboard, home, supplier drawer) and `?open=<id>` opens the entry.
-        id: 'stockentries',
-        label: 'حركات المخزون',
-        title: 'حركات المخزون',
-        subtitle: 'كل ما يدخل ويخرج من المخازن في مكان واحد — وارد، منصرف، تحويل.',
+        // INV3-W2 (web V3 plan WD1, prototype nav «المستندات»): the five V3 documents. One list per tab - «الكل» (every type the
+        // caller may view, `/api/inventory/documents`) or one type (its own route); a document is its own page
+        // (`/inventory/documents/<id>`, `/inventory/documents/new?type=`). Each tab is gated by its type's View permission
+        // (OB `OpeningBalances.View`; PR / SI / ST `StockEntries.View`; SA `StockCounts.View`). V3 accepts no
+        // `Kitchen.Store.*` here (C3). A header action lands on the type's tab with `?new=1&type=…` (the create window).
+        id: 'docs',
+        label: 'المستندات',
+        title: 'المستندات',
+        subtitle: 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← معتمد ← ملغى.',
         icon: 'list',
-        path: '/inventory/stock-entries',
+        path: '/inventory/documents',
         tabParam: 'tab',
-        actionsLabel: 'حركة جديدة',
+        actionsLabel: 'مستند جديد',
         actions: [
-          { id: 'receipt', label: 'وارد', detail: 'تبرع، شراء، مرتجع', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Receipt' } },
-          { id: 'issue', label: 'منصرف', detail: 'مستفيد، مطبخ، مورد، تالف', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Issue' } },
-          { id: 'transfer', label: 'تحويل', detail: 'نقل بين مخزنين', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Transfer' } },
-          {
-            id: 'issue-family',
-            label: 'صرف لمستفيد',
-            detail: 'اختصار يفتح المنصرف جاهزًا',
-            tab: 'entries',
-            permission: 'Inventory.StockEntries.Create',
-            query: { type: 'Issue', purpose: 'Family' },
-          },
-          {
-            id: 'issue-kitchen',
-            label: 'صرف لمطبخ',
-            detail: 'اختصار يفتح المنصرف جاهزًا',
-            tab: 'entries',
-            permission: 'Inventory.StockEntries.Create',
-            query: { type: 'Issue', purpose: 'Kitchen' },
-          },
+          { id: 'ob', label: 'رصيد أول المدة', detail: 'إدخال الأرصدة القائمة', tab: 'ob', permission: 'Inventory.OpeningBalances.Create', query: { type: 'OpeningBalance' } },
+          { id: 'pr', label: 'استلام', detail: 'شراء أو تبرع عيني', tab: 'pr', permission: 'Inventory.StockEntries.Create', query: { type: 'PurchaseReceipt' } },
+          { id: 'si', label: 'صرف', detail: 'لأسرة أو استخدام داخلي', tab: 'si', permission: 'Inventory.StockEntries.Create', query: { type: 'StockIssue' } },
+          { id: 'st', label: 'تحويل', detail: 'نقل بين مخزنين', tab: 'st', permission: 'Inventory.StockEntries.Create', query: { type: 'StockTransfer' } },
+          { id: 'sa', label: 'تسوية', detail: 'تصحيح بعد جرد فعلي', tab: 'sa', permission: 'Inventory.StockCounts.Create', query: { type: 'StockAdjustment' } },
         ],
-        tabs: [tab('entries', 'الحركات', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dDoc', 'trDoc'] })],
-      },
-      {
-        // INV2-S8 (plan §2.6, prototype nav «الجرد»): counts and opening balances — the list here, a count is its own
-        // page (`/inventory/stock-counts/new`, `/inventory/stock-counts/<id>`). Old adjustment URLs land here.
-        id: 'counts',
-        label: 'الجرد',
-        title: 'الجرد والأرصدة الافتتاحية',
-        icon: 'scale',
-        path: '/inventory/stock-counts',
-        tabParam: 'tab',
-        tabs: [tab('counts', 'الجرد', ['Inventory.StockCounts.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dSa'] })],
+        tabs: [
+          tab('all', 'الكل', ['Inventory.StockEntries.View', 'Inventory.StockCounts.View', 'Inventory.OpeningBalances.View'], 'warehouse', { badgeKeys: ['dDoc'] }),
+          tab('ob', 'رصيد أول المدة', ['Inventory.OpeningBalances.View'], 'warehouse'),
+          tab('pr', 'الاستلام', ['Inventory.StockEntries.View'], 'warehouse'),
+          tab('si', 'الصرف', ['Inventory.StockEntries.View'], 'warehouse'),
+          tab('st', 'التحويل', ['Inventory.StockEntries.View'], 'warehouse', { badgeKeys: ['trDoc'] }),
+          tab('sa', 'التسوية', ['Inventory.StockCounts.View'], 'warehouse', { badgeKeys: ['dSa'] }),
+        ],
       },
       {
         // INV2-S8 (prototype nav «أوامر الشراء»): the purchase orders and the Inventory kitchen-store view, the two tabs
@@ -258,20 +240,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
             badgeKeys: ['openPo'],
           }),
           tab('kitchen-stores', 'مخازن المطابخ', ['Inventory.Stock.View', 'Kitchen.Store.View'], 'warehouse', { context: 'inventory' }),
-        ],
-      },
-      {
-        id: 'kreqs',
-        label: 'طلبات المطابخ',
-        icon: 'clipboard',
-        path: '/inventory/kitchen-requests',
-        tabParam: 'tab',
-        // INV2-S8: the kitchen requests (`/api/inventory/kitchen-requests`) and the kitchen returns waiting to be received
-        // (Draft `KitchenReturn` stock entries) — both read with `Inventory.StockEntries.View` or `Kitchen.Store.View`. A
-        // kitchen issue is a stock entry now (`Issue · Kitchen`), so the old «أذون الصرف للمطبخ» tab is gone.
-        tabs: [
-          tab('requests', 'طلبات المطابخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse'), // INV3-W1: no badge (no kitchen-request read in V3); the page goes in W2.
-          tab('returns', 'مرتجعات المطبخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse'),
         ],
       },
       {

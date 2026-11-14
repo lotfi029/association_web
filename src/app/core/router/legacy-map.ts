@@ -29,53 +29,30 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
 
   // Inventory
   { from: '/inventory/dashboard', to: '/inventory' },
-  // INV2-S8: the old documents are stock entries / counts now, with the same ids (D5) — the list's `?open=<id>` opens
-  // the entry (or the count). A type / purpose narrows the stock entries list the way the old screen did.
-  { from: '/inventory/receipts', to: '/inventory/stock-entries', query: { type: 'Receipt' } },
-  { from: '/inventory/distributions', to: '/inventory/stock-entries', query: { type: 'Issue', purpose: 'Family' } },
-  { from: '/inventory/transfers', to: '/inventory/stock-entries', query: { type: 'Transfer' } },
-  { from: '/inventory/adjustments', to: '/inventory/stock-counts' },
-  { from: '/inventory/returns', to: '/inventory/stock-entries' },
+  // INV3-W2 (WD4): the INV2 documents are gone with their data (API P1), so every old document URL lands on the V3
+  // «المستندات» list - on the tab of the matching type. A kitchen issue or return lands on the issue / receipt tab (the
+  // kitchen link is deferred, WD3). `open` is carried over but finds nothing (old ids no longer exist).
+  { from: '/inventory/receipts', to: '/inventory/documents', query: { tab: 'pr' } },
+  { from: '/inventory/distributions', to: '/inventory/documents', query: { tab: 'si' } },
+  { from: '/inventory/transfers', to: '/inventory/documents', query: { tab: 'st' } },
+  { from: '/inventory/adjustments', to: '/inventory/documents', query: { tab: 'sa' } },
+  { from: '/inventory/returns', to: '/inventory/documents', query: { tab: 'pr' } },
   { from: '/inventory/kitchen-stores', to: '/inventory/purchase-orders', query: { tab: 'kitchen-stores' } },
-  { from: '/inventory/kitchen-issues', to: '/inventory/stock-entries', query: { type: 'Issue', purpose: 'Kitchen' } },
-  // A kitchen return opened by id is its stock entry now (D5: same id) — the list's `?open=` opens it; without an id the
-  // old list is the «مرتجعات المطبخ» tab.
-  {
-    from: '/inventory/kitchen-returns',
-    to: '/inventory/stock-entries',
-    when: (q) => !!q['open'],
-    query: { type: 'Receipt', purpose: 'KitchenReturn' },
-  },
-  { from: '/inventory/kitchen-returns', to: '/inventory/kitchen-requests', query: { tab: 'returns' } },
-  // INV2-S8: «طلبات المطابخ»'s old «أذون الصرف للمطبخ» tab is gone (a kitchen issue is an `Issue · Kitchen` stock entry),
-  // and a kitchen return opened from its tab by id is that stock entry. Both keep `open`.
-  {
-    from: '/inventory/kitchen-requests',
-    to: '/inventory/stock-entries',
-    when: (q) => q['tab'] === 'issues',
-    drop: ['tab'],
-    query: { type: 'Issue', purpose: 'Kitchen' },
-  },
-  {
-    from: '/inventory/kitchen-requests',
-    to: '/inventory/stock-entries',
-    when: (q) => q['tab'] === 'returns' && !!q['open'],
-    drop: ['tab'],
-    query: { type: 'Receipt', purpose: 'KitchenReturn' },
-  },
-  // INV2-S8: the design-v2 «المستندات» page (D4/D8) and its tabs.
-  { from: '/inventory/documents', to: '/inventory/stock-counts', when: (q) => q['tab'] === 'adjustments', drop: ['tab'] },
+  { from: '/inventory/kitchen-issues', to: '/inventory/documents', query: { tab: 'si' } },
+  { from: '/inventory/kitchen-returns', to: '/inventory/documents', query: { tab: 'pr' } },
+  { from: '/inventory/kitchen-requests', to: '/inventory/documents', drop: ['tab'], query: { tab: 'si' } },
+  // The INV2 stock entries and counts lists (design v2 pages) and their type filter.
+  { from: '/inventory/stock-entries', to: '/inventory/documents', when: (q) => q['type'] === 'Receipt', drop: ['type', 'purpose'], query: { tab: 'pr' } },
+  { from: '/inventory/stock-entries', to: '/inventory/documents', when: (q) => q['type'] === 'Issue', drop: ['type', 'purpose'], query: { tab: 'si' } },
+  { from: '/inventory/stock-entries', to: '/inventory/documents', when: (q) => q['type'] === 'Transfer', drop: ['type', 'purpose'], query: { tab: 'st' } },
+  { from: '/inventory/stock-entries', to: '/inventory/documents', drop: ['type', 'purpose'] },
+  { from: '/inventory/stock-counts', to: '/inventory/documents', query: { tab: 'sa' } },
+  // The design-v2 «المستندات» page's old tab ids (the V3 page reuses the path with its own tabs: all/ob/pr/si/st/sa).
+  { from: '/inventory/documents', to: '/inventory/documents', when: (q) => q['tab'] === 'receipts' || q['tab'] === 'returns', query: { tab: 'pr' } },
+  { from: '/inventory/documents', to: '/inventory/documents', when: (q) => q['tab'] === 'distributions' || q['tab'] === 'kitchen-issues', query: { tab: 'si' } },
+  { from: '/inventory/documents', to: '/inventory/documents', when: (q) => q['tab'] === 'transfers', query: { tab: 'st' } },
+  { from: '/inventory/documents', to: '/inventory/documents', when: (q) => q['tab'] === 'adjustments', query: { tab: 'sa' } },
   { from: '/inventory/documents', to: '/inventory/purchase-orders', when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders' },
-  { from: '/inventory/documents', to: '/inventory/stock-entries', when: (q) => q['tab'] === 'receipts', drop: ['tab'], query: { type: 'Receipt' } },
-  { from: '/inventory/documents', to: '/inventory/stock-entries', when: (q) => q['tab'] === 'transfers', drop: ['tab'], query: { type: 'Transfer' } },
-  {
-    from: '/inventory/documents',
-    to: '/inventory/stock-entries',
-    when: (q) => q['tab'] === 'distributions',
-    drop: ['tab'],
-    query: { type: 'Issue', purpose: 'Family' },
-  },
-  { from: '/inventory/documents', to: '/inventory/stock-entries', drop: ['tab'] },
   // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
   { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'stock' } },
   { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },

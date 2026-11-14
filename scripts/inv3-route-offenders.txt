@@ -1,5 +1,4 @@
 # INV3-W0: files that still call an INV2 route API V3 removed. W1–W6 rewrite them; the gate fails on a stale entry.
-src/app/core/nav/ia.ts
 src/app/data/inventory/categories-api.service.ts
 src/app/data/inventory/contribution-kinds-api.service.ts
 src/app/data/inventory/kitchen-requests-api.service.ts
@@ -27,14 +26,9 @@ src/app/features/inventory/batches/batch-trace-drawer.ts
 src/app/features/inventory/batches/batches-list.ts
 src/app/features/inventory/categories/categories-page.ts
 src/app/features/inventory/contribution-kinds/contribution-kinds-page.ts
-src/app/features/inventory/kitchen-requests/kitchen-requests-list.ts
 src/app/features/inventory/lending/units-tab.ts
 src/app/features/inventory/products/drawer/product-drawer.ts
 src/app/features/inventory/products/list/products-list.ts
-src/app/features/inventory/stock-counts/list/stock-counts-list.ts
-src/app/features/inventory/stock-entries/form/stock-entry-form-page.ts
-src/app/features/inventory/stock-entries/kitchen-returns/kitchen-returns-waiting.ts
-src/app/features/inventory/stock-entries/list/stock-entries-list.ts
 src/app/features/inventory/stock/stock-list.ts
 src/app/features/inventory/transactions/transactions-list.ts
 src/app/features/inventory/units/units-page.ts

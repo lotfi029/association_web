@@ -67,6 +67,8 @@ export interface ReferenceWarehouse {
   readonly isActive: boolean;
   /** INV2-S8: a kitchen store (named like any warehouse, kept out of `activeWarehouses`' pickers). */
   readonly isKitchenStore?: boolean;
+  /** D2: a transfer into it waits «في الطريق» until received (known from the whole warehouse list only). */
+  readonly requireReceiving?: boolean;
 }
 
 export interface ReferenceKitchen {
@@ -307,7 +309,14 @@ export class ReferenceStore {
     () =>
       this.permissions.has(InventoryPermissions.Warehouses.View) ? this.masterData.warehouses(true, 'All') : emptyOf<WarehouseSummary>(),
     (row) => row.id,
-    (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive, isKitchenStore: row.isKitchenStore ?? false }),
+    (row) => ({
+      id: row.id,
+      code: row.code,
+      nameAr: row.nameAr,
+      isActive: row.isActive,
+      isKitchenStore: row.isKitchenStore ?? false,
+      requireReceiving: row.requireReceiving ?? false,
+    }),
   );
 
   private readonly kitchenWarehousesBatch = new BatchIdCache<WarehouseLookupItem, ReferenceWarehouse>(

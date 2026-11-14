@@ -37,6 +37,12 @@ export class DocumentsApiService {
     return this.http.get<readonly DocumentSummary[]>('/api/inventory/documents', { params: toParams(query), observe: 'response' });
   }
 
+  /** INV3-W AF-1: one document by id, whatever its type (the search and activity links carry no type). 404 for a type the
+   * caller can't view, like one out of scope. */
+  getById(id: string) {
+    return this.http.get<DocumentDetail>(`/api/inventory/documents/${id}`);
+  }
+
   get(type: DocType, id: string) {
     return this.http.get<DocumentDetail>(`${this.base(type)}/${id}`);
   }

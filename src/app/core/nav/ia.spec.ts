@@ -8,11 +8,11 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
-  it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34)', () => {
-    expect(IA_PAGES.length).toBe(34);
+  it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32)', () => {
+    expect(IA_PAGES.length).toBe(32);
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(34);
-    expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'stockentries', 'counts', 'invpo', 'kreqs', 'lend', 'stock', 'products', 'sups']);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(32);
+    expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'stock', 'products', 'sups']);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
   });
 
@@ -59,10 +59,10 @@ describe('IA (D1)', () => {
 
   it('shows a page when any of its tabs is allowed, and only those tabs', () => {
     const storekeeper = holder('Inventory.StockEntries.View', 'Inventory.PurchaseOrders.View');
-    expect(pageAllowed(page('stockentries'), storekeeper)).toBe(true);
-    expect(pageAllowed(page('counts'), storekeeper)).toBe(false);
+    expect(pageAllowed(page('docs'), storekeeper)).toBe(true);
+    // INV3-W2: a StockEntries-only keeper sees «الكل» and PR / SI / ST, never OB or SA.
+    expect(page('docs').tabs.filter((t) => tabAllowed(t, storekeeper)).map((t) => t.id)).toEqual(['all', 'pr', 'si', 'st']);
     expect(page('invpo').tabs.filter((t) => tabAllowed(t, storekeeper)).map((t) => t.id)).toEqual(['purchase-orders']);
-    expect(page('kreqs').tabs.filter((t) => tabAllowed(t, storekeeper)).map((t) => t.id)).toEqual(['requests', 'returns']);
     expect(pageAllowed(page('ftx'), storekeeper)).toBe(false);
     expect(pageAllowed(page('home'), storekeeper)).toBe(true);
   });
@@ -91,7 +91,7 @@ describe('IA (D1)', () => {
 
   it('links /kitchen/meals with its tab (the bare path is the old recipes URL)', () => {
     expect(pageLink(page('kmeals'), holder('Kitchen.MealWaste.View'))).toEqual({ path: '/kitchen/meals', query: { tab: 'waste' } });
-    expect(pageLink(page('stockentries'), holder('Inventory.StockEntries.View'))).toEqual({ path: '/inventory/stock-entries', query: null });
+    expect(pageLink(page('docs'), holder('Inventory.StockEntries.View'))).toEqual({ path: '/inventory/documents', query: null });
     expect(pageLink(page('invpo'), holder('Inventory.Stock.View'))).toEqual({ path: '/inventory/purchase-orders', query: null });
   });
 
@@ -101,8 +101,8 @@ describe('IA (D1)', () => {
     expect(pageForPath('/kitchen/plans/abc')?.id).toBe('kprod');
     expect(pageForPath('/kitchen/plans/abc/report')?.id).toBe('kprod');
     expect(pageForPath('/kitchen/seasons/abc/report')?.id).toBe('ksetup');
-    expect(pageForPath('/inventory/stock-counts/abc')?.id).toBe('counts');
-    expect(pageForPath('/inventory/stock-entries/new')?.id).toBe('stockentries');
+    expect(pageForPath('/inventory/documents/abc')?.id).toBe('docs');
+    expect(pageForPath('/inventory/documents/new')?.id).toBe('docs');
     expect(pageForPath('/finance')?.id).toBe('fov');
     expect(pageForPath('/login')).toBeNull();
   });
@@ -141,7 +141,7 @@ describe('IA (D4)', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     const withActions = IA_PAGES.filter((p) => p.actions?.length);
-    expect(withActions.map((p) => p.id)).toEqual(['stockentries', 'lend', 'kprod', 'kmat', 'ftx', 'floan', 'fasset', 'fpay']);
+    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'kprod', 'kmat', 'ftx', 'floan', 'fasset', 'fpay']);
     for (const p of withActions) {
       for (const a of p.actions!) {
         expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);

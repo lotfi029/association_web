@@ -18,15 +18,15 @@
 import { chain, lib } from './chain.mjs';
 import { latinWords, launch, log, login, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 // INV3-W: the V3 document types, their view gates and titles.
-import { DOC_GATES, DOC_META, DOC_TYPES } from '../../src/app/features/inventory/documents/shared/document-rules.ts';
+import { DOC_GATES, DOC_TABS, DOC_TYPES } from '../../src/app/features/inventory/documents/shared/document-rules.ts';
 
 const proof = new Proof('d8');
 const browser = await launch();
 const numbers = {};
 const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
 // INV3-W: the union list is V3 «المستندات» («الكل», `GET /api/inventory/documents`, a bare array + X-Total-Count, 0-based
-// pages) again; its page read is the one carrying a pageSize.
-const isListRead = (u) => u.pathname === '/api/inventory/documents' && u.searchParams.has('pageSize');
+// pages) again; its page read is the one carrying a pageSize other than 1 (the badges count with pageSize=1).
+const isListRead = (u) => u.pathname === '/api/inventory/documents' && u.searchParams.has('pageSize') && u.searchParams.get('pageSize') !== '1';
 const totalOf = (r) => Number(r.headers()['x-total-count']);
 /** A documents page through the API, with its total (X-Total-Count). */
 async function apiDocs(search, token) {
@@ -156,9 +156,9 @@ try {
     const shown = direct.totalCount > 20 ? summary.replace(/[,٬]/g, '').includes(String(direct.totalCount)) : rowCount === direct.totalCount;
     proof.check(`Storekeeper «المستندات»: the list = the API (${direct.totalCount})`, mineTotal === direct.totalCount && shown, summary);
     // INV3-W: the INV2 type segment is the page's tabs now - «الكل» and one tab per type the Storekeeper may view.
-    const segs = (await s.page.locator('.hub [role="tab"]').allInnerTexts()).map((t) => t.trim());
+    const segs = await s.page.locator('.hub [role="tab"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab-id')));
     const sClaims = await tokenClaims(s.page);
-    const wantTabs = ['الكل', ...DOC_TYPES.filter((t) => sClaims.permissions.includes(DOC_GATES[t].view)).map((t) => DOC_META[t].title)];
+    const wantTabs = ['all', ...DOC_TYPES.filter((t) => sClaims.permissions.includes(DOC_GATES[t].view)).map((t) => DOC_TABS[t])];
     proof.check('Storekeeper: the tabs offer «الكل» and the types it may view', JSON.stringify(segs) === JSON.stringify(wantTabs), `${segs.join(' | ')} vs ${wantTabs.join(' | ')}`);
     await proof.step(s, 'inventory › all documents');
     await s.context.close();

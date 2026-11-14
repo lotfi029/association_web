@@ -102,7 +102,10 @@ try {
   proof.check('the units sub-tab lists the 3 units', unitRows === 3, `${unitRows} rows`);
   await page.screenshot({ path: `${SHOTS}w4-item-lending.png`, fullPage: true });
   for (const label of ['الإعارات', 'سجل الإعارات', 'الأحداث']) {
-    await page.getByTestId('item-lending-subs').getByRole('radio', { name: label, exact: true }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/lending/')),
+      page.getByTestId('item-lending-subs').getByRole('radio', { name: label, exact: true }).click(),
+    ]);
     await settle(page);
     const t = await text(page.getByTestId('item-lending'));
     proof.check(`«${label}» loads (no error)`, !t.includes('تعذّر تحميل'), '');

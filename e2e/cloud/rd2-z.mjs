@@ -124,7 +124,9 @@ try {
 
   const acc = await login(browser, 'Accountant');
   const anav = await collectNav(acc.page);
-  proof.check('§8.6 Accountant: Finance «الكفالات» yes, the beneficiaries module no', (anav.items.fin ?? []).includes('fspn') && !(anav.items.bensup ?? []).length, `${JSON.stringify(anav.items.fin)} / ${JSON.stringify(anav.items.bensup ?? [])}`);
+  // INV3-W: since RVF (H7) the sponsors page opens for Finance.Sponsorships.View too, so «الداعمون» is the Accountant's only
+  // item in the beneficiaries module.
+  proof.check('§8.6 Accountant: Finance «الكفالات» yes, the beneficiaries module only «الداعمون»', (anav.items.fin ?? []).includes('fspn') && (anav.items.bensup ?? []).every((id) => id === 'spons'), `${JSON.stringify(anav.items.fin)} / ${JSON.stringify(anav.items.bensup ?? [])}`);
   await visit(acc.page, '/finance/sponsorships?tab=sponsorships');
   await acc.page.locator('[data-testid^="sponsorship-month-"]').first().waitFor({ timeout: 15000 }).catch(() => {});
   await proof.step(acc, 'acceptance as Accountant');

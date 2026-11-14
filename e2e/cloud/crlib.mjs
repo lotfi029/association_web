@@ -6,7 +6,7 @@
 
 import { execFileSync } from 'node:child_process';
 
-export const DB = process.env.AMS_CR_DB ?? 'ams_modular';
+export const DB = process.env.AMS_CR_DB ?? process.env.AMS_KPROOF_DB ?? 'ams_modular';
 
 function local() {
   if (process.platform !== 'win32') return false;

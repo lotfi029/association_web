@@ -12,6 +12,9 @@ export class KitchenStoresApiService {
   private readonly http = inject(HttpClient);
 
   overview(kitchenId?: string | null) {
-    return this.http.get<KitchenStoreOverview>('/api/inventory/kitchen-stores/overview', kitchenId ? { params: { kitchenId } } : {});
+    return this.http.get<KitchenStoreOverview>(
+      '/api/inventory/kitchen-stores/overview',
+      kitchenId ? { params: { kitchenId } } : {},
+    );
   }
 }

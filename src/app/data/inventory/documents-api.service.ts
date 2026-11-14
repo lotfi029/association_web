@@ -42,12 +42,18 @@ export class DocumentsApiService {
   }
 
   list(type: DocType, query: DocumentListQuery = {}) {
-    return this.http.get<readonly DocumentSummary[]>(this.base(type), { params: toParams(query), observe: 'response' });
+    return this.http.get<readonly DocumentSummary[]>(this.base(type), {
+      params: toParams(query),
+      observe: 'response',
+    });
   }
 
   /** `/api/inventory/documents`: every type the caller can view (`docType` narrows). */
   listAll(query: DocumentListQuery & { readonly docType?: DocType } = {}) {
-    return this.http.get<readonly DocumentSummary[]>('/api/inventory/documents', { params: toParams(query), observe: 'response' });
+    return this.http.get<readonly DocumentSummary[]>('/api/inventory/documents', {
+      params: toParams(query),
+      observe: 'response',
+    });
   }
 
   /** INV3-W AF-1: one document by id, whatever its type (the search and activity links carry no type). 404 for a type the
@@ -65,7 +71,11 @@ export class DocumentsApiService {
     return this.http.get<DocumentPreview>(`${this.base(type)}/${id}/preview`);
   }
 
-  create(type: DocType, header: DocumentHeaderInput, lines: readonly DocumentLineInput[] | null = null) {
+  create(
+    type: DocType,
+    header: DocumentHeaderInput,
+    lines: readonly DocumentLineInput[] | null = null,
+  ) {
     return this.http.post<DocumentCreated>(this.base(type), { header, lines });
   }
 
@@ -74,7 +84,12 @@ export class DocumentsApiService {
    * `version`) and answers the new one (`ETag`). A stale version is 409 `Doc.Stale`. `version` null sends no header (no
    * check) - only for a document the screen has never read.
    */
-  private write<T>(method: 'POST' | 'PUT' | 'DELETE', url: string, version: string | null, body?: unknown): Observable<VersionedResult<T>> {
+  private write<T>(
+    method: 'POST' | 'PUT' | 'DELETE',
+    url: string,
+    version: string | null,
+    body?: unknown,
+  ): Observable<VersionedResult<T>> {
     const headers = version === null ? undefined : new HttpHeaders({ 'If-Match': `"${version}"` });
     return this.http
       .request<T>(method, url, { body, headers, observe: 'response' })
@@ -86,7 +101,12 @@ export class DocumentsApiService {
   }
 
   /** Replaces every line of a Draft. */
-  replaceLines(type: DocType, id: string, lines: readonly DocumentLineInput[], version: string | null) {
+  replaceLines(
+    type: DocType,
+    id: string,
+    lines: readonly DocumentLineInput[],
+    version: string | null,
+  ) {
     return this.write<void>('PUT', `${this.base(type)}/${id}/lines`, version, { lines });
   }
 
@@ -101,7 +121,9 @@ export class DocumentsApiService {
 
   /** A submitted document; reason required (reversal rows at the original rates). */
   cancel(type: DocType, id: string, reason: string, version: string | null) {
-    return this.write<DocumentCreated>('POST', `${this.base(type)}/${id}/cancel`, version, { reason });
+    return this.write<DocumentCreated>('POST', `${this.base(type)}/${id}/cancel`, version, {
+      reason,
+    });
   }
 
   /** A new Draft `<number>-n` copying a cancelled document. */
@@ -116,28 +138,62 @@ export class DocumentsApiService {
 
   /** ST two-step: Draft → InTransit. */
   dispatch(id: string, version: string | null) {
-    return this.write<DocumentCreated>('POST', `${this.base('StockTransfer')}/${id}/dispatch`, version, {});
+    return this.write<DocumentCreated>(
+      'POST',
+      `${this.base('StockTransfer')}/${id}/dispatch`,
+      version,
+      {},
+    );
   }
 
   /** ST two-step: InTransit → Submitted; a short line needs `shortfallReason`. */
-  receive(id: string, lines: readonly ReceiveLineInput[] | null, shortfallReason: string | null, version: string | null) {
-    return this.write<DocumentCreated>('POST', `${this.base('StockTransfer')}/${id}/receive`, version, { lines, shortfallReason });
+  receive(
+    id: string,
+    lines: readonly ReceiveLineInput[] | null,
+    shortfallReason: string | null,
+    version: string | null,
+  ) {
+    return this.write<DocumentCreated>(
+      'POST',
+      `${this.base('StockTransfer')}/${id}/receive`,
+      version,
+      { lines, shortfallReason },
+    );
   }
 
   /** SA: load lines (every item with stock in the warehouse, a group's, or the picked items) with a system snapshot. */
-  loadLines(id: string, groupId: string | null, itemIds: readonly string[] | null, version: string | null) {
-    return this.write<{ lines: number }>('POST', `${this.base('StockAdjustment')}/${id}/load-lines`, version, { groupId, itemIds });
+  loadLines(
+    id: string,
+    groupId: string | null,
+    itemIds: readonly string[] | null,
+    version: string | null,
+  ) {
+    return this.write<{ lines: number }>(
+      'POST',
+      `${this.base('StockAdjustment')}/${id}/load-lines`,
+      version,
+      { groupId, itemIds },
+    );
   }
 
   uploadAttachment(type: DocType, id: string, file: File, kind: string, version: string | null) {
     const body = new FormData();
     body.append('file', file);
     body.append('kind', kind);
-    return this.write<{ id: string }>('POST', `${this.base(type)}/${id}/attachments`, version, body);
+    return this.write<{ id: string }>(
+      'POST',
+      `${this.base(type)}/${id}/attachments`,
+      version,
+      body,
+    );
   }
 
   removeAttachment(type: DocType, id: string, attachmentId: string, version: string | null) {
-    return this.write<void>('DELETE', `${this.base(type)}/${id}/attachments/${attachmentId}`, version);
+    return this.write<void>(
+      'DELETE',
+      `${this.base(type)}/${id}/attachments/${attachmentId}`,
+      version,
+    );
   }
 
   /** For `downloadFile` (the page names the file; a refusal arrives as a Blob - `withParsedBlobError`). */
@@ -146,6 +202,8 @@ export class DocumentsApiService {
   }
 
   downloadAttachment(type: DocType, id: string, attachmentId: string) {
-    return this.http.get(`${this.base(type)}/${id}/attachments/${attachmentId}/download`, { responseType: 'blob' });
+    return this.http.get(`${this.base(type)}/${id}/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+    });
   }
 }

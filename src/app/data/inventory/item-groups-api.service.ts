@@ -12,7 +12,9 @@ export class ItemGroupsApiService {
   private readonly base = '/api/inventory/item-groups';
 
   list(includeInactive = false) {
-    return this.http.get<readonly ItemGroupSummary[]>(this.base, { params: { includeInactive } }).pipe(map((rows) => rows.map(toCategory)));
+    return this.http
+      .get<readonly ItemGroupSummary[]>(this.base, { params: { includeInactive } })
+      .pipe(map((rows) => rows.map(toCategory)));
   }
 
   create(nameAr: string, parentId: string | null) {

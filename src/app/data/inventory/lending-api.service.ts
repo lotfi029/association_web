@@ -13,11 +13,15 @@ import type {
   LendingCreated,
   LendingDashboard,
   LendingDetail,
+  LendingItemEvent,
+  LendingItemOverview,
   LendingPeriodDefault,
+  LendingReconcileRow,
   LendingReturnCreated,
   LendingSummary,
   LendingTimelineItem,
   NeedLineLendingLink,
+  ProductLendingHistoryRow,
   RetirementDetail,
   RetirementSummary,
   ReturnLineInput,
@@ -35,7 +39,8 @@ type Params = Readonly<Record<string, string | number | boolean | null | undefin
 
 function toParams(p: Params): HttpParams {
   let params = new HttpParams();
-  for (const [k, v] of Object.entries(p)) if (v !== null && v !== undefined && v !== '') params = params.set(k, String(v));
+  for (const [k, v] of Object.entries(p))
+    if (v !== null && v !== undefined && v !== '') params = params.set(k, String(v));
   return params;
 }
 
@@ -52,7 +57,12 @@ export class LendingApiService {
   private page<T>(url: string, p: Params): Observable<Page<T>> {
     return this.http
       .get<T[]>(url, { params: toParams(p), observe: 'response' })
-      .pipe(map((res: HttpResponse<T[]>) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, (res.body ?? []).length) })));
+      .pipe(
+        map((res: HttpResponse<T[]>) => ({
+          items: res.body ?? [],
+          totalCount: totalCount(res.headers, (res.body ?? []).length),
+        })),
+      );
   }
 
   // ─── units ───
@@ -60,7 +70,9 @@ export class LendingApiService {
     return this.page('/api/inventory/lendable-units', p);
   }
   unitFacets(p: Params): Observable<UnitFacets> {
-    return this.http.get<UnitFacets>('/api/inventory/lendable-units/facets', { params: toParams(p) });
+    return this.http.get<UnitFacets>('/api/inventory/lendable-units/facets', {
+      params: toParams(p),
+    });
   }
   unit(id: string): Observable<LendableUnitDetail> {
     return this.http.get<LendableUnitDetail>(`/api/inventory/lendable-units/${id}`);
@@ -71,31 +83,54 @@ export class LendingApiService {
   registerUnits(body: {
     productId: string;
     warehouseId: string;
-    batchId: string;
     count: number;
     condition: string;
     serialNumbers: readonly string[] | null;
     notes: string | null;
     acquiredOn?: string | null;
+    /** INV3: the OB rate (default 0). */
+    unitValue?: number | null;
   }): Observable<{ ids: string[] }> {
     return this.http.post<{ ids: string[] }>('/api/inventory/lendable-units/register', body);
   }
   setMaintenance(id: string, underMaintenance: boolean, note: string): Observable<void> {
-    return this.http.put<void>(`/api/inventory/lendable-units/${id}/maintenance`, { underMaintenance, note });
+    return this.http.put<void>(`/api/inventory/lendable-units/${id}/maintenance`, {
+      underMaintenance,
+      note,
+    });
   }
   /** LR-FIX-1 «عُثر عليه»: a device retired as lost comes back to a warehouse (Retirement.Approve). */
-  markFound(id: string, body: { warehouseId: string; condition: string; note: string }): Observable<void> {
+  markFound(
+    id: string,
+    body: { warehouseId: string; condition: string; note: string },
+  ): Observable<void> {
     return this.http.post<void>(`/api/inventory/lendable-units/${id}/found`, body);
   }
   setCondition(id: string, condition: string, note: string): Observable<void> {
-    return this.http.put<void>(`/api/inventory/lendable-units/${id}/condition`, { condition, note });
-  }
-  setProductLendable(productId: string, isLendable: boolean, defaultLoanDays: number | null, registerExisting: boolean): Observable<{ isLendable: boolean; registeredUnits: number }> {
-    return this.http.put<{ isLendable: boolean; registeredUnits: number }>(`/api/inventory/products/${productId}/lendable`, {
-      isLendable,
-      defaultLoanDays,
-      registerExisting,
+    return this.http.put<void>(`/api/inventory/lendable-units/${id}/condition`, {
+      condition,
+      note,
     });
+  }
+  // ─── INV3: the lending item page (`/items/{id}/lending/*`, Lending.View) and the D18 check ───
+  itemOverview(itemId: string): Observable<LendingItemOverview> {
+    return this.http.get<LendingItemOverview>(`/api/inventory/items/${itemId}/lending/overview`);
+  }
+  itemUnits(itemId: string, p: Params): Observable<Page<LendableUnitSummary>> {
+    return this.page(`/api/inventory/items/${itemId}/lending/units`, p);
+  }
+  itemLendings(itemId: string, p: Params): Observable<Page<LendingSummary>> {
+    return this.page(`/api/inventory/items/${itemId}/lending/lendings`, p);
+  }
+  itemEvents(itemId: string, p: Params): Observable<Page<LendingItemEvent>> {
+    return this.page(`/api/inventory/items/${itemId}/lending/events`, p);
+  }
+  itemHistory(itemId: string, p: Params): Observable<Page<ProductLendingHistoryRow>> {
+    return this.page(`/api/inventory/items/${itemId}/lending/history`, p);
+  }
+  /** D18 (`Stock.ViewAllWarehouses`): empty while every lending item's balance equals its in-warehouse units. */
+  reconcile(): Observable<readonly LendingReconcileRow[]> {
+    return this.http.get<readonly LendingReconcileRow[]>('/api/inventory/lending/reconcile');
   }
 
   // ─── lendings ───
@@ -109,13 +144,19 @@ export class LendingApiService {
     return this.http.get<readonly LendingTimelineItem[]>(`/api/inventory/lendings/${id}/timeline`);
   }
   periodDefault(productIds: readonly string[]): Observable<LendingPeriodDefault> {
-    return this.http.get<LendingPeriodDefault>('/api/inventory/lendings/period-default', { params: toParams({ productIds: productIds.join(',') }) });
+    return this.http.get<LendingPeriodDefault>('/api/inventory/lendings/period-default', {
+      params: toParams({ productIds: productIds.join(',') }),
+    });
   }
   dashboard(p: Params): Observable<LendingDashboard> {
-    return this.http.get<LendingDashboard>('/api/inventory/lendings/dashboard', { params: toParams(p) });
+    return this.http.get<LendingDashboard>('/api/inventory/lendings/dashboard', {
+      params: toParams(p),
+    });
   }
   supplierUnits(supplierId: string): Observable<SupplierLendingUnits> {
-    return this.http.get<SupplierLendingUnits>(`/api/inventory/lendings/suppliers/${supplierId}/units`);
+    return this.http.get<SupplierLendingUnits>(
+      `/api/inventory/lendings/suppliers/${supplierId}/units`,
+    );
   }
   create(cmd: CreateLendingCommand): Observable<LendingCreated> {
     return this.http.post<LendingCreated>('/api/inventory/lendings', cmd);
@@ -126,8 +167,17 @@ export class LendingApiService {
   handOver(id: string, lentOn: string | null): Observable<void> {
     return this.http.put<void>(`/api/inventory/lendings/${id}/handover`, { lentOn });
   }
-  changePeriod(id: string, changeType: string, newDate: string | null, reason: string): Observable<void> {
-    return this.http.put<void>(`/api/inventory/lendings/${id}/period`, { changeType, newDate, reason });
+  changePeriod(
+    id: string,
+    changeType: string,
+    newDate: string | null,
+    reason: string,
+  ): Observable<void> {
+    return this.http.put<void>(`/api/inventory/lendings/${id}/period`, {
+      changeType,
+      newDate,
+      reason,
+    });
   }
   /** LR-FIX-1 «قرض قائم»: units created directly on loan, no stock movement (manager only). */
   createOpeningLending(body: {
@@ -150,20 +200,42 @@ export class LendingApiService {
     receiverPhone: string | null;
     notes: string | null;
   }): Observable<{ id: string; number: string; warnings: readonly string[] }> {
-    return this.http.post<{ id: string; number: string; warnings: readonly string[] }>('/api/inventory/lendings/opening', body);
+    return this.http.post<{ id: string; number: string; warnings: readonly string[] }>(
+      '/api/inventory/lendings/opening',
+      body,
+    );
   }
   /** Photos or minutes of a retirement request (plan §5). */
-  uploadRetirementFile(id: string, file: File, kind: 'Photo' | 'Minutes'): Observable<{ id: string }> {
+  uploadRetirementFile(
+    id: string,
+    file: File,
+    kind: 'Photo' | 'Minutes',
+  ): Observable<{ id: string }> {
     const form = new FormData();
     form.append('file', file, file.name);
-    return this.http.post<{ id: string }>(`/api/inventory/retirement-requests/${id}/attachments`, form, { params: toParams({ kind }) });
+    return this.http.post<{ id: string }>(
+      `/api/inventory/retirement-requests/${id}/attachments`,
+      form,
+      { params: toParams({ kind }) },
+    );
   }
   uploadPledge(id: string, file: File): Observable<{ id: string }> {
     const form = new FormData();
     form.append('file', file, file.name);
-    return this.http.post<{ id: string }>(`/api/inventory/lendings/${id}/attachments`, form, { params: toParams({ kind: 'Pledge' }) });
+    return this.http.post<{ id: string }>(`/api/inventory/lendings/${id}/attachments`, form, {
+      params: toParams({ kind: 'Pledge' }),
+    });
   }
-  recordReturn(id: string, body: { returnedOn: string; returnedByName: string; warehouseId: string; notes: string | null; lines: readonly ReturnLineInput[] }): Observable<LendingReturnCreated> {
+  recordReturn(
+    id: string,
+    body: {
+      returnedOn: string;
+      returnedByName: string;
+      warehouseId: string;
+      notes: string | null;
+      lines: readonly ReturnLineInput[];
+    },
+  ): Observable<LendingReturnCreated> {
     return this.http.post<LendingReturnCreated>(`/api/inventory/lendings/${id}/returns`, body);
   }
   file(url: string): Observable<Blob> {
@@ -183,15 +255,25 @@ export class LendingApiService {
     details: string | null;
     disposalMethod: string | null;
     unitIds: readonly string[];
-    lines: readonly { productId: string; batchId: string; quantity: number }[];
+    lines: readonly { productId: string; quantity: number }[];
   }): Observable<{ id: string }> {
     return this.http.post<{ id: string }>('/api/inventory/retirement-requests', body);
   }
-  approveRetirement(id: string, note: string | null, disposalMethod: string | null): Observable<void> {
-    return this.http.put<void>(`/api/inventory/retirement-requests/${id}/approve`, { note, disposalMethod });
+  approveRetirement(
+    id: string,
+    note: string | null,
+    disposalMethod: string | null,
+  ): Observable<void> {
+    return this.http.put<void>(`/api/inventory/retirement-requests/${id}/approve`, {
+      note,
+      disposalMethod,
+    });
   }
   rejectRetirement(id: string, note: string): Observable<void> {
-    return this.http.put<void>(`/api/inventory/retirement-requests/${id}/reject`, { note, disposalMethod: null });
+    return this.http.put<void>(`/api/inventory/retirement-requests/${id}/reject`, {
+      note,
+      disposalMethod: null,
+    });
   }
   cancelRetirement(id: string): Observable<void> {
     return this.http.put<void>(`/api/inventory/retirement-requests/${id}/cancel`, {});
@@ -211,10 +293,14 @@ export class LendingApiService {
     return this.http.get<readonly FamilyPledge[]>(`/api/families/${familyId}/lendings/attachments`);
   }
   familyNeedLinks(familyId: string): Observable<readonly NeedLineLendingLink[]> {
-    return this.http.get<readonly NeedLineLendingLink[]>(`/api/families/${familyId}/lendings/need-links`);
+    return this.http.get<readonly NeedLineLendingLink[]>(
+      `/api/families/${familyId}/lendings/need-links`,
+    );
   }
   familyMemberCounts(familyId: string): Observable<Readonly<Record<string, number>>> {
-    return this.http.get<Readonly<Record<string, number>>>(`/api/families/${familyId}/lendings/member-counts`);
+    return this.http.get<Readonly<Record<string, number>>>(
+      `/api/families/${familyId}/lendings/member-counts`,
+    );
   }
 }
 

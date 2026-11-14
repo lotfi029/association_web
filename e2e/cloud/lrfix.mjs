@@ -1,5 +1,5 @@
 // Linux cloud container only. LR-FIX-1 (the two implementation reviews) - the web side:
-//   1. «تسجيل وحدات من الرصيد الحالي»: the batch list is the chosen product's own (stock `productId` filter);
+//   1. (INV3-W) «تسجيل وحدات عهدة»: no batch field (V3 has none); the dialog offers lending items only and the date;
 //   2. a lost device: the retirement page says so, offers no «رفض» / «إلغاء الطلب»; once approved, «عُثر عليه» brings it back
 //      (status «متاحة», stock +1);
 //   3. «قرض قائم» (M1, InventoryManager): saved and handed over, the lending page says «قرض قائم عند بدء النظام»;
@@ -32,7 +32,6 @@ const { ids } = w;
 await w.lendable(ids.crutch);
 await w.receipt(ids.w1, ids.d1, [[ids.crutch, 2, 300], [ids.blanket, 4, 50]]);
 await w.receipt(ids.w1, ids.d2, [[ids.blanket, 3, 60]]);
-const blanketBatches = Number(q(`select count(*) from inv."Stock" where "ProductId"='${ids.blanket}' and "WarehouseId"='${ids.w1}' and "Quantity">0`));
 
 // a lent crutch reported lost by household B, its request approved by the InventoryManager after the UI checks
 const crutches = (await w.units(ids.crutch, ids.w1)).filter((u) => u.status === 'Available');
@@ -60,16 +59,15 @@ try {
   const im = await login(browser, 'InventoryManager');
   let page = im.page;
 
-  // 1. register dialog batch list
+  // 1. register dialog (INV3-W: no batch; lending items only)
   await visit(page, '/inventory/lending?tab=units');
   await page.getByTestId('lnd-register').click();
   const reg = page.getByRole('dialog');
-  await reg.getByLabel('الصنف').selectOption({ label: `KPROOF-LR بطانية ${w.tag}` });
-  await reg.getByLabel('المخزن').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
-  await page.waitForTimeout(1500);
-  const options = await reg.getByLabel('الدفعة').locator('option').allInnerTexts();
-  const real = options.filter((o) => o.includes('دفعة'));
-  check('1.1 the batch list is the product\'s own batches in that warehouse', real.length === blanketBatches, `${real.length} of ${blanketBatches}: ${real.join(' | ')}`);
+  await page.waitForTimeout(800);
+  const itemOptions = await reg.getByLabel('الصنف').locator('option').allInnerTexts();
+  check('1.1 no batch field; the item list holds the crutch, never the ordinary blanket',
+    (await reg.getByLabel('الدفعة').count()) === 0 && itemOptions.some((o) => o.includes(`عكاز ${w.tag}`)) && !itemOptions.some((o) => o.includes(`بطانية ${w.tag}`)),
+    `${itemOptions.length} options`);
   await reg.getByTestId('quick-more').locator('button').click(); // FW: the optional date is under «المزيد من التفاصيل»
   await reg.getByLabel('تاريخ الاستلام (اختياري)').waitFor({ timeout: 5000 }).catch(() => {});
   check('1.2 «تاريخ الاستلام» is offered', (await reg.getByLabel('تاريخ الاستلام (اختياري)').count()) === 1);
@@ -142,7 +140,7 @@ try {
   await page.getByTestId('lnd-lending-page').waitFor({ timeout: 20000 });
   const lp = await text(page.getByTestId('lnd-lending-page'));
   check('3.1 the opening loan is handed over and labelled «قرض قائم عند بدء النظام»', lp.includes('قرض قائم عند بدء النظام') && lp.includes('لدى المستفيد'), lp.slice(0, 120));
-  check('3.2 no stock row for the bed', q(`select count(*) from inv."Stock" where "ProductId"='${ids.bed}'`) === '0');
+  check('3.2 no balance for the bed', q(`select count(*) from inv."StockBalances" where "ItemId"='${ids.bed}' and "ActualQty" <> 0`) === '0');
   check('3.3 D7: 0 rows', lr.invariantD7() === '');
   check('3.4 no 403 / 5xx for the InventoryManager', !im.net.some((x) => x.status === 403 || x.status >= 500), im.net.filter((x) => x.status === 403 || x.status >= 500).map((x) => `${x.status} ${x.path}`).join(','));
   await im.context.close();

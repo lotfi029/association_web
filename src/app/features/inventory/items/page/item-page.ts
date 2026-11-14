@@ -1,14 +1,26 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked, type WritableSignal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  type WritableSignal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number as formatNumber } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { ItemsApiService } from '@data/inventory/items-api.service';
-import type { ItemDetail, ResolvableUom, UomConversionTest } from '@data/inventory/models/item.model';
+import type {
+  ItemDetail,
+  ResolvableUom,
+  UomConversionTest,
+} from '@data/inventory/models/item.model';
 import { StockReportsApiService } from '@data/inventory/stock-reports-api.service';
 import { UomsApiService } from '@data/inventory/uoms-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -22,6 +34,7 @@ import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { ITEM_KIND_LABELS, UOM_SOURCE_LABELS } from '../item-rules';
 import { VariantsDialog } from '../variants/variants-dialog';
+import { ItemLending } from './item-lending';
 
 type Section = 'data' | 'uoms' | 'reorder' | 'balance' | 'lending';
 
@@ -36,17 +49,29 @@ interface DataForm {
  * INV3-W3: one item (`/inventory/items/:id`, `GET /api/inventory/items/{id}`) - the prototype's item dialog as a page.
  * «البيانات» (edit, the stock unit locked once stock moved, active, lending flag), «الوحدات» (the units a line may use and
  * where their factor comes from; item units; «جرّب التحويل»), «حد الطلب» (per warehouse), «الرصيد» (AF-10, per warehouse;
- * `Reports.View` or `Stock.View`) and «العُهدة» (a lending item; W4 fills it). Every refusal shows the server's text; a
+ * `Reports.View` or `Stock.View`) and «العُهدة» (a lending item with `Lending.View`; W4, `item-lending`). The section
+ * follows `?section=` so a link can open it (the old «سجل إعارات الصنف» report lands on `section=lending`). Every refusal shows the server's text; a
  * 404 reads «الصنف غير موجود أو خارج صلاحياتك».
  */
 @Component({
   selector: 'app-item-page',
-  imports: [RouterLink, AmsButton, AmsCard, AmsField, AmsIcon, AmsPill, AmsSegmented, VariantsDialog],
+  imports: [
+    RouterLink,
+    AmsButton,
+    AmsCard,
+    AmsField,
+    AmsIcon,
+    AmsPill,
+    AmsSegmented,
+    VariantsDialog,
+    ItemLending,
+  ],
   templateUrl: './item-page.html',
   styleUrl: './item-page.scss',
 })
 export class ItemPage {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly api = inject(ItemsApiService);
   private readonly uomsApi = inject(UomsApiService);
   private readonly reports = inject(StockReportsApiService);
@@ -60,22 +85,46 @@ export class ItemPage {
   protected readonly kindLabels = ITEM_KIND_LABELS;
   protected readonly sourceLabels = UOM_SOURCE_LABELS;
 
-  private readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), { initialValue: this.route.snapshot.paramMap.get('id') ?? '' });
+  private readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), {
+    initialValue: this.route.snapshot.paramMap.get('id') ?? '',
+  });
   private readonly tick = signal(0);
-  private readonly res = safeRxResource({ params: () => ({ id: this.id(), t: this.tick() }), stream: ({ params }) => this.api.get(params.id) });
-  protected readonly detail = computed<ItemDetail | null>(() => (this.res.hasValue() ? (this.res.value() ?? null) : null));
+  private readonly res = safeRxResource({
+    params: () => ({ id: this.id(), t: this.tick() }),
+    stream: ({ params }) => this.api.get(params.id),
+  });
+  protected readonly detail = computed<ItemDetail | null>(() =>
+    this.res.hasValue() ? (this.res.value() ?? null) : null,
+  );
   protected readonly item = computed(() => this.detail()?.item ?? null);
   protected readonly loadError = computed(() => {
     const e = this.res.error();
     if (!e) return null;
-    return e instanceof HttpErrorResponse && (e.status === 404 || e.status === 400 || e.status === 403) ? 'الصنف غير موجود أو خارج صلاحياتك.' : 'تعذّر تحميل الصنف.';
+    return e instanceof HttpErrorResponse &&
+      (e.status === 404 || e.status === 400 || e.status === 403)
+      ? 'الصنف غير موجود أو خارج صلاحياتك.'
+      : 'تعذّر تحميل الصنف.';
   });
 
   protected readonly canEdit = computed(() => this.permissions.has(this.P.Products.Update));
-  protected readonly canBalance = computed(() => this.permissions.hasAny([this.P.Reports.View, this.P.Stock.View]));
+  protected readonly canBalance = computed(() =>
+    this.permissions.hasAny([this.P.Reports.View, this.P.Stock.View]),
+  );
 
   // ─── sections ───
-  protected readonly section = signal<Section>('data');
+  private static readonly SECTIONS: readonly Section[] = [
+    'data',
+    'uoms',
+    'reorder',
+    'balance',
+    'lending',
+  ];
+  protected readonly section = signal<Section>(
+    ItemPage.readSection(this.route.snapshot.queryParamMap.get('section')),
+  );
+  private static readSection(v: string | null): Section {
+    return ItemPage.SECTIONS.includes(v as Section) ? (v as Section) : 'data';
+  }
   protected readonly sections = computed<readonly SegmentOption[]>(() => {
     const it = this.item();
     const out: SegmentOption[] = [{ value: 'data', label: 'البيانات' }];
@@ -83,27 +132,50 @@ export class ItemPage {
       out.push({ value: 'uoms', label: 'الوحدات' }, { value: 'reorder', label: 'حد الطلب' });
     }
     if (this.canBalance()) out.push({ value: 'balance', label: 'الرصيد' });
-    if (it?.isLendable) out.push({ value: 'lending', label: 'العُهدة' });
+    if (it?.isLendable && this.permissions.has(this.P.Lending.View))
+      out.push({ value: 'lending', label: 'العُهدة' });
     return out;
   });
   protected setSection(v: string): void {
     this.section.set(v as Section);
+    void this.router.navigate([], {
+      queryParams: { section: v === 'data' ? null : v },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   // ─── «البيانات» ───
-  protected readonly form = signal<DataForm>({ nameAr: '', itemGroupId: '', stockUomId: '', description: '' });
+  protected readonly form = signal<DataForm>({
+    nameAr: '',
+    itemGroupId: '',
+    stockUomId: '',
+    description: '',
+  });
   protected readonly dirty = computed(() => {
     const it = this.item();
     const f = this.form();
-    return !!it && (f.nameAr !== it.nameAr || f.itemGroupId !== it.itemGroupId || f.stockUomId !== it.stockUomId || f.description !== (it.description ?? ''));
+    return (
+      !!it &&
+      (f.nameAr !== it.nameAr ||
+        f.itemGroupId !== it.itemGroupId ||
+        f.stockUomId !== it.stockUomId ||
+        f.description !== (it.description ?? ''))
+    );
   });
   protected readonly busy = signal(false);
   protected readonly dataError = signal<string | null>(null);
-  protected readonly groupOptions = computed<readonly FieldOption[]>(() => this.reference.categoryOptions());
+  protected readonly groupOptions = computed<readonly FieldOption[]>(() =>
+    this.reference.categoryOptions(),
+  );
   protected readonly unitOptions = computed<readonly FieldOption[]>(() => {
     const it = this.item();
-    const opts = [...this.reference.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr }));
-    if (it && !opts.some((o) => o.value === it.stockUomId)) opts.unshift({ value: it.stockUomId, label: this.unitName(it.stockUomId) });
+    const opts = [...this.reference.activeUnits().values()].map((u) => ({
+      value: u.id,
+      label: u.nameAr,
+    }));
+    if (it && !opts.some((o) => o.value === it.stockUomId))
+      opts.unshift({ value: it.stockUomId, label: this.unitName(it.stockUomId) });
     return opts;
   });
   protected readonly lendable = signal(false);
@@ -114,10 +186,15 @@ export class ItemPage {
       const it = this.item();
       if (!it) return;
       untracked(() => {
-        this.form.set({ nameAr: it.nameAr, itemGroupId: it.itemGroupId, stockUomId: it.stockUomId, description: it.description ?? '' });
+        this.form.set({
+          nameAr: it.nameAr,
+          itemGroupId: it.itemGroupId,
+          stockUomId: it.stockUomId,
+          description: it.description ?? '',
+        });
         this.lendable.set(it.isLendable);
         this.loanDays.set(it.defaultLoanDays);
-        if (!this.sections().some((s) => s.value === this.section())) this.section.set('data');
+        if (!this.sections().some((s) => s.value === this.section())) this.setSection('data');
       });
     });
     // R1: the template of a variant resolves to a name.
@@ -144,7 +221,14 @@ export class ItemPage {
     if (!it) return;
     if (!f.nameAr.trim()) return this.dataError.set('الاسم مطلوب.');
     await this.run(this.dataError, async () => {
-      await firstValueFrom(this.api.update(it.id, { nameAr: f.nameAr.trim(), itemGroupId: f.itemGroupId, stockUomId: f.stockUomId, description: f.description.trim() || null }));
+      await firstValueFrom(
+        this.api.update(it.id, {
+          nameAr: f.nameAr.trim(),
+          itemGroupId: f.itemGroupId,
+          stockUomId: f.stockUomId,
+          description: f.description.trim() || null,
+        }),
+      );
       this.toast.show('تم حفظ الصنف.', 'success');
     });
   }
@@ -161,31 +245,51 @@ export class ItemPage {
   protected async saveLendable(): Promise<void> {
     const it = this.item();
     if (!it) return;
-    if (this.lendable() && (!this.loanDays() || this.loanDays()! < 1)) return this.dataError.set('أدخل مدة الإعارة الافتراضية بالأيام.');
+    if (this.lendable() && (!this.loanDays() || this.loanDays()! < 1))
+      return this.dataError.set('أدخل مدة الإعارة الافتراضية بالأيام.');
     await this.run(this.dataError, async () => {
-      await firstValueFrom(this.api.setLendable(it.id, this.lendable(), this.lendable() ? this.loanDays() : null));
-      this.toast.show(this.lendable() ? 'صار الصنف صنف عهدة.' : 'لم يعد الصنف صنف عهدة.', 'success');
+      await firstValueFrom(
+        this.api.setLendable(it.id, this.lendable(), this.lendable() ? this.loanDays() : null),
+      );
+      this.toast.show(
+        this.lendable() ? 'صار الصنف صنف عهدة.' : 'لم يعد الصنف صنف عهدة.',
+        'success',
+      );
     });
   }
 
   // ─── «الوحدات» ───
   protected readonly uomsRes = safeRxResource({
-    params: () => (this.section() === 'uoms' && this.item() ? { id: this.id(), t: this.tick() } : null),
-    stream: ({ params }) => (params ? this.api.uoms(params.id) : of([] as readonly ResolvableUom[])),
+    params: () =>
+      this.section() === 'uoms' && this.item() ? { id: this.id(), t: this.tick() } : null,
+    stream: ({ params }) =>
+      params ? this.api.uoms(params.id) : of([] as readonly ResolvableUom[]),
   });
-  protected readonly uoms = computed<readonly ResolvableUom[]>(() => this.uomsRes.value() ?? this.detail()?.uoms ?? []);
+  protected readonly uoms = computed<readonly ResolvableUom[]>(
+    () => this.uomsRes.value() ?? this.detail()?.uoms ?? [],
+  );
   protected readonly uomError = signal<string | null>(null);
   protected readonly newUomId = signal('');
   protected readonly newFactor = signal<number | null>(null);
   protected readonly addableUnits = computed<readonly FieldOption[]>(() => {
-    const taken = new Set(this.uoms().filter((u) => u.source === 'Stock' || u.source === 'Item').map((u) => u.uomId));
-    return [{ value: '', label: 'اختر وحدة' }, ...[...this.reference.activeUnits().values()].filter((u) => !taken.has(u.id)).map((u) => ({ value: u.id, label: u.nameAr }))];
+    const taken = new Set(
+      this.uoms()
+        .filter((u) => u.source === 'Stock' || u.source === 'Item')
+        .map((u) => u.uomId),
+    );
+    return [
+      { value: '', label: 'اختر وحدة' },
+      ...[...this.reference.activeUnits().values()]
+        .filter((u) => !taken.has(u.id))
+        .map((u) => ({ value: u.id, label: u.nameAr })),
+    ];
   });
 
   protected async addUom(): Promise<void> {
     const it = this.item();
     if (!it) return;
-    if (!this.newUomId() || !this.newFactor() || this.newFactor()! <= 0) return this.uomError.set('اختر الوحدة وأدخل معاملًا أكبر من صفر.');
+    if (!this.newUomId() || !this.newFactor() || this.newFactor()! <= 0)
+      return this.uomError.set('اختر الوحدة وأدخل معاملًا أكبر من صفر.');
     await this.run(this.uomError, async () => {
       await firstValueFrom(this.api.addUom(it.id, this.newUomId(), this.newFactor()!));
       this.newUomId.set('');
@@ -218,7 +322,11 @@ export class ItemPage {
     this.testError.set(null);
     this.testResult.set(null);
     try {
-      this.testResult.set(await firstValueFrom(this.uomsApi.test(it.id, this.testUomId(), this.testQty() ?? undefined)));
+      this.testResult.set(
+        await firstValueFrom(
+          this.uomsApi.test(it.id, this.testUomId(), this.testQty() ?? undefined),
+        ),
+      );
     } catch (e: unknown) {
       this.testError.set(this.text(e));
     }
@@ -230,18 +338,25 @@ export class ItemPage {
 
   // ─── «حد الطلب» ───
   protected readonly levelsRes = safeRxResource({
-    params: () => (this.section() === 'reorder' && this.item() ? { id: this.id(), t: this.tick() } : null),
+    params: () =>
+      this.section() === 'reorder' && this.item() ? { id: this.id(), t: this.tick() } : null,
     stream: ({ params }) => (params ? this.api.reorderLevels(params.id) : of([])),
   });
   protected readonly levelDraft = signal<ReadonlyMap<string, number | null>>(new Map());
   protected readonly levelRows = computed(() => {
     const saved = new Map((this.levelsRes.value() ?? []).map((l) => [l.warehouseId, l.minQty]));
     const ids = new Set([...this.reference.activeWarehouses().keys(), ...saved.keys()]);
-    return [...ids].map((id) => ({ warehouseId: id, name: this.reference.warehouses().get(id)?.nameAr ?? '—', saved: saved.get(id) ?? null }));
+    return [...ids].map((id) => ({
+      warehouseId: id,
+      name: this.reference.warehouses().get(id)?.nameAr ?? '—',
+      saved: saved.get(id) ?? null,
+    }));
   });
   protected readonly levelError = signal<string | null>(null);
   protected levelValue(warehouseId: string, saved: number | null): number | null {
-    return this.levelDraft().has(warehouseId) ? (this.levelDraft().get(warehouseId) ?? null) : saved;
+    return this.levelDraft().has(warehouseId)
+      ? (this.levelDraft().get(warehouseId) ?? null)
+      : saved;
   }
   protected setLevel(warehouseId: string, v: number | null): void {
     this.levelDraft.update((m) => new Map(m).set(warehouseId, v));
@@ -264,20 +379,36 @@ export class ItemPage {
 
   // ─── «الرصيد» (AF-10) ───
   protected readonly balanceRes = safeRxResource({
-    params: () => (this.section() === 'balance' && this.item() && this.canBalance() ? { id: this.id(), t: this.tick() } : null),
-    stream: ({ params }) => (params ? this.reports.balance({ itemIds: [params.id], groupBy: 'warehouse', page: 0, pageSize: 200 }) : of(null)),
+    params: () =>
+      this.section() === 'balance' && this.item() && this.canBalance()
+        ? { id: this.id(), t: this.tick() }
+        : null,
+    stream: ({ params }) =>
+      params
+        ? this.reports.balance({
+            itemIds: [params.id],
+            groupBy: 'warehouse',
+            page: 0,
+            pageSize: 200,
+          })
+        : of(null),
   });
 
   // ─── variants ───
   protected readonly variantsOpen = signal(false);
-  protected readonly canCreateVariants = computed(() => this.item()?.kind === 'Template' && this.permissions.has(this.P.Products.Create));
+  protected readonly canCreateVariants = computed(
+    () => this.item()?.kind === 'Template' && this.permissions.has(this.P.Products.Create),
+  );
 
   protected reload(): void {
     this.tick.update((t) => t + 1);
     this.reference.invalidateItems();
   }
 
-  private async run(error: WritableSignal<string | null>, action: () => Promise<void>): Promise<void> {
+  private async run(
+    error: WritableSignal<string | null>,
+    action: () => Promise<void>,
+  ): Promise<void> {
     this.busy.set(true);
     error.set(null);
     try {

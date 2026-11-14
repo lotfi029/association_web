@@ -11,7 +11,7 @@
 export interface LegacyRule {
   /** The old path; `:name` segments match any one segment. */
   readonly from: string;
-  /** The new path; `:name` segments are filled from `from`. */
+  /** The new path; `:name` segments are filled from `from`, `?name` segments from the incoming query. */
   readonly to: string;
   /** Query parameters the new page needs (a tab, a report module); `:name` values are filled from `from`. */
   readonly query?: Readonly<Record<string, string>>;
@@ -20,6 +20,16 @@ export interface LegacyRule {
   /** Incoming query parameters that named the old screen and mean nothing on the new one (RD2: the old `s` section). */
   readonly drop?: readonly string[];
 }
+
+const LENDING_HISTORY_REPORT_PARAMS = [
+  'm',
+  'r',
+  'f.productId',
+  'f.from',
+  'f.to',
+  'page',
+  'pageSize',
+];
 
 export const LEGACY_RULES: readonly LegacyRule[] = [
   // HR
@@ -37,22 +47,73 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/inventory/transfers', to: '/inventory/documents', query: { tab: 'st' } },
   { from: '/inventory/adjustments', to: '/inventory/documents', query: { tab: 'sa' } },
   { from: '/inventory/returns', to: '/inventory/documents', query: { tab: 'pr' } },
-  { from: '/inventory/kitchen-stores', to: '/inventory/purchase-orders', query: { tab: 'kitchen-stores' } },
+  {
+    from: '/inventory/kitchen-stores',
+    to: '/inventory/purchase-orders',
+    query: { tab: 'kitchen-stores' },
+  },
   { from: '/inventory/kitchen-issues', to: '/inventory/documents', query: { tab: 'si' } },
   { from: '/inventory/kitchen-returns', to: '/inventory/documents', query: { tab: 'pr' } },
-  { from: '/inventory/kitchen-requests', to: '/inventory/documents', drop: ['tab'], query: { tab: 'si' } },
+  {
+    from: '/inventory/kitchen-requests',
+    to: '/inventory/documents',
+    drop: ['tab'],
+    query: { tab: 'si' },
+  },
   // The INV2 stock entries and counts lists (design v2 pages) and their type filter.
-  { from: '/inventory/stock-entries', to: '/inventory/documents', when: (q) => q['type'] === 'Receipt', drop: ['type', 'purpose'], query: { tab: 'pr' } },
-  { from: '/inventory/stock-entries', to: '/inventory/documents', when: (q) => q['type'] === 'Issue', drop: ['type', 'purpose'], query: { tab: 'si' } },
-  { from: '/inventory/stock-entries', to: '/inventory/documents', when: (q) => q['type'] === 'Transfer', drop: ['type', 'purpose'], query: { tab: 'st' } },
+  {
+    from: '/inventory/stock-entries',
+    to: '/inventory/documents',
+    when: (q) => q['type'] === 'Receipt',
+    drop: ['type', 'purpose'],
+    query: { tab: 'pr' },
+  },
+  {
+    from: '/inventory/stock-entries',
+    to: '/inventory/documents',
+    when: (q) => q['type'] === 'Issue',
+    drop: ['type', 'purpose'],
+    query: { tab: 'si' },
+  },
+  {
+    from: '/inventory/stock-entries',
+    to: '/inventory/documents',
+    when: (q) => q['type'] === 'Transfer',
+    drop: ['type', 'purpose'],
+    query: { tab: 'st' },
+  },
   { from: '/inventory/stock-entries', to: '/inventory/documents', drop: ['type', 'purpose'] },
   { from: '/inventory/stock-counts', to: '/inventory/documents', query: { tab: 'sa' } },
   // The design-v2 «المستندات» page's old tab ids (the V3 page reuses the path with its own tabs: all/ob/pr/si/st/sa).
-  { from: '/inventory/documents', to: '/inventory/documents', when: (q) => q['tab'] === 'receipts' || q['tab'] === 'returns', query: { tab: 'pr' } },
-  { from: '/inventory/documents', to: '/inventory/documents', when: (q) => q['tab'] === 'distributions' || q['tab'] === 'kitchen-issues', query: { tab: 'si' } },
-  { from: '/inventory/documents', to: '/inventory/documents', when: (q) => q['tab'] === 'transfers', query: { tab: 'st' } },
-  { from: '/inventory/documents', to: '/inventory/documents', when: (q) => q['tab'] === 'adjustments', query: { tab: 'sa' } },
-  { from: '/inventory/documents', to: '/inventory/purchase-orders', when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders' },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/documents',
+    when: (q) => q['tab'] === 'receipts' || q['tab'] === 'returns',
+    query: { tab: 'pr' },
+  },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/documents',
+    when: (q) => q['tab'] === 'distributions' || q['tab'] === 'kitchen-issues',
+    query: { tab: 'si' },
+  },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/documents',
+    when: (q) => q['tab'] === 'transfers',
+    query: { tab: 'st' },
+  },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/documents',
+    when: (q) => q['tab'] === 'adjustments',
+    query: { tab: 'sa' },
+  },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/purchase-orders',
+    when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders',
+  },
   // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
   { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'stock' } },
   { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },
@@ -61,6 +122,21 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // INV2 product id, gone with the INV3 reset (WD4) - the list opens, never a record.
   { from: '/inventory/products', to: '/inventory/items', drop: ['open'] },
   { from: '/inventory/reports/:key', to: '/reports', query: { m: 'inventory', r: ':key' } },
+  // INV3-W4: «سجل إعارات الصنف» left the reports hub - it is the «العُهدة» section of the item page now. A link that named
+  // the item lands on that item's section (a `?name` segment is filled from the query); without one, on the items list.
+  {
+    from: '/reports',
+    to: '/inventory/items/?f.productId',
+    when: (q) => q['r'] === 'product-lending-history' && !!q['f.productId'],
+    drop: LENDING_HISTORY_REPORT_PARAMS,
+    query: { section: 'lending' },
+  },
+  {
+    from: '/reports',
+    to: '/inventory/items',
+    when: (q) => q['r'] === 'product-lending-history',
+    drop: LENDING_HISTORY_REPORT_PARAMS,
+  },
   { from: '/inventory/warehouses', to: '/settings', query: { s: 'warehouses' } },
   { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'inventory' } },
   { from: '/inventory/settings', to: '/settings', query: { s: 'inventory' } },
@@ -78,7 +154,12 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/beneficiaries/needs', to: '/beneficiaries', query: {} },
   // RD2 (A4): the beneficiaries' settings moved out of the main Settings hub into the module («إعدادات الوحدة»).
   { from: '/beneficiaries/lookups', to: '/beneficiaries/settings/gov' },
-  { from: '/settings', to: '/beneficiaries/settings/gov', when: (q) => q['s'] === 'ben-lookups', drop: ['s'] },
+  {
+    from: '/settings',
+    to: '/beneficiaries/settings/gov',
+    when: (q) => q['s'] === 'ben-lookups',
+    drop: ['s'],
+  },
 
   // Kitchen
   { from: '/kitchen/dashboard', to: '/kitchen' },
@@ -130,10 +211,23 @@ function match(pattern: string, path: string): Record<string, string> | null {
   return params;
 }
 
-const fill = (value: string, params: Record<string, string>) => (value.startsWith(':') ? (params[value.slice(1)] ?? '') : value);
+/** `:name` is a captured path segment; `?name` (a `to` segment only) is read from the incoming query. */
+const fill = (
+  value: string,
+  params: Record<string, string>,
+  query: Readonly<Record<string, string>> = {},
+) =>
+  value.startsWith(':')
+    ? (params[value.slice(1)] ?? '')
+    : value.startsWith('?')
+      ? (query[value.slice(1)] ?? '')
+      : value;
 
 /** The rule an old path matches, with its captured `:params`, or null (the path is current). */
-export function legacyRuleFor(path: string, query: Readonly<Record<string, string>> = {}): { rule: LegacyRule; params: Record<string, string> } | null {
+export function legacyRuleFor(
+  path: string,
+  query: Readonly<Record<string, string>> = {},
+): { rule: LegacyRule; params: Record<string, string> } | null {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
   for (const rule of LEGACY_RULES) {
     const params = match(rule.from, clean);
@@ -143,7 +237,10 @@ export function legacyRuleFor(path: string, query: Readonly<Record<string, strin
 }
 
 /** An old path + query → the new path + query (old query kept, the rule's tab added), or null when already current. */
-export function legacyTarget(path: string, query: Readonly<Record<string, string>> = {}): LegacyTarget | null {
+export function legacyTarget(
+  path: string,
+  query: Readonly<Record<string, string>> = {},
+): LegacyTarget | null {
   const hit = legacyRuleFor(path, query);
   if (!hit) return null;
   const { rule, params } = hit;
@@ -151,9 +248,11 @@ export function legacyTarget(path: string, query: Readonly<Record<string, string
   for (const [k, v] of Object.entries(rule.query ?? {})) added[k] = fill(v, params);
   const to = rule.to
     .split('/')
-    .map((seg) => fill(seg, params))
+    .map((seg) => fill(seg, params, query))
     .join('/');
-  const kept = Object.fromEntries(Object.entries(query).filter(([k]) => !(rule.drop ?? []).includes(k)));
+  const kept = Object.fromEntries(
+    Object.entries(query).filter(([k]) => !(rule.drop ?? []).includes(k)),
+  );
   return { path: to, query: { ...kept, ...added } };
 }
 

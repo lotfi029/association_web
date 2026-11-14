@@ -5,16 +5,47 @@
   </div>
   @if (permissions.has(P.Lending.Manage)) {
     <div class="actions">
-      <ams-button variant="primary" (click)="openDialog('register')" data-testid="lnd-register">تسجيل وحدات من الرصيد الحالي</ams-button>
+      <ams-button variant="primary" (click)="openDialog('register')" data-testid="lnd-register"
+        >تسجيل وحدات من الرصيد الحالي</ams-button
+      >
     </div>
   }
 </div>
 
 <div class="filters">
-  <ams-field label="بحث" placeholder="رقم الجهاز أو الرقم التسلسلي أو الصنف" [value]="search()" (valueChange)="search.set($any($event) ?? '')" />
-  <ams-field label="الصنف" kind="select" [optional]="true" emptyLabel="كل الأصناف" [options]="productOptions()" [value]="productId()" (valueChange)="productId.set($any($event) ?? '')" />
-  <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
-  <ams-field label="الحالة الفنية" kind="select" [optional]="true" emptyLabel="الكل" [options]="conditionOptions" [value]="condition()" (valueChange)="condition.set($any($event) ?? '')" />
+  <ams-field
+    label="بحث"
+    placeholder="رقم الجهاز أو الرقم التسلسلي أو الصنف"
+    [value]="search()"
+    (valueChange)="search.set($any($event) ?? '')"
+  />
+  <ams-field
+    label="الصنف"
+    kind="select"
+    [optional]="true"
+    emptyLabel="كل الأصناف"
+    [options]="productOptions()"
+    [value]="productId()"
+    (valueChange)="productId.set($any($event) ?? '')"
+  />
+  <ams-field
+    label="الحالة"
+    kind="select"
+    [optional]="true"
+    emptyLabel="كل الحالات"
+    [options]="statusOptions"
+    [value]="status()"
+    (valueChange)="status.set($any($event) ?? '')"
+  />
+  <ams-field
+    label="الحالة الفنية"
+    kind="select"
+    [optional]="true"
+    emptyLabel="الكل"
+    [options]="conditionOptions"
+    [value]="condition()"
+    (valueChange)="condition.set($any($event) ?? '')"
+  />
 </div>
 
 @if (units.isLoading() && !units.hasValue()) {
@@ -34,8 +65,12 @@
     (pageChanged)="paging.changed($event)"
     (rowClicked)="drawer.open($event.id)"
   >
-    <ng-template amsCellTemplate="unitNumber" let-row><span class="ltr">{{ row.unitNumber }}</span></ng-template>
-    <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="variant(row.status)">{{ row.statusAr }}</ams-pill></ng-template>
+    <ng-template amsCellTemplate="unitNumber" let-row
+      ><span class="ltr">{{ row.unitNumber }}</span></ng-template
+    >
+    <ng-template amsCellTemplate="status" let-row
+      ><ams-pill [variant]="variant(row.status)">{{ row.statusAr }}</ams-pill></ng-template
+    >
   </ams-paged-table>
 }
 
@@ -43,35 +78,112 @@
   <div class="detail" data-testid="lnd-unit-page">
     <ams-card [heading]="d.unit.productNameAr" [subheading]="d.unit.unitNumber">
       <dl class="kv">
-        <div><dt>رقم الجهاز</dt><dd class="ltr">{{ d.unit.unitNumber }}</dd></div>
-        <div><dt>الرقم التسلسلي</dt><dd class="ltr">{{ d.unit.serialNumber ?? '—' }}</dd></div>
-        <div><dt>الحالة</dt><dd><ams-pill [variant]="variant(d.unit.status)">{{ d.unit.statusAr }}</ams-pill></dd></div>
-        <div><dt>الحالة الفنية</dt><dd>{{ d.unit.conditionAr }}</dd></div>
-        <div><dt>المخزن</dt><dd>{{ d.unit.warehouseId ? (ref.warehouses().get(d.unit.warehouseId)?.nameAr ?? '—') : '—' }}</dd></div>
-        <div><dt>المتبرع</dt><dd>{{ d.unit.supplierId ? (ref.suppliers().get(d.unit.supplierId)?.nameAr ?? '—') : 'غير منسوب' }}</dd></div>
-        <div><dt>تاريخ الاستلام</dt><dd>{{ formatDate(d.unit.acquiredOn) }}</dd></div>
-        <div><dt>مرات الإعارة</dt><dd>{{ d.unit.timesLent }}</dd></div>
+        <div>
+          <dt>رقم الجهاز</dt>
+          <dd class="ltr">{{ d.unit.unitNumber }}</dd>
+        </div>
+        <div>
+          <dt>الرقم التسلسلي</dt>
+          <dd class="ltr">{{ d.unit.serialNumber ?? '—' }}</dd>
+        </div>
+        <div>
+          <dt>الحالة</dt>
+          <dd>
+            <ams-pill [variant]="variant(d.unit.status)">{{ d.unit.statusAr }}</ams-pill>
+          </dd>
+        </div>
+        <div>
+          <dt>الحالة الفنية</dt>
+          <dd>{{ d.unit.conditionAr }}</dd>
+        </div>
+        <div>
+          <dt>المخزن</dt>
+          <dd>
+            {{
+              d.unit.warehouseId ? (ref.warehouses().get(d.unit.warehouseId)?.nameAr ?? '—') : '—'
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>المتبرع</dt>
+          <dd>
+            {{
+              d.unit.supplierId
+                ? (ref.suppliers().get(d.unit.supplierId)?.nameAr ?? '—')
+                : 'غير منسوب'
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>تاريخ الاستلام</dt>
+          <dd>{{ formatDate(d.unit.acquiredOn) }}</dd>
+        </div>
+        <div>
+          <dt>مرات الإعارة</dt>
+          <dd>{{ d.unit.timesLent }}</dd>
+        </div>
+        <div>
+          <dt>المستند المصدر</dt>
+          <dd>
+            @if (d.sourceDocumentId) {
+              <a
+                [routerLink]="['/inventory/documents', d.sourceDocumentId]"
+                class="ltr"
+                data-testid="lnd-unit-source"
+                >{{ d.sourceDocumentNumber ?? 'المستند' }}</a
+              >
+            } @else {
+              —
+            }
+          </dd>
+        </div>
         @if (d.unit.holder; as h) {
           <div class="full">
             <dt>لدى</dt>
             <dd>
-              <a [routerLink]="['/beneficiaries', h.familyId, 'lendings']" data-testid="lnd-holder-link">{{ familyLabel(h.familyId) }}</a>
-              — <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'lendings', open: h.lendingId }" class="ltr">{{ h.lendingNumber }}</a>
-              — {{ h.periodType === 'Open' ? 'مفتوحة حتى الإرجاع' : 'حتى ' + formatDate(h.expectedReturnDate) }}
+              <a
+                [routerLink]="['/beneficiaries', h.familyId, 'lendings']"
+                data-testid="lnd-holder-link"
+                >{{ familyLabel(h.familyId) }}</a
+              >
+              —
+              <a
+                [routerLink]="['/inventory/lending']"
+                [queryParams]="{ tab: 'lendings', open: h.lendingId }"
+                class="ltr"
+                >{{ h.lendingNumber }}</a
+              >
+              —
+              {{
+                h.periodType === 'Open'
+                  ? 'مفتوحة حتى الإرجاع'
+                  : 'حتى ' + formatDate(h.expectedReturnDate)
+              }}
             </dd>
           </div>
         }
       </dl>
-      @if (permissions.has(P.Lending.Manage) && (d.unit.status === 'Available' || d.unit.status === 'UnderMaintenance')) {
+      @if (
+        permissions.has(P.Lending.Manage) &&
+        (d.unit.status === 'Available' || d.unit.status === 'UnderMaintenance')
+      ) {
         <div class="actions" style="padding: 0 var(--s5) var(--s4)">
-          <ams-button size="sm" (click)="openDialog('maintenance')">{{ d.unit.status === 'Available' ? 'إرسال للصيانة' : 'إنهاء الصيانة' }}</ams-button>
+          <ams-button size="sm" (click)="openDialog('maintenance')">{{
+            d.unit.status === 'Available' ? 'إرسال للصيانة' : 'إنهاء الصيانة'
+          }}</ams-button>
           <ams-button size="sm" (click)="openDialog('condition')">تعديل الحالة الفنية</ams-button>
           <ams-button size="sm" variant="ghost" (click)="drawer.close()">إغلاق</ams-button>
         </div>
       }
       @if (canMarkFound()) {
         <div class="actions" style="padding: 0 var(--s5) var(--s4)">
-          <ams-button size="sm" variant="primary" (click)="openDialog('found')" data-testid="lnd-unit-found">عُثر عليه</ams-button>
+          <ams-button
+            size="sm"
+            variant="primary"
+            (click)="openDialog('found')"
+            data-testid="lnd-unit-found"
+            >عُثر عليه</ams-button
+          >
         </div>
       }
     </ams-card>
@@ -83,7 +195,10 @@
             @if (e.documentNumber) {
               <span class="ltr"> {{ e.documentNumber }}</span>
             }
-            <div class="when">{{ formatInstant(e.occurredAtUtc) }} · {{ label('unitStatus', e.statusAfter) }} · {{ label('unitCondition', e.conditionAfter) }}</div>
+            <div class="when">
+              {{ formatInstant(e.occurredAtUtc) }} · {{ label('unitStatus', e.statusAfter) }} ·
+              {{ label('unitCondition', e.conditionAfter) }}
+            </div>
             @if (e.familyId) {
               <div class="muted">المستفيد: {{ familyLabel(e.familyId) }}</div>
             }
@@ -101,18 +216,44 @@
 <ams-quick-create
   [open]="dialog() === 'register'"
   (openChange)="!$event && dialog() === 'register' && dialog.set(null)"
-  title="تسجيل وحدات من الرصيد الحالي"
+  title="تسجيل وحدات عهدة"
   [busy]="busy()"
   saveLabel="حفظ"
   (saved)="save()"
 >
   <div class="formgrid">
-    <ams-field label="الصنف" kind="select" [options]="productOptions()" [value]="reg().productId" (valueChange)="setReg('productId', $any($event) ?? '')" />
-    <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="reg().warehouseId" (valueChange)="setReg('warehouseId', $any($event) ?? '')" />
-    <ams-field label="الدفعة" kind="select" [options]="batchOptions()" [value]="reg().batchId" (valueChange)="setReg('batchId', $any($event) ?? '')" />
-    <ams-field label="عدد الوحدات" kind="number" [value]="reg().count" (valueChange)="setReg('count', $any($event) ?? '')" />
-    <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="reg().condition" (valueChange)="setReg('condition', $any($event) ?? 'Good')" />
+    <ams-field
+      label="الصنف"
+      kind="select"
+      [options]="lendableOptions()"
+      [value]="reg().productId"
+      (valueChange)="setReg('productId', $any($event) ?? '')"
+    />
+    <ams-field
+      label="المخزن"
+      kind="select"
+      [options]="warehouseOptions()"
+      [value]="reg().warehouseId"
+      (valueChange)="setReg('warehouseId', $any($event) ?? '')"
+    />
+    <ams-field
+      label="عدد الوحدات"
+      kind="number"
+      [value]="reg().count"
+      (valueChange)="setReg('count', $any($event) ?? '')"
+    />
+    <ams-field
+      label="الحالة الفنية"
+      kind="select"
+      [options]="conditionOptions"
+      [value]="reg().condition"
+      (valueChange)="setReg('condition', $any($event) ?? 'Good')"
+    />
   </div>
+  <p class="muted" data-testid="lnd-register-note">
+    يُنشئ رصيد أول المدة بهذه الوحدات ويُرحَّله في الحال؛ يمكن التسجيل أكثر من مرة لنفس الصنف
+    والمخزن.
+  </p>
   @if (dialogError(); as msg) {
     <p class="inline-error">{{ msg }}</p>
   }
@@ -125,28 +266,72 @@
       [value]="reg().acquiredOn"
       (valueChange)="setReg('acquiredOn', $any($event) ?? '')"
     />
-    <ams-field class="full" label="الأرقام التسلسلية (اختياري، رقم لكل وحدة)" kind="textarea" [value]="reg().serials" (valueChange)="setReg('serials', $any($event) ?? '')" />
+    <ams-field
+      label="قيمة الوحدة (اختياري)"
+      kind="number"
+      hint="سعر تقييم الوحدة في رصيد أول المدة — 0 إن تُرك فارغًا"
+      [value]="reg().unitValue"
+      (valueChange)="setReg('unitValue', $any($event) ?? '')"
+    />
+    <ams-field
+      class="full"
+      label="الأرقام التسلسلية (اختياري، رقم لكل وحدة)"
+      kind="textarea"
+      [value]="reg().serials"
+      (valueChange)="setReg('serials', $any($event) ?? '')"
+    />
   </div>
 </ams-quick-create>
 
 <ams-dialog
   [open]="dialog() !== null && dialog() !== 'register'"
   (closed)="dialog.set(null)"
-  [title]="dialog() === 'maintenance' ? 'الصيانة' : dialog() === 'found' ? 'عُثر على الجهاز' : 'الحالة الفنية'"
+  [title]="
+    dialog() === 'maintenance'
+      ? 'الصيانة'
+      : dialog() === 'found'
+        ? 'عُثر على الجهاز'
+        : 'الحالة الفنية'
+  "
   [busy]="busy()"
   saveLabel="حفظ"
   size="md"
   (saved)="save()"
 >
-    @if (dialog() === 'found') {
-      <p class="muted">يعود الجهاز إلى المخزن ويُضاف إلى الرصيد. التالف يدخل الصيانة.</p>
-      <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="found().warehouseId" (valueChange)="found.set({ warehouseId: $any($event) ?? '', condition: found().condition })" />
-      <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="found().condition" (valueChange)="found.set({ warehouseId: found().warehouseId, condition: $any($event) ?? 'Good' })" />
-    }
-    @if (dialog() === 'condition') {
-      <ams-field label="الحالة الفنية" kind="select" [options]="conditionOptions" [value]="newCondition()" (valueChange)="newCondition.set($any($event) ?? 'Good')" />
-    }
-    <ams-field label="ملاحظة" kind="textarea" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
+  @if (dialog() === 'found') {
+    <p class="muted">يعود الجهاز إلى المخزن ويُضاف إلى الرصيد. التالف يدخل الصيانة.</p>
+    <ams-field
+      label="المخزن"
+      kind="select"
+      [options]="warehouseOptions()"
+      [value]="found().warehouseId"
+      (valueChange)="found.set({ warehouseId: $any($event) ?? '', condition: found().condition })"
+    />
+    <ams-field
+      label="الحالة الفنية"
+      kind="select"
+      [options]="conditionOptions"
+      [value]="found().condition"
+      (valueChange)="
+        found.set({ warehouseId: found().warehouseId, condition: $any($event) ?? 'Good' })
+      "
+    />
+  }
+  @if (dialog() === 'condition') {
+    <ams-field
+      label="الحالة الفنية"
+      kind="select"
+      [options]="conditionOptions"
+      [value]="newCondition()"
+      (valueChange)="newCondition.set($any($event) ?? 'Good')"
+    />
+  }
+  <ams-field
+    label="ملاحظة"
+    kind="textarea"
+    [value]="note()"
+    (valueChange)="note.set($any($event) ?? '')"
+  />
   @if (dialogError(); as msg) {
     <p class="inline-error">{{ msg }}</p>
   }

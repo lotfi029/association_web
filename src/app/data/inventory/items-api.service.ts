@@ -24,7 +24,10 @@ export class ItemsApiService {
 
   /** Bare array + `X-Total-Count` when paged (0-based `page`). */
   list(query: ItemListQuery = {}) {
-    return this.http.get<readonly ItemSummary[]>(this.base, { params: toParams(query), observe: 'response' });
+    return this.http.get<readonly ItemSummary[]>(this.base, {
+      params: toParams(query),
+      observe: 'response',
+    });
   }
 
   get(id: string) {
@@ -63,11 +66,16 @@ export class ItemsApiService {
 
   /** Every template attribute needs at least one picked value; existing combinations come back `exists`. */
   previewVariants(templateId: string, valueIds: readonly string[]) {
-    return this.http.post<readonly VariantPreviewRow[]>(`${this.base}/${templateId}/variants/preview`, { valueIds });
+    return this.http.post<readonly VariantPreviewRow[]>(
+      `${this.base}/${templateId}/variants/preview`,
+      { valueIds },
+    );
   }
 
   createVariants(templateId: string, combos: readonly (readonly string[])[]) {
-    return this.http.post<{ ids: readonly string[] }>(`${this.base}/${templateId}/variants`, { combos });
+    return this.http.post<{ ids: readonly string[] }>(`${this.base}/${templateId}/variants`, {
+      combos,
+    });
   }
 
   reorderLevels(id: string) {

@@ -247,9 +247,7 @@
     }
 
     @case ('lending') {
-      <ams-card heading="العُهدة">
-        <p class="meta">قطع هذا الصنف وإعاراتها تُعرض هنا في مرحلة لاحقة. حتى ذلك الحين: <a routerLink="/inventory/lending" [queryParams]="{ tab: 'units' }">صفحة العُهد</a>.</p>
-      </ams-card>
+      <app-item-lending [itemId]="it.id" />
     }
   }
 

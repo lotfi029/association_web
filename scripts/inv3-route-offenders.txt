@@ -1,8 +1,6 @@
 # INV3-W0: files that still call an INV2 route API V3 removed. W1–W6 rewrite them; the gate fails on a stale entry.
 src/app/data/inventory/kitchen-requests-api.service.ts
 src/app/data/inventory/kitchen-stores-api.service.ts
-src/app/data/inventory/lending-api.service.ts
-src/app/data/inventory/lr-baseline.ts
 src/app/data/inventory/models/batch.model.ts
 src/app/data/inventory/models/inventory.model.ts
 src/app/data/inventory/models/kitchen-request.model.ts
@@ -18,7 +16,6 @@ src/app/data/kitchen/models/material-request.model.ts
 src/app/features/beneficiaries/profile/distributions-tab.ts
 src/app/features/inventory/batches/batch-trace-drawer.ts
 src/app/features/inventory/batches/batches-list.ts
-src/app/features/inventory/lending/units-tab.ts
 src/app/features/inventory/stock/stock-list.ts
 src/app/features/inventory/transactions/transactions-list.ts
 src/app/features/kitchen-store/kitchen-store-page.ts

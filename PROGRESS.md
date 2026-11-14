@@ -10673,3 +10673,24 @@ the API PROGRESS (`webaf: 10/10 pass`, with a positive control).
 - the ledger link from «الرصيد» (the V3 ledger screen is W5);
 - moving the item labels into `enum-labels.ts` (W6).
 
+
+## INV3-W4 — lending on V3 (2026-11-14)
+
+**API first:**
+- **AF-6** (`inv-v3` `366e5ad`): the lending register works again for the same item and warehouse - it stays an OB, and
+  the OB history rule is skipped for register only. `webaf: 12/12 pass`; the INV3 suites stay green (`masters 7/7`,
+  `engine 9/9`, `docs 6/6`, `lending 14/14`, `reports 7/7`).
+- **The lending fixture library** (`d509375`): `tools/proofs/lending/lrlib.mjs`, which the web's lending e2e imports, was
+  INV2-shaped; ported to V3 with its names kept (run-state §12 D-W4-7).
+
+**What W4 builds** (decisions D-W4-1…7 in `docs/INV3-WEB-RUN-STATE.md` §12):
+- **Register window:** no «الدفعة»; lending items only; «قيمة الوحدة»; a note that it posts an OB; client checks first.
+- **Unit detail:** «المستند المصدر» links the OB / PR that brought the unit in.
+- **Retirement quantity lines:** the warehouse's item balances (`stock-balance?groupBy=item`), shown only with
+  `Reports.View` or `Stock.View`; the body sends `{ productId, quantity }`.
+- **Item page «العُهدة»** (`item-lending`): KPIs, donors, retirements, and the units / loans / loan history / events lists;
+  the item page's section follows `?section=`.
+- **The old «سجل إعارات الصنف» report** is gone from the hub; its links land on the item page's «العُهدة».
+- **Reconcile card** (D18) on the lending dashboard, for `Stock.ViewAllWarehouses`.
+- **Data:** `LendableUnitSummary.sourceDocumentId`, `LendableUnitDetail.sourceDocumentId/Number`, no `batchId`; the
+  item-page reads; `lr-baseline.ts` re-pointed at `366e5ad`. Route-gate list 26 → 23.

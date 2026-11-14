@@ -22,7 +22,9 @@ export class PurchaseOrdersApiService {
   list(filters: PurchaseOrderFilters = {}) {
     const params: Record<string, string> = {};
     for (const [key, value] of Object.entries(filters)) if (value) params[key] = value;
-    return this.http.get<readonly PurchaseOrderSummary[]>('/api/inventory/purchase-orders', { params });
+    return this.http.get<readonly PurchaseOrderSummary[]>('/api/inventory/purchase-orders', {
+      params,
+    });
   }
 
   get(id: string) {

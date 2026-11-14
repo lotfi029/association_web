@@ -114,7 +114,7 @@ Rules that hold for **every** V3 endpoint the web uses (checked, not assumed):
 | AF-3 | The role × route gate table (§5). | W0 | **done** (gaps G1–G6 below) |
 | AF-4 | `GET /api/inventory/families/{familyId}/issues`: paged plus a total, **no warehouse scope**, read-only, gated **`Inventory.StockEntries.View`**. That is INV2's `/stock-entries/by-family/{familyId}` gate, read from git (`8671425^:…/StockEntryEndpoints.cs:66-72`), and the web tab's own gate (`distributions-tab.ts:89`). | W5 | open |
 | AF-5 | Document-list filters. Missing today: `purchaseOrderId` and `receiptKind` (Purchase\|Donation). Present: `supplierId`, `familyId`, `isReturn`. **Also:** `DocumentSummary` carries no `reason`, so the list can't show an SA's or an internal SI's reason (the prototype's «الطرف / السبب» column); add a nullable `reason`. | W2 / W5 | **done (API `8ef1982`)** |
-| AF-6 | Register twice for the same item and warehouse: post as VoucherType 10 «تسجيل» (or skip `OpeningBalance.ItemHasHistory` for register only). `VoucherTypeAr` and the web labels follow. Proof: register 2 + 1 gives 3 units, balance 3, reconcile empty. | W4 | open |
+| AF-6 | Register twice for the same item and warehouse: post as VoucherType 10 «تسجيل» (or skip `OpeningBalance.ItemHasHistory` for register only). `VoucherTypeAr` and the web labels follow. Proof: register 2 + 1 gives 3 units, balance 3, reconcile empty. | W4 | **done (API `366e5ad`)**: the history rule is skipped for register only (§12 D-W4-1) |
 | **AF-7** (new, WC9) | `Inventory.Stock.View` and `Inventory.Transactions.View` gate **nothing** in V3, but the Storekeeper holds both and **not** `Reports.View`. INV2 showed that role balances (`/stock`) and the ledger (`/transactions`). V3's only reads are `/reports/stock-balance`, `/reports/stock-ledger` and `/reports/low-stock` (`Reports.View`). **Fix:** stock-balance and low-stock take `RequireAnyPermission(Reports.View, Stock.View)`; stock-ledger takes `(Reports.View, Transactions.View)`. CSV export stays `Reports.Export`. This also covers the retirement quantity lines (G2). | W1 (badges/screens) / W4 | **done (API `a580760`)** |
 | **AF-8** (owner: "add AF-8 before W2b") | WC7 stale-edit detection: `DocumentDetail.version` (the row's `xmin`), `If-Match` on every document write (header, lines, delete, submit, dispatch, receive, cancel, amend, return, load-lines, attachments), 409 **`Doc.Stale`** on a mismatch (not the plan's `Document.Stale` - it matches `Doc.NotFound`), 400 `Doc.VersionInvalid` for a malformed header, no header = no check, `ETag` back (CORS-exposed). Proofs `webaf` AF-8.1–8.3 with a positive control. | W2b | **done (API `6660234`, `2d330c5`)** |
 | **AF-10** (W3, owner: "add AF-10 now") | `/reports/stock-balance?itemIds=` (≤ 200; a template's id takes in its variants), same gate. Needed by the item list's balance column and the item page's «الرصيد» — the report had no item filter (a plan stop condition). | W3 | **done (API `f78d90d`)** |
@@ -346,4 +346,32 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   - `fw.mjs`'s inventory part now drives the item, unit, group and V3 document windows. Its INV2 stock-entry and count
     steps were W2 leftovers.
   - The generic legacy test exempts `/inventory/products` from "keeps `?open=`", by name (WD4).
+
+## 12. W4 decisions and deviations
+
+- **D-W4-1 (AF-6):** register stays an OB; the OB history rule is skipped for register only
+  (`SubmitDocumentHandler.AllowOpeningOverHistory`, set by the register handler alone). Not a VoucherType 10: that would
+  split the posting, the reversal and the labels from the document type, for no gain. No label to add on the web.
+- **D-W4-2:** the register dialog drops «الدفعة»; it offers lending items only (active, not a template), and gains
+  «قيمة الوحدة» (the OB rate, optional). Its own checks (`lending/lending-rules.ts`) run before any request.
+- **D-W4-3:** retirement quantity lines read the warehouse's item balances (`/reports/stock-balance?groupBy=item`, paged
+  through). The section is shown only with `Reports.View` or `Stock.View` (AF-7), so a `Retirement.Request` holder
+  without either never makes a 403 — they can still retire lending units.
+- **D-W4-4:** «العُهدة» on the item page (`item-lending`) is shown for a lending item with `Lending.View`. Its four lists
+  share one pager (`lPage`/`lPageSize`, reset when the sub-tab changes) since only one shows at a time. A row opens the
+  unit or the loan on «الإعارة والتكهين» (the existing drawers), never a new screen.
+- **D-W4-5:** the item page's section follows `?section=` (`replaceUrl`), so a link opens «العُهدة» directly. That is how
+  the old «سجل إعارات الصنف» report redirects: `legacy-map.ts` gained a `?name` `to` segment, filled from the incoming
+  query (`/reports?r=product-lending-history&f.productId=X` → `/inventory/items/X?section=lending`; without an item →
+  `/inventory/items`). An old report link from before INV3 names a deleted product id and lands on «الصنف غير موجود»
+  (WD4: old record links can't survive).
+- **D-W4-6:** the reconcile card (D18) is on the lending dashboard, for `Stock.ViewAllWarehouses` only (InventoryManager,
+  Admin). Item names come from the reference store, the code from the row.
+- **D-W4-7 (deviation):** the API's lending fixture library (`tools/proofs/lending/lrlib.mjs`), which the web's lending
+  e2e imports, was still INV2-shaped (products, stock entries, `inv."Stock"`). Ported to V3 in this phase (an API commit:
+  items, a Donation PR, `inv."StockBalances"`, the D18 check by item and warehouse) with its function names kept, so
+  `lrw`/`lrw3`/`lrw4`/`lrz`/`lrfix` run unchanged except their INV2-only steps. The API's own INV2 lending proofs
+  (`tools/proofs/lending/l2` … `fix3`) are not ported - `scripts/kproof/inv3/lending.mjs` replaced them at P4.
+- **Not done here:** the lending reports (utilisation, by donor) are unchanged by V3 and were not re-verified by shape
+  beyond the lending e2e; the unit list's «المستند المصدر» column (only the detail shows it).
 

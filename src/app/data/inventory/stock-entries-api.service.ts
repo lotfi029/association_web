@@ -19,9 +19,12 @@ import type {
 const BASE = '/api/inventory/stock-entries';
 
 /** Drops empty values — the API reads an absent parameter as "no filter". */
-function params(source: Readonly<Record<string, string | number | null | undefined>>): Record<string, string> {
+function params(
+  source: Readonly<Record<string, string | number | null | undefined>>,
+): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [key, value] of Object.entries(source)) if (value !== null && value !== undefined && value !== '') out[key] = String(value);
+  for (const [key, value] of Object.entries(source))
+    if (value !== null && value !== undefined && value !== '') out[key] = String(value);
   return out;
 }
 
@@ -96,26 +99,41 @@ export class StockEntriesApiService {
 
   /** `Inventory.StockEntries.View` or `Kitchen.Store.View`. An authenticated blob. */
   downloadAttachment(id: string, attachmentId: string) {
-    return this.http.get(`${BASE}/${id}/attachments/${attachmentId}/download`, { responseType: 'blob' });
+    return this.http.get(`${BASE}/${id}/attachments/${attachmentId}/download`, {
+      responseType: 'blob',
+    });
   }
 
   /** `Inventory.StockEntries.View` or `Kitchen.Store.View`. The FEFO rows a quantity would draw now. */
   allocationPreview(query: AllocationPreviewQuery) {
-    return this.http.get<AllocationPreview>(`${BASE}/allocation-preview`, { params: params({ ...query }) });
+    return this.http.get<AllocationPreview>(`${BASE}/allocation-preview`, {
+      params: params({ ...query }),
+    });
   }
 
   /** `Inventory.StockEntries.View`. The Family issue's stock sources (a kitchen store → 400). */
   sources(warehouseId: string) {
-    return this.http.get<readonly StockSourceItem[]>(`${BASE}/sources`, { params: { warehouseId } });
+    return this.http.get<readonly StockSourceItem[]>(`${BASE}/sources`, {
+      params: { warehouseId },
+    });
   }
 
   /** `Inventory.StockEntries.View`. Batch rows a source allows, FEFO-ordered (the explicit-batch options). */
-  availableStock(query: { readonly warehouseId: string; readonly source?: string | null; readonly supplierId?: string | null; readonly productId?: string | null }) {
-    return this.http.get<readonly AvailableStockRow[]>(`${BASE}/available-stock`, { params: params({ ...query }) });
+  availableStock(query: {
+    readonly warehouseId: string;
+    readonly source?: string | null;
+    readonly supplierId?: string | null;
+    readonly productId?: string | null;
+  }) {
+    return this.http.get<readonly AvailableStockRow[]>(`${BASE}/available-stock`, {
+      params: params({ ...query }),
+    });
   }
 
   /** `Inventory.StockEntries.View`. A family's org-wide Family issue history (optional page/pageSize). */
   byFamily(familyId: string, page?: number, pageSize?: number) {
-    return this.http.get<readonly FamilyIssueHistoryItem[]>(`${BASE}/by-family/${familyId}`, { params: params({ page, pageSize }) });
+    return this.http.get<readonly FamilyIssueHistoryItem[]>(`${BASE}/by-family/${familyId}`, {
+      params: params({ page, pageSize }),
+    });
   }
 }

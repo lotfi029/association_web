@@ -11,7 +11,9 @@ export class ItemAttributesApiService {
 
   /** `includeInactive` for the «السمات» admin tab; pickers (template attributes, variant values) read active ones. */
   list(includeInactive = false) {
-    return this.http.get<readonly ItemAttributeSummary[]>(this.base, { params: { includeInactive } });
+    return this.http.get<readonly ItemAttributeSummary[]>(this.base, {
+      params: { includeInactive },
+    });
   }
 
   create(nameAr: string) {
@@ -26,7 +28,19 @@ export class ItemAttributesApiService {
     return this.http.post<{ id: string }>(`${this.base}/${id}/values`, { value, code, sortOrder });
   }
 
-  updateValue(id: string, valueId: string, value: string, code: string, sortOrder: number, isActive: boolean) {
-    return this.http.put<void>(`${this.base}/${id}/values/${valueId}`, { value, code, sortOrder, isActive });
+  updateValue(
+    id: string,
+    valueId: string,
+    value: string,
+    code: string,
+    sortOrder: number,
+    isActive: boolean,
+  ) {
+    return this.http.put<void>(`${this.base}/${id}/values/${valueId}`, {
+      value,
+      code,
+      sortOrder,
+      isActive,
+    });
   }
 }

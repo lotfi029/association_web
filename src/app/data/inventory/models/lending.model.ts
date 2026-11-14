@@ -1,7 +1,8 @@
 /** LR (lending & retirement): the API contracts, mirrored field-for-field from association_api
  * `Inventory.Contracts/Lending/LendingContracts.cs` and `ILendingDirectory.cs`. Enum values travel as names. */
 
-export type UnitStatus = 'Available' | 'OnLoan' | 'UnderMaintenance' | 'PendingRetirement' | 'Retired' | 'Voided';
+export type UnitStatus =
+  'Available' | 'OnLoan' | 'UnderMaintenance' | 'PendingRetirement' | 'Retired' | 'Voided';
 export type UnitCondition = 'New' | 'Good' | 'Fair' | 'Poor' | 'Damaged';
 export type LendingStatus = 'Draft' | 'Active' | 'PartiallyReturned' | 'Returned' | 'Cancelled';
 export type PeriodType = 'Fixed' | 'Open';
@@ -22,7 +23,8 @@ export interface LendableUnitSummary {
   readonly unitNumber: string;
   readonly productId: string;
   readonly productNameAr: string;
-  readonly batchId: string;
+  /** INV3: the PR or OB that brought the unit in (null for an opening loan). */
+  readonly sourceDocumentId: string | null;
   readonly supplierId: string | null;
   readonly warehouseId: string | null;
   readonly serialNumber: string | null;
@@ -38,7 +40,8 @@ export interface LendableUnitSummary {
 
 export interface LendableUnitDetail {
   readonly unit: LendableUnitSummary;
-  readonly sourceReceiptId: string | null;
+  readonly sourceDocumentId: string | null;
+  readonly sourceDocumentNumber: string | null;
   readonly notes: string | null;
 }
 
@@ -247,7 +250,6 @@ export interface RetirementLineDetail {
   readonly unitNumber: string | null;
   readonly productId: string;
   readonly productNameAr: string;
-  readonly batchId: string;
   readonly quantity: number;
   readonly previousUnitStatus: string | null;
   readonly unitValueSnapshot: number | null;
@@ -298,7 +300,14 @@ export interface SupplierLendingUnits {
   readonly totalLoans: number;
   readonly householdsServed: number;
   readonly retired: number;
-  readonly byProduct: readonly { readonly productId: string; readonly productNameAr: string; readonly units: number; readonly onLoan: number; readonly retired: number; readonly timesLent: number }[];
+  readonly byProduct: readonly {
+    readonly productId: string;
+    readonly productNameAr: string;
+    readonly units: number;
+    readonly onLoan: number;
+    readonly retired: number;
+    readonly timesLent: number;
+  }[];
 }
 
 // ─── the beneficiary pages (B1) ─────────────────────────────────────────────────────────────────
@@ -386,7 +395,7 @@ export interface NeedLineLendingLink {
   readonly actualEndDate: string | null;
 }
 
-/** RP7 «سجل إعارات الصنف» (`GET /api/inventory/lendings/products/{id}/history`). */
+/** «سجل إعارات الصنف» (`GET /api/inventory/items/{id}/lending/history`, the item page's «العُهدة»). */
 export interface ProductLendingHistoryRow {
   readonly lendingId: string;
   readonly lendingNumber: string;
@@ -429,4 +438,72 @@ export interface LendingByDonorRow {
   readonly retired: number;
   readonly timesLent: number;
   readonly householdsServed: number;
+}
+
+/** INV3 (`LendingItemPageContracts.cs`): the lending item page («العُهدة» on the item page). */
+export interface LendingItemHeader {
+  readonly itemId: string;
+  readonly code: string;
+  readonly nameAr: string;
+  readonly itemGroupId: string;
+  readonly itemGroupNameAr: string | null;
+  readonly variantValuesAr: readonly string[];
+  readonly defaultLoanDays: number | null;
+  readonly totalValue: number;
+}
+
+export interface LendingItemKpis {
+  readonly total: number;
+  readonly available: number;
+  readonly onLoan: number;
+  readonly overdue: number;
+  readonly dueSoon: number;
+  readonly openEnded: number;
+  readonly underMaintenance: number;
+  readonly pendingRetirement: number;
+  readonly retired: number;
+  readonly lost: number;
+  readonly timesLent: number;
+  readonly averageLoanDays: number | null;
+}
+
+export interface LendingItemRetirement {
+  readonly id: string;
+  readonly number: string;
+  readonly status: string;
+  readonly statusAr: string;
+  readonly reason: string;
+  readonly reasonAr: string;
+  readonly units: number;
+  readonly requestedAtUtc: string;
+  readonly decidedAtUtc: string | null;
+}
+
+export interface LendingItemDonor {
+  readonly supplierId: string | null;
+  readonly supplierNameAr: string | null;
+  readonly units: number;
+  readonly byStatus: Readonly<Record<string, number>>;
+}
+
+export interface LendingItemOverview {
+  readonly header: LendingItemHeader;
+  readonly kpis: LendingItemKpis;
+  readonly retirements: readonly LendingItemRetirement[];
+  readonly donors: readonly LendingItemDonor[];
+}
+
+export interface LendingItemEvent {
+  readonly unitId: string;
+  readonly unitNumber: string;
+  readonly event: UnitEventItem;
+}
+
+/** D18: one (item, warehouse) whose balance differs from its in-warehouse units. */
+export interface LendingReconcileRow {
+  readonly itemId: string;
+  readonly itemCode: string;
+  readonly warehouseId: string;
+  readonly balance: number;
+  readonly units: number;
 }

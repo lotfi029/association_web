@@ -234,8 +234,18 @@ export const INV3_BASELINE = {
    *   A lost optimistic race is 409 with title `Conflict` and no detail; a deadlock or serialization failure is 409
    *   `Concurrency.Conflict` with the Arabic detail (`GlobalExceptionHandler`). A stale edit is not detected (AF-8).
    */
-  paging: { firstPage: 0, totalHeader: 'X-Total-Count', listDefaultSize: 20, reportDefaultSize: 50, maxPageSize: 500 },
-  concurrency: { clientVersion: false, conflictStatus: 409, conflictTitles: ['Conflict', 'Concurrency.Conflict'] },
+  paging: {
+    firstPage: 0,
+    totalHeader: 'X-Total-Count',
+    listDefaultSize: 20,
+    reportDefaultSize: 50,
+    maxPageSize: 500,
+  },
+  concurrency: {
+    clientVersion: false,
+    conflictStatus: 409,
+    conflictTitles: ['Conflict', 'Concurrency.Conflict'],
+  },
   /** WC5: item groups are a tree of at most 5 levels (`ItemGroup.MaxDepth`), so the CAT tree UI stays. */
   itemGroupMaxDepth: 5,
   /** An empty item code is generated `ITM-00001` (`sku_number_seq`). */

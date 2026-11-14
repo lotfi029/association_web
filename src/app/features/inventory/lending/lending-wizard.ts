@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, model, output, signal, untracked, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  model,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { addDays, formatDateOnly, todayCairo } from '@util/date';
@@ -12,14 +22,25 @@ import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
 import type { NeedLine } from '@data/beneficiaries/models/need.model';
 import { LendingApiService } from '@data/inventory/lending-api.service';
-import type { FamilyLendingSummary, LendableUnitSummary, LendingPeriodDefault } from '@data/inventory/models/lending.model';
+import type {
+  FamilyLendingSummary,
+  LendableUnitSummary,
+  LendingPeriodDefault,
+} from '@data/inventory/models/lending.model';
 import type { BeneficiarySummary } from '@data/reference/models/master-data.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsDate } from '@ui/date/date';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
-import { AmsFormWizard, AmsWizardStep, WizardErrorTarget, WizardErrors, WizardProblem, WizardStep } from '@ui/form-wizard/form-wizard';
+import {
+  AmsFormWizard,
+  AmsWizardStep,
+  WizardErrorTarget,
+  WizardErrors,
+  WizardProblem,
+  WizardStep,
+} from '@ui/form-wizard/form-wizard';
 import { AmsPill } from '@ui/pill/pill';
 
 const STEPS: readonly WizardStep[] = [
@@ -52,12 +73,16 @@ const ERROR_MAP: Readonly<Record<string, WizardErrorTarget>> = {
 };
 
 function problemOf(error: unknown): WizardProblem | null {
-  if (!(error instanceof HttpErrorResponse) || !error.error || typeof error.error !== 'object') return null;
+  if (!(error instanceof HttpErrorResponse) || !error.error || typeof error.error !== 'object')
+    return null;
   const b = error.error as { title?: unknown; detail?: unknown; errors?: unknown };
   return {
     title: typeof b.title === 'string' ? b.title : null,
     detail: typeof b.detail === 'string' ? b.detail : null,
-    errors: b.errors && typeof b.errors === 'object' ? (b.errors as Record<string, readonly string[]>) : null,
+    errors:
+      b.errors && typeof b.errors === 'object'
+        ? (b.errors as Record<string, readonly string[]>)
+        : null,
   };
 }
 
@@ -97,7 +122,8 @@ export class LendingWizard {
   protected readonly formatDate = formatDateOnly;
   protected readonly today = todayCairo();
   protected readonly canHistorical =
-    this.permissions.has(InventoryPermissions.Lending.Manage) && this.permissions.has(InventoryPermissions.Retirement.Approve);
+    this.permissions.has(InventoryPermissions.Lending.Manage) &&
+    this.permissions.has(InventoryPermissions.Retirement.Approve);
 
   // ─── step 1: the household, member, need line ───
   protected readonly familySearch = signal('');
@@ -105,7 +131,9 @@ export class LendingWizard {
   protected readonly family = signal<BeneficiarySummary | null>(null);
   protected readonly memberList = signal<readonly FamilyMemberDto[]>([]);
   protected readonly memberId = signal('');
-  protected readonly lineList = signal<readonly (NeedLine & { readonly beneficiaryId: string | null; readonly rootAr: string })[]>([]);
+  protected readonly lineList = signal<
+    readonly (NeedLine & { readonly beneficiaryId: string | null; readonly rootAr: string })[]
+  >([]);
   protected readonly needLineId = signal('');
   protected readonly summary = signal<FamilyLendingSummary | null>(null);
 
@@ -128,7 +156,9 @@ export class LendingWizard {
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
     this.scope
       .warehouseScope()
-      .warehouses.filter((w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id))
+      .warehouses.filter(
+        (w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id),
+      )
       .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
@@ -152,7 +182,9 @@ export class LendingWizard {
   protected readonly handNow = signal(true);
   protected readonly pledgeFile = signal<File | null>(null);
 
-  protected readonly dirty = computed(() => !!this.family() || this.picked().length > 0 || !!this.purpose());
+  protected readonly dirty = computed(
+    () => !!this.family() || this.picked().length > 0 || !!this.purpose(),
+  );
   protected readonly familyStatus = computed(() => this.family()?.status ?? null);
 
   constructor() {
@@ -206,19 +238,30 @@ export class LendingWizard {
     this.handNow.set(true);
     this.pledgeFile.set(null);
     const selected = this.scope.selectedWarehouseId();
-    this.warehouseId.set(selected && this.warehouseOptions().some((o) => o.value === selected) ? selected : (this.warehouseOptions()[0]?.value ?? ''));
+    this.warehouseId.set(
+      selected && this.warehouseOptions().some((o) => o.value === selected)
+        ? selected
+        : (this.warehouseOptions()[0]?.value ?? ''),
+    );
     const q = this.route.snapshot.queryParamMap;
     const familyId = q.get('familyId');
     if (familyId) {
       void this.presetFamily(familyId, q.get('memberId'), q.get('needLineId'));
       // RVF-LOW (W7): the household preset is used once - dropped from the URL, so a reload starts an empty wizard.
       void this.router.navigate([], {
-        relativeTo: this.route, queryParams: { familyId: null, memberId: null, needLineId: null }, queryParamsHandling: 'merge', replaceUrl: true,
+        relativeTo: this.route,
+        queryParams: { familyId: null, memberId: null, needLineId: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
       });
     }
   }
 
-  private async presetFamily(familyId: string, memberId: string | null, needLineId: string | null): Promise<void> {
+  private async presetFamily(
+    familyId: string,
+    memberId: string | null,
+    needLineId: string | null,
+  ): Promise<void> {
     try {
       const f = await firstValueFrom(this.families.get(familyId));
       await this.pickFamily(f);
@@ -236,7 +279,9 @@ export class LendingWizard {
   private async searchFamilies(text: string): Promise<void> {
     const seq = ++this.familySeq;
     try {
-      const page = await firstValueFrom(this.families.pageWith({ searchText: text, page: 0, pageSize: 10 }));
+      const page = await firstValueFrom(
+        this.families.pageWith({ searchText: text, page: 0, pageSize: 10 }),
+      );
       if (seq === this.familySeq) this.familyResults.set(page.items);
     } catch {
       if (seq === this.familySeq) this.familyResults.set([]);
@@ -258,7 +303,9 @@ export class LendingWizard {
     this.memberList.set(members);
     this.lineList.set(
       needs.flatMap((n) =>
-        n.lines.filter((l) => l.status === 'Open' || l.status === 'Waiting' || l.status === 'InProgress').map((l) => ({ ...l, beneficiaryId: n.beneficiaryId, rootAr: n.rootAr })),
+        n.lines
+          .filter((l) => l.status === 'Open' || l.status === 'Waiting' || l.status === 'InProgress')
+          .map((l) => ({ ...l, beneficiaryId: n.beneficiaryId, rootAr: n.rootAr })),
       ),
     );
     this.summary.set(summary);
@@ -274,7 +321,15 @@ export class LendingWizard {
   private async searchUnits(warehouseId: string, text: string): Promise<void> {
     const seq = ++this.unitSeq;
     try {
-      const page = await firstValueFrom(this.api.units({ warehouseId, status: 'Available', search: text.trim() || null, page: 0, pageSize: 50 }));
+      const page = await firstValueFrom(
+        this.api.units({
+          warehouseId,
+          status: 'Available',
+          search: text.trim() || null,
+          page: 0,
+          pageSize: 50,
+        }),
+      );
       if (seq === this.unitSeq) this.unitResults.set(page.items);
     } catch {
       if (seq === this.unitSeq) this.unitResults.set([]);
@@ -286,7 +341,9 @@ export class LendingWizard {
   }
 
   protected toggleUnit(u: LendableUnitSummary, on: boolean): void {
-    this.picked.update((list) => (on ? [...list.filter((p) => p.id !== u.id), u] : list.filter((p) => p.id !== u.id)));
+    this.picked.update((list) =>
+      on ? [...list.filter((p) => p.id !== u.id), u] : list.filter((p) => p.id !== u.id),
+    );
     void this.loadPeriodDefault();
   }
 
@@ -304,7 +361,8 @@ export class LendingWizard {
     try {
       const d = await firstValueFrom(this.api.periodDefault(ids));
       this.periodDefault.set(d);
-      if (!this.expected() && this.periodType() === 'Fixed') this.expected.set(addDays(this.lentOn(), d.days));
+      if (!this.expected() && this.periodType() === 'Fixed')
+        this.expected.set(addDays(this.lentOn(), d.days));
     } catch {
       this.periodDefault.set(null);
     }
@@ -320,7 +378,8 @@ export class LendingWizard {
     switch (key) {
       case 'target':
         if (!this.family()) e['family'] = 'اختر المستفيد.';
-        else if (this.family()!.status === 'Inactive') e['family'] = 'المستفيد غير نشط ولا تُسجَّل له إعارة.';
+        else if (this.family()!.status === 'Inactive')
+          e['family'] = 'المستفيد غير نشط ولا تُسجَّل له إعارة.';
         break;
       case 'units':
         if (!this.warehouseId()) e['warehouse'] = 'اختر المخزن.';
@@ -334,12 +393,19 @@ export class LendingWizard {
         else if (this.lentOn() > this.today) e['lentOn'] = 'تاريخ الإعارة لا يكون بعد اليوم.';
         if (this.periodType() === 'Fixed') {
           if (!this.expected()) e['expected'] = 'اختر تاريخ الإرجاع المتوقع.';
-          else if (this.expected() < this.lentOn()) e['expected'] = 'تاريخ الإرجاع لا يسبق تاريخ الإعارة.';
-          else if (!this.historical() && this.expected() < this.today) e['expected'] = 'تاريخ الإرجاع المتوقع مضى.';
+          else if (this.expected() < this.lentOn())
+            e['expected'] = 'تاريخ الإرجاع لا يسبق تاريخ الإعارة.';
+          else if (!this.historical() && this.expected() < this.today)
+            e['expected'] = 'تاريخ الإرجاع المتوقع مضى.';
         }
         break;
       case 'pledge':
-        if (this.handNow() && !this.historical() && this.periodDefault()?.pledgeRequired && !this.pledgeFile())
+        if (
+          this.handNow() &&
+          !this.historical() &&
+          this.periodDefault()?.pledgeRequired &&
+          !this.pledgeFile()
+        )
           e['pledge'] = 'ارفع الإقرار الموقّع، أو احفظ مسودة واطبع الإقرار أولًا.';
         break;
     }
@@ -373,7 +439,8 @@ export class LendingWizard {
       createdId = res.id;
       for (const w of res.warnings) this.toast.show(w, 'info');
       if (this.handNow()) {
-        if (this.pledgeFile()) await firstValueFrom(this.api.uploadPledge(res.id, this.pledgeFile()!));
+        if (this.pledgeFile())
+          await firstValueFrom(this.api.uploadPledge(res.id, this.pledgeFile()!));
         await firstValueFrom(this.api.handOver(res.id, this.lentOn() || null));
         this.toast.show(`سُلِّمت الإعارة ${res.number}`, 'success');
       } else {

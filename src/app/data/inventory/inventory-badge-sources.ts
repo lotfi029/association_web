@@ -24,24 +24,43 @@ export function inventoryBadgeSources(): readonly NavBadgeSource[] {
   return [
     {
       key: 'dDoc',
-      permission: [InventoryPermissions.StockEntries.View, InventoryPermissions.StockCounts.View, InventoryPermissions.OpeningBalances.View],
-      load: () => documentsApi.listAll({ status: 'Draft', ...one }).pipe(map((res) => totalCount(res.headers, res.body?.length ?? 0))),
+      permission: [
+        InventoryPermissions.StockEntries.View,
+        InventoryPermissions.StockCounts.View,
+        InventoryPermissions.OpeningBalances.View,
+      ],
+      load: () =>
+        documentsApi
+          .listAll({ status: 'Draft', ...one })
+          .pipe(map((res) => totalCount(res.headers, res.body?.length ?? 0))),
     },
     {
       key: 'trDoc',
       permission: [InventoryPermissions.StockEntries.View],
-      load: () => documentsApi.list('StockTransfer', { status: 'InTransit', ...one }).pipe(map((res) => totalCount(res.headers, res.body?.length ?? 0))),
+      load: () =>
+        documentsApi
+          .list('StockTransfer', { status: 'InTransit', ...one })
+          .pipe(map((res) => totalCount(res.headers, res.body?.length ?? 0))),
     },
     {
       key: 'dSa',
       permission: [InventoryPermissions.StockCounts.View],
-      load: () => documentsApi.list('StockAdjustment', { status: 'Draft', ...one }).pipe(map((res) => totalCount(res.headers, res.body?.length ?? 0))),
+      load: () =>
+        documentsApi
+          .list('StockAdjustment', { status: 'Draft', ...one })
+          .pipe(map((res) => totalCount(res.headers, res.body?.length ?? 0))),
     },
     {
       key: 'openPo',
       permission: [InventoryPermissions.PurchaseOrders.View],
       load: () =>
-        purchaseOrdersApi.list({ kind: 'All' }).pipe(map((rows) => rows.filter((r) => OPEN_PURCHASE_ORDER_STATUSES.includes(r.status)).length)),
+        purchaseOrdersApi
+          .list({ kind: 'All' })
+          .pipe(
+            map(
+              (rows) => rows.filter((r) => OPEN_PURCHASE_ORDER_STATUSES.includes(r.status)).length,
+            ),
+          ),
     },
   ];
 }

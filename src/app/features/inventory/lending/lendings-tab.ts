@@ -10,7 +10,13 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { LendingApiService, openBlob } from '@data/inventory/lending-api.service';
-import type { LendingDetail, LendingSummary, LendingTimelineItem, ReturnOutcome, UnitCondition } from '@data/inventory/models/lending.model';
+import type {
+  LendingDetail,
+  LendingSummary,
+  LendingTimelineItem,
+  ReturnOutcome,
+  UnitCondition,
+} from '@data/inventory/models/lending.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { totalCount } from '@util/server-paging';
@@ -24,7 +30,13 @@ import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
-import { CONDITION_OPTIONS, LENDING_STATUS_OPTIONS, RETURN_OUTCOME_OPTIONS, dueBadge, lendingStatusVariant } from './lending-shared';
+import {
+  CONDITION_OPTIONS,
+  LENDING_STATUS_OPTIONS,
+  RETURN_OUTCOME_OPTIONS,
+  dueBadge,
+  lendingStatusVariant,
+} from './lending-shared';
 import { LendingWizard } from './lending-wizard';
 import { OpeningLoanDialog } from './opening-loan-dialog';
 import { safeHttpResource } from '@util/safe-resource';
@@ -66,7 +78,20 @@ interface ReturnRow {
  * the M1 dialogs: تعديل المدة · استلام مرتجع · إلغاء · التسليم (pledge upload + print). «إعارة جديدة» opens the M6 wizard. */
 @Component({
   selector: 'app-lending-lendings',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink, LendingWizard, OpeningLoanDialog],
+  imports: [
+    AmsButton,
+    AmsCard,
+    AmsDialog,
+    AmsEmpty,
+    AmsField,
+    AmsFileDrop,
+    AmsPagedTable,
+    AmsPill,
+    AmsCellTemplateDirective,
+    RouterLink,
+    LendingWizard,
+    OpeningLoanDialog,
+  ],
   templateUrl: './lendings-tab.html',
   styleUrl: './lending.scss',
 })
@@ -86,7 +111,9 @@ export class LendingLendingsTab {
   /** LR-FIX-1: only the changes the API accepts for this period type - Fixed: extend / to open; Open: set an end date. */
   protected readonly changeOptions = computed<readonly FieldOption[]>(() => {
     const open = this.detail()?.lending.periodType === 'Open';
-    return PERIOD_CHANGE_OPTIONS.filter((o) => (open ? o.value === 'SetEndDate' : o.value !== 'SetEndDate'));
+    return PERIOD_CHANGE_OPTIONS.filter((o) =>
+      open ? o.value === 'SetEndDate' : o.value !== 'SetEndDate',
+    );
   });
   protected readonly conditionOptions = CONDITION_OPTIONS;
   protected readonly outcomeOptions = RETURN_OUTCOME_OPTIONS;
@@ -100,7 +127,10 @@ export class LendingLendingsTab {
   protected readonly search = signal('');
   protected readonly familyFilter = signal(this.route.snapshot.queryParamMap.get('familyId') ?? '');
 
-  protected readonly paging: PagingQuery = new PagingQuery(() => [this.status(), this.dueFilter(), this.search(), this.scope.selectedWarehouseId()], { total: () => this.total() });
+  protected readonly paging: PagingQuery = new PagingQuery(
+    () => [this.status(), this.dueFilter(), this.search(), this.scope.selectedWarehouseId()],
+    { total: () => this.total() },
+  );
   protected readonly lendings = safeHttpResource<readonly LendingSummary[]>(() => {
     const warehouseId = this.scope.selectedWarehouseId();
     return {
@@ -116,7 +146,9 @@ export class LendingLendingsTab {
     };
   });
   protected readonly rows = computed(() => this.lendings.value() ?? []);
-  protected readonly total = computed<number>(() => totalCount(this.lendings.headers(), this.rows().length));
+  protected readonly total = computed<number>(() =>
+    totalCount(this.lendings.headers(), this.rows().length),
+  );
   protected readonly rowId = (row: LendingSummary) => row.id;
   protected readonly cellText = (row: LendingSummary, key: string): string => {
     switch (key) {
@@ -127,7 +159,9 @@ export class LendingLendingsTab {
       case 'lentOn':
         return formatDateOnly(row.lentOn);
       case 'period':
-        return row.periodType === 'Open' ? 'مفتوحة' : `حتى ${formatDateOnly(row.expectedReturnDate)}`;
+        return row.periodType === 'Open'
+          ? 'مفتوحة'
+          : `حتى ${formatDateOnly(row.expectedReturnDate)}`;
       case 'units':
         return `${row.openUnitCount} من ${row.unitCount}`;
       case 'due':
@@ -158,7 +192,11 @@ export class LendingLendingsTab {
       else this.detail.set(null);
     });
     // RVF-LOW (W7): `?new=1` opens the wizard once and is dropped from the URL, so a reload or back never reopens it.
-    openOnNewParam(() => this.permissions.has(InventoryPermissions.Lending.Manage), () => true, () => this.wizardOpen.set(true));
+    openOnNewParam(
+      () => this.permissions.has(InventoryPermissions.Lending.Manage),
+      () => true,
+      () => this.wizardOpen.set(true),
+    );
   }
 
   protected familyName(id: string): string {
@@ -171,7 +209,10 @@ export class LendingLendingsTab {
   private async load(id: string): Promise<void> {
     const seq = ++this.loadSeq;
     try {
-      const [d, t] = await Promise.all([firstValueFrom(this.api.lending(id)), firstValueFrom(this.api.timeline(id))]);
+      const [d, t] = await Promise.all([
+        firstValueFrom(this.api.lending(id)),
+        firstValueFrom(this.api.timeline(id)),
+      ]);
       if (seq !== this.loadSeq) return; // LR-FIX-1: a slower earlier answer never replaces the open lending
       this.detail.set(d);
       this.timeline.set(t);
@@ -193,7 +234,10 @@ export class LendingLendingsTab {
     const d = this.detail();
     if (!d) return;
     try {
-      openBlob(await firstValueFrom(this.api.file(`/api/inventory/lendings/${d.lending.id}/pledge.pdf`)), `إقرار-${d.lending.number}.pdf`);
+      openBlob(
+        await firstValueFrom(this.api.file(`/api/inventory/lendings/${d.lending.id}/pledge.pdf`)),
+        `إقرار-${d.lending.number}.pdf`,
+      );
     } catch (e) {
       this.errors.toastFor(e as HttpErrorResponse);
     }
@@ -201,7 +245,12 @@ export class LendingLendingsTab {
 
   protected async printReturn(returnId: string, number: string): Promise<void> {
     try {
-      openBlob(await firstValueFrom(this.api.file(`/api/inventory/lending-returns/${returnId}/receipt.pdf`)), `مرتجع-${number}.pdf`);
+      openBlob(
+        await firstValueFrom(
+          this.api.file(`/api/inventory/lending-returns/${returnId}/receipt.pdf`),
+        ),
+        `مرتجع-${number}.pdf`,
+      );
     } catch (e) {
       this.errors.toastFor(e as HttpErrorResponse);
     }
@@ -209,7 +258,10 @@ export class LendingLendingsTab {
 
   protected async download(attachmentId: string, name: string): Promise<void> {
     try {
-      openBlob(await firstValueFrom(this.api.file(`/api/inventory/lending-attachments/${attachmentId}`)), name);
+      openBlob(
+        await firstValueFrom(this.api.file(`/api/inventory/lending-attachments/${attachmentId}`)),
+        name,
+      );
     } catch (e) {
       this.errors.toastFor(e as HttpErrorResponse);
     }
@@ -230,7 +282,12 @@ export class LendingLendingsTab {
   protected readonly today = todayCairo();
 
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    this.scope.warehouseScope().warehouses.filter((w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id)).map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scope
+      .warehouseScope()
+      .warehouses.filter(
+        (w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id),
+      )
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
   protected openDialog(kind: DialogKind): void {
@@ -248,7 +305,16 @@ export class LendingLendingsTab {
       this.returnedBy.set(d.lending.receiverName);
       this.returnWarehouse.set(d.lending.warehouseId);
       this.returnRows.set(
-        d.items.filter((i) => i.isOpen).map((i) => ({ itemId: i.id, label: `${i.productNameAr} ${i.unitNumber}`, included: true, conditionIn: i.conditionOut, outcome: 'ToStock', note: '' })),
+        d.items
+          .filter((i) => i.isOpen)
+          .map((i) => ({
+            itemId: i.id,
+            label: `${i.productNameAr} ${i.unitNumber}`,
+            included: true,
+            conditionIn: i.conditionOut,
+            outcome: 'ToStock',
+            note: '',
+          })),
       );
     }
     this.dialog.set(kind);
@@ -280,15 +346,40 @@ export class LendingLendingsTab {
     try {
       switch (this.dialog()) {
         case 'period':
-          await firstValueFrom(this.api.changePeriod(id, this.changeType(), this.changeType() === 'ToOpen' ? null : this.newDate() || null, this.reason()));
+          await firstValueFrom(
+            this.api.changePeriod(
+              id,
+              this.changeType(),
+              this.changeType() === 'ToOpen' ? null : this.newDate() || null,
+              this.reason(),
+            ),
+          );
           this.toast.show('عُدّلت المدة', 'success');
           break;
         case 'return': {
-          const lines = this.returnRows().filter((r) => r.included).map((r) => ({ lendingItemId: r.itemId, conditionIn: r.conditionIn, outcome: r.outcome, note: r.note || null }));
+          const lines = this.returnRows()
+            .filter((r) => r.included)
+            .map((r) => ({
+              lendingItemId: r.itemId,
+              conditionIn: r.conditionIn,
+              outcome: r.outcome,
+              note: r.note || null,
+            }));
           const res = await firstValueFrom(
-            this.api.recordReturn(id, { returnedOn: this.returnedOn(), returnedByName: this.returnedBy(), warehouseId: this.returnWarehouse(), notes: null, lines }),
+            this.api.recordReturn(id, {
+              returnedOn: this.returnedOn(),
+              returnedByName: this.returnedBy(),
+              warehouseId: this.returnWarehouse(),
+              notes: null,
+              lines,
+            }),
           );
-          this.toast.show(res.retirementNumber ? `استُلم المرتجع ${res.number} وأُنشئ طلب التكهين ${res.retirementNumber}` : `استُلم المرتجع ${res.number}`, 'success');
+          this.toast.show(
+            res.retirementNumber
+              ? `استُلم المرتجع ${res.number} وأُنشئ طلب التكهين ${res.retirementNumber}`
+              : `استُلم المرتجع ${res.number}`,
+            'success',
+          );
           break;
         }
         case 'cancel':
@@ -296,7 +387,8 @@ export class LendingLendingsTab {
           this.toast.show('أُلغيت المسودة', 'success');
           break;
         case 'handover':
-          if (this.pledgeFile()) await firstValueFrom(this.api.uploadPledge(id, this.pledgeFile()!));
+          if (this.pledgeFile())
+            await firstValueFrom(this.api.uploadPledge(id, this.pledgeFile()!));
           await firstValueFrom(this.api.handOver(id, null));
           this.toast.show('تم التسليم', 'success');
           break;

@@ -1,7 +1,10 @@
 <div class="pagehead">
   <div>
     <h1>لوحة الإعارة</h1>
-    <p>الأجهزة المعارة للمستفيدين: المتأخرة وقرب موعدها والمفتوحة منذ مدة طويلة، مع هاتف المستلم للمتابعة.</p>
+    <p>
+      الأجهزة المعارة للمستفيدين: المتأخرة وقرب موعدها والمفتوحة منذ مدة طويلة، مع هاتف المستلم
+      للمتابعة.
+    </p>
   </div>
 </div>
 
@@ -13,17 +16,37 @@
   <ams-kpi-row [items]="kpis()" label="مؤشرات الإعارة" />
   <div class="lists">
     @for (list of lists(); track list.key) {
-      <ams-card [heading]="list.title" [subheading]="list.rows.length + ' إعارة'" [attr.data-testid]="'lnd-dash-' + list.key">
+      <ams-card
+        [heading]="list.title"
+        [subheading]="list.rows.length + ' إعارة'"
+        [attr.data-testid]="'lnd-dash-' + list.key"
+      >
         @if (list.rows.length === 0) {
           <p class="muted" style="padding: var(--s3) var(--s5)">لا يوجد.</p>
         } @else {
           <ul class="mini">
             @for (r of list.rows; track r.lendingId) {
               <li>
-                <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'lendings', open: r.lendingId }" class="ltr">{{ r.number }}</a>
-                <span>{{ r.familyNameAr ?? '—' }} <span class="ltr muted">{{ r.familyNumber ?? '' }}</span></span>
-                <span class="muted">{{ r.expectedReturnDate ? 'حتى ' + formatDate(r.expectedReturnDate) : 'منذ ' + formatDate(r.lentOn) }}</span>
-                <ams-contact-links [phone]="r.contactPhone ?? r.receiverPhone" [name]="r.familyNameAr ?? r.receiverName" [compact]="true" />
+                <a
+                  [routerLink]="['/inventory/lending']"
+                  [queryParams]="{ tab: 'lendings', open: r.lendingId }"
+                  class="ltr"
+                  >{{ r.number }}</a
+                >
+                <span
+                  >{{ r.familyNameAr ?? '—' }}
+                  <span class="ltr muted">{{ r.familyNumber ?? '' }}</span></span
+                >
+                <span class="muted">{{
+                  r.expectedReturnDate
+                    ? 'حتى ' + formatDate(r.expectedReturnDate)
+                    : 'منذ ' + formatDate(r.lentOn)
+                }}</span>
+                <ams-contact-links
+                  [phone]="r.contactPhone ?? r.receiverPhone"
+                  [name]="r.familyNameAr ?? r.receiverName"
+                  [compact]="true"
+                />
               </li>
             }
           </ul>
@@ -31,4 +54,55 @@
       </ams-card>
     }
   </div>
+}
+
+@if (canReconcile()) {
+  <ams-card
+    heading="مطابقة الأرصدة"
+    subheading="رصيد كل صنف عهدة في المخزن يساوي عدد وحداته فيه"
+    data-testid="lnd-reconcile"
+  >
+    @if (reconcile.isLoading() && !reconcile.hasValue()) {
+      <p class="muted" style="padding: var(--s3) var(--s5)">جارٍ التحقق…</p>
+    } @else if (reconcile.error()) {
+      <p class="muted" style="padding: var(--s3) var(--s5)">تعذّر التحقق من المطابقة.</p>
+    } @else if ((reconcile.value() ?? []).length === 0) {
+      <p class="muted" style="padding: var(--s3) var(--s5)" data-testid="lnd-reconcile-ok">
+        الأرصدة مطابقة لعدد الوحدات.
+      </p>
+    } @else {
+      <p class="warn" style="margin: var(--s3) var(--s5)">
+        هذه الأصناف يختلف رصيدها عن عدد وحداتها في المخزن — راجع حركات الصنف ووحداته.
+      </p>
+      <div class="tablewrap">
+        <table class="plain" data-testid="lnd-reconcile-rows">
+          <thead>
+            <tr>
+              <th>الصنف</th>
+              <th>المخزن</th>
+              <th>الرصيد</th>
+              <th>الوحدات</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of reconcile.value() ?? []; track r.itemId + r.warehouseId) {
+              <tr>
+                <td>
+                  <a
+                    [routerLink]="['/inventory/items', r.itemId]"
+                    [queryParams]="{ section: 'lending' }"
+                    >{{ ref.items().get(r.itemId)?.nameAr ?? '—' }}</a
+                  >
+                  <span class="ltr muted">{{ r.itemCode }}</span>
+                </td>
+                <td>{{ ref.warehouses().get(r.warehouseId)?.nameAr ?? '—' }}</td>
+                <td>{{ r.balance }}</td>
+                <td>{{ r.units }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </ams-card>
 }

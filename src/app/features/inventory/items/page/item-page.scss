@@ -134,3 +134,16 @@
   text-align: center;
   color: var(--text-3);
 }
+
+// INV3-W4: «العُهدة» (item-lending).
+.lending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--s4);
+}

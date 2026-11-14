@@ -1,6 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { CreateWarehouseCommand, UpdateWarehouseRequest, WarehouseKeeperItem, WarehouseKind, WarehouseSummary } from './models/inventory.model';
+import type {
+  CreateWarehouseCommand,
+  UpdateWarehouseRequest,
+  WarehouseKeeperItem,
+  WarehouseKind,
+  WarehouseSummary,
+} from './models/inventory.model';
 
 /**
  * M1. `/api/inventory/warehouses` (master-data + keeper CRUD) — read verbatim from
@@ -38,14 +44,18 @@ export class WarehousesApiService {
   /** INV2-S8 (D2). `Inventory.Warehouses.Update`. On: a transfer into this warehouse waits «في الطريق» until it is
    * received; off: it lands at submit. 204. */
   setRequireReceiving(id: string, requireReceiving: boolean) {
-    return this.http.put<void>(`/api/inventory/warehouses/${id}/require-receiving`, { requireReceiving });
+    return this.http.put<void>(`/api/inventory/warehouses/${id}/require-receiving`, {
+      requireReceiving,
+    });
   }
 
   /** `Inventory.Warehouses.AssignKeeper`. Org-wide administration — never scoped to the caller's
    * own kept warehouses, so the first keeper of a brand-new warehouse can be assigned by anyone
    * holding this permission. */
   keepers(warehouseId: string) {
-    return this.http.get<readonly WarehouseKeeperItem[]>(`/api/inventory/warehouses/${warehouseId}/keepers`);
+    return this.http.get<readonly WarehouseKeeperItem[]>(
+      `/api/inventory/warehouses/${warehouseId}/keepers`,
+    );
   }
 
   /** `Inventory.Warehouses.AssignKeeper`. 409s with `WarehouseErrors.KeeperAlreadyAssigned` if the

@@ -1,13 +1,22 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { OpenKitchenRequestItem, OpenKitchenRequestPage } from './models/kitchen-request.model';
+import type {
+  OpenKitchenRequestItem,
+  OpenKitchenRequestPage,
+} from './models/kitchen-request.model';
 
 /** M5. `/api/inventory/kitchen-requests` — `Inventory.StockEntries.View` or `Kitchen.Store.View` (INV2-S6; was `Inventory.KitchenIssues.View`). Read-only. */
 @Injectable({ providedIn: 'root' })
 export class KitchenRequestsApiService {
   private readonly http = inject(HttpClient);
 
-  list(filters: { readonly kitchenId?: string; readonly page?: number; readonly pageSize?: number } = {}) {
+  list(
+    filters: {
+      readonly kitchenId?: string;
+      readonly page?: number;
+      readonly pageSize?: number;
+    } = {},
+  ) {
     const params: Record<string, string> = {};
     if (filters.kitchenId) params['kitchenId'] = filters.kitchenId;
     params['page'] = String(filters.page ?? 0);

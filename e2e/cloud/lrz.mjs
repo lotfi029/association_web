@@ -86,7 +86,8 @@ try {
   check('A2.2 handover: unit «لدى المستفيد», stock 2, need line «تم», a LendingOut ledger row',
     q(`select "Status" from inv."LendableUnits" where "Id"='${wheelchairs[0].id}'`) === '2' && w.stock(ids.wheelchair, ids.w1) === 2
       && q(`select "Status" from ben."NeedLines" where "Id"='${line.lineId}'`) === '4'
-      && q(`select count(*) from inv."StockTransactions" where "ProductId"='${ids.wheelchair}' and "WarehouseId"='${ids.w1}' and "TransactionType"=9`) === '1');
+      // INV3-W: the V3 ledger - VoucherType 6 = LendingOut.
+      && q(`select count(*) from inv."StockLedgerEntries" where "ItemId"='${ids.wheelchair}' and "WarehouseId"='${ids.w1}' and "VoucherType"=6 and not "IsReversal"`) === '1');
   await page.screenshot({ path: OUT + 'lrz-storekeeper-lending.png' });
 
   // 4. extend 30 days with a reason
@@ -181,9 +182,9 @@ try {
   await rdlg.getByTestId('quick-more').locator('button').click(); // FW: the request's details are under «المزيد من التفاصيل»
   await rdlg.getByLabel('التفاصيل').fill('KPROOF-LR بطاطين منتهية');
   await rdlg.getByTestId('rtr-add-line').click();
-  const blanketOption = rdlg.getByLabel('الصنف والدفعة').locator('option', { hasText: `بطانية ${w.tag}` }).first();
+  const blanketOption = rdlg.getByLabel('الصنف', { exact: true }).locator('option', { hasText: `بطانية ${w.tag}` }).first();
   await blanketOption.waitFor({ state: 'attached', timeout: 15000 });
-  await rdlg.getByLabel('الصنف والدفعة').selectOption({ label: (await blanketOption.innerText()).trim() });
+  await rdlg.getByLabel('الصنف', { exact: true }).selectOption({ label: (await blanketOption.innerText()).trim() });
   await rdlg.getByLabel('الكمية').fill('5');
   await rdlg.getByRole('button', { name: 'إرسال للاعتماد' }).click();
   await page.getByTestId('rtr-page').waitFor({ timeout: 15000 });

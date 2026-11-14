@@ -502,3 +502,6 @@ Four were stale scripts; two were small app gaps the stale scripts had hidden.
 `uia-seed.mjs` still creates its families through the one-release `/api/beneficiaries` alias (`/api/families` needs a
 governorate) - a follow-up for when the alias goes. CLAUDE.md's UIA-W client-paging line no longer lists beneficiaries.
 
+
+**Regression after 16b** (the sweeps now visit all 14 `bset` sections): d9 1939 steps, w0 330, r2w0 66, w12 836 - 0
+failures each. w0 / r2w0 first failed on a stale «catalog 200»; they now expect 195, the V3 catalog (`1cc9b95`).

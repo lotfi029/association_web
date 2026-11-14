@@ -10726,3 +10726,29 @@ loan); `lrw` 5.1 (the item page's lending toggle, `inv."Items"`); `lrw3` 3.1 and
 has its own test id (`item-lending-list`).
 
 **Deferred:** the voucher-label check (W5); the unit list's own «المستند المصدر» column.
+
+## INV3-W5 — reports, dashboard and cross-module screens on V3 (2026-11-14)
+
+**API first:** AF-4 + AF-9 (`inv-v3` `910e33b`): `GET /api/inventory/families/{id}/issues` (org-wide family history,
+`StockEntries.View`) and the PO line's `uomId`. `webaf: 14/14 pass`; masters 7/7, engine 9/9, docs 6/6, lending 14/14,
+reports 7/7.
+
+**What W5 builds** (decisions D-W5-1…9 in `docs/INV3-WEB-RUN-STATE.md` §13):
+- **Reports:** the inventory hub lists the five V3 reports (أرصدة المخزون, دفتر حركة المخزون, أصناف تحت الحد الأدنى,
+  المصروف للأسر, الوارد من الموردين والمتبرعين) plus the four lending reports. Metric tiles come from the API's totals; the
+  V3 CSV is the server's. Every INV2 report key redirects to its nearest V3 report.
+- **«الأرصدة والحركة»:** `balance` and `ledger` tabs embed the same reports (no hub breadcrumb), gated per AF-7; the old tab
+  ids are aliases.
+- **Dashboard:** the V3 cards, the first below-minimum rows, «بانتظار الإجراء» from the API's drafts per type.
+- **Cross-module:** the family «التوزيعات» tab on AF-4; the supplier drawer's receipts on `/purchase-receipts`; the documents
+  list takes `?supplierId=` / `?familyId=`; the PO drawer's line unit (AF-9); the Finance receipt link (view and the draft's
+  banner); the Kitchen side of purchase orders shows «متاح بعد ربط المطبخ».
+- **Deleted:** the INV2 stock list, ledger list, batches screens and the stock / stock-entries / transactions /
+  kitchen-requests / kitchen-stores data services and models. **Route-gate list 23 → 0.**
+
+**Found while proving:**
+- the PO drawer's item search answered «لا نتائج» when typed before the item list loaded; it now re-runs when the list
+  arrives;
+- a broken import in that fix (`untracked`) was pushed in `1e7452d`/`2cb5a5b` and made the build fail - caught by the dev
+  server log, fixed in `73d7b37`;
+- a Finance vendor-receipt draft opens in edit mode, where the receipt link was not shown - its banner now carries it.

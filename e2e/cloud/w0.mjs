@@ -58,9 +58,9 @@ try {
       await s.page.waitForSelector('.ams-pm__row');
       const rows = await s.page.locator('.ams-pm__row').count();
       const heads = await s.page.locator('.ams-pm__module h3').allInnerTexts();
-      proof.check('Admin: /permissions matrix rows = catalog 200', rows === 200, `${rows} rows; modules ${heads.join(' / ')}`);
+      proof.check('Admin: /permissions matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows; modules ${heads.join(' / ')}`);
       proof.check('Admin: permission matrix module headings are Arabic', heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));
-      await proof.step(s, 'permissions matrix (200)');
+      await proof.step(s, 'permissions matrix (195)');
 
       // HR regression + N5 sweep on the three HR pages and a finance placeholder
       for (const [path, table] of [['/employees', true], ['/leaves', null], ['/roles', null], ['/finance/dashboard', null]]) {

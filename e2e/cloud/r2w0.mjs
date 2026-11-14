@@ -44,7 +44,7 @@ try {
     await s.context.close();
   }
 
-  // Admin: the permission matrix = 200 rows
+  // Admin: the permission matrix = 195 rows (INV3: was 200)
   const s = await login(browser, 'Admin');
   await visit(s.page, '/permissions');
   const select = s.page.getByLabel('الموظف');
@@ -54,11 +54,11 @@ try {
   await s.page.waitForSelector('.ams-pm__row');
   const rows = await s.page.locator('.ams-pm__row').count();
   const text = await s.page.locator('body').innerText();
-  proof.check('Admin: /permissions matrix rows = catalog 200', rows === 200, `${rows} rows`);
+  proof.check('Admin: /permissions matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows`);
   for (const label of ['القرض الحسن', 'التسويات البسيطة', 'الأصول الثابتة', 'ترحيل الرواتب']) {
     proof.check(`Admin: the matrix names «${label}»`, text.includes(label), '');
   }
-  await proof.step(s, 'permissions matrix (200)');
+  await proof.step(s, 'permissions matrix (195)');
   await s.context.close();
 } catch (e) {
   proof.fail(`crash: ${e?.stack ?? e}`);

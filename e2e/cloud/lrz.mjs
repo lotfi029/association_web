@@ -218,7 +218,7 @@ try {
   await page.getByTestId('item-lending').waitFor({ timeout: 15000 });
   await page.getByTestId('item-lending-subs').getByRole('radio', { name: 'سجل الإعارات', exact: true }).click();
   await page.getByText(lendingA ? q(`select "Number" from inv."Lendings" where "Id"='${lendingA}'`) : 'LND_').first().waitFor({ timeout: 15000 });
-  check('A9.2 «سجل إعارات الصنف» lists every loan of the product', (await page.locator('[data-testid="item-lending"] tbody tr').count()) === Number(q(`select count(*) from inv."LendingItems" i join inv."LendableUnits" u on u."Id"=i."UnitId" where u."ItemId"='${ids.wheelchair}' and i."HandedOverAtUtc" is not null`)));
+  check('A9.2 «سجل إعارات الصنف» lists every loan of the product', (await page.locator('[data-testid="item-lending-list"] tbody tr').count()) === Number(q(`select count(*) from inv."LendingItems" i join inv."LendableUnits" u on u."Id"=i."UnitId" where u."ItemId"='${ids.wheelchair}' and i."HandedOverAtUtc" is not null`)));
   await visit(page, `/beneficiaries/${ids.famA}/lendings`);
   await page.getByTestId('family-lending-open').waitFor({ timeout: 15000 });
   const famA = await text(page.getByTestId('family-lendings'));

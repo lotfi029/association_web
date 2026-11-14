@@ -98,8 +98,8 @@ try {
   await settle(page);
   const kpiText = await text(page.getByTestId('item-lending'));
   proof.check('«العُهدة» opens from ?section=lending and counts 3 units, 3 available', /كل الوحدات\s*3/.test(kpiText) && /متاحة\s*3/.test(kpiText), kpiText.slice(0, 160));
-  const unitRows = await page.locator('[data-testid="item-lending"] tbody tr').count();
-  proof.check('the units sub-tab lists the 3 units', unitRows >= 3, `${unitRows} rows`);
+  const unitRows = await page.locator('[data-testid="item-lending-list"] tbody tr').count();
+  proof.check('the units sub-tab lists the 3 units', unitRows === 3, `${unitRows} rows`);
   await page.screenshot({ path: `${SHOTS}w4-item-lending.png`, fullPage: true });
   for (const label of ['الإعارات', 'سجل الإعارات', 'الأحداث']) {
     await page.getByTestId('item-lending-subs').getByRole('radio', { name: label, exact: true }).click();
@@ -107,8 +107,8 @@ try {
     const t = await text(page.getByTestId('item-lending'));
     proof.check(`«${label}» loads (no error)`, !t.includes('تعذّر تحميل'), '');
   }
-  const eventsRows = await page.locator('[data-testid="item-lending"] tbody tr').count();
-  proof.check('«الأحداث» lists the registration events', eventsRows >= 3, `${eventsRows} rows`);
+  const eventsRows = await page.locator('[data-testid="item-lending-list"] tbody tr').count();
+  proof.check('«الأحداث» lists the registration events', eventsRows === 3, `${eventsRows} rows`);
   const guids = await visibleGuids(page);
   const latin = await latinWords(page, 'main');
   proof.check('the item page: Arabic only, no GUID', latin.length === 0 && guids.length === 0, [...latin, ...guids].join(', '));

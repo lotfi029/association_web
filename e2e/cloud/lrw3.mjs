@@ -75,7 +75,7 @@ try {
   await page.getByTestId('item-lending').waitFor({ timeout: 20000 });
   await page.getByTestId('item-lending-subs').getByRole('radio', { name: 'سجل الإعارات', exact: true }).click();
   await page.getByText(units[0].unitNumber).first().waitFor({ timeout: 20000 });
-  const rows = await page.locator('[data-testid="item-lending"] tbody tr').count();
+  const rows = await page.locator('[data-testid="item-lending-list"] tbody tr').count();
   const sqlRows = q(`select count(*) from inv."LendingItems" i join inv."Lendings" l on l."Id"=i."LendingId" join inv."LendableUnits" u on u."Id"=i."UnitId"
     where u."ItemId"='${w.ids.wheelchair}' and i."HandedOverAtUtc" is not null`);
   check('3.1 «سجل إعارات الصنف» rows = psql', String(rows) === sqlRows, `${rows} vs ${sqlRows}`);

@@ -92,18 +92,20 @@
     } @else if (rows().length === 0) {
       <ams-empty message="لا شيء هنا بعد." />
     } @else {
-      <ams-paged-table
-        label="عُهدة الصنف"
-        [columns]="columns()"
-        [rows]="rows()"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="total()"
-        (pageChanged)="paging.changed($event)"
-        (rowClicked)="open($event)"
-      />
+      <div data-testid="item-lending-list">
+        <ams-paged-table
+          label="عُهدة الصنف"
+          [columns]="columns()"
+          [rows]="rows()"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="total()"
+          (pageChanged)="paging.changed($event)"
+          (rowClicked)="open($event)"
+        />
+      </div>
     }
   </ams-card>
 </div>

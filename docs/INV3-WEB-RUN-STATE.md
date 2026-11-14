@@ -412,6 +412,47 @@ and the run is proved in PROGRESS `## INV3-W0`. It creates:
   early.
 
 
+## 14. W6 — sweep, e2e port, docs
+
+- **Dead code:** the INV2 label tables (`stockTransactionType`, `stockEntryType`, `stockEntryPurpose`, `stockEntryStatus`,
+  `stockSource`, `stockEntryAttachmentKind`, `countReason`, `stockCountStatus`) are gone from `util/enum-labels.ts`; its spec
+  checks `voucherType` instead. The route gate stays at 0 offenders.
+- **e2e:** `w1.mjs` and `w2.mjs` deleted (pure INV2). The rest were ported by three agents (notes:
+  `docs/INV3-E2E-PORT.md`, marks `// INV3-W:`). The API fixture (`scripts/kproof/proofs/lib.mjs`, API `74b3b5b`) is V3:
+  `v3Document` maps the INV2 entry types onto PR / SI / ST; the kitchen helpers fail loudly (WD3).
+
+  | Script | Result | Note |
+  |---|---|---|
+  | d4 | 43/43 | |
+  | d5 | 4 failures | the family profile selectors are stale since RD2/FC; its inventory section passes alone (17/17) |
+  | d8 | 53/53 | |
+  | w4 | 61/61 | kitchen-store parts dropped (WD3) |
+  | w5 | 21/21 | trimmed to purchase orders (WD3) |
+  | rv | 40/40 | the default page size is 20 since RD2 |
+  | rvl | 18/18 | |
+  | cr2 | 10/10 | |
+  | fu1 | retired | retired by SPM before INV3 |
+  | bsw0 | 1 failure | the Finance register's calendar is now a date range (pre-existing, not inventory) |
+  | bsw0b / bsw1 / famw1 / famw2 | 38 / 16 / 68 / 62, 0 failures | |
+  | rd2-r3 | 19/19 | |
+  | rd2-z | 1 failure | §8.1 "no diff vs master" fails on an INV2-S8 commit; §8.6 updated for RVF H7 |
+  | drw | 6/6 | |
+  | d1 | 2 failures | the RD2 `tabFromPath` settings page; every inventory check passes |
+  | kxw4 / w3 | 11 / 30, 0 failures | kitchen issue steps dropped (WD3) |
+  | uia-seed | 200 drafts | a new `KPROOF-UIA-MAIN` warehouse |
+  | uiap | stops in the beneficiaries block | stale since the FC rename; the documents pager block passes 13/13 |
+  | uia-shots / uiap-sweep / uias | written / 85 / 45, 0 failures | |
+  | rvf-walk / w12 | re-run after the two fixes below | |
+
+- **Two app defects the sweeps found, fixed:**
+  - the document preview printed raw error codes («Issue.ItemIsLendable», «Adjustment.CountedRequired»): the API now sends
+    each problem's localized sentence (API `12e14fc`, proof `webaf` W6.1);
+  - «الوحدات والتحويل» was 29px wider than a 390px screen: its rows wrap.
+- **Left as found (not inventory, pre-existing):** d1's settings-page handling, d5's family profile selectors, uiap's
+  beneficiaries and employees blocks, bsw0's register calendar, rd2-z §8.1.
+- **Kept out of the repo:** two agent runs regenerated historical screenshots (`docs/redesign-shots`, `docs/uia-w`); they
+  were restored. New screenshots from a port go to `e2e/cloud/out/` or a temp folder.
+
 ## 15. W7 — acceptance on a fresh database
 
 - **Setup:** a new `ams_modular_fresh` (UTF8, `template0`), every context's idempotent script applied in SchemaOrder

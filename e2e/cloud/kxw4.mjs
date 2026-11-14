@@ -20,7 +20,9 @@ try {
   const { km, admin } = f.tokens;
   const rice = await f.product('أرز KXW4');
   const spice = await f.product('بهارات KXW4');
-  await f.storeReceipt([[rice, 10, 100], [spice, 10, 40]]);
+  // INV3-W: `storeReceipt` posts as the KitchenManager; V3 accepts no Kitchen.Store.* on an inventory document (C3, 403),
+  // so the receipt into the kitchen's store is posted by the Admin (the inventory side).
+  await f.receipt(f.ids.store, [[rice, 10, 100], [spice, 10, 40]], { token: f.tokens.admin });
   // INV3-W: no `toKitchen` (an issue to a kitchen is refused in V3 until the kitchen plan, WD3), so the released order
   // waits on its store request (AwaitingMaterials) instead of going Ready. An extra may be requested on any open order.
   const meal = await f.meal('أرز بالدجاج KXW4', [[rice, 10]]);

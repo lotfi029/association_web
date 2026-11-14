@@ -30,7 +30,9 @@ try {
   const { km } = f.tokens;
   const rice = await f.product('أرز');
   const oil = await f.product('زيت');
-  await f.storeReceipt([[rice, 500, 5], [oil, 500, 5]]);
+  // INV3-W: `storeReceipt` posts as the KitchenManager; V3 accepts no Kitchen.Store.* on an inventory document (C3, 403),
+  // so the receipt into the kitchen's store is posted by the Admin (the inventory side).
+  await f.receipt(f.ids.store, [[rice, 500, 5], [oil, 500, 5]], { token: f.tokens.admin });
   const mealA = await f.meal('W3 أ', [[rice, 2], [oil, 1]]);
   const mealB = await f.meal('W3 ب', [[rice, 1]]);
   const planA = await f.plan([[mealA, 20], [mealB, 10]]); // Draft with lines → «اعتماد وتحويل إلى أوامر إنتاج»

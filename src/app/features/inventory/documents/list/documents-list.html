@@ -92,3 +92,5 @@
 </ams-card>
 
 <app-document-quick-create [(open)]="startOpen" [type]="startType()" />
+
+<app-document-record-window [(open)]="recordOpen" [row]="recordRow()" (changed)="documents.reload()" />

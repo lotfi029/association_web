@@ -8,8 +8,7 @@ import type {
   ReorderLevelItem,
   ResolvableUom,
   UpdateItemRequest,
-  VariantPreviewRow,
-} from './models/item.model';
+  VariantPreviewRow, ItemConnection, ItemStockLevel } from './models/item.model';
 import { toParams } from './query-params';
 
 /**
@@ -32,6 +31,16 @@ export class ItemsApiService {
 
   get(id: string) {
     return this.http.get<ItemDetail>(`${this.base}/${id}`);
+  }
+
+  /** J (R2): per-warehouse levels (Stock.View or Reports.View; warehouse-scoped). */
+  stockLevels(id: string) {
+    return this.http.get<readonly ItemStockLevel[]>(`${this.base}/${id}/stock-levels`);
+  }
+
+  /** J (R4): counts of what is linked to the item (Products.View; warehouse-scoped). */
+  connections(id: string) {
+    return this.http.get<readonly ItemConnection[]>(`${this.base}/${id}/connections`);
   }
 
   create(command: CreateItemCommand) {

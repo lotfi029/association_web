@@ -2,7 +2,7 @@
   <div>
     <h1>مواسم المطبخ</h1>
     <p>
-      الموسم فترة تشغيل للمطبخ (رمضان، المولد…): مخطط ← نشط ← مغلق. موسم نشط واحد لكل مطبخ؛ تفعيله يعيد تشغيل المطبخ ومخزنه، وإغلاقه لا يتم
+      الموسم فترة تشغيل للمطبخ (رمضان، المولد…): مخطط ← نشط ← مغلق، أو ملغى قبل أي إنتاج. موسم نشط واحد لكل مطبخ؛ تفعيله يعيد تشغيل المطبخ ومخزنه، وإغلاقه لا يتم
       إلا بعد تصفية كل ما هو مفتوح، ثم يُجمَّد تقرير الموسم.
     </p>
   </div>
@@ -15,12 +15,15 @@
 
 <app-season-banner [showAlways]="true" />
 
-<ams-quick-create saveLabel="إنشاء الموسم" [(open)]="showCreate" title="موسم جديد" [busy]="creating()" [showMore]="false" (saved)="create()">
+<ams-quick-create saveLabel="إنشاء الموسم" [(open)]="showCreate" title="موسم جديد" [busy]="creating()" (saved)="create()">
   <div class="formgrid">
     <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="form().kitchenId" (valueChange)="setField('kitchenId', $any($event) ?? '')" />
     <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
     <ams-field label="من" kind="date" [value]="form().startDate" (valueChange)="setField('startDate', $any($event) ?? '')" />
     <ams-field label="إلى" kind="date" [value]="form().endDate" (valueChange)="setField('endDate', $any($event) ?? '')" />
+  </div>
+  <div qcDetails class="formgrid">
+    <ams-field label="الوصف" kind="textarea" [value]="form().description" (valueChange)="setField('description', $any($event) ?? '')" />
   </div>
   @if (createError(); as msg) {
     <p class="inline-error">{{ msg }}</p>
@@ -35,7 +38,7 @@
   } @else {
     <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+        <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
       </ng-template>
     </ams-table>
   }

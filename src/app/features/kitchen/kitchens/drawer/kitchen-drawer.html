@@ -31,6 +31,9 @@
                   {{ d.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
                 </ams-button>
               }
+              @if (canDelete()) {
+                <ams-button variant="danger" size="sm" (click)="startDelete()">حذف المطبخ</ams-button>
+              }
             </div>
             @if (needsSeason() && !d.isActive) {
               <p class="note note--warn">لا يُعاد تفعيل المطبخ إلا بموسم — فعّل موسمًا لهذا المطبخ (أو أنشئ موسمًا جديدًا) فيُفعَّل المطبخ ومخزنه معه.</p>
@@ -103,3 +106,5 @@
     }
   }
 </ams-drawer>
+
+<app-kitchen-delete-dialog #kitchenDelete kind="kitchen" [id]="kitchenId()" label="المطبخ" (deleted)="onDeleted()" />

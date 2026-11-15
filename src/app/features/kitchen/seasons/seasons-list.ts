@@ -16,10 +16,10 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { SeasonBanner } from '../shared/season-banner';
+import { kitchenPill } from '../shared/kitchen-pill';
 import { SeasonDrawer } from './season-drawer';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -51,7 +51,7 @@ export class SeasonsListPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly columns = COLUMNS;
-  protected readonly docStatusPill = docStatusPill;
+  protected readonly statusPill = (status: string) => kitchenPill('kitchenSeasonStatus', status);
   protected readonly drawer = drawerParam();
 
   protected readonly seasons = safeHttpResource<readonly SeasonSummary[]>(() => {
@@ -72,7 +72,7 @@ export class SeasonsListPage {
       case 'period':
         return `${formatDateOnly(row.startDate)} — ${formatDateOnly(row.endDate)}`;
       case 'status':
-        return docStatusPill(row.status).label;
+        return kitchenPill('kitchenSeasonStatus', row.status).label;
       default:
         return '';
     }
@@ -80,7 +80,7 @@ export class SeasonsListPage {
 
   // ─── new season ───────────────────────────────────────────────────────────────────────────
   protected readonly showCreate = signal(false);
-  protected readonly form = signal({ kitchenId: '', nameAr: '', startDate: '', endDate: '' });
+  protected readonly form = signal({ kitchenId: '', nameAr: '', startDate: '', endDate: '', description: '' });
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
@@ -91,12 +91,12 @@ export class SeasonsListPage {
   );
 
   protected openCreate(): void {
-    this.form.set({ kitchenId: this.scopeStore.selectedKitchenId() ?? this.kitchenOptions()[0]?.value ?? '', nameAr: '', startDate: '', endDate: '' });
+    this.form.set({ kitchenId: this.scopeStore.selectedKitchenId() ?? this.kitchenOptions()[0]?.value ?? '', nameAr: '', startDate: '', endDate: '', description: '' });
     this.createError.set(null);
     this.showCreate.set(true);
   }
 
-  protected setField(key: 'kitchenId' | 'nameAr' | 'startDate' | 'endDate', value: string): void {
+  protected setField(key: 'kitchenId' | 'nameAr' | 'startDate' | 'endDate' | 'description', value: string): void {
     this.form.update((f) => ({ ...f, [key]: value }));
   }
 
@@ -113,7 +113,9 @@ export class SeasonsListPage {
     this.creating.set(true);
     this.createError.set(null);
     try {
-      const { id } = await firstValueFrom(this.api.create({ kitchenId: f.kitchenId, nameAr: f.nameAr.trim(), startDate: f.startDate, endDate: f.endDate }));
+      const { id } = await firstValueFrom(
+        this.api.create({ kitchenId: f.kitchenId, nameAr: f.nameAr.trim(), startDate: f.startDate, endDate: f.endDate, description: f.description.trim() || null }),
+      );
       this.toast.show('أُنشئ الموسم «مخطط» — فعّله ليبدأ.', 'success');
       this.showCreate.set(false);
       this.seasons.reload();

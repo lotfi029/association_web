@@ -127,7 +127,7 @@ const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Submitted', 'Partially
           <dt>البند</dt>
           <dd>
             @if (r.lineId) {
-              <a [routerLink]="['/kitchen/lines', r.lineId]" class="ltr">{{ r.lineNumber ?? 'فتح البند' }}</a>
+              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', r.lineId]" class="ltr">{{ r.lineNumber ?? 'فتح البند' }}</a>} @else {<span class="ltr">{{ r.lineNumber ?? '—' }}</span>}
             } @else {
               —
             }
@@ -220,6 +220,8 @@ export class MaterialRequestsList {
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  /** The line card is `Kitchen.Production.View` (route guard); without it the line number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly drawer = drawerParam();
   protected readonly columns = COLUMNS;

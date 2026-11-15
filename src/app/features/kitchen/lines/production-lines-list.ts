@@ -17,6 +17,7 @@ import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { formatDateOnly } from '@util/date';
 import { ENUM_LABELS } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
+import { totalCount } from '@util/server-paging';
 import { kitchenPill } from '../shared/kitchen-pill';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -59,6 +60,9 @@ const COLUMNS: readonly TableColumn[] = [
       } @else if (rows().length === 0) {
         <ams-empty message="لا توجد بنود إنتاج." />
       } @else {
+        @if (matching() > rows().length) {
+          <p class="note" role="status" data-testid="lines-capped">يُعرض أحدث {{ rows().length }} بندًا من {{ matching() }} — ضيّق التصفية (الموسم أو الوجبة أو التاريخ) لترى الباقي.</p>
+        }
         <ams-paged-table
           label="بنود الإنتاج"
           [columns]="columns"
@@ -121,6 +125,8 @@ export class ProductionLinesList {
     }),
   }));
   protected readonly rows = computed(() => this.lines.value() ?? []);
+  /** The API returns the newest 500 and says in X-Total-Count how many match. */
+  protected readonly matching = computed(() => totalCount(this.lines.headers(), this.rows().length));
   protected readonly paging = new PagingQuery(
     () => [this.scope.selectedKitchenId(), this.seasonId(), this.mealId(), this.status(), this.from(), this.to()],
     { total: () => this.rows().length },

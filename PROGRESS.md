@@ -10908,3 +10908,14 @@ Fixed (each against the API handler it contradicted):
 Proofs: `ng test` 578/578, lint, build, gates clean; `e2e/cloud/kw2.mjs` all pass (six roles, redirects); `kw2-flow.mjs` all
 pass (now recalculates after changing servings). Not changed: cancel on an Approved extra with runs is refused by the API and
 its sentence is shown (the summary carries no run count).
+
+## KW2-FU (the review's open items)
+
+- «إلغاء» on an extra follows the API's `cancellable` (pending, or approved while its line has not run) - no button the API
+  refuses.
+- «بنود الإنتاج» says «يُعرض أحدث 500 بندًا من N — ضيّق التصفية» when the API's X-Total-Count is above the 500 rows it returns.
+- Production-line links in the supply, store and meals-out lists are plain text without `Kitchen.Production.View` (the line
+  card's route guard), like the PO drawer since KW2-RV.
+- `kv2.model.ts`: `ProductionExtraSummary.cancellable` added by hand. A full regeneration also pulls in the event and dev-only
+  records the original model left out, so only this one line was taken.
+- Proofs: `ng test` 578/578, lint, build, gates clean; `kw2.mjs` and `kw2-flow.mjs` all pass against API `kitchen-v2` with KW2-FU.

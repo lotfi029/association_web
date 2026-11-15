@@ -138,7 +138,7 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
           <dt>الحالة</dt>
           <dd><ams-pill [variant]="pill(b.status).variant">{{ pill(b.status).label }}</ams-pill></dd>
           <dt>البند</dt>
-          <dd><a [routerLink]="['/kitchen/lines', b.lineId]" class="ltr">{{ b.lineNumber ?? 'فتح البند' }}</a></dd>
+          <dd>@if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', b.lineId]" class="ltr">{{ b.lineNumber ?? 'فتح البند' }}</a>} @else {<span class="ltr">{{ b.lineNumber ?? '—' }}</span>}</dd>
           <dt>الراعي</dt>
           <dd>{{ sponsorName(b.sponsorSupplierId) }}</dd>
           <dt>وقت الإنتاج</dt>
@@ -182,6 +182,8 @@ export class MealBatchesList {
   private readonly route = inject(ActivatedRoute);
   private readonly referenceStore = inject(ReferenceStore);
   protected readonly permissions = inject(PermissionService);
+  /** The line card is `Kitchen.Production.View` (route guard); without it the line number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly P = KitchenPermissions;
   protected readonly drawer = drawerParam();
   protected readonly columns = COLUMNS;

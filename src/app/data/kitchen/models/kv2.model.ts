@@ -1352,6 +1352,8 @@ export interface ProductionExtraSummary {
   readonly decisionNote: string | null;
   readonly canApprove: boolean;
   readonly suggestRecipeUpdate: boolean;
+  /** Pending, or approved while its line has not run (API `ProductionExtraSummary.Cancellable`). */
+  readonly cancellable: boolean;
 }
 
 /** Production/ProductionContracts.cs */

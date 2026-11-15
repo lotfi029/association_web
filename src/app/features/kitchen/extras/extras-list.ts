@@ -156,7 +156,7 @@ export class ExtrasList {
     return {
       approve: decider && x.canApprove,
       ownRequest: decider && !x.canApprove,
-      cancel: this.permissions.has(KitchenPermissions.Extras.Cancel) && (pending || x.status === 'Approved'),
+      cancel: this.permissions.has(KitchenPermissions.Extras.Cancel) && x.cancellable, // the API's own rule (no run on the line yet)
       delete: KitchenDeleteDialog.allowed(this.permissions, 'extra'),
     };
   });

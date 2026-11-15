@@ -104,7 +104,7 @@ const REASON_OPTIONS: readonly FieldOption[] = ['Expired', 'Spoiled', 'Leftover'
           <dt>البند</dt>
           <dd>
             @if (w.lineId) {
-              <a [routerLink]="['/kitchen/lines', w.lineId]">فتح البند</a>
+              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', w.lineId]">فتح البند</a>} @else {<span>بند الإنتاج</span>}
             } @else {
               —
             }
@@ -158,6 +158,8 @@ export class MealWasteList {
   private readonly toast = inject(ToastBus);
   private readonly referenceStore = inject(ReferenceStore);
   protected readonly permissions = inject(PermissionService);
+  /** The line card is `Kitchen.Production.View` (route guard); without it the line number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly drawer = drawerParam();
   protected readonly columns = COLUMNS;
   protected readonly reasonOptions = REASON_OPTIONS;

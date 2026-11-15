@@ -129,7 +129,7 @@ const LINE_STATUSES = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'Materia
           <dt>البند</dt>
           <dd>
             @if (w.lineId) {
-              <a [routerLink]="['/kitchen/lines', w.lineId]" class="ltr">{{ w.lineNumber ?? 'فتح البند' }}</a>
+              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', w.lineId]" class="ltr">{{ w.lineNumber ?? 'فتح البند' }}</a>} @else {<span class="ltr">{{ w.lineNumber ?? '—' }}</span>}
             } @else {
               —
             }
@@ -231,6 +231,8 @@ export class WriteOffsList {
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** The line card is `Kitchen.Production.View` (route guard); without it the line number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly P = KitchenPermissions;
   protected readonly drawer = drawerParam();
   protected readonly columns = COLUMNS;

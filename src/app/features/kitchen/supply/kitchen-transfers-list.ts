@@ -98,7 +98,7 @@ const VIEW_OPTIONS: readonly FieldOption[] = [
           <dt>البند</dt>
           <dd>
             @if (t.lineId) {
-              <a [routerLink]="['/kitchen/lines', t.lineId]" class="ltr">{{ t.lineNumber ?? 'فتح البند' }}</a>
+              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', t.lineId]" class="ltr">{{ t.lineNumber ?? 'فتح البند' }}</a>} @else {<span class="ltr">{{ t.lineNumber ?? '—' }}</span>}
             } @else {
               —
             }
@@ -202,6 +202,8 @@ export class KitchenTransfersList {
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  /** The line card is `Kitchen.Production.View` (route guard); without it the line number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly drawer = drawerParam();
   protected readonly columns = COLUMNS;
